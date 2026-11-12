@@ -1,0 +1,16 @@
+{{template "base/head" .}}
+<div role="main" class="page-content ui container medium-width">
+	{{template "biz/menu" .}}
+	<h1>{{.Title}}</h1>
+	{{if .FormError}}<div class="ui negative message" role="alert">{{BizTerm ctx.Locale.Language .FormError}}</div>{{end}}
+	<form class="ui form" method="post">
+		<input type="hidden" name="version" value="{{.IssueType.Version}}">
+		<div class="required field"><label for="type-name">{{BizTerm ctx.Locale.Language "name"}}</label><input id="type-name" name="name" value="{{.IssueType.Name}}" maxlength="128" required></div>
+		<div class="field"><label for="type-template">{{BizTerm ctx.Locale.Language "template_path"}}</label><input id="type-template" name="template_path" value="{{.IssueType.TemplatePath}}" maxlength="255"></div>
+		<div class="field"><label for="type-description">{{BizTerm ctx.Locale.Language "default_description"}}</label><textarea id="type-description" name="default_description" maxlength="8192">{{.IssueType.DefaultDescription}}</textarea></div>
+		<div class="field"><label><input type="checkbox" name="disabled" value="true" {{if .IssueType.Disabled}}checked{{end}}> {{BizTerm ctx.Locale.Language "disable_type"}}</label></div>
+		<button type="submit" class="ui primary button">{{BizTerm ctx.Locale.Language "save"}}</button>
+		<a class="ui button" href="{{.BizRoot}}/sops">{{BizTerm ctx.Locale.Language "cancel"}}</a>
+	</form>
+</div>
+{{template "base/footer" .}}

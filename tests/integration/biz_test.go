@@ -65,3 +65,27 @@ func TestBizMaterial(t *testing.T) {
 	other := loginUser(t, "user5")
 	other.MakeRequest(t, NewRequest(t, "GET", base), http.StatusNotFound)
 }
+
+func TestBizSOPs(t *testing.T) {
+	defer tests.PrepareTestEnv(t)()
+	session := loginUser(t, "user2")
+	resp := session.MakeRequest(t, NewRequest(t, "GET", "/-/biz/org3/sops"), http.StatusOK)
+	assert.Contains(t, resp.Body.String(), "全新产品开发")
+	assert.Contains(t, resp.Body.String(), "已有产品定制调整")
+	unittest.AssertNotExistsBean(t, &biz.IssueType{OrgID: 3})
+	edit := "/-/biz/org3/issue-types/RELEASE"
+	session.MakeRequest(t, NewRequest(t, "GET", edit), http.StatusOK)
+	fields := map[string]string{"name": "发布确认", "version": "0", "template_path": ".gitea/ISSUE_TEMPLATE/release.yaml", "default_description": "明确版本依据"}
+	session.MakeRequest(t, NewRequestWithValues(t, "POST", edit, fields), http.StatusSeeOther)
+	saved := unittest.AssertExistsAndLoadBean(t, &biz.IssueType{OrgID: 3, Code: "RELEASE"})
+	assert.Equal(t, "发布确认", saved.Name)
+	assert.EqualValues(t, 1, saved.Version)
+	session.MakeRequest(t, NewRequestWithValues(t, "POST", edit, fields), http.StatusConflict)
+	fields["version"] = "1"
+	fields["template_path"] = ".gitea/ISSUE_TEMPLATE/../../app.ini"
+	session.MakeRequest(t, NewRequestWithValues(t, "POST", edit, fields), http.StatusUnprocessableEntity)
+	member := loginUser(t, "user4")
+	member.MakeRequest(t, NewRequest(t, "GET", "/-/biz/org3/sops"), http.StatusOK)
+	member.MakeRequest(t, NewRequestWithValues(t, "POST", edit, fields), http.StatusForbidden)
+	member.MakeRequest(t, NewRequest(t, "GET", "/-/biz/org6/sops"), http.StatusNotFound)
+}
