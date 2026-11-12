@@ -24,3 +24,8 @@
 - Run single tests with `go test -run '^TestName$' ./modulepath/` for Go, `pnpm exec vitest <path-filter>` for TS and `GITEA_TEST_E2E_FLAGS='<filepath>' make test-e2e` for e2e
 - Write the fewest, fastest tests covering the behavior, extending an existing one where possible. Prefer unit tests where logic is testable in isolation
 - Aim for sub-2s per integration test and sub-4s per e2e test. Wait on a deterministic condition rather than `sleep`, and prefer semantic locators in e2e tests
+
+## Cola product engineering development
+
+- Before starting or resuming any Cola product engineering task (including scheduled runs), read `docs/cola_plm_doc/开发任务清单与状态.md` first, then the relevant PRD, architecture assessment, and actual code. Check the task status, dependencies, and existing branches/PRs before implementing.
+- Record the active task and branch in that checklist. Update its status and actual implementation, files, PR URL, verification results, and next step after each task and before handing off. Development completion means pending acceptance; only mark accepted after explicit user confirmation. Do not merge without authorization or start unapproved versions/tasks.
