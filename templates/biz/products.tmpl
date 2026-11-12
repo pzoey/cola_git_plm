@@ -1,0 +1,53 @@
+{{template "base/head" .}}
+<div role="main" class="page-content ui container">
+	{{template "biz/menu" .}}
+	<div class="tw-flex tw-flex-wrap tw-items-center tw-justify-between tw-gap-3">
+		<h1>{{.Title}} <span class="ui label">{{.Count}}</span></h1>
+		{{if .CanWriteProducts}}<a class="ui primary button" href="{{.BizRoot}}/products/register">{{BizTerm ctx.Locale.Language "register_product"}}</a>{{end}}
+	</div>
+	<p>{{BizTerm ctx.Locale.Language "product_hint"}}</p>
+	<form class="ui form tw-mb-4" method="get">
+		<input type="hidden" name="view" value="{{.View}}">
+		<div class="fields">
+			<div class="eight wide field"><input name="q" value="{{.Query}}" aria-label="{{BizTerm ctx.Locale.Language "search"}}" maxlength="128"></div>
+			<div class="field"><button class="ui button" type="submit">{{BizTerm ctx.Locale.Language "search"}}</button></div>
+		</div>
+	</form>
+	<div class="ui secondary menu">
+		<a class="item{{if eq .View "cards"}} active{{end}}" href="{{.CardsURL}}">{{BizTerm ctx.Locale.Language "cards"}}</a>
+		<a class="item{{if eq .View "table"}} active{{end}}" href="{{.TableURL}}">{{BizTerm ctx.Locale.Language "table"}}</a>
+	</div>
+	{{if eq .View "cards"}}
+		<div class="ui stackable three cards">
+			{{range .Products}}
+				<article class="ui card">
+					<div class="content">
+						{{if .Repository.AvatarLink ctx}}<img class="ui right floated mini image" src="{{.Repository.AvatarLink ctx}}" alt="">{{end}}
+						<a class="header" href="{{$.BizRoot}}/products/{{.ID}}">{{.Name}}</a>
+						<div class="meta">{{.Code}} {{.Category}}</div>
+						<p class="description">{{.Repository.Description}}</p>
+					</div>
+					<div class="extra content">{{if .Release}}<a href="{{.Release.Link}}">{{.Release.TagName}}</a>{{else}}{{BizTerm ctx.Locale.Language "no_formal_release"}}{{end}}</div>
+				</article>
+			{{else}}
+				<p class="ui message">{{BizTerm ctx.Locale.Language "empty_products"}}</p>
+			{{end}}
+		</div>
+	{{else}}
+		<table class="ui striped stackable table">
+			<thead><tr><th>{{BizTerm ctx.Locale.Language "product_code"}}</th><th>{{BizTerm ctx.Locale.Language "product_name"}}</th><th>{{BizTerm ctx.Locale.Language "category"}}</th><th>{{BizTerm ctx.Locale.Language "formal_release"}}</th></tr></thead>
+			<tbody>
+				{{range .Products}}
+					<tr><td>{{.Code}}</td><td><a href="{{$.BizRoot}}/products/{{.ID}}">{{.Name}}</a></td><td>{{.Category}}</td><td>{{if .Release}}<a href="{{.Release.Link}}">{{.Release.TagName}}</a>{{else}}{{BizTerm ctx.Locale.Language "no_formal_release"}}{{end}}</td></tr>
+				{{else}}
+					<tr><td colspan="4">{{BizTerm ctx.Locale.Language "empty_products"}}</td></tr>
+				{{end}}
+			</tbody>
+		</table>
+	{{end}}
+	<div class="ui secondary menu">
+		{{if .PreviousPage}}<a class="item" href="{{.PreviousPage}}">{{BizTerm ctx.Locale.Language "previous"}}</a>{{end}}
+		{{if .NextPage}}<a class="item" href="{{.NextPage}}">{{BizTerm ctx.Locale.Language "next"}}</a>{{end}}
+	</div>
+</div>
+{{template "base/footer" .}}

@@ -3,6 +3,7 @@
 	{{template "biz/menu" .}}
 	<h1>{{.BizOrg.DisplayName}}</h1>
 	<div class="ui relaxed divided list">
+		<div class="item"><a href="{{.BizRoot}}/products">{{BizTerm ctx.Locale.Language "products"}}</a></div>
 		<div class="item"><a href="{{.BizRoot}}/materials">{{BizTerm ctx.Locale.Language "materials"}}</a></div>
 		<div class="item"><a href="{{.BizOrg.HomeLink}}">{{BizTerm ctx.Locale.Language "assets"}}</a></div>
 		<div class="item"><a href="{{.BizNativeRoot}}/issues">{{BizTerm ctx.Locale.Language "issues"}}</a></div>

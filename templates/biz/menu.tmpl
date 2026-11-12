@@ -1,6 +1,7 @@
 <div class="ui secondary stackable menu">
-	<a class="item" href="{{AppSubUrl}}/biz">{{BizTerm ctx.Locale.Language "spaces"}}</a>
+	<a class="item" href="{{AppSubUrl}}/-/biz">{{BizTerm ctx.Locale.Language "spaces"}}</a>
 	<a class="item" href="{{.BizRoot}}">{{.BizOrg.DisplayName}}</a>
+	<a class="item{{if .PageIsBizProducts}} active{{end}}" href="{{.BizRoot}}/products">{{BizTerm ctx.Locale.Language "products"}}</a>
 	<a class="item" href="{{.BizRoot}}/materials">{{BizTerm ctx.Locale.Language "materials"}}</a>
 	<a class="item{{if .PageIsBizSOP}} active{{end}}" href="{{.BizRoot}}/sops">{{BizTerm ctx.Locale.Language "sops"}}</a>
 	<a class="item" href="{{.BizNativeRoot}}/issues">{{BizTerm ctx.Locale.Language "issues"}}</a>

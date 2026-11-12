@@ -36,6 +36,15 @@ func TestBusinessMigration(t *testing.T) {
 	assert.False(t, exists, "version check must not create tables")
 	require.NoError(t, Migrate(ctx, x))
 	require.NoError(t, EnsureUpToDate(ctx, x))
+	product := &biz.Product{OrgID: 3, RepoID: 42, Code: "PRODUCT", Name: "Preserved", OwnerID: 2, Version: 1}
+	_, err = x.Insert(product)
+	require.NoError(t, err)
+	require.NoError(t, Migrate(ctx, x))
+	var saved biz.Product
+	found, err := x.ID(product.ID).Get(&saved)
+	require.NoError(t, err)
+	require.True(t, found)
+	assert.Equal(t, "Preserved", saved.Name)
 	entry := &biz.OperationAudit{OrgID: 3, ActorID: 4, Action: "material.create", ResourceType: "material", ResourceID: "1", Outcome: "success"}
 	_, err = x.Insert(entry)
 	require.NoError(t, err)

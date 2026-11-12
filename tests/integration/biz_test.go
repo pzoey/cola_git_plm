@@ -89,3 +89,45 @@ func TestBizSOPs(t *testing.T) {
 	member.MakeRequest(t, NewRequestWithValues(t, "POST", edit, fields), http.StatusForbidden)
 	member.MakeRequest(t, NewRequest(t, "GET", "/-/biz/org6/sops"), http.StatusNotFound)
 }
+
+func TestBizProducts(t *testing.T) {
+	defer tests.PrepareTestEnv(t)()
+	base := "/-/biz/org3/products"
+	MakeRequest(t, NewRequest(t, "GET", base), http.StatusSeeOther)
+	session := loginUser(t, "user2")
+	resp := session.MakeRequest(t, NewRequest(t, "GET", base), http.StatusOK)
+	assert.Contains(t, resp.Body.String(), "No matching products")
+	session.MakeRequest(t, NewRequest(t, "GET", base+"/register"), http.StatusOK)
+	fields := map[string]string{"repo_id": "3", "code": "LIP-TEST", "name": "<script>lipstick</script>", "owner_id": "2", "category": "color"}
+	req := NewRequestWithValues(t, "POST", base+"/register", fields)
+	req.Header.Set("Origin", "https://untrusted.example")
+	session.MakeRequest(t, req, http.StatusForbidden)
+	session.MakeRequest(t, NewRequestWithValues(t, "POST", base+"/register", fields), http.StatusSeeOther)
+	p := unittest.AssertExistsAndLoadBean(t, &biz.Product{OrgID: 3, RepoID: 3})
+	session.MakeRequest(t, NewRequestWithValues(t, "POST", base+"/register", fields), http.StatusConflict)
+	for _, view := range []string{"cards", "table"} {
+		resp = session.MakeRequest(t, NewRequest(t, "GET", base+"?q=LIP-TEST&view="+view), http.StatusOK)
+		doc := NewHTMLParser(t, resp.Body)
+		assert.Zero(t, doc.doc.Find("main script, article script, tbody script").Length())
+		assert.Contains(t, doc.doc.Find("article, tbody").Text(), "<script>lipstick</script>")
+		assert.Contains(t, doc.doc.Find(`a[href*="view=table"]`).AttrOr("href", ""), "q=LIP-TEST")
+		assert.Contains(t, doc.doc.Find(`a[href*="view=cards"]`).AttrOr("href", ""), "q=LIP-TEST")
+	}
+	detail := fmt.Sprintf("%s/%d", base, p.ID)
+	session.MakeRequest(t, NewRequest(t, "GET", detail), http.StatusOK)
+	session.MakeRequest(t, NewRequest(t, "GET", detail+"/edit"), http.StatusOK)
+	fields["version"], fields["name"], fields["code"] = "1", "New name", "FORGED-CODE"
+	session.MakeRequest(t, NewRequestWithValues(t, "POST", detail+"/edit", fields), http.StatusSeeOther)
+	session.MakeRequest(t, NewRequestWithValues(t, "POST", detail+"/edit", fields), http.StatusConflict)
+	saved := unittest.AssertExistsAndLoadBean(t, &biz.Product{ID: p.ID})
+	assert.Equal(t, "LIP-TEST", saved.Code)
+	assert.Equal(t, "New name", saved.Name)
+	member := loginUser(t, "user4")
+	member.MakeRequest(t, NewRequest(t, "GET", base), http.StatusOK)
+	member.MakeRequest(t, NewRequest(t, "GET", detail), http.StatusOK)
+	member.MakeRequest(t, NewRequest(t, "GET", detail+"/edit"), http.StatusForbidden)
+	member.MakeRequest(t, NewRequestWithValues(t, "POST", base+"/register", fields), http.StatusForbidden)
+	other := loginUser(t, "user5")
+	other.MakeRequest(t, NewRequest(t, "GET", detail), http.StatusNotFound)
+	session.MakeRequest(t, NewRequest(t, "GET", "/-/biz/org6/products/"+fmt.Sprint(p.ID)), http.StatusNotFound)
+}
