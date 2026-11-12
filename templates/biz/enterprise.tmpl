@@ -1,0 +1,13 @@
+{{template "base/head" .}}
+<div role="main" class="page-content ui container">
+	{{template "biz/menu" .}}
+	<h1>{{.BizOrg.DisplayName}}</h1>
+	<div class="ui relaxed divided list">
+		<div class="item"><a href="{{.BizRoot}}/materials">{{BizTerm ctx.Locale.Language "materials"}}</a></div>
+		<div class="item"><a href="{{.BizOrg.HomeLink}}">{{BizTerm ctx.Locale.Language "assets"}}</a></div>
+		<div class="item"><a href="{{.BizNativeRoot}}/issues">{{BizTerm ctx.Locale.Language "issues"}}</a></div>
+		<div class="item"><a href="{{.BizNativeRoot}}/pulls">{{BizTerm ctx.Locale.Language "pulls"}}</a></div>
+		<div class="item"><a href="{{.BizOrg.HomeLink}}/-/projects">{{BizTerm ctx.Locale.Language "projects"}}</a></div>
+	</div>
+</div>
+{{template "base/footer" .}}

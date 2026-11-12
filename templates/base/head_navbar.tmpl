@@ -9,6 +9,7 @@
 		{{if and .IsSigned .MustChangePassword}}
 			{{/* No links */}}
 		{{else if .IsSigned}}
+			<a class="item{{if .PageIsBiz}} active{{end}}" href="{{AppSubUrl}}/-/biz">{{BizTerm ctx.Locale.Language "workbench"}}</a>
 			{{if not ctx.Consts.RepoUnitTypeIssues.UnitGlobalDisabled}}
 				<a class="item{{if .PageIsIssues}} active{{end}}" href="{{AppSubUrl}}/issues">{{ctx.Locale.Tr "issues"}}</a>
 			{{end}}

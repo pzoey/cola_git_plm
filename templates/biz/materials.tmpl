@@ -1,0 +1,30 @@
+{{template "base/head" .}}
+<div role="main" class="page-content ui container">
+	{{template "biz/menu" .}}
+	<div class="tw-flex tw-items-center tw-justify-between tw-gap-3">
+		<h1>{{.Title}} <span class="ui label">{{.Count}}</span></h1>
+		{{if .CanWriteMaterials}}<a class="ui primary button" href="{{.BizRoot}}/materials/new">{{BizTerm ctx.Locale.Language "new_material"}}</a>{{end}}
+	</div>
+	<form class="ui form tw-mb-4" method="get">
+		<div class="fields">
+			<div class="eight wide field"><input name="q" value="{{.Query}}" aria-label="{{BizTerm ctx.Locale.Language "search"}}" maxlength="128"></div>
+			<div class="field"><label><input type="checkbox" name="active" value="true" {{if .ActiveOnly}}checked{{end}}> {{BizTerm ctx.Locale.Language "active_only"}}</label></div>
+			<div class="field"><button class="ui button" type="submit">{{BizTerm ctx.Locale.Language "search"}}</button></div>
+		</div>
+	</form>
+	<table class="ui striped stackable table">
+		<thead><tr><th>{{BizTerm ctx.Locale.Language "code"}}</th><th>{{BizTerm ctx.Locale.Language "name"}}</th><th>{{BizTerm ctx.Locale.Language "spec"}}</th><th>{{BizTerm ctx.Locale.Language "unit"}}</th><th>{{BizTerm ctx.Locale.Language "active"}}</th>{{if .CanWriteMaterials}}<th>{{BizTerm ctx.Locale.Language "edit"}}</th>{{end}}</tr></thead>
+		<tbody>
+			{{range .Materials}}
+				<tr><td>{{.Code}}</td><td>{{.Name}}</td><td>{{.Spec}}</td><td>{{.Unit}}</td><td>{{if .Disabled}}{{BizTerm ctx.Locale.Language "disabled"}}{{else}}{{BizTerm ctx.Locale.Language "active"}}{{end}}</td>{{if $.CanWriteMaterials}}<td><a href="{{$.BizRoot}}/materials/{{.ID}}">{{BizTerm ctx.Locale.Language "edit"}}</a></td>{{end}}</tr>
+			{{else}}
+				<tr><td colspan="{{if .CanWriteMaterials}}6{{else}}5{{end}}">{{BizTerm ctx.Locale.Language "empty_materials"}}</td></tr>
+			{{end}}
+		</tbody>
+	</table>
+	<div class="ui secondary menu">
+		{{if .PreviousPage}}<a class="item" href="{{.PreviousPage}}">{{BizTerm ctx.Locale.Language "previous"}}</a>{{end}}
+		{{if .NextPage}}<a class="item" href="{{.NextPage}}">{{BizTerm ctx.Locale.Language "next"}}</a>{{end}}
+	</div>
+</div>
+{{template "base/footer" .}}

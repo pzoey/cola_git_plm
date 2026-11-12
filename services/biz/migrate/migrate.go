@@ -14,7 +14,7 @@ import (
 	"xorm.io/xorm"
 )
 
-const LatestVersion int64 = 1
+const LatestVersion int64 = 2
 
 const schemaName = "cola"
 
@@ -45,7 +45,7 @@ func EnsureUpToDate(ctx context.Context, x db.EngineMigration) error {
 type migration func(context.Context, db.EngineMigration) error
 
 func Migrate(ctx context.Context, x db.EngineMigration) error {
-	return run(ctx, x, []migration{createOperationAudit})
+	return run(ctx, x, []migration{createOperationAudit, createMaterial})
 }
 
 // The caller holds Gitea's global migration lock across native and business migrations.
