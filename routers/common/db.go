@@ -14,6 +14,7 @@ import (
 	"gitea.dev/modules/log"
 	"gitea.dev/modules/setting"
 	"gitea.dev/modules/setting/config"
+	biz_migrate "gitea.dev/services/biz/migrate"
 	"gitea.dev/services/versioned_migration"
 )
 
@@ -54,5 +55,5 @@ func migrateWithSetting(ctx context.Context, x db.EngineMigration) error {
 		log.Fatal(`"database.AUTO_MIGRATION" is disabled, but current database version %d is not equal to the expected version %d.`+
 			`You can set "database.AUTO_MIGRATION" to true or migrate manually by running "gitea [--config /path/to/app.ini] migrate"`, current, expected)
 	}
-	return nil
+	return biz_migrate.EnsureUpToDate(ctx, x)
 }
