@@ -16,8 +16,11 @@ import (
 	repo_model "gitea.dev/models/repo"
 	"gitea.dev/models/unittest"
 	user_model "gitea.dev/models/user"
+	schema "gitea.dev/modules/biz/composition"
 	"gitea.dev/modules/git"
 	"gitea.dev/services/biz/access"
+	composition_service "gitea.dev/services/biz/composition"
+	"gitea.dev/services/biz/material"
 	"gitea.dev/services/biz/product"
 	files_service "gitea.dev/services/repository/files"
 	"gitea.dev/tests"
@@ -236,5 +239,59 @@ func TestBizProductInitialization(t *testing.T) {
 		pending := unittest.AssertExistsAndLoadBean(t, &biz.ProductInitialization{ID: op.ID})
 		assert.True(t, pending.Failed)
 		assert.Equal(t, "initialization_changed", pending.FailureCode)
+	})
+}
+
+func TestBizComposition(t *testing.T) {
+	onGiteaRun(t, func(t *testing.T, _ *url.URL) {
+		ctx := t.Context()
+		owner := unittest.AssertExistsAndLoadBean(t, &user_model.User{ID: 2})
+		scope, err := access.New(ctx, owner, 3)
+		require.NoError(t, err)
+		op, err := product.Initialize(ctx, scope, product.InitializeOptions{Fields: product.Fields{Name: "Composition product", OwnerID: 2}, Code: "COMPOSITION", RequestID: uuid.NewString()})
+		require.NoError(t, err)
+		_, err = material.Create(ctx, scope, "CAP", material.Fields{Name: "Current name", Unit: "pcs"}, uuid.NewString())
+		require.NoError(t, err)
+		session := loginUser(t, "user2")
+		base := fmt.Sprintf("/-/biz/org3/products/%d/composition", op.ProductID)
+		session.MakeRequest(t, NewRequest(t, "GET", base), http.StatusOK)
+		content := schema.Header + "L1,CAP,<script>snapshot</script>,,01.000,pcs,note\n"
+		fields := map[string]string{"sha": op.InitSHA, "source": "csv", "content": content, "view": "table"}
+		resp := session.MakeRequest(t, NewRequestWithValues(t, "POST", base+"/preview", fields), http.StatusOK)
+		doc := NewHTMLParser(t, resp.Body)
+		assert.Equal(t, "L1", doc.doc.Find(`input[name="line_id"]`).AttrOr("value", ""))
+		assert.Equal(t, "1", doc.doc.Find(`input[name="quantity"]`).AttrOr("value", ""))
+		assert.Equal(t, "<script>snapshot</script>", doc.doc.Find(`input[name="material_name"]`).AttrOr("value", ""))
+		assert.Zero(t, doc.doc.Find("tbody script, pre script").Length())
+		assert.Contains(t, doc.doc.Find("pre").Text(), "新增物料 CAP")
+		fields = map[string]string{"sha": op.InitSHA, "source": "table", "view": "csv", "line_id": "L1", "material_code": "CAP", "material_name": "<script>snapshot</script>", "specification": "", "quantity": "1", "unit": "pcs", "note": "note"}
+		resp = session.MakeRequest(t, NewRequestWithValues(t, "POST", base+"/preview", fields), http.StatusOK)
+		doc = NewHTMLParser(t, resp.Body)
+		expected := schema.Header + "L1,CAP,<script>snapshot</script>,,1,pcs,note\n"
+		assert.Equal(t, expected, doc.doc.Find("textarea").Text())
+		snapshot, err := composition_service.Read(ctx, scope, op.ProductID, "")
+		require.NoError(t, err)
+		assert.Equal(t, op.InitSHA, snapshot.SHA)
+		assert.Empty(t, snapshot.Rows, "preview never writes the repository")
+		fields = map[string]string{"sha": op.InitSHA, "source": "csv", "view": "table", "content": strings.Replace(expected, "note\n", "unknown\n", 1)}
+		session.MakeRequest(t, NewRequestWithValues(t, "POST", base+"/preview", fields), http.StatusUnprocessableEntity)
+		_, repo, err := product.Get(ctx, scope, op.ProductID)
+		require.NoError(t, err)
+		result, err := files_service.ChangeRepoFiles(ctx, repo, owner, &files_service.ChangeRepoFilesOptions{OldBranch: "main", NewBranch: "snapshot-test", Files: []*files_service.ChangeRepoFile{{Operation: "update", TreePath: "bom.csv", ContentReader: strings.NewReader(expected)}}, Message: "test historical snapshot"})
+		require.NoError(t, err)
+		_, err = db.GetEngine(ctx).Where("org_id = ? AND code = ?", 3, "CAP").Cols("name", "unit", "disabled").Update(&biz.Material{Name: "Later master name", Unit: "kg", Disabled: true})
+		require.NoError(t, err)
+		snapshot, err = composition_service.Read(ctx, scope, op.ProductID, result.Commit.SHA)
+		require.NoError(t, err)
+		require.Len(t, snapshot.Rows, 1)
+		assert.Equal(t, "<script>snapshot</script>", snapshot.Rows[0].MaterialName)
+		assert.Equal(t, "pcs", snapshot.Rows[0].Unit)
+		preview, err := composition_service.FromRows(ctx, scope, snapshot.Rows, snapshot.Rows)
+		require.NoError(t, err)
+		require.Len(t, preview.Warnings, 1)
+		session.MakeRequest(t, NewRequest(t, "GET", base+"?ref="+result.Commit.SHA+"&view=csv"), http.StatusOK)
+		member := loginUser(t, "user4")
+		member.MakeRequest(t, NewRequest(t, "GET", base), http.StatusNotFound)
+		session.MakeRequest(t, NewRequest(t, "GET", fmt.Sprintf("/-/biz/org6/products/%d/composition", op.ProductID)), http.StatusNotFound)
 	})
 }

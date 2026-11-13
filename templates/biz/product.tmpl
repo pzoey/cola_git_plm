@@ -6,6 +6,7 @@
 	<p>{{.Product.Repository.Description}}</p>
 	<p>{{BizTerm ctx.Locale.Language "product_hint"}}</p>
 	<div class="ui secondary stackable menu">
+		<a class="item" href="{{.BizRoot}}/products/{{.Product.ID}}/composition">{{BizTerm ctx.Locale.Language "composition"}}</a>
 		<a class="item" href="{{.Product.Repository.Link}}">{{BizTerm ctx.Locale.Language "engineering_assets"}}</a>
 		<a class="item" href="{{.Product.Repository.Link}}/commits/branch/{{PathEscapeSegments .Product.Repository.DefaultBranch}}">{{BizTerm ctx.Locale.Language "change_history"}}</a>
 		<a class="item" href="{{.Product.Repository.Link}}/branches">{{BizTerm ctx.Locale.Language "work_schemes"}}</a>

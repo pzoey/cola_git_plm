@@ -18,6 +18,7 @@ import (
 	repo_model "gitea.dev/models/repo"
 	"gitea.dev/models/unit"
 	user_model "gitea.dev/models/user"
+	schema "gitea.dev/modules/biz/composition"
 	"gitea.dev/modules/git"
 	"gitea.dev/modules/globallock"
 	"gitea.dev/modules/log"
@@ -31,7 +32,7 @@ import (
 	"xorm.io/builder"
 )
 
-const BOMHeader = "line_id,material_code,material_name,specification,quantity,unit,note\n"
+const BOMHeader = schema.Header
 
 var ErrInitializationChanged = errors.New("initialization files or request changed; manual review required")
 
@@ -280,14 +281,7 @@ func recoverEmptyRepository(ctx context.Context, repo *repo_model.Repository) er
 }
 
 func initializationFiles(op *biz.ProductInitialization) (map[string]string, error) {
-	metadata := struct {
-		SchemaVersion int `yaml:"schemaVersion"`
-		Product       struct {
-			Code string `yaml:"code"`
-			Name string `yaml:"name"`
-		} `yaml:"product"`
-		BOMSchemaVersion int `yaml:"bomSchemaVersion"`
-	}{SchemaVersion: 1, BOMSchemaVersion: 1}
+	metadata := schema.Metadata{SchemaVersion: schema.SchemaVersion, BOMSchemaVersion: schema.SchemaVersion}
 	metadata.Product.Code, metadata.Product.Name = op.Code, op.Name
 	data, err := yaml.Marshal(metadata)
 	if err != nil {

@@ -6,6 +6,18 @@ package terminology
 import "strings"
 
 var terms = map[string][2]string{
+	"composition":                {"产品组成", "Product composition"},
+	"snapshot_name":              {"该版名称", "Version name"},
+	"quantity":                   {"数量", "Quantity"},
+	"remove_row":                 {"删除项", "Remove item"},
+	"add_row":                    {"添加物料", "Add material"},
+	"preview_changes":            {"预览变更", "Preview changes"},
+	"change_summary":             {"变更摘要", "Change summary"},
+	"no_changes":                 {"没有实际变更。", "No actual changes."},
+	"empty_composition":          {"当前组成草稿为空。", "This composition draft is empty."},
+	"composition_preview_hint":   {"表格与CSV读取同一版本的组成。当前仅预览，不会写入正式版本。", "The table and CSV show the same version. Previewing does not write to a formal version."},
+	"invalid_composition":        {"组成文件不存在或格式不符合要求；请检查表头、行标识、物料、正数数量和Schema版本。已输入的内容不会写入Git。", "Composition files are missing or invalid. Check headers, row IDs, materials, positive quantities and schema versions. Entered content is not written to Git."},
+	"inactive_snapshot_warning":  {"原样保留的历史物料已停用", "An unchanged historical material is inactive"},
 	"products":                   {"产品", "Products"},
 	"new_product":                {"新增产品", "New product"},
 	"new_product_hint":           {"创建私有产品资料库及标准组成草稿，初始负责人为创建人；之后可编辑产品信息。", "Create a private product repository with a standard composition draft. You are its initial owner; product details can be edited later."},
