@@ -1,377 +1,238 @@
-
 {{template "base/head" .}}
 
 <div class="page-content odm-page">
-	<div class="ui container">
+    <div class="ui container">
 
-		<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:24px;">
-			<div>
-				<h2 class="ui header">创建新产品</h2>
-				<div class="ui sub header">创建产品工程档案及对应的 Git 仓库</div>
-			</div>
-			<a class="ui button" href="{{AppSubUrl}}/odm/products">
-				返回产品库
-			</a>
-		</div>
+        {{template "base/alert" .}}
 
-		<form class="ui form" id="product-create-form"
-			onsubmit="event.preventDefault();submitProduct();">
+        <div style="margin-bottom:24px">
+            <a href="{{AppSubUrl}}/odm/products">
+                产品库
+            </a>
+            <h2 class="ui header">创建全新产品</h2>
+            <div class="muted">
+                建立产品档案及初始研发版本
+            </div>
+        </div>
 
-			<!-- 一、产品基本信息 -->
-			<div class="ui segment">
-				<h3 class="ui dividing header">产品基本信息</h3>
+        <form class="ui form"
+              method="post"
+              action="{{AppSubUrl}}/odm/products">
 
-				<div class="required field">
-					<label>产品名称</label>
-					<input type="text" id="product-name"
-						placeholder="请输入产品名称" required>
-				</div>
+            {{.CsrfTokenHtml}}
 
-				<div class="two fields">
-					<div class="required field">
-						<label>产品编号</label>
-						<input type="text" id="product-code"
-							placeholder="例如：PRD-2026-001" required>
-					</div>
+            <div class="ui segment">
+                <h3 class="ui dividing header">
+                    产品基本信息
+                </h3>
 
-					<div class="required field">
-						<label>产品分类</label>
-						<select id="product-category" required
-							onchange="loadCategoryAttributes(this.value)">
-							<option value="">请选择产品分类</option>
-							<option value="1">智能投影仪</option>
-							<option value="2">智能硬件</option>
-							<option value="3">电子配件</option>
-						</select>
-					</div>
-				</div>
+                <div class="required field">
+                    <label>产品名称</label>
+                    <input type="text"
+                           name="product_name"
+                           value="{{.ProductName}}"
+                           placeholder="请输入产品名称"
+                           required>
+                </div>
 
-				<div class="field">
-					<label>产品描述</label>
-					<textarea id="product-description" rows="3"
-						placeholder="介绍产品的用途、定位及基本情况"></textarea>
-				</div>
-			</div>
+                <div class="two fields">
+                    <div class="required field">
+                        <label>产品编号</label>
+                        <input type="text"
+                               name="product_code"
+                               value="{{.ProductCode}}"
+                               placeholder="请输入产品编号"
+                               required>
+                    </div>
 
-			<!-- 二、产品扩展属性 -->
-			<div class="ui segment">
-				<h3 class="ui dividing header">产品扩展属性</h3>
+                    <div class="required field">
+                        <label>产品分类</label>
+                        <select name="category_id"
+                                id="product-category"
+                                required
+                                onchange="loadProductAttributes(this.value)">
+                            <option value="">请选择产品分类</option>
 
-				<div class="ui info message" id="attribute-hint">
-					请选择产品分类，系统将自动加载该分类配置的扩展属性。
-				</div>
+                            {{range .Categories}}
+                            <option value="{{.ID}}">
+                                {{.Name}}
+                            </option>
+                            {{end}}
+                        </select>
+                    </div>
+                </div>
 
-				<div id="product-attributes">
-				</div>
+                <div class="field">
+                    <label>产品描述</label>
+                    <textarea name="description"
+                              rows="3"
+                              placeholder="请输入产品描述">{{.Description}}</textarea>
+                </div>
+            </div>
 
-				<div id="attribute-empty" style="display:none;padding:20px;text-align:center;color:var(--color-text-secondary);">
-					当前分类暂无产品级扩展属性。
-				</div>
-			</div>
+            <div class="ui segment">
+                <h3 class="ui dividing header">
+                    产品属性
+                </h3>
 
-			<!-- 三、工程仓库设置 -->
-			<div class="ui segment">
-				<h3 class="ui dividing header">工程仓库设置</h3>
+                <div id="product-attributes">
+                    <div class="ui info message">
+                        请选择产品分类，系统将自动加载对应的产品属性。
+                    </div>
+                </div>
+            </div>
 
-				<div class="two fields">
-					<div class="required field">
-						<label>仓库名称</label>
-						<input type="text" id="repo-name"
-							placeholder="例如：smart-projector" required>
-					</div>
+            <div class="ui segment">
+                <h3 class="ui dividing header">
+                    初始研发版本
+                </h3>
 
-					<div class="required field">
-						<label>所属组织</label>
-						<input type="text" id="repo-owner"
-							placeholder="请输入组织名称" required>
-					</div>
-				</div>
+                <div class="two fields">
+                    <div class="required field">
+                        <label>版本编号</label>
+                        <input name="version_code"
+                               placeholder="例如：V1.0"
+                               required>
+                    </div>
 
-				<div class="field">
-					<label>默认分支</label>
-					<input type="text" id="default-branch"
-						value="main">
-					<div class="help">
-						产品创建后，默认分支将作为首个产品版本的工程基础。
-					</div>
-				</div>
+                    <div class="field">
+                        <label>版本名称</label>
+                        <input name="version_name"
+                               placeholder="例如：第一代产品">
+                    </div>
+                </div>
 
-				<div class="field">
-					<label>初始化仓库</label>
-					<div class="ui checkbox">
-						<input type="checkbox" id="repo-readme" checked>
-						<label>创建 README 文件</label>
-					</div>
-				</div>
-			</div>
+                <div class="field">
+                    <label>版本说明</label>
+                    <textarea name="version_description"
+                              rows="3"></textarea>
+                </div>
+            </div>
 
-			<!-- 操作按钮 -->
-			<div style="display:flex;justify-content:flex-end;gap:12px;margin-bottom:40px;">
-				<a class="ui button" href="{{AppSubUrl}}/odm/products">
-					取消
-				</a>
-				<button type="submit" class="ui primary button">
-					{{svg "octicon-plus"}}
-					创建产品
-				</button>
-			</div>
+            <div style="display:flex;justify-content:flex-end;gap:12px;margin-bottom:40px">
 
-		</form>
-	</div>
+                <a class="ui button"
+                   href="{{AppSubUrl}}/odm/products">
+                    取消
+                </a>
+
+                <button class="ui primary button"
+                        type="submit">
+                    {{svg "octicon-plus"}}
+                    创建产品
+                </button>
+            </div>
+
+        </form>
+    </div>
 </div>
 
 <script>
-// ==========================================
-// 演示属性配置
-// 后续由后端根据产品分类返回
-// ==========================================
+async function loadProductAttributes(categoryID) {
+    const container =
+        document.getElementById('product-attributes');
 
-const categoryAttributes = {
-	"1": [
-		{
-			id: 1,
-			name: "产品颜色",
-			code: "product_color",
-			type: "multi_select",
-			unit: "",
-			required: false,
-			options: [
-				{value: "black", label: "黑色"},
-				{value: "white", label: "白色"},
-				{value: "gray", label: "灰色"}
-			]
-		},
-		{
-			id: 2,
-			name: "产品重量",
-			code: "product_weight",
-			type: "number",
-			unit: "kg",
-			required: false
-		},
-		{
-			id: 3,
-			name: "产品尺寸",
-			code: "product_size",
-			type: "text",
-			unit: "mm",
-			required: false
-		}
-	],
+    container.innerHTML =
+        '<div class="ui active inline loader"></div>';
 
-	"2": [
-		{
-			id: 4,
-			name: "产品颜色",
-			code: "product_color",
-			type: "multi_select",
-			required: false,
-			options: [
-				{value: "black", label: "黑色"},
-				{value: "white", label: "白色"}
-			]
-		},
-		{
-			id: 5,
-			name: "产品重量",
-			code: "product_weight",
-			type: "number",
-			unit: "kg",
-			required: true
-		}
-	],
+    if (!categoryID) {
+        container.innerHTML =
+            '<div class="ui info message">请选择产品分类。</div>';
+        return;
+    }
 
-	"3": [
-		{
-			id: 6,
-			name: "接口类型",
-			code: "interface_type",
-			type: "multi_select",
-			required: true,
-			options: [
-				{value: "usb", label: "USB"},
-				{value: "hdmi", label: "HDMI"},
-				{value: "type_c", label: "Type-C"}
-			]
-		}
-	]
-};
+    try {
+        const response = await fetch(
+            '{{AppSubUrl}}/odm/categories/' +
+            categoryID + '/product-attributes'
+        );
 
-// ==========================================
-// 动态生成属性表单
-// ==========================================
+        if (!response.ok) {
+            throw new Error('属性加载失败');
+        }
 
-function loadCategoryAttributes(categoryId) {
-	const container = document.getElementById("product-attributes");
-	const hint = document.getElementById("attribute-hint");
-	const empty = document.getElementById("attribute-empty");
+        const attributes = await response.json();
 
-	container.innerHTML = "";
+        container.innerHTML = '';
 
-	if (!categoryId) {
-		hint.style.display = "";
-		empty.style.display = "none";
-		return;
-	}
+        if (!attributes || attributes.length === 0) {
+            container.textContent = '当前分类暂无产品级属性。';
+            return;
+        }
 
-	hint.style.display = "none";
+        attributes.forEach(attr => {
+            if (!attr.visible) return;
 
-	const attributes = categoryAttributes[categoryId] || [];
-	const productAttributes = attributes.filter(
-		attr => !attr.scope || attr.scope === "product"
-	);
+            const field = document.createElement('div');
+            field.className = attr.required
+                ? 'required field'
+                : 'field';
 
-	if (productAttributes.length === 0) {
-		empty.style.display = "";
-		return;
-	}
+            const label = document.createElement('label');
+            label.textContent =
+                attr.attribute_name +
+                (attr.unit ? ' (' + attr.unit + ')' : '');
 
-	empty.style.display = "none";
+            field.appendChild(label);
 
-	productAttributes.forEach(attr => {
-		const field = document.createElement("div");
-		field.className = attr.required
-			? "required field"
-			: "field";
+            let input;
 
-		const label = document.createElement("label");
-		label.textContent = attr.name +
-			(attr.unit ? " (" + attr.unit + ")" : "");
+            if (attr.data_type === 'textarea') {
+                input = document.createElement('textarea');
+                input.rows = 3;
+            } else if (
+                attr.data_type === 'select' ||
+                attr.data_type === 'multi_select'
+            ) {
+                input = document.createElement('select');
 
-		field.appendChild(label);
+                if (attr.data_type === 'multi_select') {
+                    input.multiple = true;
+                } else {
+                    input.add(new Option('请选择', ''));
+                }
 
-		let input;
+                (attr.options || []).forEach(option => {
+                    input.add(new Option(
+                        option.label,
+                        option.value
+                    ));
+                });
+            } else if (attr.data_type === 'boolean') {
+                input = document.createElement('select');
+                input.add(new Option('请选择', ''));
+                input.add(new Option('是', 'true'));
+                input.add(new Option('否', 'false'));
+            } else {
+                input = document.createElement('input');
 
-		if (attr.type === "textarea") {
-			input = document.createElement("textarea");
-			input.rows = 3;
-		} else if (attr.type === "select" ||
-			attr.type === "multi_select") {
+                const types = {
+                    number: 'number',
+                    date: 'date',
+                    datetime: 'datetime-local',
+                    url: 'url'
+                };
 
-			input = document.createElement("select");
+                input.type =
+                    types[attr.data_type] || 'text';
+            }
 
-			if (attr.type === "multi_select") {
-				input.multiple = true;
-				input.size = Math.min(attr.options.length, 4);
-			} else {
-				const placeholder = document.createElement("option");
-				placeholder.value = "";
-				placeholder.textContent = "请选择";
-				input.appendChild(placeholder);
-			}
+            input.name =
+                'attributes[' + attr.attribute_id + ']';
 
-			(attr.options || []).forEach(option => {
-				const item = document.createElement("option");
-				item.value = option.value;
-				item.textContent = option.label;
-				input.appendChild(item);
-			});
+            input.required = attr.required;
 
-		} else if (attr.type === "boolean") {
-			input = document.createElement("select");
+            if (attr.unit) {
+                input.dataset.unit = attr.unit;
+            }
 
-			[
-				{value: "", label: "请选择"},
-				{value: "true", label: "是"},
-				{value: "false", label: "否"}
-			].forEach(option => {
-				const item = document.createElement("option");
-				item.value = option.value;
-				item.textContent = option.label;
-				input.appendChild(item);
-			});
+            field.appendChild(input);
+            container.appendChild(field);
+        });
 
-		} else {
-			input = document.createElement("input");
-
-			const inputTypes = {
-				number: "number",
-				date: "date",
-				datetime: "datetime-local",
-				url: "url"
-			};
-
-			input.type = inputTypes[attr.type] || "text";
-		}
-
-		input.name = "attribute_" + attr.id;
-		input.dataset.attributeId = attr.id;
-		input.dataset.attributeCode = attr.code;
-
-		if (attr.required) {
-			input.required = true;
-		}
-
-		if (attr.type === "number" && attr.unit) {
-			input.step = "any";
-		}
-
-		field.appendChild(input);
-		container.appendChild(field);
-	});
-}
-
-// ==========================================
-// 仓库名称自动生成
-// ==========================================
-
-document.getElementById("product-name").addEventListener("input", function() {
-	const repoName = document.getElementById("repo-name");
-
-	if (!repoName.dataset.manual) {
-		repoName.value = this.value
-			.toLowerCase()
-			.trim()
-			.replace(/\s+/g, "-")
-			.replace(/[^a-z0-9._-]/g, "");
-	}
-});
-
-document.getElementById("repo-name").addEventListener("input", function() {
-	this.dataset.manual = "true";
-});
-
-// ==========================================
-// 收集表单数据
-// ==========================================
-
-function submitProduct() {
-	const attributes = {};
-
-	document.querySelectorAll(
-		"#product-attributes [data-attribute-id]"
-	).forEach(input => {
-		let value;
-
-		if (input.multiple) {
-			value = Array.from(input.selectedOptions)
-				.map(option => option.value);
-		} else {
-			value = input.value;
-		}
-
-		attributes[input.dataset.attributeCode] = value;
-	});
-
-	const data = {
-		product: {
-			name: document.getElementById("product-name").value,
-			code: document.getElementById("product-code").value,
-			category_id: document.getElementById("product-category").value,
-			description: document.getElementById("product-description").value
-		},
-		attributes: attributes,
-		repository: {
-			name: document.getElementById("repo-name").value,
-			owner: document.getElementById("repo-owner").value,
-			default_branch: document.getElementById("default-branch").value,
-			initialize_readme: document.getElementById("repo-readme").checked
-		}
-	};
-
-	console.log("产品创建数据：", data);
-
-	alert("前端原型验证通过，产品创建接口待接入。请在浏览器控制台查看提交数据。");
+    } catch (error) {
+        container.textContent = error.message;
+    }
 }
 </script>
 

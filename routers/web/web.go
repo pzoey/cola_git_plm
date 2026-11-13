@@ -520,6 +520,39 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 	// ODM workspace
 	m.Get("/odm", reqSignIn, odm.Index)
 	m.Get("/odm/products", reqSignIn, odm.ProductList)
+	// 产品创建
+	m.Get("/odm/products/new",
+		reqSignIn,
+		odm.ProductNew,
+	)
+
+	m.Post("/odm/products",
+		reqSignIn,
+		odm.ProductCreate,
+	)
+
+	// 产品升级
+	m.Get("/odm/products/versions/new",
+		reqSignIn,
+		odm.ProductVersionNew,
+	)
+
+	m.Post("/odm/products/{id}/versions",
+		reqSignIn,
+		odm.ProductVersionCreate,
+	)
+
+	// 分类动态属性
+	m.Get("/odm/categories/{id}/product-attributes",
+		reqSignIn,
+		odm.ProductAttributes,
+	)
+
+	// 产品详情
+	m.Get("/odm/products/{id}",
+		reqSignIn,
+		odm.ProductDetail,
+	)
 	m.Get("/sitemap.xml", sitemapEnabled, optExploreSignIn, HomeSitemap)
 	m.Group("/.well-known", func() {
 		m.Get("/openid-configuration", auth.OIDCWellKnown)

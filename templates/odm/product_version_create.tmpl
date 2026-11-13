@@ -1,238 +1,216 @@
-
 {{template "base/head" .}}
 
 <div class="page-content odm-page">
-	<div class="ui container">
+    <div class="ui container">
 
-		<div style="margin-bottom:24px;">
-			<div class="ui breadcrumb">
-				<a class="section" href="{{AppSubUrl}}/odm">工作台</a>
-				<i class="right chevron icon divider"></i>
-				<a class="section" href="{{AppSubUrl}}/odm/products">产品库</a>
-				<i class="right chevron icon divider"></i>
-				<a class="section" href="{{.Product.Link}}">{{.Product.ProductName}}</a>
-				<i class="right chevron icon divider"></i>
-				<div class="active section">创建产品版本</div>
-			</div>
-			<h2 class="ui header">创建产品版本</h2>
-			<div class="muted">为当前产品创建新的工程版本及对应分支。</div>
-		</div>
+        {{template "base/alert" .}}
 
-		<form class="ui form" method="post"
-			action="{{AppSubUrl}}/odm/products/{{.Product.ID}}/versions">
+        <div style="margin-bottom:24px;">
+            <a href="{{AppSubUrl}}/odm/products">
+                产品库
+            </a>
 
-			{{.CsrfTokenHtml}}
+            <h2 class="ui header">
+                创建产品升级版本
+            </h2>
 
-			<!-- 产品信息 -->
-			<div class="ui segment">
-				<h3 class="ui dividing header">所属产品</h3>
+            <div class="muted">
+                为已有产品建立新的研发版本。
+            </div>
+        </div>
 
-				<div class="field">
-					<label>产品名称</label>
-					<div class="ui input">
-						<input type="text"
-							value="{{.Product.ProductName}}" readonly>
-					</div>
-				</div>
+        <form class="ui form"
+              method="get"
+              action="{{AppSubUrl}}/odm/products/versions/new"
+              id="product-select-form">
 
-				<div class="two fields">
-					<div class="field">
-						<label>产品编号</label>
-						<input type="text"
-							value="{{.Product.ProductCode}}" readonly>
-					</div>
-					<div class="field">
-						<label>产品分类</label>
-						<input type="text"
-							value="{{.Product.CategoryName}}" readonly>
-					</div>
-				</div>
-			</div>
+            <div class="ui segment">
+                <h3 class="ui dividing header">
+                    选择产品
+                </h3>
 
-			<!-- 版本基本信息 -->
-			<div class="ui segment">
-				<h3 class="ui dividing header">版本基本信息</h3>
+                <div class="required field">
+                    <label>所属产品</label>
 
-				<div class="required field">
-					<label>版本编号</label>
-					<input type="text" name="version_code"
-						placeholder="例如：V1.0" required>
-				</div>
+                    <select name="product_id"
+                            onchange="this.form.submit()"
+                            required>
+                        <option value="">请选择已有产品</option>
 
-				<div class="field">
-					<label>版本名称</label>
-					<input type="text" name="version_name"
-						placeholder="请输入版本名称">
-				</div>
+                        {{range .Products}}
+                        <option value="{{.ID}}"
+                            {{if and $.SelectedProductID (eq .ID $.SelectedProductID)}}selected{{end}}>
+                            {{.ProductName}}（{{.ProductCode}}）
+                        </option>
+                        {{end}}
+                    </select>
+                </div>
+            </div>
 
-				<div class="field">
-					<label>版本说明</label>
-					<textarea name="description" rows="3"
-						placeholder="说明本版本的目标和主要变化"></textarea>
-				</div>
+        </form>
 
-				<div class="two fields">
-					<div class="field">
-						<label>版本状态</label>
-						<select name="version_status">
-							{{range .VersionStatuses}}
-							<option value="{{.Value}}">{{.Label}}</option>
-							{{end}}
-						</select>
-					</div>
-					<div class="field">
-						<label>计划发布日期</label>
-						<input type="date" name="release_date">
-					</div>
-				</div>
-			</div>
+        {{if .Product}}
 
-			<!-- Git 分支 -->
-			<div class="ui segment">
-				<h3 class="ui dividing header">工程分支</h3>
+        <form class="ui form"
+              method="post"
+              action="{{AppSubUrl}}/odm/products/{{.Product.ID}}/versions">
 
-				<div class="grouped fields">
-					<label>分支处理方式</label>
+            {{.CsrfTokenHtml}}
 
-					<div class="field">
-						<div class="ui radio checkbox">
-							<input type="radio" name="branch_mode"
-								value="create" checked>
-							<label>创建新分支</label>
-						</div>
-					</div>
+            <div class="ui segment">
+                <h3 class="ui dividing header">
+                    产品信息
+                </h3>
 
-					<div class="field">
-						<div class="ui radio checkbox">
-							<input type="radio" name="branch_mode"
-								value="existing">
-							<label>关联已有分支</label>
-						</div>
-					</div>
-				</div>
+                <div class="field">
+                    <label>产品名称</label>
+                    <input value="{{.Product.ProductName}}" readonly>
+                </div>
 
-				<div id="new-branch-fields">
-					<div class="required field">
-						<label>新分支名称</label>
-						<input type="text" name="branch_name"
-							placeholder="请输入 Git Branch 名称">
-					</div>
+                <div class="two fields">
+                    <div class="field">
+                        <label>产品编号</label>
+                        <input value="{{.Product.ProductCode}}" readonly>
+                    </div>
 
-					<div class="field">
-						<label>分支起始点</label>
-						<select name="base_branch_id">
-							<option value="">使用仓库默认分支</option>
-							{{range .Branches}}
-							<option value="{{.ID}}">{{.Name}}</option>
-							{{end}}
-						</select>
-					</div>
-				</div>
+                    <div class="field">
+                        <label>产品分类</label>
+                        <input value="{{.Product.CategoryName}}" readonly>
+                    </div>
+                </div>
+            </div>
 
-				<div id="existing-branch-fields" style="display:none;">
-					<div class="required field">
-						<label>选择已有分支</label>
-						<select name="existing_branch_id">
-							<option value="">请选择分支</option>
-							{{range .AvailableBranches}}
-							<option value="{{.ID}}">{{.Name}}</option>
-							{{end}}
-						</select>
-					</div>
-				</div>
+            <div class="ui segment">
+                <h3 class="ui dividing header">
+                    新版本信息
+                </h3>
 
-				<div class="ui info message">
-					一个产品版本必须对应当前产品 Repository 下的一个 Gitea Branch。
-					同一个 Branch 不允许重复关联。
-				</div>
-			</div>
+                <div class="required field">
+                    <label>版本编号</label>
+                    <input type="text"
+                           name="version_code"
+                           placeholder="例如：V1.1"
+                           required>
+                </div>
 
-			<!-- 版本扩展属性 -->
-			<div class="ui segment">
-				<h3 class="ui dividing header">版本扩展属性</h3>
+                <div class="field">
+                    <label>版本名称</label>
+                    <input type="text"
+                           name="version_name"
+                           placeholder="例如：第二代升级版本">
+                </div>
 
-				<div class="muted" style="margin-bottom:16px;">
-					以下字段根据产品分类配置自动生成。
-				</div>
+                <div class="field">
+                    <label>版本说明</label>
+                    <textarea name="description"
+                              rows="4"
+                              placeholder="请说明本次升级的目标和主要变化"></textarea>
+                </div>
 
-				{{range .VersionAttributes}}
-				<div class="{{if .Required}}required {{end}}field">
-					<label>
-						{{.AttributeName}}
-						{{if .Unit}}({{.Unit}}){{end}}
-					</label>
+                <div class="field">
+                    <label>计划发布日期</label>
+                    <input type="date" name="release_date">
+                </div>
+            </div>
 
-					{{if eq .DataType "textarea"}}
-					<textarea name="attributes[{{.AttributeCode}}]"
-						rows="3"
-						{{if .Required}}required{{end}}></textarea>
+            <div class="ui segment">
+                <h3 class="ui dividing header">
+                    版本属性
+                </h3>
 
-					{{else if eq .DataType "select"}}
-					<select name="attributes[{{.AttributeCode}}]"
-						{{if .Required}}required{{end}}>
-						<option value="">请选择</option>
-						{{range .Options}}
-						<option value="{{.Value}}">{{.Label}}</option>
-						{{end}}
-					</select>
+                <div class="muted" style="margin-bottom:16px;">
+                    根据产品分类中配置的版本级属性自动生成。
+                </div>
 
-					{{else if eq .DataType "multi_select"}}
-					<select multiple
-						name="attributes[{{.AttributeCode}}]"
-						{{if .Required}}required{{end}}>
-						{{range .Options}}
-						<option value="{{.Value}}">{{.Label}}</option>
-						{{end}}
-					</select>
+                {{range .VersionAttributes}}
+                {{if .Visible}}
+                <div class="{{if .Required}}required {{end}}field">
+                    <label>
+                        {{.AttributeName}}
+                        {{if .Unit}}({{.Unit}}){{end}}
+                    </label>
 
-					{{else if eq .DataType "boolean"}}
-					<select name="attributes[{{.AttributeCode}}]">
-						<option value="">请选择</option>
-						<option value="true">是</option>
-						<option value="false">否</option>
-					</select>
+                    {{if eq .DataType "textarea"}}
 
-					{{else}}
-					<input
-						type="{{if eq .DataType "number"}}number{{else if eq .DataType "date"}}date{{else if eq .DataType "url"}}url{{else}}text{{end}}"
-						name="attributes[{{.AttributeCode}}]"
-						{{if .Required}}required{{end}}>
-					{{end}}
-				</div>
-				{{else}}
-				<div class="ui message">
-					当前产品分类尚未配置版本级扩展属性。
-				</div>
-				{{end}}
-			</div>
+                    <textarea
+                        name="attributes[{{.AttributeID}}]"
+                        rows="3"
+                        {{if .Required}}required{{end}}></textarea>
 
-			<!-- 操作 -->
-			<div style="display:flex;justify-content:flex-end;gap:12px;margin-bottom:40px;">
-				<a class="ui button" href="{{.Product.Link}}">
-					取消
-				</a>
-				<button class="ui primary button" type="submit">
-					{{svg "octicon-plus"}}
-					创建产品版本
-				</button>
-			</div>
+                    {{else if eq .DataType "select"}}
 
-		</form>
-	</div>
+                    <select name="attributes[{{.AttributeID}}]"
+                            {{if .Required}}required{{end}}>
+                        <option value="">请选择</option>
+                        {{range .Options}}
+                        <option value="{{.Value}}">{{.Label}}</option>
+                        {{end}}
+                    </select>
+
+                    {{else if eq .DataType "multi_select"}}
+
+                    <select multiple
+                            name="attributes[{{.AttributeID}}]"
+                            {{if .Required}}required{{end}}>
+                        {{range .Options}}
+                        <option value="{{.Value}}">{{.Label}}</option>
+                        {{end}}
+                    </select>
+
+                    {{else if eq .DataType "boolean"}}
+
+                    <select name="attributes[{{.AttributeID}}]">
+                        <option value="">请选择</option>
+                        <option value="true">是</option>
+                        <option value="false">否</option>
+                    </select>
+
+                    {{else}}
+
+                    <input
+                        type="{{if eq .DataType "number"}}number{{else if eq .DataType "date"}}date{{else if eq .DataType "datetime"}}datetime-local{{else if eq .DataType "url"}}url{{else}}text{{end}}"
+                        name="attributes[{{.AttributeID}}]"
+                        {{if .Required}}required{{end}}>
+
+                    {{end}}
+                </div>
+                {{end}}
+                {{else}}
+                <div class="ui message">
+                    当前产品分类尚未配置版本级扩展属性。
+                </div>
+                {{end}}
+            </div>
+
+            <div class="ui info message">
+                创建版本后，系统将自动建立对应的研发空间。
+                原有产品及其版本资料不会被覆盖。
+            </div>
+
+            <div style="display:flex;justify-content:flex-end;gap:12px;margin-bottom:40px;">
+                <a class="ui button"
+                   href="{{AppSubUrl}}/odm/products">
+                    取消
+                </a>
+
+                <button class="ui primary button"
+                        type="submit">
+                    {{svg "octicon-plus"}}
+                    创建升级版本
+                </button>
+            </div>
+
+        </form>
+
+        {{else}}
+
+        <div class="ui info message">
+            请先选择需要升级的产品。
+        </div>
+
+        {{end}}
+
+    </div>
 </div>
-
-<script>
-document.querySelectorAll('input[name="branch_mode"]').forEach(radio => {
-	radio.addEventListener('change', function() {
-		const isCreate = this.value === 'create' && this.checked;
-
-		document.getElementById('new-branch-fields').style.display =
-			isCreate ? '' : 'none';
-
-		document.getElementById('existing-branch-fields').style.display =
-			isCreate ? 'none' : '';
-	});
-});
-</script>
 
 {{template "base/footer" .}}
