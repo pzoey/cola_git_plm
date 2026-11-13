@@ -13,7 +13,6 @@ type ProductVersion struct {
 	ID int64 `xorm:"pk autoincr"`
 
 	ProductID int64 `xorm:"NOT NULL INDEX"`
-	RepoID    int64 `xorm:"NOT NULL"`
 
 	BranchName string `xorm:"VARCHAR(255) NOT NULL"`
 	BranchID   int64  `xorm:"NOT NULL"`

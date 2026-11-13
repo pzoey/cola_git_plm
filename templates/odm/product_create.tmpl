@@ -163,6 +163,10 @@ async function loadProductAttributes(categoryID) {
         attributes.forEach(attr => {
             if (!attr.visible) return;
 
+            if (!attr.editable) {
+                input.disabled = true;
+            }
+
             const field = document.createElement('div');
             field.className = attr.required
                 ? 'required field'

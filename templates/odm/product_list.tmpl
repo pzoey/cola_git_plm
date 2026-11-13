@@ -100,9 +100,11 @@
 					<p class="tw-text-secondary">
 						还没有找到符合条件的产品。
 					</p>
-					<a class="ui primary button" href="{{AppSubUrl}}/repo/create">
-						{{svg "octicon-plus"}} 创建新产品
-					</a>
+					<button class="ui primary button"
+                            type="button"
+                            onclick="openProductCreateWizard()">
+                        {{svg "octicon-plus"}} 添加产品
+                    </button>
 				</div>
 			{{end}}
 
@@ -113,7 +115,5 @@
 
 	</div>
 </div>
-
-{{template "odm/product_create_wizard" .}}
 
 {{template "base/footer" .}}
