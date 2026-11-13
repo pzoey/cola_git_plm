@@ -86,6 +86,7 @@ func AttributeList(ctx *context.Context) {
 // AttributeNew renders the attribute creation page.
 func AttributeNew(ctx *context.Context) {
 	ctx.Data["Title"] = "新增属性"
+	ctx.Data["PageIsAdminODMAttributes"] = true
 	ctx.HTML(http.StatusOK, tplAttributeEdit)
 }
 

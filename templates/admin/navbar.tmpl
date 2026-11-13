@@ -90,7 +90,7 @@
 			</div>
 		</details>
 		{{end}}
-		<details class="item" {{if or .PageIsAdminConfig}}open{{end}}>
+		<details class="item" {{if or .PageIsAdminConfig .PageIsAdminODMAttributes}}open{{end}}>
 			<summary>{{ctx.Locale.Tr "admin.config"}}</summary>
 			<div class="menu">
 				<a class="{{if .PageIsAdminConfigSummary}}active {{end}}item" href="{{AppSubUrl}}/-/admin/config">
