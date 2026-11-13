@@ -1,3 +1,4 @@
+
 {{template "admin/layout_head" (dict "pageClass" "admin odm")}}
 
 <div class="admin-setting-content">
@@ -17,16 +18,13 @@
 
 	<div class="ui attached segment">
 
+		<!-- 当前分类 -->
 		<div class="field">
 			<label>当前产品分类</label>
 			<div class="ui input">
-				<input type="text"
-					value="{{.Category.Name}}"
-					readonly>
+				<input type="text" value="{{.Category.Name}}" readonly>
 			</div>
-			<div class="help">
-				{{.Category.Code}}
-			</div>
+			<div class="help">{{.Category.Code}}</div>
 		</div>
 
 		<div class="ui divider"></div>
@@ -36,9 +34,8 @@
 
 			{{.CsrfTokenHtml}}
 
-			<div style="display:flex;justify-content:space-between;
-				align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:16px;">
-
+			<!-- 已配置属性 -->
+			<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:16px;">
 				<div>
 					<strong>已配置属性</strong>
 					<div class="help">
@@ -46,6 +43,11 @@
 					</div>
 				</div>
 
+				<button type="button" class="ui primary button"
+					id="open-attribute-picker">
+					{{svg "octicon-plus"}}
+					选择属性
+				</button>
 			</div>
 
 			<div class="ui table-container">
@@ -68,59 +70,40 @@
 
 						{{range .Mappings}}
 						<tr data-attribute-id="{{.AttributeID}}">
-
 							<td>
 								<strong>{{.AttributeName}}</strong>
+								<input type="hidden" name="attribute_id[]" value="{{.AttributeID}}">
 							</td>
 
-							<td>
-								<code>{{.AttributeCode}}</code>
-							</td>
-
+							<td><code>{{.AttributeCode}}</code></td>
 							<td>{{.DataType}}</td>
 
 							<td>
-								<select name="value_scope_{{.AttributeID}}"
-									class="ui dropdown">
-									<option value="product"
-										{{if eq .ValueScope "product"}}selected{{end}}>
-										产品级
-									</option>
-									<option value="version"
-										{{if eq .ValueScope "version"}}selected{{end}}>
-										版本级
-									</option>
+								<select name="value_scope_{{.AttributeID}}" class="ui dropdown">
+									<option value="product" {{if eq .ValueScope "product"}}selected{{end}}>产品级</option>
+									<option value="version" {{if eq .ValueScope "version"}}selected{{end}}>版本级</option>
 								</select>
 							</td>
 
 							<td>
-								<div class="ui checkbox">
-									<input type="checkbox"
-										name="required_{{.AttributeID}}"
-										value="true"
-										{{if .Required}}checked{{end}}>
-									<label></label>
-								</div>
+								<input type="checkbox"
+									name="required_{{.AttributeID}}"
+									value="true"
+									{{if .Required}}checked{{end}}>
 							</td>
 
 							<td>
-								<div class="ui checkbox">
-									<input type="checkbox"
-										name="visible_{{.AttributeID}}"
-										value="true"
-										{{if .Visible}}checked{{end}}>
-									<label></label>
-								</div>
+								<input type="checkbox"
+									name="visible_{{.AttributeID}}"
+									value="true"
+									{{if .Visible}}checked{{end}}>
 							</td>
 
 							<td>
-								<div class="ui checkbox">
-									<input type="checkbox"
-										name="editable_{{.AttributeID}}"
-										value="true"
-										{{if .Editable}}checked{{end}}>
-									<label></label>
-								</div>
+								<input type="checkbox"
+									name="editable_{{.AttributeID}}"
+									value="true"
+									{{if .Editable}}checked{{end}}>
 							</td>
 
 							<td>
@@ -132,22 +115,15 @@
 							</td>
 
 							<td class="right aligned">
-								<button type="button"
-									class="ui mini basic button"
-									onclick="removeAttribute(this)">
+								<button type="button" class="ui mini basic button remove-attribute">
 									移除
 								</button>
 							</td>
-
-							<input type="hidden"
-								name="attribute_id[]"
-								value="{{.AttributeID}}">
-
 						</tr>
 						{{else}}
 						<tr id="empty-attribute-row">
 							<td colspan="9" class="center aligned">
-								暂无配置属性，请从下方添加。
+								暂无配置属性，请点击「选择属性」添加。
 							</td>
 						</tr>
 						{{end}}
@@ -156,179 +132,95 @@
 				</table>
 			</div>
 
-			<div class="ui divider"></div>
-
-			<h4 class="ui dividing header">添加属性</h4>
-
-			<div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
-
-				<div style="flex:1;min-width:220px;">
-					<select id="available-attribute-select"
-						class="ui dropdown">
-						<option value="">请选择属性定义</option>
-
-						{{range .AvailableAttributes}}
-						<option value="{{.ID}}"
-							data-name="{{.AttributeName}}"
-							data-code="{{.AttributeCode}}"
-							data-type="{{.DataType}}">
-							{{.AttributeName}}（{{.AttributeCode}}）
-						</option>
-						{{end}}
-					</select>
-				</div>
-
-				<button type="button"
-					class="ui primary button"
-					onclick="addAttribute()">
-					{{svg "octicon-plus"}}
-					添加属性
-				</button>
-
-			</div>
-
-			<div class="help">
-				只能选择属性定义库中已经创建并启用的属性。
-			</div>
-
+			<!-- 保存区域 -->
 			<div class="ui secondary segment"
-				style="display:flex;justify-content:space-between;
-				align-items:center;flex-wrap:wrap;gap:12px;margin-top:20px;">
+				style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-top:20px;">
 
 				<span class="tw-text-secondary">
-					共 <strong id="attribute-count">{{len .Mappings}}</strong> 个属性
+					当前配置 <strong id="attribute-count">{{len .Mappings}}</strong> 个属性
+					<div class="help">新增和移除操作需要点击保存配置才会写入数据库。</div>
 				</span>
 
 				<button type="submit" class="ui primary button">
 					{{svg "octicon-check"}}
 					保存配置
 				</button>
-
 			</div>
 
 		</form>
+	</div>
+</div>
+
+<!-- 属性选择弹窗 -->
+<div id="attribute-picker-modal"
+	style="display:none;position:fixed;inset:0;z-index:1100;background:rgba(0,0,0,.55);padding:30px 16px;overflow-y:auto;">
+
+	<div style="background:var(--color-body);color:var(--color-text);border:1px solid var(--color-border);border-radius:8px;width:100%;max-width:720px;margin:5vh auto;padding:24px;">
+
+		<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;">
+			<div>
+				<h3 style="margin:0;">选择属性定义</h3>
+				<div class="help">从已有属性定义库中选择需要装配到当前分类的属性。</div>
+			</div>
+
+			<button type="button" class="ui basic button" id="close-attribute-picker">
+				关闭
+			</button>
+		</div>
+
+		<!-- 搜索 -->
+		<div class="ui input fluid" style="margin-bottom:16px;">
+			<input type="text"
+				id="attribute-search"
+				placeholder="搜索属性名称或编码...">
+		</div>
+
+		<div id="attribute-picker-message"
+			class="ui warning message"
+			style="display:none;">
+		</div>
+
+		<!-- 属性候选列表 -->
+		<div id="attribute-picker-list"
+			style="max-height:400px;overflow-y:auto;border:1px solid var(--color-border);border-radius:6px;">
+
+			{{range .AvailableAttributes}}
+			<div class="attribute-picker-item"
+				data-id="{{.ID}}"
+				data-name="{{.AttributeName}}"
+				data-code="{{.AttributeCode}}"
+				data-type="{{.DataType}}"
+				style="display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px;border-bottom:1px solid var(--color-border);">
+
+				<div style="min-width:0;">
+					<div><strong>{{.AttributeName}}</strong></div>
+					<div class="help">
+						<code>{{.AttributeCode}}</code>
+						<span style="margin-left:8px;">{{.DataType}}</span>
+					</div>
+				</div>
+
+				<button type="button"
+					class="ui small primary button select-attribute">
+					加入配置
+				</button>
+			</div>
+			{{else}}
+			<div class="center aligned" style="padding:30px;">
+				当前没有可选择的属性定义。
+			</div>
+			{{end}}
+
+		</div>
+
+		<div style="display:flex;justify-content:flex-end;margin-top:20px;">
+			<button type="button" class="ui button" id="cancel-attribute-picker">
+				完成选择
+			</button>
+		</div>
 
 	</div>
 </div>
 
-<script>
-function addAttribute() {
-	const select = document.getElementById('available-attribute-select');
-	const option = select.options[select.selectedIndex];
-
-	if (!option || !option.value) {
-		alert('请先选择一个属性');
-		return;
-	}
-
-	const id = option.value;
-	const tbody = document.getElementById('category-attribute-list');
-
-	if (tbody.querySelector('[data-attribute-id="' + id + '"]')) {
-		alert('该属性已经添加');
-		return;
-	}
-
-	const emptyRow = document.getElementById('empty-attribute-row');
-	if (emptyRow) {
-		emptyRow.remove();
-	}
-
-	const name = option.dataset.name;
-	const code = option.dataset.code;
-	const type = option.dataset.type;
-
-	const row = document.createElement('tr');
-	row.dataset.attributeId = id;
-
-	row.innerHTML = `
-		<td><strong>${escapeHTML(name)}</strong></td>
-		<td><code>${escapeHTML(code)}</code></td>
-		<td>${escapeHTML(type)}</td>
-
-		<td>
-			<select name="value_scope_${id}" class="ui dropdown">
-				<option value="product" selected>产品级</option>
-				<option value="version">版本级</option>
-			</select>
-		</td>
-
-		<td>
-			<div class="ui checkbox">
-				<input type="checkbox" name="required_${id}" value="true">
-				<label></label>
-			</div>
-		</td>
-
-		<td>
-			<div class="ui checkbox">
-				<input type="checkbox" name="visible_${id}" value="true" checked>
-				<label></label>
-			</div>
-		</td>
-
-		<td>
-			<div class="ui checkbox">
-				<input type="checkbox" name="editable_${id}" value="true" checked>
-				<label></label>
-			</div>
-		</td>
-
-		<td>
-			<input type="number" name="sort_order_${id}"
-				value="${tbody.querySelectorAll('tr[data-attribute-id]').length + 1}"
-				min="1" style="width:65px;">
-		</td>
-
-		<td class="right aligned">
-			<button type="button" class="ui mini basic button"
-				onclick="removeAttribute(this)">移除</button>
-		</td>
-
-		<input type="hidden" name="attribute_id[]" value="${id}">
-	`;
-
-	tbody.appendChild(row);
-
-	select.value = '';
-	updateAttributeCount();
-}
-
-function removeAttribute(button) {
-	button.closest('tr').remove();
-	updateAttributeCount();
-
-	const tbody = document.getElementById('category-attribute-list');
-
-	if (tbody.querySelectorAll('tr[data-attribute-id]').length === 0) {
-		const row = document.createElement('tr');
-		row.id = 'empty-attribute-row';
-		row.innerHTML = `
-			<td colspan="9" class="center aligned">
-				暂无配置属性，请从下方添加。
-			</td>
-		`;
-		tbody.appendChild(row);
-	}
-}
-
-function updateAttributeCount() {
-	const count = document.querySelectorAll(
-		'#category-attribute-list tr[data-attribute-id]'
-	).length;
-
-	document.getElementById('attribute-count').textContent = count;
-}
-
-function escapeHTML(value) {
-	return String(value).replace(/[&<>"']/g, char => ({
-		'&': '&amp;',
-		'<': '&lt;',
-		'>': '&gt;',
-		'"': '&quot;',
-		"'": '&#39;'
-	})[char]);
-}
-</script>
 
 {{template "admin/layout_footer" .}}

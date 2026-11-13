@@ -23,6 +23,7 @@ import {initRepoPullRequestReview, initRepoIssueFilterItemLabel} from './feature
 import {initRepoEllipsisButton, initCommitStatuses, initAvatarStackPopup, initCommitFileHistoryFollowRename} from './features/repo-commit.ts';
 import {initRepoTopicBar} from './features/repo-home.ts';
 import {initAdminCommon} from './features/admin/common.ts';
+import {initODMCategoryAttribute} from './features/admin/odm-category-attribute.ts';
 import {initRepoCodeView} from './features/repo-code.ts';
 import {initSshKeyFormParser} from './features/sshkey-helper.ts';
 import {initUserSettings} from './features/user-settings.ts';
@@ -112,6 +113,7 @@ const initPerformanceTracer = callInitFunctions([
   initPackagesView,
 
   initAdminCommon,
+  initODMCategoryAttribute,
   initAdminUserListSearchForm,
   initAdminConfigs,
   initAdminSelfCheck,

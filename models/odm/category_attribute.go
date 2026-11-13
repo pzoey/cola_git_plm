@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"gitea.dev/models/db"
+	"gitea.dev/modules/log"
 )
 
 // CategoryAttribute represents the attribute configuration
@@ -83,9 +84,21 @@ func CreateCategoryAttribute(ctx context.Context, configuration *CategoryAttribu
 		return fmt.Errorf("invalid category or attribute ID")
 	}
 
-	_, err := db.GetEngine(ctx).Insert(configuration)
+	affected, err := db.GetEngine(ctx).Insert(configuration)
+
+	log.Info(
+		"ODM category attribute insert: affected=%d, err=%v, data=%+v",
+		affected,
+		err,
+		configuration,
+	)
+
 	if err != nil {
 		return fmt.Errorf("create ODM category attribute: %w", err)
+	}
+
+	if affected == 0 {
+		return fmt.Errorf("create ODM category attribute: no row inserted")
 	}
 
 	return nil

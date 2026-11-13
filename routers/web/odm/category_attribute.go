@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"strconv"
 
+	"gitea.dev/modules/log"
 	"gitea.dev/modules/setting"
 	"gitea.dev/modules/templates"
 	"gitea.dev/services/context"
@@ -14,7 +15,6 @@ const (
 	tplCategoryAttribute templates.TplName = "admin/odm/category_attribute"
 )
 
-// CategoryAttribute renders the attribute configuration page of a category.
 func CategoryAttribute(ctx *context.Context) {
 	categoryID := ctx.PathParamInt64("id")
 	if categoryID <= 0 {
@@ -22,12 +22,21 @@ func CategoryAttribute(ctx *context.Context) {
 		return
 	}
 
+	// 查询真实产品分类
+	category, err := odm_service.GetCategory(ctx, categoryID)
+	if err != nil {
+		ctx.NotFound()
+		return
+	}
+
+	// 查询当前分类已装配的属性
 	configurations, err := odm_service.ListCategoryAttributeConfigs(ctx, categoryID)
 	if err != nil {
 		ctx.ServerErrorAuto(err)
 		return
 	}
 
+	// 查询属性定义库中尚未装配的可用属性
 	availableAttributes, err := odm_service.ListAvailableCategoryAttributes(ctx, categoryID)
 	if err != nil {
 		ctx.ServerErrorAuto(err)
@@ -36,19 +45,10 @@ func CategoryAttribute(ctx *context.Context) {
 
 	ctx.Data["Title"] = "分类属性配置"
 	ctx.Data["CategoryID"] = categoryID
-
-	// The category master data is not yet connected.
-	// Keep the existing template usable without inventing category information.
-	ctx.Data["Category"] = struct {
-		ID   int64
-		Name string
-		Code string
-	}{
-		ID: categoryID,
-	}
-
+	ctx.Data["Category"] = category
 	ctx.Data["Mappings"] = configurations
 	ctx.Data["AvailableAttributes"] = availableAttributes
+
 	ctx.Data["PageIsAdminODMAttributes"] = true
 
 	ctx.HTML(http.StatusOK, tplCategoryAttribute)
@@ -62,7 +62,32 @@ func CategoryAttributeCreate(ctx *context.Context) {
 		return
 	}
 
-	attributeIDs := ctx.FormStrings("attribute_id[]")
+	if err := ctx.Req.ParseForm(); err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+
+	// Log all received form fields.
+	log.Info(
+		"ODM category attribute raw form: PostForm=%+v, Form=%+v",
+		ctx.Req.PostForm,
+		ctx.Req.Form,
+	)
+
+	// Read attribute IDs.
+	attributeIDs := ctx.Req.Form["attribute_id[]"]
+
+	log.Info(
+		"ODM category attribute save: categoryID=%d, attributeIDs=%v",
+		categoryID,
+		attributeIDs,
+	)
+
+	if len(attributeIDs) == 0 {
+		ctx.Flash.Error("没有接收到属性配置", true)
+		ctx.Redirect(categoryAttributeURL(categoryID))
+		return
+	}
 
 	inputs := make([]odm_service.CategoryAttributeInput, 0, len(attributeIDs))
 

@@ -23,7 +23,7 @@
 	<div class="ui attached segment">
 
 		<form class="ui form" method="post"
-			action="{{if .Category}}{{AppSubUrl}}/-/admin/odm/categories/{{.Category.ID}}/edit{{else}}{{AppSubUrl}}/-/admin/odm/categories{{end}}">
+			action="{{if .Category}}{{AppSubUrl}}/-/admin/odm/categories/{{.Category.ID}}/edit{{else}}{{AppSubUrl}}/-/admin/odm/categories/new{{end}}">
 
 			{{.CsrfTokenHtml}}
 
