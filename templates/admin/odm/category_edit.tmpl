@@ -1,0 +1,102 @@
+
+{{template "admin/layout_head" (dict "pageClass" "admin odm")}}
+
+<div class="admin-setting-content">
+
+	<h4 class="ui top attached header">
+		<div class="flex-text-block">
+			{{svg "octicon-list-unordered"}}
+			{{if .Category}}
+				编辑产品分类
+			{{else}}
+				新增产品分类
+			{{end}}
+		</div>
+		<div class="ui right">
+			<a class="ui tiny button"
+				href="{{AppSubUrl}}/-/admin/odm/categories">
+				返回产品分类
+			</a>
+		</div>
+	</h4>
+
+	<div class="ui attached segment">
+
+		<form class="ui form" method="post"
+			action="{{if .Category}}{{AppSubUrl}}/-/admin/odm/categories/{{.Category.ID}}/edit{{else}}{{AppSubUrl}}/-/admin/odm/categories{{end}}">
+
+			{{.CsrfTokenHtml}}
+
+			<h4 class="ui dividing header">基本信息</h4>
+
+			<div class="required field">
+				<label>分类名称</label>
+				<input type="text"
+					name="name"
+					value="{{if .Category}}{{.Category.Name}}{{end}}"
+					placeholder="例如：智能投影仪"
+					maxlength="255"
+					required>
+			</div>
+
+			<div class="required field">
+				<label>分类编码</label>
+				<input type="text"
+					name="code"
+					value="{{if .Category}}{{.Category.Code}}{{end}}"
+					placeholder="例如：projector"
+					pattern="[a-z][a-z0-9_]*"
+					maxlength="100"
+					{{if .Category}}readonly{{end}}
+					required>
+				<div class="help">
+					使用小写英文字母、数字和下划线。
+					创建后不可修改。
+				</div>
+			</div>
+
+			<div class="field">
+				<label>分类说明</label>
+				<textarea name="description"
+					rows="4"
+					placeholder="描述该产品分类的业务范围和用途">{{if .Category}}{{.Category.Description}}{{end}}</textarea>
+			</div>
+
+			<h4 class="ui dividing header">分类状态</h4>
+
+			<div class="field">
+				<label>状态</label>
+				<select name="status" class="ui dropdown">
+					<option value="enabled"
+						{{if or (not .Category) (eq .Category.Status "enabled")}}selected{{end}}>
+						启用
+					</option>
+					<option value="disabled"
+						{{if and .Category (eq .Category.Status "disabled")}}selected{{end}}>
+						停用
+					</option>
+				</select>
+			</div>
+
+			<div class="ui divider"></div>
+
+			<div style="display:flex;justify-content:space-between;margin-top:24px;">
+
+				<a class="ui button"
+					href="{{AppSubUrl}}/-/admin/odm/categories">
+					取消
+				</a>
+
+				<button type="submit" class="ui primary button">
+					{{svg "octicon-check"}}
+					{{if .Category}}保存修改{{else}}创建分类{{end}}
+				</button>
+
+			</div>
+
+		</form>
+
+	</div>
+</div>
+
+{{template "admin/layout_footer" .}}

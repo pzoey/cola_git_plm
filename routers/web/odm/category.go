@@ -1,0 +1,174 @@
+package odm
+
+import (
+	"net/http"
+
+	odm_model "gitea.dev/models/odm"
+	"gitea.dev/modules/setting"
+	"gitea.dev/modules/templates"
+	"gitea.dev/services/context"
+	odm_service "gitea.dev/services/odm"
+)
+
+const (
+	tplCategoryList templates.TplName = "admin/odm/category_list"
+	tplCategoryEdit templates.TplName = "admin/odm/category_edit"
+)
+
+// CategoryList renders the category list.
+func CategoryList(ctx *context.Context) {
+	page := ctx.FormInt("page")
+	if page <= 0 {
+		page = 1
+	}
+
+	pageSize := setting.UI.Admin.UserPagingNum
+	if pageSize <= 0 {
+		pageSize = 20
+	}
+
+	keyword := ctx.FormTrim("q")
+	status := ctx.FormTrim("status")
+
+	if status != "" && status != "enabled" && status != "disabled" {
+		status = ""
+	}
+
+	categories, total, err := odm_service.ListCategories(
+		ctx,
+		odm_model.CategoryListOptions{
+			Keyword:  keyword,
+			Status:   status,
+			Page:     page,
+			PageSize: pageSize,
+		},
+	)
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+
+	enabledCount, err := odm_service.CountCategories(ctx, "enabled")
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+
+	disabledCount, err := odm_service.CountCategories(ctx, "disabled")
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+
+	ctx.Data["Title"] = "产品分类"
+	ctx.Data["Categories"] = categories
+	ctx.Data["Keyword"] = keyword
+	ctx.Data["Status"] = status
+	ctx.Data["Total"] = total
+	ctx.Data["EnabledCount"] = enabledCount
+	ctx.Data["DisabledCount"] = disabledCount
+	ctx.Data["PageIsAdminODMAttributes"] = true
+
+	ctx.Data["Page"] = context.NewPagerBuilder(ctx).
+		TotalCount(total).
+		PerPageLimit(pageSize).
+		CurPage(page).
+		Build()
+
+	ctx.HTML(http.StatusOK, tplCategoryList)
+}
+
+// CategoryCreate creates a category.
+func CategoryCreate(ctx *context.Context) {
+	input := readCategoryInput(ctx)
+
+	if err := odm_service.CreateCategory(ctx, input); err != nil {
+		ctx.Flash.Error(err.Error(), true)
+		ctx.Redirect(categoryListURL())
+		return
+	}
+
+	ctx.Flash.Success("产品分类创建成功")
+	ctx.Redirect(categoryListURL())
+}
+
+// CategoryUpdate updates a category.
+func CategoryUpdate(ctx *context.Context) {
+	id := ctx.PathParamInt64("id")
+	if id <= 0 {
+		ctx.NotFound()
+		return
+	}
+
+	input := readCategoryInput(ctx)
+
+	if err := odm_service.UpdateCategory(ctx, id, input); err != nil {
+		ctx.Flash.Error(err.Error(), true)
+		ctx.Redirect(categoryListURL())
+		return
+	}
+
+	ctx.Flash.Success("产品分类更新成功")
+	ctx.Redirect(categoryListURL())
+}
+
+// CategoryUpdateStatus updates category status.
+func CategoryUpdateStatus(ctx *context.Context) {
+	id := ctx.PathParamInt64("id")
+	if id <= 0 {
+		ctx.NotFound()
+		return
+	}
+
+	status := ctx.FormTrim("status")
+
+	if err := odm_service.SetCategoryStatus(ctx, id, status); err != nil {
+		ctx.Flash.Error(err.Error(), true)
+		ctx.Redirect(categoryListURL())
+		return
+	}
+
+	ctx.Flash.Success("产品分类状态更新成功")
+	ctx.Redirect(categoryListURL())
+}
+
+func readCategoryInput(ctx *context.Context) odm_service.CategoryInput {
+	return odm_service.CategoryInput{
+		Name:        ctx.FormTrim("name"),
+		Code:        ctx.FormTrim("code"),
+		Description: ctx.FormTrim("description"),
+		Status:      ctx.FormTrim("status"),
+	}
+}
+
+func categoryListURL() string {
+	return setting.AppSubURL + "/-/admin/odm/categories"
+}
+
+// CategoryNew renders the category creation page.
+func CategoryNew(ctx *context.Context) {
+	ctx.Data["Title"] = "新增产品分类"
+	ctx.Data["PageIsAdminODMAttributes"] = true
+	ctx.HTML(http.StatusOK, tplCategoryEdit)
+}
+
+// CategoryEdit renders the category editing page.
+func CategoryEdit(ctx *context.Context) {
+	id := ctx.PathParamInt64("id")
+	if id <= 0 {
+		ctx.NotFound()
+		return
+	}
+
+	category, err := odm_service.GetCategory(ctx, id)
+	if err != nil {
+		ctx.NotFound()
+		return
+	}
+
+	ctx.Data["Title"] = "编辑产品分类"
+	ctx.Data["Category"] = category
+	ctx.Data["PageIsAdminODMAttributes"] = true
+
+	ctx.HTML(http.StatusOK, tplCategoryEdit)
+}

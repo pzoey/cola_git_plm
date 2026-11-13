@@ -751,8 +751,9 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 
 	// ***** START: Admin *****
 
-	// ODM attribute management
+	// ODM management
 	m.Group("/-/admin/odm", func() {
+		// Attribute management
 		m.Get("/attributes", odm.AttributeList)
 
 		m.Combo("/attributes/new").
@@ -761,8 +762,25 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 
 		m.Get("/attributes/{id}/edit", odm.AttributeEdit)
 		m.Post("/attributes/{id}/edit", odm.AttributeUpdate)
-
 		m.Post("/attributes/{id}/status", odm.AttributeUpdateStatus)
+
+		// Category management
+		m.Get("/categories", odm.CategoryList)
+
+		m.Combo("/categories/new").
+			Get(odm.CategoryNew).
+			Post(odm.CategoryCreate)
+
+		m.Combo("/categories/{id}/edit").
+			Get(odm.CategoryEdit).
+			Post(odm.CategoryUpdate)
+
+		m.Post("/categories/{id}/status", odm.CategoryUpdateStatus)
+		// Category attribute configuration
+		m.Get("/categories/{id}/attributes", odm.CategoryAttribute)
+		m.Post("/categories/{id}/attributes", odm.CategoryAttributeCreate)
+		m.Post("/categories/{id}/attributes/delete", odm.CategoryAttributeDelete)
+
 	}, adminReq)
 
 	m.Group("/-/admin", func() {
