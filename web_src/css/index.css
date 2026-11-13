@@ -48,6 +48,7 @@
 @import "./features/cropper.css";
 @import "./features/console.css";
 @import "./features/captcha.css";
+@import "./features/odm.css";
 
 @import "./markup/attention.css";
 @import "./markup/content.css";

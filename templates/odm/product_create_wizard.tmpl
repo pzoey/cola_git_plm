@@ -1,68 +1,63 @@
-<div class="ui small modal" id="product-create-wizard">
+
+<dialog id="product-create-wizard" class="modal-dialog product-create-wizard">
+
     <div class="header">
-        创建产品
+        <span>创建产品</span>
+        <button class="close-modal" type="button" aria-label="关闭"></button>
     </div>
 
     <div class="content">
-        <p class="tw-text-secondary">
-            请选择本次产品研发的类型。
-        </p>
+        <div class="product-wizard-intro">
+            选择你希望进行的产品研发操作
+        </div>
 
-        <div class="ui two cards">
+        <div class="product-wizard-options">
 
-            <div class="card">
-                <div class="content">
-                    <div class="header">
-                        {{svg "octicon-package-plus" 24}}
-                        全新产品研发
-                    </div>
-                    <div class="description">
-                        创建一个全新的产品档案，
-                        并建立对应的研发空间和初始版本。
-                    </div>
-                </div>
-                <div class="extra content">
-                    <a class="ui primary fluid button"
-                       href="{{AppSubUrl}}/odm/products/new">
-                        创建全新产品
-                    </a>
-                </div>
-            </div>
+            <a class="product-wizard-option"
+               href="{{AppSubUrl}}/odm/products/new">
 
-            <div class="card">
-                <div class="content">
-                    <div class="header">
-                        {{svg "octicon-git-branch" 24}}
-                        现有产品升级
-                    </div>
-                    <div class="description">
-                        选择已有产品，创建新的研发版本，
-                        保留原有产品资料。
-                    </div>
+                <div class="product-wizard-icon">
+                    {{svg "octicon-package" 28}}
                 </div>
-                <div class="extra content">
-                    <a class="ui fluid button"
-                       href="{{AppSubUrl}}/odm/products/versions/new">
-                        创建产品升级版本
-                    </a>
+
+                <div class="product-wizard-title">
+                    全新产品研发
                 </div>
-            </div>
+
+                <div class="product-wizard-description">
+                    创建全新的产品档案，建立初始研发版本及工程资料。
+                </div>
+
+                <div class="product-wizard-action">
+                    开始创建
+                    {{svg "octicon-arrow-right"}}
+                </div>
+
+            </a>
+
+            <a class="product-wizard-option"
+               href="{{AppSubUrl}}/odm/products/versions/new">
+
+                <div class="product-wizard-icon">
+                    {{svg "octicon-git-branch" 28}}
+                </div>
+
+                <div class="product-wizard-title">
+                    现有产品升级
+                </div>
+
+                <div class="product-wizard-description">
+                    基于已有产品创建新的研发版本，保留原有产品资料。
+                </div>
+
+                <div class="product-wizard-action">
+                    创建升级版本
+                    {{svg "octicon-arrow-right"}}
+                </div>
+
+            </a>
 
         </div>
     </div>
 
-    <div class="actions">
-        <button class="ui button"
-                type="button"
-                onclick="$('#product-create-wizard').modal('hide')">
-            取消
-        </button>
-    </div>
-</div>
-
-<script>
-function openProductCreateWizard() {
-    $('#product-create-wizard')
-        .modal('show');
-}
-</script>
+</dialog>

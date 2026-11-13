@@ -542,11 +542,6 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 	// 	odm.ProductVersionCreate,
 	// )
 
-	m.Get("/odm/categories/{id}/product-attributes",
-		reqSignIn,
-		odm.ProductAttributes,
-	)
-
 	// 分类动态属性
 	m.Get("/odm/categories/{id}/product-attributes",
 		reqSignIn,

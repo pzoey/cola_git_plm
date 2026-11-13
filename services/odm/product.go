@@ -29,7 +29,7 @@ type ProductAttribute struct {
 	Visible       bool
 	Editable      bool
 	DefaultValue  string
-	Options       []odm_model.AttributeOption
+	Options       []AttributeOption
 }
 
 // 产品创建

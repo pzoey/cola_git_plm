@@ -4,6 +4,9 @@
 package odm
 
 import (
+	"context"
+	"fmt"
+	"strings"
 	"time"
 
 	"gitea.dev/models/db"
@@ -36,4 +39,69 @@ func (Product) TableName() string {
 
 func init() {
 	db.RegisterModel(new(Product))
+}
+
+// GetProductByID returns a product by ID.
+func GetProductByID(ctx context.Context, id int64) (*Product, error) {
+	if id <= 0 {
+		return nil, fmt.Errorf("invalid ODM product ID")
+	}
+
+	product := new(Product)
+
+	has, err := db.GetEngine(ctx).ID(id).Get(product)
+	if err != nil {
+		return nil, fmt.Errorf("get ODM product: %w", err)
+	}
+
+	if !has {
+		return nil, fmt.Errorf("ODM product %d not found", id)
+	}
+
+	return product, nil
+}
+
+// ListProducts returns filtered and paginated products.
+func ListProducts(
+	ctx context.Context,
+	keyword string,
+	page int,
+	pageSize int,
+) ([]*Product, int64, error) {
+	if page <= 0 {
+		page = 1
+	}
+
+	if pageSize <= 0 {
+		pageSize = 20
+	}
+
+	countQuery := db.GetEngine(ctx).Table("odm_product")
+	listQuery := db.GetEngine(ctx).Table("odm_product")
+
+	if keyword = strings.TrimSpace(keyword); keyword != "" {
+		like := "%" + strings.ToLower(keyword) + "%"
+		condition := "(LOWER(product_name) LIKE ? OR LOWER(product_code) LIKE ?)"
+
+		countQuery = countQuery.Where(condition, like, like)
+		listQuery = listQuery.Where(condition, like, like)
+	}
+
+	total, err := countQuery.Count(new(Product))
+	if err != nil {
+		return nil, 0, fmt.Errorf("count ODM products: %w", err)
+	}
+
+	products := make([]*Product, 0)
+
+	err = listQuery.
+		Desc("updated_at").
+		Limit(pageSize, (page-1)*pageSize).
+		Find(&products)
+
+	if err != nil {
+		return nil, 0, fmt.Errorf("list ODM products: %w", err)
+	}
+
+	return products, total, nil
 }

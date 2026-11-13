@@ -124,3 +124,15 @@ func ProductAttributes(ctx *context.Context) {
 
 	ctx.JSON(http.StatusOK, result)
 }
+
+// ProductDetail renders the product detail page.
+func ProductDetail(ctx *context.Context) {
+	productID := ctx.PathParamInt64("id")
+	if productID <= 0 {
+		ctx.NotFound()
+		return
+	}
+
+	ctx.Flash.Info("产品详情功能待接入。", true)
+	ctx.Redirect(setting.AppSubURL + "/odm/products")
+}

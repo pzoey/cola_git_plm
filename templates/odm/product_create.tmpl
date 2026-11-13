@@ -163,10 +163,6 @@ async function loadProductAttributes(categoryID) {
         attributes.forEach(attr => {
             if (!attr.visible) return;
 
-            if (!attr.editable) {
-                input.disabled = true;
-            }
-
             const field = document.createElement('div');
             field.className = attr.required
                 ? 'required field'
@@ -225,6 +221,10 @@ async function loadProductAttributes(categoryID) {
                 'attributes[' + attr.attribute_id + ']';
 
             input.required = attr.required;
+
+            if (!attr.editable) {
+                input.disabled = true;
+            }
 
             if (attr.unit) {
                 input.dataset.unit = attr.unit;

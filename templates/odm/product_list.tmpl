@@ -14,11 +14,11 @@
 					统一管理产品及其工程资料
 				</div>
 			</div>
-			<button class="ui primary button"
-                type="button"
-                onclick="openProductCreateWizard()">
-            {{svg "octicon-plus"}} 添加产品
-        </button>
+            <button class="ui primary button show-modal"
+                    type="button"
+                    data-modal="#product-create-wizard">
+                {{svg "octicon-plus"}} 添加产品
+            </button>
 		</div>
 
 		<!-- 搜索和排序 -->
@@ -100,9 +100,9 @@
 					<p class="tw-text-secondary">
 						还没有找到符合条件的产品。
 					</p>
-					<button class="ui primary button"
+                    <button class="ui primary button show-modal"
                             type="button"
-                            onclick="openProductCreateWizard()">
+                            data-modal="#product-create-wizard">
                         {{svg "octicon-plus"}} 添加产品
                     </button>
 				</div>
