@@ -1,4 +1,4 @@
-
+ 
 {{template "admin/layout_head" (dict "pageClass" "admin odm")}}
 
 <div class="admin-setting-content">
@@ -9,11 +9,11 @@
 			产品分类
 		</div>
 		<div class="ui right">
-			<button class="ui primary tiny button"
-				onclick="alert('新增分类功能待接入')">
+			<a class="ui primary tiny button"
+				href="{{AppSubUrl}}/admin/odm/categories/new">
 				{{svg "octicon-plus"}}
 				新增分类
-			</button>
+			</a>
 		</div>
 	</h4>
 
@@ -24,6 +24,7 @@
 
 		<form class="ui form" method="get">
 			<div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
+
 				<div class="ui input" style="flex:1;min-width:220px;">
 					<input type="text" name="q"
 						value="{{.Keyword}}"
@@ -32,13 +33,17 @@
 
 				<select name="status" class="ui dropdown" style="min-width:130px;">
 					<option value="">全部状态</option>
-					<option value="enabled">启用</option>
-					<option value="disabled">停用</option>
+					<option value="enabled" {{if eq .Status "enabled"}}selected{{end}}>启用</option>
+					<option value="disabled" {{if eq .Status "disabled"}}selected{{end}}>停用</option>
 				</select>
 
 				<button class="ui button" type="submit">
 					{{svg "octicon-search"}} 查询
 				</button>
+
+				<a class="ui button" href="{{AppSubUrl}}/admin/odm/categories">
+					重置
+				</a>
 			</div>
 		</form>
 	</div>
@@ -57,90 +62,50 @@
 					<th class="right aligned">操作</th>
 				</tr>
 			</thead>
+
 			<tbody>
+				{{range .Categories}}
 				<tr>
-					<td>1</td>
-					<td><strong>智能投影仪</strong></td>
-					<td><code>projector</code></td>
-					<td>智能投影设备及相关产品</td>
-					<td>8</td>
-					<td>12</td>
-					<td><span class="ui green label">启用</span></td>
+					<td>{{.ID}}</td>
+					<td><strong>{{.Name}}</strong></td>
+					<td><code>{{.Code}}</code></td>
+					<td>{{.Description}}</td>
+					<td>{{.AttributeCount}}</td>
+					<td>{{.ProductCount}}</td>
+					<td>
+						{{if eq .Status "enabled"}}
+							<span class="ui green label">启用</span>
+						{{else}}
+							<span class="ui grey label">停用</span>
+						{{end}}
+					</td>
 					<td class="right aligned">
-						<a href="{{AppSubUrl}}/admin/odm/categories/1/attributes">
+						<a href="{{AppSubUrl}}/admin/odm/categories/{{.ID}}/attributes">
 							属性配置
 						</a>
 						<span class="tw-mx-1">·</span>
-						<a href="#" onclick="alert('编辑分类功能待接入');return false;">
+						<a href="{{AppSubUrl}}/admin/odm/categories/{{.ID}}/edit">
 							编辑
 						</a>
 					</td>
 				</tr>
-
+				{{else}}
 				<tr>
-					<td>2</td>
-					<td><strong>智能硬件</strong></td>
-					<td><code>smart_hardware</code></td>
-					<td>智能硬件及电子设备</td>
-					<td>5</td>
-					<td>8</td>
-					<td><span class="ui green label">启用</span></td>
-					<td class="right aligned">
-						<a href="{{AppSubUrl}}/admin/odm/categories/2/attributes">
-							属性配置
-						</a>
-						<span class="tw-mx-1">·</span>
-						<a href="#" onclick="alert('编辑分类功能待接入');return false;">
-							编辑
-						</a>
+					<td colspan="8" class="center aligned">
+						暂无产品分类
 					</td>
 				</tr>
-
-				<tr>
-					<td>3</td>
-					<td><strong>电子配件</strong></td>
-					<td><code>electronic_accessories</code></td>
-					<td>电子产品配件及周边组件</td>
-					<td>3</td>
-					<td>6</td>
-					<td><span class="ui green label">启用</span></td>
-					<td class="right aligned">
-						<a href="{{AppSubUrl}}/admin/odm/categories/3/attributes">
-							属性配置
-						</a>
-						<span class="tw-mx-1">·</span>
-						<a href="#" onclick="alert('编辑分类功能待接入');return false;">
-							编辑
-						</a>
-					</td>
-				</tr>
-
-				<tr>
-					<td>4</td>
-					<td><strong>其他产品</strong></td>
-					<td><code>other</code></td>
-					<td>未归入其他分类的产品</td>
-					<td>0</td>
-					<td>2</td>
-					<td><span class="ui grey label">停用</span></td>
-					<td class="right aligned">
-						<a href="{{AppSubUrl}}/admin/odm/categories/4/attributes">
-							属性配置
-						</a>
-						<span class="tw-mx-1">·</span>
-						<a href="#" onclick="alert('编辑分类功能待接入');return false;">
-							编辑
-						</a>
-					</td>
-				</tr>
+				{{end}}
 			</tbody>
 		</table>
 	</div>
 
 	<div class="ui bottom attached secondary segment">
 		<div class="flex-text-block" style="justify-content:space-between;">
-			<span>共 4 个分类</span>
-			<span class="tw-text-secondary">3 个启用 · 1 个停用</span>
+			<span>共 {{.Total}} 个分类</span>
+			<span class="tw-text-secondary">
+				启用 {{.EnabledCount}} 个 · 停用 {{.DisabledCount}} 个
+			</span>
 		</div>
 	</div>
 

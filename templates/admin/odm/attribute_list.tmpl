@@ -1,20 +1,19 @@
-
+ 
 {{template "admin/layout_head" (dict "pageClass" "admin odm")}}
 
 <div class="admin-setting-content">
 
-	<!-- 页面标题 -->
 	<h4 class="ui top attached header">
 		<div class="flex-text-block">
 			{{svg "octicon-list-unordered"}}
 			属性定义库
 		</div>
 		<div class="ui right">
-			<button class="ui primary tiny button"
-				onclick="alert('新增属性功能待接入')">
+			<a class="ui primary tiny button"
+				href="{{AppSubUrl}}/admin/odm/attributes/new">
 				{{svg "octicon-plus"}}
 				新增属性
-			</button>
+			</a>
 		</div>
 	</h4>
 
@@ -23,7 +22,6 @@
 			统一管理产品及产品版本使用的扩展字段，属性定义可以被不同产品分类重复使用。
 		</div>
 
-		<!-- 搜索及筛选 -->
 		<form class="ui form" method="get">
 			<div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
 
@@ -35,30 +33,34 @@
 
 				<select name="data_type" class="ui dropdown" style="min-width:150px;">
 					<option value="">全部类型</option>
-					<option value="text">单行文本</option>
-					<option value="textarea">多行文本</option>
-					<option value="number">数字</option>
-					<option value="date">日期</option>
-					<option value="boolean">是/否</option>
-					<option value="select">单选</option>
-					<option value="multi_select">多选</option>
-					<option value="url">链接</option>
+					<option value="text" {{if eq .DataType "text"}}selected{{end}}>单行文本</option>
+					<option value="textarea" {{if eq .DataType "textarea"}}selected{{end}}>多行文本</option>
+					<option value="number" {{if eq .DataType "number"}}selected{{end}}>数字</option>
+					<option value="date" {{if eq .DataType "date"}}selected{{end}}>日期</option>
+					<option value="datetime" {{if eq .DataType "datetime"}}selected{{end}}>日期时间</option>
+					<option value="boolean" {{if eq .DataType "boolean"}}selected{{end}}>是/否</option>
+					<option value="select" {{if eq .DataType "select"}}selected{{end}}>单选</option>
+					<option value="multi_select" {{if eq .DataType "multi_select"}}selected{{end}}>多选</option>
+					<option value="url" {{if eq .DataType "url"}}selected{{end}}>链接</option>
 				</select>
 
 				<select name="status" class="ui dropdown" style="min-width:120px;">
 					<option value="">全部状态</option>
-					<option value="enabled">启用</option>
-					<option value="disabled">停用</option>
+					<option value="enabled" {{if eq .Status "enabled"}}selected{{end}}>启用</option>
+					<option value="disabled" {{if eq .Status "disabled"}}selected{{end}}>停用</option>
 				</select>
 
 				<button class="ui button" type="submit">
 					{{svg "octicon-search"}} 查询
 				</button>
+
+				<a class="ui button" href="{{AppSubUrl}}/admin/odm/attributes">
+					重置
+				</a>
 			</div>
 		</form>
 	</div>
 
-	<!-- 属性列表 -->
 	<div class="ui attached table segment">
 		<table class="ui very basic table">
 			<thead>
@@ -75,90 +77,68 @@
 			</thead>
 
 			<tbody>
-				<!-- 原型演示数据，后续替换为后端数据 -->
+				{{range .Attributes}}
 				<tr>
-					<td>1</td>
-					<td><strong>投影分辨率</strong></td>
-					<td><code>projection_resolution</code></td>
-					<td>单选</td>
-					<td>-</td>
-					<td>产品投影分辨率</td>
-					<td><span class="ui green label">启用</span></td>
-					<td class="right aligned">
-						<a href="#" onclick="alert('编辑功能待接入');return false;">编辑</a>
-						<span class="tw-mx-1">·</span>
-						<a href="#" onclick="alert('查看使用情况功能待接入');return false;">使用情况</a>
+					<td>{{.ID}}</td>
+					<td><strong>{{.AttributeName}}</strong></td>
+					<td><code>{{.AttributeCode}}</code></td>
+					<td>{{.DataType}}</td>
+					<td>{{.Unit}}</td>
+					<td>{{.Description}}</td>
+					<td>
+						{{if eq .Status "enabled"}}
+							<span class="ui green label">启用</span>
+						{{else}}
+							<span class="ui grey label">停用</span>
+						{{end}}
 					</td>
-				</tr>
+					<td class="right aligned">
+						<a href="{{AppSubUrl}}/admin/odm/attributes/{{.ID}}/edit">
+							编辑
+						</a>
 
-				<tr>
-					<td>2</td>
-					<td><strong>主控芯片</strong></td>
-					<td><code>main_chip</code></td>
-					<td>单行文本</td>
-					<td>-</td>
-					<td>产品主控芯片型号</td>
-					<td><span class="ui green label">启用</span></td>
-					<td class="right aligned">
-						<a href="#" onclick="alert('编辑功能待接入');return false;">编辑</a>
 						<span class="tw-mx-1">·</span>
-						<a href="#" onclick="alert('查看使用情况功能待接入');return false;">使用情况</a>
-					</td>
-				</tr>
 
-				<tr>
-					<td>3</td>
-					<td><strong>产品颜色</strong></td>
-					<td><code>product_color</code></td>
-					<td>多选</td>
-					<td>-</td>
-					<td>产品支持的颜色</td>
-					<td><span class="ui green label">启用</span></td>
-					<td class="right aligned">
-						<a href="#" onclick="alert('编辑功能待接入');return false;">编辑</a>
-						<span class="tw-mx-1">·</span>
-						<a href="#" onclick="alert('查看使用情况功能待接入');return false;">使用情况</a>
-					</td>
-				</tr>
+						<form method="post"
+							action="{{AppSubUrl}}/admin/odm/attributes/{{.ID}}/status"
+							style="display:inline;">
+							{{$.CsrfTokenHtml}}
 
-				<tr>
-					<td>4</td>
-					<td><strong>产品重量</strong></td>
-					<td><code>product_weight</code></td>
-					<td>数字</td>
-					<td>kg</td>
-					<td>产品净重量</td>
-					<td><span class="ui green label">启用</span></td>
-					<td class="right aligned">
-						<a href="#" onclick="alert('编辑功能待接入');return false;">编辑</a>
-						<span class="tw-mx-1">·</span>
-						<a href="#" onclick="alert('查看使用情况功能待接入');return false;">使用情况</a>
+							{{if eq .Status "enabled"}}
+								<input type="hidden" name="status" value="disabled">
+								<button type="submit"
+									class="ui mini basic button"
+									onclick="return confirm('确定停用该属性吗？')">
+									停用
+								</button>
+							{{else}}
+								<input type="hidden" name="status" value="enabled">
+								<button type="submit"
+									class="ui mini basic button"
+									onclick="return confirm('确定启用该属性吗？')">
+									启用
+								</button>
+							{{end}}
+						</form>
 					</td>
 				</tr>
-
+				{{else}}
 				<tr>
-					<td>5</td>
-					<td><strong>产品尺寸</strong></td>
-					<td><code>product_size</code></td>
-					<td>单行文本</td>
-					<td>mm</td>
-					<td>产品外形尺寸</td>
-					<td><span class="ui grey label">停用</span></td>
-					<td class="right aligned">
-						<a href="#" onclick="alert('编辑功能待接入');return false;">编辑</a>
-						<span class="tw-mx-1">·</span>
-						<a href="#" onclick="alert('查看使用情况功能待接入');return false;">使用情况</a>
+					<td colspan="8" class="center aligned">
+						暂无属性数据
 					</td>
 				</tr>
+				{{end}}
 			</tbody>
 		</table>
 	</div>
 
-	<!-- 统计信息 -->
 	<div class="ui bottom attached secondary segment">
 		<div class="flex-text-block" style="justify-content:space-between;">
-			<span>共 5 个属性</span>
-			<span class="tw-text-secondary">4 个启用 · 1 个停用</span>
+			<span>共 {{.Total}} 个属性</span>
+			<span class="tw-text-secondary">
+				启用 {{.EnabledCount}} 个 · 停用 {{.DisabledCount}} 个
+			</span>
 		</div>
 	</div>
 
