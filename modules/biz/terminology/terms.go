@@ -6,6 +6,17 @@ package terminology
 import "strings"
 
 var terms = map[string][2]string{
+	"draft_save_pending":         {"保存结果尚未确认，已保留当前内容及请求。可用同一请求重试；若持续失败，请联系管理员检查保存日志。", "The save result is not confirmed. Content and request are retained. Retry with the same request, or ask the administrator to inspect the save log."},
+	"new_draft":                  {"创建研发方案", "Create work scheme"},
+	"draft_hint":                 {"从此版本创建独立研发方案；后续保存仅进入工作分支。", "Create a work scheme from this version. Subsequent saves only change its work branch."},
+	"draft_baseline":             {"基线版本", "Baseline version"},
+	"draft_title":                {"方案名称", "Scheme name"},
+	"no_drafts":                  {"暂无研发方案。", "No work schemes yet."},
+	"draft_conflict":             {"基线或请求已变化，未覆盖任何内容。请重新打开研发方案并核对变更；创建未完成时可用原请求继续。", "The baseline or request changed. Nothing was overwritten. Reopen the work scheme and review changes; incomplete creation can resume with its original request."},
+	"draft_save_hint":            {"保存会将组成和实际变更摘要一起写入此研发方案，不修改正式版本。", "Saving commits the composition and actual change summary together to this work scheme, preserving the formal version."},
+	"change_reason":              {"变更原因", "Reason for change"},
+	"reason_required":            {"请填写变更原因（最多2048字符），然后重新预览保存。", "Enter a reason for the change (up to 2048 characters), then preview and save."},
+	"save_draft":                 {"保存到研发方案", "Save to work scheme"},
 	"composition":                {"产品组成", "Product composition"},
 	"snapshot_name":              {"该版名称", "Version name"},
 	"quantity":                   {"数量", "Quantity"},

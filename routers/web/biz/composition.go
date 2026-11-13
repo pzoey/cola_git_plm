@@ -5,6 +5,7 @@ package biz
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
 	"slices"
 
@@ -15,8 +16,10 @@ import (
 	schema "gitea.dev/modules/biz/composition"
 	"gitea.dev/modules/biz/terminology"
 	"gitea.dev/modules/git"
+	"gitea.dev/modules/log"
 	"gitea.dev/services/biz/access"
 	composition_service "gitea.dev/services/biz/composition"
+	"gitea.dev/services/biz/draft"
 	"gitea.dev/services/biz/material"
 	"gitea.dev/services/biz/product"
 	"gitea.dev/services/context"
@@ -29,7 +32,20 @@ func Composition(ctx *context.Context) {
 	if scope == nil {
 		return
 	}
-	snapshot, err := composition_service.Read(ctx, scope, ctx.PathParamInt64("id"), ctx.FormTrim("ref"))
+	ref := ctx.FormTrim("ref")
+	if draftID := ctx.FormInt64("draft"); draftID != 0 {
+		d, _, err := draft.Get(ctx, scope, ctx.PathParamInt64("id"), draftID, false)
+		if err != nil {
+			draftError(ctx, err)
+			return
+		}
+		if !d.Ready {
+			ctx.HTTPError(http.StatusConflict)
+			return
+		}
+		ref = git.BranchPrefix + d.Name
+	}
+	snapshot, err := composition_service.Read(ctx, scope, ctx.PathParamInt64("id"), ref)
 	if err != nil {
 		compositionError(ctx, err)
 		return
@@ -116,6 +132,28 @@ func CompositionPreview(ctx *context.Context) {
 		renderComposition(ctx, scope, snapshot, rows, content, source, nil, http.StatusUnprocessableEntity, "invalid_composition")
 		return
 	}
+	if ctx.FormTrim("action") == "save" {
+		_, err := draft.Save(ctx, scope, draft.SaveOptions{ProductID: ctx.PathParamInt64("id"), DraftID: ctx.FormInt64("draft"), ExpectedSHA: sha, RequestID: ctx.FormTrim("save_request"), Reason: ctx.FormString("reason"), CSV: preview.CSV})
+		if err == nil {
+			ctx.Redirect(fmt.Sprintf("%s/products/%d/composition?draft=%d", ctx.Data["BizRoot"], ctx.PathParamInt64("id"), ctx.FormInt64("draft")), http.StatusSeeOther)
+			return
+		}
+		if errors.Is(err, draft.ErrConflict) || errors.Is(err, draft.ErrInvalid) {
+			errorKey := "draft_conflict"
+			if errors.Is(err, draft.ErrInvalid) {
+				errorKey = "reason_required"
+			}
+			renderComposition(ctx, scope, snapshot, preview.Rows, preview.CSV, view, preview, http.StatusConflict, errorKey)
+			return
+		}
+		if errors.Is(err, access.ErrDenied) || errors.Is(err, draft.ErrNotFound) {
+			draftError(ctx, err)
+			return
+		}
+		log.Error("Work scheme save failed [product=%d draft=%d request=%s]: %v", ctx.PathParamInt64("id"), ctx.FormInt64("draft"), ctx.FormTrim("save_request"), err)
+		renderComposition(ctx, scope, snapshot, preview.Rows, preview.CSV, view, preview, http.StatusConflict, "draft_save_pending")
+		return
+	}
 	renderComposition(ctx, scope, snapshot, preview.Rows, preview.CSV, view, preview, http.StatusOK, "")
 }
 
@@ -153,6 +191,19 @@ func renderComposition(ctx *context.Context, scope *access.Context, snapshot *co
 	ctx.Data["Product"], ctx.Data["Snapshot"], ctx.Data["Rows"], ctx.Data["CSV"] = p, snapshot, rows, csv
 	ctx.Data["View"], ctx.Data["Preview"], ctx.Data["FormError"], ctx.Data["CanPreview"] = view, preview, errorKey, writeErr == nil
 	ctx.Data["PageIsBizProducts"] = true
+	if draftID := ctx.FormInt64("draft"); draftID != 0 {
+		d, _, err := draft.Get(ctx, scope, p.ID, draftID, false)
+		if err != nil {
+			draftError(ctx, err)
+			return
+		}
+		ctx.Data["Draft"] = d
+	}
+	requestID := ctx.FormTrim("save_request")
+	if requestID == "" {
+		requestID = uuid.NewString()
+	}
+	ctx.Data["SaveRequestID"], ctx.Data["Reason"] = requestID, ctx.FormString("reason")
 	if writeErr == nil {
 		materials, _, err := material.List(ctx, scope, material.ListOptions{ListOptions: db.ListOptions{Page: 1, PageSize: 50}, ActiveOnly: true, Query: ctx.FormTrim("material_query")})
 		if err != nil {
@@ -162,6 +213,14 @@ func renderComposition(ctx *context.Context, scope *access.Context, snapshot *co
 		ctx.Data["Materials"], ctx.Data["MaterialQuery"] = materials, ctx.FormTrim("material_query")
 	}
 	ctx.HTML(status, "biz/composition")
+}
+
+func draftError(ctx *context.Context, err error) {
+	if errors.Is(err, draft.ErrNotFound) {
+		ctx.HTTPError(http.StatusNotFound)
+	} else {
+		compositionError(ctx, err)
+	}
 }
 
 func compositionError(ctx *context.Context, err error) {

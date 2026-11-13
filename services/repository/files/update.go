@@ -55,16 +55,17 @@ type ChangeRepoFile struct {
 
 // ChangeRepoFilesOptions holds the repository files update options
 type ChangeRepoFilesOptions struct {
-	LastCommitID string
-	OldBranch    string
-	NewBranch    string
-	Message      string
-	Files        []*ChangeRepoFile
-	Author       *IdentityOptions
-	Committer    *IdentityOptions
-	Dates        *CommitDateOptions
-	Signoff      bool
-	ForcePush    bool
+	LastCommitID       string
+	StrictHeadCommitID string
+	OldBranch          string
+	NewBranch          string
+	Message            string
+	Files              []*ChangeRepoFile
+	Author             *IdentityOptions
+	Committer          *IdentityOptions
+	Dates              *CommitDateOptions
+	Signoff            bool
+	ForcePush          bool
 }
 
 type RepoFileOptions struct {
@@ -104,6 +105,9 @@ func ChangeRepoFiles(ctx context.Context, repo *repo_model.Repository, doer *use
 	}
 	if opts.NewBranch == "" {
 		opts.NewBranch = opts.OldBranch
+	}
+	if opts.StrictHeadCommitID != "" && (opts.ForcePush || opts.NewBranch != opts.OldBranch || repo.IsEmpty) {
+		return nil, util.NewInvalidArgumentErrorf("strict head updates require an existing branch and cannot force push")
 	}
 
 	gitRepo, closer, err := git.RepositoryFromContextOrOpen(ctx, repo)
@@ -207,6 +211,12 @@ func ChangeRepoFiles(ctx context.Context, repo *repo_model.Repository, doer *use
 		if err != nil {
 			return nil, err // Couldn't get a commit for the branch
 		}
+		if opts.StrictHeadCommitID != "" {
+			if opts.StrictHeadCommitID != commit.ID.String() || (opts.LastCommitID != "" && opts.LastCommitID != opts.StrictHeadCommitID) {
+				return nil, &git.ErrPushOutOfDate{Err: fmt.Errorf("branch head no longer matches %s", opts.StrictHeadCommitID)}
+			}
+			opts.LastCommitID = opts.StrictHeadCommitID
+		}
 
 		// Assigned LastCommitID in "opts" if it hasn't been set
 		if opts.LastCommitID == "" {
@@ -279,7 +289,7 @@ func ChangeRepoFiles(ctx context.Context, repo *repo_model.Repository, doer *use
 	}
 
 	// Then push this tree to NewBranch
-	if err := t.Push(ctx, doer, commitHash, opts.NewBranch, opts.ForcePush); err != nil {
+	if err := t.pushWithExpectedHead(ctx, doer, commitHash, opts.NewBranch, opts.ForcePush, opts.StrictHeadCommitID); err != nil {
 		return nil, err
 	}
 

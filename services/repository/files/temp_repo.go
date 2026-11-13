@@ -335,12 +335,28 @@ func (t *TemporaryUploadRepository) CommitTree(ctx context.Context, opts *Commit
 
 // Push the provided commitHash to the repository branch by the provided user
 func (t *TemporaryUploadRepository) Push(ctx context.Context, doer *user_model.User, commitHash, branch string, force bool) error {
+	return t.pushWithExpectedHead(ctx, doer, commitHash, branch, force, "")
+}
+
+func (t *TemporaryUploadRepository) pushWithExpectedHead(ctx context.Context, doer *user_model.User, commitHash, branch string, force bool, expectedHead string) error {
+	lease := ""
+	if expectedHead != "" {
+		commit, err := t.GetCommit(ctx, commitHash)
+		if err != nil {
+			return err
+		}
+		if force || commit.ParentCount() != 1 || commit.Parents[0].String() != expectedHead {
+			return util.NewInvalidArgumentErrorf("strict head push must fast-forward its expected parent")
+		}
+		lease = git.BranchPrefix + branch + ":" + expectedHead
+	}
 	// Because calls hooks we need to pass in the environment
 	env := repo_module.PushingEnvironment(doer, t.repo)
 	if err := git.PushFromLocal(ctx, t.basePath, t.repo, git.PushOptions{
-		Branch: strings.TrimSpace(commitHash) + ":" + git.BranchPrefix + strings.TrimSpace(branch),
-		Env:    env,
-		Force:  force,
+		Branch:         strings.TrimSpace(commitHash) + ":" + git.BranchPrefix + strings.TrimSpace(branch),
+		Env:            env,
+		Force:          force,
+		ForceWithLease: lease,
 	}); err != nil {
 		if git.IsErrPushOutOfDate(err) {
 			return err

@@ -18,6 +18,7 @@ import (
 	"gitea.dev/models/unit"
 	"gitea.dev/modules/biz/terminology"
 	"gitea.dev/services/biz/access"
+	"gitea.dev/services/biz/draft"
 	"gitea.dev/services/biz/product"
 	"gitea.dev/services/context"
 
@@ -34,12 +35,13 @@ type productForm struct {
 
 type productView struct {
 	*biz.Product
-	Repository    *repo_model.Repository
-	Release       *repo_model.Release
-	CanReadIssues bool
-	CanReadPulls  bool
-	CanReadCode   bool
-	CanWrite      bool
+	Repository     *repo_model.Repository
+	Release        *repo_model.Release
+	CanReadIssues  bool
+	CanReadPulls   bool
+	CanReadCode    bool
+	CanWrite       bool
+	CanCreateDraft bool
 }
 
 func productData(ctx *context.Context, p *biz.Product, repo *repo_model.Repository) (*productView, error) {
@@ -147,6 +149,13 @@ func Product(ctx *context.Context) {
 		return
 	}
 	v.CanWrite = writeErr == nil && permission.CanWrite(unit.TypeCode)
+	v.CanCreateDraft = permission.CanWrite(unit.TypeCode)
+	drafts, err := draft.List(ctx, scope, p.ID)
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+	ctx.Data["Drafts"] = drafts
 	ctx.Data["Title"], ctx.Data["Product"], ctx.Data["PageIsBizProducts"] = p.Name, v, true
 	ctx.HTML(http.StatusOK, "biz/product")
 }

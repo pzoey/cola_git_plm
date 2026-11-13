@@ -110,3 +110,22 @@ func TestProductInitializationUpgrade(t *testing.T) {
 	assert.Zero(t, count, "schema upgrade does not initialize enterprise data")
 	require.NoError(t, Migrate(ctx, x))
 }
+
+func TestDraftUpgrade(t *testing.T) {
+	x := testEngine(t)
+	ctx := t.Context()
+	require.NoError(t, run(ctx, x, []migration{createOperationAudit, createMaterial, createIssueType, createProduct, createProductInitialization}))
+	_, err := x.Insert(&biz.ProductInitialization{OrgID: 3, RequestID: "previous-initialization", Code: "KEEP", Name: "Existing product", OwnerID: 2, ActorID: 2, Stage: "READY"})
+	require.NoError(t, err)
+	require.NoError(t, Migrate(ctx, x))
+	require.NoError(t, Migrate(ctx, x))
+	count, err := x.Count(new(biz.ProductInitialization))
+	require.NoError(t, err)
+	assert.EqualValues(t, 1, count)
+	count, err = x.Count(new(biz.Draft))
+	require.NoError(t, err)
+	assert.Zero(t, count)
+	count, err = x.Count(new(biz.DraftSave))
+	require.NoError(t, err)
+	assert.Zero(t, count)
+}

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -143,7 +144,7 @@ func TestBizProducts(t *testing.T) {
 	member.MakeRequest(t, NewRequestWithValues(t, "POST", base+"/register", fields), http.StatusForbidden)
 	other := loginUser(t, "user5")
 	other.MakeRequest(t, NewRequest(t, "GET", detail), http.StatusNotFound)
-	session.MakeRequest(t, NewRequest(t, "GET", "/-/biz/org6/products/"+fmt.Sprint(p.ID)), http.StatusNotFound)
+	session.MakeRequest(t, NewRequest(t, "GET", "/-/biz/org6/products/"+strconv.FormatInt(p.ID, 10)), http.StatusNotFound)
 }
 
 func TestBizProductInitialization(t *testing.T) {

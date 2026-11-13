@@ -16,5 +16,10 @@
 	</div>
 	<h2>{{BizTerm ctx.Locale.Language "formal_release"}}</h2>
 	{{if .Product.Release}}<a href="{{.Product.Release.Link}}">{{.Product.Release.TagName}}</a>{{else}}<p>{{BizTerm ctx.Locale.Language "no_formal_release"}}</p>{{end}}
+	<h2>{{BizTerm ctx.Locale.Language "work_schemes"}}</h2>
+	{{if .Product.CanCreateDraft}}<a class="ui primary button" href="{{.BizRoot}}/products/{{.Product.ID}}/drafts/new">{{BizTerm ctx.Locale.Language "new_draft"}}</a>{{end}}
+	<div class="ui relaxed divided list">
+		{{range .Drafts}}<div class="item">{{if .Ready}}<a href="{{$.BizRoot}}/products/{{$.Product.ID}}/composition?draft={{.ID}}">{{.Title}}</a>{{else}}{{.Title}}{{if $.Product.CanCreateDraft}} — <a href="{{$.BizRoot}}/products/{{$.Product.ID}}/drafts/new?retry={{.RequestID}}">{{BizTerm ctx.Locale.Language "retry_initialization"}}</a>{{end}}{{end}}</div>{{else}}<p>{{BizTerm ctx.Locale.Language "no_drafts"}}</p>{{end}}
+	</div>
 </div>
 {{template "base/footer" .}}

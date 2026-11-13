@@ -527,6 +527,8 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 	m.Post("/-/biz/{org}/products/register", reqSignIn, biz_router.ProductSave)
 	m.Get("/-/biz/{org}/products/{id}", reqSignIn, biz_router.Product)
 	m.Get("/-/biz/{org}/products/{id}/composition", reqSignIn, biz_router.Composition)
+	m.Get("/-/biz/{org}/products/{id}/drafts/new", reqSignIn, biz_router.DraftNew)
+	m.Post("/-/biz/{org}/products/{id}/drafts/new", reqSignIn, biz_router.DraftCreate)
 	m.Post("/-/biz/{org}/products/{id}/composition/preview", reqSignIn, biz_router.CompositionPreview)
 	m.Get("/-/biz/{org}/products/{id}/edit", reqSignIn, biz_router.ProductEdit)
 	m.Post("/-/biz/{org}/products/{id}/edit", reqSignIn, biz_router.ProductSave)
