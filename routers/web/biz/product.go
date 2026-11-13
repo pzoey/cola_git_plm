@@ -95,6 +95,14 @@ func Products(ctx *context.Context) {
 	ctx.Data["PageIsBizProducts"] = true
 	ctx.Data["Products"], ctx.Data["Count"] = views, count
 	ctx.Data["CanWriteProducts"] = canWrite == nil
+	if canWrite == nil {
+		pending, err := product.PendingInitializations(ctx, scope)
+		if err != nil {
+			ctx.ServerErrorAuto(err)
+			return
+		}
+		ctx.Data["PendingInitializations"] = pending
+	}
 	ctx.Data["Query"], ctx.Data["View"] = query, view
 	values := url.Values{"q": {query}, "view": {view}}
 	if page > 1 {

@@ -6,12 +6,23 @@ package integration
 import (
 	"fmt"
 	"net/http"
+	"net/url"
+	"strings"
 	"testing"
 
 	"gitea.dev/models/biz"
+	"gitea.dev/models/db"
+	git_model "gitea.dev/models/git"
+	repo_model "gitea.dev/models/repo"
 	"gitea.dev/models/unittest"
+	user_model "gitea.dev/models/user"
+	"gitea.dev/modules/git"
+	"gitea.dev/services/biz/access"
+	"gitea.dev/services/biz/product"
+	files_service "gitea.dev/services/repository/files"
 	"gitea.dev/tests"
 
+	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -130,4 +141,100 @@ func TestBizProducts(t *testing.T) {
 	other := loginUser(t, "user5")
 	other.MakeRequest(t, NewRequest(t, "GET", detail), http.StatusNotFound)
 	session.MakeRequest(t, NewRequest(t, "GET", "/-/biz/org6/products/"+fmt.Sprint(p.ID)), http.StatusNotFound)
+}
+
+func TestBizProductInitialization(t *testing.T) {
+	onGiteaRun(t, func(t *testing.T, _ *url.URL) {
+		ctx := t.Context()
+		session := loginUser(t, "user2")
+		base := "/-/biz/org3/products"
+		session.MakeRequest(t, NewRequest(t, "GET", base+"/new"), http.StatusOK)
+		requestID := uuid.NewString()
+		fields := map[string]string{"request_id": requestID, "code": "NEW-LIP", "name": "标准口红", "category": "彩妆"}
+		session.MakeRequest(t, NewRequestWithValues(t, "POST", base+"/new", fields), http.StatusSeeOther)
+		op := unittest.AssertExistsAndLoadBean(t, &biz.ProductInitialization{OrgID: 3, RequestID: requestID})
+		require.Equal(t, "READY", op.Stage)
+		require.NotEmpty(t, op.InitSHA)
+		p := unittest.AssertExistsAndLoadBean(t, &biz.Product{ID: op.ProductID})
+		assert.Equal(t, op.RepoID, p.RepoID)
+		repo := unittest.AssertExistsAndLoadBean(t, &repo_model.Repository{ID: p.RepoID})
+		assert.True(t, repo.IsPrivate)
+		assert.False(t, repo.IsEmpty)
+		gitRepo, err := git.OpenRepository(ctx, repo)
+		require.NoError(t, err)
+		defer gitRepo.Close()
+		commit, err := gitRepo.GetBranchCommit(ctx, "main")
+		require.NoError(t, err)
+		assert.Equal(t, 0, commit.ParentCount(), "all standard files are created in one initial commit")
+		assert.Equal(t, op.InitSHA, commit.ID.String())
+		metadata, err := commit.GetFileContent(ctx, gitRepo, "product.yaml", 4096)
+		require.NoError(t, err)
+		assert.Contains(t, metadata, "NEW-LIP")
+		assert.Contains(t, metadata, "标准口红")
+		bom, err := commit.GetFileContent(ctx, gitRepo, "bom.csv", 4096)
+		require.NoError(t, err)
+		assert.Equal(t, product.BOMHeader, bom)
+		_, err = commit.GetTreeEntryByPath(ctx, gitRepo, "docs/.gitkeep")
+		require.NoError(t, err)
+		rule, err := git_model.GetProtectedBranchRuleByName(ctx, repo.ID, "main")
+		require.NoError(t, err)
+		require.NotNil(t, rule)
+		assert.False(t, rule.CanPush)
+		assert.False(t, rule.CanForcePush)
+		assert.False(t, rule.CanDelete)
+		assert.True(t, rule.BlockAdminMergeOverride)
+		assert.EqualValues(t, 1, rule.RequiredApprovals)
+		assert.Contains(t, rule.ApprovalsWhitelistUserIDs, int64(2))
+		session.MakeRequest(t, NewRequestWithValues(t, "POST", base+"/new", fields), http.StatusSeeOther)
+		unittest.AssertCount(t, &biz.Product{Code: "NEW-LIP"}, 1)
+		owner := unittest.AssertExistsAndLoadBean(t, &user_model.User{ID: 2})
+		scope, err := access.New(ctx, owner, 3)
+		require.NoError(t, err)
+		// Simulate interruption after the Git write, before recording its result.
+		op.Stage, op.InitSHA, op.ProductID, op.Failed = "FILES", "", 0, true
+		_, err = db.GetEngine(ctx).Where("id = ?", op.ID).Cols("stage", "init_sha", "product_id", "failed").Update(op)
+		require.NoError(t, err)
+		recovered, err := product.RetryInitialization(ctx, scope, requestID)
+		require.NoError(t, err)
+		assert.Equal(t, "READY", recovered.Stage)
+		assert.False(t, recovered.Failed)
+		assert.Equal(t, p.ID, recovered.ProductID)
+		assert.Equal(t, commit.ID.String(), recovered.InitSHA)
+		unittest.AssertCount(t, &biz.Product{Code: "NEW-LIP"}, 1)
+		// Simulate interruption after native creation, before its repository ID was recorded.
+		op.Stage, op.RepoID, op.InitSHA, op.ProductID = "REPOSITORY", 0, "", 0
+		_, err = db.GetEngine(ctx).Where("id = ?", op.ID).Cols("stage", "repo_id", "init_sha", "product_id").Update(op)
+		require.NoError(t, err)
+		recovered, err = product.RetryInitialization(ctx, scope, requestID)
+		require.NoError(t, err)
+		assert.Equal(t, p.RepoID, recovered.RepoID)
+		assert.Equal(t, p.ID, recovered.ProductID)
+		_, err = files_service.ChangeRepoFiles(ctx, repo, owner, &files_service.ChangeRepoFilesOptions{OldBranch: "main", NewBranch: "main", Files: []*files_service.ChangeRepoFile{{Operation: "update", TreePath: "README.md", ContentReader: strings.NewReader("unapproved")}}, Message: "unapproved direct write"})
+		require.Error(t, err)
+		assert.True(t, files_service.IsErrUserCannotCommit(err))
+		fields["name"] = "changed request"
+		session.MakeRequest(t, NewRequestWithValues(t, "POST", base+"/new", fields), http.StatusConflict)
+		member := loginUser(t, "user4")
+		member.MakeRequest(t, NewRequest(t, "GET", base+"/new"), http.StatusForbidden)
+		member.MakeRequest(t, NewRequestWithValues(t, "POST", base+"/initializations/"+requestID+"/retry", nil), http.StatusForbidden)
+		session.MakeRequest(t, NewRequestWithValues(t, "POST", "/-/biz/org6/products/initializations/"+requestID+"/retry", nil), http.StatusNotFound)
+		rule.CanPush = true
+		_, err = db.GetEngine(ctx).Where("id = ?", rule.ID).Cols("config").Update(rule)
+		require.NoError(t, err)
+		_, err = files_service.ChangeRepoFiles(ctx, repo, owner, &files_service.ChangeRepoFilesOptions{OldBranch: "main", NewBranch: "main", Files: []*files_service.ChangeRepoFile{{Operation: "update", TreePath: "README.md", ContentReader: strings.NewReader("human-edited content\n")}}, Message: "simulate a manually changed initialization"})
+		require.NoError(t, err)
+		op.Stage, op.InitSHA, op.ProductID = "FILES", "", 0
+		_, err = db.GetEngine(ctx).Where("id = ?", op.ID).Cols("stage", "init_sha", "product_id").Update(op)
+		require.NoError(t, err)
+		_, err = product.RetryInitialization(ctx, scope, requestID)
+		require.ErrorIs(t, err, product.ErrInitializationChanged)
+		changed, err := gitRepo.GetBranchCommit(ctx, "main")
+		require.NoError(t, err)
+		content, err := changed.GetFileContent(ctx, gitRepo, "README.md", 4096)
+		require.NoError(t, err)
+		assert.Equal(t, "human-edited content\n", content)
+		pending := unittest.AssertExistsAndLoadBean(t, &biz.ProductInitialization{ID: op.ID})
+		assert.True(t, pending.Failed)
+		assert.Equal(t, "initialization_changed", pending.FailureCode)
+	})
 }

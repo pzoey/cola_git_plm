@@ -89,6 +89,16 @@ func Register(ctx context.Context, scope *access.Context, repoID int64, code str
 	}
 	defer release()
 	return db.WithTx2(ctx, func(ctx context.Context) (*biz.Product, error) {
+		var pending []*biz.ProductInitialization
+		if err := db.GetEngine(ctx).Where("org_id = ?", scope.OrganizationID()).
+			And(builder.Eq{"code": code}.Or(builder.Eq{"repo_id": repoID})).Find(&pending); err != nil {
+			return nil, err
+		}
+		for _, op := range pending {
+			if op.RequestID != requestID || op.Stage != "REGISTER" || op.RepoID != repoID || op.Code != code {
+				return nil, ErrDuplicate
+			}
+		}
 		exists, err := db.GetEngine(ctx).Where(builder.Eq{"repo_id": repoID}.Or(builder.Eq{"org_id": scope.OrganizationID(), "code": code})).Exist(new(biz.Product))
 		if err != nil {
 			return nil, err
@@ -194,7 +204,8 @@ func Candidates(ctx context.Context, scope *access.Context) ([]*repo_model.Repos
 	}
 	var repos []*repo_model.Repository
 	if err := db.GetEngine(ctx).Where("owner_id = ?", scope.OrganizationID()).
-		And(builder.NotIn("id", builder.Select("repo_id").From("biz_product"))).Asc("lower_name", "id").Find(&repos); err != nil {
+		And(builder.NotIn("id", builder.Select("repo_id").From("biz_product"))).
+		And(builder.NotIn("id", builder.Select("repo_id").From("biz_product_initialization"))).Asc("lower_name", "id").Find(&repos); err != nil {
 		return nil, err
 	}
 	visible := make([]*repo_model.Repository, 0, len(repos))

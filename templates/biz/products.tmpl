@@ -3,9 +3,15 @@
 	{{template "biz/menu" .}}
 	<div class="tw-flex tw-flex-wrap tw-items-center tw-justify-between tw-gap-3">
 		<h1>{{.Title}} <span class="ui label">{{.Count}}</span></h1>
-		{{if .CanWriteProducts}}<a class="ui primary button" href="{{.BizRoot}}/products/register">{{BizTerm ctx.Locale.Language "register_product"}}</a>{{end}}
+		{{if .CanWriteProducts}}<div class="tw-flex tw-flex-wrap tw-gap-2"><a class="ui primary button" href="{{.BizRoot}}/products/new">{{BizTerm ctx.Locale.Language "new_product"}}</a><a class="ui button" href="{{.BizRoot}}/products/register">{{BizTerm ctx.Locale.Language "register_product"}}</a></div>{{end}}
 	</div>
 	<p>{{BizTerm ctx.Locale.Language "product_hint"}}</p>
+	{{if .PendingInitializations}}
+		<h2>{{BizTerm ctx.Locale.Language "pending_products"}}</h2>
+		<div class="ui relaxed divided list">
+			{{range .PendingInitializations}}<div class="item"><span>{{.Code}} — {{.Name}}</span>{{if .FailureCode}}<p>{{BizTerm ctx.Locale.Language .FailureCode}}</p>{{end}}<form method="post" action="{{$.BizRoot}}/products/initializations/{{.RequestID}}/retry"><button class="ui button" type="submit">{{BizTerm ctx.Locale.Language "retry_initialization"}}</button></form></div>{{end}}
+		</div>
+	{{end}}
 	<form class="ui form tw-mb-4" method="get">
 		<input type="hidden" name="view" value="{{.View}}">
 		<div class="fields">

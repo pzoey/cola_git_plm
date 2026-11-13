@@ -94,3 +94,19 @@ func TestMigrationDoesNotTouchNativeVersion(t *testing.T) {
 	require.True(t, found)
 	assert.EqualValues(t, 369, native.Version)
 }
+
+func TestProductInitializationUpgrade(t *testing.T) {
+	x := testEngine(t)
+	ctx := t.Context()
+	require.NoError(t, run(ctx, x, []migration{createOperationAudit, createMaterial, createIssueType, createProduct}))
+	_, err := x.Insert(&biz.Product{OrgID: 3, RepoID: 3, Code: "KEEP", Name: "Existing", OwnerID: 2, Version: 1})
+	require.NoError(t, err)
+	require.NoError(t, Migrate(ctx, x))
+	count, err := x.Count(new(biz.Product))
+	require.NoError(t, err)
+	assert.EqualValues(t, 1, count)
+	count, err = x.Count(new(biz.ProductInitialization))
+	require.NoError(t, err)
+	assert.Zero(t, count, "schema upgrade does not initialize enterprise data")
+	require.NoError(t, Migrate(ctx, x))
+}
