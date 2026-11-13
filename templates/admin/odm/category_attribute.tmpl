@@ -1,0 +1,372 @@
+
+{{template "admin/layout_head" (dict "pageClass" "admin odm")}}
+
+<div class="admin-setting-content">
+
+	<!-- 页面标题 -->
+	<h4 class="ui top attached header">
+		<div class="flex-text-block">
+			{{svg "octicon-list-unordered"}}
+			分类属性配置
+		</div>
+		<div class="ui right">
+			<a class="ui tiny button"
+				href="{{AppSubUrl}}/admin/odm/categories">
+				返回产品分类
+			</a>
+		</div>
+	</h4>
+
+	<div class="ui attached segment">
+
+		<div style="margin-bottom:20px;color:var(--color-text-secondary);">
+			为不同产品分类配置适用的扩展属性。产品创建及版本编辑时，将根据这里的配置自动生成表单。
+		</div>
+
+		<!-- 分类选择 -->
+		<div class="field">
+			<label>当前产品分类</label>
+			<select id="category-select" class="ui dropdown"
+				onchange="changeCategory(this.value)">
+				<option value="1">智能投影仪</option>
+				<option value="2">智能硬件</option>
+				<option value="3">电子配件</option>
+			</select>
+		</div>
+
+		<div class="ui divider"></div>
+
+		<!-- 属性添加 -->
+		<div style="display:flex;justify-content:space-between;
+			align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:16px;">
+
+			<div>
+				<strong>已配置属性</strong>
+				<div class="help">
+					设置该分类下产品和产品版本需要填写的字段。
+				</div>
+			</div>
+
+			<button class="ui primary small button"
+				type="button" onclick="openAttributeSelector()">
+				{{svg "octicon-plus"}}
+				添加属性
+			</button>
+		</div>
+
+		<!-- 配置列表 -->
+		<div class="ui table-container">
+			<table class="ui very basic table">
+				<thead>
+					<tr>
+						<th>属性名称</th>
+						<th>属性编码</th>
+						<th>数据类型</th>
+						<th>所属范围</th>
+						<th>必填</th>
+						<th>显示</th>
+						<th>可编辑</th>
+						<th>排序</th>
+						<th class="right aligned">操作</th>
+					</tr>
+				</thead>
+
+				<tbody id="category-attribute-list">
+
+					<tr data-attribute-id="1">
+						<td><strong>产品编号</strong></td>
+						<td><code>product_code</code></td>
+						<td>单行文本</td>
+						<td>
+							<select class="ui dropdown" style="min-width:110px;">
+								<option value="product" selected>产品级</option>
+								<option value="version">版本级</option>
+							</select>
+						</td>
+						<td>
+							<div class="ui checkbox">
+								<input type="checkbox" checked>
+								<label></label>
+							</div>
+						</td>
+						<td>
+							<div class="ui checkbox">
+								<input type="checkbox" checked>
+								<label></label>
+							</div>
+						</td>
+						<td>
+							<div class="ui checkbox">
+								<input type="checkbox" checked>
+								<label></label>
+							</div>
+						</td>
+						<td>
+							<input type="number" value="1" min="1" style="width:65px;">
+						</td>
+						<td class="right aligned">
+							<a href="#" onclick="removeAttribute(this);return false;">移除</a>
+						</td>
+					</tr>
+
+					<tr data-attribute-id="2">
+						<td><strong>投影分辨率</strong></td>
+						<td><code>projection_resolution</code></td>
+						<td>单选</td>
+						<td>
+							<select class="ui dropdown" style="min-width:110px;">
+								<option value="product">产品级</option>
+								<option value="version" selected>版本级</option>
+							</select>
+						</td>
+						<td>
+							<div class="ui checkbox">
+								<input type="checkbox" checked>
+								<label></label>
+							</div>
+						</td>
+						<td>
+							<div class="ui checkbox">
+								<input type="checkbox" checked>
+								<label></label>
+							</div>
+						</td>
+						<td>
+							<div class="ui checkbox">
+								<input type="checkbox" checked>
+								<label></label>
+							</div>
+						</td>
+						<td>
+							<input type="number" value="2" min="1" style="width:65px;">
+						</td>
+						<td class="right aligned">
+							<a href="#" onclick="removeAttribute(this);return false;">移除</a>
+						</td>
+					</tr>
+
+					<tr data-attribute-id="3">
+						<td><strong>主控芯片</strong></td>
+						<td><code>main_chip</code></td>
+						<td>单行文本</td>
+						<td>
+							<select class="ui dropdown" style="min-width:110px;">
+								<option value="product">产品级</option>
+								<option value="version" selected>版本级</option>
+							</select>
+						</td>
+						<td>
+							<div class="ui checkbox">
+								<input type="checkbox">
+								<label></label>
+							</div>
+						</td>
+						<td>
+							<div class="ui checkbox">
+								<input type="checkbox" checked>
+								<label></label>
+							</div>
+						</td>
+						<td>
+							<div class="ui checkbox">
+								<input type="checkbox" checked>
+								<label></label>
+							</div>
+						</td>
+						<td>
+							<input type="number" value="3" min="1" style="width:65px;">
+						</td>
+						<td class="right aligned">
+							<a href="#" onclick="removeAttribute(this);return false;">移除</a>
+						</td>
+					</tr>
+
+				</tbody>
+			</table>
+		</div>
+
+		<div class="ui secondary segment"
+			style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
+
+			<span class="tw-text-secondary">
+				共 <strong id="attribute-count">3</strong> 个属性
+			</span>
+
+			<button type="button" class="ui primary button"
+				onclick="saveCategoryAttributes()">
+				{{svg "octicon-check"}}
+				保存配置
+			</button>
+		</div>
+
+	</div>
+</div>
+
+<!-- 属性选择弹窗 -->
+<div class="ui modal" id="attribute-selector-modal">
+	<div class="header">添加属性</div>
+
+	<div class="content">
+
+		<div class="ui info message">
+			选择已经在属性定义库中创建的属性。尚未创建的属性，请先前往属性定义库新增。
+		</div>
+
+		<div class="field">
+			<label>搜索属性</label>
+			<input type="text" id="attribute-search"
+				placeholder="输入属性名称或编码..."
+				oninput="filterAttributes(this.value)">
+		</div>
+
+		<div class="ui relaxed divided list" id="available-attributes">
+
+			<div class="item available-attribute"
+				data-id="4" data-name="产品颜色"
+				data-code="product_color" data-type="多选">
+				<div class="right floated content">
+					<button class="ui mini basic button"
+						onclick="addAttribute(this)">
+						添加
+					</button>
+				</div>
+				<div class="content">
+					<strong>产品颜色</strong>
+					<div class="description">
+						product_color · 多选
+					</div>
+				</div>
+			</div>
+
+			<div class="item available-attribute"
+				data-id="5" data-name="产品重量"
+				data-code="product_weight" data-type="数字">
+				<div class="right floated content">
+					<button class="ui mini basic button"
+						onclick="addAttribute(this)">
+						添加
+					</button>
+				</div>
+				<div class="content">
+					<strong>产品重量</strong>
+					<div class="description">
+						product_weight · 数字
+					</div>
+				</div>
+			</div>
+
+			<div class="item available-attribute"
+				data-id="6" data-name="产品尺寸"
+				data-code="product_size" data-type="单行文本">
+				<div class="right floated content">
+					<button class="ui mini basic button"
+						onclick="addAttribute(this)">
+						添加
+					</button>
+				</div>
+				<div class="content">
+					<strong>产品尺寸</strong>
+					<div class="description">
+						product_size · 单行文本
+					</div>
+				</div>
+			</div>
+
+		</div>
+	</div>
+
+	<div class="actions">
+		<div class="ui cancel button">关闭</div>
+	</div>
+</div>
+
+<script>
+function changeCategory(value) {
+	alert('切换分类：' + value + '。分类数据加载功能待接入。');
+}
+
+function openAttributeSelector() {
+	$('#attribute-selector-modal').modal('show');
+}
+
+function filterAttributes(keyword) {
+	const rows = document.querySelectorAll('.available-attribute');
+	const q = keyword.toLowerCase();
+
+	rows.forEach(row => {
+		const text = (row.dataset.name + ' ' + row.dataset.code).toLowerCase();
+		row.style.display = text.includes(q) ? '' : 'none';
+	});
+}
+
+function addAttribute(button) {
+	const item = button.closest('.available-attribute');
+	const id = item.dataset.id;
+	const tbody = document.getElementById('category-attribute-list');
+
+	if (tbody.querySelector('[data-attribute-id="' + id + '"]')) {
+		alert('该属性已经添加');
+		return;
+	}
+
+	const name = item.dataset.name;
+	const code = item.dataset.code;
+	const type = item.dataset.type;
+	const order = tbody.querySelectorAll('tr').length + 1;
+
+	const row = document.createElement('tr');
+	row.dataset.attributeId = id;
+
+	row.innerHTML = `
+		<td><strong>${escapeHTML(name)}</strong></td>
+		<td><code>${escapeHTML(code)}</code></td>
+		<td>${escapeHTML(type)}</td>
+		<td>
+			<select class="ui dropdown" style="min-width:110px;">
+				<option value="product" selected>产品级</option>
+				<option value="version">版本级</option>
+			</select>
+		</td>
+		<td><div class="ui checkbox"><input type="checkbox"><label></label></div></td>
+		<td><div class="ui checkbox"><input type="checkbox" checked><label></label></div></td>
+		<td><div class="ui checkbox"><input type="checkbox" checked><label></label></div></td>
+		<td><input type="number" value="${order}" min="1" style="width:65px;"></td>
+		<td class="right aligned">
+			<a href="#" onclick="removeAttribute(this);return false;">移除</a>
+		</td>
+	`;
+
+	tbody.appendChild(row);
+	updateAttributeCount();
+	$('#attribute-selector-modal').modal('hide');
+}
+
+function removeAttribute(link) {
+	if (!confirm('确定从当前分类中移除这个属性配置吗？')) {
+		return;
+	}
+	link.closest('tr').remove();
+	updateAttributeCount();
+}
+
+function updateAttributeCount() {
+	const count = document.querySelectorAll('#category-attribute-list tr').length;
+	document.getElementById('attribute-count').textContent = count;
+}
+
+function escapeHTML(value) {
+	return String(value).replace(/[&<>"']/g, char => ({
+		'&': '&amp;',
+		'<': '&lt;',
+		'>': '&gt;',
+		'"': '&quot;',
+		"'": '&#39;'
+	})[char]);
+}
+
+function saveCategoryAttributes() {
+	alert('分类属性配置保存功能待接入后端。');
+}
+</script>
+
+{{template "admin/layout_footer" .}}

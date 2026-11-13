@@ -1,0 +1,115 @@
+
+{{template "base/head" .}}
+
+<div role="main" aria-label="产品库" class="page-content">
+	<div class="ui container" style="padding-top:24px;padding-bottom:40px;">
+
+		{{template "base/alert" .}}
+
+		<!-- 页面标题 -->
+		<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:28px;">
+			<div>
+				<h1 style="font-size:25px;font-weight:700;margin:0 0 6px;">产品库</h1>
+				<div class="tw-text-secondary">
+					统一管理产品及其工程资料
+				</div>
+			</div>
+			<a class="ui primary button" href="{{AppSubUrl}}/repo/create">
+				{{svg "octicon-plus"}} 创建新产品
+			</a>
+		</div>
+
+		<!-- 搜索和排序 -->
+		<form method="get" action="{{AppSubUrl}}/odm/products" class="ui form">
+			<div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:22px;">
+
+				<div style="display:flex;flex:1;min-width:220px;">
+					<input
+						type="text"
+						name="q"
+						value="{{.Keyword}}"
+						placeholder="搜索产品名称或描述..."
+					>
+					<button class="ui button" type="submit">
+						{{svg "octicon-search"}}
+					</button>
+				</div>
+
+				<div style="display:flex;align-items:center;gap:8px;">
+					<label class="tw-text-secondary">排序</label>
+					<select name="sort" onchange="this.form.submit()" style="width:150px;">
+						<option value="recentupdate" {{if eq .SortType "recentupdate"}}selected{{end}}>最近更新</option>
+						<option value="newest" {{if eq .SortType "newest"}}selected{{end}}>创建时间</option>
+						<option value="alphabetically" {{if eq .SortType "alphabetically"}}selected{{end}}>名称</option>
+					</select>
+				</div>
+
+			</div>
+		</form>
+
+		<!-- 列表标题 -->
+		<div style="display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:1px solid var(--color-secondary);">
+			<strong>全部产品</strong>
+			<span class="tw-text-secondary tw-text-sm">共 {{.Total}} 个产品</span>
+		</div>
+
+		<!-- 产品列表 -->
+		<div>
+
+			{{range .Repos}}
+				<a href="{{.Link}}"
+					style="display:flex;align-items:center;gap:16px;padding:20px 12px;border-bottom:1px solid var(--color-secondary);color:inherit;text-decoration:none;">
+
+					<div style="width:46px;height:46px;flex-shrink:0;border-radius:9px;background:var(--color-secondary-bg);display:flex;align-items:center;justify-content:center;">
+						{{svg "octicon-package" 25}}
+					</div>
+
+					<div style="flex:1;min-width:0;">
+
+						<div style="font-size:16px;font-weight:600;margin-bottom:6px;">
+							{{.Name}}
+						</div>
+
+						<div class="tw-text-secondary tw-text-sm">
+							{{$description := .DescriptionHTML ctx}}
+							{{if $description}}
+								{{$description}}
+							{{else}}
+								暂无产品描述
+							{{end}}
+						</div>
+
+						<div class="tw-text-secondary tw-text-xs" style="margin-top:9px;">
+							{{svg "octicon-clock" 14}}
+							最近更新于 {{DateUtils.TimeSince .UpdatedUnix}}
+						</div>
+
+					</div>
+
+					<div style="flex-shrink:0;color:var(--color-text-light);">
+						{{svg "octicon-chevron-right" 18}}
+					</div>
+
+				</a>
+			{{else}}
+				<div style="text-align:center;padding:65px 20px;">
+					{{svg "octicon-package" 42}}
+					<h3 style="margin-top:16px;">暂无产品</h3>
+					<p class="tw-text-secondary">
+						还没有找到符合条件的产品。
+					</p>
+					<a class="ui primary button" href="{{AppSubUrl}}/repo/create">
+						{{svg "octicon-plus"}} 创建新产品
+					</a>
+				</div>
+			{{end}}
+
+		</div>
+
+		<!-- 分页 -->
+		{{template "base/paginate" .}}
+
+	</div>
+</div>
+
+{{template "base/footer" .}}

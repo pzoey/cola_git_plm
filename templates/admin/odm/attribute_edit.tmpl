@@ -1,0 +1,268 @@
+
+{{template "admin/layout_head" (dict "pageClass" "admin odm")}}
+
+<div class="admin-setting-content">
+
+	<!-- 页面标题 -->
+	<h4 class="ui top attached header">
+		{{if .Attribute}}
+			编辑属性
+		{{else}}
+			新增属性
+		{{end}}
+		<div class="ui right">
+			<a class="ui tiny button" href="{{AppSubUrl}}/admin/odm/attributes">
+				返回属性定义库
+			</a>
+		</div>
+	</h4>
+
+	<div class="ui attached segment">
+
+		<form class="ui form"
+			onsubmit="event.preventDefault(); alert('属性保存功能待接入后端');">
+
+			<!-- 基本信息 -->
+			<h4 class="ui dividing header">基本信息</h4>
+
+			<div class="required field">
+				<label>属性名称</label>
+				<input type="text"
+					name="attribute_name"
+					placeholder="例如：投影分辨率"
+					value="{{if .Attribute}}{{.Attribute.Name}}{{end}}"
+					required>
+			</div>
+
+			<div class="required field">
+				<label>属性编码</label>
+				<input type="text"
+					name="attribute_code"
+					placeholder="例如：projection_resolution"
+					value="{{if .Attribute}}{{.Attribute.Code}}{{end}}"
+					required
+					pattern="[a-z][a-z0-9_]*">
+				<div class="help">
+					使用小写英文字母、数字和下划线。创建后不可修改。
+				</div>
+			</div>
+
+			<div class="field">
+				<label>属性说明</label>
+				<textarea name="description"
+					rows="3"
+					placeholder="描述该属性的业务含义和用途">{{if .Attribute}}{{.Attribute.Description}}{{end}}</textarea>
+			</div>
+
+			<!-- 数据类型 -->
+			<h4 class="ui dividing header">数据类型</h4>
+
+			<div class="required field">
+				<label>数据类型</label>
+				<select name="data_type"
+					id="attribute-data-type"
+					onchange="updateAttributeType()"
+					required>
+					<option value="">请选择数据类型</option>
+					<option value="text">单行文本</option>
+					<option value="textarea">多行文本</option>
+					<option value="number">数字</option>
+					<option value="date">日期</option>
+					<option value="datetime">日期时间</option>
+					<option value="boolean">是/否</option>
+					<option value="select">单选</option>
+					<option value="multi_select">多选</option>
+					<option value="url">链接</option>
+				</select>
+				<div class="help">
+					数据类型决定产品表单中使用的输入控件。创建后原则上不可修改。
+				</div>
+			</div>
+
+			<div class="field" id="attribute-unit-field">
+				<label>计量单位</label>
+				<input type="text"
+					name="unit"
+					placeholder="例如：mm、kg、px">
+			</div>
+
+			<!-- 选项配置 -->
+			<div id="attribute-options-section" style="display:none;">
+				<h4 class="ui dividing header">选项配置</h4>
+
+				<div class="field">
+					<label>选项列表</label>
+					<div id="attribute-options-list">
+
+						<div class="attribute-option-row"
+							style="display:flex;gap:8px;margin-bottom:8px;">
+							<input type="text" name="option_value[]"
+								placeholder="选项值，例如：1080P">
+							<input type="text" name="option_label[]"
+								placeholder="显示名称，例如：1080P">
+							<button type="button"
+								class="ui icon basic button"
+								onclick="this.parentElement.remove()">
+								{{svg "octicon-trash"}}
+							</button>
+						</div>
+
+						<div class="attribute-option-row"
+							style="display:flex;gap:8px;margin-bottom:8px;">
+							<input type="text" name="option_value[]"
+								placeholder="选项值">
+							<input type="text" name="option_label[]"
+								placeholder="显示名称">
+							<button type="button"
+								class="ui icon basic button"
+								onclick="this.parentElement.remove()">
+								{{svg "octicon-trash"}}
+							</button>
+						</div>
+
+					</div>
+
+					<button type="button" class="ui small basic button"
+						onclick="addAttributeOption()">
+						{{svg "octicon-plus"}}
+						添加选项
+					</button>
+					<div class="help">
+						选项值用于系统存储，显示名称用于前端展示。
+					</div>
+				</div>
+			</div>
+
+			<!-- 默认值 -->
+			<h4 class="ui dividing header">默认值</h4>
+
+			<div class="field" id="attribute-default-text">
+				<label>默认值</label>
+				<input type="text" name="default_value"
+					placeholder="请输入默认值">
+			</div>
+
+			<div class="field" id="attribute-default-boolean"
+				style="display:none;">
+				<label>默认值</label>
+				<select name="default_boolean">
+					<option value="">无默认值</option>
+					<option value="true">是</option>
+					<option value="false">否</option>
+				</select>
+			</div>
+
+			<!-- 校验规则 -->
+			<h4 class="ui dividing header">校验规则</h4>
+
+			<div id="attribute-number-validation" style="display:none;">
+				<div class="two fields">
+					<div class="field">
+						<label>最小值</label>
+						<input type="number" name="min_value"
+							placeholder="不限">
+					</div>
+					<div class="field">
+						<label>最大值</label>
+						<input type="number" name="max_value"
+							placeholder="不限">
+					</div>
+				</div>
+				<div class="field">
+					<label>小数精度</label>
+					<input type="number" name="decimal_places"
+						min="0" max="10" placeholder="例如：2">
+				</div>
+			</div>
+
+			<div id="attribute-text-validation">
+				<div class="two fields">
+					<div class="field">
+						<label>最小长度</label>
+						<input type="number" name="min_length"
+							min="0" placeholder="不限">
+					</div>
+					<div class="field">
+						<label>最大长度</label>
+						<input type="number" name="max_length"
+							min="0" placeholder="不限">
+					</div>
+				</div>
+			</div>
+
+			<!-- 状态 -->
+			<h4 class="ui dividing header">其他设置</h4>
+
+			<div class="field">
+				<div class="ui checkbox">
+					<input type="checkbox" name="status"
+						value="enabled" checked>
+					<label>启用该属性</label>
+				</div>
+			</div>
+
+			<div style="display:flex;justify-content:space-between;
+				margin-top:30px;">
+
+				<a class="ui button"
+					href="{{AppSubUrl}}/admin/odm/attributes">
+					取消
+				</a>
+
+				<button type="submit" class="ui primary button">
+					{{svg "octicon-check"}}
+					保存属性
+				</button>
+			</div>
+
+		</form>
+	</div>
+</div>
+
+<script>
+function updateAttributeType() {
+	const type = document.getElementById('attribute-data-type').value;
+
+	document.getElementById('attribute-options-section').style.display =
+		['select', 'multi_select'].includes(type) ? '' : 'none';
+
+	document.getElementById('attribute-unit-field').style.display =
+		['number'].includes(type) ? '' : 'none';
+
+	document.getElementById('attribute-default-boolean').style.display =
+		type === 'boolean' ? '' : 'none';
+
+	document.getElementById('attribute-default-text').style.display =
+		type === 'boolean' ? 'none' : '';
+
+	document.getElementById('attribute-number-validation').style.display =
+		type === 'number' ? '' : 'none';
+
+	document.getElementById('attribute-text-validation').style.display =
+		['text', 'textarea', 'url'].includes(type) ? '' : 'none';
+}
+
+function addAttributeOption() {
+	const container = document.getElementById('attribute-options-list');
+	const row = document.createElement('div');
+
+	row.className = 'attribute-option-row';
+	row.style.cssText = 'display:flex;gap:8px;margin-bottom:8px;';
+
+	row.innerHTML = `
+		<input type="text" name="option_value[]" placeholder="选项值">
+		<input type="text" name="option_label[]" placeholder="显示名称">
+		<button type="button" class="ui icon basic button"
+			onclick="this.parentElement.remove()">
+			<svg class="svg octicon-trash" width="16" height="16"
+				aria-hidden="true"></svg>
+		</button>
+	`;
+
+	container.appendChild(row);
+}
+
+document.addEventListener('DOMContentLoaded', updateAttributeType);
+</script>
+
+{{template "admin/layout_footer" .}}

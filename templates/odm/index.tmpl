@@ -1,0 +1,232 @@
+
+{{template "base/head" .}}
+
+<div role="main" aria-label="产品工程工作台" class="page-content">
+	<div class="ui container" style="padding-top: 24px; padding-bottom: 40px;">
+
+		<!-- 页面标题 -->
+		<div style="display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:28px;">
+			<div>
+				<h1 style="font-size:26px;font-weight:700;margin:0 0 6px;">产品工程工作台</h1>
+				<div class="tw-text-secondary">欢迎回来，{{.SignedUser.Name}}</div>
+			</div>
+			<a class="ui primary button" href="{{AppSubUrl}}/repo/create">
+				{{svg "octicon-plus"}}
+				创建新产品
+			</a>
+		</div>
+
+		<!-- 工作概况 -->
+		<h3 style="font-size:17px;margin-bottom:14px;">工作概况</h3>
+
+		<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-bottom:30px;">
+
+			<div class="ui segment" style="margin:0;min-width:0;padding:18px;">
+				<div style="display:flex;align-items:center;gap:14px;">
+					<div style="flex-shrink:0;width:44px;height:44px;border-radius:8px;background:#eaf2ff;display:flex;align-items:center;justify-content:center;color:#3679c9;">
+						{{svg "octicon-package" 24}}
+					</div>
+					<div style="min-width:0;flex:1;">
+						<div class="tw-text-secondary tw-text-sm">产品数量</div>
+						<div style="font-size:25px;font-weight:700;line-height:1.4;">—</div>
+					</div>
+				</div>
+			</div>
+
+			<div class="ui segment" style="margin:0;min-width:0;padding:18px;">
+				<div style="display:flex;align-items:center;gap:14px;">
+					<div style="flex-shrink:0;width:44px;height:44px;border-radius:8px;background:#eaf7ef;display:flex;align-items:center;justify-content:center;color:#26965a;">
+						{{svg "octicon-project" 24}}
+					</div>
+					<div style="min-width:0;flex:1;">
+						<div class="tw-text-secondary tw-text-sm">定制项目</div>
+						<div style="font-size:25px;font-weight:700;line-height:1.4;">—</div>
+					</div>
+				</div>
+			</div>
+
+			<div class="ui segment" style="margin:0;min-width:0;padding:18px;">
+				<div style="display:flex;align-items:center;gap:14px;">
+					<div style="flex-shrink:0;width:44px;height:44px;border-radius:8px;background:#fff5e5;display:flex;align-items:center;justify-content:center;color:#c68b28;">
+						{{svg "octicon-issue-opened" 24}}
+					</div>
+					<div style="min-width:0;flex:1;">
+						<div class="tw-text-secondary tw-text-sm">待处理事项</div>
+						<div style="font-size:25px;font-weight:700;line-height:1.4;">—</div>
+					</div>
+				</div>
+			</div>
+
+			<div class="ui segment" style="margin:0;min-width:0;padding:18px;">
+				<div style="display:flex;align-items:center;gap:14px;">
+					<div style="flex-shrink:0;width:44px;height:44px;border-radius:8px;background:#f2edff;display:flex;align-items:center;justify-content:center;color:#7955c5;">
+						{{svg "octicon-git-pull-request" 24}}
+					</div>
+					<div style="min-width:0;flex:1;">
+						<div class="tw-text-secondary tw-text-sm">待更新审批</div>
+						<div style="font-size:25px;font-weight:700;line-height:1.4;">—</div>
+					</div>
+				</div>
+			</div>
+
+		</div>
+
+		<!-- 主体双栏 -->
+		<div class="ui stackable grid">
+
+			<!-- 左侧 -->
+			<div class="eleven wide column">
+
+				<!-- 我的工作 -->
+				<h3 style="font-size:17px;margin-bottom:14px;">我的工作</h3>
+
+				<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:30px;">
+
+					<a class="ui segment" href="{{AppSubUrl}}/issues" style="margin:0;min-width:0;padding:18px;display:flex;align-items:center;gap:12px;">
+						{{svg "octicon-issue-opened" 26}}
+						<div style="min-width:0;flex:1;">
+							<div style="font-weight:600;">工作事项</div>
+							<div class="tw-text-secondary tw-text-xs">查看和处理工单</div>
+						</div>
+						{{svg "octicon-chevron-right"}}
+					</a>
+
+					<a class="ui segment" href="{{AppSubUrl}}/pulls" style="margin:0;min-width:0;padding:18px;display:flex;align-items:center;gap:12px;">
+						{{svg "octicon-git-pull-request" 26}}
+						<div style="min-width:0;flex:1;">
+							<div style="font-weight:600;">更新审批</div>
+							<div class="tw-text-secondary tw-text-xs">查看合并请求</div>
+						</div>
+						{{svg "octicon-chevron-right"}}
+					</a>
+
+					<a class="ui segment" href="{{AppSubUrl}}/milestones" style="margin:0;min-width:0;padding:18px;display:flex;align-items:center;gap:12px;">
+						{{svg "octicon-milestone" 26}}
+						<div style="min-width:0;flex:1;">
+							<div style="font-weight:600;">里程碑</div>
+							<div class="tw-text-secondary tw-text-xs">查看进度节点</div>
+						</div>
+						{{svg "octicon-chevron-right"}}
+					</a>
+
+				</div>
+
+				<!-- 我的产品 -->
+				<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
+					<h3 style="font-size:17px;margin:0;">我的产品</h3>
+					<a href="{{AppSubUrl}}/explore/repos">
+						查看产品库 {{svg "octicon-chevron-right"}}
+					</a>
+				</div>
+
+				<div class="ui segment" style="padding:20px;margin-bottom:28px;">
+					<div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;">
+						{{svg "octicon-package" 32}}
+						<div style="flex:1;min-width:180px;">
+							<div style="font-weight:600;margin-bottom:4px;">产品仓库</div>
+							<div class="tw-text-secondary tw-text-sm">
+								产品以 GIT 仓库形式管理，方案通过分支进行区分。
+							</div>
+						</div>
+						<a class="ui primary basic button" href="{{AppSubUrl}}/repo/create">
+							{{svg "octicon-plus"}} 创建产品
+						</a>
+					</div>
+				</div>
+
+				<!-- 最近动态 -->
+				<h3 style="font-size:17px;margin-bottom:14px;">最近动态</h3>
+
+				<div class="ui segment" style="padding:40px 20px;text-align:center;">
+					{{svg "octicon-inbox" 36}}
+					<div style="font-weight:600;margin-top:12px;">暂无最近动态</div>
+					<div class="tw-text-secondary tw-text-xs" style="margin-top:6px;">
+						后续展示产品更新、资料变更及团队协作动态。
+					</div>
+				</div>
+
+			</div>
+
+                        
+            <!-- 右侧：个人工作信息 -->
+            <div class="five wide column">
+
+                <!-- 我的待办 -->
+                <div class="ui segment" style="padding:0;margin-bottom:20px;">
+                    <div style="display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-bottom:1px solid var(--color-secondary);">
+                        <div style="display:flex;align-items:center;gap:9px;">
+                            {{svg "octicon-tasklist" 20}}
+                            <strong style="font-size:16px;">我的待办</strong>
+                            <span class="ui mini label">—</span>
+                        </div>
+                        <a href="{{AppSubUrl}}/issues" class="tw-text-secondary tw-text-sm">
+                            查看全部 {{svg "octicon-chevron-right"}}
+                        </a>
+                    </div>
+
+                    <div style="padding:16px;">
+                        <div style="text-align:center;padding:22px 0;">
+                            {{svg "octicon-inbox" 30}}
+                            <div style="font-weight:600;margin-top:10px;">暂无待办事项</div>
+                            <div class="tw-text-secondary tw-text-xs" style="margin-top:5px;">
+                                需要你处理的工作将在这里显示。
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 信息公告 -->
+                <div class="ui segment" style="padding:0;margin-bottom:20px;">
+                    <div style="display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-bottom:1px solid var(--color-secondary);">
+                        <div style="display:flex;align-items:center;gap:9px;">
+                            {{svg "octicon-megaphone" 20}}
+                            <strong style="font-size:16px;">信息公告</strong>
+                            <span class="ui mini label">—</span>
+                        </div>
+                        <a href="javascript:void(0)" onclick="alert('公告列表功能正在建设中')" class="tw-text-secondary tw-text-sm">
+                            查看全部 {{svg "octicon-chevron-right"}}
+                        </a>
+                    </div>
+
+                    <div style="padding:16px;">
+                        <div style="text-align:center;padding:22px 0;">
+                            {{svg "octicon-inbox" 30}}
+                            <div style="font-weight:600;margin-top:10px;">暂无信息公告</div>
+                            <div class="tw-text-secondary tw-text-xs" style="margin-top:5px;">
+                                重要公告和系统通知将在这里展示。
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 我的消息 -->
+                <div class="ui segment" style="padding:0;margin-bottom:20px;">
+                    <div style="display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-bottom:1px solid var(--color-secondary);">
+                        <div style="display:flex;align-items:center;gap:9px;">
+                            {{svg "octicon-bell" 20}}
+                            <strong style="font-size:16px;">我的消息</strong>
+                            <span class="ui mini label">—</span>
+                        </div>
+                        <a href="{{AppSubUrl}}/notifications" class="tw-text-secondary tw-text-sm">
+                            查看全部 {{svg "octicon-chevron-right"}}
+                        </a>
+                    </div>
+
+                    <div style="padding:16px;">
+                        <div style="text-align:center;padding:22px 0;">
+                            {{svg "octicon-inbox" 30}}
+                            <div style="font-weight:600;margin-top:10px;">暂无新消息</div>
+                            <div class="tw-text-secondary tw-text-xs" style="margin-top:5px;">
+                                系统消息和协作提醒将在这里展示。
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+		</div>
+	</div>
+</div>
+
+{{template "base/footer" .}}

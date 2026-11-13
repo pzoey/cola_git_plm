@@ -36,6 +36,7 @@ import (
 	"gitea.dev/routers/web/feed"
 	"gitea.dev/routers/web/healthcheck"
 	"gitea.dev/routers/web/misc"
+	"gitea.dev/routers/web/odm"
 	"gitea.dev/routers/web/org"
 	org_setting "gitea.dev/routers/web/org/setting"
 	"gitea.dev/routers/web/repo"
@@ -516,6 +517,9 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 	// Especially some AJAX requests, we can reduce middleware number to improve performance.
 
 	m.Get("/", optSignInHome, Home)
+	// ODM workspace
+	m.Get("/odm", reqSignIn, odm.Index)
+	m.Get("/odm/products", reqSignIn, odm.ProductList)
 	m.Get("/sitemap.xml", sitemapEnabled, optExploreSignIn, HomeSitemap)
 	m.Group("/.well-known", func() {
 		m.Get("/openid-configuration", auth.OIDCWellKnown)
