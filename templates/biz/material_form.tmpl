@@ -1,0 +1,19 @@
+{{template "base/head" .}}
+<div role="main" class="page-content ui container medium-width">
+	{{template "biz/menu" .}}
+	<h1>{{.Title}}</h1>
+	{{if .FormError}}<div class="ui negative message" role="alert">{{BizTerm ctx.Locale.Language .FormError}}</div>{{end}}
+	<form class="ui form" method="post">
+		<input type="hidden" name="version" value="{{.Form.Version}}">
+		<div class="required field"><label for="material-code">{{BizTerm ctx.Locale.Language "code"}}</label><input id="material-code" name="code" value="{{.Form.Code}}" maxlength="64" {{if .Form.ID}}readonly{{else}}required{{end}}><p>{{BizTerm ctx.Locale.Language "code_hint"}}</p></div>
+		<div class="required field"><label for="material-name">{{BizTerm ctx.Locale.Language "name"}}</label><input id="material-name" name="name" value="{{.Form.Name}}" maxlength="255" required></div>
+		<div class="field"><label for="material-category">{{BizTerm ctx.Locale.Language "category"}}</label><input id="material-category" name="category" value="{{.Form.Category}}" maxlength="64"></div>
+		<div class="field"><label for="material-spec">{{BizTerm ctx.Locale.Language "spec"}}</label><input id="material-spec" name="spec" value="{{.Form.Spec}}" maxlength="255"></div>
+		<div class="required field"><label for="material-unit">{{BizTerm ctx.Locale.Language "unit"}}</label><input id="material-unit" name="unit" value="{{.Form.Unit}}" maxlength="32" required></div>
+		<div class="field"><label for="material-notes">{{BizTerm ctx.Locale.Language "notes"}}</label><textarea id="material-notes" name="notes" maxlength="2048">{{.Form.Notes}}</textarea></div>
+		<div class="field"><label><input type="checkbox" name="disabled" value="true" {{if .Form.Disabled}}checked{{end}}> {{BizTerm ctx.Locale.Language "disable"}}</label></div>
+		<button type="submit" class="ui primary button">{{BizTerm ctx.Locale.Language "save"}}</button>
+		<a class="ui button" href="{{.BizRoot}}/materials">{{BizTerm ctx.Locale.Language "cancel"}}</a>
+	</form>
+</div>
+{{template "base/footer" .}}

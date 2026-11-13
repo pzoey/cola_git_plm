@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"gitea.dev/modules/base"
+	"gitea.dev/modules/biz/terminology"
 	"gitea.dev/modules/htmlutil"
 	"gitea.dev/modules/markup"
 	"gitea.dev/modules/public"
@@ -25,6 +26,7 @@ import (
 
 func newFuncMapWebPage() template.FuncMap {
 	return map[string]any{
+		"BizTerm": terminology.Text,
 		"DumpVar": dumpVar,
 		"NIL":     func() any { return nil },
 

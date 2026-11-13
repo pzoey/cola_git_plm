@@ -1,0 +1,16 @@
+{{template "base/head" .}}
+<div role="main" class="page-content ui container medium-width">
+	{{template "biz/menu" .}}
+	<h1>{{.Product.Name}} — {{.Title}}</h1>
+	<p>{{BizTerm ctx.Locale.Language "draft_hint"}}</p>
+	{{if .FormError}}<div class="ui negative message" role="alert">{{BizTerm ctx.Locale.Language .FormError}}</div>{{end}}
+	<form class="ui form" method="post">
+		<input type="hidden" name="request_id" value="{{.RequestID}}">
+		<input type="hidden" name="base_sha" value="{{.BaseSHA}}">
+		<p>{{BizTerm ctx.Locale.Language "draft_baseline"}}: <code>{{.BaseSHA}}</code></p>
+		<div class="required field"><label for="draft-title">{{BizTerm ctx.Locale.Language "draft_title"}}</label><input id="draft-title" name="title" value="{{.DraftTitle}}" maxlength="128" required></div>
+		<button class="ui primary button" type="submit">{{BizTerm ctx.Locale.Language "new_draft"}}</button>
+		<a class="ui button" href="{{.BizRoot}}/products/{{.Product.ID}}">{{BizTerm ctx.Locale.Language "cancel"}}</a>
+	</form>
+</div>
+{{template "base/footer" .}}

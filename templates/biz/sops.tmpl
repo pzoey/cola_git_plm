@@ -1,0 +1,34 @@
+{{template "base/head" .}}
+<div role="main" class="page-content ui container">
+	{{template "biz/menu" .}}
+	<h1>{{.Title}}</h1>
+	<p>{{BizTerm ctx.Locale.Language "sop_hint"}}</p>
+	{{range .SOPs}}
+		<section class="ui segment">
+			<h2>{{.Name}} <span class="ui label">V{{.Version}}</span></h2>
+			{{if .RequiresBaseline}}<p>{{BizTerm ctx.Locale.Language "baseline_required"}}</p>{{end}}
+			{{if .Blocked}}<p class="ui warning message">{{BizTerm ctx.Locale.Language "type_disabled"}}</p>{{end}}
+			{{range .Stages}}
+				<h3>{{.Name}}</h3>
+				<div class="ui relaxed divided list">
+					{{range .Items}}
+						<div class="item">
+							<div class="header">{{.Title}} {{if .Required}}<span class="ui small label">{{BizTerm ctx.Locale.Language "required"}}</span>{{end}}</div>
+							<div class="description">{{.Acceptance}}</div>
+						</div>
+					{{end}}
+				</div>
+			{{end}}
+		</section>
+	{{end}}
+	<h2>{{BizTerm ctx.Locale.Language "issue_types"}}</h2>
+	<table class="ui stackable striped table">
+		<thead><tr><th>{{BizTerm ctx.Locale.Language "name"}}</th><th>{{BizTerm ctx.Locale.Language "active"}}</th>{{if .CanWriteTypes}}<th>{{BizTerm ctx.Locale.Language "edit"}}</th>{{end}}</tr></thead>
+		<tbody>
+			{{range .IssueTypes}}
+				<tr><td>{{.Name}}</td><td>{{if .Disabled}}{{BizTerm ctx.Locale.Language "disabled"}}{{else}}{{BizTerm ctx.Locale.Language "active"}}{{end}}</td>{{if $.CanWriteTypes}}<td><a href="{{$.BizRoot}}/issue-types/{{.Code}}">{{BizTerm ctx.Locale.Language "edit"}}</a></td>{{end}}</tr>
+			{{end}}
+		</tbody>
+	</table>
+</div>
+{{template "base/footer" .}}

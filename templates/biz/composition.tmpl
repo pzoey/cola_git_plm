@@ -1,0 +1,64 @@
+{{template "base/head" .}}
+<div role="main" class="page-content ui container">
+	{{template "biz/menu" .}}
+	<h1>{{.Product.Name}} — {{BizTerm ctx.Locale.Language "composition"}}</h1>
+	<p>{{BizTerm ctx.Locale.Language "snapshot_name"}}: {{.Snapshot.Metadata.Product.Name}} ({{.Snapshot.Metadata.Product.Code}})</p>
+	<p><code>{{.Snapshot.SHA}}</code></p>
+	<p>{{if .Draft}}{{.Draft.Title}} — {{BizTerm ctx.Locale.Language "draft_save_hint"}}{{else}}{{BizTerm ctx.Locale.Language "composition_preview_hint"}}{{end}}</p>
+	{{if .FormError}}<div class="ui negative message" role="alert">{{BizTerm ctx.Locale.Language .FormError}}</div>{{end}}
+	{{if not .CanPreview}}
+		<div class="ui secondary menu"><a class="item" href="?ref={{.Snapshot.SHA}}&amp;view=table">{{BizTerm ctx.Locale.Language "table"}}</a><a class="item" href="?ref={{.Snapshot.SHA}}&amp;view=csv">CSV</a></div>
+	{{end}}
+	<form class="ui form" method="post" action="{{.BizRoot}}/products/{{.Product.ID}}/composition/preview">
+		<input type="hidden" name="sha" value="{{.Snapshot.SHA}}">
+		<input type="hidden" name="source" value="{{.View}}">
+		{{if .Draft}}<input type="hidden" name="draft" value="{{.Draft.ID}}">{{end}}
+		<input type="hidden" name="save_request" value="{{.SaveRequestID}}">
+		{{if eq .View "csv"}}
+			<div class="field"><label for="composition-csv">CSV</label><textarea id="composition-csv" name="content" rows="18" maxlength="1048576" {{if not .CanPreview}}readonly{{end}}>{{.CSV}}</textarea></div>
+		{{else}}
+			<div class="tw-overflow-x-auto">
+				<table class="ui striped table">
+					<thead><tr><th>{{BizTerm ctx.Locale.Language "code"}}</th><th>{{BizTerm ctx.Locale.Language "name"}}</th><th>{{BizTerm ctx.Locale.Language "spec"}}</th><th>{{BizTerm ctx.Locale.Language "quantity"}}</th><th>{{BizTerm ctx.Locale.Language "unit"}}</th><th>{{BizTerm ctx.Locale.Language "notes"}}</th>{{if .CanPreview}}<th>{{BizTerm ctx.Locale.Language "remove_row"}}</th>{{end}}</tr></thead>
+					<tbody>
+						{{range .Rows}}
+							<tr>
+								<td><input type="hidden" name="line_id" value="{{.LineID}}"><input name="material_code" value="{{.MaterialCode}}" aria-label="{{BizTerm ctx.Locale.Language "code"}}" maxlength="64" {{if not $.CanPreview}}readonly{{end}} required></td>
+								<td><input name="material_name" value="{{.MaterialName}}" aria-label="{{BizTerm ctx.Locale.Language "name"}}" maxlength="255" {{if not $.CanPreview}}readonly{{end}} required></td>
+								<td><input name="specification" value="{{.Specification}}" aria-label="{{BizTerm ctx.Locale.Language "spec"}}" maxlength="255" {{if not $.CanPreview}}readonly{{end}}></td>
+								<td><input name="quantity" value="{{.Quantity}}" aria-label="{{BizTerm ctx.Locale.Language "quantity"}}" inputmode="decimal" maxlength="21" {{if not $.CanPreview}}readonly{{end}} required></td>
+								<td><input name="unit" value="{{.Unit}}" aria-label="{{BizTerm ctx.Locale.Language "unit"}}" maxlength="32" {{if not $.CanPreview}}readonly{{end}} required></td>
+								<td><input name="note" value="{{.Note}}" aria-label="{{BizTerm ctx.Locale.Language "notes"}}" maxlength="2048" {{if not $.CanPreview}}readonly{{end}}></td>
+								{{if $.CanPreview}}<td><button class="ui button" type="submit" name="remove" value="{{.LineID}}">{{BizTerm ctx.Locale.Language "remove_row"}}</button></td>{{end}}
+							</tr>
+						{{else}}
+							<tr><td colspan="{{if .CanPreview}}7{{else}}6{{end}}">{{BizTerm ctx.Locale.Language "empty_composition"}}</td></tr>
+						{{end}}
+					</tbody>
+				</table>
+			</div>
+			{{if .CanPreview}}
+				<div class="fields">
+					<div class="field"><label for="composition-material-query">{{BizTerm ctx.Locale.Language "search"}}</label><input id="composition-material-query" name="material_query" value="{{.MaterialQuery}}" maxlength="128"></div>
+					<div class="field"><label for="composition-material">{{BizTerm ctx.Locale.Language "materials"}}</label><select id="composition-material" name="material_id">{{range .Materials}}<option value="{{.ID}}">{{.Code}} — {{.Name}}</option>{{end}}</select></div>
+					<div class="field"><button class="ui button" type="submit" name="action" value="search">{{BizTerm ctx.Locale.Language "search"}}</button></div>
+					<div class="field"><button class="ui button" type="submit" name="action" value="add">{{BizTerm ctx.Locale.Language "add_row"}}</button></div>
+				</div>
+			{{end}}
+		{{end}}
+		{{if .CanPreview}}
+			<button class="ui primary button" type="submit" name="view" value="{{.View}}">{{BizTerm ctx.Locale.Language "preview_changes"}}</button>
+			<button class="ui button" type="submit" name="view" value="{{if eq .View "csv"}}table{{else}}csv{{end}}">{{if eq .View "csv"}}{{BizTerm ctx.Locale.Language "table"}}{{else}}CSV{{end}}</button>
+			{{if and .Draft .Preview}}
+				<div class="field"><label for="composition-reason">{{BizTerm ctx.Locale.Language "change_reason"}}</label><textarea id="composition-reason" name="reason" maxlength="2048">{{.Reason}}</textarea></div>
+				<button class="ui primary button" type="submit" name="action" value="save">{{BizTerm ctx.Locale.Language "save_draft"}}</button>
+			{{else if not .Draft}}<a class="ui button" href="{{.BizRoot}}/products/{{.Product.ID}}/drafts/new?base={{.Snapshot.SHA}}">{{BizTerm ctx.Locale.Language "new_draft"}}</a>{{end}}
+		{{end}}
+	</form>
+	{{if .Preview}}
+		<h2>{{BizTerm ctx.Locale.Language "change_summary"}}</h2>
+		{{if .Preview.Changes}}<pre class="tw-whitespace-pre-wrap">{{.Preview.Summary}}</pre>{{else}}<p>{{BizTerm ctx.Locale.Language "no_changes"}}</p>{{end}}
+		{{range .Preview.Warnings}}<p class="ui warning message">{{BizTerm ctx.Locale.Language "inactive_snapshot_warning"}}: {{.}}</p>{{end}}
+	{{end}}
+</div>
+{{template "base/footer" .}}

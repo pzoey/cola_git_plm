@@ -1,0 +1,15 @@
+{{template "base/head" .}}
+<div role="main" class="page-content ui container">
+	<h1>{{BizTerm ctx.Locale.Language "workbench"}}</h1>
+	<p>{{BizTerm ctx.Locale.Language "choose_space"}}</p>
+	<div class="ui relaxed divided list">
+		{{range .BizOrgs}}
+			<div class="item">
+				<a class="header" href="{{AppSubUrl}}/-/biz/{{.Name | PathEscape}}">{{.DisplayName}}</a>
+			</div>
+		{{else}}
+			<p>{{BizTerm ctx.Locale.Language "no_spaces"}}</p>
+		{{end}}
+	</div>
+</div>
+{{template "base/footer" .}}

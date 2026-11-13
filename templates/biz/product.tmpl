@@ -1,0 +1,25 @@
+{{template "base/head" .}}
+<div role="main" class="page-content ui container">
+	{{template "biz/menu" .}}
+	<h1>{{.Product.Name}} <span class="ui label">{{.Product.Code}}</span></h1>
+	<p>{{.Product.Category}}</p>
+	<p>{{.Product.Repository.Description}}</p>
+	<p>{{BizTerm ctx.Locale.Language "product_hint"}}</p>
+	<div class="ui secondary stackable menu">
+		<a class="item" href="{{.BizRoot}}/products/{{.Product.ID}}/composition">{{BizTerm ctx.Locale.Language "composition"}}</a>
+		<a class="item" href="{{.Product.Repository.Link}}">{{BizTerm ctx.Locale.Language "engineering_assets"}}</a>
+		<a class="item" href="{{.Product.Repository.Link}}/commits/branch/{{PathEscapeSegments .Product.Repository.DefaultBranch}}">{{BizTerm ctx.Locale.Language "change_history"}}</a>
+		<a class="item" href="{{.Product.Repository.Link}}/branches">{{BizTerm ctx.Locale.Language "work_schemes"}}</a>
+		{{if .Product.CanReadIssues}}<a class="item" href="{{.Product.Repository.Link}}/issues">{{BizTerm ctx.Locale.Language "issues"}}</a>{{end}}
+		{{if .Product.CanReadPulls}}<a class="item" href="{{.Product.Repository.Link}}/pulls">{{BizTerm ctx.Locale.Language "pulls"}}</a>{{end}}
+		{{if .Product.CanWrite}}<a class="item" href="{{.BizRoot}}/products/{{.Product.ID}}/edit">{{BizTerm ctx.Locale.Language "edit_product"}}</a>{{end}}
+	</div>
+	<h2>{{BizTerm ctx.Locale.Language "formal_release"}}</h2>
+	{{if .Product.Release}}<a href="{{.Product.Release.Link}}">{{.Product.Release.TagName}}</a>{{else}}<p>{{BizTerm ctx.Locale.Language "no_formal_release"}}</p>{{end}}
+	<h2>{{BizTerm ctx.Locale.Language "work_schemes"}}</h2>
+	{{if .Product.CanCreateDraft}}<a class="ui primary button" href="{{.BizRoot}}/products/{{.Product.ID}}/drafts/new">{{BizTerm ctx.Locale.Language "new_draft"}}</a>{{end}}
+	<div class="ui relaxed divided list">
+		{{range .Drafts}}<div class="item">{{if .Ready}}<a href="{{$.BizRoot}}/products/{{$.Product.ID}}/composition?draft={{.ID}}">{{.Title}}</a>{{else}}{{.Title}}{{if $.Product.CanCreateDraft}} — <a href="{{$.BizRoot}}/products/{{$.Product.ID}}/drafts/new?retry={{.RequestID}}">{{BizTerm ctx.Locale.Language "retry_initialization"}}</a>{{end}}{{end}}</div>{{else}}<p>{{BizTerm ctx.Locale.Language "no_drafts"}}</p>{{end}}
+	</div>
+</div>
+{{template "base/footer" .}}

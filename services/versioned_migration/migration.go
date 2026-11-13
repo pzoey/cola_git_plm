@@ -9,6 +9,7 @@ import (
 	"gitea.dev/modelmigration"
 	"gitea.dev/models/db"
 	"gitea.dev/modules/globallock"
+	biz_migrate "gitea.dev/services/biz/migrate"
 )
 
 func Migrate(ctx context.Context, x db.EngineMigration) error {
@@ -19,5 +20,8 @@ func Migrate(ctx context.Context, x db.EngineMigration) error {
 	}
 	defer release()
 
-	return modelmigration.Migrate(ctx, x)
+	if err := modelmigration.Migrate(ctx, x); err != nil {
+		return err
+	}
+	return biz_migrate.Migrate(ctx, x)
 }
