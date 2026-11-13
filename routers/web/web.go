@@ -750,6 +750,21 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 	adminReq := verifyAuthWithOptionsWeb(&common.VerifyOptions{SignInRequired: true, AdminRequired: true})
 
 	// ***** START: Admin *****
+
+	// ODM attribute management
+	m.Group("/-/admin/odm", func() {
+		m.Get("/attributes", odm.AttributeList)
+
+		m.Combo("/attributes/new").
+			Get(odm.AttributeNew).
+			Post(odm.AttributeCreate)
+
+		m.Get("/attributes/{id}/edit", odm.AttributeEdit)
+		m.Post("/attributes/{id}/edit", odm.AttributeUpdate)
+
+		m.Post("/attributes/{id}/status", odm.AttributeUpdateStatus)
+	}, adminReq)
+
 	m.Group("/-/admin", func() {
 		m.Get("", admin.Dashboard)
 		m.Get("/system_status", admin.SystemStatus)
@@ -877,6 +892,7 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 			m.Get("/job_queue", shared_actions.JobQueue)
 		})
 	}, adminReq, ctxDataSet(reqctx.ContextData{"EnableOAuth2": setting.OAuth2.Enabled, "EnablePackages": setting.Packages.Enabled}))
+
 	// ***** END: Admin *****
 
 	m.Methods("GET, OPTIONS", "/attachments/{uuid}", optionsCorsHandler(), webAuth.AllowBasic, webAuth.AllowOAuth2, optSignIn, repo.GetAttachment)

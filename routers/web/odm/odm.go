@@ -4,6 +4,7 @@ import (
 	"net/http"
 
 	"gitea.dev/models/db"
+	_ "gitea.dev/models/odm"
 	repo_model "gitea.dev/models/repo"
 	"gitea.dev/modules/setting"
 	"gitea.dev/modules/templates"
