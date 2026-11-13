@@ -72,6 +72,8 @@ func AttributeList(ctx *context.Context) {
 	ctx.Data["EnabledCount"] = enabledCount
 	ctx.Data["DisabledCount"] = disabledCount
 
+	ctx.Data["PageIsAdminODMAttributes"] = true
+
 	ctx.Data["Page"] = context.NewPagerBuilder(ctx).
 		TotalCount(total).
 		PerPageLimit(pageSize).
@@ -109,6 +111,7 @@ func AttributeEdit(ctx *context.Context) {
 
 	ctx.Data["Title"] = "编辑属性"
 	ctx.Data["Attribute"] = view
+	ctx.Data["PageIsAdminODMAttributes"] = true
 	ctx.HTML(http.StatusOK, tplAttributeEdit)
 }
 
@@ -118,12 +121,13 @@ func AttributeCreate(ctx *context.Context) {
 
 	if err := odm_service.CreateAttribute(ctx, ctx.Doer.ID, input); err != nil {
 		ctx.Flash.Error(err.Error(), true)
-		ctx.Redirect(setting.AppSubURL + "/admin/odm/attributes/new")
+		ctx.Redirect(setting.AppSubURL + "/-/admin/odm/attributes/new")
 		return
 	}
 
 	ctx.Flash.Success("属性创建成功")
-	ctx.Redirect(setting.AppSubURL + "/admin/odm/attributes")
+	ctx.Data["PageIsAdminODMAttributes"] = true
+	ctx.Redirect(setting.AppSubURL + "/-/admin/odm/attributes")
 }
 
 // AttributeUpdate handles attribute updates.
@@ -138,12 +142,12 @@ func AttributeUpdate(ctx *context.Context) {
 
 	if err := odm_service.UpdateAttribute(ctx, id, input); err != nil {
 		ctx.Flash.Error(err.Error(), true)
-		ctx.Redirect(setting.AppSubURL + "/admin/odm/attributes/" + ctx.PathParam("id") + "/edit")
+		ctx.Redirect(setting.AppSubURL + "/-/admin/odm/attributes/" + ctx.PathParam("id") + "/edit")
 		return
 	}
 
 	ctx.Flash.Success("属性更新成功")
-	ctx.Redirect(setting.AppSubURL + "/admin/odm/attributes")
+	ctx.Redirect(setting.AppSubURL + "/-/admin/odm/attributes")
 }
 
 // AttributeUpdateStatus handles enabling and disabling attributes.
@@ -158,12 +162,12 @@ func AttributeUpdateStatus(ctx *context.Context) {
 
 	if err := odm_service.SetAttributeStatus(ctx, id, status); err != nil {
 		ctx.Flash.Error(err.Error(), true)
-		ctx.Redirect(setting.AppSubURL + "/admin/odm/attributes")
+		ctx.Redirect(setting.AppSubURL + "/-/admin/odm/attributes")
 		return
 	}
 
 	ctx.Flash.Success("属性状态更新成功")
-	ctx.Redirect(setting.AppSubURL + "/admin/odm/attributes")
+	ctx.Redirect(setting.AppSubURL + "/-/admin/odm/attributes")
 }
 
 // readAttributeInput converts the HTML form into a service input.

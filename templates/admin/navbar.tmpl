@@ -99,6 +99,10 @@
 				<a class="{{if .PageIsAdminConfigSettings}}active {{end}}item" href="{{AppSubUrl}}/-/admin/config/settings">
 					{{ctx.Locale.Tr "admin.config_settings"}}
 				</a>
+				<a class="{{if .PageIsAdminODMAttributes}}active {{end}}item"
+				href="{{AppSubUrl}}/-/admin/odm/attributes">
+					属性定义库
+				</a>
 			</div>
 		</details>
 		<a class="{{if .PageIsAdminNotices}}active {{end}}item" href="{{AppSubUrl}}/-/admin/notices">
