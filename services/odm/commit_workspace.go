@@ -446,7 +446,7 @@ func RegisterWorkspaceDelete(
 	}
 
 	if cancelCreate {
-		return fmt.Errorf("新增文件已从待提交清单移除")
+		return nil
 	}
 
 	return nil

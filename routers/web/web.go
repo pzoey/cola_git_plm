@@ -580,6 +580,11 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 		odm.DeleteWorkspaceFile,
 	)
 
+	m.Post("/odm/products/{id}/workspace/remove",
+		reqSignIn,
+		odm.RemoveWorkspaceFileChange,
+	)
+
 	m.Get("/sitemap.xml", sitemapEnabled, optExploreSignIn, HomeSitemap)
 	m.Group("/.well-known", func() {
 		m.Get("/openid-configuration", auth.OIDCWellKnown)

@@ -18,6 +18,8 @@ import (
 
 	"gitea.dev/models/repo"
 	"gitea.dev/modules/setting"
+
+	git "gitea.dev/modules/git"
 )
 
 const tplCommitWorkspace templates.TplName = "odm/commit_workspace"
@@ -84,6 +86,33 @@ func CommitWorkspace(ctx *context.Context) {
 	ctx.Data["Workspace"] = workspace
 	ctx.Data["Changes"] = changes
 	ctx.Data["ChangeCount"] = len(changes)
+
+	// 读取当前产品版本 Branch 的仓库根目录文件。
+	gitRepo, closer, err := git.RepositoryFromContextOrOpen(
+		ctx,
+		detail.Repository,
+	)
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+	defer closer.Close()
+
+	commit, err := gitRepo.GetBranchCommit(ctx, currentVersion.BranchName)
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+
+	// 复用产品详情页已有的文件目录加载方法。
+	loadProductDirectory(
+		ctx,
+		detail,
+		currentVersion,
+		gitRepo,
+		commit,
+		"",
+	)
 
 	ctx.HTML(http.StatusOK, tplCommitWorkspace)
 }
@@ -271,7 +300,7 @@ func DeleteWorkspaceFile(ctx *context.Context) {
 	}
 
 	redirectURL := fmt.Sprintf(
-		"%s/odm/products/%d?tab=files&version_id=%d",
+		"%s/odm/products/%d/workspace?version_id=%d",
 		setting.AppSubURL, productID, versionID,
 	)
 
@@ -302,6 +331,75 @@ func DeleteWorkspaceFile(ctx *context.Context) {
 	}
 
 	ctx.Flash.Success("文件已加入待提交删除清单")
+	ctx.Redirect(redirectURL)
+}
+
+// RemoveWorkspaceFileChange cancels one pending file operation.
+func RemoveWorkspaceFileChange(ctx *context.Context) {
+	productID := ctx.PathParamInt64("id")
+	versionID := ctx.FormInt64("version_id")
+	filePath := strings.TrimSpace(ctx.FormString("path"))
+
+	if productID <= 0 || versionID <= 0 || filePath == "" {
+		ctx.NotFound()
+		return
+	}
+
+	redirectURL := fmt.Sprintf(
+		"%s/odm/products/%d/workspace?version_id=%d",
+		setting.AppSubURL,
+		productID,
+		versionID,
+	)
+
+	detail, err := odm_service.GetProductDetail(ctx, productID)
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+
+	permission, err := access_model.GetIndividualUserRepoPermission(
+		ctx,
+		detail.Repository,
+		ctx.Doer,
+	)
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+
+	if !permission.CanWrite(unit_model.TypeCode) {
+		ctx.NotFound()
+		return
+	}
+
+	versionExists := false
+	for _, version := range detail.Versions {
+		if version.ID == versionID && version.BranchExists {
+			versionExists = true
+			break
+		}
+	}
+
+	if !versionExists {
+		ctx.NotFound()
+		return
+	}
+
+	err = odm_service.RemoveWorkspaceChange(
+		ctx,
+		ctx.Doer,
+		productID,
+		versionID,
+		filePath,
+	)
+	if err != nil {
+		ctx.Flash.Error("撤销变更失败：" + err.Error())
+		ctx.Redirect(redirectURL)
+		return
+	}
+
+	ctx.Flash.Success("已撤销该文件的待提交变更")
 	ctx.Redirect(redirectURL)
 }
 
