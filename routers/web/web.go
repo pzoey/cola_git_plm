@@ -845,6 +845,20 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 		m.Get("/categories/{id}/attributes", odm.CategoryAttribute)
 		m.Post("/categories/{id}/attributes", odm.CategoryAttributeCreate)
 		m.Post("/categories/{id}/attributes/delete", odm.CategoryAttributeDelete)
+
+		// Supplier management
+		m.Get("/suppliers", odm.SupplierList)
+
+		m.Combo("/suppliers/new").
+			Get(odm.SupplierNew).
+			Post(odm.SupplierCreate)
+
+		m.Combo("/suppliers/{id}/edit").
+			Get(odm.SupplierEdit).
+			Post(odm.SupplierUpdate)
+
+		m.Post("/suppliers/{id}/status", odm.SupplierUpdateStatus)
+		m.Post("/suppliers/{id}/delete", odm.SupplierDelete)
 	}, adminReq)
 
 	m.Group("/-/admin", func() {

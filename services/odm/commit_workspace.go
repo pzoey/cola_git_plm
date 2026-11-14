@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"os"
 	"path"
 	"strings"
 	"time"
@@ -14,18 +15,13 @@ import (
 
 	"gitea.dev/models/db"
 	git_model "gitea.dev/models/git"
+	issues_model "gitea.dev/models/issues"
 	odm_model "gitea.dev/models/odm"
 	repo_model "gitea.dev/models/repo"
 	user_model "gitea.dev/models/user"
-
 	git_module "gitea.dev/modules/git"
-
-	"os"
-
-	files_service "gitea.dev/services/repository/files"
-
-	issues_model "gitea.dev/models/issues"
 	issue_service "gitea.dev/services/issue"
+	files_service "gitea.dev/services/repository/files"
 )
 
 // GetOrCreateCommitWorkspace returns the active workspace
@@ -970,7 +966,6 @@ func ListOpenCommitIssues(
 		OrderBy("`index` DESC").
 		Limit(200).
 		Find(&issues)
-
 	if err != nil {
 		return nil, fmt.Errorf("读取产品未关闭工单失败: %w", err)
 	}

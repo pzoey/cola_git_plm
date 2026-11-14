@@ -6,20 +6,17 @@ package odm
 import (
 	"fmt"
 	"net/http"
-
 	"path"
 	"strings"
 
 	access_model "gitea.dev/models/perm/access"
+	"gitea.dev/models/repo"
 	unit_model "gitea.dev/models/unit"
+	git "gitea.dev/modules/git"
+	"gitea.dev/modules/setting"
 	"gitea.dev/modules/templates"
 	"gitea.dev/services/context"
 	odm_service "gitea.dev/services/odm"
-
-	"gitea.dev/models/repo"
-	"gitea.dev/modules/setting"
-
-	git "gitea.dev/modules/git"
 )
 
 const tplCommitWorkspace templates.TplName = "odm/commit_workspace"
@@ -266,7 +263,6 @@ func UploadWorkspaceFile(ctx *context.Context) {
 
 	ctx.Flash.Success("所选文件已加入待提交工作区")
 	ctx.Redirect(redirectURL)
-
 }
 
 // DeleteWorkspaceFile registers an existing file for deletion.
@@ -550,7 +546,6 @@ func CommitFormPost(ctx *context.Context) {
 		description,
 		issueIndex,
 	)
-
 	if err != nil {
 		if commitSHA != "" {
 			ctx.Flash.Warning(
