@@ -4,12 +4,11 @@ import (
 	"net/http"
 
 	"gitea.dev/models/db"
+	odm_model "gitea.dev/models/odm"
 	repo_model "gitea.dev/models/repo"
 	"gitea.dev/modules/setting"
 	"gitea.dev/modules/templates"
 	"gitea.dev/services/context"
-
-	odm_model "gitea.dev/models/odm"
 
 	_ "gitea.dev/models/odm"
 )

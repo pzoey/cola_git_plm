@@ -5,13 +5,20 @@ package odm
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
+	"net/url"
+	"path"
 	"strconv"
 	"strings"
 
 	odm_model "gitea.dev/models/odm"
+	access_model "gitea.dev/models/perm/access"
+	unit_model "gitea.dev/models/unit"
+	"gitea.dev/modules/git"
 	"gitea.dev/modules/setting"
 	"gitea.dev/modules/templates"
+	"gitea.dev/modules/typesniffer"
 	"gitea.dev/services/context"
 	odm_service "gitea.dev/services/odm"
 )
@@ -186,33 +193,277 @@ func ProductAttributes(ctx *context.Context) {
 	ctx.JSON(http.StatusOK, result)
 }
 
-// ProductDetail renders the product workspace.
+type ProductFileItem struct {
+	Name  string
+	Path  string
+	URL   string
+	Size  int64
+	IsDir bool
+}
+
+// ProductDetail renders the product engineering workspace.
 func ProductDetail(ctx *context.Context) {
 	productID := ctx.PathParamInt64("id")
-
 	if productID <= 0 {
 		ctx.NotFound()
 		return
 	}
 
-	detail, err := odm_service.GetProductDetail(
-		ctx,
-		productID,
-	)
+	detail, err := odm_service.GetProductDetail(ctx, productID)
 	if err != nil {
 		ctx.ServerErrorAuto(err)
 		return
 	}
 
-	ctx.Data["Title"] = detail.Product.ProductName
+	// Repository permission check.
+	permission, err := access_model.GetIndividualUserRepoPermission(
+		ctx, detail.Repository, ctx.Doer,
+	)
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+	if !permission.CanRead(unit_model.TypeCode) {
+		ctx.NotFound()
+		return
+	}
+
+	// Select product version.
+	versionID := ctx.FormInt64("version_id")
+	var currentVersion *odm_service.ProductVersionDisplay
+
+	for i := range detail.Versions {
+		if detail.Versions[i].ID == versionID && versionID > 0 {
+			currentVersion = &detail.Versions[i]
+			break
+		}
+	}
+
+	if currentVersion == nil {
+		for i := range detail.Versions {
+			if detail.Versions[i].BranchName == detail.Repository.DefaultBranch {
+				currentVersion = &detail.Versions[i]
+				break
+			}
+		}
+	}
+
+	if currentVersion == nil && len(detail.Versions) > 0 {
+		currentVersion = &detail.Versions[0]
+	}
+
+	activeTab := ctx.FormString("tab")
+	if activeTab == "" {
+		activeTab = "files"
+	}
+
+	ctx.Data["Title"] = detail.Product.ProductName + " · 工程工作台"
 	ctx.Data["Product"] = detail.Product
 	ctx.Data["Repository"] = detail.Repository
 	ctx.Data["CreatorName"] = detail.CreatorName
 	ctx.Data["ProductAttributes"] = detail.ProductAttributes
 	ctx.Data["Versions"] = detail.Versions
 
-	ctx.HTML(
-		http.StatusOK,
-		templates.TplName("odm/product_detail"),
+	ctx.Data["CurrentVersion"] = currentVersion
+	ctx.Data["CurrentVersionID"] = int64(0)
+	if currentVersion != nil {
+		ctx.Data["CurrentVersionID"] = currentVersion.ID
+	}
+
+	ctx.Data["ActiveTab"] = activeTab
+	ctx.Data["CanWriteCode"] = permission.CanWrite(unit_model.TypeCode)
+
+	if activeTab == "files" {
+		if currentVersion == nil || !currentVersion.BranchExists {
+			ctx.Data["FileError"] = "当前产品尚无可用的研发分支"
+		} else {
+			loadProductFiles(ctx, detail, currentVersion)
+		}
+	}
+
+	ctx.HTML(http.StatusOK, templates.TplName("odm/product_detail"))
+}
+
+// loadProductFiles loads the current branch directory or file.
+func loadProductFiles(
+	ctx *context.Context,
+	detail *odm_service.ProductDetailData,
+	version *odm_service.ProductVersionDisplay,
+) {
+
+	gitRepo, closer, err := git.RepositoryFromContextOrOpen(
+		ctx, detail.Repository,
 	)
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+	defer closer.Close()
+
+	commit, err := gitRepo.GetBranchCommit(ctx, version.BranchName)
+	if err != nil {
+		ctx.Data["FileError"] = "无法读取当前研发分支"
+		return
+	}
+
+	ctx.Data["CurrentCommitID"] = commit.ID.String()
+	ctx.Data["CurrentCommitURL"] = detail.Repository.CommitLink(commit.ID.String())
+
+	rawPath := ctx.FormString("path")
+	if strings.Contains(rawPath, "\\") {
+		ctx.NotFound()
+		return
+	}
+
+	treePath := strings.Trim(
+		path.Clean("/"+rawPath),
+		"/",
+	)
+
+	ctx.Data["CurrentPath"] = treePath
+
+	// Root directory or a subdirectory.
+	if treePath == "" {
+		loadProductDirectory(ctx, detail, version, gitRepo, commit, "")
+		return
+	}
+
+	entry, err := commit.GetTreeEntryByPath(ctx, gitRepo, treePath)
+	if err != nil {
+		ctx.NotFound()
+		return
+	}
+
+	if entry.IsDir() {
+		loadProductDirectory(ctx, detail, version, gitRepo, commit, treePath)
+		return
+	}
+
+	// Only regular files are eligible for text preview.
+	ctx.Data["FileName"] = path.Base(treePath)
+	ctx.Data["FileSize"] = entry.GetSize(ctx, gitRepo)
+
+	if !entry.IsRegular() {
+		ctx.Data["FileError"] = "该文件类型暂不支持在线预览"
+		return
+	}
+
+	const maxPreviewSize = 512 * 1024
+
+	if entry.GetSize(ctx, gitRepo) > maxPreviewSize {
+		ctx.Data["FileError"] = "文件超过 512 KB，暂不支持在线预览"
+		return
+	}
+
+	content, err := entry.Blob(gitRepo).GetBlobBytes(ctx, maxPreviewSize)
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+
+	if !typesniffer.DetectContentType(content).IsText() {
+		ctx.Data["FileError"] = "二进制文件暂不支持文本预览"
+		return
+	}
+
+	ctx.Data["FileIsText"] = true
+	ctx.Data["FileContent"] = string(content)
+}
+
+// loadProductDirectory prepares the directory listing.
+func loadProductDirectory(
+	ctx *context.Context,
+	detail *odm_service.ProductDetailData,
+	version *odm_service.ProductVersionDisplay,
+	gitRepo *git.Repository,
+	commit *git.Commit,
+	treePath string,
+) {
+	var tree *git.Tree
+
+	if treePath == "" {
+		tree = commit.Tree()
+	} else {
+		var err error
+		tree, err = commit.SubTree(ctx, gitRepo, treePath)
+		if err != nil {
+			ctx.NotFound()
+			return
+		}
+	}
+
+	entries, err := tree.ListEntries(ctx, gitRepo)
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+
+	items := make([]ProductFileItem, 0, len(entries))
+
+	for _, entry := range entries {
+		fullPath := path.Join(treePath, entry.Name())
+
+		fileURL := fmt.Sprintf(
+			"%s/odm/products/%d?tab=files&version_id=%d&path=%s",
+			setting.AppSubURL,
+			detail.Product.ID,
+			version.ID,
+			url.QueryEscape(fullPath),
+		)
+
+		items = append(items, ProductFileItem{
+			Name:  entry.Name(),
+			Path:  fullPath,
+			URL:   fileURL,
+			Size:  entry.GetSize(ctx, gitRepo),
+			IsDir: entry.IsDir(),
+		})
+	}
+
+	ctx.Data["FileItems"] = items
+
+	parentPath := path.Dir(treePath)
+	if parentPath == "." {
+		parentPath = ""
+	}
+
+	parentURL := fmt.Sprintf(
+		"%s/odm/products/%d?tab=files&version_id=%d&path=%s",
+		setting.AppSubURL,
+		detail.Product.ID,
+		version.ID,
+		url.QueryEscape(parentPath),
+	)
+
+	ctx.Data["ParentURL"] = parentURL
+}
+
+// selectCurrentProductVersion selects the version displayed by the workspace.
+func selectCurrentProductVersion(
+	versions []odm_service.ProductVersionDisplay,
+	requestedVersionID int64,
+	defaultBranch string,
+) *odm_service.ProductVersionDisplay {
+	// 优先采用用户明确选择的版本。
+	if requestedVersionID > 0 {
+		for i := range versions {
+			if versions[i].ID == requestedVersionID {
+				return &versions[i]
+			}
+		}
+	}
+
+	// 默认采用与 Repository 默认分支关联的版本。
+	for i := range versions {
+		if versions[i].BranchName == defaultBranch {
+			return &versions[i]
+		}
+	}
+
+	// 没有默认分支关联时，使用第一个版本。
+	if len(versions) > 0 {
+		return &versions[0]
+	}
+
+	return nil
 }
