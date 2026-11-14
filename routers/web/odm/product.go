@@ -309,12 +309,6 @@ func loadProductFiles(
 	ctx.Data["CurrentCommitID"] = commit.ID.String()
 	ctx.Data["CurrentCommitURL"] = detail.Repository.CommitLink(commit.ID.String())
 
-	// Commit 历史视图
-	if ctx.FormString("view") == "history" {
-		loadProductCommitHistory(ctx, detail, version, gitRepo, commit)
-		return
-	}
-
 	// 切换到提交历史视图
 	if ctx.FormString("view") == "history" {
 		loadProductCommitHistory(ctx, detail, version, gitRepo, commit)
@@ -510,7 +504,27 @@ func loadProductCommitHistory(
 	ctx.Data["CommitItems"] = commits
 	ctx.Data["CommitPage"] = page
 	ctx.Data["HasPreviousCommits"] = page > 1
-	ctx.Data["HasNextCommits"] = len(commits) == pageSize
+
+	hasNext := false
+
+	if len(commits) == pageSize {
+		nextCommits, err := branchCommit.CommitsByRange(
+			ctx,
+			gitRepo,
+			page+1,
+			pageSize,
+			"",
+			"",
+			"",
+		)
+		if err != nil {
+			ctx.ServerErrorAuto(err)
+			return
+		}
+		hasNext = len(nextCommits) > 0
+	}
+
+	ctx.Data["HasNextCommits"] = hasNext
 
 	buildHistoryURL := func(targetPage int) string {
 		params := url.Values{}
