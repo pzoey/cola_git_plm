@@ -90,7 +90,7 @@
 			</div>
 		</details>
 		{{end}}
-		<details class="item" {{if or .PageIsAdminConfig .PageIsAdminODMAttributes}}open{{end}}>
+		<details class="item" {{if or .PageIsAdminConfig .PageIsAdminODMAttributes .PageIsAdminODMMaterials .PageIsAdminODMSuppliers .PageIsAdminODMCategories}}open{{end}}>
 			<summary>{{ctx.Locale.Tr "admin.config"}}</summary>
 			<div class="menu">
 				<a class="{{if .PageIsAdminConfigSummary}}active {{end}}item" href="{{AppSubUrl}}/-/admin/config">
@@ -102,6 +102,20 @@
 				<a class="{{if .PageIsAdminODMAttributes}}active {{end}}item"
 				href="{{AppSubUrl}}/-/admin/odm/attributes">
 					属性定义库
+				</a>
+				<a class="{{if .PageIsAdminODMCategories}}active {{end}}item"
+					href="{{AppSubUrl}}/-/admin/odm/categories">
+					物料与产品分类
+				</a>
+
+				<a class="{{if .PageIsAdminODMSuppliers}}active {{end}}item"
+					href="{{AppSubUrl}}/-/admin/odm/suppliers">
+					供应商管理
+				</a>
+
+				<a class="{{if .PageIsAdminODMMaterials}}active {{end}}item"
+					href="{{AppSubUrl}}/-/admin/odm/materials">
+					物料管理
 				</a>
 			</div>
 		</details>

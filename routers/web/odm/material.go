@@ -107,13 +107,17 @@ func MaterialList(ctx *context.Context) {
 
 // MaterialNew renders the material creation page.
 func MaterialNew(ctx *context.Context) {
-	if err := loadMaterialEditData(ctx, nil); err != nil {
+	categoryID := ctx.FormInt64("category_id")
+
+	if err := loadMaterialEditData(ctx, nil, categoryID); err != nil {
 		ctx.ServerErrorAuto(err)
 		return
 	}
 
 	ctx.Data["Title"] = "新增物料"
+	ctx.Data["SelectedCategoryID"] = categoryID
 	ctx.Data["PageIsAdminODMAttributes"] = true
+
 	ctx.HTML(http.StatusOK, tplMaterialEdit)
 }
 
@@ -131,10 +135,22 @@ func MaterialEdit(ctx *context.Context) {
 		return
 	}
 
-	if err := loadMaterialEditData(ctx, material); err != nil {
+	categoryID := ctx.FormInt64("category_id")
+	if categoryID <= 0 {
+		categoryID = material.CategoryID
+	}
+
+	if err := loadMaterialEditData(ctx, material, categoryID); err != nil {
 		ctx.ServerErrorAuto(err)
 		return
 	}
+
+	ctx.Data["Title"] = "编辑物料"
+	ctx.Data["Material"] = material
+	ctx.Data["SelectedCategoryID"] = categoryID
+	ctx.Data["PageIsAdminODMAttributes"] = true
+
+	ctx.HTML(http.StatusOK, tplMaterialEdit)
 
 	ctx.Data["Title"] = "编辑物料"
 	ctx.Data["Material"] = material
@@ -147,6 +163,7 @@ func MaterialEdit(ctx *context.Context) {
 func loadMaterialEditData(
 	ctx *context.Context,
 	material *odm_model.Material,
+	selectedCategoryID int64,
 ) error {
 	categories, _, err := odm_service.ListCategories(
 		ctx,
@@ -216,7 +233,7 @@ func loadMaterialEditData(
 	if material != nil && material.CategoryID > 0 {
 		configurations, err := odm_service.ListCategoryAttributeConfigs(
 			ctx,
-			material.CategoryID,
+			selectedCategoryID,
 		)
 		if err != nil {
 			return err
@@ -242,6 +259,8 @@ func loadMaterialEditData(
 		}
 
 		ctx.Data["MaterialAttributes"] = attributes
+
+		ctx.Data["PageIsAdminODMMaterials"] = true
 
 		values, err := odm_model.ListMaterialAttributeValues(
 			ctx,

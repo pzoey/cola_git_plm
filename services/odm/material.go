@@ -2,6 +2,7 @@ package odm
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"strings"
 
@@ -184,7 +185,11 @@ func RemoveMaterial(ctx context.Context, id int64) error {
 	return odm_model.DeleteMaterial(ctx, id)
 }
 
-func validateMaterialReferences(ctx context.Context, input MaterialInput) error {
+func validateMaterialReferences(
+	ctx context.Context,
+	input MaterialInput,
+	allowedDisabledSupplierID int64,
+) error {
 	category, err := odm_model.GetCategoryByID(ctx, input.CategoryID)
 	if err != nil {
 		return fmt.Errorf("物料分类不存在")
@@ -200,11 +205,31 @@ func validateMaterialReferences(ctx context.Context, input MaterialInput) error 
 	if err != nil {
 		return fmt.Errorf("供应商不存在")
 	}
-	if supplier.Status != "enabled" {
+	if supplier.Status != "enabled" &&
+		supplier.ID != allowedDisabledSupplierID {
 		return fmt.Errorf("供应商已停用，不能用于新增或修改物料")
 	}
 
 	return nil
+}
+
+func isMaterialAttributeValueEmpty(value string) bool {
+	value = strings.TrimSpace(value)
+	if value == "" {
+		return true
+	}
+
+	var values []string
+	if err := json.Unmarshal([]byte(value), &values); err == nil {
+		for _, item := range values {
+			if strings.TrimSpace(item) != "" {
+				return false
+			}
+		}
+		return true
+	}
+
+	return false
 }
 
 func validateMaterialAttributes(
@@ -232,7 +257,7 @@ func validateMaterialAttributes(
 			return fmt.Errorf("提交了未配置的物料属性：%d", id)
 		}
 
-		if config.Required && strings.TrimSpace(value) == "" {
+		if config.Required && isMaterialAttributeValueEmpty(value) {
 			return fmt.Errorf("物料属性 %s 为必填项", config.AttributeName)
 		}
 	}
@@ -252,7 +277,7 @@ func saveMaterialAttributeValues(
 	values map[int64]string,
 ) error {
 	for attributeID, value := range values {
-		if strings.TrimSpace(value) == "" {
+		if isMaterialAttributeValueEmpty(value) {
 			continue
 		}
 

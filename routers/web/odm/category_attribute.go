@@ -9,6 +9,8 @@ import (
 	"gitea.dev/modules/templates"
 	"gitea.dev/services/context"
 	odm_service "gitea.dev/services/odm"
+
+	odm_model "gitea.dev/models/odm"
 )
 
 const (
@@ -109,7 +111,11 @@ func CategoryAttributeCreate(ctx *context.Context) {
 		}
 
 		if input.ValueScope == "" {
-			input.ValueScope = "product"
+			if category.CategoryType == odm_model.CategoryTypeMaterial {
+				input.ValueScope = "material"
+			} else {
+				input.ValueScope = "product"
+			}
 		}
 
 		if input.SortOrder <= 0 {

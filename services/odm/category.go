@@ -39,6 +39,11 @@ func ListCategories(
 		return nil, 0, fmt.Errorf("ListCategories: check product table: %w", err)
 	}
 
+	hasMaterialTable, err := engine.IsTableExist("odm_material")
+	if err != nil {
+		return nil, 0, fmt.Errorf("ListCategories: check material table: %w", err)
+	}
+
 	for _, category := range categories {
 		if hasAttributeTable {
 			category.AttributeCount, err = db.GetEngine(ctx).
@@ -57,6 +62,15 @@ func ListCategories(
 				Count()
 			if err != nil {
 				return nil, 0, fmt.Errorf("ListCategories: count products: %w", err)
+			}
+		}
+		if hasMaterialTable {
+			category.MaterialCount, err = db.GetEngine(ctx).
+				Table("odm_material").
+				Where("category_id = ?", category.ID).
+				Count()
+			if err != nil {
+				return nil, 0, fmt.Errorf("ListCategories: count materials: %w", err)
 			}
 		}
 	}

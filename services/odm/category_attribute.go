@@ -9,6 +9,8 @@ import (
 
 	"gitea.dev/models/db"
 	odm_model "gitea.dev/models/odm"
+
+	"encoding/json"
 )
 
 // CategoryAttributeConfig is the category attribute data displayed by templates.
@@ -24,6 +26,10 @@ type CategoryAttributeConfig struct {
 	Visible       bool
 	Editable      bool
 	SortOrder     int
+	OptionsJSON   string
+	DefaultValue  string
+	Unit          string
+	Options       []AttributeOption
 }
 
 // CategoryAttributeInput represents one submitted category attribute configuration.
@@ -58,6 +64,17 @@ func ListCategoryAttributeConfigs(
 			return nil, fmt.Errorf("ListCategoryAttributeConfigs: %w", err)
 		}
 
+		var options []AttributeOption
+		if attribute.OptionsJSON != "" {
+			if err := json.Unmarshal([]byte(attribute.OptionsJSON), &options); err != nil {
+				return nil, fmt.Errorf(
+					"解析属性 %s 的选项失败: %w",
+					attribute.AttributeCode,
+					err,
+				)
+			}
+		}
+
 		result = append(result, CategoryAttributeConfig{
 			ID:            configuration.ID,
 			CategoryID:    configuration.CategoryID,
@@ -70,6 +87,10 @@ func ListCategoryAttributeConfigs(
 			Visible:       configuration.Visible,
 			Editable:      configuration.Editable,
 			SortOrder:     configuration.SortOrder,
+			OptionsJSON:   attribute.OptionsJSON,
+			DefaultValue:  attribute.DefaultValue,
+			Unit:          attribute.Unit,
+			Options:       options,
 		})
 	}
 
@@ -126,6 +147,15 @@ func SaveCategoryAttributeConfigs(
 	if categoryID <= 0 {
 		return fmt.Errorf("SaveCategoryAttributeConfigs: invalid category ID")
 	}
+	category, err := odm_model.GetCategoryByID(ctx, categoryID)
+	if err != nil {
+		return fmt.Errorf("分类不存在")
+	}
+
+	if category.CategoryType != odm_model.CategoryTypeProduct &&
+		category.CategoryType != odm_model.CategoryTypeMaterial {
+		return fmt.Errorf("不支持的分类类型")
+	}
 
 	seen := make(map[int64]bool, len(inputs))
 
@@ -139,8 +169,31 @@ func SaveCategoryAttributeConfigs(
 		}
 		seen[input.AttributeID] = true
 
-		if input.ValueScope != "product" && input.ValueScope != "version" {
-			return fmt.Errorf("SaveCategoryAttributeConfigs: invalid value scope")
+		category, err := odm_model.GetCategoryByID(ctx, categoryID)
+		if err != nil {
+			return err
+		}
+
+		if category.CategoryType == odm_model.CategoryTypeProduct &&
+			(input.ValueScope != "product" && input.ValueScope != "version") {
+			return fmt.Errorf("产品分类只能配置产品级或版本级属性")
+		}
+
+		if category.CategoryType == odm_model.CategoryTypeMaterial &&
+			input.ValueScope != "material" {
+			return fmt.Errorf("物料分类只能配置物料级属性")
+		}
+
+		if category.CategoryType == odm_model.CategoryTypeMaterial {
+			if input.ValueScope != "material" {
+				return fmt.Errorf("物料分类属性必须使用 material 范围")
+			}
+		} else {
+			switch input.ValueScope {
+			case "product", "version", "material":
+			default:
+				return fmt.Errorf("属性所属范围不正确")
+			}
 		}
 
 		if input.SortOrder < 1 {

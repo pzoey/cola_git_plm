@@ -88,6 +88,7 @@ func SupplierEdit(ctx *context.Context) {
 	ctx.Data["Title"] = "编辑供应商"
 	ctx.Data["Supplier"] = supplier
 	ctx.Data["PageIsAdminODMAttributes"] = true
+	ctx.Data["PageIsAdminODMSuppliers"] = true
 	ctx.HTML(http.StatusOK, tplSupplierEdit)
 }
 

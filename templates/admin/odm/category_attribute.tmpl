@@ -20,7 +20,7 @@
 
 		<!-- 当前分类 -->
 		<div class="field">
-			<label>当前产品分类</label>
+			<label>当前{{if eq .Category.CategoryType "material"}}物料{{else}}产品{{end}}分类</label>
 			<div class="ui input">
 				<input type="text" value="{{.Category.Name}}" readonly>
 			</div>
@@ -39,8 +39,12 @@
 				<div>
 					<strong>已配置属性</strong>
 					<div class="help">
-						设置该分类下产品和产品版本需要填写的字段。
-					</div>
+                        {{if eq .Category.CategoryType "material"}}
+                            设置该物料分类需要填写的属性。
+                        {{else}}
+                            设置该产品分类下产品及产品版本需要填写的属性。
+                        {{end}}
+                    </div>
 				</div>
 
 				<button type="button" class="ui primary button"
@@ -80,9 +84,22 @@
 
 							<td>
 								<select name="value_scope_{{.AttributeID}}" class="ui dropdown">
-									<option value="product" {{if eq .ValueScope "product"}}selected{{end}}>产品级</option>
-									<option value="version" {{if eq .ValueScope "version"}}selected{{end}}>版本级</option>
-								</select>
+                                    {{if eq $.Category.CategoryType "material"}}
+                                        <option value="material"
+                                            {{if eq .ValueScope "material"}}selected{{end}}>
+                                            物料级
+                                        </option>
+                                    {{else}}
+                                        <option value="product"
+                                            {{if eq .ValueScope "product"}}selected{{end}}>
+                                            产品级
+                                        </option>
+                                        <option value="version"
+                                            {{if eq .ValueScope "version"}}selected{{end}}>
+                                            版本级
+                                        </option>
+                                    {{end}}
+                                </select>
 							</td>
 
 							<td>
