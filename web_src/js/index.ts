@@ -72,6 +72,7 @@ import {initRepoWatch} from './features/repo-watch.ts';
 import {initPackagesView} from './features/packages.ts';
 import {initAsyncHashChangeListeners} from './modules/hashchange.ts';
 import {initGlobalModal} from './modules/modal.ts';
+import {initODMProductCreate} from './features/odm-product-create.ts';
 
 const initStartTime = performance.now();
 const initPerformanceTracer = callInitFunctions([
@@ -170,6 +171,8 @@ const initPerformanceTracer = callInitFunctions([
   initRepoFileView,
   initActionsPermissionsForm,
   initProjectWorkflow,
+
+  initODMProductCreate,
 
   initDevtest,
 ]);

@@ -48,9 +48,9 @@
                     <div class="required field">
                         <label>产品分类</label>
                         <select name="category_id"
-                                id="product-category"
-                                required
-                                onchange="loadProductAttributes(this.value)">
+                            id="product-category"
+                            data-attributes-url="{{AppSubUrl}}/odm/categories/{id}/product-attributes"
+                            required>
                             <option value="">请选择产品分类</option>
 
                             {{range .Categories}}
@@ -127,117 +127,5 @@
     </div>
 </div>
 
-<script>
-async function loadProductAttributes(categoryID) {
-    const container =
-        document.getElementById('product-attributes');
-
-    container.innerHTML =
-        '<div class="ui active inline loader"></div>';
-
-    if (!categoryID) {
-        container.innerHTML =
-            '<div class="ui info message">请选择产品分类。</div>';
-        return;
-    }
-
-    try {
-        const response = await fetch(
-            '{{AppSubUrl}}/odm/categories/' +
-            categoryID + '/product-attributes'
-        );
-
-        if (!response.ok) {
-            throw new Error('属性加载失败');
-        }
-
-        const attributes = await response.json();
-
-        container.innerHTML = '';
-
-        if (!attributes || attributes.length === 0) {
-            container.textContent = '当前分类暂无产品级属性。';
-            return;
-        }
-
-        attributes.forEach(attr => {
-            if (!attr.visible) return;
-
-            const field = document.createElement('div');
-            field.className = attr.required
-                ? 'required field'
-                : 'field';
-
-            const label = document.createElement('label');
-            label.textContent =
-                attr.attribute_name +
-                (attr.unit ? ' (' + attr.unit + ')' : '');
-
-            field.appendChild(label);
-
-            let input;
-
-            if (attr.data_type === 'textarea') {
-                input = document.createElement('textarea');
-                input.rows = 3;
-            } else if (
-                attr.data_type === 'select' ||
-                attr.data_type === 'multi_select'
-            ) {
-                input = document.createElement('select');
-
-                if (attr.data_type === 'multi_select') {
-                    input.multiple = true;
-                } else {
-                    input.add(new Option('请选择', ''));
-                }
-
-                (attr.options || []).forEach(option => {
-                    input.add(new Option(
-                        option.label,
-                        option.value
-                    ));
-                });
-            } else if (attr.data_type === 'boolean') {
-                input = document.createElement('select');
-                input.add(new Option('请选择', ''));
-                input.add(new Option('是', 'true'));
-                input.add(new Option('否', 'false'));
-            } else {
-                input = document.createElement('input');
-
-                const types = {
-                    number: 'number',
-                    date: 'date',
-                    datetime: 'datetime-local',
-                    url: 'url'
-                };
-
-                input.type =
-                    types[attr.data_type] || 'text';
-            }
-
-            input.name =
-                'attributes[' + attr.attribute_id + ']';
-
-            input.required = attr.required;
-
-            if (!attr.editable) {
-                input.disabled = true;
-            }
-
-            if (attr.unit) {
-                input.dataset.unit = attr.unit;
-            }
-
-            field.appendChild(input);
-            container.appendChild(field);
-        });
-
-    } catch (error) {
-        container.textContent = error.message;
-    }
-}
-</script>
 
 {{template "base/footer" .}}
