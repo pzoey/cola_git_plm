@@ -312,3 +312,79 @@ func CommitForm(ctx *context.Context) {
 
 	ctx.HTML(http.StatusOK, tplCommitForm)
 }
+
+// CommitFormPost executes the ODM engineering file commit.
+func CommitFormPost(ctx *context.Context) {
+	productID := ctx.PathParamInt64("id")
+	versionID := ctx.FormInt64("version_id")
+
+	title := strings.TrimSpace(ctx.FormString("title"))
+	reason := strings.TrimSpace(ctx.FormString("reason"))
+	description := strings.TrimSpace(ctx.FormString("description"))
+
+	if productID <= 0 || versionID <= 0 {
+		ctx.NotFound()
+		return
+	}
+
+	redirectURL := fmt.Sprintf(
+		"%s/odm/products/%d/workspace?version_id=%d",
+		setting.AppSubURL, productID, versionID,
+	)
+
+	if title == "" || reason == "" {
+		ctx.Flash.Error("变更标题和变更原因不能为空")
+		ctx.Redirect(
+			fmt.Sprintf(
+				"%s/odm/products/%d/commit?version_id=%d",
+				setting.AppSubURL, productID, versionID,
+			),
+		)
+		return
+	}
+
+	// Verify product repository permission.
+	detail, err := odm_service.GetProductDetail(ctx, productID)
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+
+	permission, err := access_model.GetIndividualUserRepoPermission(
+		ctx, detail.Repository, ctx.Doer,
+	)
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+
+	if !permission.CanWrite(unit_model.TypeCode) {
+		ctx.NotFound()
+		return
+	}
+
+	// Execute the actual Git commit.
+	commitSHA, err := odm_service.CommitODMWorkspace(
+		ctx,
+		ctx.Doer,
+		productID,
+		versionID,
+		title,
+		reason,
+		description,
+	)
+	if err != nil {
+		ctx.Flash.Error("提交失败：" + err.Error())
+		ctx.Redirect(redirectURL)
+		return
+	}
+
+	ctx.Flash.Success(
+		"工程资料提交成功，Commit SHA：" + commitSHA,
+	)
+
+	ctx.Redirect(fmt.Sprintf(
+		"%s/odm/products/%d",
+		setting.AppSubURL, productID,
+	))
+}

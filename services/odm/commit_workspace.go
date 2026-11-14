@@ -19,6 +19,10 @@ import (
 	user_model "gitea.dev/models/user"
 
 	git_module "gitea.dev/modules/git"
+
+	"os"
+
+	files_service "gitea.dev/services/repository/files"
 )
 
 // GetOrCreateCommitWorkspace returns the active workspace
@@ -516,4 +520,278 @@ func DetectWorkspaceFileOperation(
 	}
 
 	return "update", nil
+}
+
+// CommitODMWorkspace submits all pending workspace changes
+// as one Git commit.
+func CommitODMWorkspace(
+	ctx context.Context,
+	doer *user_model.User,
+	productID int64,
+	versionID int64,
+	title string,
+	reason string,
+	description string,
+) (string, error) {
+	title = strings.TrimSpace(title)
+	reason = strings.TrimSpace(reason)
+	description = strings.TrimSpace(description)
+
+	if doer == nil || doer.ID <= 0 {
+		return "", fmt.Errorf("无效的当前用户")
+	}
+
+	if title == "" {
+		return "", fmt.Errorf("变更标题不能为空")
+	}
+
+	if reason == "" {
+		return "", fmt.Errorf("变更原因不能为空")
+	}
+
+	// 1. Load workspace.
+	workspace, err := GetCommitWorkspace(
+		ctx, doer, productID, versionID,
+	)
+	if err != nil {
+		return "", err
+	}
+
+	changes, err := loadWorkspaceChanges(workspace)
+	if err != nil {
+		return "", err
+	}
+
+	if len(changes) == 0 {
+		return "", fmt.Errorf("当前没有待提交的文件变更")
+	}
+
+	// 2. Load product and version.
+	product, err := odm_model.GetProductByID(ctx, productID)
+	if err != nil {
+		return "", err
+	}
+
+	version := new(odm_model.ProductVersion)
+
+	has, err := db.GetEngine(ctx).
+		Where("id = ? AND product_id = ?", versionID, productID).
+		Get(version)
+	if err != nil {
+		return "", err
+	}
+	if !has {
+		return "", fmt.Errorf("产品版本不存在")
+	}
+
+	if version.BranchName != workspace.BranchName {
+		return "", fmt.Errorf("产品版本与工作区 Branch 不一致")
+	}
+
+	// 3. Load repository.
+	repo, err := repo_model.GetRepositoryByID(ctx, product.RepoID)
+	if err != nil {
+		return "", err
+	}
+
+	if repo.ID != workspace.RepoID {
+		return "", fmt.Errorf("工作区 Repository 不匹配")
+	}
+
+	// 4. Check current branch HEAD.
+	branch, err := git_model.GetBranchExisting(
+		ctx,
+		repo.ID,
+		workspace.BranchName,
+	)
+	if err != nil {
+		return "", err
+	}
+
+	if branch.ID != version.BranchID {
+		return "", fmt.Errorf("产品版本 Branch 关联不一致")
+	}
+
+	if branch.CommitID != workspace.BaseCommitID {
+		return "", fmt.Errorf(
+			"Branch 已发生变化，请重新加载工作区后再提交",
+		)
+	}
+
+	// 5. Build Git file operations.
+	files := make([]*files_service.ChangeRepoFile, 0, len(changes))
+	seenPaths := make(map[string]bool)
+
+	openedFiles := make([]*os.File, 0, len(changes))
+
+	defer func() {
+		for _, file := range openedFiles {
+			_ = file.Close()
+		}
+	}()
+
+	for _, change := range changes {
+		targetPath, err := normalizeWorkspacePath(change.Path)
+		if err != nil {
+			return "", err
+		}
+
+		if seenPaths[targetPath] {
+			return "", fmt.Errorf("存在重复文件路径: %s", targetPath)
+		}
+		seenPaths[targetPath] = true
+
+		switch change.Operation {
+		case "create", "update":
+			if change.UploadUUID == "" {
+				return "", fmt.Errorf(
+					"文件缺少上传记录: %s",
+					targetPath,
+				)
+			}
+
+			upload, err := repo_model.GetUploadByUUID(
+				ctx, change.UploadUUID,
+			)
+			if err != nil {
+				return "", fmt.Errorf(
+					"读取上传文件失败 %s: %w",
+					targetPath,
+					err,
+				)
+			}
+
+			file, err := os.Open(upload.LocalPath())
+			if err != nil {
+				return "", fmt.Errorf(
+					"打开上传文件失败 %s: %w",
+					targetPath,
+					err,
+				)
+			}
+
+			openedFiles = append(openedFiles, file)
+
+			files = append(files, &files_service.ChangeRepoFile{
+				Operation:     "upload",
+				TreePath:      targetPath,
+				SHA:           change.BaseBlobSHA,
+				ContentReader: file,
+			})
+
+		case "delete":
+			files = append(files, &files_service.ChangeRepoFile{
+				Operation: "delete",
+				TreePath:  targetPath,
+				SHA:       change.BaseBlobSHA,
+			})
+
+		default:
+			return "", fmt.Errorf(
+				"不支持的文件操作: %s",
+				change.Operation,
+			)
+		}
+	}
+
+	// 6. Build commit message.
+	message := title +
+		"\n\n变更原因：\n" + reason
+
+	if description != "" {
+		message += "\n\n变更说明：\n" + description
+	}
+
+	message += "\n\n产品版本：" + version.VersionCode
+
+	// 7. Lock workspace to prevent duplicate commits.
+	affected, err := db.GetEngine(ctx).
+		Where("id = ? AND owner_user_id = ? AND status = ?",
+			workspace.ID, doer.ID, "open").
+		Cols("status").
+		Update(&odm_model.CommitWorkspace{
+			Status: "committing",
+		})
+	if err != nil {
+		return "", fmt.Errorf("锁定工作区失败: %w", err)
+	}
+
+	if affected == 0 {
+		return "", fmt.Errorf("工作区已被提交或正在处理中")
+	}
+
+	committed := false
+
+	defer func() {
+		if !committed {
+			_, _ = db.GetEngine(ctx).
+				Where("id = ? AND status = ?",
+					workspace.ID, "committing").
+				Cols("status").
+				Update(&odm_model.CommitWorkspace{
+					Status: "open",
+				})
+		}
+	}()
+
+	// 8. Execute one native Gitea commit.
+	_, err = files_service.ChangeRepoFiles(
+		ctx,
+		repo,
+		doer,
+		&files_service.ChangeRepoFilesOptions{
+			LastCommitID: workspace.BaseCommitID,
+			OldBranch:    workspace.BranchName,
+			NewBranch:    workspace.BranchName,
+			Message:      message,
+			Files:        files,
+			ForcePush:    false,
+		},
+	)
+	if err != nil {
+		return "", fmt.Errorf("Git Commit 失败: %w", err)
+	}
+
+	committed = true
+
+	// 9. Read the new branch HEAD.
+	branch, err = git_model.GetBranchExisting(
+		ctx,
+		repo.ID,
+		workspace.BranchName,
+	)
+	if err != nil {
+		return "", fmt.Errorf(
+			"Commit 已成功，但读取新 Commit SHA 失败: %w",
+			err,
+		)
+	}
+
+	commitSHA := branch.CommitID
+
+	// 10. Remove workspace and temporary uploads.
+	if _, err := db.GetEngine(ctx).
+		ID(workspace.ID).
+		Delete(new(odm_model.CommitWorkspace)); err != nil {
+		return commitSHA, fmt.Errorf(
+			"Commit 已成功，但清理工作区失败: %w",
+			err,
+		)
+	}
+
+	for _, change := range changes {
+		if change.UploadUUID == "" {
+			continue
+		}
+
+		if err := repo_model.DeleteUploadByUUID(
+			ctx, change.UploadUUID,
+		); err != nil {
+			// Git commit has already succeeded.
+			// Do not report this as a failed commit.
+			continue
+		}
+	}
+
+	return commitSHA, nil
 }

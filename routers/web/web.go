@@ -570,6 +570,11 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 		odm.CommitForm,
 	)
 
+	m.Post("/odm/products/{id}/commit",
+		reqSignIn,
+		odm.CommitFormPost,
+	)
+
 	m.Get("/sitemap.xml", sitemapEnabled, optExploreSignIn, HomeSitemap)
 	m.Group("/.well-known", func() {
 		m.Get("/openid-configuration", auth.OIDCWellKnown)
