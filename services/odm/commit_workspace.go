@@ -23,6 +23,9 @@ import (
 	"os"
 
 	files_service "gitea.dev/services/repository/files"
+
+	issues_model "gitea.dev/models/issues"
+	issue_service "gitea.dev/services/issue"
 )
 
 // GetOrCreateCommitWorkspace returns the active workspace
@@ -532,6 +535,7 @@ func CommitODMWorkspace(
 	title string,
 	reason string,
 	description string,
+	issueIndex int64,
 ) (string, error) {
 	title = strings.TrimSpace(title)
 	reason = strings.TrimSpace(reason)
@@ -596,6 +600,28 @@ func CommitODMWorkspace(
 
 	if repo.ID != workspace.RepoID {
 		return "", fmt.Errorf("工作区 Repository 不匹配")
+	}
+
+	// Validate the selected issue belongs to this repository.
+	var linkedIssue *issues_model.Issue
+
+	if issueIndex > 0 {
+		linkedIssue, err = issues_model.GetIssueByIndex(
+			ctx,
+			repo.ID,
+			issueIndex,
+		)
+		if err != nil {
+			return "", fmt.Errorf("关联工单不存在: %w", err)
+		}
+
+		if linkedIssue.IsPull {
+			return "", fmt.Errorf("不能关联 Pull Request")
+		}
+
+		if linkedIssue.IsClosed {
+			return "", fmt.Errorf("关联工单已经关闭")
+		}
 	}
 
 	// 4. Check current branch HEAD.
@@ -704,6 +730,13 @@ func CommitODMWorkspace(
 
 	message += "\n\n产品版本：" + version.VersionCode
 
+	if linkedIssue != nil {
+		message += fmt.Sprintf(
+			"\n\n关联工单：#%d %s",
+			linkedIssue.Index,
+			linkedIssue.Title,
+		)
+	}
 	// 7. Lock workspace to prevent duplicate commits.
 	affected, err := db.GetEngine(ctx).
 		Where("id = ? AND owner_user_id = ? AND status = ?",
@@ -793,5 +826,49 @@ func CommitODMWorkspace(
 		}
 	}
 
+	// Close the linked issue only after Git commit succeeds.
+	if linkedIssue != nil {
+		if err := issue_service.CloseIssue(
+			ctx,
+			linkedIssue,
+			doer,
+			commitSHA,
+		); err != nil {
+			return commitSHA, fmt.Errorf(
+				"Git Commit 已成功，但工单 #%d 自动关闭失败: %w",
+				linkedIssue.Index,
+				err,
+			)
+		}
+	}
+
 	return commitSHA, nil
+}
+
+// ListOpenCommitIssues returns open, non-pull-request issues
+// belonging to the product repository.
+func ListOpenCommitIssues(
+	ctx context.Context,
+	productID int64,
+) (issues_model.IssueList, error) {
+	product, err := odm_model.GetProductByID(ctx, productID)
+	if err != nil {
+		return nil, err
+	}
+
+	issues := make(issues_model.IssueList, 0)
+
+	err = db.GetEngine(ctx).
+		Where("repo_id = ?", product.RepoID).
+		And("is_closed = ?", false).
+		And("is_pull = ?", false).
+		OrderBy("`index` DESC").
+		Limit(200).
+		Find(&issues)
+
+	if err != nil {
+		return nil, fmt.Errorf("读取产品未关闭工单失败: %w", err)
+	}
+
+	return issues, nil
 }

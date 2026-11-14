@@ -44,6 +44,23 @@
                         required>
                 </div>
 
+
+                <div class="field">
+                    <label>关联工单（可选）</label>
+                    <select name="issue_index">
+                        <option value="">不关联工单</option>
+                        {{range $issue := .OpenIssues}}
+                            <option value="{{$issue.Index}}">
+                                #{{$issue.Index}} - {{$issue.Title}}
+                            </option>
+                        {{end}}
+                    </select>
+                    <div class="help">
+                        选择本次工程资料变更对应的 Gitea 工单。
+                        提交成功后，系统将自动完成该工单。
+                    </div>
+                </div>
+
                 <div class="required field">
                     <label>变更原因</label>
                     <textarea name="reason"

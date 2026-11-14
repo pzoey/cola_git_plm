@@ -303,12 +303,19 @@ func CommitForm(ctx *context.Context) {
 		return
 	}
 
+	issues, err := odm_service.ListOpenCommitIssues(ctx, productID)
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+
 	ctx.Data["Title"] = "提交工程资料变更"
 	ctx.Data["Product"] = detail.Product
 	ctx.Data["CurrentVersion"] = currentVersion
 	ctx.Data["Workspace"] = workspace
 	ctx.Data["Changes"] = changes
 	ctx.Data["ChangeCount"] = len(changes)
+	ctx.Data["OpenIssues"] = issues
 
 	ctx.HTML(http.StatusOK, tplCommitForm)
 }
@@ -321,6 +328,12 @@ func CommitFormPost(ctx *context.Context) {
 	title := strings.TrimSpace(ctx.FormString("title"))
 	reason := strings.TrimSpace(ctx.FormString("reason"))
 	description := strings.TrimSpace(ctx.FormString("description"))
+
+	issueIndex := ctx.FormInt64("issue_index")
+
+	if issueIndex < 0 {
+		issueIndex = 0
+	}
 
 	if productID <= 0 || versionID <= 0 {
 		ctx.NotFound()
@@ -372,8 +385,22 @@ func CommitFormPost(ctx *context.Context) {
 		title,
 		reason,
 		description,
+		issueIndex,
 	)
+
 	if err != nil {
+		if commitSHA != "" {
+			ctx.Flash.Warning(
+				"Git Commit 已成功，Commit SHA：" +
+					commitSHA + "。但后续处理未完全成功：" + err.Error(),
+			)
+			ctx.Redirect(fmt.Sprintf(
+				"%s/odm/products/%d",
+				setting.AppSubURL, productID,
+			))
+			return
+		}
+
 		ctx.Flash.Error("提交失败：" + err.Error())
 		ctx.Redirect(redirectURL)
 		return
