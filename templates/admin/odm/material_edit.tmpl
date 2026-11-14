@@ -15,25 +15,29 @@
 
 	<div class="ui attached segment">
 
-		<!-- 分类选择：GET重新加载对应动态属性 -->
-		<form class="ui form" method="get"
-			action="{{if .Material}}{{AppSubUrl}}/-/admin/odm/materials/{{.Material.ID}}/edit{{else}}{{AppSubUrl}}/-/admin/odm/materials/new{{end}}">
+		
+        <!-- 分类选择：GET重新加载对应动态属性 -->
+        <form class="ui form" method="get"
+            action="{{if .Material}}{{AppSubUrl}}/-/admin/odm/materials/{{.Material.ID}}/edit{{else}}{{AppSubUrl}}/-/admin/odm/materials/new{{end}}">
 
-			<div class="required field">
-				<label>物料分类</label>
-				<select name="category_id" class="ui dropdown"
-					onchange="this.form.submit()" required>
-					<option value="">请选择物料分类</option>
-					{{range .Categories}}
-					<option value="{{.ID}}"
-						{{if eq $.SelectedCategoryID .ID}}selected{{end}}>
-						{{.Name}}
-					</option>
-					{{end}}
-				</select>
-				<div class="help">选择分类后，自动加载该分类对应的扩展属性。</div>
-			</div>
-		</form>
+            <div class="required field">
+                <label>物料分类</label>
+                <select name="category_id" class="ui dropdown" required>
+                    <option value="">请选择物料分类</option>
+                    {{range .Categories}}
+                    <option value="{{.ID}}"
+                        {{if eq $.SelectedCategoryID .ID}}selected{{end}}>
+                        {{.Name}}
+                    </option>
+                    {{end}}
+                </select>
+            </div>
+
+            <button type="submit" class="ui primary button">
+                加载分类属性
+            </button>
+        </form>
+
 
 		<div class="ui divider"></div>
 

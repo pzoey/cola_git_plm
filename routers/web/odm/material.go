@@ -159,11 +159,13 @@ func MaterialEdit(ctx *context.Context) {
 }
 
 // loadMaterialEditData loads categories, suppliers and dynamic attributes.
+
 func loadMaterialEditData(
 	ctx *context.Context,
 	material *odm_model.Material,
 	selectedCategoryID int64,
 ) error {
+	// 1. 加载物料分类
 	categories, _, err := odm_service.ListCategories(
 		ctx,
 		odm_model.CategoryListOptions{
@@ -177,6 +179,7 @@ func loadMaterialEditData(
 		return err
 	}
 
+	// 2. 加载供应商
 	suppliers, _, err := odm_service.ListSuppliers(
 		ctx,
 		odm_model.SupplierListOptions{
@@ -189,7 +192,7 @@ func loadMaterialEditData(
 		return err
 	}
 
-	// 编辑时保留原来关联的分类，即使分类已经停用。
+	// 3. 编辑时保留原来关联的分类
 	if material != nil && material.CategoryID > 0 {
 		found := false
 		for _, category := range categories {
@@ -198,6 +201,7 @@ func loadMaterialEditData(
 				break
 			}
 		}
+
 		if !found {
 			category, err := odm_service.GetCategory(ctx, material.CategoryID)
 			if err != nil {
@@ -207,7 +211,7 @@ func loadMaterialEditData(
 		}
 	}
 
-	// 编辑时保留原来关联的供应商，即使供应商已经停用。
+	// 4. 编辑时保留原来关联的供应商
 	if material != nil && material.SupplierID > 0 {
 		found := false
 		for _, supplier := range suppliers {
@@ -216,6 +220,7 @@ func loadMaterialEditData(
 				break
 			}
 		}
+
 		if !found {
 			supplier, err := odm_service.GetSupplier(ctx, material.SupplierID)
 			if err != nil {
@@ -228,8 +233,9 @@ func loadMaterialEditData(
 	ctx.Data["Categories"] = categories
 	ctx.Data["Suppliers"] = suppliers
 
-	// 当前物料分类对应的动态属性配置。
-	if material != nil && material.CategoryID > 0 {
+	// 5. 根据选中的分类加载动态属性
+	// 注意：新增物料时 material == nil，也必须执行这里。
+	if selectedCategoryID > 0 {
 		configurations, err := odm_service.ListCategoryAttributeConfigs(
 			ctx,
 			selectedCategoryID,
@@ -258,9 +264,10 @@ func loadMaterialEditData(
 		}
 
 		ctx.Data["MaterialAttributes"] = attributes
+	}
 
-		ctx.Data["PageIsAdminODMMaterials"] = true
-
+	// 6. 只有编辑已有物料时，才加载历史属性值
+	if material != nil {
 		values, err := odm_model.ListMaterialAttributeValues(
 			ctx,
 			material.ID,
@@ -286,6 +293,8 @@ func loadMaterialEditData(
 
 		ctx.Data["MaterialAttributeValues"] = attributeValues
 	}
+
+	ctx.Data["PageIsAdminODMMaterials"] = true
 
 	return nil
 }
