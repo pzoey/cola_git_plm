@@ -7,6 +7,9 @@ import (
 	"encoding/json"
 	"net/http"
 
+	"strconv"
+	"strings"
+
 	odm_model "gitea.dev/models/odm"
 	"gitea.dev/modules/setting"
 	"gitea.dev/modules/templates"
@@ -41,10 +44,69 @@ func ProductNew(ctx *context.Context) {
 }
 
 // ProductCreate handles new product submission.
-// The persistence service will be connected in the next backend step.
 func ProductCreate(ctx *context.Context) {
-	ctx.Flash.Error("产品创建接口尚未接入，请稍后再试。", true)
-	ctx.Redirect(setting.AppSubURL + "/odm/products/new")
+	if err := ctx.Req.ParseForm(); err != nil {
+		ctx.Flash.Error("读取产品表单失败。", true)
+		ctx.Redirect(setting.AppSubURL + "/odm/products/new")
+		return
+	}
+
+	input := odm_service.ProductInput{
+		ProductName:        ctx.FormString("product_name"),
+		ProductCode:        ctx.FormString("product_code"),
+		CategoryID:         ctx.FormInt64("category_id"),
+		Description:        ctx.FormString("description"),
+		VersionCode:        ctx.FormString("version_code"),
+		VersionName:        ctx.FormString("version_name"),
+		VersionDescription: ctx.FormString("version_description"),
+		Attributes:         make(map[int64]string),
+	}
+
+	// 接收动态属性。
+	// 前端字段名称：attributes[属性ID]
+	for key, values := range ctx.Req.Form {
+		if !strings.HasPrefix(key, "attributes[") ||
+			!strings.HasSuffix(key, "]") {
+			continue
+		}
+
+		idText := strings.TrimSuffix(
+			strings.TrimPrefix(key, "attributes["),
+			"]",
+		)
+
+		attributeID, err := strconv.ParseInt(idText, 10, 64)
+		if err != nil || attributeID <= 0 {
+			ctx.Flash.Error("产品属性参数不正确。", true)
+			ctx.Redirect(setting.AppSubURL + "/odm/products/new")
+			return
+		}
+
+		encoded, err := json.Marshal(values)
+		if err != nil {
+			ctx.Flash.Error("产品属性数据格式不正确。", true)
+			ctx.Redirect(setting.AppSubURL + "/odm/products/new")
+			return
+		}
+
+		input.Attributes[attributeID] = string(encoded)
+	}
+
+	product, err := odm_service.CreateProduct(
+		ctx,
+		ctx.Doer,
+		input,
+	)
+	if err != nil {
+		ctx.Flash.Error(err.Error())
+		ctx.Redirect(setting.AppSubURL + "/odm/products/new")
+		return
+	}
+
+	ctx.Flash.Success("产品创建成功。")
+	ctx.Redirect(setting.AppSubURL + "/odm/products")
+
+	_ = product
 }
 
 // ProductAttributeResponse represents one dynamic product attribute.

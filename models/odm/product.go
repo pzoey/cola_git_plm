@@ -105,3 +105,21 @@ func ListProducts(
 
 	return products, total, nil
 }
+
+// CreateProduct creates an ODM product.
+func CreateProduct(ctx context.Context, product *Product) error {
+	if product == nil {
+		return fmt.Errorf("CreateProduct: product cannot be nil")
+	}
+
+	if product.RepoID <= 0 {
+		return fmt.Errorf("CreateProduct: invalid repository ID")
+	}
+
+	_, err := db.GetEngine(ctx).Insert(product)
+	if err != nil {
+		return fmt.Errorf("CreateProduct: %w", err)
+	}
+
+	return nil
+}

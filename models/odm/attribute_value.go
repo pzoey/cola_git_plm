@@ -6,6 +6,9 @@ package odm
 import (
 	"time"
 
+	"context"
+	"fmt"
+
 	"gitea.dev/models/db"
 )
 
@@ -29,4 +32,29 @@ func (AttributeValue) TableName() string {
 
 func init() {
 	db.RegisterModel(new(AttributeValue))
+}
+
+// CreateAttributeValues creates product attribute values.
+func CreateAttributeValues(
+	ctx context.Context,
+	values []*AttributeValue,
+) error {
+	if len(values) == 0 {
+		return nil
+	}
+
+	for _, value := range values {
+		if value == nil ||
+			value.ProductID <= 0 ||
+			value.AttributeID <= 0 {
+			return fmt.Errorf("CreateAttributeValues: invalid attribute value")
+		}
+	}
+
+	_, err := db.GetEngine(ctx).Insert(&values)
+	if err != nil {
+		return fmt.Errorf("CreateAttributeValues: %w", err)
+	}
+
+	return nil
 }

@@ -4,6 +4,8 @@
 package odm
 
 import (
+	"context"
+	"fmt"
 	"time"
 
 	"gitea.dev/models/db"
@@ -36,4 +38,25 @@ func (ProductVersion) TableName() string {
 
 func init() {
 	db.RegisterModel(new(ProductVersion))
+}
+
+// CreateProductVersion creates a product version.
+func CreateProductVersion(
+	ctx context.Context,
+	version *ProductVersion,
+) error {
+	if version == nil {
+		return fmt.Errorf("CreateProductVersion: version cannot be nil")
+	}
+
+	if version.ProductID <= 0 || version.BranchID <= 0 {
+		return fmt.Errorf("CreateProductVersion: invalid product or branch ID")
+	}
+
+	_, err := db.GetEngine(ctx).Insert(version)
+	if err != nil {
+		return fmt.Errorf("CreateProductVersion: %w", err)
+	}
+
+	return nil
 }
