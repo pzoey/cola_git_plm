@@ -23,6 +23,10 @@ export function initODMCategoryAttribute(): void {
     return;
   }
 
+  // 当前分类类型：product 或 material
+  const categoryType = tbody.dataset.categoryType;
+  const isMaterial = categoryType === 'material';
+
   const showModal = () => {
     modal.style.display = 'block';
     searchInput.value = '';
@@ -133,10 +137,16 @@ export function initODMCategoryAttribute(): void {
     scope.name = `value_scope_${id}`;
     scope.className = 'ui dropdown';
 
-    for (const optionData of [
-      {value: 'product', label: '产品级'},
-      {value: 'version', label: '版本级'},
-    ]) {
+    const scopeOptions = isMaterial
+    ? [
+        {value: 'material', label: '物料级'},
+        ]
+    : [
+        {value: 'product', label: '产品级'},
+        {value: 'version', label: '版本级'},
+        ];
+
+    for (const optionData of scopeOptions) {
       const option = document.createElement('option');
       option.value = optionData.value;
       option.textContent = optionData.label;

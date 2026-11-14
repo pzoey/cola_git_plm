@@ -70,7 +70,8 @@
 						</tr>
 					</thead>
 
-					<tbody id="category-attribute-list">
+					<tbody id="category-attribute-list"
+                        data-category-type="{{.Category.CategoryType}}">
 
 						{{range .Mappings}}
 						<tr data-attribute-id="{{.AttributeID}}">
@@ -84,21 +85,18 @@
 
 							<td>
 								<select name="value_scope_{{.AttributeID}}" class="ui dropdown">
-                                    {{if eq $.Category.CategoryType "material"}}
-                                        <option value="material"
-                                            {{if eq .ValueScope "material"}}selected{{end}}>
-                                            物料级
-                                        </option>
-                                    {{else}}
-                                        <option value="product"
-                                            {{if eq .ValueScope "product"}}selected{{end}}>
-                                            产品级
-                                        </option>
-                                        <option value="version"
-                                            {{if eq .ValueScope "version"}}selected{{end}}>
-                                            版本级
-                                        </option>
-                                    {{end}}
+                                    <option value="material"
+                                        {{if eq .ValueScope "material"}}selected{{end}}>
+                                        物料级
+                                    </option>
+                                    <option value="product"
+                                        {{if eq .ValueScope "product"}}selected{{end}}>
+                                        产品级
+                                    </option>
+                                    <option value="version"
+                                        {{if eq .ValueScope "version"}}selected{{end}}>
+                                        版本级
+                                    </option>
                                 </select>
 							</td>
 

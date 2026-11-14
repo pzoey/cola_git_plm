@@ -14,6 +14,8 @@ import (
 	"gitea.dev/modules/templates"
 	"gitea.dev/services/context"
 	odm_service "gitea.dev/services/odm"
+
+	"gitea.dev/modules/log"
 )
 
 const (
@@ -108,6 +110,12 @@ func MaterialList(ctx *context.Context) {
 // MaterialNew renders the material creation page.
 func MaterialNew(ctx *context.Context) {
 	categoryID := ctx.FormInt64("category_id")
+
+	log.Info(
+		"ODM MaterialNew: URL=%s, categoryID=%d",
+		ctx.Req.URL.String(),
+		categoryID,
+	)
 
 	if err := loadMaterialEditData(ctx, nil, categoryID); err != nil {
 		ctx.ServerErrorAuto(err)
@@ -244,6 +252,23 @@ func loadMaterialEditData(
 			return err
 		}
 
+		log.Info(
+			"ODM Material: selectedCategoryID=%d, configurations=%d",
+			selectedCategoryID,
+			len(configurations),
+		)
+
+		for _, config := range configurations {
+			log.Info(
+				"ODM Material Attribute: ID=%d, Name=%s, Scope=%s, Visible=%v, Required=%v",
+				config.AttributeID,
+				config.AttributeName,
+				config.ValueScope,
+				config.Visible,
+				config.Required,
+			)
+		}
+
 		attributes := make([]odm_service.CategoryAttributeConfig, 0)
 
 		for _, config := range configurations {
@@ -264,6 +289,11 @@ func loadMaterialEditData(
 		}
 
 		ctx.Data["MaterialAttributes"] = attributes
+
+		log.Info(
+			"ODM Material: rendered attributes count=%d",
+			len(attributes),
+		)
 	}
 
 	// 6. 只有编辑已有物料时，才加载历史属性值
