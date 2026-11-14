@@ -55,6 +55,25 @@
 				</div>
 			</div>
 
+            <div class="required field">
+                <label>分类类型</label>
+                <select name="category_type" class="ui dropdown" required
+                    {{if .Category}}disabled{{end}}>
+                    <option value="product"
+                        {{if or (not .Category) (eq .Category.CategoryType "product")}}selected{{end}}>
+                        产品分类
+                    </option>
+                    <option value="material"
+                        {{if and .Category (eq .Category.CategoryType "material")}}selected{{end}}>
+                        物料分类
+                    </option>
+                </select>
+                {{if .Category}}
+                <input type="hidden" name="category_type" value="{{.Category.CategoryType}}">
+                {{end}}
+                <div class="help">分类创建后不可修改，避免影响已有产品和物料关联。</div>
+            </div>
+
 			<div class="field">
 				<label>分类说明</label>
 				<textarea name="description"

@@ -22,6 +22,8 @@ func CategoryList(ctx *context.Context) {
 		page = 1
 	}
 
+	categoryType := ctx.FormTrim("category_type")
+
 	pageSize := setting.UI.Admin.UserPagingNum
 	if pageSize <= 0 {
 		pageSize = 20
@@ -37,10 +39,11 @@ func CategoryList(ctx *context.Context) {
 	categories, total, err := odm_service.ListCategories(
 		ctx,
 		odm_model.CategoryListOptions{
-			Keyword:  keyword,
-			Status:   status,
-			Page:     page,
-			PageSize: pageSize,
+			Keyword:      keyword,
+			Status:       status,
+			Page:         page,
+			PageSize:     pageSize,
+			CategoryType: categoryType,
 		},
 	)
 	if err != nil {
@@ -68,6 +71,7 @@ func CategoryList(ctx *context.Context) {
 	ctx.Data["EnabledCount"] = enabledCount
 	ctx.Data["DisabledCount"] = disabledCount
 	ctx.Data["PageIsAdminODMAttributes"] = true
+	ctx.Data["CategoryType"] = categoryType
 
 	ctx.Data["Page"] = context.NewPagerBuilder(ctx).
 		TotalCount(total).
@@ -133,11 +137,18 @@ func CategoryUpdateStatus(ctx *context.Context) {
 }
 
 func readCategoryInput(ctx *context.Context) odm_service.CategoryInput {
+	categoryType := ctx.FormTrim("category_type")
+
+	if categoryType == "" {
+		categoryType = odm_model.CategoryTypeProduct
+	}
+
 	return odm_service.CategoryInput{
-		Name:        ctx.FormTrim("name"),
-		Code:        ctx.FormTrim("code"),
-		Description: ctx.FormTrim("description"),
-		Status:      ctx.FormTrim("status"),
+		Name:         ctx.FormTrim("name"),
+		Code:         ctx.FormTrim("code"),
+		CategoryType: categoryType,
+		Description:  ctx.FormTrim("description"),
+		Status:       ctx.FormTrim("status"),
 	}
 }
 

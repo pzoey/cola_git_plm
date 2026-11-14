@@ -6,7 +6,7 @@
 	<h4 class="ui top attached header">
 		<div class="flex-text-block">
 			{{svg "octicon-list-unordered"}}
-			产品分类
+			ODM 分类管理
 		</div>
 		<div class="ui right">
 			<a class="ui primary tiny button"
@@ -55,6 +55,7 @@
 					<th style="width:60px;">ID</th>
 					<th>分类名称</th>
 					<th>分类编码</th>
+                    <th>分类类型</th>
 					<th>分类说明</th>
 					<th>属性数量</th>
 					<th>产品数量</th>
@@ -69,6 +70,13 @@
 					<td>{{.ID}}</td>
 					<td><strong>{{.Name}}</strong></td>
 					<td><code>{{.Code}}</code></td>
+                    <td>
+                        {{if eq .CategoryType "material"}}
+                            <span class="ui blue label">物料分类</span>
+                        {{else}}
+                            <span class="ui green label">产品分类</span>
+                        {{end}}
+                    </td>
 					<td>{{.Description}}</td>
 					<td>{{.AttributeCount}}</td>
 					<td>{{.ProductCount}}</td>
@@ -92,7 +100,7 @@
 				{{else}}
 				<tr>
 					<td colspan="8" class="center aligned">
-						暂无产品分类
+						暂无分类
 					</td>
 				</tr>
 				{{end}}

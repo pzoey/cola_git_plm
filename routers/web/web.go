@@ -846,19 +846,24 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 		m.Post("/categories/{id}/attributes", odm.CategoryAttributeCreate)
 		m.Post("/categories/{id}/attributes/delete", odm.CategoryAttributeDelete)
 
+		// Material management
+		m.Get("/materials", odm.MaterialList)
+		m.Get("/materials/new", odm.MaterialNew)
+		m.Post("/materials/new", odm.MaterialCreate)
+		m.Get("/materials/{id}/edit", odm.MaterialEdit)
+		m.Post("/materials/{id}/edit", odm.MaterialUpdate)
+		m.Post("/materials/{id}/status", odm.MaterialUpdateStatus)
+		m.Post("/materials/{id}/delete", odm.MaterialDelete)
+
 		// Supplier management
 		m.Get("/suppliers", odm.SupplierList)
-
-		m.Combo("/suppliers/new").
-			Get(odm.SupplierNew).
-			Post(odm.SupplierCreate)
-
-		m.Combo("/suppliers/{id}/edit").
-			Get(odm.SupplierEdit).
-			Post(odm.SupplierUpdate)
-
+		m.Get("/suppliers/new", odm.SupplierNew)
+		m.Post("/suppliers/new", odm.SupplierCreate)
+		m.Get("/suppliers/{id}/edit", odm.SupplierEdit)
+		m.Post("/suppliers/{id}/edit", odm.SupplierUpdate)
 		m.Post("/suppliers/{id}/status", odm.SupplierUpdateStatus)
 		m.Post("/suppliers/{id}/delete", odm.SupplierDelete)
+
 	}, adminReq)
 
 	m.Group("/-/admin", func() {

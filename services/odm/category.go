@@ -10,10 +10,11 @@ import (
 )
 
 type CategoryInput struct {
-	Name        string
-	Code        string
-	Description string
-	Status      string
+	Name         string
+	Code         string
+	CategoryType string
+	Description  string
+	Status       string
 }
 
 // ListCategories returns categories with related counts.
@@ -85,10 +86,11 @@ func CreateCategory(ctx context.Context, input CategoryInput) error {
 	}
 
 	return odm_model.CreateCategory(ctx, &odm_model.Category{
-		Name:        input.Name,
-		Code:        input.Code,
-		Description: input.Description,
-		Status:      input.Status,
+		Name:         input.Name,
+		Code:         input.Code,
+		CategoryType: input.CategoryType,
+		Description:  input.Description,
+		Status:       input.Status,
 	})
 }
 
@@ -116,6 +118,7 @@ func UpdateCategory(ctx context.Context, id int64, input CategoryInput) error {
 	category.Code = input.Code
 	category.Description = input.Description
 	category.Status = input.Status
+	category.CategoryType = input.CategoryType
 
 	return odm_model.UpdateCategory(ctx, category)
 }
@@ -148,6 +151,10 @@ func (input *CategoryInput) normalize() {
 	input.Code = strings.TrimSpace(input.Code)
 	input.Description = strings.TrimSpace(input.Description)
 	input.Status = strings.TrimSpace(input.Status)
+	input.CategoryType = strings.TrimSpace(input.CategoryType)
+	if input.CategoryType == "" {
+		input.CategoryType = odm_model.CategoryTypeProduct
+	}
 
 	if input.Status == "" {
 		input.Status = "enabled"
@@ -163,6 +170,10 @@ func (input CategoryInput) Validate() error {
 	}
 	if input.Status != "enabled" && input.Status != "disabled" {
 		return fmt.Errorf("分类状态不正确")
+	}
+	if input.CategoryType != odm_model.CategoryTypeProduct &&
+		input.CategoryType != odm_model.CategoryTypeMaterial {
+		return fmt.Errorf("分类类型不正确")
 	}
 	return nil
 }

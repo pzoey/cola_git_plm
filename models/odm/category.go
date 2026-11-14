@@ -1,6 +1,3 @@
-// Copyright 2026 The Gitea Authors. All rights reserved.
-// SPDX-License-Identifier: MIT
-
 package odm
 
 import (
@@ -12,19 +9,25 @@ import (
 	"gitea.dev/models/db"
 )
 
-// Category represents an ODM product category.
+const (
+	CategoryTypeProduct  = "product"
+	CategoryTypeMaterial = "material"
+)
+
 type Category struct {
-	ID          int64  `xorm:"pk autoincr"`
-	Name        string `xorm:"VARCHAR(255) NOT NULL"`
-	Code        string `xorm:"VARCHAR(100) UNIQUE NOT NULL"`
-	Description string `xorm:"TEXT"`
-	Status      string `xorm:"VARCHAR(20) NOT NULL"`
+	ID           int64  `xorm:"pk autoincr"`
+	Name         string `xorm:"VARCHAR(255) NOT NULL"`
+	Code         string `xorm:"VARCHAR(100) UNIQUE NOT NULL"`
+	CategoryType string `xorm:"VARCHAR(20) NOT NULL DEFAULT 'product'"`
+	Description  string `xorm:"TEXT"`
+	Status       string `xorm:"VARCHAR(20) NOT NULL"`
 
 	CreatedAt time.Time `xorm:"created"`
 	UpdatedAt time.Time `xorm:"updated"`
 
 	AttributeCount int64 `xorm:"-"`
 	ProductCount   int64 `xorm:"-"`
+	MaterialCount  int64 `xorm:"-"`
 }
 
 func (Category) TableName() string {
@@ -36,17 +39,14 @@ func init() {
 }
 
 type CategoryListOptions struct {
-	Keyword  string
-	Status   string
-	Page     int
-	PageSize int
+	Keyword      string
+	Status       string
+	CategoryType string
+	Page         int
+	PageSize     int
 }
 
-// ListCategories returns filtered and paginated categories.
-func ListCategories(
-	ctx context.Context,
-	opts CategoryListOptions,
-) ([]*Category, int64, error) {
+func ListCategories(ctx context.Context, opts CategoryListOptions) ([]*Category, int64, error) {
 	if opts.Page <= 0 {
 		opts.Page = 1
 	}
@@ -69,6 +69,11 @@ func ListCategories(
 		listQuery = listQuery.And("status = ?", opts.Status)
 	}
 
+	if opts.CategoryType != "" {
+		countQuery = countQuery.And("category_type = ?", opts.CategoryType)
+		listQuery = listQuery.And("category_type = ?", opts.CategoryType)
+	}
+
 	total, err := countQuery.Count(new(Category))
 	if err != nil {
 		return nil, 0, fmt.Errorf("ListCategories: count: %w", err)
@@ -86,7 +91,6 @@ func ListCategories(
 	return categories, total, nil
 }
 
-// GetCategoryByID returns one category.
 func GetCategoryByID(ctx context.Context, id int64) (*Category, error) {
 	if id <= 0 {
 		return nil, fmt.Errorf("GetCategoryByID: invalid category ID")
@@ -104,7 +108,6 @@ func GetCategoryByID(ctx context.Context, id int64) (*Category, error) {
 	return category, nil
 }
 
-// CreateCategory creates a category.
 func CreateCategory(ctx context.Context, category *Category) error {
 	if category == nil {
 		return fmt.Errorf("CreateCategory: category cannot be nil")
@@ -117,7 +120,6 @@ func CreateCategory(ctx context.Context, category *Category) error {
 	return nil
 }
 
-// UpdateCategory updates category information.
 func UpdateCategory(ctx context.Context, category *Category) error {
 	if category == nil || category.ID <= 0 {
 		return fmt.Errorf("UpdateCategory: invalid category")
@@ -125,7 +127,7 @@ func UpdateCategory(ctx context.Context, category *Category) error {
 
 	affected, err := db.GetEngine(ctx).
 		ID(category.ID).
-		Cols("name", "code", "description", "status").
+		Cols("name", "code", "category_type", "description", "status").
 		Update(category)
 	if err != nil {
 		return fmt.Errorf("UpdateCategory: %w", err)
@@ -136,7 +138,6 @@ func UpdateCategory(ctx context.Context, category *Category) error {
 	return nil
 }
 
-// UpdateCategoryStatus changes category status.
 func UpdateCategoryStatus(ctx context.Context, id int64, status string) error {
 	if id <= 0 {
 		return fmt.Errorf("UpdateCategoryStatus: invalid category ID")
@@ -158,7 +159,6 @@ func UpdateCategoryStatus(ctx context.Context, id int64, status string) error {
 	return nil
 }
 
-// CountCategoriesByStatus returns the number of categories in a status.
 func CountCategoriesByStatus(ctx context.Context, status string) (int64, error) {
 	return db.GetEngine(ctx).
 		Where("status = ?", status).
