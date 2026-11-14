@@ -1,0 +1,144 @@
+
+{{template "base/head" .}}
+
+<div role="main" aria-label="工程资料变更提交" class="page-content">
+    <div class="ui container" style="padding-top:24px;padding-bottom:40px;">
+
+        <div class="tw-flex tw-items-center tw-justify-between tw-flex-wrap tw-gap-3">
+            <div>
+                <h1>提交工程资料变更</h1>
+                <div class="text grey">
+                    {{.Product.ProductName}} ·
+                    {{.CurrentVersion.VersionCode}} ·
+                    {{.CurrentVersion.BranchName}}
+                </div>
+            </div>
+
+            <a class="ui button"
+                href="{{AppSubUrl}}/odm/products/{{.Product.ID}}/workspace?version_id={{.CurrentVersion.ID}}">
+                {{svg "octicon-arrow-left"}}
+                返回工作区
+            </a>
+        </div>
+
+        <div class="ui divider"></div>
+
+        <div class="ui segment">
+            <h3>本次变更信息</h3>
+
+            <form class="ui form"
+                method="post"
+                action="{{AppSubUrl}}/odm/products/{{.Product.ID}}/commit">
+
+                {{.CsrfTokenHtml}}
+
+                <input type="hidden" name="version_id"
+                    value="{{.CurrentVersion.ID}}">
+
+                <div class="required field">
+                    <label>变更标题</label>
+                    <input type="text"
+                        name="title"
+                        maxlength="200"
+                        placeholder="例如：更新产品配方及包装设计资料"
+                        required>
+                </div>
+
+                <div class="required field">
+                    <label>变更原因</label>
+                    <textarea name="reason"
+                        rows="3"
+                        placeholder="说明为什么需要进行本次资料变更"
+                        required></textarea>
+                </div>
+
+                <div class="field">
+                    <label>变更说明</label>
+                    <textarea name="description"
+                        rows="5"
+                        placeholder="描述本次具体修改内容、影响范围等"></textarea>
+                </div>
+
+                <div class="ui divider"></div>
+
+                <h3>提交信息</h3>
+
+                <table class="ui very basic table">
+                    <tbody>
+                        <tr>
+                            <td class="four wide">产品</td>
+                            <td><strong>{{.Product.ProductName}}</strong></td>
+                        </tr>
+                        <tr>
+                            <td>产品版本</td>
+                            <td>{{.CurrentVersion.VersionCode}}</td>
+                        </tr>
+                        <tr>
+                            <td>Git Branch</td>
+                            <td><code>{{.CurrentVersion.BranchName}}</code></td>
+                        </tr>
+                        <tr>
+                            <td>提交人</td>
+                            <td>{{.SignedUser.Name}}</td>
+                        </tr>
+                        <tr>
+                            <td>待提交文件</td>
+                            <td>
+                                <strong>{{.ChangeCount}} 个</strong>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+
+                <h4>文件变更清单</h4>
+
+                <table class="ui very basic table">
+                    <thead>
+                        <tr>
+                            <th>文件名称</th>
+                            <th>操作</th>
+                            <th>大小</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {{range $change := .Changes}}
+                            <tr>
+                                <td><code>{{$change.Path}}</code></td>
+                                <td>
+                                    {{if eq $change.Operation "create"}}
+                                        <span class="ui green label">新增</span>
+                                    {{else if eq $change.Operation "update"}}
+                                        <span class="ui blue label">替换</span>
+                                    {{else if eq $change.Operation "delete"}}
+                                        <span class="ui red label">删除</span>
+                                    {{end}}
+                                </td>
+                                <td>{{$change.Size}} bytes</td>
+                            </tr>
+                        {{end}}
+                    </tbody>
+                </table>
+
+                <div class="ui warning message">
+                    确认后，以上文件变更将作为一个整体提交到当前产品版本的 Git Branch，
+                    生成一条正式版本记录。
+                </div>
+
+                <div class="tw-flex tw-justify-end tw-gap-2">
+                    <a class="ui button"
+                        href="{{AppSubUrl}}/odm/products/{{.Product.ID}}/workspace?version_id={{.CurrentVersion.ID}}">
+                        取消
+                    </a>
+                    <button type="submit" class="ui primary button">
+                        {{svg "octicon-git-commit"}}
+                        确认提交
+                    </button>
+                </div>
+
+            </form>
+        </div>
+
+    </div>
+</div>
+
+{{template "base/footer" .}}

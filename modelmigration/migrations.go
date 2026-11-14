@@ -32,8 +32,8 @@ import (
 	"gitea.dev/modelmigration/v1_7"
 	"gitea.dev/modelmigration/v1_8"
 	"gitea.dev/modelmigration/v1_9"
-	"gitea.dev/modelmigration/v28"
-	"gitea.dev/modelmigration/v29"
+	v28 "gitea.dev/modelmigration/v28"
+	v29 "gitea.dev/modelmigration/v29"
 	"gitea.dev/modules/git"
 	"gitea.dev/modules/log"
 	"gitea.dev/modules/setting"
@@ -445,6 +445,7 @@ func prepareMigrationTasks() []*migration {
 		newMigration(366, "Drop user_open_id table", v29.DropUserOpenIDTable),
 		newMigration(367, "Add latest_release_id to repository table", v29.AddLatestReleaseIDToRepository),
 		newMigration(368, "Add unique index for team name", v29.AddUniqueTeamNameIndex),
+		newMigration(369, "Add ODM commit workspace", v29.AddODMCommitWorkspace),
 	}
 	return preparedMigrations
 }

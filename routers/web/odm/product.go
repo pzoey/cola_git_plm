@@ -290,7 +290,6 @@ func loadProductFiles(
 	detail *odm_service.ProductDetailData,
 	version *odm_service.ProductVersionDisplay,
 ) {
-
 	gitRepo, closer, err := git.RepositoryFromContextOrOpen(
 		ctx, detail.Repository,
 	)

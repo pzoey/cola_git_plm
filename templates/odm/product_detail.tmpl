@@ -50,6 +50,15 @@
 
 				<div class="tw-flex tw-items-center tw-gap-2 tw-flex-wrap">
 
+                    {{if and .CurrentVersion .CanWriteCode}}
+                        <a class="ui primary button"
+                            href="{{AppSubUrl}}/odm/products/{{.Product.ID}}/workspace?version_id={{.CurrentVersionID}}">
+                            {{svg "octicon-git-commit"}}
+                            待提交资料
+                        </a>
+                    {{end}}
+
+
 					{{if .CurrentVersion}}
 						<div class="ui basic label">
 							{{svg "octicon-git-branch"}}

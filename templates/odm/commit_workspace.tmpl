@@ -1,0 +1,153 @@
+
+{{template "base/head" .}}
+
+<div role="main" aria-label="待提交工程资料" class="page-content">
+    <div class="ui container" style="padding-top:24px;padding-bottom:40px;">
+
+        <div class="tw-flex tw-items-center tw-justify-between tw-flex-wrap tw-gap-3">
+            <div>
+                <h1>待提交工程资料</h1>
+                <div class="text grey">
+                    {{.Product.ProductName}}
+                    · {{.CurrentVersion.VersionCode}}
+                    · {{.CurrentVersion.BranchName}}
+                </div>
+            </div>
+
+            <a class="ui button"
+                href="{{AppSubUrl}}/odm/products/{{.Product.ID}}?tab=files&amp;version_id={{.CurrentVersion.ID}}">
+                {{svg "octicon-arrow-left"}}
+                返回工程资料
+            </a>
+        </div>
+
+        <div class="ui divider"></div>
+
+        <div class="tw-flex tw-flex-wrap tw-gap-3 tw-mb-4">
+
+            <div class="ui segment" style="flex:1 1 220px;min-width:220px;max-width:360px;">
+                <div class="text grey">产品</div>
+                <strong>{{.Product.ProductName}}</strong>
+            </div>
+
+            <div class="ui segment" style="flex:1 1 220px;min-width:220px;max-width:360px;">
+                <div class="text grey">产品版本</div>
+                <strong>{{.CurrentVersion.VersionCode}}</strong>
+            </div>
+
+            <div class="ui segment" style="flex:1 1 220px;min-width:220px;max-width:360px;">
+                <div class="text grey">待提交文件</div>
+                <strong>{{.ChangeCount}}</strong>
+            </div>
+
+        </div>
+
+        <div class="ui segment">
+
+            <div class="tw-flex tw-items-center tw-justify-between tw-flex-wrap tw-gap-2">
+                <h3>文件变更清单</h3>
+                <span class="ui green basic label">
+                    {{if eq .Workspace.Status "open"}}
+                        编辑中
+                    {{else if eq .Workspace.Status "committing"}}
+                        提交中
+                    {{else}}
+                        {{.Workspace.Status}}
+                    {{end}}
+                </span>
+            </div>
+
+            <div class="ui divider"></div>
+
+                <form class="ui form"
+                    method="post"
+                    enctype="multipart/form-data"
+                    action="{{AppSubUrl}}/odm/products/{{.Product.ID}}/workspace/upload">
+
+                    {{.CsrfTokenHtml}}
+
+                    <input type="hidden" name="version_id"
+                        value="{{.CurrentVersion.ID}}">
+
+                    <div class="field">
+                        <label>选择工程资料</label>
+                        <input type="file"
+                            name="files"
+                            multiple
+                            required>
+                        <div class="help">
+                            支持一次选择多个文件。系统自动识别新增或替换，
+                            文件统一放在仓库根目录。
+                        </div>
+                    </div>
+
+                    <button type="submit" class="ui primary button">
+                        {{svg "octicon-upload"}}
+                        上传文件
+                    </button>
+
+                </form>
+
+
+                <div class="ui divider"></div>
+
+
+            <table class="ui very basic table">
+                <thead>
+                    <tr>
+                        <th>文件路径</th>
+                        <th>操作类型</th>
+                        <th>文件大小</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {{range $change := .Changes}}
+                        <tr>
+                            <td>
+                                <code>{{$change.Path}}</code>
+                            </td>
+                            <td>
+                                {{if eq $change.Operation "create"}}
+                                    <span class="ui green label">新增</span>
+                                {{else if eq $change.Operation "update"}}
+                                    <span class="ui blue label">替换</span>
+                                {{else if eq $change.Operation "delete"}}
+                                    <span class="ui red label">删除</span>
+                                {{else}}
+                                    {{$change.Operation}}
+                                {{end}}
+                            </td>
+                            <td>{{$change.Size}} bytes</td>
+                        </tr>
+                    {{else}}
+                        <tr>
+                            <td colspan="3" class="center aligned text grey">
+                                当前没有待提交的工程资料
+                            </td>
+                        </tr>
+                    {{end}}
+                </tbody>
+            </table>
+
+        </div>
+
+        {{if gt .ChangeCount 0}}
+            <div class="tw-flex tw-justify-end tw-mt-4">
+                <a class="ui primary button"
+                    href="{{AppSubUrl}}/odm/products/{{.Product.ID}}/commit?version_id={{.CurrentVersion.ID}}">
+                    {{svg "octicon-git-commit"}}
+                    提交工程资料变更
+                </a>
+            </div>
+        {{end}}
+
+        <div class="ui info message">
+            当前页面仅展示待提交工作区。
+            文件变更尚未写入正式 Git Branch。
+        </div>
+
+    </div>
+</div>
+
+{{template "base/footer" .}}
