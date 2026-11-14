@@ -13,9 +13,45 @@ import (
 	"gitea.dev/models/db"
 	git_model "gitea.dev/models/git"
 	odm_model "gitea.dev/models/odm"
+	repo_model "gitea.dev/models/repo"
 	user_model "gitea.dev/models/user"
+	"gitea.dev/modules/util"
 	"gitea.dev/services/repository"
 )
+
+// ProductAttributeDisplay represents an attribute displayed
+// on the product workspace.
+type ProductAttributeDisplay struct {
+	AttributeID   int64
+	AttributeCode string
+	AttributeName string
+	DataType      string
+	Unit          string
+	DisplayValue  string
+	HasValue      bool
+	SortOrder     int
+}
+
+// ProductVersionDisplay represents a product version
+// and its associated Git branch.
+type ProductVersionDisplay struct {
+	odm_model.ProductVersion
+
+	BranchExists bool
+	BranchURL    string
+	CommitURL    string
+	Branch       *git_model.Branch
+}
+
+// ProductDetailData contains all data required by
+// the ODM product workspace.
+type ProductDetailData struct {
+	Product           *odm_model.Product
+	Repository        *repo_model.Repository
+	CreatorName       string
+	ProductAttributes []ProductAttributeDisplay
+	Versions          []ProductVersionDisplay
+}
 
 type ProductInput struct {
 	ProductName string
@@ -200,7 +236,6 @@ func CreateProduct(
 
 		return nil
 	})
-
 	if err != nil {
 		return nil, cleanupCreatedRepository(
 			ctx,
@@ -476,4 +511,306 @@ func ListProductAttributes(
 ) ([]ProductAttribute, error) {
 	// 动态属性查询接口目前已经完成，本轮不重复实现。
 	return nil, nil
+}
+
+// GetProductDetail returns all data required by the product workspace.
+func GetProductDetail(
+	ctx context.Context,
+	productID int64,
+) (*ProductDetailData, error) {
+	// 1. 产品基本信息
+	product, err := odm_model.GetProductByID(ctx, productID)
+	if err != nil {
+		return nil, fmt.Errorf("GetProductDetail: %w", err)
+	}
+
+	// 2. 产品分类
+	category, err := odm_model.GetCategoryByID(
+		ctx,
+		product.CategoryID,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("GetProductDetail: %w", err)
+	}
+
+	product.CategoryName = category.Name
+
+	// 3. Gitea Repository
+	repo, err := repo_model.GetRepositoryByID(
+		ctx,
+		product.RepoID,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("GetProductDetail: %w", err)
+	}
+
+	if err := repo.LoadOwner(ctx); err != nil {
+		return nil, fmt.Errorf("GetProductDetail: load repository owner: %w", err)
+	}
+
+	product.RepoName = repo.FullName()
+	product.RepoLink = repo.Link()
+
+	// 4. 产品创建人
+	creator, err := user_model.GetUserByID(
+		ctx,
+		product.CreatedBy,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("GetProductDetail: load creator: %w", err)
+	}
+
+	// 5. 产品版本
+	versions, err := odm_model.ListProductVersions(
+		ctx,
+		product.ID,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("GetProductDetail: %w", err)
+	}
+
+	versionDisplays := make(
+		[]ProductVersionDisplay,
+		0,
+		len(versions),
+	)
+
+	for _, version := range versions {
+		display := ProductVersionDisplay{
+			ProductVersion: *version,
+		}
+
+		branch, err := git_model.GetBranchExisting(
+			ctx,
+			repo.ID,
+			version.BranchName,
+		)
+		if err != nil {
+			if git_model.IsErrBranchNotExist(err) {
+				versionDisplays = append(
+					versionDisplays,
+					display,
+				)
+				continue
+			}
+
+			return nil, fmt.Errorf(
+				"GetProductDetail: load branch %s: %w",
+				version.BranchName,
+				err,
+			)
+		}
+
+		// 校验 Branch ID，防止错误关联。
+		if branch.ID != version.BranchID {
+			return nil, fmt.Errorf(
+				"GetProductDetail: branch ID mismatch for version %d",
+				version.ID,
+			)
+		}
+
+		display.BranchExists = true
+		display.Branch = branch
+
+		display.BranchURL = fmt.Sprintf(
+			"%s/src/branch/%s",
+			repo.Link(),
+			util.PathEscapeSegments(branch.Name),
+		)
+
+		if branch.CommitID != "" {
+			display.CommitURL = repo.CommitLink(
+				branch.CommitID,
+			)
+		}
+
+		versionDisplays = append(
+			versionDisplays,
+			display,
+		)
+	}
+
+	// 6. 产品动态属性
+	attributes, err := getProductAttributeDisplays(
+		ctx,
+		product,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("GetProductDetail: %w", err)
+	}
+
+	return &ProductDetailData{
+		Product:           product,
+		Repository:        repo,
+		CreatorName:       creator.Name,
+		ProductAttributes: attributes,
+		Versions:          versionDisplays,
+	}, nil
+}
+
+// getProductAttributeDisplays builds visible product-level attributes.
+func getProductAttributeDisplays(
+	ctx context.Context,
+	product *odm_model.Product,
+) ([]ProductAttributeDisplay, error) {
+	configurations, err := odm_model.ListCategoryAttributes(
+		ctx,
+		product.CategoryID,
+	)
+	if err != nil {
+		return nil, fmt.Errorf(
+			"getProductAttributeDisplays: %w",
+			err,
+		)
+	}
+
+	values, err := odm_model.ListProductAttributeValues(
+		ctx,
+		product.ID,
+	)
+	if err != nil {
+		return nil, fmt.Errorf(
+			"getProductAttributeDisplays: %w",
+			err,
+		)
+	}
+
+	valueMap := make(map[int64]string, len(values))
+
+	for _, value := range values {
+		valueMap[value.AttributeID] = value.ValueJSON
+	}
+
+	result := make(
+		[]ProductAttributeDisplay,
+		0,
+		len(configurations),
+	)
+
+	for _, config := range configurations {
+
+		// 只显示产品级、可见属性。
+		if config.ValueScope != "product" || !config.Visible {
+			continue
+		}
+
+		attribute, err := odm_model.GetAttributeByID(
+			ctx,
+			config.AttributeID,
+		)
+		if err != nil {
+			return nil, fmt.Errorf(
+				"getProductAttributeDisplays: %w",
+				err,
+			)
+		}
+
+		raw, exists := valueMap[attribute.ID]
+
+		display := ProductAttributeDisplay{
+			AttributeID:   attribute.ID,
+			AttributeCode: attribute.AttributeCode,
+			AttributeName: attribute.AttributeName,
+			DataType:      attribute.DataType,
+			Unit:          attribute.Unit,
+			SortOrder:     config.SortOrder,
+			HasValue:      exists && strings.TrimSpace(raw) != "",
+		}
+
+		if display.HasValue {
+			display.DisplayValue = formatProductAttributeValue(
+				attribute,
+				raw,
+			)
+		}
+
+		result = append(result, display)
+	}
+
+	return result, nil
+}
+
+// formatProductAttributeValue converts stored JSON values
+// into human-readable values.
+func formatProductAttributeValue(
+	attribute *odm_model.Attribute,
+	raw string,
+) string {
+	var value any
+
+	if err := json.Unmarshal([]byte(raw), &value); err != nil {
+		return raw
+	}
+
+	if value == nil {
+		return ""
+	}
+
+	// 解析选项型属性。
+	var options []AttributeOption
+
+	if attribute.OptionsJSON != "" {
+		_ = json.Unmarshal(
+			[]byte(attribute.OptionsJSON),
+			&options,
+		)
+	}
+
+	optionLabels := make(map[string]string)
+
+	for _, option := range options {
+		optionLabels[option.Value] = option.Label
+	}
+
+	switch attribute.DataType {
+
+	case "select":
+		selected := fmt.Sprint(value)
+
+		if label, ok := optionLabels[selected]; ok {
+			return label
+		}
+
+		return selected
+
+	case "multi_select":
+		items, ok := value.([]any)
+		if !ok {
+			return fmt.Sprint(value)
+		}
+
+		labels := make([]string, 0, len(items))
+
+		for _, item := range items {
+			selected := fmt.Sprint(item)
+
+			if label, ok := optionLabels[selected]; ok {
+				labels = append(labels, label)
+			} else {
+				labels = append(labels, selected)
+			}
+		}
+
+		return strings.Join(labels, "、")
+
+	case "boolean":
+		if boolean, ok := value.(bool); ok {
+			if boolean {
+				return "是"
+			}
+			return "否"
+		}
+
+	case "number":
+		if number, ok := value.(float64); ok {
+			return strconv.FormatFloat(
+				number,
+				'f',
+				-1,
+				64,
+			)
+		}
+	}
+
+	return fmt.Sprint(value)
 }

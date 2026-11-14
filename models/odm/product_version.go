@@ -60,3 +60,26 @@ func CreateProductVersion(
 
 	return nil
 }
+
+// ListProductVersions returns all versions belonging to a product.
+func ListProductVersions(
+	ctx context.Context,
+	productID int64,
+) ([]*ProductVersion, error) {
+	if productID <= 0 {
+		return nil, fmt.Errorf("ListProductVersions: invalid product ID")
+	}
+
+	versions := make([]*ProductVersion, 0)
+
+	err := db.GetEngine(ctx).
+		Where("product_id = ?", productID).
+		Asc("created_at").
+		Asc("id").
+		Find(&versions)
+	if err != nil {
+		return nil, fmt.Errorf("ListProductVersions: %w", err)
+	}
+
+	return versions, nil
+}

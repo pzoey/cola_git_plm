@@ -4,10 +4,9 @@
 package odm
 
 import (
-	"time"
-
 	"context"
 	"fmt"
+	"time"
 
 	"gitea.dev/models/db"
 )
@@ -57,4 +56,27 @@ func CreateAttributeValues(
 	}
 
 	return nil
+}
+
+// ListProductAttributeValues returns product-level attribute values.
+func ListProductAttributeValues(
+	ctx context.Context,
+	productID int64,
+) ([]*AttributeValue, error) {
+	if productID <= 0 {
+		return nil, fmt.Errorf("ListProductAttributeValues: invalid product ID")
+	}
+
+	values := make([]*AttributeValue, 0)
+
+	err := db.GetEngine(ctx).
+		Where("product_id = ?", productID).
+		And("(product_version_id = 0 OR product_version_id IS NULL)").
+		Asc("id").
+		Find(&values)
+	if err != nil {
+		return nil, fmt.Errorf("ListProductAttributeValues: %w", err)
+	}
+
+	return values, nil
 }

@@ -6,7 +6,6 @@ package odm
 import (
 	"encoding/json"
 	"net/http"
-
 	"strconv"
 	"strings"
 
@@ -187,14 +186,33 @@ func ProductAttributes(ctx *context.Context) {
 	ctx.JSON(http.StatusOK, result)
 }
 
-// ProductDetail renders the product detail page.
+// ProductDetail renders the product workspace.
 func ProductDetail(ctx *context.Context) {
 	productID := ctx.PathParamInt64("id")
+
 	if productID <= 0 {
 		ctx.NotFound()
 		return
 	}
 
-	ctx.Flash.Info("产品详情功能待接入。", true)
-	ctx.Redirect(setting.AppSubURL + "/odm/products")
+	detail, err := odm_service.GetProductDetail(
+		ctx,
+		productID,
+	)
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+
+	ctx.Data["Title"] = detail.Product.ProductName
+	ctx.Data["Product"] = detail.Product
+	ctx.Data["Repository"] = detail.Repository
+	ctx.Data["CreatorName"] = detail.CreatorName
+	ctx.Data["ProductAttributes"] = detail.ProductAttributes
+	ctx.Data["Versions"] = detail.Versions
+
+	ctx.HTML(
+		http.StatusOK,
+		templates.TplName("odm/product_detail"),
+	)
 }

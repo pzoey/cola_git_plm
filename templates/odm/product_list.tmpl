@@ -14,11 +14,12 @@
 					统一管理产品及其工程资料
 				</div>
 			</div>
-            <button class="ui primary button show-modal"
-                    type="button"
-                    data-modal="#product-create-wizard">
-                {{svg "octicon-plus"}} 添加产品
-            </button>
+
+			<button class="ui primary button show-modal"
+				type="button"
+				data-modal="#product-create-wizard">
+				{{svg "octicon-plus"}} 添加产品
+			</button>
 		</div>
 
 		<!-- 搜索和排序 -->
@@ -58,22 +59,25 @@
 		<!-- 产品列表 -->
 		<div>
 
-			{{range .Repos}}
-				<a href="{{.Link}}"
+			{{range $item := .Products}}
+
+				<a href="{{AppSubUrl}}/odm/products/{{$item.ProductID}}"
 					style="display:flex;align-items:center;gap:16px;padding:20px 12px;border-bottom:1px solid var(--color-secondary);color:inherit;text-decoration:none;">
 
+					<!-- 产品图标 -->
 					<div style="width:46px;height:46px;flex-shrink:0;border-radius:9px;background:var(--color-secondary-bg);display:flex;align-items:center;justify-content:center;">
 						{{svg "octicon-package" 25}}
 					</div>
 
+					<!-- 产品信息 -->
 					<div style="flex:1;min-width:0;">
 
 						<div style="font-size:16px;font-weight:600;margin-bottom:6px;">
-							{{.Name}}
+							{{$item.Repository.Name}}
 						</div>
 
 						<div class="tw-text-secondary tw-text-sm">
-							{{$description := .DescriptionHTML ctx}}
+							{{$description := $item.Repository.DescriptionHTML ctx}}
 							{{if $description}}
 								{{$description}}
 							{{else}}
@@ -83,29 +87,34 @@
 
 						<div class="tw-text-secondary tw-text-xs" style="margin-top:9px;">
 							{{svg "octicon-clock" 14}}
-							最近更新于 {{DateUtils.TimeSince .UpdatedUnix}}
+							最近更新于 {{DateUtils.TimeSince $item.Repository.UpdatedUnix}}
 						</div>
 
 					</div>
 
+					<!-- 进入详情 -->
 					<div style="flex-shrink:0;color:var(--color-text-light);">
 						{{svg "octicon-chevron-right" 18}}
 					</div>
 
 				</a>
+
 			{{else}}
+
 				<div style="text-align:center;padding:65px 20px;">
 					{{svg "octicon-package" 42}}
 					<h3 style="margin-top:16px;">暂无产品</h3>
 					<p class="tw-text-secondary">
 						还没有找到符合条件的产品。
 					</p>
-                    <button class="ui primary button show-modal"
-                            type="button"
-                            data-modal="#product-create-wizard">
-                        {{svg "octicon-plus"}} 添加产品
-                    </button>
+
+					<button class="ui primary button show-modal"
+						type="button"
+						data-modal="#product-create-wizard">
+						{{svg "octicon-plus"}} 添加产品
+					</button>
 				</div>
+
 			{{end}}
 
 		</div>

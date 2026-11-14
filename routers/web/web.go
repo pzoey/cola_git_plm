@@ -813,7 +813,6 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 		m.Get("/categories/{id}/attributes", odm.CategoryAttribute)
 		m.Post("/categories/{id}/attributes", odm.CategoryAttributeCreate)
 		m.Post("/categories/{id}/attributes/delete", odm.CategoryAttributeDelete)
-
 	}, adminReq)
 
 	m.Group("/-/admin", func() {

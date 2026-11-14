@@ -98,7 +98,6 @@ func ListProducts(
 		Desc("updated_at").
 		Limit(pageSize, (page-1)*pageSize).
 		Find(&products)
-
 	if err != nil {
 		return nil, 0, fmt.Errorf("list ODM products: %w", err)
 	}
