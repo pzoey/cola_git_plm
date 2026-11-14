@@ -55,7 +55,7 @@ func SupplierList(ctx *context.Context) {
 	ctx.Data["Keyword"] = keyword
 	ctx.Data["Status"] = status
 	ctx.Data["Total"] = total
-	ctx.Data["PageIsAdminODMAttributes"] = true
+	ctx.Data["PageIsAdminODMSuppliers"] = true
 
 	ctx.Data["Page"] = context.NewPagerBuilder(ctx).
 		TotalCount(total).
@@ -68,7 +68,7 @@ func SupplierList(ctx *context.Context) {
 
 func SupplierNew(ctx *context.Context) {
 	ctx.Data["Title"] = "新增供应商"
-	ctx.Data["PageIsAdminODMAttributes"] = true
+	ctx.Data["PageIsAdminODMSuppliers"] = true
 	ctx.HTML(http.StatusOK, tplSupplierEdit)
 }
 
@@ -87,7 +87,6 @@ func SupplierEdit(ctx *context.Context) {
 
 	ctx.Data["Title"] = "编辑供应商"
 	ctx.Data["Supplier"] = supplier
-	ctx.Data["PageIsAdminODMAttributes"] = true
 	ctx.Data["PageIsAdminODMSuppliers"] = true
 	ctx.HTML(http.StatusOK, tplSupplierEdit)
 }

@@ -70,7 +70,7 @@ func CategoryList(ctx *context.Context) {
 	ctx.Data["Total"] = total
 	ctx.Data["EnabledCount"] = enabledCount
 	ctx.Data["DisabledCount"] = disabledCount
-	ctx.Data["PageIsAdminODMAttributes"] = true
+	ctx.Data["PageIsAdminODMCategories"] = true
 	ctx.Data["CategoryType"] = categoryType
 
 	ctx.Data["Page"] = context.NewPagerBuilder(ctx).
@@ -159,7 +159,7 @@ func categoryListURL() string {
 // CategoryNew renders the category creation page.
 func CategoryNew(ctx *context.Context) {
 	ctx.Data["Title"] = "新增产品分类"
-	ctx.Data["PageIsAdminODMAttributes"] = true
+	ctx.Data["PageIsAdminODMCategories"] = true
 	ctx.HTML(http.StatusOK, tplCategoryEdit)
 }
 
@@ -179,7 +179,7 @@ func CategoryEdit(ctx *context.Context) {
 
 	ctx.Data["Title"] = "编辑产品分类"
 	ctx.Data["Category"] = category
-	ctx.Data["PageIsAdminODMAttributes"] = true
+	ctx.Data["PageIsAdminODMCategories"] = true
 
 	ctx.HTML(http.StatusOK, tplCategoryEdit)
 }

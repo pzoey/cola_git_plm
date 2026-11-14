@@ -64,6 +64,13 @@ func CategoryAttributeCreate(ctx *context.Context) {
 		return
 	}
 
+	// 查询当前分类，判断是产品分类还是物料分类
+	category, err := odm_service.GetCategory(ctx, categoryID)
+	if err != nil {
+		ctx.NotFound()
+		return
+	}
+
 	if err := ctx.Req.ParseForm(); err != nil {
 		ctx.ServerErrorAuto(err)
 		return

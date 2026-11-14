@@ -94,7 +94,7 @@ func MaterialList(ctx *context.Context) {
 	ctx.Data["CategoryID"] = categoryID
 	ctx.Data["SupplierID"] = supplierID
 	ctx.Data["Total"] = total
-	ctx.Data["PageIsAdminODMAttributes"] = true
+	ctx.Data["PageIsAdminODMMaterials"] = true
 
 	ctx.Data["Page"] = context.NewPagerBuilder(ctx).
 		TotalCount(total).
@@ -116,7 +116,7 @@ func MaterialNew(ctx *context.Context) {
 
 	ctx.Data["Title"] = "新增物料"
 	ctx.Data["SelectedCategoryID"] = categoryID
-	ctx.Data["PageIsAdminODMAttributes"] = true
+	ctx.Data["PageIsAdminODMMaterials"] = true
 
 	ctx.HTML(http.StatusOK, tplMaterialEdit)
 }
@@ -148,13 +148,12 @@ func MaterialEdit(ctx *context.Context) {
 	ctx.Data["Title"] = "编辑物料"
 	ctx.Data["Material"] = material
 	ctx.Data["SelectedCategoryID"] = categoryID
-	ctx.Data["PageIsAdminODMAttributes"] = true
 
 	ctx.HTML(http.StatusOK, tplMaterialEdit)
 
 	ctx.Data["Title"] = "编辑物料"
 	ctx.Data["Material"] = material
-	ctx.Data["PageIsAdminODMAttributes"] = true
+	ctx.Data["PageIsAdminODMMaterials"] = true
 
 	ctx.HTML(http.StatusOK, tplMaterialEdit)
 }

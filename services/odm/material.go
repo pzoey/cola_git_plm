@@ -73,7 +73,7 @@ func CreateMaterial(ctx context.Context, input MaterialInput) error {
 		return fmt.Errorf("物料编码已经存在")
 	}
 
-	if err := validateMaterialReferences(ctx, input); err != nil {
+	if err := validateMaterialReferences(ctx, input, 0); err != nil {
 		return err
 	}
 
@@ -120,7 +120,7 @@ func UpdateMaterial(ctx context.Context, id int64, input MaterialInput) error {
 		return err
 	}
 
-	if err := validateMaterialReferences(ctx, input); err != nil {
+	if err := validateMaterialReferences(ctx, input, material.SupplierID); err != nil {
 		return err
 	}
 
@@ -263,7 +263,7 @@ func validateMaterialAttributes(
 	}
 
 	for id, config := range allowed {
-		if config.Required && strings.TrimSpace(values[id]) == "" {
+		if config.Required && isMaterialAttributeValueEmpty(values[id]) {
 			return fmt.Errorf("物料属性 %s 为必填项", config.AttributeName)
 		}
 	}
