@@ -8,17 +8,11 @@
 
 		<!-- 面包屑 -->
 		<div class="ui breadcrumb tw-mb-4">
-			<a class="section" href="{{AppSubUrl}}/odm">
-				工作台
-			</a>
+			<a class="section" href="{{AppSubUrl}}/odm">工作台</a>
 			<i class="right chevron icon divider"></i>
-			<a class="section" href="{{AppSubUrl}}/odm/products">
-				产品库
-			</a>
+			<a class="section" href="{{AppSubUrl}}/odm/products">产品库</a>
 			<i class="right chevron icon divider"></i>
-			<div class="active section">
-				{{.Product.ProductName}}
-			</div>
+			<div class="active section">{{.Product.ProductName}}</div>
 		</div>
 
 		<!-- ================================= -->
@@ -37,9 +31,7 @@
 					</div>
 
 					<div>
-						<h1 class="tw-m-0">
-							{{.Product.ProductName}}
-						</h1>
+						<h1 class="tw-m-0">{{.Product.ProductName}}</h1>
 
 						<div class="tw-mt-2 text grey">
 							<code>{{.Product.ProductCode}}</code>
@@ -82,9 +74,7 @@
 
 			{{if .Product.Description}}
 				<div class="ui divider"></div>
-				<div class="text grey">
-					{{.Product.Description}}
-				</div>
+				<div class="text grey">{{.Product.Description}}</div>
 			{{end}}
 
 			<div class="ui divider"></div>
@@ -171,179 +161,294 @@
 
 		{{if eq .ActiveTab "files"}}
 
-			
-<!-- ================================= -->
-<!-- 产品工程资料浏览 -->
-<!-- ================================= -->
+			<div class="ui bottom attached segment">
 
-<div class="ui segment">
+				<!-- 工程资料工具栏 -->
+				<div class="tw-flex tw-items-center tw-justify-between tw-flex-wrap tw-gap-3">
 
-	<div class="tw-flex tw-items-center tw-justify-between tw-flex-wrap tw-gap-3">
+					<div>
+						<h3 class="tw-m-0">
+							{{svg "octicon-file-directory"}}
+							工程资料
+						</h3>
+						<div class="text grey tw-mt-1">
+							浏览当前产品研发分支中的工程文件
+						</div>
+					</div>
 
-		<div>
-			<h3 class="tw-m-0">
-				{{svg "octicon-file-directory"}}
-				工程资料
-			</h3>
-			<div class="text grey tw-mt-1">
-				浏览当前产品研发分支中的工程文件
-			</div>
-		</div>
+					<div class="tw-flex tw-items-center tw-gap-2 tw-flex-wrap">
 
-		{{if .CurrentVersion}}
-			<div class="tw-flex tw-items-center tw-gap-2 tw-flex-wrap">
-				<span class="text grey">当前研发版本</span>
-				{{range $version := .Versions}}
-					<a class="{{if eq $version.ID $.CurrentVersionID}}ui primary button{{else}}ui basic button{{end}}"
-						href="{{AppSubUrl}}/odm/products/{{$.Product.ID}}?tab=files&amp;version_id={{$version.ID}}">
-						{{$version.VersionCode}}
-					</a>
-				{{end}}
-			</div>
-		{{end}}
+						{{if .CurrentVersion}}
+							{{range $version := .Versions}}
+								<a class="{{if eq $version.ID $.CurrentVersionID}}ui primary button{{else}}ui basic button{{end}}"
+									href="{{AppSubUrl}}/odm/products/{{$.Product.ID}}?tab=files&amp;version_id={{$version.ID}}">
+									{{$version.VersionCode}}
+								</a>
+							{{end}}
+						{{end}}
 
-	</div>
+						{{if and .CurrentVersion (not .FileError)}}
+							<a class="ui basic button"
+								href="{{AppSubUrl}}/odm/products/{{.Product.ID}}?tab=files&amp;view=history&amp;version_id={{.CurrentVersionID}}">
+								{{svg "octicon-history"}}
+								提交历史
+							</a>
+						{{end}}
 
-	<div class="ui divider"></div>
+					</div>
 
-	<!-- 当前分支信息 -->
-	{{if .CurrentVersion}}
-
-		<div class="tw-flex tw-items-center tw-justify-between tw-flex-wrap tw-gap-2">
-
-			<div>
-				{{svg "octicon-git-branch"}}
-				<strong>{{.CurrentVersion.BranchName}}</strong>
-				<span class="text grey tw-ml-2">研发分支</span>
-			</div>
-
-			{{if .CurrentCommitURL}}
-				<a href="{{.CurrentCommitURL}}">
-					{{svg "octicon-git-commit"}}
-					查看最新 Commit
-				</a>
-			{{end}}
-
-		</div>
-
-	{{end}}
-
-	<div class="ui divider"></div>
-
-	{{if .FileError}}
-
-		<div class="ui warning message">
-			{{.FileError}}
-		</div>
-
-	{{else}}
-
-		<!-- 当前路径 -->
-		<div class="tw-flex tw-items-center tw-gap-2 tw-mb-3 tw-flex-wrap">
-
-			{{svg "octicon-home"}}
-
-			<a href="{{AppSubUrl}}/odm/products/{{.Product.ID}}?tab=files&amp;version_id={{.CurrentVersionID}}">
-				工程根目录
-			</a>
-
-			{{if .CurrentPath}}
-				<span class="text grey">/</span>
-				<code>{{.CurrentPath}}</code>
-			{{end}}
-
-		</div>
-
-		{{if .FileIsText}}
-
-			<!-- 文件预览 -->
-			<div class="ui segment">
-
-				<div class="tw-flex tw-items-center tw-justify-between tw-flex-wrap tw-gap-2">
-					<strong>
-						{{svg "octicon-file"}}
-						{{.FileName}}
-					</strong>
-					<span class="text grey">
-						{{.FileSize}} bytes
-					</span>
 				</div>
 
 				<div class="ui divider"></div>
 
-				<pre class="code-view"
-					style="overflow:auto;max-height:700px;white-space:pre-wrap;overflow-wrap:anywhere;">{{.FileContent}}</pre>
+				<!-- 当前分支信息 -->
+				{{if .CurrentVersion}}
+					<div class="tw-flex tw-items-center tw-justify-between tw-flex-wrap tw-gap-2">
 
-				<a class="ui button"
-					href="{{AppSubUrl}}/odm/products/{{.Product.ID}}?tab=files&amp;version_id={{.CurrentVersionID}}">
-					{{svg "octicon-arrow-left"}}
-					返回目录
-				</a>
+						<div>
+							{{svg "octicon-git-branch"}}
+							<strong>{{.CurrentVersion.BranchName}}</strong>
+							<span class="text grey tw-ml-2">研发分支</span>
+						</div>
 
-			</div>
+						{{if .CurrentCommitURL}}
+							<a href="{{.CurrentCommitURL}}">
+								{{svg "octicon-git-commit"}}
+								查看最新 Commit
+							</a>
+						{{end}}
 
-		{{else}}
-
-			<!-- 目录列表 -->
-			<div class="ui relaxed divided list">
-
-				{{if .CurrentPath}}
-					<div class="item">
-						<a href="{{.ParentURL}}">
-							{{svg "octicon-arrow-up"}}
-							返回上级目录
-						</a>
 					</div>
 				{{end}}
 
-				{{range $item := .FileItems}}
+				<div class="ui divider"></div>
 
-					<div class="item">
+				<!-- 文件读取错误 -->
+				{{if .FileError}}
 
-						<div class="tw-flex tw-items-center tw-justify-between tw-gap-3">
+					<div class="ui warning message">
+						{{.FileError}}
+					</div>
 
-							<div class="tw-flex tw-items-center tw-gap-2">
+				{{else}}
 
-								{{if $item.IsDir}}
-									{{svg "octicon-file-directory" 20}}
-								{{else}}
-									{{svg "octicon-file" 20}}
+					<!-- ================================= -->
+					<!-- Commit 历史视图 -->
+					<!-- ================================= -->
+
+					{{if .ShowCommitHistory}}
+
+						<div class="tw-flex tw-items-center tw-justify-between tw-flex-wrap tw-gap-2">
+							<h3>Branch 提交历史</h3>
+
+							<a class="ui basic button" href="{{.FileBrowserURL}}">
+								{{svg "octicon-arrow-left"}}
+								返回工程目录
+							</a>
+						</div>
+
+						<div class="ui divider"></div>
+
+						<div class="ui relaxed divided list">
+
+							{{range $commit := .CommitItems}}
+
+								<div class="item">
+
+									<div class="tw-flex tw-items-start tw-gap-3">
+
+										<div>
+											{{svg "octicon-git-commit" 24}}
+										</div>
+
+										<div class="tw-flex-1">
+
+											<div>
+												<strong>{{$commit.MessageTitle}}</strong>
+											</div>
+
+											<div class="text grey tw-mt-1">
+												<code>{{$commit.ID.String}}</code>
+											</div>
+
+											<div class="text grey tw-mt-1">
+												提交人：{{$commit.Author.Name}}
+												<span class="tw-mx-2">·</span>
+												{{DateUtils.TimeSince $commit.Author.When}}
+											</div>
+
+											{{if $commit.MessageBody}}
+												<details class="tw-mt-2">
+													<summary class="text grey">
+														查看完整提交说明
+													</summary>
+													<pre style="white-space:pre-wrap;overflow-wrap:anywhere;">{{$commit.MessageBody}}</pre>
+												</details>
+											{{end}}
+
+										</div>
+
+									</div>
+
+								</div>
+
+							{{else}}
+
+								<div class="item text grey">
+									当前 Branch 暂无提交记录
+								</div>
+
+							{{end}}
+
+						</div>
+
+						<div class="ui divider"></div>
+
+						<div class="tw-flex tw-items-center tw-justify-between">
+
+							<div>
+								{{if .HasPreviousCommits}}
+									<a class="ui button" href="{{.PreviousCommitPageURL}}">
+										上一页
+									</a>
 								{{end}}
-
-								<a href="{{$item.URL}}">
-									<strong>{{$item.Name}}</strong>
-								</a>
-
 							</div>
 
-							<div class="text grey tw-text-sm">
-								{{if $item.IsDir}}
-									目录
-								{{else}}
-									{{$item.Size}} bytes
+							<div class="text grey">
+								第 {{.CommitPage}} 页
+							</div>
+
+							<div>
+								{{if .HasNextCommits}}
+									<a class="ui button" href="{{.NextCommitPageURL}}">
+										下一页
+									</a>
 								{{end}}
 							</div>
 
 						</div>
 
-					</div>
+					{{else}}
 
-				{{else}}
+						<!-- ================================= -->
+						<!-- 文件路径 -->
+						<!-- ================================= -->
 
-					<div class="item text grey">
-						此目录暂无文件
-					</div>
+						<div class="tw-flex tw-items-center tw-gap-2 tw-mb-3 tw-flex-wrap">
+
+							{{svg "octicon-home"}}
+
+							<a href="{{AppSubUrl}}/odm/products/{{.Product.ID}}?tab=files&amp;version_id={{.CurrentVersionID}}">
+								工程根目录
+							</a>
+
+							{{if .CurrentPath}}
+								<span class="text grey">/</span>
+								<code>{{.CurrentPath}}</code>
+							{{end}}
+
+						</div>
+
+						<!-- ================================= -->
+						<!-- 文件预览 -->
+						<!-- ================================= -->
+
+						{{if .FileIsText}}
+
+							<div class="ui segment">
+
+								<div class="tw-flex tw-items-center tw-justify-between tw-flex-wrap tw-gap-2">
+
+									<strong>
+										{{svg "octicon-file"}}
+										{{.FileName}}
+									</strong>
+
+									<span class="text grey">
+										{{.FileSize}} bytes
+									</span>
+
+								</div>
+
+								<div class="ui divider"></div>
+
+								<pre class="code-view"
+									style="overflow:auto;max-height:700px;white-space:pre-wrap;overflow-wrap:anywhere;">{{.FileContent}}</pre>
+
+								<a class="ui button"
+									href="{{AppSubUrl}}/odm/products/{{.Product.ID}}?tab=files&amp;version_id={{.CurrentVersionID}}">
+									{{svg "octicon-arrow-left"}}
+									返回目录
+								</a>
+
+							</div>
+
+						{{else}}
+
+							<!-- ================================= -->
+							<!-- 目录列表 -->
+							<!-- ================================= -->
+
+							<div class="ui relaxed divided list">
+
+								{{if .CurrentPath}}
+									<div class="item">
+										<a href="{{.ParentURL}}">
+											{{svg "octicon-arrow-up"}}
+											返回上级目录
+										</a>
+									</div>
+								{{end}}
+
+								{{range $item := .FileItems}}
+
+									<div class="item">
+
+										<div class="tw-flex tw-items-center tw-justify-between tw-gap-3">
+
+											<div class="tw-flex tw-items-center tw-gap-2">
+
+												{{if $item.IsDir}}
+													{{svg "octicon-file-directory" 20}}
+												{{else}}
+													{{svg "octicon-file" 20}}
+												{{end}}
+
+												<a href="{{$item.URL}}">
+													<strong>{{$item.Name}}</strong>
+												</a>
+
+											</div>
+
+											<div class="text grey tw-text-sm">
+												{{if $item.IsDir}}
+													目录
+												{{else}}
+													{{$item.Size}} bytes
+												{{end}}
+											</div>
+
+										</div>
+
+									</div>
+
+								{{else}}
+
+									<div class="item text grey">
+										此目录暂无文件
+									</div>
+
+								{{end}}
+
+							</div>
+
+						{{end}}
+
+					{{end}}
 
 				{{end}}
 
 			</div>
-
-		{{end}}
-
-	{{end}}
-
-</div>
-
 
 		{{end}}
 
@@ -406,16 +511,23 @@
 							</div>
 
 							<div class="tw-mt-2">
+
 								{{if $attribute.HasValue}}
+
 									<strong>{{$attribute.DisplayValue}}</strong>
+
 									{{if $attribute.Unit}}
 										<span class="text grey">
 											{{$attribute.Unit}}
 										</span>
 									{{end}}
+
 								{{else}}
+
 									<span class="text grey">未填写</span>
+
 								{{end}}
+
 							</div>
 
 						</div>
@@ -450,6 +562,7 @@
 				</div>
 
 				<table class="ui very basic table">
+
 					<thead>
 						<tr>
 							<th>版本编号</th>
@@ -474,16 +587,23 @@
 								<td>{{$version.VersionName}}</td>
 
 								<td>
+
 									{{if $version.BranchExists}}
+
 										<a href="{{AppSubUrl}}/odm/products/{{$.Product.ID}}?tab=files&amp;version_id={{$version.ID}}">
 											<code>{{$version.BranchName}}</code>
 										</a>
+
 									{{else}}
+
 										<code>{{$version.BranchName}}</code>
+
 										<span class="ui mini red label">
 											分支不存在
 										</span>
+
 									{{end}}
+
 								</td>
 
 								<td>{{$version.Description}}</td>
@@ -501,18 +621,26 @@
 							</tr>
 
 							{{if $version.BranchExists}}
+
 								<tr>
 									<td colspan="6">
+
 										<div class="tw-pl-3 text grey">
+
 											最新 Commit：
 
 											{{if $version.Branch.CommitID}}
+
 												{{if $version.CommitURL}}
+
 													<a href="{{$version.CommitURL}}">
 														<code>{{$version.Branch.CommitID}}</code>
 													</a>
+
 												{{else}}
+
 													<code>{{$version.Branch.CommitID}}</code>
+
 												{{end}}
 
 												{{if $version.Branch.CommitMessage}}
@@ -520,12 +648,18 @@
 														{{$version.Branch.CommitMessage}}
 													</span>
 												{{end}}
+
 											{{else}}
+
 												暂无提交记录
+
 											{{end}}
+
 										</div>
+
 									</td>
 								</tr>
+
 							{{end}}
 
 						{{else}}
@@ -539,6 +673,7 @@
 						{{end}}
 
 					</tbody>
+
 				</table>
 
 			</div>
@@ -555,25 +690,33 @@
 				style="min-height:350px;">
 
 				{{if eq .ActiveTab "bom"}}
+
 					<h3>物料清单 BOM</h3>
 					<p class="text grey">
 						后续读取当前产品版本 Branch 中的 product_list.csv。
 					</p>
+
 				{{else if eq .ActiveTab "milestones"}}
+
 					<h3>工程里程碑</h3>
 					<p class="text grey">
 						后续接入 Gitea 原生 Milestone。
 					</p>
+
 				{{else if eq .ActiveTab "releases"}}
+
 					<h3>正式版本发布</h3>
 					<p class="text grey">
 						后续接入 Gitea Tag 和 Release。
 					</p>
+
 				{{else if eq .ActiveTab "members"}}
+
 					<h3>团队成员</h3>
 					<p class="text grey">
 						后续接入 Gitea 原生协作者及团队权限。
 					</p>
+
 				{{end}}
 
 			</div>
