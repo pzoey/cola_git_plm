@@ -309,6 +309,18 @@ func loadProductFiles(
 	ctx.Data["CurrentCommitID"] = commit.ID.String()
 	ctx.Data["CurrentCommitURL"] = detail.Repository.CommitLink(commit.ID.String())
 
+	// Commit 历史视图
+	if ctx.FormString("view") == "history" {
+		loadProductCommitHistory(ctx, detail, version, gitRepo, commit)
+		return
+	}
+
+	// 切换到提交历史视图
+	if ctx.FormString("view") == "history" {
+		loadProductCommitHistory(ctx, detail, version, gitRepo, commit)
+		return
+	}
+
 	rawPath := ctx.FormString("path")
 	if strings.Contains(rawPath, "\\") {
 		ctx.NotFound()
@@ -466,4 +478,62 @@ func selectCurrentProductVersion(
 	}
 
 	return nil
+}
+
+// loadProductCommitHistory loads commit history for the selected product branch.
+func loadProductCommitHistory(
+	ctx *context.Context,
+	detail *odm_service.ProductDetailData,
+	version *odm_service.ProductVersionDisplay,
+	gitRepo *git.Repository,
+	branchCommit *git.Commit,
+) {
+	const pageSize = 20
+
+	page := max(ctx.FormInt("page"), 1)
+
+	commits, err := branchCommit.CommitsByRange(
+		ctx,
+		gitRepo,
+		page,
+		pageSize,
+		"",
+		"",
+		"",
+	)
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+
+	ctx.Data["ShowCommitHistory"] = true
+	ctx.Data["CommitItems"] = commits
+	ctx.Data["CommitPage"] = page
+	ctx.Data["HasPreviousCommits"] = page > 1
+	ctx.Data["HasNextCommits"] = len(commits) == pageSize
+
+	buildHistoryURL := func(targetPage int) string {
+		params := url.Values{}
+		params.Set("tab", "files")
+		params.Set("view", "history")
+		params.Set("version_id", strconv.FormatInt(version.ID, 10))
+		params.Set("page", strconv.Itoa(targetPage))
+
+		return fmt.Sprintf(
+			"%s/odm/products/%d?%s",
+			setting.AppSubURL,
+			detail.Product.ID,
+			params.Encode(),
+		)
+	}
+
+	ctx.Data["PreviousCommitPageURL"] = buildHistoryURL(page - 1)
+	ctx.Data["NextCommitPageURL"] = buildHistoryURL(page + 1)
+
+	ctx.Data["FileBrowserURL"] = fmt.Sprintf(
+		"%s/odm/products/%d?tab=files&version_id=%d",
+		setting.AppSubURL,
+		detail.Product.ID,
+		version.ID,
+	)
 }
