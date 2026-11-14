@@ -347,6 +347,111 @@ func RegisterWorkspaceUpload(
 	return nil
 }
 
+func RegisterWorkspaceDelete(
+	ctx context.Context,
+	doer *user_model.User,
+	productID int64,
+	versionID int64,
+	filePath string,
+) error {
+	filePath, err := normalizeWorkspacePath(filePath)
+	if err != nil {
+		return err
+	}
+
+	if strings.Contains(filePath, "/") {
+		return fmt.Errorf("当前只支持仓库根目录文件")
+	}
+
+	workspace, err := GetOrCreateCommitWorkspace(
+		ctx, doer, productID, versionID,
+	)
+	if err != nil {
+		return err
+	}
+
+	repo, err := repo_model.GetRepositoryByID(ctx, workspace.RepoID)
+	if err != nil {
+		return err
+	}
+
+	gitRepo, err := git_module.OpenRepository(ctx, repo)
+	if err != nil {
+		return err
+	}
+	defer gitRepo.Close()
+
+	commit, err := gitRepo.GetBranchCommit(ctx, workspace.BranchName)
+	if err != nil {
+		return err
+	}
+
+	entry, err := commit.GetTreeEntryByPath(ctx, gitRepo, filePath)
+	if err != nil {
+		return fmt.Errorf("原文件不存在: %w", err)
+	}
+
+	if entry.IsDir() {
+		return fmt.Errorf("不能直接删除目录")
+	}
+
+	changes, err := loadWorkspaceChanges(workspace)
+	if err != nil {
+		return err
+	}
+
+	filtered := make([]CommitWorkspaceChange, 0, len(changes)+1)
+	var oldUploadUUID string
+	var existingDelete bool
+	var cancelCreate bool
+
+	for _, change := range changes {
+		if change.Path != filePath {
+			filtered = append(filtered, change)
+			continue
+		}
+
+		oldUploadUUID = change.UploadUUID
+
+		switch change.Operation {
+		case "create":
+			// 新增后尚未提交：直接取消新增。
+			cancelCreate = true
+		case "delete":
+			existingDelete = true
+			filtered = append(filtered, change)
+		case "update":
+			// 替换后又删除：恢复为删除原文件。
+		default:
+			return fmt.Errorf("不支持的待提交操作: %s", change.Operation)
+		}
+	}
+
+	if !cancelCreate && !existingDelete {
+		filtered = append(filtered, CommitWorkspaceChange{
+			Path:        filePath,
+			Operation:   "delete",
+			BaseBlobSHA: entry.ID.String(),
+		})
+	}
+
+	if err := saveWorkspaceChanges(ctx, workspace, filtered); err != nil {
+		return err
+	}
+
+	if oldUploadUUID != "" {
+		if err := repo_model.DeleteUploadByUUID(ctx, oldUploadUUID); err != nil {
+			return fmt.Errorf("删除操作已登记，但临时文件清理失败: %w", err)
+		}
+	}
+
+	if cancelCreate {
+		return fmt.Errorf("新增文件已从待提交清单移除")
+	}
+
+	return nil
+}
+
 // RemoveWorkspaceChange removes one pending file operation.
 // It does not modify the actual Git branch.
 func RemoveWorkspaceChange(

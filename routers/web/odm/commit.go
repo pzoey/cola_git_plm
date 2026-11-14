@@ -240,6 +240,71 @@ func UploadWorkspaceFile(ctx *context.Context) {
 
 }
 
+// DeleteWorkspaceFile registers an existing file for deletion.
+func DeleteWorkspaceFile(ctx *context.Context) {
+	productID := ctx.PathParamInt64("id")
+	versionID := ctx.FormInt64("version_id")
+	filePath := strings.TrimSpace(ctx.FormString("path"))
+
+	if productID <= 0 || versionID <= 0 || filePath == "" {
+		ctx.NotFound()
+		return
+	}
+
+	detail, err := odm_service.GetProductDetail(ctx, productID)
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+
+	permission, err := access_model.GetIndividualUserRepoPermission(
+		ctx, detail.Repository, ctx.Doer,
+	)
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+
+	if !permission.CanWrite(unit_model.TypeCode) {
+		ctx.NotFound()
+		return
+	}
+
+	redirectURL := fmt.Sprintf(
+		"%s/odm/products/%d?tab=files&version_id=%d",
+		setting.AppSubURL, productID, versionID,
+	)
+
+	versionExists := false
+	for _, version := range detail.Versions {
+		if version.ID == versionID && version.BranchExists {
+			versionExists = true
+			break
+		}
+	}
+
+	if !versionExists {
+		ctx.NotFound()
+		return
+	}
+
+	err = odm_service.RegisterWorkspaceDelete(
+		ctx,
+		ctx.Doer,
+		productID,
+		versionID,
+		filePath,
+	)
+	if err != nil {
+		ctx.Flash.Error("登记文件删除失败：" + err.Error())
+		ctx.Redirect(redirectURL)
+		return
+	}
+
+	ctx.Flash.Success("文件已加入待提交删除清单")
+	ctx.Redirect(redirectURL)
+}
+
 // CommitForm renders the ODM engineering change form.
 func CommitForm(ctx *context.Context) {
 	productID := ctx.PathParamInt64("id")
