@@ -268,6 +268,7 @@ func ProductDetail(ctx *context.Context) {
 	ctx.Data["CreatorName"] = detail.CreatorName
 	ctx.Data["ProductAttributes"] = detail.ProductAttributes
 	ctx.Data["Versions"] = detail.Versions
+	ctx.Data["RelatedProducts"] = detail.RelatedProducts
 
 	ctx.Data["CurrentVersion"] = currentVersion
 	ctx.Data["CurrentVersionID"] = int64(0)

@@ -43,6 +43,17 @@ type ProductVersionDisplay struct {
 	Branch       *git_model.Branch
 }
 
+// RelatedProductDisplay represents a related ODM product.
+type RelatedProductDisplay struct {
+	ProductID     int64
+	ProductName   string
+	ProductCode   string
+	RelationLabel string
+	BranchName    string
+	VersionCode   string
+	ProductStatus string
+}
+
 // ProductDetailData contains all data required by
 // the ODM product workspace.
 type ProductDetailData struct {
@@ -51,6 +62,7 @@ type ProductDetailData struct {
 	CreatorName       string
 	ProductAttributes []ProductAttributeDisplay
 	Versions          []ProductVersionDisplay
+	RelatedProducts   []RelatedProductDisplay
 }
 
 type ProductInput struct {
@@ -639,12 +651,18 @@ func GetProductDetail(
 		return nil, fmt.Errorf("GetProductDetail: %w", err)
 	}
 
+	relatedProducts, err := getRelatedProductDisplays(ctx, product)
+	if err != nil {
+		return nil, fmt.Errorf("GetProductDetail: load related products: %w", err)
+	}
+
 	return &ProductDetailData{
 		Product:           product,
 		Repository:        repo,
 		CreatorName:       creator.Name,
 		ProductAttributes: attributes,
 		Versions:          versionDisplays,
+		RelatedProducts:   relatedProducts,
 	}, nil
 }
 
@@ -813,4 +831,94 @@ func formatProductAttributeValue(
 	}
 
 	return fmt.Sprint(value)
+}
+
+// getRelatedProductDisplays loads source and derived products
+// and their latest ODM branches in batch.
+func getRelatedProductDisplays(
+	ctx context.Context,
+	product *odm_model.Product,
+) ([]RelatedProductDisplay, error) {
+	products := make([]*odm_model.Product, 0)
+
+	// 来源产品
+	if product.SourceProductID > 0 {
+		source, err := odm_model.GetProductByID(
+			ctx,
+			product.SourceProductID,
+		)
+		if err != nil {
+			return nil, fmt.Errorf("load source product: %w", err)
+		}
+		products = append(products, source)
+	}
+
+	// 派生产品
+	derived := make([]*odm_model.Product, 0)
+
+	err := db.GetEngine(ctx).
+		Where("source_product_id = ?", product.ID).
+		Desc("created_at").
+		Limit(20).
+		Find(&derived)
+	if err != nil {
+		return nil, fmt.Errorf("list derived products: %w", err)
+	}
+
+	products = append(products, derived...)
+
+	if len(products) == 0 {
+		return []RelatedProductDisplay{}, nil
+	}
+
+	// 批量读取产品版本，避免 N+1 查询。
+	productIDs := make([]int64, 0, len(products))
+	for _, item := range products {
+		productIDs = append(productIDs, item.ID)
+	}
+
+	versions := make([]*odm_model.ProductVersion, 0)
+
+	err = db.GetEngine(ctx).
+		In("product_id", productIDs).
+		Desc("updated_at").
+		Desc("id").
+		Find(&versions)
+	if err != nil {
+		return nil, fmt.Errorf("list related product versions: %w", err)
+	}
+
+	latestVersion := make(map[int64]*odm_model.ProductVersion)
+
+	for _, version := range versions {
+		if _, exists := latestVersion[version.ProductID]; !exists {
+			latestVersion[version.ProductID] = version
+		}
+	}
+
+	result := make([]RelatedProductDisplay, 0, len(products))
+
+	for _, item := range products {
+		relation := "派生产品"
+		if item.ID == product.SourceProductID {
+			relation = "来源产品"
+		}
+
+		display := RelatedProductDisplay{
+			ProductID:     item.ID,
+			ProductName:   item.ProductName,
+			ProductCode:   item.ProductCode,
+			RelationLabel: relation,
+			ProductStatus: item.ProductStatus,
+		}
+
+		if version, ok := latestVersion[item.ID]; ok {
+			display.BranchName = version.BranchName
+			display.VersionCode = version.VersionCode
+		}
+
+		result = append(result, display)
+	}
+
+	return result, nil
 }
