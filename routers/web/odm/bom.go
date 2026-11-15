@@ -166,6 +166,15 @@ func bomRedirectSuccess(
 	versionID int64,
 	message string,
 ) {
+	active, err := odm_service.HasActiveProductRelease(
+		ctx,
+		versionID,
+	)
+
+	if err == nil && active {
+		message += "；已有发版任务进行中，本次变更未纳入当前发版"
+	}
+
 	ctx.Flash.Success(message)
 	ctx.Redirect(bomURL(productID, versionID))
 }

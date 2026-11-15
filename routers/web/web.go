@@ -611,6 +611,25 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 		odm.BOMChangeCancel,
 	)
 
+	// ODM Product Release
+	m.Post(
+		"/odm/products/{id}/releases",
+		reqSignIn,
+		odm.ProductReleaseCreate,
+	)
+
+	m.Post(
+		"/odm/products/{id}/releases/{release_id}/approve",
+		reqSignIn,
+		odm.ProductReleaseApprove,
+	)
+
+	m.Post(
+		"/odm/products/{id}/releases/{release_id}/reject",
+		reqSignIn,
+		odm.ProductReleaseReject,
+	)
+
 	m.Get("/sitemap.xml", sitemapEnabled, optExploreSignIn, HomeSitemap)
 	m.Group("/.well-known", func() {
 		m.Get("/openid-configuration", auth.OIDCWellKnown)

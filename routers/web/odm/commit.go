@@ -331,7 +331,16 @@ func UploadWorkspaceFile(ctx *context.Context) {
 		}
 	}
 
-	ctx.Flash.Success("所选文件已加入待提交工作区")
+	active, err := odm_service.HasActiveProductRelease(ctx, versionID)
+
+	if err == nil && active {
+		ctx.Flash.Warning(
+			"已有发版任务进行中，本次文件变更未纳入当前发版，暂不能提交",
+		)
+	} else {
+		ctx.Flash.Success("所选文件已加入待提交工作区")
+	}
+
 	ctx.Redirect(redirectURL)
 }
 

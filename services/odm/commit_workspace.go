@@ -860,6 +860,25 @@ func CommitODMWorkspace(
 		return "", fmt.Errorf("变更标题和原因不能为空")
 	}
 
+	// 发版审批期间禁止工程 Commit。
+	version := new(odm_model.ProductVersion)
+
+	has, err := db.GetEngine(ctx).
+		ID(versionID).
+		Get(version)
+	if err != nil {
+		return "", err
+	}
+	if !has {
+		return "", fmt.Errorf("产品版本不存在")
+	}
+
+	if version.ActiveReleaseID > 0 {
+		return "", fmt.Errorf(
+			"已有发版任务进行中，当前变更未纳入该版本，暂不允许提交",
+		)
+	}
+
 	// 1. 读取工作区。
 	workspace, err := GetCommitWorkspace(ctx, doer, productID, versionID)
 	if err != nil {
@@ -890,8 +909,8 @@ func CommitODMWorkspace(
 		return "", err
 	}
 
-	version := new(odm_model.ProductVersion)
-	has, err := db.GetEngine(ctx).
+	version = new(odm_model.ProductVersion)
+	has, err = db.GetEngine(ctx).
 		Where("id = ? AND product_id = ?", versionID, productID).
 		Get(version)
 	if err != nil {

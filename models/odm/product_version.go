@@ -30,6 +30,10 @@ type ProductVersion struct {
 	UpdatedAt time.Time `xorm:"updated"`
 
 	ProductName string `xorm:"-"`
+
+	// ActiveReleaseID identifies the release currently awaiting approval.
+	// Zero means there is no active release task.
+	ActiveReleaseID int64 `xorm:"NOT NULL DEFAULT 0 INDEX"`
 }
 
 func (ProductVersion) TableName() string {

@@ -283,6 +283,31 @@ func ProductDetail(ctx *context.Context) {
 		ctx.Data["BOMLines"] = bomLines
 	}
 
+	// 正式发版记录
+	if activeTab == "releases" && currentVersion != nil {
+		releases, err := odm_service.ListProductReleases(
+			ctx,
+			currentVersion.ID,
+		)
+		if err != nil {
+			ctx.ServerErrorAuto(err)
+			return
+		}
+
+		hasPendingRelease := false
+
+		for _, release := range releases {
+			if release.ReleaseStatus ==
+				odm_model.ProductReleasePendingApproval {
+				hasPendingRelease = true
+				break
+			}
+		}
+
+		ctx.Data["ProductReleases"] = releases
+		ctx.Data["HasPendingRelease"] = hasPendingRelease
+	}
+
 	if activeTab == "files" {
 		if currentVersion == nil || !currentVersion.BranchExists {
 			ctx.Data["FileError"] = "当前产品尚无可用的研发分支"
