@@ -45,6 +45,9 @@ func ListBOMLines(
 	if err := validateBOMProductVersion(ctx, productVersionID); err != nil {
 		return nil, err
 	}
+	if err := EnsureBOMWorkspaceWritable(ctx, productVersionID); err != nil {
+		return nil, err
+	}
 
 	formal, err := odm_model.ListBOM(ctx, productVersionID)
 	if err != nil {
@@ -342,6 +345,13 @@ func CancelBOMLineChange(
 		return err
 	}
 
+	if err := EnsureBOMWorkspaceWritable(
+		ctx,
+		record.ProductVersionID,
+	); err != nil {
+		return err
+	}
+
 	if record.CreatedBy != userID {
 		return fmt.Errorf("只能撤销自己创建的待提交变更")
 	}
@@ -351,6 +361,39 @@ func CancelBOMLineChange(
 	}
 
 	return odm_model.CancelBOMUpdateRecord(ctx, recordID)
+}
+
+// EnsureBOMWorkspaceWritable prevents BOM changes while
+// an engineering workspace is committing or requires recovery.
+func EnsureBOMWorkspaceWritable(
+	ctx context.Context,
+	productVersionID int64,
+) error {
+	if productVersionID <= 0 {
+		return fmt.Errorf("产品版本ID无效")
+	}
+
+	workspace := new(odm_model.CommitWorkspace)
+
+	has, err := db.GetEngine(ctx).
+		Where("product_version_id = ?", productVersionID).
+		And(
+			"status IN (?, ?)",
+			ODMWorkspaceStatusCommitting,
+			ODMWorkspaceStatusRecoveryRequired,
+		).
+		Get(workspace)
+	if err != nil {
+		return fmt.Errorf("检查工程工作区状态失败: %w", err)
+	}
+
+	if has {
+		return fmt.Errorf(
+			"当前产品版本存在正在提交或需要恢复的工程变更，暂时不能修改BOM",
+		)
+	}
+
+	return nil
 }
 
 func validateBOMProductVersion(
@@ -540,33 +583,67 @@ func ValidatePendingBOMChanges(
 	return nil
 }
 
-// LockPendingBOMChanges changes all pending BOM records to committing.
+// LockPendingBOMChanges atomically changes all pending BOM records
+// to committing within one database transaction.
 func LockPendingBOMChanges(
 	ctx context.Context,
 	productVersionID int64,
 ) ([]*odm_model.BOMUpdateRecord, error) {
-	records, err := odm_model.ListPendingBOMUpdateRecords(ctx, productVersionID)
-	if err != nil {
-		return nil, err
+	if productVersionID <= 0 {
+		return nil, fmt.Errorf("产品版本ID无效")
 	}
 
-	locked := make([]*odm_model.BOMUpdateRecord, 0, len(records))
+	locked := make([]*odm_model.BOMUpdateRecord, 0)
 
-	for _, record := range records {
-		if err := odm_model.UpdateBOMUpdateRecordStatus(
-			ctx,
-			record.ID,
-			odm_model.BOMUpdateCommitting,
-			"",
-		); err != nil {
-			for _, item := range locked {
-				_ = odm_model.UpdateBOMUpdateRecordStatus(
-					ctx, item.ID, odm_model.BOMUpdatePending, "",
+	err := db.WithTx(ctx, func(txCtx context.Context) error {
+		// 在事务内读取全部待提交记录。
+		records := make([]*odm_model.BOMUpdateRecord, 0)
+
+		err := db.GetEngine(txCtx).
+			Where("product_version_id = ?", productVersionID).
+			And("update_status = ?", odm_model.BOMUpdatePending).
+			Asc("id").
+			Find(&records)
+		if err != nil {
+			return fmt.Errorf("读取待锁定BOM变更失败: %w", err)
+		}
+
+		// 逐条执行带原状态条件的更新。
+		for _, record := range records {
+			affected, err := db.GetEngine(txCtx).
+				Where(
+					"id = ? AND update_status = ?",
+					record.ID,
+					odm_model.BOMUpdatePending,
+				).
+				Cols("update_status").
+				Update(&odm_model.BOMUpdateRecord{
+					UpdateStatus: odm_model.BOMUpdateCommitting,
+				})
+			if err != nil {
+				return fmt.Errorf(
+					"锁定BOM变更失败，记录ID=%d: %w",
+					record.ID,
+					err,
 				)
 			}
-			return nil, fmt.Errorf("锁定BOM变更失败: %w", err)
+
+			if affected == 0 {
+				return fmt.Errorf(
+					"BOM变更记录已被其他请求修改，记录ID=%d",
+					record.ID,
+				)
+			}
+
+			record.UpdateStatus = odm_model.BOMUpdateCommitting
+			locked = append(locked, record)
 		}
-		locked = append(locked, record)
+
+		return nil
+	})
+
+	if err != nil {
+		return nil, fmt.Errorf("事务锁定BOM变更失败: %w", err)
 	}
 
 	return locked, nil

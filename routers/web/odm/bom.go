@@ -4,12 +4,13 @@ import (
 	"net/http"
 	"strconv"
 
+	"gitea.dev/models/db"
 	odm_model "gitea.dev/models/odm"
+	access_model "gitea.dev/models/perm/access"
+	unit_model "gitea.dev/models/unit"
 	"gitea.dev/modules/setting"
 	"gitea.dev/services/context"
 	odm_service "gitea.dev/services/odm"
-
-	"gitea.dev/models/db"
 )
 
 func BOMCreate(ctx *context.Context) {
@@ -114,6 +115,7 @@ func checkBOMVersion(
 		return http.ErrNoLocation
 	}
 
+	// 1. 验证产品版本归属。
 	version := new(odm_model.ProductVersion)
 	has, err := db.GetEngine(ctx).
 		ID(versionID).
@@ -122,6 +124,26 @@ func checkBOMVersion(
 		return err
 	}
 	if !has || version.ProductID != productID {
+		return http.ErrNoLocation
+	}
+
+	// 2. 获取产品及其关联仓库。
+	detail, err := odm_service.GetProductDetail(ctx, productID)
+	if err != nil {
+		return err
+	}
+
+	// 3. 验证当前用户的仓库写权限。
+	permission, err := access_model.GetIndividualUserRepoPermission(
+		ctx,
+		detail.Repository,
+		ctx.Doer,
+	)
+	if err != nil {
+		return err
+	}
+
+	if !permission.CanWrite(unit_model.TypeCode) {
 		return http.ErrNoLocation
 	}
 
