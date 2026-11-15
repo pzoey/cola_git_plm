@@ -28,6 +28,12 @@ type Product struct {
 	CreatedAt time.Time `xorm:"created"`
 	UpdatedAt time.Time `xorm:"updated"`
 
+	// Source information for a product derived from a published release.
+	SourceProductID int64  `xorm:"NOT NULL DEFAULT 0 INDEX"`
+	SourceReleaseID int64  `xorm:"NOT NULL DEFAULT 0 INDEX"`
+	SourceCommitSHA string `xorm:"VARCHAR(64)"`
+	SourceGitTag    string `xorm:"VARCHAR(255)"`
+
 	CategoryName string `xorm:"-"`
 	RepoName     string `xorm:"-"`
 	RepoLink     string `xorm:"-"`

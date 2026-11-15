@@ -68,6 +68,12 @@ type ProductInput struct {
 	Attributes map[int64]string
 }
 
+type ProductReleaseSource struct {
+	ProductID int64
+	VersionID int64
+	ReleaseID int64
+}
+
 type ProductAttribute struct {
 	AttributeID   int64
 	AttributeCode string

@@ -48,36 +48,51 @@
 
 				</div>
 
-				<div class="tw-flex tw-items-center tw-gap-2 tw-flex-wrap">
+                <div class="tw-flex tw-items-center tw-gap-2 tw-flex-wrap">
 
-                    {{if and .CurrentVersion .CanWriteCode}}
-                        <a class="ui primary button"
-                            href="{{AppSubUrl}}/odm/products/{{.Product.ID}}/workspace?version_id={{.CurrentVersionID}}">
-                            {{svg "octicon-git-commit"}}
-                            待提交资料
+                    {{if .CurrentVersion}}
+
+                        {{if .CanWriteCode}}
+
+                            <!-- 产品路线派生 -->
+                            <a class="ui button"
+                                href="{{AppSubUrl}}/odm/products/{{.Product.ID}}/derive?source_version_id={{.CurrentVersionID}}">
+                                {{svg "octicon-copy"}}
+                                派生新产品
+                            </a>
+
+                            <!-- 产品版本升级 -->
+                            <a class="ui button"
+                                href="{{AppSubUrl}}/odm/products/{{.Product.ID}}/versions/new?source_version_id={{.CurrentVersionID}}">
+                                {{svg "octicon-git-branch"}}
+                                创建升级版本
+                            </a>
+
+                            <!-- 工程变更 -->
+                            <a class="ui primary button"
+                                href="{{AppSubUrl}}/odm/products/{{.Product.ID}}/workspace?version_id={{.CurrentVersionID}}">
+                                {{svg "octicon-git-commit"}}
+                                待提交资料
+                            </a>
+
+                        {{end}}
+
+                        <div class="ui basic label">
+                            {{svg "octicon-package"}}
+                            {{.CurrentVersion.VersionCode}}
+                        </div>
+
+                    {{end}}
+
+                    {{if .CanWriteCode}}
+                        <a class="ui button"
+                            href="{{.Repository.Link}}/settings/collaboration">
+                            {{svg "octicon-people"}}
+                            管理协作者
                         </a>
                     {{end}}
 
-
-					{{if .CurrentVersion}}
-						<div class="ui basic label">
-							{{svg "octicon-git-branch"}}
-							{{.CurrentVersion.VersionCode}}
-							<span class="text grey">
-								{{.CurrentVersion.BranchName}}
-							</span>
-						</div>
-					{{end}}
-
-					{{if .CanWriteCode}}
-						<a class="ui button"
-							href="{{.Repository.Link}}/settings/collaboration">
-							{{svg "octicon-people"}}
-							管理协作者
-						</a>
-					{{end}}
-
-				</div>
+                </div>
 
 			</div>
 

@@ -34,6 +34,9 @@ type ProductVersion struct {
 	// ActiveReleaseID identifies the release currently awaiting approval.
 	// Zero means there is no active release task.
 	ActiveReleaseID int64 `xorm:"NOT NULL DEFAULT 0 INDEX"`
+
+	// SourceReleaseID identifies the published release used to create this version.
+	SourceReleaseID int64 `xorm:"NOT NULL DEFAULT 0 INDEX"`
 }
 
 func (ProductVersion) TableName() string {
