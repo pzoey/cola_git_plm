@@ -9,7 +9,7 @@ import (
 	"gitea.dev/models/db"
 )
 
-// CommitWorkspace stores pending engineering file changes
+// CommitWorkspace stores pending engineering changes
 // before they are committed to the product version branch.
 type CommitWorkspace struct {
 	ID int64 `xorm:"pk autoincr"`
@@ -26,6 +26,14 @@ type CommitWorkspace struct {
 	BaseCommitID string `xorm:"VARCHAR(64) NOT NULL"`
 
 	ChangesJSON string `xorm:"TEXT"`
+
+	// CommitMessage is persisted before executing Git Commit.
+	// It includes the unique workspace UUID marker.
+	CommitMessage string `xorm:"TEXT"`
+
+	// CommitSHA is persisted immediately after Git succeeds.
+	// It is the recovery credential for applying BOM changes.
+	CommitSHA string `xorm:"VARCHAR(64)"`
 
 	Status string `xorm:"VARCHAR(20) NOT NULL INDEX(workspace_owner_version_status)"`
 

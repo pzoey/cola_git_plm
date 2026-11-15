@@ -426,6 +426,120 @@ func normalizeBOMLineInput(input *BOMLineInput) error {
 	return nil
 }
 
+// ValidatePendingBOMChanges verifies that every staged BOM change
+// still matches the current formal BOM data.
+func ValidatePendingBOMChanges(
+	ctx context.Context,
+	productVersionID int64,
+) error {
+	if productVersionID <= 0 {
+		return fmt.Errorf("产品版本ID无效")
+	}
+
+	records, err := odm_model.ListPendingBOMUpdateRecords(
+		ctx,
+		productVersionID,
+	)
+	if err != nil {
+		return err
+	}
+
+	formal, err := odm_model.ListBOM(ctx, productVersionID)
+	if err != nil {
+		return err
+	}
+
+	formalByID := make(map[int64]*odm_model.BOM, len(formal))
+	materialIDs := make(map[int64]int64, len(formal))
+
+	for _, item := range formal {
+		formalByID[item.ID] = item
+		materialIDs[item.MaterialID] = item.ID
+	}
+
+	// 防止同一批新增变更出现重复物料。
+	pendingCreateMaterials := make(map[int64]int64)
+
+	for _, record := range records {
+		switch record.Operation {
+		case odm_model.BOMOperationCreate:
+			var after BOMLineInput
+			if err := json.Unmarshal(
+				[]byte(record.AfterData),
+				&after,
+			); err != nil {
+				return fmt.Errorf(
+					"解析新增BOM记录%d失败: %w",
+					record.ID,
+					err,
+				)
+			}
+
+			if existingID, exists := materialIDs[after.MaterialID]; exists {
+				return fmt.Errorf(
+					"新增BOM记录%d冲突：物料已存在于正式BOM，BOM ID=%d",
+					record.ID,
+					existingID,
+				)
+			}
+
+			if previousID, exists := pendingCreateMaterials[after.MaterialID]; exists {
+				return fmt.Errorf(
+					"新增BOM记录%d与记录%d使用了相同物料",
+					record.ID,
+					previousID,
+				)
+			}
+
+			pendingCreateMaterials[after.MaterialID] = record.ID
+
+		case odm_model.BOMOperationUpdate,
+			odm_model.BOMOperationDelete:
+
+			current, exists := formalByID[record.BOMID]
+			if !exists {
+				return fmt.Errorf(
+					"BOM记录%d冲突：正式BOM明细%d已经不存在",
+					record.ID,
+					record.BOMID,
+				)
+			}
+
+			var before BOMLineInput
+			if err := json.Unmarshal(
+				[]byte(record.BeforeData),
+				&before,
+			); err != nil {
+				return fmt.Errorf(
+					"解析BOM记录%d的before_data失败: %w",
+					record.ID,
+					err,
+				)
+			}
+
+			// 逐字段比较，不依赖JSON字符串的格式。
+			if before.MaterialID != current.MaterialID ||
+				strings.TrimSpace(before.Quantity) != strings.TrimSpace(current.Quantity) ||
+				strings.TrimSpace(before.Unit) != strings.TrimSpace(current.Unit) ||
+				strings.TrimSpace(before.Remark) != strings.TrimSpace(current.Remark) {
+
+				return fmt.Errorf(
+					"BOM记录%d冲突：正式BOM已被其他操作修改，请重新检查变更",
+					record.ID,
+				)
+			}
+
+		default:
+			return fmt.Errorf(
+				"不支持的BOM操作: %s",
+				record.Operation,
+			)
+		}
+	}
+
+	return nil
+}
+
 // LockPendingBOMChanges changes all pending BOM records to committing.
 func LockPendingBOMChanges(
 	ctx context.Context,
@@ -478,12 +592,15 @@ func ResetCommittingBOMChanges(
 
 // ApplyCommittedBOMChanges applies BOM changes after Git commit succeeds.
 // All BOM operations and record status updates are executed in one DB transaction.
+// Repeated calls with the same Commit SHA are idempotent.
 func ApplyCommittedBOMChanges(
 	ctx context.Context,
 	productVersionID int64,
 	commitSHA string,
 ) error {
-	if productVersionID <= 0 || strings.TrimSpace(commitSHA) == "" {
+	commitSHA = strings.TrimSpace(commitSHA)
+
+	if productVersionID <= 0 || commitSHA == "" {
 		return fmt.Errorf("产品版本或Commit SHA无效")
 	}
 
@@ -499,6 +616,33 @@ func ApplyCommittedBOMChanges(
 			return fmt.Errorf("读取待生效BOM变更失败: %w", err)
 		}
 
+		// 没有 committing 记录时，检查是否已经完成过本次应用。
+		if len(records) == 0 {
+			committed := make([]*odm_model.BOMUpdateRecord, 0)
+
+			err := db.GetEngine(txCtx).
+				Where("product_version_id = ?", productVersionID).
+				And("update_status = ?", odm_model.BOMUpdateCommitted).
+				And("commit_sha = ?", commitSHA).
+				Find(&committed)
+			if err != nil {
+				return fmt.Errorf("检查BOM应用状态失败: %w", err)
+			}
+
+			// 已经应用成功，重复恢复直接返回。
+			return nil
+		}
+
+		// 所有记录必须属于同一个 Git Commit。
+		for _, record := range records {
+			if record.CommitSHA != commitSHA {
+				return fmt.Errorf(
+					"BOM记录%d的Commit SHA不匹配，不能应用",
+					record.ID,
+				)
+			}
+		}
+
 		for _, record := range records {
 			var input BOMLineInput
 
@@ -508,11 +652,17 @@ func ApplyCommittedBOMChanges(
 			}
 
 			if err := json.Unmarshal([]byte(data), &input); err != nil {
-				return fmt.Errorf("解析BOM变更记录%d失败: %w", record.ID, err)
+				return fmt.Errorf(
+					"解析BOM变更记录%d失败: %w",
+					record.ID,
+					err,
+				)
 			}
 
 			switch record.Operation {
 			case odm_model.BOMOperationCreate:
+
+				// 新增操作依靠数据库唯一约束防止重复物料。
 				_, err := db.GetEngine(txCtx).Insert(&odm_model.BOM{
 					ProductVersionID: productVersionID,
 					MaterialID:       input.MaterialID,
@@ -521,52 +671,144 @@ func ApplyCommittedBOMChanges(
 					Remark:           input.Remark,
 				})
 				if err != nil {
-					return fmt.Errorf("应用BOM新增失败，记录ID=%d: %w", record.ID, err)
+					return fmt.Errorf(
+						"应用BOM新增失败，记录ID=%d: %w",
+						record.ID,
+						err,
+					)
 				}
 
-			case odm_model.BOMOperationUpdate:
-				affected, err := db.GetEngine(txCtx).
-					Where("id = ? AND product_version_id = ?", record.BOMID, productVersionID).
-					Cols("quantity", "unit", "remark").
-					Update(&odm_model.BOM{
-						Quantity: input.Quantity,
-						Unit:     input.Unit,
-						Remark:   input.Remark,
-					})
+			case odm_model.BOMOperationUpdate,
+				odm_model.BOMOperationDelete:
+
+				// 在事务内再次核对 before_data，
+				// 防止校验结束至正式应用之间发生并发修改。
+				current := new(odm_model.BOM)
+
+				has, err := db.GetEngine(txCtx).
+					Where(
+						"id = ? AND product_version_id = ?",
+						record.BOMID,
+						productVersionID,
+					).
+					Get(current)
 				if err != nil {
-					return fmt.Errorf("应用BOM修改失败，记录ID=%d: %w", record.ID, err)
-				}
-				if affected == 0 {
-					return fmt.Errorf("待修改BOM不存在，ID=%d", record.BOMID)
+					return fmt.Errorf(
+						"读取正式BOM失败，记录ID=%d: %w",
+						record.ID,
+						err,
+					)
 				}
 
-			case odm_model.BOMOperationDelete:
-				affected, err := db.GetEngine(txCtx).
-					Where("id = ? AND product_version_id = ?", record.BOMID, productVersionID).
-					Delete(new(odm_model.BOM))
-				if err != nil {
-					return fmt.Errorf("应用BOM删除失败，记录ID=%d: %w", record.ID, err)
+				if !has {
+					return fmt.Errorf(
+						"正式BOM不存在，记录ID=%d",
+						record.ID,
+					)
 				}
-				if affected == 0 {
-					return fmt.Errorf("待删除BOM不存在，ID=%d", record.BOMID)
+
+				var before BOMLineInput
+				if err := json.Unmarshal(
+					[]byte(record.BeforeData),
+					&before,
+				); err != nil {
+					return fmt.Errorf(
+						"解析BOM before_data失败，记录ID=%d: %w",
+						record.ID,
+						err,
+					)
+				}
+
+				if before.MaterialID != current.MaterialID ||
+					strings.TrimSpace(before.Quantity) != strings.TrimSpace(current.Quantity) ||
+					strings.TrimSpace(before.Unit) != strings.TrimSpace(current.Unit) ||
+					strings.TrimSpace(before.Remark) != strings.TrimSpace(current.Remark) {
+					return fmt.Errorf(
+						"正式BOM已发生变化，记录ID=%d，拒绝应用",
+						record.ID,
+					)
+				}
+
+				if record.Operation == odm_model.BOMOperationUpdate {
+					affected, err := db.GetEngine(txCtx).
+						Where(
+							"id = ? AND product_version_id = ?",
+							record.BOMID,
+							productVersionID,
+						).
+						Cols("quantity", "unit", "remark").
+						Update(&odm_model.BOM{
+							Quantity: input.Quantity,
+							Unit:     input.Unit,
+							Remark:   input.Remark,
+						})
+					if err != nil {
+						return fmt.Errorf(
+							"应用BOM修改失败，记录ID=%d: %w",
+							record.ID,
+							err,
+						)
+					}
+					if affected == 0 {
+						return fmt.Errorf(
+							"BOM修改未生效，记录ID=%d",
+							record.ID,
+						)
+					}
+				} else {
+					affected, err := db.GetEngine(txCtx).
+						Where(
+							"id = ? AND product_version_id = ?",
+							record.BOMID,
+							productVersionID,
+						).
+						Delete(new(odm_model.BOM))
+					if err != nil {
+						return fmt.Errorf(
+							"应用BOM删除失败，记录ID=%d: %w",
+							record.ID,
+							err,
+						)
+					}
+					if affected == 0 {
+						return fmt.Errorf(
+							"BOM删除未生效，记录ID=%d",
+							record.ID,
+						)
+					}
 				}
 
 			default:
-				return fmt.Errorf("不支持的BOM操作: %s", record.Operation)
+				return fmt.Errorf(
+					"不支持的BOM操作: %s",
+					record.Operation,
+				)
 			}
 
+			// BOM数据与记录状态在同一个数据库事务中提交。
 			affected, err := db.GetEngine(txCtx).
-				Where("id = ? AND update_status = ?", record.ID, odm_model.BOMUpdateCommitting).
-				Cols("update_status", "commit_sha").
+				Where(
+					"id = ? AND update_status = ? AND commit_sha = ?",
+					record.ID,
+					odm_model.BOMUpdateCommitting,
+					commitSHA,
+				).
+				Cols("update_status").
 				Update(&odm_model.BOMUpdateRecord{
 					UpdateStatus: odm_model.BOMUpdateCommitted,
-					CommitSHA:    commitSHA,
 				})
 			if err != nil {
-				return fmt.Errorf("更新BOM变更状态失败: %w", err)
+				return fmt.Errorf(
+					"更新BOM变更状态失败: %w",
+					err,
+				)
 			}
+
 			if affected == 0 {
-				return fmt.Errorf("BOM变更记录状态已发生变化，ID=%d", record.ID)
+				return fmt.Errorf(
+					"BOM变更记录状态已发生变化，ID=%d",
+					record.ID,
+				)
 			}
 		}
 

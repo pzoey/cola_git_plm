@@ -239,6 +239,7 @@ func ListPendingBOMUpdateRecords(
 
 // UpdateBOMUpdateRecordStatus changes the lifecycle status.
 // Only explicitly permitted transitions are accepted.
+
 func UpdateBOMUpdateRecordStatus(
 	ctx context.Context,
 	id int64,
@@ -256,6 +257,7 @@ func UpdateBOMUpdateRecordStatus(
 
 	commitSHA = strings.TrimSpace(commitSHA)
 
+	// 校验允许的状态迁移。
 	switch record.UpdateStatus {
 	case BOMUpdatePending:
 		if status != BOMUpdateCommitting &&
@@ -267,6 +269,11 @@ func UpdateBOMUpdateRecordStatus(
 		if status != BOMUpdatePending &&
 			status != BOMUpdateCommitted {
 			return fmt.Errorf("committing状态不允许变更为%s", status)
+		}
+
+		// Git 已经成功的记录不允许退回 pending。
+		if status == BOMUpdatePending && record.CommitSHA != "" {
+			return fmt.Errorf("Git Commit 已成功，不能恢复为pending")
 		}
 
 	case BOMUpdateCommitted:
@@ -292,8 +299,13 @@ func UpdateBOMUpdateRecordStatus(
 		return fmt.Errorf("只有committed状态允许设置Commit SHA")
 	}
 
-	_, err = db.GetEngine(ctx).
-		ID(id).
+	// 使用原状态作为更新条件，防止并发覆盖。
+	affected, err := db.GetEngine(ctx).
+		Where(
+			"id = ? AND update_status = ?",
+			id,
+			record.UpdateStatus,
+		).
 		Cols("update_status", "commit_sha").
 		Update(&BOMUpdateRecord{
 			UpdateStatus: status,
@@ -303,7 +315,77 @@ func UpdateBOMUpdateRecordStatus(
 		return fmt.Errorf("UpdateBOMUpdateRecordStatus: %w", err)
 	}
 
+	if affected == 0 {
+		return fmt.Errorf("BOM变更记录已被其他请求修改，请重新读取")
+	}
+
 	return nil
+}
+
+// PersistCommittingBOMCommitSHA persists the Git commit SHA
+// before applying formal BOM changes.
+func PersistCommittingBOMCommitSHA(
+	ctx context.Context,
+	productVersionID int64,
+	commitSHA string,
+) error {
+	if productVersionID <= 0 || strings.TrimSpace(commitSHA) == "" {
+		return fmt.Errorf("产品版本或Commit SHA无效")
+	}
+
+	commitSHA = strings.TrimSpace(commitSHA)
+
+	return db.WithTx(ctx, func(txCtx context.Context) error {
+		records := make([]*BOMUpdateRecord, 0)
+
+		err := db.GetEngine(txCtx).
+			Where("product_version_id = ?", productVersionID).
+			And("update_status = ?", BOMUpdateCommitting).
+			Asc("id").
+			Find(&records)
+		if err != nil {
+			return fmt.Errorf("读取BOM变更记录失败: %w", err)
+		}
+
+		for _, record := range records {
+			if record.CommitSHA != "" {
+				if record.CommitSHA != commitSHA {
+					return fmt.Errorf(
+						"BOM变更记录已有不同的Commit SHA，记录ID=%d",
+						record.ID,
+					)
+				}
+				continue
+			}
+
+			affected, err := db.GetEngine(txCtx).
+				Where(
+					"id = ? AND update_status = ? AND (commit_sha = '' OR commit_sha IS NULL)",
+					record.ID,
+					BOMUpdateCommitting,
+				).
+				Cols("commit_sha").
+				Update(&BOMUpdateRecord{
+					CommitSHA: commitSHA,
+				})
+			if err != nil {
+				return fmt.Errorf(
+					"保存BOM Commit SHA失败，记录ID=%d: %w",
+					record.ID,
+					err,
+				)
+			}
+
+			if affected == 0 {
+				return fmt.Errorf(
+					"BOM变更记录状态发生变化，记录ID=%d",
+					record.ID,
+				)
+			}
+		}
+
+		return nil
+	})
 }
 
 // CancelBOMUpdateRecord cancels a pending change.

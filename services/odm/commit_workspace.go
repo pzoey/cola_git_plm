@@ -662,8 +662,112 @@ func DetectWorkspaceFileOperation(
 	return "update", nil
 }
 
+const (
+	ODMWorkspaceStatusOpen             = "open"
+	ODMWorkspaceStatusCommitting       = "committing"
+	ODMWorkspaceStatusRecoveryRequired = "recovery_required"
+	ODMWorkspaceStatusCompleted        = "completed"
+)
+
+// workspaceCommitMarker uniquely identifies one workspace commit.
+func workspaceCommitMarker(workspaceUUID string) string {
+	return "ODM-Workspace: " + workspaceUUID
+}
+
+// findWorkspaceCommitSHA searches the branch history for the unique
+// workspace marker. It never creates a Git commit.
+func findWorkspaceCommitSHA(
+	ctx context.Context,
+	repo *repo_model.Repository,
+	branchName string,
+	workspaceUUID string,
+) (string, error) {
+	if repo == nil || workspaceUUID == "" {
+		return "", fmt.Errorf("仓库或工作区UUID无效")
+	}
+
+	gitRepo, err := git_module.OpenRepository(ctx, repo)
+	if err != nil {
+		return "", fmt.Errorf("打开Git仓库失败: %w", err)
+	}
+	defer gitRepo.Close()
+
+	head, err := gitRepo.GetBranchCommit(ctx, branchName)
+	if err != nil {
+		return "", fmt.Errorf("读取Git分支提交失败: %w", err)
+	}
+
+	matches, err := head.SearchCommits(
+		ctx,
+		gitRepo,
+		git_module.SearchCommitsOptions{
+			Keywords: []string{
+				workspaceCommitMarker(workspaceUUID),
+			},
+		},
+	)
+	if err != nil {
+		return "", fmt.Errorf("搜索工作区Git提交失败: %w", err)
+	}
+
+	for _, commit := range matches {
+		if strings.Contains(
+			commit.MessageUTF8(),
+			workspaceCommitMarker(workspaceUUID),
+		) {
+			return commit.ID.String(), nil
+		}
+	}
+
+	return "", nil
+}
+
+// persistWorkspaceCommitSHA atomically persists the Git SHA
+// and the BOM records' corresponding SHA.
+func persistWorkspaceCommitSHA(
+	ctx context.Context,
+	workspace *odm_model.CommitWorkspace,
+	commitSHA string,
+) error {
+	if workspace == nil || workspace.ID <= 0 || commitSHA == "" {
+		return fmt.Errorf("工作区或Commit SHA无效")
+	}
+
+	return db.WithTx(ctx, func(txCtx context.Context) error {
+		if err := odm_model.PersistCommittingBOMCommitSHA(
+			txCtx,
+			workspace.ProductVersionID,
+			commitSHA,
+		); err != nil {
+			return err
+		}
+
+		affected, err := db.GetEngine(txCtx).
+			Where(
+				"id = ? AND status IN (?, ?)",
+				workspace.ID,
+				ODMWorkspaceStatusCommitting,
+				ODMWorkspaceStatusRecoveryRequired,
+			).
+			Cols("commit_sha", "status").
+			Update(&odm_model.CommitWorkspace{
+				CommitSHA: commitSHA,
+				Status:    ODMWorkspaceStatusRecoveryRequired,
+			})
+		if err != nil {
+			return fmt.Errorf("持久化工作区Commit SHA失败: %w", err)
+		}
+		if affected == 0 {
+			return fmt.Errorf("工作区状态不允许保存Commit SHA")
+		}
+
+		return nil
+	})
+}
+
 // CommitODMWorkspace submits all pending workspace changes
 // as one Git commit.
+
 func CommitODMWorkspace(
 	ctx context.Context,
 	doer *user_model.User,
@@ -681,19 +785,12 @@ func CommitODMWorkspace(
 	if doer == nil || doer.ID <= 0 {
 		return "", fmt.Errorf("无效的当前用户")
 	}
-
-	if title == "" {
-		return "", fmt.Errorf("变更标题不能为空")
+	if title == "" || reason == "" {
+		return "", fmt.Errorf("变更标题和原因不能为空")
 	}
 
-	if reason == "" {
-		return "", fmt.Errorf("变更原因不能为空")
-	}
-
-	// 1. Load workspace.
-	workspace, err := GetCommitWorkspace(
-		ctx, doer, productID, versionID,
-	)
+	// 1. 读取工作区。
+	workspace, err := GetCommitWorkspace(ctx, doer, productID, versionID)
 	if err != nil {
 		return "", err
 	}
@@ -707,19 +804,22 @@ func CommitODMWorkspace(
 	if err != nil {
 		return "", err
 	}
-
 	if len(changes) == 0 && len(bomPending) == 0 {
 		return "", fmt.Errorf("当前没有待提交的工程变更")
 	}
 
-	// 2. Load product and version.
+	// 2. 校验 BOM before_data。
+	if err := ValidatePendingBOMChanges(ctx, versionID); err != nil {
+		return "", fmt.Errorf("BOM一致性校验失败: %w", err)
+	}
+
+	// 3. 校验产品和版本。
 	product, err := odm_model.GetProductByID(ctx, productID)
 	if err != nil {
 		return "", err
 	}
 
 	version := new(odm_model.ProductVersion)
-
 	has, err := db.GetEngine(ctx).
 		Where("id = ? AND product_id = ?", versionID, productID).
 		Get(version)
@@ -731,65 +831,44 @@ func CommitODMWorkspace(
 	}
 
 	if version.BranchName != workspace.BranchName {
-		return "", fmt.Errorf("产品版本与工作区 Branch 不一致")
+		return "", fmt.Errorf("产品版本与工作区Branch不一致")
 	}
 
-	// 3. Load repository.
 	repo, err := repo_model.GetRepositoryByID(ctx, product.RepoID)
 	if err != nil {
 		return "", err
 	}
-
 	if repo.ID != workspace.RepoID {
-		return "", fmt.Errorf("工作区 Repository 不匹配")
+		return "", fmt.Errorf("工作区Repository不匹配")
 	}
 
-	// Validate the selected issue belongs to this repository.
+	// 4. 校验关联工单。
 	var linkedIssue *issues_model.Issue
-
 	if issueIndex > 0 {
-		linkedIssue, err = issues_model.GetIssueByIndex(
-			ctx,
-			repo.ID,
-			issueIndex,
-		)
+		linkedIssue, err = issues_model.GetIssueByIndex(ctx, repo.ID, issueIndex)
 		if err != nil {
 			return "", fmt.Errorf("关联工单不存在: %w", err)
 		}
-
-		if linkedIssue.IsPull {
-			return "", fmt.Errorf("不能关联 Pull Request")
-		}
-
-		if linkedIssue.IsClosed {
-			return "", fmt.Errorf("关联工单已经关闭")
+		if linkedIssue.IsPull || linkedIssue.IsClosed {
+			return "", fmt.Errorf("不能关联已关闭工单或Pull Request")
 		}
 	}
 
-	// 4. Check current branch HEAD.
-	branch, err := git_model.GetBranchExisting(
-		ctx,
-		repo.ID,
-		workspace.BranchName,
-	)
+	// 5. 校验分支HEAD。
+	branch, err := git_model.GetBranchExisting(ctx, repo.ID, workspace.BranchName)
 	if err != nil {
 		return "", err
 	}
-
 	if branch.ID != version.BranchID {
-		return "", fmt.Errorf("产品版本 Branch 关联不一致")
+		return "", fmt.Errorf("产品版本Branch关联不一致")
 	}
-
 	if branch.CommitID != workspace.BaseCommitID {
-		return "", fmt.Errorf(
-			"Branch 已发生变化，请重新加载工作区后再提交",
-		)
+		return "", fmt.Errorf("Branch已发生变化，请重新加载工作区后再提交")
 	}
 
-	// 5. Build Git file operations.
+	// 6. 构建Git文件操作。
 	files := make([]*files_service.ChangeRepoFile, 0, len(changes))
 	seenPaths := make(map[string]bool)
-
 	openedFiles := make([]*os.File, 0, len(changes))
 
 	defer func() {
@@ -803,7 +882,6 @@ func CommitODMWorkspace(
 		if err != nil {
 			return "", err
 		}
-
 		if seenPaths[targetPath] {
 			return "", fmt.Errorf("存在重复文件路径: %s", targetPath)
 		}
@@ -812,32 +890,18 @@ func CommitODMWorkspace(
 		switch change.Operation {
 		case "create", "update":
 			if change.UploadUUID == "" {
-				return "", fmt.Errorf(
-					"文件缺少上传记录: %s",
-					targetPath,
-				)
+				return "", fmt.Errorf("文件缺少上传记录: %s", targetPath)
 			}
 
-			upload, err := repo_model.GetUploadByUUID(
-				ctx, change.UploadUUID,
-			)
+			upload, err := repo_model.GetUploadByUUID(ctx, change.UploadUUID)
 			if err != nil {
-				return "", fmt.Errorf(
-					"读取上传文件失败 %s: %w",
-					targetPath,
-					err,
-				)
+				return "", fmt.Errorf("读取上传文件失败 %s: %w", targetPath, err)
 			}
 
 			file, err := os.Open(upload.LocalPath())
 			if err != nil {
-				return "", fmt.Errorf(
-					"打开上传文件失败 %s: %w",
-					targetPath,
-					err,
-				)
+				return "", fmt.Errorf("打开上传文件失败 %s: %w", targetPath, err)
 			}
-
 			openedFiles = append(openedFiles, file)
 
 			files = append(files, &files_service.ChangeRepoFile{
@@ -855,14 +919,11 @@ func CommitODMWorkspace(
 			})
 
 		default:
-			return "", fmt.Errorf(
-				"不支持的文件操作: %s",
-				change.Operation,
-			)
+			return "", fmt.Errorf("不支持的文件操作: %s", change.Operation)
 		}
 	}
 
-	// 6. Build commit message.
+	// 7. 构建带唯一工作区标识的Commit Message。
 	message := title +
 		"\n\n变更原因：\n" + reason
 
@@ -879,48 +940,53 @@ func CommitODMWorkspace(
 			linkedIssue.Title,
 		)
 	}
-	// 7. Lock workspace to prevent duplicate commits.
+
+	message += "\n\n" + workspaceCommitMarker(workspace.WorkspaceUUID)
+
+	// 8. 锁定工作区，并提前保存提交意图。
 	affected, err := db.GetEngine(ctx).
-		Where("id = ? AND owner_user_id = ? AND status = ?",
-			workspace.ID, doer.ID, "open").
-		Cols("status").
+		Where(
+			"id = ? AND owner_user_id = ? AND status = ?",
+			workspace.ID,
+			doer.ID,
+			ODMWorkspaceStatusOpen,
+		).
+		Cols("status", "commit_message").
 		Update(&odm_model.CommitWorkspace{
-			Status: "committing",
+			Status:        ODMWorkspaceStatusCommitting,
+			CommitMessage: message,
 		})
 	if err != nil {
 		return "", fmt.Errorf("锁定工作区失败: %w", err)
 	}
-
 	if affected == 0 {
 		return "", fmt.Errorf("工作区已被提交或正在处理中")
 	}
 
+	workspace.Status = ODMWorkspaceStatusCommitting
+	workspace.CommitMessage = message
+
+	// 9. 锁定BOM变更。
 	bomChanges, err := LockPendingBOMChanges(ctx, versionID)
 	if err != nil {
-		_, _ = db.GetEngine(ctx).
-			Where("id = ? AND status = ?", workspace.ID, "committing").
+		_, resetErr := db.GetEngine(ctx).
+			Where(
+				"id = ? AND status = ?",
+				workspace.ID,
+				ODMWorkspaceStatusCommitting,
+			).
 			Cols("status").
-			Update(&odm_model.CommitWorkspace{Status: "open"})
+			Update(&odm_model.CommitWorkspace{
+				Status: ODMWorkspaceStatusOpen,
+			})
+		if resetErr != nil {
+			log.Error("恢复工作区状态失败: %v", resetErr)
+		}
 		return "", err
 	}
 
-	committed := false
-
-	defer func() {
-		if !committed {
-			_, _ = db.GetEngine(ctx).
-				Where("id = ? AND status = ?", workspace.ID, "committing").
-				Cols("status").
-				Update(&odm_model.CommitWorkspace{Status: "open"})
-
-			if err := ResetCommittingBOMChanges(ctx, bomChanges); err != nil {
-				log.Error("恢复BOM待提交状态失败: %v", err)
-			}
-		}
-	}()
-
-	// 8. Execute one native Gitea commit.
-	_, err = files_service.ChangeRepoFiles(
+	// 10. 执行一次Git Commit。
+	result, commitErr := files_service.ChangeRepoFiles(
 		ctx,
 		repo,
 		doer,
@@ -933,65 +999,139 @@ func CommitODMWorkspace(
 			ForcePush:    false,
 		},
 	)
-	if err != nil {
-		return "", fmt.Errorf("Git Commit 失败: %w", err)
+
+	var commitSHA string
+
+	if commitErr == nil {
+		if result == nil || result.Commit == nil || result.Commit.SHA == "" {
+			commitErr = fmt.Errorf("Git已返回成功，但没有返回有效Commit SHA")
+		} else {
+			commitSHA = result.Commit.SHA
+		}
 	}
 
-	committed = true
+	// 11. 如果Git操作返回异常，通过UUID搜索历史。
+	// 绝不因为调用返回错误就直接重新Commit。
+	if commitSHA == "" {
+		foundSHA, searchErr := findWorkspaceCommitSHA(
+			ctx,
+			repo,
+			workspace.BranchName,
+			workspace.WorkspaceUUID,
+		)
+		if searchErr != nil {
+			return "", fmt.Errorf(
+				"Git提交结果无法确认，工作区已保留，请执行异常恢复: Commit错误=%v; 搜索错误=%w",
+				commitErr,
+				searchErr,
+			)
+		}
 
-	// 9. Read the new branch HEAD.
-	branch, err = git_model.GetBranchExisting(
+		if foundSHA != "" {
+			commitSHA = foundSHA
+		} else {
+			// 没有找到标识提交，再确认Branch仍处于原始HEAD。
+			currentBranch, branchErr := git_model.GetBranchExisting(
+				ctx,
+				repo.ID,
+				workspace.BranchName,
+			)
+			if branchErr != nil {
+				return "", fmt.Errorf(
+					"无法确认Git提交结果，请执行异常恢复: %w",
+					branchErr,
+				)
+			}
+
+			if currentBranch.CommitID != workspace.BaseCommitID {
+				return "", fmt.Errorf(
+					"Git提交结果无法确认，Branch已变化，禁止重新Commit，请执行异常恢复",
+				)
+			}
+
+			// 已确认本次提交没有进入分支，可以安全恢复待提交状态。
+			if err := ResetCommittingBOMChanges(ctx, bomChanges); err != nil {
+				return "", fmt.Errorf("恢复BOM状态失败: %w", err)
+			}
+
+			_, resetErr := db.GetEngine(ctx).
+				Where(
+					"id = ? AND status = ?",
+					workspace.ID,
+					ODMWorkspaceStatusCommitting,
+				).
+				Cols("status", "commit_message").
+				Update(&odm_model.CommitWorkspace{
+					Status:        ODMWorkspaceStatusOpen,
+					CommitMessage: "",
+				})
+			if resetErr != nil {
+				return "", fmt.Errorf("Git未提交，但恢复工作区失败: %w", resetErr)
+			}
+
+			if commitErr != nil {
+				return "", fmt.Errorf("Git Commit失败: %w", commitErr)
+			}
+			return "", fmt.Errorf("Git没有产生预期Commit，请检查操作")
+		}
+	}
+
+	// 12. 先持久化SHA，再应用正式BOM。
+	if err := persistWorkspaceCommitSHA(
 		ctx,
-		repo.ID,
-		workspace.BranchName,
-	)
-	if err != nil {
-		return "", fmt.Errorf(
-			"Commit 已成功，但读取新 Commit SHA 失败: %w",
+		workspace,
+		commitSHA,
+	); err != nil {
+		return commitSHA, fmt.Errorf(
+			"Git Commit已成功，但SHA持久化失败，请执行异常恢复，SHA=%s: %w",
+			commitSHA,
 			err,
 		)
 	}
 
-	commitSHA := branch.CommitID
-
-	// Git Commit 成功后，才正式应用 BOM 变更。
+	// 13. 应用正式BOM。
 	if err := ApplyCommittedBOMChanges(
 		ctx,
 		versionID,
 		commitSHA,
 	); err != nil {
 		return commitSHA, fmt.Errorf(
-			"Git Commit 已成功，但BOM生效失败，Commit SHA=%s: %w",
+			"Git Commit已成功，但BOM应用失败，请执行异常恢复，SHA=%s: %w",
 			commitSHA,
 			err,
 		)
 	}
 
-	// 10. Remove workspace and temporary uploads.
-	if _, err := db.GetEngine(ctx).
-		ID(workspace.ID).
-		Delete(new(odm_model.CommitWorkspace)); err != nil {
-		return commitSHA, fmt.Errorf(
-			"Commit 已成功，但清理工作区失败: %w",
-			err,
-		)
+	// 14. 完成工作区，不删除恢复凭证。
+	affected, err = db.GetEngine(ctx).
+		Where(
+			"id = ? AND commit_sha = ? AND status = ?",
+			workspace.ID,
+			commitSHA,
+			ODMWorkspaceStatusRecoveryRequired,
+		).
+		Cols("status").
+		Update(&odm_model.CommitWorkspace{
+			Status: ODMWorkspaceStatusCompleted,
+		})
+	if err != nil {
+		return commitSHA, fmt.Errorf("BOM已应用，但工作区完成状态保存失败: %w", err)
+	}
+	if affected == 0 {
+		return commitSHA, fmt.Errorf("BOM已应用，但工作区状态发生变化")
 	}
 
+	// 15. 清理临时上传文件。
 	for _, change := range changes {
 		if change.UploadUUID == "" {
 			continue
 		}
-
-		if err := repo_model.DeleteUploadByUUID(
-			ctx, change.UploadUUID,
-		); err != nil {
-			// Git commit has already succeeded.
-			// Do not report this as a failed commit.
-			continue
+		if err := repo_model.DeleteUploadByUUID(ctx, change.UploadUUID); err != nil {
+			log.Error("清理工作区临时文件失败 UUID=%s: %v", change.UploadUUID, err)
 		}
 	}
 
-	// Close the linked issue only after Git commit succeeds.
+	// 16. 最后关闭关联工单。
 	if linkedIssue != nil {
 		if err := issue_service.CloseIssue(
 			ctx,
@@ -1000,8 +1140,202 @@ func CommitODMWorkspace(
 			commitSHA,
 		); err != nil {
 			return commitSHA, fmt.Errorf(
-				"Git Commit 已成功，但工单 #%d 自动关闭失败: %w",
+				"工程变更已完成，但工单 #%d 自动关闭失败: %w",
 				linkedIssue.Index,
+				err,
+			)
+		}
+	}
+
+	return commitSHA, nil
+}
+
+// RecoverODMWorkspace resumes a Git-committed workspace.
+// It never executes Git Commit.
+func RecoverODMWorkspace(
+	ctx context.Context,
+	doer *user_model.User,
+	productID int64,
+	versionID int64,
+) (string, error) {
+	if doer == nil || doer.ID <= 0 {
+		return "", fmt.Errorf("无效的当前用户")
+	}
+
+	workspace := new(odm_model.CommitWorkspace)
+
+	has, err := db.GetEngine(ctx).
+		Where(
+			"product_id = ? AND product_version_id = ? AND owner_user_id = ?",
+			productID,
+			versionID,
+			doer.ID,
+		).
+		In("status", ODMWorkspaceStatusCommitting, ODMWorkspaceStatusRecoveryRequired, ODMWorkspaceStatusCompleted).
+		Get(workspace)
+	if err != nil {
+		return "", fmt.Errorf("读取异常工作区失败: %w", err)
+	}
+	if !has {
+		return "", fmt.Errorf("没有需要恢复的工程变更")
+	}
+
+	if workspace.Status == ODMWorkspaceStatusCompleted {
+		return workspace.CommitSHA, nil
+	}
+
+	product, err := odm_model.GetProductByID(ctx, productID)
+	if err != nil {
+		return "", err
+	}
+
+	if product.RepoID != workspace.RepoID {
+		return "", fmt.Errorf("工作区Repository不匹配")
+	}
+
+	repo, err := repo_model.GetRepositoryByID(ctx, workspace.RepoID)
+	if err != nil {
+		return "", err
+	}
+
+	commitSHA := strings.TrimSpace(workspace.CommitSHA)
+
+	// 1. SHA已经持久化时，直接使用原SHA。
+	// SHA缺失时，通过唯一工作区标识搜索Git历史。
+	if commitSHA == "" {
+		commitSHA, err = findWorkspaceCommitSHA(
+			ctx,
+			repo,
+			workspace.BranchName,
+			workspace.WorkspaceUUID,
+		)
+		if err != nil {
+			return "", fmt.Errorf("识别Git提交失败: %w", err)
+		}
+
+		if commitSHA == "" {
+			branch, branchErr := git_model.GetBranchExisting(
+				ctx,
+				repo.ID,
+				workspace.BranchName,
+			)
+			if branchErr != nil {
+				return "", branchErr
+			}
+
+			if branch.CommitID != workspace.BaseCommitID {
+				return "", fmt.Errorf(
+					"未找到工作区对应的Git提交，但Branch已变化；为防止重复Commit，保留现场并等待人工核查",
+				)
+			}
+
+			// 原始HEAD没有变化且没有找到工作区标识，
+			// 可以确认本次Git提交尚未进入该分支。
+			bomChanges, err := odm_model.ListBOMUpdateRecords(
+				ctx,
+				versionID,
+				odm_model.BOMUpdateCommitting,
+			)
+			if err != nil {
+				return "", err
+			}
+
+			if err := ResetCommittingBOMChanges(ctx, bomChanges); err != nil {
+				return "", fmt.Errorf("恢复BOM待提交状态失败: %w", err)
+			}
+
+			_, err = db.GetEngine(ctx).
+				Where(
+					"id = ? AND status IN (?, ?)",
+					workspace.ID,
+					ODMWorkspaceStatusCommitting,
+					ODMWorkspaceStatusRecoveryRequired,
+				).
+				Cols("status", "commit_message").
+				Update(&odm_model.CommitWorkspace{
+					Status:        ODMWorkspaceStatusOpen,
+					CommitMessage: "",
+				})
+			if err != nil {
+				return "", fmt.Errorf("恢复工作区失败: %w", err)
+			}
+
+			return "", fmt.Errorf("Git尚未提交，工作区已恢复为待提交状态")
+		}
+	}
+
+	// 2. 确认SHA属于当前产品版本分支。
+	gitRepo, err := git_module.OpenRepository(ctx, repo)
+	if err != nil {
+		return "", err
+	}
+
+	isInBranch, branchErr := git_module.IsCommitInBranch(
+		ctx,
+		gitRepo,
+		commitSHA,
+		workspace.BranchName,
+	)
+	_ = gitRepo.Close()
+
+	if branchErr != nil {
+		return "", fmt.Errorf("验证Commit SHA失败: %w", branchErr)
+	}
+	if !isInBranch {
+		return "", fmt.Errorf("Commit SHA不属于当前产品版本Branch，拒绝恢复")
+	}
+
+	// 3. 补齐SHA持久化。
+	if err := persistWorkspaceCommitSHA(
+		ctx,
+		workspace,
+		commitSHA,
+	); err != nil {
+		return commitSHA, fmt.Errorf("恢复Commit SHA持久化失败: %w", err)
+	}
+
+	// 4. 只应用数据库，不执行Git Commit。
+	if err := ApplyCommittedBOMChanges(
+		ctx,
+		versionID,
+		commitSHA,
+	); err != nil {
+		return commitSHA, fmt.Errorf("恢复BOM应用失败: %w", err)
+	}
+
+	// 5. 标记完成。
+	affected, err := db.GetEngine(ctx).
+		Where(
+			"id = ? AND commit_sha = ? AND status = ?",
+			workspace.ID,
+			commitSHA,
+			ODMWorkspaceStatusRecoveryRequired,
+		).
+		Cols("status").
+		Update(&odm_model.CommitWorkspace{
+			Status: ODMWorkspaceStatusCompleted,
+		})
+	if err != nil {
+		return commitSHA, fmt.Errorf("恢复工作区完成状态失败: %w", err)
+	}
+	if affected == 0 {
+		return commitSHA, fmt.Errorf("工作区状态已发生变化，请重新读取")
+	}
+
+	// 6. 清理临时文件。
+	changes, err := loadWorkspaceChanges(workspace)
+	if err != nil {
+		return commitSHA, fmt.Errorf("工作区已完成，但读取临时文件清单失败: %w", err)
+	}
+
+	for _, change := range changes {
+		if change.UploadUUID == "" {
+			continue
+		}
+		if err := repo_model.DeleteUploadByUUID(ctx, change.UploadUUID); err != nil {
+			log.Error(
+				"恢复后清理临时文件失败 UUID=%s: %v",
+				change.UploadUUID,
 				err,
 			)
 		}
