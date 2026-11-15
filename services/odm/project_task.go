@@ -8,6 +8,7 @@ import (
 
 	"gitea.dev/models/db"
 	odm_model "gitea.dev/models/odm"
+	user_model "gitea.dev/models/user"
 )
 
 // CreateProjectTask creates a unified ODM task.
@@ -131,10 +132,41 @@ func ListOpenProjectTasksByProductVersion(
 		).
 		Desc("created_at").
 		Desc("id").
+		Limit(50).
 		Find(&tasks)
 
 	if err != nil {
-		return nil, fmt.Errorf("查询Branch待办失败: %w", err)
+		return nil, fmt.Errorf(
+			"ListOpenProjectTasksByProductVersion: %w",
+			err,
+		)
+	}
+
+	// 缓存用户名称，避免同一处理人重复查询。
+	userNames := make(map[int64]string)
+
+	for _, task := range tasks {
+		if task.AssigneeID <= 0 {
+			task.AssigneeName = "未分配"
+			continue
+		}
+
+		if name, ok := userNames[task.AssigneeID]; ok {
+			task.AssigneeName = name
+			continue
+		}
+
+		user, err := user_model.GetUserByID(ctx, task.AssigneeID)
+		if err != nil {
+			task.AssigneeName = fmt.Sprintf(
+				"用户 #%d",
+				task.AssigneeID,
+			)
+			continue
+		}
+
+		task.AssigneeName = user.Name
+		userNames[task.AssigneeID] = user.Name
 	}
 
 	return tasks, nil

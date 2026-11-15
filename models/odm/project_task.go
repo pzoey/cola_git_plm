@@ -48,6 +48,9 @@ type ProjectTask struct {
 
 	CreatedAt time.Time `xorm:"created"`
 	UpdatedAt time.Time `xorm:"updated"`
+
+	// Display-only field.
+	AssigneeName string `xorm:"-"`
 }
 
 func (ProjectTask) TableName() string {

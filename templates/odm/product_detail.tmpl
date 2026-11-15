@@ -511,11 +511,49 @@
             <!-- 右侧信息栏：贯穿整个页面的所有页签 -->
             <div class="four wide column">
                 <div class="ui segment">
-                    <h4 class="ui header">{{svg "octicon-inbox"}} 待办事项</h4>
-                    <div class="text grey tw-text-sm">
-                        当前分支相关的审批及业务任务将在统一待办接入后展示。
+                    <div class="tw-flex tw-items-center tw-justify-between">
+                        <h4 class="ui header">
+                            {{svg "octicon-inbox"}} 待办事项
+                        </h4>
+                        <span class="ui mini label">
+                            {{len .BranchTasks}}
+                        </span>
+                    </div>
+
+                    <div class="ui relaxed divided list">
+                        {{range $task := .BranchTasks}}
+                            <div class="item">
+                                <div class="tw-flex tw-items-center tw-justify-between tw-gap-2">
+                                    <strong>{{$task.TaskTitle}}</strong>
+
+                                    {{if eq $task.TaskStatus "pending"}}
+                                        <span class="ui mini yellow label">待处理</span>
+                                    {{else if eq $task.TaskStatus "in_progress"}}
+                                        <span class="ui mini blue label">处理中</span>
+                                    {{end}}
+                                </div>
+
+                                <div class="text grey tw-text-sm tw-mt-1">
+                                    {{if eq $task.TaskType "approval"}}
+                                        审批任务
+                                    {{else}}
+                                        业务任务
+                                    {{end}}
+                                    · {{$task.AssigneeName}}
+                                </div>
+
+                                <div class="text grey tw-text-sm tw-mt-1">
+                                    {{DateUtils.TimeSince $task.CreatedAt}}
+                                </div>
+                            </div>
+                        {{else}}
+                            <div class="item text grey">
+                                当前 Branch 暂无待办事项
+                            </div>
+                        {{end}}
                     </div>
                 </div>
+
 
                 <div class="ui segment">
                     <h4 class="ui header">{{svg "octicon-git-branch"}} 其他研发分支</h4>

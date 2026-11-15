@@ -270,6 +270,22 @@ func ProductDetail(ctx *context.Context) {
 	ctx.Data["Versions"] = detail.Versions
 	ctx.Data["RelatedProducts"] = detail.RelatedProducts
 
+	// 当前 Branch 的统一业务待办。
+	branchTasks := make([]*odm_model.ProjectTask, 0)
+
+	if currentVersion != nil {
+		branchTasks, err = odm_service.ListOpenProjectTasksByProductVersion(
+			ctx,
+			currentVersion.ID,
+		)
+		if err != nil {
+			ctx.ServerErrorAuto(err)
+			return
+		}
+	}
+
+	ctx.Data["BranchTasks"] = branchTasks
+
 	ctx.Data["CurrentVersion"] = currentVersion
 	ctx.Data["CurrentVersionID"] = int64(0)
 	if currentVersion != nil {
