@@ -84,6 +84,32 @@ func GetOrCreateCommitWorkspace(
 		return nil, fmt.Errorf("当前研发分支尚无有效 Commit")
 	}
 
+	// 异常工作区必须优先恢复，不能再创建新的open工作区。
+	recoveryWorkspace := new(odm_model.CommitWorkspace)
+
+	hasRecovery, err := db.GetEngine(ctx).
+		Where(
+			"product_id = ? AND product_version_id = ? AND owner_user_id = ?",
+			productID,
+			versionID,
+			doer.ID,
+		).
+		In("status",
+			ODMWorkspaceStatusCommitting,
+			ODMWorkspaceStatusRecoveryRequired,
+		).
+		Get(recoveryWorkspace)
+	if err != nil {
+		return nil, fmt.Errorf("检查异常工作区失败: %w", err)
+	}
+
+	if hasRecovery {
+		return nil, fmt.Errorf(
+			"当前存在异常工程变更工作区（状态：%s），请先执行恢复",
+			recoveryWorkspace.Status,
+		)
+	}
+
 	// 5. Find the existing active workspace.
 	workspace := new(odm_model.CommitWorkspace)
 
@@ -583,18 +609,47 @@ func DiscardCommitWorkspace(
 	return nil
 }
 
-// GetCommitWorkspaceChanges returns the workspace and its pending changes.
-func GetCommitWorkspaceChanges(
+// GetCommitWorkspaceForDisplay returns an existing recovery workspace
+// first, otherwise returns or creates the normal open workspace.
+func GetCommitWorkspaceForDisplay(
 	ctx context.Context,
 	doer *user_model.User,
 	productID int64,
 	versionID int64,
 ) (*odm_model.CommitWorkspace, []CommitWorkspaceChange, error) {
-	workspace, err := GetOrCreateCommitWorkspace(
-		ctx, doer, productID, versionID,
-	)
+	if doer == nil || doer.ID <= 0 {
+		return nil, nil, fmt.Errorf("无效的当前用户")
+	}
+
+	workspace := new(odm_model.CommitWorkspace)
+
+	// 异常工作区优先展示，禁止自动创建新的工作区。
+	has, err := db.GetEngine(ctx).
+		Where(
+			"product_id = ? AND product_version_id = ? AND owner_user_id = ?",
+			productID,
+			versionID,
+			doer.ID,
+		).
+		In("status",
+			ODMWorkspaceStatusCommitting,
+			ODMWorkspaceStatusRecoveryRequired,
+		).
+		Get(workspace)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, fmt.Errorf("读取异常工作区失败: %w", err)
+	}
+
+	if !has {
+		workspace, err = GetOrCreateCommitWorkspace(
+			ctx,
+			doer,
+			productID,
+			versionID,
+		)
+		if err != nil {
+			return nil, nil, err
+		}
 	}
 
 	changes, err := loadWorkspaceChanges(workspace)
@@ -603,6 +658,22 @@ func GetCommitWorkspaceChanges(
 	}
 
 	return workspace, changes, nil
+}
+
+// GetCommitWorkspaceChanges returns the workspace and its pending changes.
+
+func GetCommitWorkspaceChanges(
+	ctx context.Context,
+	doer *user_model.User,
+	productID int64,
+	versionID int64,
+) (*odm_model.CommitWorkspace, []CommitWorkspaceChange, error) {
+	return GetCommitWorkspaceForDisplay(
+		ctx,
+		doer,
+		productID,
+		versionID,
+	)
 }
 
 // DetectWorkspaceFileOperation detects whether a root-level file

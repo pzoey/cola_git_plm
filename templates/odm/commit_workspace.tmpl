@@ -38,7 +38,9 @@
             </div>
         </div>
 
-        <!-- Body：具体操作 -->
+        <!-- Body：根据工作区状态显示操作 -->
+        {{if eq .Workspace.Status "open"}}
+
         <div class="ui top attached tabular menu">
             <a class="{{if eq .WorkspaceTab "files"}}active {{end}}item"
                 href="{{AppSubUrl}}/odm/products/{{.Product.ID}}/workspace?version_id={{.CurrentVersion.ID}}&amp;tab=files">
@@ -204,6 +206,70 @@
                 </div>
             </form>
         </div>
+
+
+        {{else if or (eq .Workspace.Status "committing") (eq .Workspace.Status "recovery_required")}}
+
+        <div class="ui warning message">
+            <div class="header">
+                工程变更需要恢复
+            </div>
+
+            <p>
+                当前工作区处于异常状态，系统已暂停编辑和重复提交。
+                请执行恢复操作，由系统识别原 Git Commit 并继续应用 BOM。
+            </p>
+
+            <p>
+                当前状态：
+                <strong>{{.Workspace.Status}}</strong>
+            </p>
+
+            {{if .Workspace.CommitSHA}}
+            <p>
+                Commit SHA：
+                <code>{{.Workspace.CommitSHA}}</code>
+            </p>
+            {{else}}
+            <p>
+                尚未保存 Commit SHA，恢复程序将通过工作区唯一标识检查 Git 历史。
+            </p>
+            {{end}}
+        </div>
+
+        <div class="ui segment">
+            <h3>恢复工程变更</h3>
+
+            <p class="text grey">
+                恢复操作不会重新执行 Git Commit，只会识别已有提交并完成必要的数据库应用。
+            </p>
+
+            <form method="post"
+                action="{{AppSubUrl}}/odm/products/{{.Product.ID}}/workspace/recover">
+
+                {{.CsrfTokenHtml}}
+
+                <input type="hidden"
+                    name="version_id"
+                    value="{{.CurrentVersion.ID}}">
+
+                <button type="submit"
+                    class="ui primary button"
+                    data-confirm="确认执行工程变更恢复吗？">
+
+                    {{svg "octicon-sync"}} 恢复工程变更
+                </button>
+            </form>
+        </div>
+
+        {{else}}
+
+        <div class="ui positive message">
+            <div class="header">工程变更已完成</div>
+            <p>Commit SHA：<code>{{.Workspace.CommitSHA}}</code></p>
+        </div>
+
+        {{end}}
 
     </div>
 </div>

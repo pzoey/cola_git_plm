@@ -644,6 +644,89 @@ func CommitFormPost(ctx *context.Context) {
 	))
 }
 
+// RecoverWorkspacePost resumes an interrupted ODM engineering commit.
+func RecoverWorkspacePost(ctx *context.Context) {
+	productID := ctx.PathParamInt64("id")
+	versionID := ctx.FormInt64("version_id")
+
+	if productID <= 0 || versionID <= 0 {
+		ctx.NotFound()
+		return
+	}
+
+	redirectURL := fmt.Sprintf(
+		"%s/odm/products/%d/workspace?version_id=%d",
+		setting.AppSubURL,
+		productID,
+		versionID,
+	)
+
+	// 验证产品及仓库权限。
+	detail, err := odm_service.GetProductDetail(ctx, productID)
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+
+	permission, err := access_model.GetIndividualUserRepoPermission(
+		ctx,
+		detail.Repository,
+		ctx.Doer,
+	)
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+
+	if !permission.CanWrite(unit_model.TypeCode) {
+		ctx.NotFound()
+		return
+	}
+
+	// 验证版本属于当前产品。
+	versionExists := false
+	for _, version := range detail.Versions {
+		if version.ID == versionID {
+			versionExists = true
+			break
+		}
+	}
+
+	if !versionExists {
+		ctx.NotFound()
+		return
+	}
+
+	commitSHA, err := odm_service.RecoverODMWorkspace(
+		ctx,
+		ctx.Doer,
+		productID,
+		versionID,
+	)
+	if err != nil {
+		if commitSHA != "" {
+			ctx.Flash.Warning(
+				"恢复尚未完成，Commit SHA：" + commitSHA + "。原因：" + err.Error(),
+			)
+		} else {
+			ctx.Flash.Warning("工程变更恢复结果：" + err.Error())
+		}
+
+		ctx.Redirect(redirectURL)
+		return
+	}
+
+	if commitSHA == "" {
+		ctx.Flash.Success("工程变更工作区已恢复")
+	} else {
+		ctx.Flash.Success(
+			"工程变更恢复成功，Commit SHA：" + commitSHA,
+		)
+	}
+
+	ctx.Redirect(redirectURL)
+}
+
 func buildWorkspaceChangeItems(
 	ctx stdcontext.Context,
 	fileChanges []odm_service.CommitWorkspaceChange,
