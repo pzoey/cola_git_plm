@@ -295,6 +295,21 @@ func ProductDetail(ctx *context.Context) {
 	ctx.Data["ActiveTab"] = activeTab
 	ctx.Data["CanWriteCode"] = permission.CanWrite(unit_model.TypeCode)
 
+	// 当前产品分支团队。
+	if activeTab == "members" && currentVersion != nil {
+		team, err := odm_service.GetProductTeamDisplay(
+			ctx,
+			currentVersion.ID,
+		)
+		if err != nil {
+			ctx.ServerErrorAuto(err)
+			return
+		}
+
+		ctx.Data["ProductTeam"] = team.Team
+		ctx.Data["ProductTeamMembers"] = team.Members
+	}
+
 	if activeTab == "bom" && currentVersion != nil {
 		bomLines, err := odm_service.ListBOMLines(ctx, currentVersion.ID)
 		if err != nil {

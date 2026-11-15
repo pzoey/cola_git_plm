@@ -339,6 +339,148 @@
 				</div>
 			</div>
 		{{end}}
+
+
+        {{if eq .ActiveTab "members"}}
+            <div class="ui bottom attached segment">
+                <h3 class="ui header">
+                    {{svg "octicon-people"}} 产品分支团队
+                    <div class="sub header">
+                        {{.CurrentVersion.BranchName}}
+                        · {{.CurrentVersion.VersionCode}}
+                    </div>
+                </h3>
+
+                <div class="ui info message">
+                    每个产品分支拥有独立团队。
+                    团队负责人负责该分支的工程审批。
+                </div>
+
+                <div class="tw-flex tw-items-center tw-justify-between tw-flex-wrap tw-gap-2">
+                    <div>
+                        <span class="text grey">当前负责人：</span>
+                        <strong>
+                            {{range $member := .ProductTeamMembers}}
+                                {{if eq $member.TeamRole "leader"}}
+                                    {{$member.UserName}}
+                                {{end}}
+                            {{end}}
+                        </strong>
+                    </div>
+                    <span class="ui blue label">
+                        {{len .ProductTeamMembers}} 名成员
+                    </span>
+                </div>
+
+                <div class="ui divider"></div>
+
+                {{if .CanWriteCode}}
+                    <form class="ui form"
+                        method="post"
+                        action="{{AppSubUrl}}/odm/products/{{.Product.ID}}/teams/members">
+                        <input type="hidden" name="_csrf" value="{{.CsrfToken}}">
+                        <input type="hidden" name="version_id" value="{{.CurrentVersionID}}">
+
+                        <div class="fields">
+                            <div class="twelve wide field">
+                                <label>添加团队成员</label>
+                                <input type="text"
+                                    name="username"
+                                    placeholder="输入 Gitea 用户名"
+                                    required>
+                            </div>
+                            <div class="four wide field">
+                                <label>&nbsp;</label>
+                                <button class="ui primary button" type="submit">
+                                    {{svg "octicon-person-add"}} 添加成员
+                                </button>
+                            </div>
+                        </div>
+                    </form>
+
+                    <div class="ui divider"></div>
+                {{end}}
+
+                <table class="ui very basic table">
+                    <thead>
+                        <tr>
+                            <th>成员</th>
+                            <th>角色</th>
+                            <th>加入时间</th>
+                            {{if .CanWriteCode}}
+                                <th>操作</th>
+                            {{end}}
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {{range $member := .ProductTeamMembers}}
+                            <tr>
+                                <td>
+                                    <strong>{{$member.UserName}}</strong>
+                                    {{if $member.FullName}}
+                                        <div class="text grey tw-text-sm">
+                                            {{$member.FullName}}
+                                        </div>
+                                    {{end}}
+                                </td>
+                                <td>
+                                    {{if eq $member.TeamRole "leader"}}
+                                        <span class="ui blue label">团队负责人</span>
+                                    {{else}}
+                                        <span class="ui label">普通成员</span>
+                                    {{end}}
+                                </td>
+                                <td>
+                                    {{DateUtils.TimeSince $member.JoinedAt}}
+                                </td>
+
+                                {{if $.CanWriteCode}}
+                                    <td>
+                                        {{if ne $member.TeamRole "leader"}}
+                                            <div class="tw-flex tw-gap-2 tw-flex-wrap">
+                                                <form method="post"
+                                                    action="{{AppSubUrl}}/odm/products/{{$.Product.ID}}/teams/leader">
+                                                    <input type="hidden" name="_csrf" value="{{$.CsrfToken}}">
+                                                    <input type="hidden" name="version_id" value="{{$.CurrentVersionID}}">
+                                                    <input type="hidden" name="user_id" value="{{$member.UserID}}">
+                                                    <button class="ui mini basic button"
+                                                        type="submit"
+                                                        onclick="return confirm('确定将该成员设为团队负责人？');">
+                                                        设为负责人
+                                                    </button>
+                                                </form>
+
+                                                <form method="post"
+                                                    action="{{AppSubUrl}}/odm/products/{{$.Product.ID}}/teams/members/{{$member.UserID}}/remove">
+                                                    <input type="hidden" name="_csrf" value="{{$.CsrfToken}}">
+                                                    <input type="hidden" name="version_id" value="{{$.CurrentVersionID}}">
+                                                    <button class="ui mini basic red button"
+                                                        type="submit"
+                                                        onclick="return confirm('确定移除该团队成员？');">
+                                                        移除
+                                                    </button>
+                                                </form>
+                                            </div>
+                                        {{else}}
+                                            <span class="text grey">当前负责人</span>
+                                        {{end}}
+                                    </td>
+                                {{end}}
+                            </tr>
+                        {{else}}
+                            <tr>
+                                <td colspan="4" class="center aligned text grey">
+                                    当前团队暂无成员
+                                </td>
+                            </tr>
+                        {{end}}
+                    </tbody>
+                </table>
+            </div>
+        {{end}}
+
+
+
 		<!-- 其他业务模块 -->
         {{if eq .ActiveTab "bom"}}
             <h3 class="ui header">

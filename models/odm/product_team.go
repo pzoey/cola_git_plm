@@ -82,3 +82,199 @@ func CreateProductTeam(
 
 	return nil
 }
+
+// GetProductTeamByVersionID returns the team of a product version.
+func GetProductTeamByVersionID(
+	ctx context.Context,
+	versionID int64,
+) (*ProductTeam, error) {
+	if versionID <= 0 {
+		return nil, fmt.Errorf("产品版本ID无效")
+	}
+
+	team := new(ProductTeam)
+	has, err := db.GetEngine(ctx).
+		Where("product_version_id = ?", versionID).
+		Get(team)
+	if err != nil {
+		return nil, fmt.Errorf("查询产品团队失败: %w", err)
+	}
+	if !has {
+		return nil, fmt.Errorf("产品分支团队不存在")
+	}
+
+	return team, nil
+}
+
+// ListProductTeamMembers returns all members of a product team.
+func ListProductTeamMembers(
+	ctx context.Context,
+	teamID int64,
+) ([]*ProductTeamMember, error) {
+	if teamID <= 0 {
+		return nil, fmt.Errorf("产品团队ID无效")
+	}
+
+	members := make([]*ProductTeamMember, 0)
+	err := db.GetEngine(ctx).
+		Where("product_team_id = ?", teamID).
+		Asc("joined_at").
+		Asc("id").
+		Find(&members)
+	if err != nil {
+		return nil, fmt.Errorf("查询团队成员失败: %w", err)
+	}
+
+	return members, nil
+}
+
+// AddProductTeamMember adds one member to a product team.
+func AddProductTeamMember(
+	ctx context.Context,
+	teamID int64,
+	userID int64,
+) error {
+	if teamID <= 0 || userID <= 0 {
+		return fmt.Errorf("团队成员参数无效")
+	}
+
+	team := new(ProductTeam)
+	has, err := db.GetEngine(ctx).ID(teamID).Get(team)
+	if err != nil {
+		return err
+	}
+	if !has {
+		return fmt.Errorf("产品团队不存在")
+	}
+
+	exists, err := db.GetEngine(ctx).
+		Where("product_team_id = ? AND user_id = ?", teamID, userID).
+		Exist(new(ProductTeamMember))
+	if err != nil {
+		return err
+	}
+	if exists {
+		return fmt.Errorf("该用户已经是团队成员")
+	}
+
+	member := &ProductTeamMember{
+		ProductTeamID: teamID,
+		UserID:        userID,
+		TeamRole:      ProductTeamRoleMember,
+		JoinedAt:      time.Now(),
+	}
+
+	if _, err := db.GetEngine(ctx).Insert(member); err != nil {
+		return fmt.Errorf("添加团队成员失败: %w", err)
+	}
+
+	return nil
+}
+
+// RemoveProductTeamMember removes a non-leader member.
+func RemoveProductTeamMember(
+	ctx context.Context,
+	teamID int64,
+	userID int64,
+) error {
+	if teamID <= 0 || userID <= 0 {
+		return fmt.Errorf("团队成员参数无效")
+	}
+
+	return db.WithTx(ctx, func(txCtx context.Context) error {
+		team := new(ProductTeam)
+		has, err := db.GetEngine(txCtx).ID(teamID).Get(team)
+		if err != nil {
+			return err
+		}
+		if !has {
+			return fmt.Errorf("产品团队不存在")
+		}
+
+		if team.TeamLeaderID == userID {
+			return fmt.Errorf("不能直接移除团队负责人，请先更换负责人")
+		}
+
+		affected, err := db.GetEngine(txCtx).
+			Where("product_team_id = ? AND user_id = ?", teamID, userID).
+			Delete(new(ProductTeamMember))
+		if err != nil {
+			return fmt.Errorf("移除团队成员失败: %w", err)
+		}
+		if affected == 0 {
+			return fmt.Errorf("团队成员不存在")
+		}
+
+		return nil
+	})
+}
+
+// SetProductTeamLeader changes the team leader.
+// The new leader must already be a team member.
+func SetProductTeamLeader(
+	ctx context.Context,
+	teamID int64,
+	userID int64,
+) error {
+	if teamID <= 0 || userID <= 0 {
+		return fmt.Errorf("团队负责人参数无效")
+	}
+
+	return db.WithTx(ctx, func(txCtx context.Context) error {
+		team := new(ProductTeam)
+		has, err := db.GetEngine(txCtx).ID(teamID).Get(team)
+		if err != nil {
+			return err
+		}
+		if !has {
+			return fmt.Errorf("产品团队不存在")
+		}
+
+		member := new(ProductTeamMember)
+		has, err = db.GetEngine(txCtx).
+			Where("product_team_id = ? AND user_id = ?", teamID, userID).
+			Get(member)
+		if err != nil {
+			return err
+		}
+		if !has {
+			return fmt.Errorf("新负责人必须先加入团队")
+		}
+
+		if team.TeamLeaderID == userID {
+			return nil
+		}
+
+		// 原负责人降为普通成员。
+		if _, err := db.GetEngine(txCtx).
+			Where("product_team_id = ?", teamID).
+			Cols("team_role").
+			Update(&ProductTeamMember{
+				TeamRole: ProductTeamRoleMember,
+			}); err != nil {
+			return err
+		}
+
+		// 新负责人升级。
+		if _, err := db.GetEngine(txCtx).
+			ID(member.ID).
+			Cols("team_role").
+			Update(&ProductTeamMember{
+				TeamRole: ProductTeamRoleLeader,
+			}); err != nil {
+			return err
+		}
+
+		// 更新团队负责人。
+		if _, err := db.GetEngine(txCtx).
+			ID(teamID).
+			Cols("team_leader_id").
+			Update(&ProductTeam{
+				TeamLeaderID: userID,
+			}); err != nil {
+			return err
+		}
+
+		return nil
+	})
+}

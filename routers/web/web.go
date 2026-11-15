@@ -569,6 +569,25 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 		odm.ProductDetail,
 	)
 
+	// 产品分支团队管理
+	m.Post(
+		"/odm/products/{id}/teams/members",
+		reqSignIn,
+		odm.ProductTeamMemberAdd,
+	)
+
+	m.Post(
+		"/odm/products/{id}/teams/members/{user_id}/remove",
+		reqSignIn,
+		odm.ProductTeamMemberRemove,
+	)
+
+	m.Post(
+		"/odm/products/{id}/teams/leader",
+		reqSignIn,
+		odm.ProductTeamLeaderChange,
+	)
+
 	// 产品工程资料待提交工作区
 	m.Get("/odm/products/{id}/workspace",
 		reqSignIn,
