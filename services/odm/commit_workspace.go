@@ -198,6 +198,41 @@ func loadWorkspaceChanges(
 	return changes, nil
 }
 
+// GetCommitWorkspaceFileChanges returns pending file changes
+// for the current user's product version workspace.
+// An empty slice is returned when no active workspace exists.
+func GetCommitWorkspaceFileChanges(
+	ctx context.Context,
+	doer *user_model.User,
+	productID int64,
+	versionID int64,
+) ([]CommitWorkspaceChange, error) {
+	if doer == nil || doer.ID <= 0 {
+		return nil, fmt.Errorf("无效的当前用户")
+	}
+
+	workspace := new(odm_model.CommitWorkspace)
+
+	has, err := db.GetEngine(ctx).
+		Where(
+			"product_id = ? AND product_version_id = ? AND owner_user_id = ? AND status = ?",
+			productID,
+			versionID,
+			doer.ID,
+			"open",
+		).
+		Get(workspace)
+	if err != nil {
+		return nil, fmt.Errorf("读取工程资料待变更工作区失败: %w", err)
+	}
+
+	if !has {
+		return []CommitWorkspaceChange{}, nil
+	}
+
+	return loadWorkspaceChanges(workspace)
+}
+
 // saveWorkspaceChanges persists the current file list.
 func saveWorkspaceChanges(
 	ctx context.Context,

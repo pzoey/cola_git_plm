@@ -194,11 +194,12 @@ func ProductAttributes(ctx *context.Context) {
 }
 
 type ProductFileItem struct {
-	Name  string
-	Path  string
-	URL   string
-	Size  int64
-	IsDir bool
+	Name             string
+	Path             string
+	URL              string
+	Size             int64
+	IsDir            bool
+	PendingOperation string
 }
 
 // ProductDetail renders the product engineering workspace.

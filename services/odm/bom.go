@@ -122,9 +122,6 @@ func ListBOMLines(
 	result := make([]BOMLineView, 0, len(lines))
 
 	for _, line := range lines {
-		if line.PendingOperation == odm_model.BOMOperationDelete {
-			continue
-		}
 
 		material, err := odm_model.GetMaterialByID(ctx, line.MaterialID)
 		if err != nil {

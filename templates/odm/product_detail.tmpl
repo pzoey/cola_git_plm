@@ -422,10 +422,23 @@
 												{{else}}
 													{{svg "octicon-file" 20}}
 												{{end}}
+												
+                                                {{if eq $item.PendingOperation "create"}}
+                                                    <strong>{{$item.Name}}</strong>
+                                                {{else}}
+                                                    <a href="{{$item.URL}}">
+                                                        <strong>{{$item.Name}}</strong>
+                                                    </a>
+                                                {{end}}
 
-												<a href="{{$item.URL}}">
-													<strong>{{$item.Name}}</strong>
-												</a>
+                                                {{if eq $item.PendingOperation "create"}}
+                                                    <span class="ui mini green label">待新增</span>
+                                                {{else if eq $item.PendingOperation "update"}}
+                                                    <span class="ui mini orange label">待替换</span>
+                                                {{else if eq $item.PendingOperation "delete"}}
+                                                    <span class="ui mini red label">待删除</span>
+                                                {{end}}
+
 
 											</div>
 
@@ -717,6 +730,7 @@
                         <th>用量</th>
                         <th>单位</th>
                         <th>备注</th>
+                        <th>变更状态</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -727,11 +741,22 @@
                             <td>{{.Quantity}}</td>
                             <td>{{.Unit}}</td>
                             <td>{{.Remark}}</td>
+                            <td>
+                                {{if eq .PendingOperation "create"}}
+                                    <span class="ui green label">待新增</span>
+                                {{else if eq .PendingOperation "update"}}
+                                    <span class="ui orange label">待修改</span>
+                                {{else if eq .PendingOperation "delete"}}
+                                    <span class="ui red label">待删除</span>
+                                {{else}}
+                                    <span class="ui basic label">正式数据</span>
+                                {{end}}
+                            </td>
                         </tr>
                     {{else}}
                         <tr>
-                            <td colspan="5" class="center aligned text grey">
-                                当前版本暂无正式 BOM 数据
+                            <td colspan="6" class="center aligned text grey">
+                                当前版本暂无 BOM 数据
                             </td>
                         </tr>
                     {{end}}
