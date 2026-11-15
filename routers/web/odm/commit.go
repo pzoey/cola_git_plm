@@ -4,10 +4,13 @@
 package odm
 
 import (
+	stdcontext "context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"path"
 	"strings"
+	"time"
 
 	access_model "gitea.dev/models/perm/access"
 	"gitea.dev/models/repo"
@@ -24,6 +27,15 @@ import (
 const tplCommitWorkspace templates.TplName = "odm/commit_workspace"
 
 const tplCommitForm templates.TplName = "odm/commit_form"
+
+type WorkspaceChangeItem struct {
+	Category    string
+	Target      string
+	Operation   string
+	Description string
+	RecordID    int64
+	CreatedAt   time.Time
+}
 
 // CommitWorkspace renders the pending engineering file changes.
 func CommitWorkspace(ctx *context.Context) {
@@ -111,13 +123,30 @@ func CommitWorkspace(ctx *context.Context) {
 		return
 	}
 
+	workspaceItems, err := buildWorkspaceChangeItems(
+		ctx,
+		changes,
+		bomPreview.Changes,
+	)
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+
+	issues, err := odm_service.ListOpenCommitIssues(ctx, productID)
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+
 	ctx.Data["BOMLines"] = bomLines
-	ctx.Data["BOMChanges"] = bomPreview.Changes
 	ctx.Data["BOMMaterials"] = materials
 
+	ctx.Data["WorkspaceItems"] = workspaceItems
 	ctx.Data["FileChangeCount"] = len(changes)
 	ctx.Data["BOMChangeCount"] = len(bomPreview.Changes)
-	ctx.Data["ChangeCount"] = len(changes) + len(bomPreview.Changes)
+	ctx.Data["ChangeCount"] = len(workspaceItems)
+	ctx.Data["OpenIssues"] = issues
 
 	workspaceTab := ctx.FormString("tab")
 	if workspaceTab != "bom" {
@@ -613,4 +642,73 @@ func CommitFormPost(ctx *context.Context) {
 		"%s/odm/products/%d",
 		setting.AppSubURL, productID,
 	))
+}
+
+func buildWorkspaceChangeItems(
+	ctx stdcontext.Context,
+	fileChanges []odm_service.CommitWorkspaceChange,
+	bomChanges []*odm_model.BOMUpdateRecord,
+) ([]WorkspaceChangeItem, error) {
+	items := make([]WorkspaceChangeItem, 0, len(fileChanges)+len(bomChanges))
+
+	for _, change := range fileChanges {
+		description := ""
+
+		switch change.Operation {
+		case "create":
+			description = "新增工程文件"
+		case "update":
+			description = "替换工程文件"
+		case "delete":
+			description = "删除工程文件"
+		default:
+			description = "工程文件变更"
+		}
+
+		items = append(items, WorkspaceChangeItem{
+			Category:    "file",
+			Target:      change.Path,
+			Operation:   change.Operation,
+			Description: fmt.Sprintf("%s，%d bytes", description, change.Size),
+		})
+	}
+
+	for _, record := range bomChanges {
+		data := record.AfterData
+		if record.Operation == odm_model.BOMOperationDelete {
+			data = record.BeforeData
+		}
+
+		var input odm_service.BOMLineInput
+		if err := json.Unmarshal([]byte(data), &input); err != nil {
+			return nil, fmt.Errorf("解析BOM变更记录%d失败: %w", record.ID, err)
+		}
+
+		material, err := odm_model.GetMaterialByID(ctx, input.MaterialID)
+		if err != nil {
+			return nil, fmt.Errorf("读取BOM物料失败: %w", err)
+		}
+
+		description := fmt.Sprintf(
+			"%s；用量：%s %s",
+			material.MaterialName,
+			input.Quantity,
+			input.Unit,
+		)
+
+		if input.Remark != "" {
+			description += "；备注：" + input.Remark
+		}
+
+		items = append(items, WorkspaceChangeItem{
+			Category:    "bom",
+			Target:      material.MaterialCode,
+			Operation:   record.Operation,
+			Description: description,
+			RecordID:    record.ID,
+			CreatedAt:   record.CreatedAt,
+		})
+	}
+
+	return items, nil
 }

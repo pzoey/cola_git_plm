@@ -151,5 +151,6 @@ func bomRedirectSuccess(
 func bomURL(productID int64, versionID int64) string {
 	return setting.AppSubURL +
 		"/odm/products/" + strconv.FormatInt(productID, 10) +
-		"?tab=bom&version_id=" + strconv.FormatInt(versionID, 10)
+		"/workspace?version_id=" + strconv.FormatInt(versionID, 10) +
+		"&tab=bom"
 }

@@ -1,0 +1,105 @@
+
+{{define "odm/commit_workspace_files"}}
+
+<div id="workspace-files">
+
+    <div class="tw-flex tw-items-center tw-justify-between tw-flex-wrap tw-gap-2">
+        <h3>工程资料管理</h3>
+        <span class="text grey">当前 Branch：{{.CurrentVersion.BranchName}}</span>
+    </div>
+
+    <div class="ui info message">
+        上传文件自动识别新增或替换；删除仅登记为待提交变更。
+        所有操作结果统一显示在下方的待提交变更清单。
+    </div>
+
+    <h4 class="ui dividing header">当前仓库文件</h4>
+
+    <table class="ui very basic table">
+        <thead>
+            <tr>
+                <th>文件名称</th>
+                <th>文件大小</th>
+                <th class="right aligned">操作</th>
+            </tr>
+        </thead>
+        <tbody>
+            {{range $file := .FileItems}}
+            <tr>
+                <td>
+                    {{if $file.IsDir}}
+                        {{svg "octicon-file-directory"}}
+                    {{else}}
+                        {{svg "octicon-file"}}
+                    {{end}}
+                    {{$file.Name}}
+                </td>
+                <td>
+                    {{if not $file.IsDir}}{{$file.Size}} bytes{{else}}-{{end}}
+                </td>
+                <td class="right aligned">
+                    {{if not $file.IsDir}}
+                        {{$pendingDelete := false}}
+                        {{range $change := $.Changes}}
+                            {{if and (eq $change.Path $file.Path) (eq $change.Operation "delete")}}
+                                {{$pendingDelete = true}}
+                            {{end}}
+                        {{end}}
+
+                        {{if $pendingDelete}}
+                            <span class="ui red basic label">待删除</span>
+                        {{else}}
+                            <form method="post"
+                                class="tw-inline-block"
+                                action="{{AppSubUrl}}/odm/products/{{$.Product.ID}}/workspace/delete"
+                                data-confirm="确定将该文件加入待提交删除清单吗？">
+                                {{$.CsrfTokenHtml}}
+                                <input type="hidden" name="version_id" value="{{$.CurrentVersion.ID}}">
+                                <input type="hidden" name="path" value="{{$file.Path}}">
+                                <button type="submit" class="ui tiny basic red button">
+                                    {{svg "octicon-trash"}} 删除
+                                </button>
+                            </form>
+                        {{end}}
+                    {{else}}
+                        <span class="text grey">目录</span>
+                    {{end}}
+                </td>
+            </tr>
+            {{else}}
+            <tr>
+                <td colspan="3" class="center aligned text grey">当前仓库没有文件</td>
+            </tr>
+            {{end}}
+        </tbody>
+    </table>
+
+    <div class="ui divider"></div>
+
+    <h4 class="ui dividing header">上传工程资料</h4>
+
+    <form class="ui form"
+        method="post"
+        enctype="multipart/form-data"
+        action="{{AppSubUrl}}/odm/products/{{.Product.ID}}/workspace/upload">
+
+        {{.CsrfTokenHtml}}
+        <input type="hidden" name="version_id" value="{{.CurrentVersion.ID}}">
+
+        <div class="field">
+            <label>选择文件</label>
+            <input type="file" name="files" multiple required>
+            <div class="help">
+                支持多文件上传，系统自动识别新增或替换。
+                文件暂存于当前工程变更工作区。
+            </div>
+        </div>
+
+        <button type="submit" class="ui primary button">
+            {{svg "octicon-upload"}} 上传并暂存
+        </button>
+    </form>
+
+</div>
+
+{{end}}

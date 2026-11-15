@@ -1,12 +1,15 @@
+
 import {showModal, hideModal} from '../modules/modal.ts';
 
 export function initODMCommitWorkspace(): void {
-  const workspace = document.getElementById('odm-bom-workspace');
-  if (!workspace) return;
+  const changeList = document.getElementById('workspace-change-list');
+  if (!changeList) return;
 
+  const bomWorkspace = document.getElementById('odm-bom-workspace');
   const editor = document.getElementById('bom-editor-modal') as HTMLDialogElement | null;
   const picker = document.getElementById('bom-material-picker') as HTMLDialogElement | null;
   const form = document.getElementById('bom-editor-form') as HTMLFormElement | null;
+
   const title = document.getElementById('bom-editor-title');
   const materialID = document.getElementById('bom-material-id') as HTMLInputElement | null;
   const materialDisplay = document.getElementById('bom-material-display') as HTMLInputElement | null;
@@ -15,13 +18,25 @@ export function initODMCommitWorkspace(): void {
   const remark = document.getElementById('bom-remark') as HTMLTextAreaElement | null;
   const search = document.getElementById('bom-material-search') as HTMLInputElement | null;
 
-  if (!editor || !picker || !form || !title || !materialID ||
-      !materialDisplay || !quantity || !unit || !remark || !search) return;
+  // 文件和 BOM 操作统一处理确认。
+  document.addEventListener('submit', (event: SubmitEvent) => {
+    const target = event.target;
+    if (!(target instanceof HTMLFormElement)) return;
 
-  const createURL = workspace.dataset.createUrl;
-  const updateURL = workspace.dataset.updateUrl;
+    const message = target.getAttribute('data-confirm');
+    if (message && !window.confirm(message)) {
+      event.preventDefault();
+    }
+  });
 
-  if (!createURL || !updateURL) return;
+  // 当前为工程资料 Tab 时，不需要初始化 BOM 交互。
+  if (!bomWorkspace || !editor || !picker || !form || !title ||
+      !materialID || !materialDisplay || !quantity || !unit || !remark || !search) {
+    return;
+  }
+
+  const createURL = bomWorkspace.getAttribute('data-create-url')!;
+  const updateURL = bomWorkspace.getAttribute('data-update-url')!;
 
   const openEditor = (operation: 'create' | 'update', button?: HTMLButtonElement) => {
     form.reset();
@@ -29,28 +44,28 @@ export function initODMCommitWorkspace(): void {
     if (operation === 'create') {
       title.textContent = '新增 BOM 物料';
       form.action = createURL;
+
       materialID.value = '';
       materialDisplay.value = '';
-      materialDisplay.readOnly = true;
       quantity.value = '';
       unit.value = '';
       remark.value = '';
     } else {
       if (!button) return;
 
-      const bomID = button.dataset.bomId;
+      const bomID = button.getAttribute('data-bom-id');
       if (!bomID) return;
 
       title.textContent = '修改 BOM 物料';
       form.action = updateURL.replace('{bom_id}', encodeURIComponent(bomID));
 
-      materialID.value = button.dataset.materialId || '';
+      materialID.value = button.getAttribute('data-material-id')!;
       materialDisplay.value =
-        `${button.dataset.materialCode || ''} - ${button.dataset.materialName || ''}`;
+        `${button.getAttribute('data-material-code')} - ${button.getAttribute('data-material-name')}`;
 
-      quantity.value = button.dataset.quantity || '';
-      unit.value = button.dataset.unit || '';
-      remark.value = button.dataset.remark || '';
+      quantity.value = button.getAttribute('data-quantity')!;
+      unit.value = button.getAttribute('data-unit')!;
+      remark.value = button.getAttribute('data-remark')!;
     }
 
     showModal(editor);
@@ -59,26 +74,27 @@ export function initODMCommitWorkspace(): void {
   const filterMaterials = () => {
     const keyword = search.value.trim().toLowerCase();
 
-    for (const row of document.querySelectorAll<HTMLElement>('.bom-material-row')) {
+    for (const row of picker.querySelectorAll<HTMLElement>('.bom-material-row')) {
       const content = [
-        row.dataset.code,
-        row.dataset.name,
-        row.dataset.category,
-        row.dataset.spec,
+        row.getAttribute('data-code'),
+        row.getAttribute('data-name'),
+        row.getAttribute('data-category'),
+        row.getAttribute('data-spec'),
       ].join(' ').toLowerCase();
 
       row.hidden = !content.includes(keyword);
     }
   };
 
-  workspace.addEventListener('click', (event: MouseEvent) => {
+  // BOM 工作区操作按钮。
+  bomWorkspace.addEventListener('click', (event: MouseEvent) => {
     const target = event.target;
     if (!(target instanceof Element)) return;
 
     const button = target.closest<HTMLButtonElement>('[data-action]');
     if (!button) return;
 
-    switch (button.dataset.action) {
+    switch (button.getAttribute('data-action')) {
       case 'bom-create':
         openEditor('create');
         break;
@@ -88,6 +104,7 @@ export function initODMCommitWorkspace(): void {
     }
   });
 
+  // BOM 编辑弹窗操作。
   editor.addEventListener('click', (event: MouseEvent) => {
     const target = event.target;
     if (!(target instanceof Element)) return;
@@ -95,45 +112,48 @@ export function initODMCommitWorkspace(): void {
     const button = target.closest<HTMLButtonElement>('[data-action]');
     if (!button) return;
 
-    switch (button.dataset.action) {
+    switch (button.getAttribute('data-action')) {
       case 'bom-pick-material':
         search.value = '';
         filterMaterials();
         showModal(picker);
         break;
+
       case 'bom-save':
-        if (form.reportValidity()) form.requestSubmit();
+        if (!materialID.value) {
+          materialDisplay.focus();
+          return;
+        }
+
+        if (form.reportValidity()) {
+          form.requestSubmit();
+        }
         break;
     }
   });
 
+  // 物料选择弹窗。
   picker.addEventListener('click', (event: MouseEvent) => {
     const target = event.target;
     if (!(target instanceof Element)) return;
 
-    const button = target.closest<HTMLButtonElement>('[data-action="bom-select-material"]');
+    const button = target.closest<HTMLButtonElement>(
+      '[data-action="bom-select-material"]',
+    );
     if (!button) return;
 
     const row = button.closest<HTMLElement>('.bom-material-row');
     if (!row) return;
 
-    materialID.value = row.dataset.id || '';
-    materialDisplay.value = `${row.dataset.code || ''} - ${row.dataset.name || ''}`;
-    unit.value = row.dataset.unit || '';
+    materialID.value = row.getAttribute('data-id')!;
+    materialDisplay.value =
+      `${row.getAttribute('data-code')} - ${row.getAttribute('data-name')}`;
+
+    unit.value = row.getAttribute('data-unit')!;
 
     hideModal(picker);
   });
 
+  // 物料搜索。
   search.addEventListener('input', filterMaterials);
-
-  // 统一处理危险操作确认，不在模板中使用内联 onsubmit。
-  workspace.addEventListener('submit', (event: SubmitEvent) => {
-    const target = event.target;
-    if (!(target instanceof HTMLFormElement)) return;
-
-    const message = target.dataset.confirm;
-    if (message && !window.confirm(message)) {
-      event.preventDefault();
-    }
-  });
 }
