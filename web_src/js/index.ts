@@ -73,6 +73,8 @@ import {initPackagesView} from './features/packages.ts';
 import {initAsyncHashChangeListeners} from './modules/hashchange.ts';
 import {initGlobalModal} from './modules/modal.ts';
 import {initODMProductCreate} from './features/odm-product-create.ts';
+import {initODMCommitWorkspace} from './features/odm-commit-workspace.ts';
+
 
 const initStartTime = performance.now();
 const initPerformanceTracer = callInitFunctions([
@@ -173,6 +175,7 @@ const initPerformanceTracer = callInitFunctions([
   initProjectWorkflow,
 
   initODMProductCreate,
+  initODMCommitWorkspace,
 
   initDevtest,
 ]);

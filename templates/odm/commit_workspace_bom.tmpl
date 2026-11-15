@@ -1,337 +1,237 @@
-
 {{define "odm/commit_workspace_bom"}}
 
-<div class="ui segment">
+<div class="ui segment" id="odm-bom-workspace"
+    data-create-url="{{AppSubUrl}}/odm/products/{{.Product.ID}}/bom/create"
+    data-update-url="{{AppSubUrl}}/odm/products/{{.Product.ID}}/bom/{bom_id}/update">
 
-	<div class="tw-flex tw-items-center tw-justify-between tw-flex-wrap tw-gap-3">
-		<div>
-			<h3>产品 BOM</h3>
-			<div class="text grey">
-				{{.CurrentVersion.VersionCode}} ·
-				{{.CurrentVersion.BranchName}}
-			</div>
-		</div>
+    <div class="tw-flex tw-items-center tw-justify-between tw-flex-wrap tw-gap-3">
+        <div>
+            <h3>产品 BOM</h3>
+            <div class="text grey">
+                {{.CurrentVersion.VersionCode}} · {{.CurrentVersion.BranchName}}
+            </div>
+        </div>
+        <button class="ui primary button" type="button" data-action="bom-create">
+            {{svg "octicon-plus"}} 新增物料
+        </button>
+    </div>
 
-		<button class="ui primary button" type="button"
-			onclick="openBOMEditor('create')">
-			{{svg "octicon-plus"}}
-			新增物料
-		</button>
-	</div>
+    <div class="ui info message">
+        当前显示正式 BOM 与待提交变更的合并预览。所有编辑均为暂存操作，不直接修改正式 BOM。
+    </div>
 
-	<div class="ui info message">
-		当前显示正式 BOM 与待提交变更的合并预览。
-		本页面所有编辑均为暂存操作，不会直接修改正式 BOM。
-	</div>
+    <h4 class="ui dividing header">BOM 明细</h4>
 
-	<h4 class="ui dividing header">BOM 明细</h4>
+    <table class="ui very basic table">
+        <thead>
+            <tr>
+                <th>物料编码</th>
+                <th>物料名称</th>
+                <th>用量</th>
+                <th>单位</th>
+                <th>备注</th>
+                <th>变更状态</th>
+                <th class="right aligned">操作</th>
+            </tr>
+        </thead>
+        <tbody>
+            {{range .BOMLines}}
+            <tr>
+                <td><code>{{.MaterialCode}}</code></td>
+                <td>{{.MaterialName}}</td>
+                <td>{{.Quantity}}</td>
+                <td>{{.Unit}}</td>
+                <td>{{.Remark}}</td>
+                <td>
+                    {{if .PendingOperation}}
+                    <span class="ui orange label">
+                        待{{if eq .PendingOperation "create"}}新增{{else if eq .PendingOperation "update"}}修改{{else}}删除{{end}}
+                    </span>
+                    {{else}}
+                    <span class="ui green label">正式数据</span>
+                    {{end}}
+                </td>
+                <td class="right aligned">
+                    {{if and (gt .BOMID 0) (not .PendingOperation)}}
+                    <button type="button" class="ui tiny basic button"
+                        data-action="bom-update"
+                        data-bom-id="{{.BOMID}}"
+                        data-material-id="{{.MaterialID}}"
+                        data-material-code="{{.MaterialCode}}"
+                        data-material-name="{{.MaterialName}}"
+                        data-quantity="{{.Quantity}}"
+                        data-unit="{{.Unit}}"
+                        data-remark="{{.Remark}}">
+                        修改
+                    </button>
+                    <form method="post" class="tw-inline-block"
+                        action="{{AppSubUrl}}/odm/products/{{$.Product.ID}}/bom/{{.BOMID}}/delete"
+                        data-confirm="确定暂存删除吗？">
+                        {{$.CsrfTokenHtml}}
+                        <input type="hidden" name="version_id" value="{{$.CurrentVersion.ID}}">
+                        <button class="ui tiny basic red button" type="submit">删除</button>
+                    </form>
+                    {{else if .PendingOperation}}
+                    <span class="text grey">请在下方撤销</span>
+                    {{end}}
+                </td>
+            </tr>
+            {{else}}
+            <tr>
+                <td colspan="7" class="center aligned text grey">当前没有 BOM 明细</td>
+            </tr>
+            {{end}}
+        </tbody>
+    </table>
 
-	<table class="ui very basic table">
-		<thead>
-			<tr>
-				<th>物料编码</th>
-				<th>物料名称</th>
-				<th>用量</th>
-				<th>单位</th>
-				<th>备注</th>
-				<th>变更状态</th>
-				<th class="right aligned">操作</th>
-			</tr>
-		</thead>
+    <div class="ui divider"></div>
 
-		<tbody>
-			{{range .BOMLines}}
-			<tr>
-				<td><code>{{.MaterialCode}}</code></td>
-				<td>{{.MaterialName}}</td>
-				<td>{{.Quantity}}</td>
-				<td>{{.Unit}}</td>
-				<td>{{.Remark}}</td>
-				<td>
-					{{if .PendingOperation}}
-						<span class="ui orange label">
-							待{{if eq .PendingOperation "create"}}新增{{else}}修改{{end}}
-						</span>
-					{{else}}
-						<span class="ui green label">正式数据</span>
-					{{end}}
-				</td>
-				<td class="right aligned">
-					{{if and (gt .BOMID 0) (not .PendingOperation)}}
-						<button type="button"
-							class="ui tiny basic button"
-							onclick="openBOMEditor(
-								'update',
-								'{{.BOMID}}',
-								'{{.MaterialID}}',
-								'{{.Quantity}}',
-								'{{.Unit}}',
-								'{{.Remark}}'
-							)">
-							修改
-						</button>
+    <h4 class="ui dividing header">
+        待提交 BOM 变更
+        <span class="ui mini orange label">{{.BOMChangeCount}}</span>
+    </h4>
 
-						<form method="post"
-							style="display:inline"
-							action="{{AppSubUrl}}/odm/products/{{$.Product.ID}}/bom/{{.BOMID}}/delete"
-							onsubmit="return confirm('确定暂存删除吗？');">
-
-							{{$.CsrfTokenHtml}}
-							<input type="hidden" name="version_id"
-								value="{{$.CurrentVersion.ID}}">
-
-							<button class="ui tiny basic red button" type="submit">
-								删除
-							</button>
-						</form>
-					{{else if .PendingOperation}}
-						<span class="text grey">请在下方撤销</span>
-					{{end}}
-				</td>
-			</tr>
-			{{else}}
-			<tr>
-				<td colspan="7" class="center aligned text grey">
-					当前没有 BOM 明细
-				</td>
-			</tr>
-			{{end}}
-		</tbody>
-	</table>
-
-	<div class="ui divider"></div>
-
-	<h4 class="ui dividing header">
-		待提交 BOM 变更
-		<span class="ui mini orange label">{{.BOMChangeCount}}</span>
-	</h4>
-
-	<table class="ui very basic table">
-		<thead>
-			<tr>
-				<th>记录编号</th>
-				<th>变更类型</th>
-				<th>BOM ID</th>
-				<th>创建时间</th>
-				<th>操作</th>
-			</tr>
-		</thead>
-		<tbody>
-			{{range .BOMChanges}}
-			<tr>
-				<td>{{.ID}}</td>
-				<td>
-					{{if eq .Operation "create"}}新增
-					{{else if eq .Operation "update"}}修改
-					{{else}}删除{{end}}
-				</td>
-				<td>{{.BOMID}}</td>
-				<td>{{DateUtils.TimeSince .CreatedAt}}</td>
-				<td>
-					<form method="post"
-						action="{{AppSubUrl}}/odm/products/{{$.Product.ID}}/bom/changes/{{.ID}}/cancel"
-						onsubmit="return confirm('确定撤销该变更吗？');">
-
-						{{$.CsrfTokenHtml}}
-						<input type="hidden" name="version_id"
-							value="{{$.CurrentVersion.ID}}">
-
-						<button class="ui tiny basic red button" type="submit">
-							撤销
-						</button>
-					</form>
-				</td>
-			</tr>
-			{{else}}
-			<tr>
-				<td colspan="5" class="center aligned text grey">
-					暂无待提交 BOM 变更
-				</td>
-			</tr>
-			{{end}}
-		</tbody>
-	</table>
-
+    <table class="ui very basic table">
+        <thead>
+            <tr>
+                <th>记录编号</th>
+                <th>变更类型</th>
+                <th>BOM ID</th>
+                <th>创建时间</th>
+                <th>操作</th>
+            </tr>
+        </thead>
+        <tbody>
+            {{range .BOMChanges}}
+            <tr>
+                <td>{{.ID}}</td>
+                <td>
+                    {{if eq .Operation "create"}}新增
+                    {{else if eq .Operation "update"}}修改
+                    {{else}}删除{{end}}
+                </td>
+                <td>{{.BOMID}}</td>
+                <td>{{DateUtils.TimeSince .CreatedAt}}</td>
+                <td>
+                    <form method="post"
+                        action="{{AppSubUrl}}/odm/products/{{$.Product.ID}}/bom/changes/{{.ID}}/cancel"
+                        data-confirm="确定撤销该变更吗？">
+                        {{$.CsrfTokenHtml}}
+                        <input type="hidden" name="version_id" value="{{$.CurrentVersion.ID}}">
+                        <button class="ui tiny basic red button" type="submit">撤销</button>
+                    </form>
+                </td>
+            </tr>
+            {{else}}
+            <tr>
+                <td colspan="5" class="center aligned text grey">暂无待提交 BOM 变更</td>
+            </tr>
+            {{end}}
+        </tbody>
+    </table>
 </div>
 
-<!-- BOM 编辑窗口 -->
-<div class="ui modal" id="bom-editor-modal">
-	<div class="header" id="bom-editor-title">新增 BOM 物料</div>
+<!-- BOM 编辑弹窗：使用 Gitea 原生 Modal -->
+<dialog id="bom-editor-modal" class="modal-dialog">
+    <div class="header" id="bom-editor-title">新增 BOM 物料</div>
+    <div class="content">
+        <form class="ui form" id="bom-editor-form" method="post"
+            action="{{AppSubUrl}}/odm/products/{{.Product.ID}}/bom/create">
 
-	<div class="content">
-		<form class="ui form" id="bom-editor-form"
-			method="post"
-			action="{{AppSubUrl}}/odm/products/{{.Product.ID}}/bom/create">
+            {{.CsrfTokenHtml}}
+            <input type="hidden" name="version_id" value="{{.CurrentVersion.ID}}">
+            <input type="hidden" name="material_id" id="bom-material-id">
 
-			{{.CsrfTokenHtml}}
+            <div class="required field">
+                <label>物料</label>
+                <div class="ui action input">
+                    <input type="text" id="bom-material-display"
+                        placeholder="请选择物料" readonly required>
+                    <button class="ui button" type="button" data-action="bom-pick-material">
+                        选择物料
+                    </button>
+                </div>
+            </div>
 
-			<input type="hidden" name="version_id"
-				value="{{.CurrentVersion.ID}}">
+            <div class="two fields">
+                <div class="required field">
+                    <label>用量</label>
+                    <input type="number" name="quantity" id="bom-quantity"
+                        min="0.000001" step="0.000001" required>
+                </div>
+                <div class="required field">
+                    <label>计量单位</label>
+                    <input type="text" name="unit" id="bom-unit" required>
+                </div>
+            </div>
 
-			<input type="hidden" name="material_id" id="bom-material-id">
+            <div class="field">
+                <label>备注</label>
+                <textarea name="remark" id="bom-remark" rows="2"></textarea>
+            </div>
+        </form>
+    </div>
+    <div class="actions">
+        <button type="button" class="ui cancel button">取消</button>
+        <button type="button" class="ui primary button" data-action="bom-save">
+            暂存变更
+        </button>
+    </div>
+</dialog>
 
-			<div class="required field">
-				<label>物料</label>
-				<div class="ui action input">
-					<input type="text" id="bom-material-display"
-						placeholder="请选择物料" readonly required>
-					<button class="ui button" type="button"
-						onclick="$('#bom-material-picker').modal('show')">
-						选择物料
-					</button>
-				</div>
-			</div>
+<!-- 物料选择弹窗 -->
+<dialog id="bom-material-picker" class="modal-dialog">
+    <div class="header">选择物料</div>
+    <div class="content">
+        <div class="ui fluid icon input">
+            <input type="text" id="bom-material-search"
+                placeholder="搜索物料编码、名称、规格">
+            {{svg "octicon-search"}}
+        </div>
 
-			<div class="two fields">
-				<div class="required field">
-					<label>用量</label>
-					<input type="number" name="quantity" id="bom-quantity"
-						min="0.000001" step="0.000001" required>
-				</div>
-
-				<div class="required field">
-					<label>计量单位</label>
-					<input type="text" name="unit" id="bom-unit" required>
-				</div>
-			</div>
-
-			<div class="field">
-				<label>备注</label>
-				<textarea name="remark" id="bom-remark" rows="2"></textarea>
-			</div>
-		</form>
-	</div>
-
-	<div class="actions">
-		<div class="ui cancel button">取消</div>
-		<button class="ui primary button" type="button"
-			onclick="document.getElementById('bom-editor-form').requestSubmit()">
-			暂存变更
-		</button>
-	</div>
-</div>
-
-<!-- 物料选择窗口 -->
-<div class="ui large modal" id="bom-material-picker">
-	<div class="header">选择物料</div>
-
-	<div class="content">
-		<div class="ui fluid icon input">
-			<input type="text" id="bom-material-search"
-				placeholder="搜索物料编码、名称、规格">
-			{{svg "octicon-search"}}
-		</div>
-
-		<table class="ui very basic selectable table">
-			<thead>
-				<tr>
-					<th>物料编码</th>
-					<th>物料名称</th>
-					<th>分类</th>
-					<th>规格</th>
-					<th>单位</th>
-					<th></th>
-				</tr>
-			</thead>
-			<tbody id="bom-material-results">
-				{{range .BOMMaterials}}
-				<tr class="bom-material-row"
-					data-id="{{.ID}}"
-					data-code="{{.MaterialCode}}"
-					data-name="{{.MaterialName}}"
-					data-category="{{.CategoryName}}"
-					data-spec="{{.Specification}}"
-					data-unit="{{.Unit}}">
-					<td><code>{{.MaterialCode}}</code></td>
-					<td>{{.MaterialName}}</td>
-					<td>{{.CategoryName}}</td>
-					<td>{{.Specification}}</td>
-					<td>{{.Unit}}</td>
-					<td>
-						<button type="button" class="ui tiny primary button"
-							onclick="selectBOMMaterial(this)">
-							选择
-						</button>
-					</td>
-				</tr>
-				{{else}}
-				<tr>
-					<td colspan="6" class="center aligned text grey">
-						暂无启用物料
-					</td>
-				</tr>
-				{{end}}
-			</tbody>
-		</table>
-	</div>
-
-	<div class="actions">
-		<div class="ui cancel button">关闭</div>
-	</div>
-</div>
-
-<script>
-function openBOMEditor(operation, bomID, materialID, quantity, unit, remark) {
-	const form = document.getElementById('bom-editor-form');
-
-	if (operation === 'create') {
-		form.action = '{{AppSubUrl}}/odm/products/{{.Product.ID}}/bom/create';
-		document.getElementById('bom-editor-title').textContent = '新增 BOM 物料';
-		document.getElementById('bom-material-id').value = '';
-		document.getElementById('bom-material-display').value = '';
-		document.getElementById('bom-material-display').readOnly = true;
-		document.getElementById('bom-quantity').value = '';
-		document.getElementById('bom-unit').value = '';
-		document.getElementById('bom-remark').value = '';
-	} else {
-		form.action = '{{AppSubUrl}}/odm/products/{{.Product.ID}}/bom/' + bomID + '/update';
-		document.getElementById('bom-editor-title').textContent = '修改 BOM 物料';
-
-		const row = document.querySelector('.bom-material-row[data-id="' + materialID + '"]');
-		document.getElementById('bom-material-id').value = materialID;
-		document.getElementById('bom-material-display').value =
-			row ? row.dataset.code + ' - ' + row.dataset.name : materialID;
-
-		document.getElementById('bom-quantity').value = quantity;
-		document.getElementById('bom-unit').value = unit;
-		document.getElementById('bom-remark').value = remark;
-	}
-
-	$('#bom-editor-modal').modal('show');
-}
-
-function selectBOMMaterial(button) {
-	const row = button.closest('.bom-material-row');
-
-	document.getElementById('bom-material-id').value = row.dataset.id;
-	document.getElementById('bom-material-display').value =
-		row.dataset.code + ' - ' + row.dataset.name;
-
-	document.getElementById('bom-unit').value = row.dataset.unit;
-
-	$('#bom-material-picker').modal('hide');
-}
-
-document.addEventListener('DOMContentLoaded', function () {
-	const search = document.getElementById('bom-material-search');
-
-	if (search) {
-		search.addEventListener('input', function () {
-			const keyword = this.value.trim().toLowerCase();
-
-			document.querySelectorAll('.bom-material-row').forEach(function (row) {
-				const content = [
-					row.dataset.code,
-					row.dataset.name,
-					row.dataset.category,
-					row.dataset.spec
-				].join(' ').toLowerCase();
-
-				row.style.display = content.includes(keyword) ? '' : 'none';
-			});
-		});
-	}
-});
-</script>
+        <div class="ui table-container">
+            <table class="ui very basic selectable table">
+                <thead>
+                    <tr>
+                        <th>物料编码</th>
+                        <th>物料名称</th>
+                        <th>分类</th>
+                        <th>规格</th>
+                        <th>单位</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody id="bom-material-results">
+                    {{range .BOMMaterials}}
+                    <tr class="bom-material-row"
+                        data-id="{{.ID}}"
+                        data-code="{{.MaterialCode}}"
+                        data-name="{{.MaterialName}}"
+                        data-category="{{.CategoryName}}"
+                        data-spec="{{.Specification}}"
+                        data-unit="{{.Unit}}">
+                        <td><code>{{.MaterialCode}}</code></td>
+                        <td>{{.MaterialName}}</td>
+                        <td>{{.CategoryName}}</td>
+                        <td>{{.Specification}}</td>
+                        <td>{{.Unit}}</td>
+                        <td>
+                            <button type="button" class="ui tiny primary button"
+                                data-action="bom-select-material">选择</button>
+                        </td>
+                    </tr>
+                    {{else}}
+                    <tr>
+                        <td colspan="6" class="center aligned text grey">暂无启用物料</td>
+                    </tr>
+                    {{end}}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    <div class="actions">
+        <button type="button" class="ui cancel button">关闭</button>
+    </div>
+</dialog>
 
 {{end}}
