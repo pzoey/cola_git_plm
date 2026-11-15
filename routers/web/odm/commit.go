@@ -97,6 +97,18 @@ func CommitWorkspace(ctx *context.Context) {
 	ctx.Data["Workspace"] = workspace
 	ctx.Data["Changes"] = changes
 
+	// 当前产品版本是否存在进行中的发版任务。
+	hasActiveRelease, err := odm_service.HasActiveProductRelease(
+		ctx,
+		versionID,
+	)
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+
+	ctx.Data["HasActiveRelease"] = hasActiveRelease
+
 	// BOM 正式数据及待提交变更
 	bomLines, err := odm_service.ListBOMLines(ctx, versionID)
 	if err != nil {
@@ -331,16 +343,7 @@ func UploadWorkspaceFile(ctx *context.Context) {
 		}
 	}
 
-	active, err := odm_service.HasActiveProductRelease(ctx, versionID)
-
-	if err == nil && active {
-		ctx.Flash.Warning(
-			"已有发版任务进行中，本次文件变更未纳入当前发版，暂不能提交",
-		)
-	} else {
-		ctx.Flash.Success("所选文件已加入待提交工作区")
-	}
-
+	ctx.Flash.Success("所选文件已加入待提交工作区")
 	ctx.Redirect(redirectURL)
 }
 

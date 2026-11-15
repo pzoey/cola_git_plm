@@ -38,6 +38,31 @@
             </div>
         </div>
 
+         <!-- 发版审批状态提示 -->
+        {{if .HasActiveRelease}}
+            <div class="ui warning message">
+                <div class="header">
+                    <i class="octicon octicon-tag"></i>
+                    当前产品版本正在发版审批
+                </div>
+
+                <p>
+                    本次发版已经冻结当前 Commit 和 BOM 快照。
+                </p>
+
+                <p>
+                    你仍然可以新增、修改或撤销工程资料及 BOM 变更，
+                    但这些变更不会纳入当前发版。
+                    在发版审批结束之前，禁止提交工程变更。
+                </p>
+
+                <a href="{{AppSubUrl}}/odm/products/{{.Product.ID}}?tab=releases&amp;version_id={{.CurrentVersion.ID}}">
+                    查看发版任务
+                    {{svg "octicon-arrow-right"}}
+                </a>
+            </div>
+        {{end}}
+
         <!-- Body：根据工作区状态显示操作 -->
         {{if eq .Workspace.Status "open"}}
 
@@ -200,8 +225,13 @@
                         </div>
                     </div>
                     <button type="submit" class="ui primary button"
-                        {{if eq .ChangeCount 0}}disabled{{end}}>
-                        {{svg "octicon-git-commit"}} 提交工程变更
+                        {{if or (eq .ChangeCount 0) .HasActiveRelease}}disabled{{end}}>
+                        {{svg "octicon-git-commit"}}
+                        {{if .HasActiveRelease}}
+                            发版审批中，暂不能提交
+                        {{else}}
+                            提交工程变更
+                        {{end}}
                     </button>
                 </div>
             </form>

@@ -776,209 +776,208 @@
         {{end}}
 
 
-	</div>
-</div>
+        {{if eq .ActiveTab "releases"}}
 
+            <div class="ui bottom attached segment">
 
-{{if eq .ActiveTab "releases"}}
-
-    <div class="ui bottom attached segment">
-
-        <h3 class="ui header">
-            {{svg "octicon-tag"}}
-            正式发布管理
-            <div class="sub header">
-                {{.CurrentVersion.VersionCode}}
-                · {{.CurrentVersion.BranchName}}
-            </div>
-        </h3>
-
-        {{if and .CurrentVersion .CanWriteCode}}
-
-            {{if .HasPendingRelease}}
-
-                <div class="ui warning message">
-                    <strong>已有发版任务进行中</strong>
-                    <p>
-                        当前产品版本正在审批。
-                        新产生的工程变更不属于本次发版，
-                        暂时不能提交。
-                    </p>
-                </div>
-
-            {{else}}
-
-                <div class="ui info message">
-                    创建发版任务前，系统会检查所有用户的待提交文件
-                    和 BOM 变更，并冻结当前 Commit SHA 与 BOM 快照。
-                </div>
-
-                <form class="ui form"
-                    method="post"
-                    action="{{AppSubUrl}}/odm/products/{{.Product.ID}}/releases">
-
-                    <input type="hidden"
-                        name="_csrf"
-                        value="{{.CsrfToken}}">
-
-                    <input type="hidden"
-                        name="version_id"
-                        value="{{.CurrentVersionID}}">
-
-                    <div class="field">
-                        <label>发版 Tag</label>
-                        <input
-                            type="text"
-                            name="tag_name"
-                            placeholder="例如 v1.0.0"
-                            required>
+                <h3 class="ui header">
+                    {{svg "octicon-tag"}}
+                    正式发布管理
+                    <div class="sub header">
+                        {{.CurrentVersion.VersionCode}}
+                        · {{.CurrentVersion.BranchName}}
                     </div>
+                </h3>
 
-                    <button class="ui primary button" type="submit">
-                        {{svg "octicon-tag"}}
-                        创建发版任务
-                    </button>
+                {{if and .CurrentVersion .CanWriteCode}}
 
-                </form>
+                    {{if .HasPendingRelease}}
 
-            {{end}}
+                        <div class="ui warning message">
+                            <strong>已有发版任务进行中</strong>
+                            <p>
+                                当前产品版本正在审批。
+                                新产生的工程变更不属于本次发版，
+                                暂时不能提交。
+                            </p>
+                        </div>
 
-        {{end}}
+                    {{else}}
 
-        <div class="ui divider"></div>
+                        <div class="ui info message">
+                            创建发版任务前，系统会检查所有用户的待提交文件
+                            和 BOM 变更，并冻结当前 Commit SHA 与 BOM 快照。
+                        </div>
 
-        <h4>发版历史</h4>
+                        <form class="ui form"
+                            method="post"
+                            action="{{AppSubUrl}}/odm/products/{{.Product.ID}}/releases">
 
-        <table class="ui very basic table">
+                            <input type="hidden"
+                                name="_csrf"
+                                value="{{.CsrfToken}}">
 
-            <thead>
-                <tr>
-                    <th>发版版本</th>
-                    <th>Git Tag</th>
-                    <th>Commit SHA</th>
-                    <th>状态</th>
-                    <th>创建时间</th>
-                    <th>操作</th>
-                </tr>
-            </thead>
+                            <input type="hidden"
+                                name="version_id"
+                                value="{{.CurrentVersionID}}">
 
-            <tbody>
+                            <div class="field">
+                                <label>发版 Tag</label>
+                                <input
+                                    type="text"
+                                    name="tag_name"
+                                    placeholder="例如 v1.0.0"
+                                    required>
+                            </div>
 
-                {{range .ProductReleases}}
+                            <button class="ui primary button" type="submit">
+                                {{svg "octicon-tag"}}
+                                创建发版任务
+                            </button>
 
-                    <tr>
+                        </form>
 
-                        <td>
-                            <strong>{{.ReleaseVersion}}</strong>
-                        </td>
-
-                        <td>
-                            <code>{{.GitTag}}</code>
-                        </td>
-
-                        <td>
-                            <code>{{.CommitSHA}}</code>
-                        </td>
-
-                        <td>
-
-                            {{if eq .ReleaseStatus "pending_approval"}}
-
-                                <span class="ui yellow label">
-                                    审批中
-                                </span>
-
-                            {{else if eq .ReleaseStatus "released"}}
-
-                                <span class="ui green label">
-                                    已发布
-                                </span>
-
-                            {{else if eq .ReleaseStatus "rejected"}}
-
-                                <span class="ui red label">
-                                    已拒绝
-                                </span>
-
-                            {{else}}
-
-                                <span class="ui label">
-                                    {{.ReleaseStatus}}
-                                </span>
-
-                            {{end}}
-
-                        </td>
-
-                        <td>
-                            {{DateUtils.TimeSince .CreatedAt}}
-                        </td>
-
-                        <td>
-
-                            {{if and
-                                (eq .ReleaseStatus "pending_approval")
-                                $.CanWriteCode
-                            }}
-
-                                <div class="tw-flex tw-gap-2">
-
-                                    <form method="post"
-                                        action="{{AppSubUrl}}/odm/products/{{$.Product.ID}}/releases/{{.ID}}/approve">
-
-                                        <input type="hidden"
-                                            name="_csrf"
-                                            value="{{$.CsrfToken}}">
-
-                                        <button class="ui mini primary button"
-                                            type="submit"
-                                            onclick="return confirm('确认审批通过并创建正式 Git Tag？');">
-                                            通过
-                                        </button>
-
-                                    </form>
-
-                                    <form method="post"
-                                        action="{{AppSubUrl}}/odm/products/{{$.Product.ID}}/releases/{{.ID}}/reject">
-
-                                        <input type="hidden"
-                                            name="_csrf"
-                                            value="{{$.CsrfToken}}">
-
-                                        <button class="ui mini button"
-                                            type="submit"
-                                            onclick="return confirm('确认拒绝本次发版？');">
-                                            拒绝
-                                        </button>
-
-                                    </form>
-
-                                </div>
-
-                            {{end}}
-
-                        </td>
-
-                    </tr>
-
-                {{else}}
-
-                    <tr>
-                        <td colspan="6"
-                            class="center aligned text grey">
-                            暂无发版记录
-                        </td>
-                    </tr>
+                    {{end}}
 
                 {{end}}
 
-            </tbody>
+                <div class="ui divider"></div>
 
-        </table>
+                <h4>发版历史</h4>
 
-    </div>
+                <table class="ui very basic table">
 
-{{end}}
+                    <thead>
+                        <tr>
+                            <th>发版版本</th>
+                            <th>Git Tag</th>
+                            <th>Commit SHA</th>
+                            <th>状态</th>
+                            <th>创建时间</th>
+                            <th>操作</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+
+                        {{range .ProductReleases}}
+
+                            <tr>
+
+                                <td>
+                                    <strong>{{.ReleaseVersion}}</strong>
+                                </td>
+
+                                <td>
+                                    <code>{{.GitTag}}</code>
+                                </td>
+
+                                <td>
+                                    <code>{{.CommitSHA}}</code>
+                                </td>
+
+                                <td>
+
+                                    {{if eq .ReleaseStatus "pending_approval"}}
+
+                                        <span class="ui yellow label">
+                                            审批中
+                                        </span>
+
+                                    {{else if eq .ReleaseStatus "released"}}
+
+                                        <span class="ui green label">
+                                            已发布
+                                        </span>
+
+                                    {{else if eq .ReleaseStatus "rejected"}}
+
+                                        <span class="ui red label">
+                                            已拒绝
+                                        </span>
+
+                                    {{else}}
+
+                                        <span class="ui label">
+                                            {{.ReleaseStatus}}
+                                        </span>
+
+                                    {{end}}
+
+                                </td>
+
+                                <td>
+                                    {{DateUtils.TimeSince .CreatedAt}}
+                                </td>
+
+                                <td>
+
+                                    {{if and
+                                        (eq .ReleaseStatus "pending_approval")
+                                        $.CanWriteCode
+                                    }}
+
+                                        <div class="tw-flex tw-gap-2">
+
+                                            <form method="post"
+                                                action="{{AppSubUrl}}/odm/products/{{$.Product.ID}}/releases/{{.ID}}/approve">
+
+                                                <input type="hidden"
+                                                    name="_csrf"
+                                                    value="{{$.CsrfToken}}">
+
+                                                <button class="ui mini primary button"
+                                                    type="submit"
+                                                    onclick="return confirm('确认审批通过并创建正式 Git Tag？');">
+                                                    通过
+                                                </button>
+
+                                            </form>
+
+                                            <form method="post"
+                                                action="{{AppSubUrl}}/odm/products/{{$.Product.ID}}/releases/{{.ID}}/reject">
+
+                                                <input type="hidden"
+                                                    name="_csrf"
+                                                    value="{{$.CsrfToken}}">
+
+                                                <button class="ui mini button"
+                                                    type="submit"
+                                                    onclick="return confirm('确认拒绝本次发版？');">
+                                                    拒绝
+                                                </button>
+
+                                            </form>
+
+                                        </div>
+
+                                    {{end}}
+
+                                </td>
+
+                            </tr>
+
+                        {{else}}
+
+                            <tr>
+                                <td colspan="6"
+                                    class="center aligned text grey">
+                                    暂无发版记录
+                                </td>
+                            </tr>
+
+                        {{end}}
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+        {{end}}
+
+	</div>
+</div>
 
 
 {{template "base/footer" .}}
