@@ -256,7 +256,9 @@ func ProductDetail(ctx *context.Context) {
 	}
 
 	activeTab := ctx.FormString("tab")
-	if activeTab == "" {
+
+	switch activeTab {
+	case "", "versions":
 		activeTab = "files"
 	}
 
