@@ -531,16 +531,31 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 		odm.ProductCreate,
 	)
 
-	// // 产品升级
-	// m.Get("/odm/products/versions/new",
-	// 	reqSignIn,
-	// 	odm.ProductVersionNew,
-	// )
+	// 产品升级：基于正式发布版本创建新研发版本
+	m.Get(
+		"/odm/products/{id}/versions/new",
+		reqSignIn,
+		odm.ProductVersionFromReleaseNew,
+	)
 
-	// m.Post("/odm/products/{id}/versions",
-	// 	reqSignIn,
-	// 	odm.ProductVersionCreate,
-	// )
+	m.Post(
+		"/odm/products/{id}/versions",
+		reqSignIn,
+		odm.ProductVersionFromReleaseCreate,
+	)
+
+	// 产品派生：基于正式发布版本创建独立产品
+	m.Get(
+		"/odm/products/{id}/derive",
+		reqSignIn,
+		odm.ProductDeriveNew,
+	)
+
+	m.Post(
+		"/odm/products/{id}/derive",
+		reqSignIn,
+		odm.ProductDeriveCreate,
+	)
 
 	// 分类动态属性
 	m.Get("/odm/categories/{id}/product-attributes",

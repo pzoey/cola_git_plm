@@ -1,0 +1,89 @@
+
+{{template "base/head" .}}
+
+<div class="page-content odm-page">
+    <div class="ui container">
+        {{template "base/alert" .}}
+
+        <h2 class="ui header">从正式发布版本升级</h2>
+        <p class="muted">{{.Product.ProductName}}（{{.Product.ProductCode}}）</p>
+
+        <form class="ui form" method="get"
+              action="{{AppSubUrl}}/odm/products/{{.Product.ID}}/versions/new">
+            <div class="ui segment">
+                <div class="required field">
+                    <label>来源研发版本</label>
+                    <select name="source_version_id"
+                            onchange="this.form.submit()" required>
+                        <option value="">请选择版本</option>
+                        {{range .Versions}}
+                        <option value="{{.ID}}"
+                            {{if eq .ID $.SourceVersionID}}selected{{end}}>
+                            {{.VersionCode}} - {{.VersionName}}
+                        </option>
+                        {{end}}
+                    </select>
+                </div>
+            </div>
+        </form>
+
+        {{if gt .SourceVersionID 0}}
+        <form class="ui form" method="post"
+              action="{{AppSubUrl}}/odm/products/{{.Product.ID}}/versions">
+            {{.CsrfTokenHtml}}
+
+            <div class="ui segment">
+                <div class="required field">
+                    <label>正式发布版本</label>
+                    <select name="release_id" required>
+                        <option value="">请选择正式发布记录</option>
+                        {{range .Releases}}
+                        <option value="{{.ID}}">
+                            {{.ReleaseVersion}} / {{.GitTag}}
+                        </option>
+                        {{end}}
+                    </select>
+                </div>
+
+                {{if not .Releases}}
+                <div class="ui warning message">
+                    当前研发版本没有已正式发布的版本，不能创建升级版本。
+                </div>
+                {{end}}
+            </div>
+
+            <div class="ui segment">
+                <h3 class="ui dividing header">新研发版本信息</h3>
+
+                <div class="required field">
+                    <label>版本编号</label>
+                    <input name="version_code" placeholder="例如 V1.1" required>
+                </div>
+
+                <div class="field">
+                    <label>版本名称</label>
+                    <input name="version_name">
+                </div>
+
+                <div class="field">
+                    <label>版本说明</label>
+                    <textarea name="description" rows="3"></textarea>
+                </div>
+            </div>
+
+            <div style="display:flex;justify-content:flex-end;gap:12px">
+                <a class="ui button"
+                   href="{{AppSubUrl}}/odm/products/{{.Product.ID}}">
+                    取消
+                </a>
+                <button class="ui primary button" type="submit"
+                        {{if not .Releases}}disabled{{end}}>
+                    创建升级版本
+                </button>
+            </div>
+        </form>
+        {{end}}
+    </div>
+</div>
+
+{{template "base/footer" .}}
