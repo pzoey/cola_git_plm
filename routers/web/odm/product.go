@@ -825,6 +825,14 @@ func ProductDeriveNew(ctx *context.Context) {
 // ProductDeriveCreate creates a new independent derived product.
 func ProductDeriveCreate(ctx *context.Context) {
 	sourceProductID := ctx.PathParamInt64("id")
+	sourceVersionID := ctx.FormInt64("source_version_id")
+
+	redirectURL := setting.AppSubURL +
+		fmt.Sprintf(
+			"/odm/products/%d/derive?source_version_id=%d",
+			sourceProductID,
+			sourceVersionID,
+		)
 
 	input := odm_service.DeriveProductInput{
 		SourceProductID:    sourceProductID,
@@ -844,13 +852,7 @@ func ProductDeriveCreate(ctx *context.Context) {
 	)
 	if err != nil {
 		ctx.Flash.Error(err.Error(), true)
-		ctx.Redirect(
-			setting.AppSubURL +
-				fmt.Sprintf(
-					"/odm/products/%d/derive",
-					sourceProductID,
-				),
-		)
+		ctx.Redirect(redirectURL)
 		return
 	}
 

@@ -34,6 +34,9 @@
         <form class="ui form" method="post"
               action="{{AppSubUrl}}/odm/products/{{.Product.ID}}/derive">
             {{.CsrfTokenHtml}}
+            <input type="hidden"
+                name="source_version_id"
+                value="{{.SourceVersionID}}">
 
             <div class="ui segment">
                 <div class="required field">
