@@ -386,6 +386,7 @@ func loadProductFiles(
 }
 
 // loadProductDirectory prepares the directory listing.
+
 func loadProductDirectory(
 	ctx *context.Context,
 	detail *odm_service.ProductDetailData,
@@ -413,10 +414,29 @@ func loadProductDirectory(
 		return
 	}
 
-	items := make([]ProductFileItem, 0, len(entries))
+	// 读取当前用户、当前版本的待提交文件变更。
+	pendingChanges, err := odm_service.GetCommitWorkspaceFileChanges(
+		ctx,
+		ctx.Doer,
+		detail.Product.ID,
+		version.ID,
+	)
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+
+	pendingByPath := make(map[string]odm_service.CommitWorkspaceChange, len(pendingChanges))
+	for _, change := range pendingChanges {
+		pendingByPath[change.Path] = change
+	}
+
+	items := make([]ProductFileItem, 0, len(entries)+len(pendingChanges))
+	existingPaths := make(map[string]bool)
 
 	for _, entry := range entries {
 		fullPath := path.Join(treePath, entry.Name())
+		existingPaths[fullPath] = true
 
 		fileURL := fmt.Sprintf(
 			"%s/odm/products/%d?tab=files&version_id=%d&path=%s",
@@ -426,12 +446,44 @@ func loadProductDirectory(
 			url.QueryEscape(fullPath),
 		)
 
-		items = append(items, ProductFileItem{
+		item := ProductFileItem{
 			Name:  entry.Name(),
 			Path:  fullPath,
 			URL:   fileURL,
 			Size:  entry.GetSize(ctx, gitRepo),
 			IsDir: entry.IsDir(),
+		}
+
+		if change, ok := pendingByPath[fullPath]; ok {
+			item.PendingOperation = change.Operation
+
+			if change.Operation == "update" {
+				item.Size = change.Size
+			}
+		}
+
+		items = append(items, item)
+	}
+
+	// 将尚未进入正式 Branch 的新增文件也显示出来。
+	for _, change := range pendingChanges {
+		if change.Operation != "create" {
+			continue
+		}
+
+		if existingPaths[change.Path] {
+			continue
+		}
+
+		if path.Dir(change.Path) != treePath {
+			continue
+		}
+
+		items = append(items, ProductFileItem{
+			Name:             path.Base(change.Path),
+			Path:             change.Path,
+			Size:             change.Size,
+			PendingOperation: "create",
 		})
 	}
 
