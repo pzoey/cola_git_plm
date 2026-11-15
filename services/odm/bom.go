@@ -45,9 +45,6 @@ func ListBOMLines(
 	if err := validateBOMProductVersion(ctx, productVersionID); err != nil {
 		return nil, err
 	}
-	if err := EnsureBOMWorkspaceWritable(ctx, productVersionID); err != nil {
-		return nil, err
-	}
 
 	formal, err := odm_model.ListBOM(ctx, productVersionID)
 	if err != nil {
@@ -149,6 +146,9 @@ func CreateBOMLineChange(
 	if err := validateBOMProductVersion(ctx, productVersionID); err != nil {
 		return err
 	}
+	if err := EnsureBOMWorkspaceWritable(ctx, productVersionID); err != nil {
+		return err
+	}
 
 	if userID <= 0 {
 		return fmt.Errorf("创建人无效")
@@ -204,6 +204,10 @@ func UpdateBOMLineChange(
 	input BOMLineInput,
 ) error {
 	if err := validateBOMProductVersion(ctx, productVersionID); err != nil {
+		return err
+	}
+
+	if err := EnsureBOMWorkspaceWritable(ctx, productVersionID); err != nil {
 		return err
 	}
 
@@ -265,6 +269,10 @@ func DeleteBOMLineChange(
 	userID int64,
 ) error {
 	if err := validateBOMProductVersion(ctx, productVersionID); err != nil {
+		return err
+	}
+
+	if err := EnsureBOMWorkspaceWritable(ctx, productVersionID); err != nil {
 		return err
 	}
 
