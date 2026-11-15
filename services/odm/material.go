@@ -124,11 +124,58 @@ func UpdateMaterial(ctx context.Context, id int64, input MaterialInput) error {
 		return err
 	}
 
-	if err := validateMaterialAttributes(ctx, input.CategoryID, input.Attributes); err != nil {
-		return err
-	}
-
 	return db.WithTx(ctx, func(txCtx context.Context) error {
+		// 读取当前分类的属性配置。
+		configs, err := ListCategoryAttributeConfigs(txCtx, input.CategoryID)
+		if err != nil {
+			return err
+		}
+
+		// 读取数据库中已经保存的属性值。
+		existingValues, err := odm_model.ListMaterialAttributeValues(txCtx, id)
+		if err != nil {
+			return err
+		}
+
+		existingValueMap := make(map[int64]string)
+		for _, value := range existingValues {
+			existingValueMap[value.AttributeID] = value.ValueJSON
+		}
+
+		// 复制用户提交的属性值。
+		attributeValues := make(map[int64]string)
+		for attributeID, value := range input.Attributes {
+			attributeValues[attributeID] = value
+		}
+
+		// 不可编辑或不可见的属性：
+		// 忽略客户端提交，始终保留数据库中的原值。
+		for _, config := range configs {
+			if config.ValueScope != "material" {
+				continue
+			}
+
+			if !config.Editable || !config.Visible {
+				delete(attributeValues, config.AttributeID)
+
+				if oldValue, exists := existingValueMap[config.AttributeID]; exists {
+					attributeValues[config.AttributeID] = oldValue
+				}
+			}
+		}
+
+		input.Attributes = attributeValues
+
+		// 校验属性配置和必填规则。
+		if err := validateMaterialAttributes(
+			txCtx,
+			input.CategoryID,
+			input.Attributes,
+		); err != nil {
+			return err
+		}
+
+		// 更新物料主数据。
 		material.MaterialName = input.MaterialName
 		material.CategoryID = input.CategoryID
 		material.Specification = input.Specification
@@ -148,7 +195,12 @@ func UpdateMaterial(ctx context.Context, id int64, input MaterialInput) error {
 			return err
 		}
 
-		return replaceMaterialAttributeValues(txCtx, id, input.Attributes)
+		// 替换属性值，保留不可编辑及隐藏属性的历史值。
+		return replaceMaterialAttributeValues(
+			txCtx,
+			id,
+			input.Attributes,
+		)
 	})
 }
 
@@ -160,29 +212,44 @@ func SetMaterialStatus(ctx context.Context, id int64, status string) error {
 }
 
 func RemoveMaterial(ctx context.Context, id int64) error {
-	if _, err := odm_model.GetMaterialByID(ctx, id); err != nil {
-		return err
+	if id <= 0 {
+		return fmt.Errorf("RemoveMaterial: invalid material ID")
 	}
 
-	hasBOMTable, err := db.GetEngine(ctx).IsTableExist("odm_bom")
-	if err != nil {
-		return fmt.Errorf("RemoveMaterial: %w", err)
-	}
+	return db.WithTx(ctx, func(txCtx context.Context) error {
+		if _, err := odm_model.GetMaterialByID(txCtx, id); err != nil {
+			return fmt.Errorf("RemoveMaterial: %w", err)
+		}
 
-	if hasBOMTable {
-		count, err := db.GetEngine(ctx).
-			Table("odm_bom").
-			Where("material_id = ?", id).
-			Count()
+		// 已被 BOM 引用的物料禁止物理删除。
+		hasBOMTable, err := db.GetEngine(txCtx).IsTableExist("odm_bom")
 		if err != nil {
 			return fmt.Errorf("RemoveMaterial: %w", err)
 		}
-		if count > 0 {
-			return fmt.Errorf("物料已经被BOM引用，不能删除，请停用物料")
-		}
-	}
 
-	return odm_model.DeleteMaterial(ctx, id)
+		if hasBOMTable {
+			count, err := db.GetEngine(txCtx).
+				Table("odm_bom").
+				Where("material_id = ?", id).
+				Count()
+			if err != nil {
+				return fmt.Errorf("RemoveMaterial: %w", err)
+			}
+			if count > 0 {
+				return fmt.Errorf("物料已经被BOM引用，不能删除，请停用物料")
+			}
+		}
+
+		// 同步清理物料扩展属性值。
+		_, err = db.GetEngine(txCtx).
+			Where("material_id = ?", id).
+			Delete(new(odm_model.AttributeValue))
+		if err != nil {
+			return fmt.Errorf("RemoveMaterial: delete attribute values: %w", err)
+		}
+
+		return odm_model.DeleteMaterial(txCtx, id)
+	})
 }
 
 func validateMaterialReferences(
@@ -257,13 +324,15 @@ func validateMaterialAttributes(
 			return fmt.Errorf("提交了未配置的物料属性：%d", id)
 		}
 
-		if config.Required && isMaterialAttributeValueEmpty(value) {
+		if config.Visible && config.Required &&
+			isMaterialAttributeValueEmpty(value) {
 			return fmt.Errorf("物料属性 %s 为必填项", config.AttributeName)
 		}
 	}
 
 	for id, config := range allowed {
-		if config.Required && isMaterialAttributeValueEmpty(values[id]) {
+		if config.Visible && config.Required &&
+			isMaterialAttributeValueEmpty(values[id]) {
 			return fmt.Errorf("物料属性 %s 为必填项", config.AttributeName)
 		}
 	}

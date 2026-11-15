@@ -158,12 +158,15 @@
 			{{range .MaterialAttributes}}
 			<div class="{{if .Required}}required {{end}}field">
 				<label>
-					{{.AttributeName}}
-					{{if .Unit}}（{{.Unit}}）{{end}}
-				</label>
+                    {{.AttributeName}}
+                    {{if .Unit}}（{{.Unit}}）{{end}}
+                    {{if not .Editable}}
+                        <span class="ui grey label">只读</span>
+                    {{end}}
+                </label>
 
 				{{if eq .DataType "textarea"}}
-					<textarea name="attributes[{{.AttributeID}}]"
+					<textarea name="attributes[{{.AttributeID}}]" {{if not .Editable}}readonly{{end}}
 						rows="3">{{if $.MaterialAttributeValues}}{{index $.MaterialAttributeValues .AttributeID}}{{else}}{{.DefaultValue}}{{end}}</textarea>
 
 				{{else if or (eq .DataType "select") (eq .DataType "multi_select")}}
@@ -171,7 +174,8 @@
 						class="ui dropdown material-dynamic-select"
 						data-current="{{if $.MaterialAttributeValues}}{{index $.MaterialAttributeValues .AttributeID}}{{else}}{{.DefaultValue}}{{end}}"
 						{{if eq .DataType "multi_select"}}multiple{{end}}
-						{{if .Required}}required{{end}}>
+						{{if .Required}}required{{end}}
+                        {{if not .Editable}}disabled{{end}}>
 						{{if eq .DataType "select"}}
 						<option value="">请选择</option>
 						{{end}}
@@ -185,6 +189,7 @@
 						<input type="checkbox"
 							name="attributes[{{.AttributeID}}]"
 							value="true"
+                            {{if not .Editable}}disabled{{end}}
 							{{if and $.MaterialAttributeValues (eq (index $.MaterialAttributeValues .AttributeID) "true")}}checked{{end}}>
 						<label>是</label>
 					</div>
@@ -194,7 +199,8 @@
 						type="{{if eq .DataType "number"}}number{{else if eq .DataType "date"}}date{{else if eq .DataType "datetime"}}datetime-local{{else if eq .DataType "url"}}url{{else}}text{{end}}"
 						name="attributes[{{.AttributeID}}]"
 						value="{{if $.MaterialAttributeValues}}{{index $.MaterialAttributeValues .AttributeID}}{{else}}{{.DefaultValue}}{{end}}"
-						{{if .Required}}required{{end}}>
+						{{if .Required}}required{{end}}
+                        {{if not .Editable}}readonly{{end}}>
 				{{end}}
 
 			</div>

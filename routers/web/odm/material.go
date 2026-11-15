@@ -156,11 +156,6 @@ func MaterialEdit(ctx *context.Context) {
 	ctx.Data["Title"] = "编辑物料"
 	ctx.Data["Material"] = material
 	ctx.Data["SelectedCategoryID"] = categoryID
-
-	ctx.HTML(http.StatusOK, tplMaterialEdit)
-
-	ctx.Data["Title"] = "编辑物料"
-	ctx.Data["Material"] = material
 	ctx.Data["PageIsAdminODMMaterials"] = true
 
 	ctx.HTML(http.StatusOK, tplMaterialEdit)
