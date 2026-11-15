@@ -149,3 +149,164 @@ B. 相关产品
 6. 完成后提供涉及文件、数据库变更、功能实现及验证结果。
 
 **本次最终验收标准：打开产品工作台，用户首先看到的是当前正在研发的 Branch，其次能够直接看到这个 Branch 的工程资料、待办事项和相关产品。**
+
+
+
+# 代码开发任务：产品工作台 Branch 中心化改造
+
+仓库：https://github.com/pzoey/cola_git_plm  
+开发分支：main  
+需求依据：templates/odm/product_detail_update.md
+
+本轮直接实施，不再重复编写需求文档。
+
+### P01：产品头部与 Branch 主视觉
+
+文件：`templates/odm/product_detail.tmpl`
+
+1. 将当前 Branch 提升为页面主标题和视觉主体。
+2. 显示 Branch 名称、版本编号、版本状态。
+3. 将产品名称、产品编号、分类、品牌、创建人、创建时间等收缩为辅助属性信息。
+4. 将当前分散的 Branch 按钮整理为统一的分支切换区域。
+5. 保留派生产品、创建升级版本、待提交资料、管理协作者等功能。
+6. 将「创建升级版本」按钮的显示名称调整为「创建研发分支」，底层路由及业务逻辑暂不改变。
+
+注意：Branch 的真实数据仍来自 `odm_product_version`，保留 `version_id` 参数。
+
+### P02：删除产品版本页签
+
+文件：
+- `templates/odm/product_detail.tmpl`
+- `routers/web/odm/product.go`
+
+1. 删除「产品版本」页签入口。
+2. 保留产品版本模型、数据和升级功能。
+3. 默认 Tab 为工程资料。
+4. 历史版本页签 URL 访问时，安全回退到工程资料，不出现空白页面。
+5. 其他页签及功能保持原样。
+
+### P03：工作台左右布局
+
+文件：
+- `templates/odm/product_detail.tmpl`
+- `routers/web/odm/product.go`
+
+采用左右两栏：
+
+左侧约 75%：当前 Branch 工作区。
+
+右侧约 25%：Branch 信息侧边栏。
+
+左侧保留：
+- 工程资料目录。
+- 文件预览。
+- Branch 切换。
+- Commit 历史。
+- 最新 Commit。
+- 待提交资料。
+
+右侧设置两个模块：
+
+**A. 待办事项**
+
+展示当前 Branch 关联的业务待办。
+
+**B. 相关产品**
+
+展示当前产品的其他 Branch、派生产品及来源产品。
+
+侧边栏与主工作区保持视觉独立，不能挤压文件列表。
+
+### P04：相关产品数据服务
+
+文件：
+- `models/odm/product.go`
+- `services/odm/product.go`
+- 必要时新增 `models/odm/product_relation.go`
+
+复用现有数据结构：
+
+1. 当前产品的其他 Branch：查询当前产品的 `odm_product_version`。
+2. 派生产品：通过 `odm_product.source_product_id` 查询。
+3. 来源产品：通过当前产品的 `source_product_id` 查询。
+4. 展示关联产品名称、编号、Branch 名称及关系类型。
+5. 点击进入对应产品工作台。
+
+不要重复创建产品派生关系表。
+
+尽量批量查询，避免逐个产品查询造成 N+1。
+
+### P05：ODM 统一待办模型
+
+先检查 Gitea 原生工作流及现有 ODM 审批实现。
+
+当前 `models/odm` 尚未发现统一的 `odm_project_task`。
+
+如果核查确认缺失，新增：
+
+- `models/odm/project_task.go`
+- `services/odm/project_task.go`
+- 对应 Web 查询逻辑
+- 对应数据库迁移
+
+建议字段：
+
+- ID
+- TaskCode
+- TaskTitle
+- TaskType
+- ProjectID（只有在确认项目模型存在后才建立有效关联）
+- ProductID
+- ProductVersionID
+- BranchName
+- BusinessType
+- BusinessID
+- InitiatorID
+- AssigneeID
+- TaskStatus
+- WorkflowInstanceID
+- DueAt
+- CompletedAt
+- CreatedAt
+- UpdatedAt
+
+设计原则：
+
+1. 这是 ODM 业务任务记录，不是新建 OA。
+2. 审批执行继续使用 Gitea 原生工作流。
+3. 任务表记录业务事项、责任人、关联对象及工作流实例。
+4. 不要把 `odm_commit_workspace` 直接当成审批任务。
+5. 不要把 `odm_product_release` 的审批状态简单复制成另一套独立审批状态机。
+6. 在现有审批创建、处理、结束节点建立任务记录及状态同步。
+7. 支持按 ProductVersionID 查询当前 Branch 的待办。
+8. 为未来项目工作台复用预留关联能力。
+
+先实现必要的任务数据模型和查询能力，不扩展完整 OA 功能。
+
+### P06：页面样式收尾
+
+文件：`templates/odm/product_detail.tmpl`
+
+1. 减少卡片嵌套。
+2. 保持 Gitea 深色主题。
+3. 侧边栏待办和相关产品采用简洁列表。
+4. 显示待办数量及状态。
+5. 空数据时展示合理的空状态。
+6. 保持现有响应式布局。
+
+### P07：验证
+
+至少验证：
+
+1. 产品有多个 Branch 时切换正常。
+2. 当前 Branch 显示正确。
+3. 删除产品版本页签后其他页签正常。
+4. 当前产品的其他 Branch 展示正确。
+5. 派生产品和来源产品关系展示正确。
+6. 不同 Branch 的待办不会串数据。
+7. 没有待办或相关产品时页面正常。
+8. 原有工程资料、文件预览、Commit、BOM、里程碑、正式发布功能不回归。
+
+完成后汇报涉及文件、数据库迁移、测试结果及遗留问题。
+
+本轮不改动 Git 底层机制，不重构其他页面，不扩展完整项目管理或 OA 系统。
