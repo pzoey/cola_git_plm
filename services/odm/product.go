@@ -247,6 +247,15 @@ func CreateProduct(
 			return err
 		}
 
+		// 创建产品分支团队，创建人默认为 Team Leader。
+		if err := odm_model.CreateProductTeam(
+			txCtx,
+			version.ID,
+			doer.ID,
+		); err != nil {
+			return err
+		}
+
 		// 保存产品级动态属性
 		for _, value := range attributeValues {
 			value.ProductID = product.ID

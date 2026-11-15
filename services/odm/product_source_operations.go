@@ -107,6 +107,15 @@ func CreateProductVersionFromRelease(
 			return err
 		}
 
+		// 新研发分支建立独立团队。
+		if err := odm_model.CreateProductTeam(
+			txCtx,
+			version.ID,
+			doer.ID,
+		); err != nil {
+			return err
+		}
+
 		if err := CopyReleasedBOM(
 			txCtx,
 			source.BOM,
@@ -292,6 +301,15 @@ func DeriveProductFromRelease(
 		if err := odm_model.CreateProductVersion(
 			txCtx,
 			version,
+		); err != nil {
+			return err
+		}
+
+		// 新研发分支建立独立团队。
+		if err := odm_model.CreateProductTeam(
+			txCtx,
+			version.ID,
+			doer.ID,
 		); err != nil {
 			return err
 		}
