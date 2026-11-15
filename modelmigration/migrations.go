@@ -449,6 +449,7 @@ func prepareMigrationTasks() []*migration {
 		newMigration(370, "Add ODM material management", v29.AddODMMaterialManagement),
 		newMigration(371, "Add ODM BOM data model", v29.AddODMBOMDataModel),
 		newMigration(372, "Add ODM project task model", v29.AddODMProjectTask),
+		newMigration(373, "Add ODM product and project teams", v29.AddODMTeams),
 	}
 	return preparedMigrations
 }
