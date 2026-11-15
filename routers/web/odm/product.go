@@ -851,12 +851,13 @@ func ProductDeriveCreate(ctx *context.Context) {
 		input,
 	)
 	if err != nil {
-		ctx.Flash.Error(err.Error(), true)
+		ctx.Flash.Error(err.Error())
 		ctx.Redirect(redirectURL)
 		return
 	}
 
 	ctx.Flash.Success("新产品派生成功。")
+
 	ctx.Redirect(
 		setting.AppSubURL +
 			fmt.Sprintf("/odm/products/%d", product.ID),
