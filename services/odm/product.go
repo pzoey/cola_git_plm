@@ -43,6 +43,15 @@ type ProductVersionDisplay struct {
 	Branch       *git_model.Branch
 }
 
+// RelatedBranchDisplay represents a branch of a related product.
+type RelatedBranchDisplay struct {
+	ProductVersionID int64
+	BranchName       string
+	VersionCode      string
+	VersionName      string
+	VersionStatus    string
+}
+
 // RelatedProductDisplay represents a related ODM product.
 type RelatedProductDisplay struct {
 	ProductID     int64
@@ -525,6 +534,111 @@ func ListProductAttributes(
 	return nil, nil
 }
 
+// getRelatedProductDisplays loads source and derived products
+// and all their product branches in batch.
+func getRelatedProductDisplays(
+	ctx context.Context,
+	product *odm_model.Product,
+) ([]RelatedProductDisplay, error) {
+	products := make([]*odm_model.Product, 0)
+
+	// 1. 查询来源产品
+	if product.SourceProductID > 0 {
+		source, err := odm_model.GetProductByID(
+			ctx,
+			product.SourceProductID,
+		)
+		if err != nil {
+			return nil, fmt.Errorf(
+				"load source product: %w",
+				err,
+			)
+		}
+
+		products = append(products, source)
+	}
+
+	// 2. 查询派生产品
+	derived, err := odm_model.ListDerivedProducts(
+		ctx,
+		product.ID,
+	)
+	if err != nil {
+		return nil, fmt.Errorf(
+			"load derived products: %w",
+			err,
+		)
+	}
+
+	products = append(products, derived...)
+
+	if len(products) == 0 {
+		return []RelatedProductDisplay{}, nil
+	}
+
+	// 3. 收集产品 ID
+	productIDs := make([]int64, 0, len(products))
+
+	for _, item := range products {
+		productIDs = append(productIDs, item.ID)
+	}
+
+	// 4. 批量查询所有关联产品的 Branch
+	versions, err := odm_model.ListProductVersionsByProductIDs(
+		ctx,
+		productIDs,
+	)
+	if err != nil {
+		return nil, fmt.Errorf(
+			"load related product versions: %w",
+			err,
+		)
+	}
+
+	branchesByProduct := make(
+		map[int64][]RelatedBranchDisplay,
+		len(products),
+	)
+
+	for _, version := range versions {
+		branchesByProduct[version.ProductID] = append(
+			branchesByProduct[version.ProductID],
+			RelatedBranchDisplay{
+				ProductVersionID: version.ID,
+				BranchName:       version.BranchName,
+				VersionCode:      version.VersionCode,
+				VersionName:      version.VersionName,
+				VersionStatus:    version.VersionStatus,
+			},
+		)
+	}
+
+	// 5. 组装展示数据
+	result := make(
+		[]RelatedProductDisplay,
+		0,
+		len(products),
+	)
+
+	for _, item := range products {
+		relationLabel := "派生产品"
+
+		if item.ID == product.SourceProductID {
+			relationLabel = "来源产品"
+		}
+
+		result = append(result, RelatedProductDisplay{
+			ProductID:     item.ID,
+			ProductName:   item.ProductName,
+			ProductCode:   item.ProductCode,
+			RelationLabel: relationLabel,
+			Branches:      branchesByProduct[item.ID],
+		})
+	}
+
+	return result, nil
+}
+
 // GetProductDetail returns all data required by the product workspace.
 func GetProductDetail(
 	ctx context.Context,
@@ -651,9 +765,16 @@ func GetProductDetail(
 		return nil, fmt.Errorf("GetProductDetail: %w", err)
 	}
 
-	relatedProducts, err := getRelatedProductDisplays(ctx, product)
+	// 7. 来源产品及派生产品
+	relatedProducts, err := getRelatedProductDisplays(
+		ctx,
+		product,
+	)
 	if err != nil {
-		return nil, fmt.Errorf("GetProductDetail: load related products: %w", err)
+		return nil, fmt.Errorf(
+			"GetProductDetail: load related products: %w",
+			err,
+		)
 	}
 
 	return &ProductDetailData{

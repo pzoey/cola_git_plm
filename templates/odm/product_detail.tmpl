@@ -544,23 +544,40 @@
                     <div class="ui relaxed divided list">
                         {{range $item := .RelatedProducts}}
                             <div class="item">
-                                <div class="tw-flex tw-items-center tw-justify-between tw-flex-wrap tw-gap-1">
+                                <div class="tw-flex tw-items-center tw-justify-between tw-flex-wrap tw-gap-2">
                                     <a href="{{AppSubUrl}}/odm/products/{{$item.ProductID}}">
                                         <strong>{{$item.ProductName}}</strong>
                                     </a>
-                                    <span class="ui mini label">{{$item.RelationLabel}}</span>
+                                    <span class="ui mini label">
+                                        {{$item.RelationLabel}}
+                                    </span>
                                 </div>
+
                                 <div class="text grey tw-text-sm tw-mt-1">
                                     <code>{{$item.ProductCode}}</code>
                                 </div>
-                                {{if $item.BranchName}}
-                                    <div class="text grey tw-text-sm tw-mt-1">
-                                        {{svg "octicon-git-branch"}} {{$item.BranchName}} · {{$item.VersionCode}}
+
+                                {{range $branch := $item.Branches}}
+                                    <div class="tw-mt-2 tw-pl-2">
+                                        <a href="{{AppSubUrl}}/odm/products/{{$item.ProductID}}?tab=files&amp;version_id={{$branch.ProductVersionID}}">
+                                            {{svg "octicon-git-branch"}}
+                                            {{$branch.BranchName}}
+                                        </a>
+                                        <div class="text grey tw-text-sm">
+                                            {{$branch.VersionCode}}
+                                            · {{$branch.VersionStatus}}
+                                        </div>
+                                    </div>
+                                {{else}}
+                                    <div class="text grey tw-text-sm tw-mt-2">
+                                        暂无研发分支
                                     </div>
                                 {{end}}
                             </div>
                         {{else}}
-                            <div class="item text grey">暂无关联产品</div>
+                            <div class="item text grey">
+                                暂无关联产品
+                            </div>
                         {{end}}
                     </div>
                 </div>

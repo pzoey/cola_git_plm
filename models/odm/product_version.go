@@ -90,3 +90,30 @@ func ListProductVersions(
 
 	return versions, nil
 }
+
+// ListProductVersionsByProductIDs returns versions for multiple products.
+func ListProductVersionsByProductIDs(
+	ctx context.Context,
+	productIDs []int64,
+) ([]*ProductVersion, error) {
+	if len(productIDs) == 0 {
+		return []*ProductVersion{}, nil
+	}
+
+	versions := make([]*ProductVersion, 0)
+
+	err := db.GetEngine(ctx).
+		In("product_id", productIDs).
+		Asc("product_id").
+		Desc("updated_at").
+		Desc("id").
+		Find(&versions)
+	if err != nil {
+		return nil, fmt.Errorf(
+			"list product versions by product IDs: %w",
+			err,
+		)
+	}
+
+	return versions, nil
+}

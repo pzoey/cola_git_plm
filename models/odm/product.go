@@ -128,3 +128,27 @@ func CreateProduct(ctx context.Context, product *Product) error {
 
 	return nil
 }
+
+// ListDerivedProducts returns products derived from the given source product.
+func ListDerivedProducts(
+	ctx context.Context,
+	sourceProductID int64,
+) ([]*Product, error) {
+	if sourceProductID <= 0 {
+		return nil, fmt.Errorf("invalid source product ID")
+	}
+
+	products := make([]*Product, 0)
+
+	err := db.GetEngine(ctx).
+		Where("source_product_id = ?", sourceProductID).
+		Desc("created_at").
+		Desc("id").
+		Limit(20).
+		Find(&products)
+	if err != nil {
+		return nil, fmt.Errorf("list derived products: %w", err)
+	}
+
+	return products, nil
+}
