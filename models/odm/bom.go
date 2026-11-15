@@ -1,0 +1,320 @@
+// Copyright 2026 The Gitea Authors. All rights reserved.
+// SPDX-License-Identifier: MIT
+
+package odm
+
+import (
+	"context"
+	"fmt"
+	"strings"
+	"time"
+
+	"gitea.dev/models/db"
+)
+
+// BOM represents one material line in a product version's BOM.
+type BOM struct {
+	ID int64 `xorm:"pk autoincr"`
+
+	ProductVersionID int64 `xorm:"NOT NULL INDEX UNIQUE(bom_version_material)"`
+	MaterialID       int64 `xorm:"NOT NULL INDEX UNIQUE(bom_version_material)"`
+
+	Quantity string `xorm:"DECIMAL(18,6) NOT NULL"`
+	Unit     string `xorm:"VARCHAR(30) NOT NULL"`
+	Remark   string `xorm:"TEXT"`
+
+	CreatedAt time.Time `xorm:"created"`
+	UpdatedAt time.Time `xorm:"updated"`
+
+	MaterialCode string `xorm:"-"`
+	MaterialName string `xorm:"-"`
+}
+
+func (BOM) TableName() string {
+	return "odm_bom"
+}
+
+// BOMUpdateRecord stores a pending or committed BOM change.
+type BOMUpdateRecord struct {
+	ID int64 `xorm:"pk autoincr"`
+
+	ProductVersionID int64 `xorm:"NOT NULL INDEX"`
+	BOMID            int64 `xorm:"NOT NULL DEFAULT 0 INDEX"`
+
+	Operation string `xorm:"VARCHAR(20) NOT NULL INDEX"`
+
+	BeforeData string `xorm:"TEXT"`
+	AfterData  string `xorm:"TEXT"`
+
+	UpdateStatus string `xorm:"VARCHAR(20) NOT NULL INDEX"`
+
+	CommitSHA string `xorm:"VARCHAR(64)"`
+
+	CreatedBy int64     `xorm:"NOT NULL"`
+	CreatedAt time.Time `xorm:"created"`
+}
+
+func (BOMUpdateRecord) TableName() string {
+	return "odm_bom_update_record"
+}
+
+func init() {
+	db.RegisterModel(new(BOM))
+	db.RegisterModel(new(BOMUpdateRecord))
+}
+
+const (
+	BOMOperationCreate = "create"
+	BOMOperationUpdate = "update"
+	BOMOperationDelete = "delete"
+
+	BOMUpdatePending    = "pending"
+	BOMUpdateCommitting = "committing"
+	BOMUpdateCommitted  = "committed"
+	BOMUpdateCancelled  = "cancelled"
+)
+
+// ListBOM returns the formal BOM of one product version.
+func ListBOM(
+	ctx context.Context,
+	productVersionID int64,
+) ([]*BOM, error) {
+	if productVersionID <= 0 {
+		return nil, fmt.Errorf("ListBOM: invalid product version ID")
+	}
+
+	items := make([]*BOM, 0)
+
+	err := db.GetEngine(ctx).
+		Where("product_version_id = ?", productVersionID).
+		Asc("id").
+		Find(&items)
+	if err != nil {
+		return nil, fmt.Errorf("ListBOM: %w", err)
+	}
+
+	return items, nil
+}
+
+// GetBOMByID returns one formal BOM line.
+func GetBOMByID(
+	ctx context.Context,
+	id int64,
+) (*BOM, error) {
+	if id <= 0 {
+		return nil, fmt.Errorf("GetBOMByID: invalid ID")
+	}
+
+	item := new(BOM)
+	has, err := db.GetEngine(ctx).ID(id).Get(item)
+	if err != nil {
+		return nil, fmt.Errorf("GetBOMByID: %w", err)
+	}
+	if !has {
+		return nil, fmt.Errorf("BOM记录不存在")
+	}
+
+	return item, nil
+}
+
+// CreateBOMUpdateRecord creates a pending engineering change.
+// It never modifies the formal BOM.
+func CreateBOMUpdateRecord(
+	ctx context.Context,
+	record *BOMUpdateRecord,
+) error {
+	if record == nil {
+		return fmt.Errorf("CreateBOMUpdateRecord: record cannot be nil")
+	}
+
+	if record.ProductVersionID <= 0 {
+		return fmt.Errorf("产品版本不能为空")
+	}
+
+	if record.CreatedBy <= 0 {
+		return fmt.Errorf("创建人不能为空")
+	}
+
+	switch record.Operation {
+	case BOMOperationCreate:
+		if record.BOMID != 0 || record.AfterData == "" {
+			return fmt.Errorf("新增变更记录参数不正确")
+		}
+
+	case BOMOperationUpdate:
+		if record.BOMID <= 0 ||
+			record.BeforeData == "" ||
+			record.AfterData == "" {
+			return fmt.Errorf("修改变更记录参数不正确")
+		}
+
+	case BOMOperationDelete:
+		if record.BOMID <= 0 || record.BeforeData == "" {
+			return fmt.Errorf("删除变更记录参数不正确")
+		}
+
+	default:
+		return fmt.Errorf("不支持的BOM变更类型")
+	}
+
+	if record.UpdateStatus == "" {
+		record.UpdateStatus = BOMUpdatePending
+	}
+	if record.UpdateStatus != BOMUpdatePending {
+		return fmt.Errorf("新建变更记录状态必须为pending")
+	}
+
+	record.CommitSHA = ""
+
+	_, err := db.GetEngine(ctx).Insert(record)
+	if err != nil {
+		return fmt.Errorf("CreateBOMUpdateRecord: %w", err)
+	}
+
+	return nil
+}
+
+// GetBOMUpdateRecordByID returns one engineering change record.
+func GetBOMUpdateRecordByID(
+	ctx context.Context,
+	id int64,
+) (*BOMUpdateRecord, error) {
+	if id <= 0 {
+		return nil, fmt.Errorf("GetBOMUpdateRecordByID: invalid ID")
+	}
+
+	record := new(BOMUpdateRecord)
+	has, err := db.GetEngine(ctx).ID(id).Get(record)
+	if err != nil {
+		return nil, fmt.Errorf("GetBOMUpdateRecordByID: %w", err)
+	}
+	if !has {
+		return nil, fmt.Errorf("BOM变更记录不存在")
+	}
+
+	return record, nil
+}
+
+// ListBOMUpdateRecords returns change records for one product version.
+func ListBOMUpdateRecords(
+	ctx context.Context,
+	productVersionID int64,
+	status string,
+) ([]*BOMUpdateRecord, error) {
+	if productVersionID <= 0 {
+		return nil, fmt.Errorf("ListBOMUpdateRecords: invalid product version ID")
+	}
+
+	query := db.GetEngine(ctx).
+		Where("product_version_id = ?", productVersionID)
+
+	if status != "" {
+		query = query.And("update_status = ?", status)
+	}
+
+	records := make([]*BOMUpdateRecord, 0)
+
+	err := query.
+		Desc("created_at").
+		Desc("id").
+		Find(&records)
+	if err != nil {
+		return nil, fmt.Errorf("ListBOMUpdateRecords: %w", err)
+	}
+
+	return records, nil
+}
+
+// ListPendingBOMUpdateRecords returns pending changes for one version.
+func ListPendingBOMUpdateRecords(
+	ctx context.Context,
+	productVersionID int64,
+) ([]*BOMUpdateRecord, error) {
+	return ListBOMUpdateRecords(
+		ctx,
+		productVersionID,
+		BOMUpdatePending,
+	)
+}
+
+// UpdateBOMUpdateRecordStatus changes the lifecycle status.
+// Only explicitly permitted transitions are accepted.
+func UpdateBOMUpdateRecordStatus(
+	ctx context.Context,
+	id int64,
+	status string,
+	commitSHA string,
+) error {
+	if id <= 0 {
+		return fmt.Errorf("UpdateBOMUpdateRecordStatus: invalid ID")
+	}
+
+	record, err := GetBOMUpdateRecordByID(ctx, id)
+	if err != nil {
+		return err
+	}
+
+	commitSHA = strings.TrimSpace(commitSHA)
+
+	switch record.UpdateStatus {
+	case BOMUpdatePending:
+		if status != BOMUpdateCommitting &&
+			status != BOMUpdateCancelled {
+			return fmt.Errorf("pending状态不允许变更为%s", status)
+		}
+
+	case BOMUpdateCommitting:
+		if status != BOMUpdatePending &&
+			status != BOMUpdateCommitted {
+			return fmt.Errorf("committing状态不允许变更为%s", status)
+		}
+
+	case BOMUpdateCommitted:
+		if status == BOMUpdateCommitted &&
+			commitSHA != "" &&
+			commitSHA == record.CommitSHA {
+			return nil
+		}
+		return fmt.Errorf("已提交的BOM变更记录不可修改")
+
+	case BOMUpdateCancelled:
+		return fmt.Errorf("已撤销的BOM变更记录不可修改")
+
+	default:
+		return fmt.Errorf("未知的BOM变更状态")
+	}
+
+	if status == BOMUpdateCommitted && commitSHA == "" {
+		return fmt.Errorf("提交成功必须提供Git Commit SHA")
+	}
+
+	if status != BOMUpdateCommitted && commitSHA != "" {
+		return fmt.Errorf("只有committed状态允许设置Commit SHA")
+	}
+
+	_, err = db.GetEngine(ctx).
+		ID(id).
+		Cols("update_status", "commit_sha").
+		Update(&BOMUpdateRecord{
+			UpdateStatus: status,
+			CommitSHA:    commitSHA,
+		})
+	if err != nil {
+		return fmt.Errorf("UpdateBOMUpdateRecordStatus: %w", err)
+	}
+
+	return nil
+}
+
+// CancelBOMUpdateRecord cancels a pending change.
+func CancelBOMUpdateRecord(
+	ctx context.Context,
+	id int64,
+) error {
+	return UpdateBOMUpdateRecordStatus(
+		ctx,
+		id,
+		BOMUpdateCancelled,
+		"",
+	)
+}

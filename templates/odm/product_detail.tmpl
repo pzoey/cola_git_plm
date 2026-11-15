@@ -693,44 +693,63 @@
 		<!-- 其他业务模块：后续逐个接入 -->
 		<!-- ================================= -->
 
-		{{if or (eq .ActiveTab "bom") (eq .ActiveTab "milestones") (eq .ActiveTab "releases") (eq .ActiveTab "members")}}
+		
+        {{if eq .ActiveTab "bom"}}
 
-			<div class="ui bottom attached segment"
-				style="min-height:350px;">
+            <h3 class="ui header">
+                物料清单 BOM
+                <div class="sub header">
+                    {{.CurrentVersion.VersionCode}}
+                    · {{.CurrentVersion.BranchName}}
+                </div>
+            </h3>
 
-				{{if eq .ActiveTab "bom"}}
+            <div class="ui info message">
+                当前展示该产品版本的正式 BOM。
+                如需新增、修改或删除物料，请进入待提交工程变更工作区。
+            </div>
 
-					<h3>物料清单 BOM</h3>
-					<p class="text grey">
-						后续读取当前产品版本 Branch 中的 product_list.csv。
-					</p>
+            <table class="ui very basic table">
+                <thead>
+                    <tr>
+                        <th>物料编码</th>
+                        <th>物料名称</th>
+                        <th>用量</th>
+                        <th>单位</th>
+                        <th>备注</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {{range .BOMLines}}
+                        <tr>
+                            <td><code>{{.MaterialCode}}</code></td>
+                            <td>{{.MaterialName}}</td>
+                            <td>{{.Quantity}}</td>
+                            <td>{{.Unit}}</td>
+                            <td>{{.Remark}}</td>
+                        </tr>
+                    {{else}}
+                        <tr>
+                            <td colspan="5" class="center aligned text grey">
+                                当前版本暂无正式 BOM 数据
+                            </td>
+                        </tr>
+                    {{end}}
+                </tbody>
+            </table>
 
-				{{else if eq .ActiveTab "milestones"}}
+            {{if and .CurrentVersion .CanWriteCode}}
+                <div class="tw-flex tw-justify-end tw-mt-3">
+                    <a class="ui primary button"
+                        href="{{AppSubUrl}}/odm/products/{{.Product.ID}}/workspace?version_id={{.CurrentVersionID}}&amp;tab=bom">
+                        {{svg "octicon-git-commit"}}
+                        进入工程变更工作区
+                    </a>
+                </div>
+            {{end}}
 
-					<h3>工程里程碑</h3>
-					<p class="text grey">
-						后续接入 Gitea 原生 Milestone。
-					</p>
+        {{end}}
 
-				{{else if eq .ActiveTab "releases"}}
-
-					<h3>正式版本发布</h3>
-					<p class="text grey">
-						后续接入 Gitea Tag 和 Release。
-					</p>
-
-				{{else if eq .ActiveTab "members"}}
-
-					<h3>团队成员</h3>
-					<p class="text grey">
-						后续接入 Gitea 原生协作者及团队权限。
-					</p>
-
-				{{end}}
-
-			</div>
-
-		{{end}}
 
 	</div>
 </div>

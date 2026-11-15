@@ -23,8 +23,24 @@
 
         <div class="ui divider"></div>
 
-        <div class="tw-flex tw-flex-wrap tw-gap-3 tw-mb-4">
+        <div class="ui top attached tabular menu">
+            <a class="{{if eq .WorkspaceTab "files"}}active {{end}}item"
+                href="{{AppSubUrl}}/odm/products/{{.Product.ID}}/workspace?version_id={{.CurrentVersion.ID}}&amp;tab=files">
+                {{svg "octicon-file-directory"}}
+                工程资料
+                <span class="ui mini label">{{.FileChangeCount}}</span>
+            </a>
 
+            <a class="{{if eq .WorkspaceTab "bom"}}active {{end}}item"
+                href="{{AppSubUrl}}/odm/products/{{.Product.ID}}/workspace?version_id={{.CurrentVersion.ID}}&amp;tab=bom">
+                {{svg "octicon-list-unordered"}}
+                BOM
+                <span class="ui mini label">{{.BOMChangeCount}}</span>
+            </a>
+        </div>
+
+        <div class="tw-flex tw-flex-wrap tw-gap-3 tw-mb-4">
+            
             <div class="ui segment" style="flex:1 1 220px;min-width:220px;max-width:360px;">
                 <div class="text grey">产品</div>
                 <strong>{{.Product.ProductName}}</strong>
@@ -41,6 +57,8 @@
             </div>
 
         </div>
+
+{{if eq .WorkspaceTab "files"}}
 
         <div class="ui segment">
 
@@ -249,6 +267,13 @@
             </table>
 
         </div>
+
+
+{{else if eq .WorkspaceTab "bom"}}
+
+	{{template "odm/commit_workspace_bom" .}}
+
+{{end}}
 
         {{if gt .ChangeCount 0}}
             <div class="tw-flex tw-justify-end tw-mt-4">

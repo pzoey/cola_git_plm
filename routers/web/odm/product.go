@@ -273,6 +273,15 @@ func ProductDetail(ctx *context.Context) {
 	ctx.Data["ActiveTab"] = activeTab
 	ctx.Data["CanWriteCode"] = permission.CanWrite(unit_model.TypeCode)
 
+	if activeTab == "bom" && currentVersion != nil {
+		bomLines, err := odm_service.ListBOMLines(ctx, currentVersion.ID)
+		if err != nil {
+			ctx.ServerErrorAuto(err)
+			return
+		}
+		ctx.Data["BOMLines"] = bomLines
+	}
+
 	if activeTab == "files" {
 		if currentVersion == nil || !currentVersion.BranchExists {
 			ctx.Data["FileError"] = "当前产品尚无可用的研发分支"

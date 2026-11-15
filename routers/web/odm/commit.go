@@ -17,6 +17,8 @@ import (
 	"gitea.dev/modules/templates"
 	"gitea.dev/services/context"
 	odm_service "gitea.dev/services/odm"
+
+	odm_model "gitea.dev/models/odm"
 )
 
 const tplCommitWorkspace templates.TplName = "odm/commit_workspace"
@@ -82,7 +84,46 @@ func CommitWorkspace(ctx *context.Context) {
 	ctx.Data["CurrentVersion"] = currentVersion
 	ctx.Data["Workspace"] = workspace
 	ctx.Data["Changes"] = changes
-	ctx.Data["ChangeCount"] = len(changes)
+
+	// BOM 正式数据及待提交变更
+	bomLines, err := odm_service.ListBOMLines(ctx, versionID)
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+
+	bomPreview, err := odm_service.PreviewBOMChanges(ctx, versionID)
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+
+	materials, _, err := odm_service.ListMaterials(
+		ctx,
+		odm_model.MaterialListOptions{
+			Status:   "enabled",
+			Page:     1,
+			PageSize: 1000,
+		},
+	)
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+
+	ctx.Data["BOMLines"] = bomLines
+	ctx.Data["BOMChanges"] = bomPreview.Changes
+	ctx.Data["BOMMaterials"] = materials
+
+	ctx.Data["FileChangeCount"] = len(changes)
+	ctx.Data["BOMChangeCount"] = len(bomPreview.Changes)
+	ctx.Data["ChangeCount"] = len(changes) + len(bomPreview.Changes)
+
+	workspaceTab := ctx.FormString("tab")
+	if workspaceTab != "bom" {
+		workspaceTab = "files"
+	}
+	ctx.Data["WorkspaceTab"] = workspaceTab
 
 	// 读取当前产品版本 Branch 的仓库根目录文件。
 	gitRepo, closer, err := git.RepositoryFromContextOrOpen(

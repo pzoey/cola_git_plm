@@ -585,6 +585,27 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 		odm.RemoveWorkspaceFileChange,
 	)
 
+	// BOM management
+	m.Post("/odm/products/{id}/bom/create",
+		reqSignIn,
+		odm.BOMCreate,
+	)
+
+	m.Post("/odm/products/{id}/bom/{bom_id}/update",
+		reqSignIn,
+		odm.BOMUpdate,
+	)
+
+	m.Post("/odm/products/{id}/bom/{bom_id}/delete",
+		reqSignIn,
+		odm.BOMDelete,
+	)
+
+	m.Post("/odm/products/{id}/bom/changes/{record_id}/cancel",
+		reqSignIn,
+		odm.BOMChangeCancel,
+	)
+
 	m.Get("/sitemap.xml", sitemapEnabled, optExploreSignIn, HomeSitemap)
 	m.Group("/.well-known", func() {
 		m.Get("/openid-configuration", auth.OIDCWellKnown)
