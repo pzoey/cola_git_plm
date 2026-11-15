@@ -20,6 +20,7 @@ import (
 	repo_model "gitea.dev/models/repo"
 	user_model "gitea.dev/models/user"
 	git_module "gitea.dev/modules/git"
+	"gitea.dev/modules/log"
 	issue_service "gitea.dev/services/issue"
 	files_service "gitea.dev/services/repository/files"
 )
@@ -667,8 +668,13 @@ func CommitODMWorkspace(
 		return "", err
 	}
 
-	if len(changes) == 0 {
-		return "", fmt.Errorf("当前没有待提交的文件变更")
+	bomPending, err := odm_model.ListPendingBOMUpdateRecords(ctx, versionID)
+	if err != nil {
+		return "", err
+	}
+
+	if len(changes) == 0 && len(bomPending) == 0 {
+		return "", fmt.Errorf("当前没有待提交的工程变更")
 	}
 
 	// 2. Load product and version.
@@ -854,17 +860,27 @@ func CommitODMWorkspace(
 		return "", fmt.Errorf("工作区已被提交或正在处理中")
 	}
 
+	bomChanges, err := LockPendingBOMChanges(ctx, versionID)
+	if err != nil {
+		_, _ = db.GetEngine(ctx).
+			Where("id = ? AND status = ?", workspace.ID, "committing").
+			Cols("status").
+			Update(&odm_model.CommitWorkspace{Status: "open"})
+		return "", err
+	}
+
 	committed := false
 
 	defer func() {
 		if !committed {
 			_, _ = db.GetEngine(ctx).
-				Where("id = ? AND status = ?",
-					workspace.ID, "committing").
+				Where("id = ? AND status = ?", workspace.ID, "committing").
 				Cols("status").
-				Update(&odm_model.CommitWorkspace{
-					Status: "open",
-				})
+				Update(&odm_model.CommitWorkspace{Status: "open"})
+
+			if err := ResetCommittingBOMChanges(ctx, bomChanges); err != nil {
+				log.Error("恢复BOM待提交状态失败: %v", err)
+			}
 		}
 	}()
 
@@ -902,6 +918,19 @@ func CommitODMWorkspace(
 	}
 
 	commitSHA := branch.CommitID
+
+	// Git Commit 成功后，才正式应用 BOM 变更。
+	if err := ApplyCommittedBOMChanges(
+		ctx,
+		versionID,
+		commitSHA,
+	); err != nil {
+		return commitSHA, fmt.Errorf(
+			"Git Commit 已成功，但BOM生效失败，Commit SHA=%s: %w",
+			commitSHA,
+			err,
+		)
+	}
 
 	// 10. Remove workspace and temporary uploads.
 	if _, err := db.GetEngine(ctx).

@@ -428,3 +428,151 @@ func normalizeBOMLineInput(input *BOMLineInput) error {
 
 	return nil
 }
+
+// LockPendingBOMChanges changes all pending BOM records to committing.
+func LockPendingBOMChanges(
+	ctx context.Context,
+	productVersionID int64,
+) ([]*odm_model.BOMUpdateRecord, error) {
+	records, err := odm_model.ListPendingBOMUpdateRecords(ctx, productVersionID)
+	if err != nil {
+		return nil, err
+	}
+
+	locked := make([]*odm_model.BOMUpdateRecord, 0, len(records))
+
+	for _, record := range records {
+		if err := odm_model.UpdateBOMUpdateRecordStatus(
+			ctx,
+			record.ID,
+			odm_model.BOMUpdateCommitting,
+			"",
+		); err != nil {
+			for _, item := range locked {
+				_ = odm_model.UpdateBOMUpdateRecordStatus(
+					ctx, item.ID, odm_model.BOMUpdatePending, "",
+				)
+			}
+			return nil, fmt.Errorf("锁定BOM变更失败: %w", err)
+		}
+		locked = append(locked, record)
+	}
+
+	return locked, nil
+}
+
+// ResetCommittingBOMChanges restores BOM records after Git commit failure.
+func ResetCommittingBOMChanges(
+	ctx context.Context,
+	records []*odm_model.BOMUpdateRecord,
+) error {
+	for _, record := range records {
+		if err := odm_model.UpdateBOMUpdateRecordStatus(
+			ctx,
+			record.ID,
+			odm_model.BOMUpdatePending,
+			"",
+		); err != nil {
+			return fmt.Errorf("恢复BOM变更状态失败，记录ID=%d: %w", record.ID, err)
+		}
+	}
+	return nil
+}
+
+// ApplyCommittedBOMChanges applies BOM changes after Git commit succeeds.
+// All BOM operations and record status updates are executed in one DB transaction.
+func ApplyCommittedBOMChanges(
+	ctx context.Context,
+	productVersionID int64,
+	commitSHA string,
+) error {
+	if productVersionID <= 0 || strings.TrimSpace(commitSHA) == "" {
+		return fmt.Errorf("产品版本或Commit SHA无效")
+	}
+
+	return db.WithTx(ctx, func(txCtx context.Context) error {
+		records := make([]*odm_model.BOMUpdateRecord, 0)
+
+		err := db.GetEngine(txCtx).
+			Where("product_version_id = ?", productVersionID).
+			And("update_status = ?", odm_model.BOMUpdateCommitting).
+			Asc("id").
+			Find(&records)
+		if err != nil {
+			return fmt.Errorf("读取待生效BOM变更失败: %w", err)
+		}
+
+		for _, record := range records {
+			var input BOMLineInput
+
+			data := record.AfterData
+			if record.Operation == odm_model.BOMOperationDelete {
+				data = record.BeforeData
+			}
+
+			if err := json.Unmarshal([]byte(data), &input); err != nil {
+				return fmt.Errorf("解析BOM变更记录%d失败: %w", record.ID, err)
+			}
+
+			switch record.Operation {
+			case odm_model.BOMOperationCreate:
+				_, err := db.GetEngine(txCtx).Insert(&odm_model.BOM{
+					ProductVersionID: productVersionID,
+					MaterialID:       input.MaterialID,
+					Quantity:         input.Quantity,
+					Unit:             input.Unit,
+					Remark:           input.Remark,
+				})
+				if err != nil {
+					return fmt.Errorf("应用BOM新增失败，记录ID=%d: %w", record.ID, err)
+				}
+
+			case odm_model.BOMOperationUpdate:
+				affected, err := db.GetEngine(txCtx).
+					Where("id = ? AND product_version_id = ?", record.BOMID, productVersionID).
+					Cols("quantity", "unit", "remark").
+					Update(&odm_model.BOM{
+						Quantity: input.Quantity,
+						Unit:     input.Unit,
+						Remark:   input.Remark,
+					})
+				if err != nil {
+					return fmt.Errorf("应用BOM修改失败，记录ID=%d: %w", record.ID, err)
+				}
+				if affected == 0 {
+					return fmt.Errorf("待修改BOM不存在，ID=%d", record.BOMID)
+				}
+
+			case odm_model.BOMOperationDelete:
+				affected, err := db.GetEngine(txCtx).
+					Where("id = ? AND product_version_id = ?", record.BOMID, productVersionID).
+					Delete(new(odm_model.BOM))
+				if err != nil {
+					return fmt.Errorf("应用BOM删除失败，记录ID=%d: %w", record.ID, err)
+				}
+				if affected == 0 {
+					return fmt.Errorf("待删除BOM不存在，ID=%d", record.BOMID)
+				}
+
+			default:
+				return fmt.Errorf("不支持的BOM操作: %s", record.Operation)
+			}
+
+			affected, err := db.GetEngine(txCtx).
+				Where("id = ? AND update_status = ?", record.ID, odm_model.BOMUpdateCommitting).
+				Cols("update_status", "commit_sha").
+				Update(&odm_model.BOMUpdateRecord{
+					UpdateStatus: odm_model.BOMUpdateCommitted,
+					CommitSHA:    commitSHA,
+				})
+			if err != nil {
+				return fmt.Errorf("更新BOM变更状态失败: %w", err)
+			}
+			if affected == 0 {
+				return fmt.Errorf("BOM变更记录状态已发生变化，ID=%d", record.ID)
+			}
+		}
+
+		return nil
+	})
+}
