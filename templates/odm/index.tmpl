@@ -111,15 +111,25 @@
 				<div class="ui segment" style="padding:0;margin-bottom:20px;">
 					<div style="display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-bottom:1px solid var(--color-secondary);">
 						<strong>我的待办</strong>
-						<span class="ui mini label">{{len .Workbench.Todos}}</span>
+						<div style="display:flex;align-items:center;gap:8px;">
+							<span class="ui mini label">{{len .Workbench.Todos}}</span>
+							<a class="tw-text-sm" href="{{AppSubUrl}}/odm/tasks">查看全部</a>
+						</div>
 					</div>
 					<div style="padding:8px 0;">
 						{{if .Workbench.Todos}}
 							{{range $task := .Workbench.Todos}}
+								{{if $task.ProductID}}
+								<a href="{{AppSubUrl}}/odm/products/{{$task.ProductID}}{{if $task.ProductVersionID}}?version_id={{$task.ProductVersionID}}{{end}}" style="display:block;padding:12px 16px;border-bottom:1px solid var(--color-secondary);color:var(--color-text);text-decoration:none;">
+									<div style="font-weight:600;">{{$task.TaskTitle}}</div>
+									<div class="text grey tw-text-xs tw-mt-1">{{$task.TaskCode}}</div>
+								</a>
+								{{else}}
 								<div style="padding:12px 16px;border-bottom:1px solid var(--color-secondary);">
 									<div style="font-weight:600;">{{$task.TaskTitle}}</div>
 									<div class="text grey tw-text-xs tw-mt-1">{{$task.TaskCode}}</div>
 								</div>
+								{{end}}
 							{{end}}
 						{{else}}
 							<div style="padding:28px 16px;text-align:center;">

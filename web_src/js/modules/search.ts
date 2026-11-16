@@ -8,6 +8,7 @@ export type SearchResult = {
   title: string;
   description?: string;
   image?: string;
+  value?: string;
 };
 
 function buildResultHTML(result: SearchResult): string {
@@ -32,7 +33,7 @@ document.addEventListener('click', (event) => {
 });
 
 /** Attach an API-driven autocomplete to `container`. `parse` maps the raw JSON response into the rendered result list. The selected result's title is written to the input on selection. */
-export function attachSearchBox<T = unknown>(container: HTMLElement, url: string, parse: (raw: T, query: string) => SearchResult[], {minCharacters = 2}: {minCharacters?: number} = {}): void {
+export function attachSearchBox<T = unknown>(container: HTMLElement, url: string, parse: (raw: T, query: string) => SearchResult[], {minCharacters = 2, valueInput}: {minCharacters?: number; valueInput?: HTMLInputElement | null} = {}): void {
   const input = container.querySelector<HTMLInputElement>('input.prompt') ?? container.querySelector<HTMLInputElement>('input');
   if (!input) return;
 
@@ -64,7 +65,9 @@ export function attachSearchBox<T = unknown>(container: HTMLElement, url: string
   };
 
   const select = (item: HTMLElement) => {
-    input.value = itemResults.get(item)!.title;
+    const result = itemResults.get(item)!;
+    input.value = result.title;
+    if (valueInput) valueInput.value = result.value ?? '';
     input.dispatchEvent(new Event('change', {bubbles: true}));
     hide();
   };
@@ -86,7 +89,10 @@ export function attachSearchBox<T = unknown>(container: HTMLElement, url: string
   // cancel + hide ensures a debounced fetch scheduled before any of these can't fire afterwards
   const dismiss = () => { search.cancel(); hide() };
 
-  input.addEventListener('input', () => search(input.value));
+  input.addEventListener('input', () => {
+    if (valueInput) valueInput.value = '';
+    search(input.value);
+  });
   input.addEventListener('focus', () => { if (itemResults.size) resultsEl.style.display = 'block'; });
   input.addEventListener('blur', () => { search.cancel(); setTimeout(hide, 150) }); // hide deferred so a result mousedown can land first
   input.addEventListener('keydown', (event) => {

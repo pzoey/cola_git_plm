@@ -16,6 +16,7 @@ import (
 	access_model "gitea.dev/models/perm/access"
 	unit_model "gitea.dev/models/unit"
 	"gitea.dev/modules/git"
+	"gitea.dev/modules/httplib"
 	"gitea.dev/modules/setting"
 	"gitea.dev/modules/templates"
 	"gitea.dev/modules/typesniffer"
@@ -391,7 +392,7 @@ func loadProductFiles(
 	}
 
 	rawPath := ctx.FormString("path")
-	if strings.Contains(rawPath, "\\") {
+	if strings.ContainsRune(rawPath, '\\') {
 		ctx.NotFound()
 		return
 	}
@@ -420,18 +421,27 @@ func loadProductFiles(
 		return
 	}
 
-	// Only regular files are eligible for text preview.
+	// A single file is being viewed: always expose basic info,
+	// even when the content cannot be previewed in the browser.
+	fileSize := entry.GetSize(ctx, gitRepo)
+	ctx.Data["FileViewing"] = true
 	ctx.Data["FileName"] = path.Base(treePath)
-	ctx.Data["FileSize"] = entry.GetSize(ctx, gitRepo)
+	ctx.Data["FileSize"] = fileSize
+	ctx.Data["FileSizeLabel"] = formatProductFileSize(fileSize)
+	ctx.Data["ParentURL"] = productFilesDirURL(detail.Product.ID, version.ID, treePath)
 
-	if !entry.IsRegular() {
+	if entry.IsRegular() {
+		ctx.Data["FileDownloadURL"] = productFileDownloadURL(detail.Product.ID, version.ID, treePath)
+		ctx.Data["FileKindLabel"] = "普通文件"
+	} else {
+		ctx.Data["FileKindLabel"] = "非常规文件"
 		ctx.Data["FileError"] = "该文件类型暂不支持在线预览"
 		return
 	}
 
 	const maxPreviewSize = 512 * 1024
 
-	if entry.GetSize(ctx, gitRepo) > maxPreviewSize {
+	if fileSize > maxPreviewSize {
 		ctx.Data["FileError"] = "文件超过 512 KB，暂不支持在线预览"
 		return
 	}
@@ -443,12 +453,136 @@ func loadProductFiles(
 	}
 
 	if !typesniffer.DetectContentType(content).IsText() {
-		ctx.Data["FileError"] = "二进制文件暂不支持文本预览"
+		ctx.Data["FileKindLabel"] = "二进制文件"
+		ctx.Data["FileError"] = "该文件暂不支持在线预览"
 		return
 	}
 
+	ctx.Data["FileKindLabel"] = "文本文件"
 	ctx.Data["FileIsText"] = true
 	ctx.Data["FileContent"] = string(content)
+}
+
+func productFilesDirURL(productID, versionID int64, filePath string) string {
+	parentPath := path.Dir(filePath)
+	if parentPath == "." {
+		parentPath = ""
+	}
+	return fmt.Sprintf(
+		"%s/odm/products/%d?tab=files&version_id=%d&path=%s",
+		setting.AppSubURL,
+		productID,
+		versionID,
+		url.QueryEscape(parentPath),
+	)
+}
+
+func productFileDownloadURL(productID, versionID int64, treePath string) string {
+	return fmt.Sprintf(
+		"%s/odm/products/%d/files/raw?version_id=%d&path=%s",
+		setting.AppSubURL,
+		productID,
+		versionID,
+		url.QueryEscape(treePath),
+	)
+}
+
+func formatProductFileSize(n int64) string {
+	const kb = 1024
+	switch {
+	case n < kb:
+		return fmt.Sprintf("%d 字节", n)
+	case n < kb*kb:
+		return fmt.Sprintf("%.1f KB（%d 字节）", float64(n)/float64(kb), n)
+	case n < kb*kb*kb:
+		return fmt.Sprintf("%.1f MB（%d 字节）", float64(n)/float64(kb*kb), n)
+	default:
+		return fmt.Sprintf("%.1f GB（%d 字节）", float64(n)/float64(kb*kb*kb), n)
+	}
+}
+
+// ProductFileDownload streams a product engineering file as an attachment.
+func ProductFileDownload(ctx *context.Context) {
+	productID := ctx.PathParamInt64("id")
+	if productID <= 0 {
+		ctx.NotFound()
+		return
+	}
+
+	detail, err := odm_service.GetProductDetail(ctx, ctx.Doer, productID)
+	if err != nil {
+		if odm_service.IsErrProductNotExist(err) {
+			ctx.NotFound()
+			return
+		}
+		ctx.ServerErrorAuto(err)
+		return
+	}
+
+	permission, err := access_model.GetIndividualUserRepoPermission(
+		ctx, detail.Repository, ctx.Doer,
+	)
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+	if !permission.CanRead(unit_model.TypeCode) {
+		ctx.NotFound()
+		return
+	}
+
+	version := selectCurrentProductVersion(
+		detail.Versions,
+		ctx.FormInt64("version_id"),
+		detail.Repository.DefaultBranch,
+	)
+	if version == nil || !version.BranchExists {
+		ctx.NotFound()
+		return
+	}
+
+	rawPath := ctx.FormString("path")
+	if rawPath == "" || strings.ContainsRune(rawPath, '\\') {
+		ctx.NotFound()
+		return
+	}
+	treePath := strings.Trim(path.Clean("/"+rawPath), "/")
+	if treePath == "" || treePath == ".." || strings.HasPrefix(treePath, "../") {
+		ctx.NotFound()
+		return
+	}
+
+	gitRepo, closer, err := git.RepositoryFromContextOrOpen(ctx, detail.Repository)
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+	defer closer.Close()
+
+	commit, err := gitRepo.GetBranchCommit(ctx, version.BranchName)
+	if err != nil {
+		ctx.NotFound()
+		return
+	}
+
+	entry, err := commit.GetTreeEntryByPath(ctx, gitRepo, treePath)
+	if err != nil || entry.IsDir() || !entry.IsRegular() {
+		ctx.NotFound()
+		return
+	}
+
+	blob := entry.Blob(gitRepo)
+	dataRc, err := blob.DataAsync(ctx)
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+	defer dataRc.Close()
+
+	httplib.ServeUserContentByReader(ctx.Req, ctx.Resp, blob.Size(ctx), dataRc, httplib.ServeHeaderOptions{
+		Filename:           path.Base(treePath),
+		ContentDisposition: httplib.ContentDispositionAttachment,
+	})
 }
 
 // loadProductDirectory prepares the directory listing.

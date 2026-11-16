@@ -125,7 +125,7 @@
                         <div class="ui info message">
                             这里展示当前产品版本的工程资料清单。如需更新资料或物料清单，请使用上方的「工程资料更新」；历史记录请查看「查看更新记录」。
                         </div>
-                        				{{if .FileError}}
+						{{if and .FileError (not .FileViewing)}}
 					<div class="ui warning message">
 						{{.FileError}}
 					</div>
@@ -140,21 +140,43 @@
 								<code>{{.CurrentPath}}</code>
 							{{end}}
 						</div>
-						{{if .FileIsText}}
+						{{if .FileViewing}}
 							<div class="ui segment">
 								<div class="tw-flex tw-items-center tw-justify-between tw-flex-wrap tw-gap-2">
 									<strong>
 										{{svg "octicon-file"}} {{.FileName}}
 									</strong>
-									<span class="text grey">{{.FileSize}} bytes</span>
+									<span class="text grey">{{if .FileSizeLabel}}{{.FileSizeLabel}}{{else}}{{.FileSize}} 字节{{end}}</span>
 								</div>
+								<div class="tw-mt-3">
+									<div class="text grey tw-text-sm tw-mb-1">路径</div>
+									<div><code>{{if .CurrentPath}}{{.CurrentPath}}{{else}}{{.FileName}}{{end}}</code></div>
+								</div>
+								{{if .FileKindLabel}}
+								<div class="tw-mt-3">
+									<div class="text grey tw-text-sm tw-mb-1">类型</div>
+									<div>{{.FileKindLabel}}</div>
+								</div>
+								{{end}}
+								{{if .FileIsText}}
 								<div class="ui divider"></div>
 								<pre class="code-view"
 									style="overflow:auto;max-height:700px;white-space:pre-wrap;overflow-wrap:anywhere;">{{.FileContent}}</pre>
-								<a class="ui button"
-									href="{{AppSubUrl}}/odm/products/{{.Product.ID}}?tab=files&amp;version_id={{.CurrentVersionID}}">
-									{{svg "octicon-arrow-left"}} 返回目录
-								</a>
+								{{else}}
+								<div class="ui warning message tw-mt-3">
+									{{.FileError}}
+								</div>
+								{{end}}
+								<div class="tw-mt-3 tw-flex tw-gap-2 tw-flex-wrap">
+									{{if .FileDownloadURL}}
+									<a class="ui primary button" href="{{.FileDownloadURL}}">
+										{{svg "octicon-download"}} 下载
+									</a>
+									{{end}}
+									<a class="ui button" href="{{.ParentURL}}">
+										{{svg "octicon-arrow-left"}} 返回目录
+									</a>
+								</div>
 							</div>
 						{{else}}
 							<div class="ui relaxed divided list">
@@ -317,15 +339,17 @@
                         <div class="fields">
                             <div class="twelve wide field">
                                 <label>添加团队成员</label>
-                                <div id="search-user-box" class="ui search">
-                                    <div class="ui input">
+                                <div id="search-user-box" class="ui fluid search">
+                                    <div class="ui fluid icon input">
                                         <input class="prompt"
                                             name="username"
                                             placeholder="搜索用户名或姓名"
                                             autocomplete="off"
                                             required>
+                                        {{svg "octicon-search"}}
                                     </div>
                                 </div>
+                                <div class="text grey tw-text-sm tw-mt-1">输入至少 2 个字符，从系统用户中选择成员</div>
                             </div>
                             <div class="four wide field">
                                 <label>&nbsp;</label>

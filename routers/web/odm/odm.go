@@ -22,6 +22,7 @@ func Index(ctx *context.Context) {
 	}
 
 	ctx.Data["Title"] = "ODM 工作台"
+	ctx.Data["PageIsODMWorkbench"] = true
 	ctx.Data["Workbench"] = data
 	ctx.HTML(http.StatusOK, "odm/index")
 }

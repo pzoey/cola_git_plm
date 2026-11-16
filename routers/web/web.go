@@ -533,7 +533,11 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 	m.Get("/odm/materials", reqSignIn, odm.FrontMaterialList)
 	m.Get("/odm/materials/{id}", reqSignIn, odm.FrontMaterialDetail)
 	m.Get("/odm/customers", reqSignIn, odm.FrontCustomerList)
+	m.Get("/odm/customers/search", reqSignIn, odm.CustomerSearchCandidates)
 	m.Get("/odm/customers/{id}", reqSignIn, odm.FrontCustomerDetail)
+	m.Get("/odm/tasks", reqSignIn, odm.FrontTaskList)
+	m.Get("/odm/tasks/new", reqSignIn, odm.TaskNew)
+	m.Post("/odm/tasks", reqSignIn, odm.TaskCreate)
 
 	m.Get("/odm/products", reqSignIn, odm.ProductList)
 	// 产品创建
@@ -580,6 +584,7 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 	)
 
 	// 产品详情
+	m.Get("/odm/products/{id}/files/raw", reqSignIn, odm.ProductFileDownload)
 	m.Get("/odm/products/{id}",
 		reqSignIn,
 		odm.ProductDetail,

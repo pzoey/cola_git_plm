@@ -27,26 +27,30 @@
 					</div>
 				</div>
 				<div class="two fields">
-					<div class="required field">
+					<div class="required field" style="overflow:visible;">
 						<label>客户</label>
 						{{if .Customers}}
-							<select name="customer_id" required>
-								<option value="">请选择客户</option>
-								{{range .Customers}}
-									<option value="{{.ID}}">{{.CustomerName}}（{{.CustomerCode}}）</option>
-								{{end}}
-							</select>
+							<div id="search-customer-box" class="ui fluid search">
+								<input type="hidden" name="customer_id" value="">
+								<div class="ui fluid icon input">
+									<input class="prompt" name="customer_name" placeholder="搜索客户名称或编码" autocomplete="off" required>
+									{{svg "octicon-search"}}
+								</div>
+							</div>
+							<div class="text grey tw-text-sm tw-mt-1 js-customer-search-hint">输入至少 2 个字符，从客户库中选择客户</div>
 						{{else}}
 							<div class="ui warning message">请先在客户库中维护客户后，再创建项目。</div>
 						{{end}}
 					</div>
-					<div class="required field">
+					<div class="required field" style="overflow:visible;">
 						<label>项目负责人</label>
-						<div id="search-user-box" class="ui search">
-							<div class="ui input">
+						<div id="search-user-box" class="ui fluid search">
+							<div class="ui fluid icon input">
 								<input class="prompt" name="owner_name" value="{{.DefaultOwner}}" placeholder="搜索用户名或姓名" autocomplete="off" required>
+								{{svg "octicon-search"}}
 							</div>
 						</div>
+						<div class="text grey tw-text-sm tw-mt-1">输入至少 2 个字符，从系统用户中选择负责人</div>
 					</div>
 				</div>
 				<div class="three fields">

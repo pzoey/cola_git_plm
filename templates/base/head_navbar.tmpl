@@ -1,7 +1,8 @@
 
 <nav id="navbar" aria-label="主导航">
-	<a class="item" id="navbar-logo" href="{{AppSubUrl}}/odm" aria-label="工作台">
-		<img width="30" height="30" src="{{AssetUrlPrefix}}/img/logo.svg" alt="可乐" aria-hidden="true">
+	<a class="item{{if .PageIsODMWorkbench}} active{{end}}" id="navbar-logo" href="{{AppSubUrl}}/odm" aria-label="工作台" style="gap:8px;">
+		<img width="30" height="30" src="{{AssetUrlPrefix}}/img/logo.svg" alt="" aria-hidden="true">
+		<span>工作台</span>
 	</a>
 
 	<button type="button" class="item btn only-mobile" id="navbar-expand-toggle" aria-label="展开菜单">{{svg "octicon-three-bars"}}</button>
@@ -10,13 +11,10 @@
 		{{if and .IsSigned .MustChangePassword}}
 			{{/* No links */}}
 		{{else if .IsSigned}}
-			<a class="item" href="{{AppSubUrl}}/odm">工作台</a>
 			<a class="item" href="{{AppSubUrl}}/odm/projects">项目</a>
 			<a class="item" href="{{AppSubUrl}}/odm/products">产品库</a>
 
-			{{if not ctx.Consts.RepoUnitTypeIssues.UnitGlobalDisabled}}
-				<a class="item{{if .PageIsIssues}} active{{end}}" href="{{AppSubUrl}}/issues">工作事项</a>
-			{{end}}
+			<a class="item{{if .PageIsODMTasks}} active{{end}}" href="{{AppSubUrl}}/odm/tasks">工作事项</a>
 
 			<a class="item" href="{{AppSubUrl}}/odm/materials">物料库</a>
 			<a class="item" href="{{AppSubUrl}}/odm/customers">客户库</a>
@@ -56,19 +54,13 @@
 					<a class="item show-modal"
 					href="#"
 					data-modal="#product-create-wizard">
-						{{svg "octicon-plus"}} 创建新产品
+						{{svg "octicon-plus"}} 创建产品
 					</a>
-					<a class="item" href="javascript:void(0)" onclick="alert('创建新方案功能正在建设中')">
-						{{svg "octicon-git-branch"}} 创建新方案
+					<a class="item" href="{{AppSubUrl}}/odm/projects/new">
+						{{svg "octicon-project"}} 创建项目
 					</a>
-					<a class="item" href="javascript:void(0)" onclick="alert('创建新项目功能正在建设中')">
-						{{svg "octicon-project"}} 创建新项目
-					</a>
-					<a class="item" href="javascript:void(0)" onclick="alert('创建新物料功能正在建设中')">
-						{{svg "octicon-package"}} 创建新物料
-					</a>
-					<a class="item" href="javascript:void(0)" onclick="alert('创建新客户功能正在建设中')">
-						{{svg "octicon-organization"}} 创建新客户
+					<a class="item" href="{{AppSubUrl}}/odm/tasks/new">
+						{{svg "octicon-tasklist"}} 创建任务
 					</a>
 				</div>
 			</div>

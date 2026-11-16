@@ -209,3 +209,28 @@ func FrontCustomerDetail(ctx *context.Context) {
 	ctx.Data["Projects"] = projects
 	ctx.HTML(http.StatusOK, tplCustomerDetail)
 }
+
+// CustomerSearchCandidates returns enabled customers for the project-create search box.
+func CustomerSearchCandidates(ctx *context.Context) {
+	keyword := ctx.FormTrim("q")
+	customers, _, err := odm_service.ListCustomers(ctx, odm_model.CustomerListOptions{
+		Keyword:  keyword,
+		Status:   "enabled",
+		Page:     1,
+		PageSize: setting.UI.MembersPagingNum,
+	})
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+
+	data := make([]map[string]any, 0, len(customers))
+	for _, customer := range customers {
+		data = append(data, map[string]any{
+			"id":   customer.ID,
+			"name": customer.CustomerName,
+			"code": customer.CustomerCode,
+		})
+	}
+	ctx.JSON(http.StatusOK, map[string]any{"data": data})
+}
