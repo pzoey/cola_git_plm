@@ -1,0 +1,35 @@
+{{define "odm/demo/components/navigation"}}
+<aside class="odm-demo-nav">
+  <div class="odm-demo-brand">
+    <div class="odm-demo-brand-mark">C</div>
+    <div><div class="tw-text-base tw-font-bold tw-tracking-tight tw-text-gray-900">ColaGitPLM</div><div class="tw-mt-0.5 tw-text-[11px] tw-font-medium tw-tracking-wider tw-text-gray-400">PRODUCT WORKSPACE</div></div>
+  </div>
+  <nav class="odm-demo-nav-links">
+    <div class="odm-demo-eyebrow tw-mb-2 tw-px-3">工作空间</div>
+    <a class="odm-demo-nav-link {{if eq .DemoPage "dashboard"}}is-active{{end}}" href="{{AppSubUrl}}/odm/demo"><span>◫</span>业务工作台</a>
+    <a class="odm-demo-nav-link {{if eq .DemoPage "products"}}is-active{{end}}" href="{{AppSubUrl}}/odm/demo/products"><span>▦</span>产品库</a>
+    <a class="odm-demo-nav-link {{if eq .DemoPage "project"}}is-active{{end}}" href="{{AppSubUrl}}/odm/demo/project"><span>▣</span>销售项目</a>
+    <a class="odm-demo-nav-link {{if eq .DemoPage "product"}}is-active{{end}}" href="{{AppSubUrl}}/odm/demo/product"><span>◇</span>产品工程</a>
+    <div class="tw-mt-8 tw-rounded-lg tw-bg-gray-50 tw-p-3"><div class="tw-text-xs tw-font-semibold tw-text-gray-500">原型评审环境</div><div class="tw-mt-1 tw-text-xs tw-leading-5 tw-text-gray-400">使用模拟数据，操作不会写入正式业务。</div></div>
+  </nav>
+</aside>
+{{end}}
+
+{{define "odm/demo/components/page-header"}}
+<header class="tw-mb-6 tw-flex tw-flex-col tw-justify-between tw-gap-4 sm:tw-flex-row sm:tw-items-start">
+  <div><div class="odm-demo-eyebrow">{{.Eyebrow}}</div><h1 class="odm-demo-title">{{.Title}}</h1><p class="odm-demo-subtitle">{{.Subtitle}}</p></div>
+  {{if .Action}}<div class="tw-flex tw-flex-wrap tw-gap-2">{{.Action}}</div>{{end}}
+</header>
+{{end}}
+
+{{define "odm/demo/components/status"}}
+<span class="odm-demo-badge {{if eq .Tone "blue"}}odm-demo-badge-blue{{else if eq .Tone "green"}}odm-demo-badge-green{{else if eq .Tone "amber"}}odm-demo-badge-amber{{end}}">{{.Text}}</span>
+{{end}}
+
+{{define "odm/demo/components/metric"}}
+<section class="odm-demo-card"><div class="odm-demo-metric-label">{{.Label}}</div><div class="odm-demo-metric-value">{{.Value}}</div><div class="tw-mt-2 tw-text-xs tw-text-gray-400">{{.Hint}}</div></section>
+{{end}}
+
+{{define "odm/demo/components/property"}}
+<div><dt class="odm-demo-field-label">{{.Label}}</dt><dd class="odm-demo-field-value">{{.Value}}</dd></div>
+{{end}}
