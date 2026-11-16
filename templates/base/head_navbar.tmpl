@@ -73,7 +73,7 @@
 				</div>
 			</div>
 
-			<div class="ui dropdown jump item" data-tooltip-content="个人信息" data-signed-in-username="{{.SignedUser.Name}}">
+			<div class="ui dropdown jump item" data-tooltip-content="用户菜单" data-signed-in-username="{{.SignedUser.Name}}">
 				<span class="flex-text-block">
 					<span class="navbar-avatar">
 						{{ctx.AvatarUtils.Avatar .SignedUser 24}}
@@ -89,16 +89,6 @@
 					</div>
 
 					<div class="divider"></div>
-
-					<a class="item" href="{{.SignedUser.HomeLink}}">
-						{{svg "octicon-person"}} 个人信息
-					</a>
-
-					{{if not .DisableStars}}
-						<a class="item" href="{{.SignedUser.HomeLink}}?tab=stars">
-							{{svg "octicon-star"}} 我的收藏
-						</a>
-					{{end}}
 
 					<a class="item" href="{{AppSubUrl}}/notifications/subscriptions">
 						{{svg "octicon-bell"}} 消息订阅
