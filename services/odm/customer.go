@@ -1,0 +1,146 @@
+// Copyright 2026 The Gitea Authors. All rights reserved.
+// SPDX-License-Identifier: MIT
+
+package odm
+
+import (
+	"context"
+	"fmt"
+	"strings"
+
+	"gitea.dev/models/db"
+	odm_model "gitea.dev/models/odm"
+)
+
+type CustomerInput struct {
+	CustomerCode string
+	CustomerName string
+	Country      string
+	ContactName  string
+	ContactPhone string
+	ContactEmail string
+	Address      string
+	Status       string
+	Remark       string
+}
+
+func ListCustomers(ctx context.Context, opts odm_model.CustomerListOptions) ([]*odm_model.Customer, int64, error) {
+	return odm_model.ListCustomers(ctx, opts)
+}
+
+func GetCustomer(ctx context.Context, id int64) (*odm_model.Customer, error) {
+	return odm_model.GetCustomerByID(ctx, id)
+}
+
+func CreateCustomer(ctx context.Context, input CustomerInput) error {
+	input.normalize()
+	if err := input.Validate(true); err != nil {
+		return err
+	}
+
+	exists, err := customerCodeExists(ctx, input.CustomerCode, 0)
+	if err != nil {
+		return err
+	}
+	if exists {
+		return fmt.Errorf("客户编码已经存在")
+	}
+
+	return odm_model.CreateCustomer(ctx, input.toModel(0))
+}
+
+func UpdateCustomer(ctx context.Context, id int64, input CustomerInput) error {
+	customer, err := odm_model.GetCustomerByID(ctx, id)
+	if err != nil {
+		return err
+	}
+
+	input.normalize()
+	if err := input.Validate(false); err != nil {
+		return err
+	}
+
+	updated := input.toModel(customer.ID)
+	return odm_model.UpdateCustomer(ctx, updated)
+}
+
+func SetCustomerStatus(ctx context.Context, id int64, status string) error {
+	if status != "enabled" && status != "disabled" {
+		return fmt.Errorf("客户状态不正确")
+	}
+	return odm_model.UpdateCustomerStatus(ctx, id, status)
+}
+
+func RemoveCustomer(ctx context.Context, id int64) error {
+	customer, err := odm_model.GetCustomerByID(ctx, id)
+	if err != nil {
+		return err
+	}
+
+	count, err := odm_model.CountProjectsByCustomer(ctx, customer.ID, customer.CustomerName)
+	if err != nil {
+		return err
+	}
+	if count > 0 {
+		return fmt.Errorf("该客户已经关联项目，不能删除，请停用客户")
+	}
+	return odm_model.DeleteCustomer(ctx, id)
+}
+
+func ListCustomerProjects(ctx context.Context, customer *odm_model.Customer) ([]*odm_model.Project, error) {
+	if customer == nil {
+		return []*odm_model.Project{}, nil
+	}
+	return odm_model.ListProjectsByCustomer(ctx, customer.ID, customer.CustomerName)
+}
+
+func customerCodeExists(ctx context.Context, code string, excludeID int64) (bool, error) {
+	query := db.GetEngine(ctx).Where("customer_code = ?", code)
+	if excludeID > 0 {
+		query = query.And("id != ?", excludeID)
+	}
+	return query.Exist(new(odm_model.Customer))
+}
+
+func (input *CustomerInput) normalize() {
+	input.CustomerCode = strings.TrimSpace(input.CustomerCode)
+	input.CustomerName = strings.TrimSpace(input.CustomerName)
+	input.Country = strings.TrimSpace(input.Country)
+	input.ContactName = strings.TrimSpace(input.ContactName)
+	input.ContactPhone = strings.TrimSpace(input.ContactPhone)
+	input.ContactEmail = strings.TrimSpace(input.ContactEmail)
+	input.Address = strings.TrimSpace(input.Address)
+	input.Status = strings.TrimSpace(input.Status)
+	input.Remark = strings.TrimSpace(input.Remark)
+	if input.Status == "" {
+		input.Status = "enabled"
+	}
+}
+
+func (input CustomerInput) Validate(requireCode bool) error {
+	if requireCode && input.CustomerCode == "" {
+		return fmt.Errorf("客户编码不能为空")
+	}
+	if input.CustomerName == "" {
+		return fmt.Errorf("客户名称不能为空")
+	}
+	if input.Status != "enabled" && input.Status != "disabled" {
+		return fmt.Errorf("客户状态不正确")
+	}
+	return nil
+}
+
+func (input CustomerInput) toModel(id int64) *odm_model.Customer {
+	return &odm_model.Customer{
+		ID:           id,
+		CustomerCode: input.CustomerCode,
+		CustomerName: input.CustomerName,
+		Country:      input.Country,
+		ContactName:  input.ContactName,
+		ContactPhone: input.ContactPhone,
+		ContactEmail: input.ContactEmail,
+		Address:      input.Address,
+		Status:       input.Status,
+		Remark:       input.Remark,
+	}
+}

@@ -1,0 +1,66 @@
+{{template "base/head" .}}
+
+<div role="main" aria-label="编辑主要信息" class="page-content">
+	<div class="ui container" style="padding-top:24px;padding-bottom:40px;">
+		{{template "base/alert" .}}
+
+		<div class="tw-text-sm tw-mb-3">
+			<a href="{{AppSubUrl}}/odm">工作台</a>
+			<span class="text grey">/</span>
+			<a href="{{AppSubUrl}}/odm/products">产品库</a>
+			<span class="text grey">/</span>
+			<a href="{{AppSubUrl}}/odm/products/{{.Product.ID}}{{if .CurrentVersionID}}?version_id={{.CurrentVersionID}}{{end}}">{{.Product.ProductName}}</a>
+			<span class="text grey">/</span>
+			<span class="text grey">编辑主要信息</span>
+		</div>
+
+		<h1>编辑主要信息</h1>
+		<div class="ui segment">
+			<form class="ui form" method="post" action="{{AppSubUrl}}/odm/products/{{.Product.ID}}/edit">
+				{{.CsrfTokenHtml}}
+				{{if .CurrentVersionID}}
+					<input type="hidden" name="version_id" value="{{.CurrentVersionID}}">
+				{{end}}
+				<div class="two fields">
+					<div class="field">
+						<label>产品编号</label>
+						<input type="text" value="{{.Product.ProductCode}}" readonly>
+					</div>
+					<div class="required field">
+						<label>产品名称</label>
+						<input type="text" name="product_name" value="{{.Product.ProductName}}" maxlength="255" required>
+					</div>
+				</div>
+				<div class="two fields">
+					<div class="required field">
+						<label>产品分类</label>
+						<select name="category_id" required>
+							<option value="">请选择分类</option>
+							{{range .Categories}}
+								<option value="{{.ID}}" {{if eq $.Product.CategoryID .ID}}selected{{end}}>{{.Name}}</option>
+							{{end}}
+						</select>
+					</div>
+					<div class="required field">
+						<label>产品状态</label>
+						<select name="product_status" required>
+							<option value="development" {{if eq .Product.ProductStatus "development"}}selected{{end}}>开发中</option>
+							<option value="published" {{if eq .Product.ProductStatus "published"}}selected{{end}}>已发布</option>
+							<option value="discontinued" {{if eq .Product.ProductStatus "discontinued"}}selected{{end}}>已停用</option>
+						</select>
+					</div>
+				</div>
+				<div class="field">
+					<label>产品描述</label>
+					<textarea name="description" rows="5">{{.Product.Description}}</textarea>
+				</div>
+				<div class="tw-flex tw-justify-end tw-gap-2">
+					<a class="ui button" href="{{AppSubUrl}}/odm/products/{{.Product.ID}}{{if .CurrentVersionID}}?version_id={{.CurrentVersionID}}{{end}}">取消</a>
+					<button class="ui primary button" type="submit">保存</button>
+				</div>
+			</form>
+		</div>
+	</div>
+</div>
+
+{{template "base/footer" .}}

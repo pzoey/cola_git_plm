@@ -90,7 +90,7 @@
 			</div>
 		</details>
 		{{end}}
-		<details class="item" {{if or .PageIsAdminConfig .PageIsAdminODMAttributes .PageIsAdminODMMaterials .PageIsAdminODMSuppliers .PageIsAdminODMCategories}}open{{end}}>
+		<details class="item" {{if or .PageIsAdminConfig .PageIsAdminODMAttributes .PageIsAdminODMMaterials .PageIsAdminODMSuppliers .PageIsAdminODMCustomers .PageIsAdminODMCategories}}open{{end}}>
 			<summary>{{ctx.Locale.Tr "admin.config"}}</summary>
 			<div class="menu">
 				<a class="{{if .PageIsAdminConfigSummary}}active {{end}}item" href="{{AppSubUrl}}/-/admin/config">
@@ -116,6 +116,11 @@
 				<a class="{{if .PageIsAdminODMMaterials}}active {{end}}item"
 					href="{{AppSubUrl}}/-/admin/odm/materials">
 					物料管理
+				</a>
+
+				<a class="{{if .PageIsAdminODMCustomers}}active {{end}}item"
+					href="{{AppSubUrl}}/-/admin/odm/customers">
+					客户管理
 				</a>
 			</div>
 		</details>

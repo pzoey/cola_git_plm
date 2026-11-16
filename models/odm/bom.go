@@ -34,6 +34,23 @@ func (BOM) TableName() string {
 	return "odm_bom"
 }
 
+// ListBOMByMaterialID returns formal BOM lines that use this material.
+func ListBOMByMaterialID(ctx context.Context, materialID int64) ([]*BOM, error) {
+	if materialID <= 0 {
+		return []*BOM{}, nil
+	}
+	items := make([]*BOM, 0)
+	err := db.GetEngine(ctx).
+		Where("material_id = ?", materialID).
+		Asc("product_version_id").
+		Asc("id").
+		Find(&items)
+	if err != nil {
+		return nil, fmt.Errorf("ListBOMByMaterialID: %w", err)
+	}
+	return items, nil
+}
+
 // BOMUpdateRecord stores a pending or committed BOM change.
 type BOMUpdateRecord struct {
 	ID int64 `xorm:"pk autoincr"`
@@ -235,6 +252,53 @@ func ListPendingBOMUpdateRecords(
 		productVersionID,
 		BOMUpdatePending,
 	)
+}
+
+// ListBOMUpdateRecordsByCommitSHA returns BOM changes persisted for one Git commit.
+func ListBOMUpdateRecordsByCommitSHA(ctx context.Context, productVersionID int64, commitSHA string) ([]*BOMUpdateRecord, error) {
+	commitSHA = strings.TrimSpace(commitSHA)
+	if productVersionID <= 0 || commitSHA == "" {
+		return []*BOMUpdateRecord{}, nil
+	}
+	records := make([]*BOMUpdateRecord, 0)
+	err := db.GetEngine(ctx).
+		Where("product_version_id = ?", productVersionID).
+		And("commit_sha = ?", commitSHA).
+		In("update_status", []string{BOMUpdateCommitted, BOMUpdateCommitting}).
+		Asc("id").
+		Find(&records)
+	if err != nil {
+		return nil, fmt.Errorf("ListBOMUpdateRecordsByCommitSHA: %w", err)
+	}
+	return records, nil
+}
+
+// CountBOMUpdateRecordsByCommitSHAs counts BOM changes for the given commit SHAs.
+func CountBOMUpdateRecordsByCommitSHAs(ctx context.Context, productVersionID int64, commitSHAs []string) (map[string]int, error) {
+	counts := make(map[string]int, len(commitSHAs))
+	if productVersionID <= 0 || len(commitSHAs) == 0 {
+		return counts, nil
+	}
+	type shaCount struct {
+		CommitSHA string `xorm:"commit_sha"`
+		Cnt       int    `xorm:"cnt"`
+	}
+	rows := make([]*shaCount, 0)
+	err := db.GetEngine(ctx).
+		Table("odm_bom_update_record").
+		Select("commit_sha, COUNT(*) AS cnt").
+		Where("product_version_id = ?", productVersionID).
+		In("commit_sha", commitSHAs).
+		In("update_status", []string{BOMUpdateCommitted, BOMUpdateCommitting}).
+		GroupBy("commit_sha").
+		Find(&rows)
+	if err != nil {
+		return nil, fmt.Errorf("CountBOMUpdateRecordsByCommitSHAs: %w", err)
+	}
+	for _, row := range rows {
+		counts[row.CommitSHA] = row.Cnt
+	}
+	return counts, nil
 }
 
 // UpdateBOMUpdateRecordStatus changes the lifecycle status.

@@ -28,3 +28,14 @@ func loadODMFrom(rootCfg ConfigProvider) {
 		Admin.DisableRegularOrgCreation = true
 	}
 }
+
+// ApplySystemOrg updates in-memory system organization settings.
+// Call this after an existing organization is bound, so the current process
+// matches a completed [odm] configuration.
+func ApplySystemOrg(id int64, name string) {
+	ODM.SystemOrgID = id
+	ODM.SystemOrgName = name
+	ODM.DisableCreateOrganization = true
+	Service.Explore.DisableOrganizationsPage = true
+	Admin.DisableRegularOrgCreation = true
+}

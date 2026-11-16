@@ -1,0 +1,100 @@
+
+{{template "admin/layout_head" (dict "pageClass" "admin odm")}}
+
+<div class="admin-setting-content">
+
+	<h4 class="ui top attached header">
+		{{if .Customer}}编辑客户{{else}}新增客户{{end}}
+		<div class="ui right">
+			<a class="ui tiny button" href="{{AppSubUrl}}/-/admin/odm/customers">返回客户列表</a>
+		</div>
+	</h4>
+
+	<div class="ui attached segment">
+		<form class="ui form" method="post"
+			action="{{if .Customer}}{{AppSubUrl}}/-/admin/odm/customers/{{.Customer.ID}}/edit{{else}}{{AppSubUrl}}/-/admin/odm/customers/new{{end}}">
+			{{.CsrfTokenHtml}}
+
+			<div class="two fields">
+				<div class="required field">
+					<label>客户编码</label>
+					<input type="text" name="customer_code"
+						value="{{if .Customer}}{{.Customer.CustomerCode}}{{end}}"
+						placeholder="例如：CUS-001"
+						maxlength="100"
+						{{if .Customer}}readonly{{end}}
+						required>
+					<div class="help">创建后不可修改，全局唯一。</div>
+				</div>
+				<div class="required field">
+					<label>客户名称</label>
+					<input type="text" name="customer_name"
+						value="{{if .Customer}}{{.Customer.CustomerName}}{{end}}"
+						maxlength="255" required>
+				</div>
+			</div>
+
+			<div class="two fields">
+				<div class="field">
+					<label>国家/地区</label>
+					<input type="text" name="country"
+						value="{{if .Customer}}{{.Customer.Country}}{{end}}"
+						maxlength="100">
+				</div>
+				<div class="field">
+					<label>联系人</label>
+					<input type="text" name="contact_name"
+						value="{{if .Customer}}{{.Customer.ContactName}}{{end}}"
+						maxlength="100">
+				</div>
+			</div>
+
+			<div class="two fields">
+				<div class="field">
+					<label>联系电话</label>
+					<input type="text" name="contact_phone"
+						value="{{if .Customer}}{{.Customer.ContactPhone}}{{end}}"
+						maxlength="50">
+				</div>
+				<div class="field">
+					<label>联系邮箱</label>
+					<input type="text" name="contact_email"
+						value="{{if .Customer}}{{.Customer.ContactEmail}}{{end}}"
+						maxlength="255">
+				</div>
+			</div>
+
+			<div class="field">
+				<label>地址</label>
+				<input type="text" name="address"
+					value="{{if .Customer}}{{.Customer.Address}}{{end}}"
+					maxlength="500">
+			</div>
+
+			<div class="field">
+				<label>备注</label>
+				<textarea name="remark" rows="4">{{if .Customer}}{{.Customer.Remark}}{{end}}</textarea>
+			</div>
+
+			<div class="field">
+				<label>状态</label>
+				<select name="status" class="ui dropdown">
+					<option value="enabled"
+						{{if or (not .Customer) (eq .Customer.Status "enabled")}}selected{{end}}>启用</option>
+					<option value="disabled"
+						{{if and .Customer (eq .Customer.Status "disabled")}}selected{{end}}>停用</option>
+				</select>
+			</div>
+
+			<div class="ui divider"></div>
+			<div style="display:flex;justify-content:space-between;">
+				<a class="ui button" href="{{AppSubUrl}}/-/admin/odm/customers">取消</a>
+				<button type="submit" class="ui primary button">
+					{{if .Customer}}保存修改{{else}}创建客户{{end}}
+				</button>
+			</div>
+		</form>
+	</div>
+</div>
+
+{{template "admin/layout_footer" .}}

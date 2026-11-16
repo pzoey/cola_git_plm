@@ -8,6 +8,7 @@ import (
 
 	"gitea.dev/models/db"
 	odm_model "gitea.dev/models/odm"
+	user_model "gitea.dev/models/user"
 )
 
 type MaterialInput struct {
@@ -53,7 +54,98 @@ func ListMaterials(ctx context.Context, opts odm_model.MaterialListOptions) ([]*
 }
 
 func GetMaterial(ctx context.Context, id int64) (*odm_model.Material, error) {
-	return odm_model.GetMaterialByID(ctx, id)
+	material, err := odm_model.GetMaterialByID(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if err := enrichMaterial(ctx, material); err != nil {
+		return nil, err
+	}
+	return material, nil
+}
+
+func enrichMaterial(ctx context.Context, material *odm_model.Material) error {
+	if material == nil {
+		return nil
+	}
+	if material.CategoryID > 0 {
+		if category, err := odm_model.GetCategoryByID(ctx, material.CategoryID); err == nil && category != nil {
+			material.CategoryName = category.Name
+		}
+	}
+	if material.SupplierID > 0 {
+		if supplier, err := odm_model.GetSupplierByID(ctx, material.SupplierID); err == nil && supplier != nil {
+			material.SupplierName = supplier.SupplierName
+		}
+	}
+	return nil
+}
+
+// MaterialProductParticipation is one product version (branch) that uses a material.
+type MaterialProductParticipation struct {
+	ProductID        int64
+	ProductName      string
+	ProductCode      string
+	ProductVersionID int64
+	BranchName       string
+	VersionCode      string
+	VersionName      string
+	VersionStatus    string
+	ReleaseTags      []string
+}
+
+// ListMaterialProductParticipations returns readable product branches and published versions for a material.
+func ListMaterialProductParticipations(ctx context.Context, doer *user_model.User, materialID int64) ([]*MaterialProductParticipation, error) {
+	lines, err := odm_model.ListBOMByMaterialID(ctx, materialID)
+	if err != nil {
+		return nil, err
+	}
+	items := make([]*MaterialProductParticipation, 0, len(lines))
+	for _, line := range lines {
+		version, err := odm_model.GetProductVersionByID(ctx, line.ProductVersionID)
+		if err != nil {
+			continue
+		}
+		product, err := odm_model.GetProductByID(ctx, version.ProductID)
+		if err != nil {
+			continue
+		}
+		canRead, err := CanUserReadProduct(ctx, doer, product.ID)
+		if err != nil {
+			return nil, err
+		}
+		if !canRead {
+			continue
+		}
+		releases, err := ListProductReleases(ctx, version.ID)
+		if err != nil {
+			return nil, err
+		}
+		tags := make([]string, 0)
+		for _, release := range releases {
+			if release.ReleaseStatus == odm_model.ProductReleaseReleased {
+				tag := strings.TrimSpace(release.GitTag)
+				if tag == "" {
+					tag = strings.TrimSpace(release.ReleaseVersion)
+				}
+				if tag != "" {
+					tags = append(tags, tag)
+				}
+			}
+		}
+		items = append(items, &MaterialProductParticipation{
+			ProductID:        product.ID,
+			ProductName:      product.ProductName,
+			ProductCode:      product.ProductCode,
+			ProductVersionID: version.ID,
+			BranchName:       version.BranchName,
+			VersionCode:      version.VersionCode,
+			VersionName:      version.VersionName,
+			VersionStatus:    version.VersionStatus,
+			ReleaseTags:      tags,
+		})
+	}
+	return items, nil
 }
 
 func CreateMaterial(ctx context.Context, input MaterialInput) error {

@@ -15,6 +15,14 @@ import (
 
 // Index renders the ODM workspace homepage.
 func Index(ctx *context.Context) {
+	data, err := odm_service.GetWorkbenchData(ctx, ctx.Doer)
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+
+	ctx.Data["Title"] = "ODM 工作台"
+	ctx.Data["Workbench"] = data
 	ctx.HTML(http.StatusOK, "odm/index")
 }
 

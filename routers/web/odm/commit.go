@@ -587,6 +587,7 @@ func CommitFormPost(ctx *context.Context) {
 	versionID := ctx.FormInt64("version_id")
 
 	title := strings.TrimSpace(ctx.FormString("title"))
+	changeType := strings.TrimSpace(ctx.FormString("change_type"))
 	reason := strings.TrimSpace(ctx.FormString("reason"))
 	description := strings.TrimSpace(ctx.FormString("description"))
 
@@ -606,8 +607,8 @@ func CommitFormPost(ctx *context.Context) {
 		setting.AppSubURL, productID, versionID,
 	)
 
-	if title == "" || reason == "" {
-		ctx.Flash.Error("变更标题和变更原因不能为空")
+	if title == "" || changeType == "" || reason == "" {
+		ctx.Flash.Error("变更标题、变更类型和变更原因不能为空")
 		ctx.Redirect(
 			fmt.Sprintf(
 				"%s/odm/products/%d/commit?version_id=%d",
@@ -648,6 +649,7 @@ func CommitFormPost(ctx *context.Context) {
 		productID,
 		versionID,
 		title,
+		changeType,
 		reason,
 		description,
 		issueIndex,
@@ -655,12 +657,12 @@ func CommitFormPost(ctx *context.Context) {
 	if err != nil {
 		if commitSHA != "" {
 			ctx.Flash.Warning(
-				"Git Commit 已成功，Commit SHA：" +
-					commitSHA + "。但后续处理未完全成功：" + err.Error(),
+				"工程变更已提交，变更编号：" +
+					commitSHA[:min(len(commitSHA), 10)] + "。但后续处理未完全成功：" + err.Error(),
 			)
 			ctx.Redirect(fmt.Sprintf(
-				"%s/odm/products/%d",
-				setting.AppSubURL, productID,
+				"%s/odm/products/%d/changes/%s?version_id=%d",
+				setting.AppSubURL, productID, commitSHA, versionID,
 			))
 			return
 		}
@@ -671,12 +673,12 @@ func CommitFormPost(ctx *context.Context) {
 	}
 
 	ctx.Flash.Success(
-		"工程资料提交成功，Commit SHA：" + commitSHA,
+		"工程资料提交成功，变更编号：" + commitSHA[:min(len(commitSHA), 10)],
 	)
 
 	ctx.Redirect(fmt.Sprintf(
-		"%s/odm/products/%d",
-		setting.AppSubURL, productID,
+		"%s/odm/products/%d/changes/%s?version_id=%d",
+		setting.AppSubURL, productID, commitSHA, versionID,
 	))
 }
 
@@ -746,7 +748,7 @@ func RecoverWorkspacePost(ctx *context.Context) {
 	if err != nil {
 		if commitSHA != "" {
 			ctx.Flash.Warning(
-				"恢复尚未完成，Commit SHA：" + commitSHA + "。原因：" + err.Error(),
+				"恢复尚未完成，变更编号：" + commitSHA + "。原因：" + err.Error(),
 			)
 		} else {
 			ctx.Flash.Warning("工程变更恢复结果：" + err.Error())
@@ -760,7 +762,7 @@ func RecoverWorkspacePost(ctx *context.Context) {
 		ctx.Flash.Success("工程变更工作区已恢复")
 	} else {
 		ctx.Flash.Success(
-			"工程变更恢复成功，Commit SHA：" + commitSHA,
+			"工程变更恢复成功，变更编号：" + commitSHA,
 		)
 	}
 

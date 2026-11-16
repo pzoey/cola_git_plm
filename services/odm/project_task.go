@@ -223,3 +223,34 @@ func UpdateProjectTaskStatus(
 
 	return nil
 }
+
+// ListOpenProjectTasksByAssignee returns active tasks assigned to the user.
+func ListOpenProjectTasksByAssignee(
+	ctx context.Context,
+	userID int64,
+	limit int,
+) ([]*odm_model.ProjectTask, error) {
+	if userID <= 0 {
+		return []*odm_model.ProjectTask{}, nil
+	}
+	if limit <= 0 {
+		limit = 8
+	}
+
+	tasks := make([]*odm_model.ProjectTask, 0)
+	err := db.GetEngine(ctx).
+		Where("assignee_id = ?", userID).
+		In(
+			"task_status",
+			odm_model.ProjectTaskStatusPending,
+			odm_model.ProjectTaskStatusInProgress,
+		).
+		Desc("created_at").
+		Desc("id").
+		Limit(limit).
+		Find(&tasks)
+	if err != nil {
+		return nil, fmt.Errorf("查询待办任务失败: %w", err)
+	}
+	return tasks, nil
+}

@@ -845,11 +845,13 @@ func CommitODMWorkspace(
 	productID int64,
 	versionID int64,
 	title string,
+	changeType string,
 	reason string,
 	description string,
 	issueIndex int64,
 ) (string, error) {
 	title = strings.TrimSpace(title)
+	changeType = strings.TrimSpace(changeType)
 	reason = strings.TrimSpace(reason)
 	description = strings.TrimSpace(description)
 
@@ -1014,8 +1016,11 @@ func CommitODMWorkspace(
 	}
 
 	// 7. 构建带唯一工作区标识的Commit Message。
-	message := title +
-		"\n\n变更原因：\n" + reason
+	message := title
+	if changeType != "" {
+		message += "\n\n变更类型：" + changeType
+	}
+	message += "\n\n变更原因：\n" + reason
 
 	if description != "" {
 		message += "\n\n变更说明：\n" + description

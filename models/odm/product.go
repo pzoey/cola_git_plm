@@ -171,6 +171,24 @@ func CreateProduct(ctx context.Context, product *Product) error {
 	return nil
 }
 
+// UpdateProduct updates a product's main information.
+func UpdateProduct(ctx context.Context, product *Product) error {
+	if product == nil || product.ID <= 0 {
+		return fmt.Errorf("UpdateProduct: invalid product")
+	}
+	affected, err := db.GetEngine(ctx).
+		ID(product.ID).
+		Cols("product_name", "category_id", "description", "product_status").
+		Update(product)
+	if err != nil {
+		return fmt.Errorf("UpdateProduct: %w", err)
+	}
+	if affected == 0 {
+		return fmt.Errorf("产品不存在")
+	}
+	return nil
+}
+
 // ListDerivedProducts returns products derived from the given source product.
 func ListDerivedProducts(
 	ctx context.Context,
@@ -193,4 +211,20 @@ func ListDerivedProducts(
 	}
 
 	return products, nil
+}
+
+// CountReadableProducts counts products visible to the user, optionally filtered by status.
+func CountReadableProducts(ctx context.Context, userID int64, status string) (int64, error) {
+	if userID <= 0 {
+		return 0, nil
+	}
+	sess := db.GetEngine(ctx).Table("odm_product").Where(readableProductCond(userID))
+	if status = strings.TrimSpace(status); status != "" {
+		sess = sess.Where("product_status = ?", status)
+	}
+	total, err := sess.Count(new(Product))
+	if err != nil {
+		return 0, fmt.Errorf("count readable ODM products: %w", err)
+	}
+	return total, nil
 }

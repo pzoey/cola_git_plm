@@ -9,8 +9,7 @@
                 <h1>提交工程资料变更</h1>
                 <div class="text grey">
                     {{.Product.ProductName}} ·
-                    {{.CurrentVersion.VersionCode}} ·
-                    {{.CurrentVersion.BranchName}}
+                    {{.CurrentVersion.VersionCode}}{{if .CurrentVersion.VersionName}} · {{.CurrentVersion.VersionName}}{{end}}
                 </div>
             </div>
 
@@ -56,9 +55,22 @@
                         {{end}}
                     </select>
                     <div class="help">
-                        选择本次工程资料变更对应的 Gitea 工单。
-                        提交成功后，系统将自动完成该工单。
+                        选择本次工程资料变更对应的工作事项。
+                        提交成功后，系统将自动完成该事项。
                     </div>
+                </div>
+
+                <div class="required field">
+                    <label>变更类型</label>
+                    <select name="change_type" required>
+                        <option value="">请选择变更类型</option>
+                        <option value="配方调整">配方调整</option>
+                        <option value="包装变更">包装变更</option>
+                        <option value="工艺优化">工艺优化</option>
+                        <option value="资料完善">资料完善</option>
+                        <option value="问题修正">问题修正</option>
+                        <option value="其他">其他</option>
+                    </select>
                 </div>
 
                 <div class="required field">
@@ -91,8 +103,8 @@
                             <td>{{.CurrentVersion.VersionCode}}</td>
                         </tr>
                         <tr>
-                            <td>Git Branch</td>
-                            <td><code>{{.CurrentVersion.BranchName}}</code></td>
+                            <td>产品版本名称</td>
+                            <td>{{if .CurrentVersion.VersionName}}{{.CurrentVersion.VersionName}}{{else}}{{.CurrentVersion.VersionCode}}{{end}}</td>
                         </tr>
                         <tr>
                             <td>提交人</td>
@@ -137,8 +149,8 @@
                 </table>
 
                 <div class="ui warning message">
-                    确认后，以上文件变更将作为一个整体提交到当前产品版本的 Git Branch，
-                    生成一条正式版本记录。
+                    确认后，以上文件变更将作为一个整体提交到当前产品版本，
+                    并生成一条可追溯的工程变更记录。
                 </div>
 
                 <div class="tw-flex tw-justify-end tw-gap-2">

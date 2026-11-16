@@ -23,6 +23,7 @@ func newAdminCommand() *cli.Command {
 		Usage: "Perform common administrative operations",
 		Commands: []*cli.Command{
 			newUserCommand(),
+			newOrgCommand(),
 			newRepoSyncReleasesCommand(),
 			newRegenerateCommand(),
 			newAuthCommand(),

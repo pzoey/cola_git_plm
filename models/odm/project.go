@@ -1,0 +1,444 @@
+// Copyright 2026 The Gitea Authors. All rights reserved.
+// SPDX-License-Identifier: MIT
+
+package odm
+
+import (
+	"context"
+	"fmt"
+	"strings"
+	"time"
+
+	"gitea.dev/models/db"
+)
+
+const (
+	ProjectStatusNotStarted = "not_started"
+	ProjectStatusInProgress = "in_progress"
+	ProjectStatusCompleted  = "completed"
+	ProjectStatusCancelled  = "cancelled"
+
+	ProjectOrderStatusDraft     = "draft"
+	ProjectOrderStatusConfirmed = "confirmed"
+	ProjectOrderStatusDelivered = "delivered"
+	ProjectOrderStatusCancelled = "cancelled"
+
+	ProjectMilestonePending   = "pending"
+	ProjectMilestoneCompleted = "completed"
+)
+
+// Project is a sales project.
+type Project struct {
+	ID int64 `xorm:"pk autoincr"`
+
+	ProjectCode     string    `xorm:"VARCHAR(64) NOT NULL UNIQUE"`
+	ProjectName     string    `xorm:"VARCHAR(255) NOT NULL"`
+	CustomerID      int64     `xorm:"NOT NULL DEFAULT 0 INDEX"`
+	CustomerName    string    `xorm:"VARCHAR(255) NOT NULL"`
+	OwnerID         int64     `xorm:"NOT NULL INDEX"`
+	ProjectStatus   string    `xorm:"VARCHAR(30) NOT NULL INDEX"`
+	Description     string    `xorm:"TEXT"`
+	TargetQuantity  int64     `xorm:"NOT NULL DEFAULT 0"`
+	TargetAmountFen int64     `xorm:"NOT NULL DEFAULT 0"`
+	PlanStartAt     time.Time `xorm:"DATETIME"`
+	PlanEndAt       time.Time `xorm:"DATETIME"`
+	CreatedBy       int64     `xorm:"NOT NULL"`
+	CreatedAt       time.Time `xorm:"created"`
+	UpdatedAt       time.Time `xorm:"updated"`
+}
+
+func (Project) TableName() string { return "odm_project" }
+
+// ProjectOrder is an order associated with a sales project.
+type ProjectOrder struct {
+	ID          int64     `xorm:"pk autoincr"`
+	ProjectID   int64     `xorm:"NOT NULL INDEX"`
+	OrderCode   string    `xorm:"VARCHAR(64) NOT NULL UNIQUE"`
+	OrderName   string    `xorm:"VARCHAR(255)"`
+	Quantity    int64     `xorm:"NOT NULL DEFAULT 0"`
+	AmountFen   int64     `xorm:"NOT NULL DEFAULT 0"`
+	OrderStatus string    `xorm:"VARCHAR(30) NOT NULL"`
+	OrderedAt   time.Time `xorm:"DATETIME"`
+	Remark      string    `xorm:"VARCHAR(500)"`
+	CreatedBy   int64     `xorm:"NOT NULL"`
+	CreatedAt   time.Time `xorm:"created"`
+	UpdatedAt   time.Time `xorm:"updated"`
+}
+
+func (ProjectOrder) TableName() string { return "odm_project_order" }
+
+// ProjectProduct links a product to a sales project.
+type ProjectProduct struct {
+	ID        int64     `xorm:"pk autoincr"`
+	ProjectID int64     `xorm:"NOT NULL UNIQUE(project_product)"`
+	ProductID int64     `xorm:"NOT NULL INDEX UNIQUE(project_product)"`
+	CreatedBy int64     `xorm:"NOT NULL"`
+	CreatedAt time.Time `xorm:"created"`
+}
+
+func (ProjectProduct) TableName() string { return "odm_project_product" }
+
+// ProjectLog is a follow-up log entry of a sales project.
+type ProjectLog struct {
+	ID        int64     `xorm:"pk autoincr"`
+	ProjectID int64     `xorm:"NOT NULL INDEX"`
+	AuthorID  int64     `xorm:"NOT NULL INDEX"`
+	Content   string    `xorm:"TEXT NOT NULL"`
+	CreatedAt time.Time `xorm:"created"`
+}
+
+func (ProjectLog) TableName() string { return "odm_project_log" }
+
+// ProjectLogAttachment is a file attached to a project log.
+type ProjectLogAttachment struct {
+	ID          int64     `xorm:"pk autoincr"`
+	LogID       int64     `xorm:"NOT NULL INDEX"`
+	FileName    string    `xorm:"VARCHAR(255) NOT NULL"`
+	StorageName string    `xorm:"VARCHAR(64) NOT NULL UNIQUE"`
+	Size        int64     `xorm:"NOT NULL DEFAULT 0"`
+	CreatedAt   time.Time `xorm:"created"`
+}
+
+func (ProjectLogAttachment) TableName() string { return "odm_project_log_attachment" }
+
+// ProjectMilestone is a lightweight milestone of a sales project.
+type ProjectMilestone struct {
+	ID              int64     `xorm:"pk autoincr"`
+	ProjectID       int64     `xorm:"NOT NULL INDEX"`
+	Title           string    `xorm:"VARCHAR(255) NOT NULL"`
+	DueAt           time.Time `xorm:"DATETIME"`
+	MilestoneStatus string    `xorm:"VARCHAR(30) NOT NULL INDEX"`
+	CompletedAt     time.Time `xorm:"DATETIME"`
+	CreatedBy       int64     `xorm:"NOT NULL"`
+	CreatedAt       time.Time `xorm:"created"`
+	UpdatedAt       time.Time `xorm:"updated"`
+}
+
+func (ProjectMilestone) TableName() string { return "odm_project_milestone" }
+
+func init() {
+	db.RegisterModel(new(Project))
+	db.RegisterModel(new(ProjectOrder))
+	db.RegisterModel(new(ProjectProduct))
+	db.RegisterModel(new(ProjectLog))
+	db.RegisterModel(new(ProjectLogAttachment))
+	db.RegisterModel(new(ProjectMilestone))
+}
+
+func GetProjectByID(ctx context.Context, id int64) (*Project, error) {
+	if id <= 0 {
+		return nil, fmt.Errorf("项目ID无效")
+	}
+	project := new(Project)
+	has, err := db.GetEngine(ctx).ID(id).Get(project)
+	if err != nil {
+		return nil, fmt.Errorf("读取项目失败: %w", err)
+	}
+	if !has {
+		return nil, fmt.Errorf("项目不存在")
+	}
+	return project, nil
+}
+
+func GetProjectByCode(ctx context.Context, code string) (*Project, error) {
+	code = strings.TrimSpace(code)
+	if code == "" {
+		return nil, fmt.Errorf("项目编号无效")
+	}
+	project := new(Project)
+	has, err := db.GetEngine(ctx).Where("project_code = ?", code).Get(project)
+	if err != nil {
+		return nil, fmt.Errorf("读取项目失败: %w", err)
+	}
+	if !has {
+		return nil, nil
+	}
+	return project, nil
+}
+
+// ListProjects returns filtered and paginated sales projects.
+func ListProjects(ctx context.Context, keyword, status string, page, pageSize int) ([]*Project, int64, error) {
+	if page <= 0 {
+		page = 1
+	}
+	if pageSize <= 0 {
+		pageSize = 20
+	}
+
+	countQuery := db.GetEngine(ctx).Table("odm_project")
+	listQuery := db.GetEngine(ctx).Table("odm_project")
+
+	if keyword = strings.TrimSpace(keyword); keyword != "" {
+		like := "%" + strings.ToLower(keyword) + "%"
+		cond := "(LOWER(project_name) LIKE ? OR LOWER(project_code) LIKE ? OR LOWER(customer_name) LIKE ?)"
+		countQuery = countQuery.Where(cond, like, like, like)
+		listQuery = listQuery.Where(cond, like, like, like)
+	}
+	if status = strings.TrimSpace(status); status != "" {
+		countQuery = countQuery.Where("project_status = ?", status)
+		listQuery = listQuery.Where("project_status = ?", status)
+	}
+
+	total, err := countQuery.Count(new(Project))
+	if err != nil {
+		return nil, 0, fmt.Errorf("统计项目失败: %w", err)
+	}
+
+	projects := make([]*Project, 0)
+	err = listQuery.Desc("updated_at").Desc("id").
+		Limit(pageSize, (page-1)*pageSize).
+		Find(&projects)
+	if err != nil {
+		return nil, 0, fmt.Errorf("查询项目失败: %w", err)
+	}
+	return projects, total, nil
+}
+
+func CountProjects(ctx context.Context, status string) (int64, error) {
+	sess := db.GetEngine(ctx).Table("odm_project")
+	if status != "" {
+		sess = sess.Where("project_status = ?", status)
+	}
+	total, err := sess.Count(new(Project))
+	if err != nil {
+		return 0, fmt.Errorf("统计项目失败: %w", err)
+	}
+	return total, nil
+}
+
+func InsertProject(ctx context.Context, project *Project) error {
+	_, err := db.GetEngine(ctx).Insert(project)
+	if err != nil {
+		return fmt.Errorf("创建项目失败: %w", err)
+	}
+	return nil
+}
+
+func SumProjectOrders(ctx context.Context, projectIDs []int64) (map[int64]struct {
+	Count, Quantity, AmountFen int64
+}, error) {
+	result := make(map[int64]struct {
+		Count, Quantity, AmountFen int64
+	})
+	if len(projectIDs) == 0 {
+		return result, nil
+	}
+
+	type row struct {
+		ProjectID int64 `xorm:"project_id"`
+		Count     int64 `xorm:"cnt"`
+		Quantity  int64 `xorm:"qty"`
+		AmountFen int64 `xorm:"amount"`
+	}
+	rows := make([]*row, 0)
+	err := db.GetEngine(ctx).Table("odm_project_order").
+		Select("project_id, COUNT(*) AS cnt, SUM(quantity) AS qty, SUM(amount_fen) AS amount").
+		In("project_id", projectIDs).
+		Where("order_status <> ?", ProjectOrderStatusCancelled).
+		GroupBy("project_id").
+		Find(&rows)
+	if err != nil {
+		return nil, fmt.Errorf("汇总项目订单失败: %w", err)
+	}
+	for _, item := range rows {
+		result[item.ProjectID] = struct {
+			Count, Quantity, AmountFen int64
+		}{item.Count, item.Quantity, item.AmountFen}
+	}
+	return result, nil
+}
+
+func SumAllOrders(ctx context.Context) (count, amountFen int64, err error) {
+	type row struct {
+		Count     int64 `xorm:"cnt"`
+		AmountFen int64 `xorm:"amount"`
+	}
+	item := new(row)
+	has, err := db.GetEngine(ctx).Table("odm_project_order").
+		Select("COUNT(*) AS cnt, COALESCE(SUM(amount_fen),0) AS amount").
+		Where("order_status <> ?", ProjectOrderStatusCancelled).
+		Get(item)
+	if err != nil {
+		return 0, 0, fmt.Errorf("汇总订单失败: %w", err)
+	}
+	if !has {
+		return 0, 0, nil
+	}
+	return item.Count, item.AmountFen, nil
+}
+
+func ListProjectOrders(ctx context.Context, projectID int64) ([]*ProjectOrder, error) {
+	orders := make([]*ProjectOrder, 0)
+	err := db.GetEngine(ctx).Where("project_id = ?", projectID).
+		Desc("ordered_at").Desc("id").Find(&orders)
+	if err != nil {
+		return nil, fmt.Errorf("查询项目订单失败: %w", err)
+	}
+	return orders, nil
+}
+
+func InsertProjectOrder(ctx context.Context, order *ProjectOrder) error {
+	_, err := db.GetEngine(ctx).Insert(order)
+	if err != nil {
+		return fmt.Errorf("创建订单失败: %w", err)
+	}
+	return nil
+}
+
+func ListProjectProductIDs(ctx context.Context, projectID int64) ([]int64, error) {
+	links := make([]*ProjectProduct, 0)
+	err := db.GetEngine(ctx).Where("project_id = ?", projectID).Asc("id").Find(&links)
+	if err != nil {
+		return nil, fmt.Errorf("查询项目关联产品失败: %w", err)
+	}
+	ids := make([]int64, 0, len(links))
+	for _, link := range links {
+		ids = append(ids, link.ProductID)
+	}
+	return ids, nil
+}
+
+func GetProjectProduct(ctx context.Context, projectID, productID int64) (*ProjectProduct, error) {
+	link := new(ProjectProduct)
+	has, err := db.GetEngine(ctx).Where("project_id = ? AND product_id = ?", projectID, productID).Get(link)
+	if err != nil {
+		return nil, fmt.Errorf("读取项目产品关联失败: %w", err)
+	}
+	if !has {
+		return nil, nil
+	}
+	return link, nil
+}
+
+func InsertProjectProduct(ctx context.Context, link *ProjectProduct) error {
+	_, err := db.GetEngine(ctx).Insert(link)
+	if err != nil {
+		return fmt.Errorf("关联产品失败: %w", err)
+	}
+	return nil
+}
+
+func DeleteProjectProduct(ctx context.Context, projectID, productID int64) error {
+	_, err := db.GetEngine(ctx).Where("project_id = ? AND product_id = ?", projectID, productID).Delete(new(ProjectProduct))
+	if err != nil {
+		return fmt.Errorf("取消产品关联失败: %w", err)
+	}
+	return nil
+}
+
+func ListProjectLogs(ctx context.Context, projectID int64) ([]*ProjectLog, error) {
+	logs := make([]*ProjectLog, 0)
+	err := db.GetEngine(ctx).Where("project_id = ?", projectID).Desc("created_at").Desc("id").Find(&logs)
+	if err != nil {
+		return nil, fmt.Errorf("查询项目跟进日志失败: %w", err)
+	}
+	return logs, nil
+}
+
+func InsertProjectLog(ctx context.Context, logEntry *ProjectLog) error {
+	_, err := db.GetEngine(ctx).Insert(logEntry)
+	if err != nil {
+		return fmt.Errorf("创建跟进日志失败: %w", err)
+	}
+	return nil
+}
+
+func ListRecentProjectLogs(ctx context.Context, limit int) ([]*ProjectLog, error) {
+	if limit <= 0 {
+		limit = 8
+	}
+	logs := make([]*ProjectLog, 0)
+	err := db.GetEngine(ctx).Desc("created_at").Desc("id").Limit(limit).Find(&logs)
+	if err != nil {
+		return nil, fmt.Errorf("查询最近跟进日志失败: %w", err)
+	}
+	return logs, nil
+}
+
+func GetProjectLogByID(ctx context.Context, logID int64) (*ProjectLog, error) {
+	item := new(ProjectLog)
+	has, err := db.GetEngine(ctx).ID(logID).Get(item)
+	if err != nil {
+		return nil, fmt.Errorf("读取跟进日志失败: %w", err)
+	}
+	if !has {
+		return nil, fmt.Errorf("跟进日志不存在")
+	}
+	return item, nil
+}
+
+func ListLogAttachments(ctx context.Context, logIDs []int64) (map[int64][]*ProjectLogAttachment, error) {
+	result := make(map[int64][]*ProjectLogAttachment)
+	if len(logIDs) == 0 {
+		return result, nil
+	}
+	items := make([]*ProjectLogAttachment, 0)
+	err := db.GetEngine(ctx).In("log_id", logIDs).Asc("id").Find(&items)
+	if err != nil {
+		return nil, fmt.Errorf("查询跟进附件失败: %w", err)
+	}
+	for _, item := range items {
+		result[item.LogID] = append(result[item.LogID], item)
+	}
+	return result, nil
+}
+
+func GetProjectLogAttachment(ctx context.Context, id int64) (*ProjectLogAttachment, error) {
+	item := new(ProjectLogAttachment)
+	has, err := db.GetEngine(ctx).ID(id).Get(item)
+	if err != nil {
+		return nil, fmt.Errorf("读取跟进附件失败: %w", err)
+	}
+	if !has {
+		return nil, fmt.Errorf("附件不存在")
+	}
+	return item, nil
+}
+
+func InsertProjectLogAttachment(ctx context.Context, item *ProjectLogAttachment) error {
+	_, err := db.GetEngine(ctx).Insert(item)
+	if err != nil {
+		return fmt.Errorf("保存跟进附件失败: %w", err)
+	}
+	return nil
+}
+
+func ListProjectMilestones(ctx context.Context, projectID int64) ([]*ProjectMilestone, error) {
+	items := make([]*ProjectMilestone, 0)
+	err := db.GetEngine(ctx).Where("project_id = ?", projectID).
+		Asc("due_at").Asc("id").Find(&items)
+	if err != nil {
+		return nil, fmt.Errorf("查询项目里程碑失败: %w", err)
+	}
+	return items, nil
+}
+
+func InsertProjectMilestone(ctx context.Context, item *ProjectMilestone) error {
+	_, err := db.GetEngine(ctx).Insert(item)
+	if err != nil {
+		return fmt.Errorf("创建项目里程碑失败: %w", err)
+	}
+	return nil
+}
+
+func GetProjectMilestoneByID(ctx context.Context, id int64) (*ProjectMilestone, error) {
+	item := new(ProjectMilestone)
+	has, err := db.GetEngine(ctx).ID(id).Get(item)
+	if err != nil {
+		return nil, fmt.Errorf("读取项目里程碑失败: %w", err)
+	}
+	if !has {
+		return nil, fmt.Errorf("项目里程碑不存在")
+	}
+	return item, nil
+}
+
+func UpdateProjectMilestone(ctx context.Context, item *ProjectMilestone) error {
+	_, err := db.GetEngine(ctx).ID(item.ID).
+		Cols("milestone_status", "completed_at", "updated_at").
+		Update(item)
+	if err != nil {
+		return fmt.Errorf("更新项目里程碑失败: %w", err)
+	}
+	return nil
+}

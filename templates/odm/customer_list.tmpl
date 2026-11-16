@@ -1,0 +1,64 @@
+{{template "base/head" .}}
+
+<div role="main" aria-label="客户库" class="page-content">
+	<div class="ui container" style="padding-top:24px;padding-bottom:40px;">
+		{{template "base/alert" .}}
+
+		<div class="tw-text-sm tw-mb-3">
+			<a href="{{AppSubUrl}}/odm">工作台</a>
+			<span class="text grey">/</span>
+			<span class="text grey">客户库</span>
+		</div>
+
+		<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:28px;">
+			<div>
+				<h1 style="font-size:25px;font-weight:700;margin:0 0 6px;">客户库</h1>
+				<div class="text grey">查看客户资料及其参与的销售项目</div>
+			</div>
+		</div>
+
+		<form method="get" action="{{AppSubUrl}}/odm/customers" class="ui form">
+			<div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:22px;">
+				<div style="display:flex;flex:1;min-width:220px;">
+					<input type="text" name="q" value="{{.Keyword}}" placeholder="搜索客户名称、编码、国家或联系人">
+					<button class="ui button" type="submit">{{svg "octicon-search"}}</button>
+				</div>
+			</div>
+		</form>
+
+		<div style="display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:1px solid var(--color-secondary);">
+			<strong>全部客户</strong>
+			<span class="text grey tw-text-sm">共 {{.Total}} 个客户</span>
+		</div>
+
+		{{range $item := .Customers}}
+			<a href="{{AppSubUrl}}/odm/customers/{{$item.ID}}"
+				style="display:flex;align-items:center;gap:16px;padding:20px 12px;border-bottom:1px solid var(--color-secondary);color:var(--color-text);text-decoration:none;">
+				<div style="width:46px;height:46px;flex-shrink:0;border-radius:9px;background:var(--color-secondary-bg);display:flex;align-items:center;justify-content:center;">
+					{{svg "octicon-organization" 25}}
+				</div>
+				<div style="flex:1;min-width:0;">
+					<div style="font-size:16px;font-weight:600;margin-bottom:6px;">
+						{{$item.CustomerName}}
+						<span class="text grey tw-text-sm tw-ml-2"><code>{{$item.CustomerCode}}</code></span>
+					</div>
+					<div class="text grey tw-text-sm">
+						{{if $item.Country}}{{$item.Country}}{{else}}未填写国家/地区{{end}}
+						{{if $item.ContactName}} · 联系人 {{$item.ContactName}}{{end}}
+					</div>
+				</div>
+				<div style="flex-shrink:0;color:var(--color-text-light);">
+					{{svg "octicon-chevron-right" 18}}
+				</div>
+			</a>
+		{{else}}
+			<div style="text-align:center;padding:65px 20px;">
+				{{svg "octicon-organization" 42}}
+				<h3 style="margin-top:16px;">暂无客户</h3>
+				<p class="text grey">还没有找到符合条件的客户。</p>
+			</div>
+		{{end}}
+	</div>
+</div>
+
+{{template "base/footer" .}}

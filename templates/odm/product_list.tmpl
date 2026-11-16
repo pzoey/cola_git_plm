@@ -10,7 +10,7 @@
 		<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:28px;">
 			<div>
 				<h1 style="font-size:25px;font-weight:700;margin:0 0 6px;">产品库</h1>
-				<div class="tw-text-secondary">
+				<div class="text grey">
 					统一管理产品及其工程资料
 				</div>
 			</div>
@@ -39,7 +39,7 @@
 				</div>
 
 				<div style="display:flex;align-items:center;gap:8px;">
-					<label class="tw-text-secondary">排序</label>
+					<label class="text grey">排序</label>
 					<select name="sort" onchange="this.form.submit()" style="width:150px;">
 						<option value="recentupdate" {{if eq .SortType "recentupdate"}}selected{{end}}>最近更新</option>
 						<option value="newest" {{if eq .SortType "newest"}}selected{{end}}>创建时间</option>
@@ -53,7 +53,7 @@
 		<!-- 列表标题 -->
 		<div style="display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:1px solid var(--color-secondary);">
 			<strong>全部产品</strong>
-			<span class="tw-text-secondary tw-text-sm">共 {{.Total}} 个产品</span>
+			<span class="text grey tw-text-sm">共 {{.Total}} 个产品</span>
 		</div>
 
 		<!-- 产品列表 -->
@@ -62,7 +62,7 @@
 			{{range $item := .Products}}
 
 				<a href="{{AppSubUrl}}/odm/products/{{$item.ProductID}}"
-					style="display:flex;align-items:center;gap:16px;padding:20px 12px;border-bottom:1px solid var(--color-secondary);color:inherit;text-decoration:none;">
+					style="display:flex;align-items:center;gap:16px;padding:20px 12px;border-bottom:1px solid var(--color-secondary);color:var(--color-text);text-decoration:none;">
 
 					<!-- 产品图标 -->
 					<div style="width:46px;height:46px;flex-shrink:0;border-radius:9px;background:var(--color-secondary-bg);display:flex;align-items:center;justify-content:center;">
@@ -74,10 +74,10 @@
 
 						<div style="font-size:16px;font-weight:600;margin-bottom:6px;">
 							{{$item.Product.ProductName}}
-							<span class="tw-text-secondary tw-text-sm tw-ml-2"><code>{{$item.Product.ProductCode}}</code></span>
+							<span class="text grey tw-text-sm tw-ml-2"><code>{{$item.Product.ProductCode}}</code></span>
 						</div>
 
-						<div class="tw-text-secondary tw-text-sm">
+						<div class="text grey tw-text-sm">
 							{{if $item.Product.Description}}
 								{{$item.Product.Description}}
 							{{else}}
@@ -85,7 +85,7 @@
 							{{end}}
 						</div>
 
-						<div class="tw-text-secondary tw-text-xs" style="margin-top:9px;">
+						<div class="text grey tw-text-xs" style="margin-top:9px;">
 							{{svg "octicon-clock" 14}}
 							最近更新于 {{DateUtils.TimeSince $item.Product.UpdatedAt}}
 						</div>
@@ -104,7 +104,7 @@
 				<div style="text-align:center;padding:65px 20px;">
 					{{svg "octicon-package" 42}}
 					<h3 style="margin-top:16px;">暂无产品</h3>
-					<p class="tw-text-secondary">
+					<p class="text grey">
 						还没有找到符合条件的产品。
 					</p>
 

@@ -1022,3 +1022,46 @@ func formatProductAttributeValue(
 
 	return fmt.Sprint(value)
 }
+
+// UpdateProductMainInfo updates a product's name, category, description and status.
+func UpdateProductMainInfo(ctx context.Context, doer *user_model.User, productID int64, name string, categoryID int64, description, status string) error {
+	if doer == nil {
+		return fmt.Errorf("未登录")
+	}
+	if err := EnsureUserCanReadProduct(ctx, doer, productID); err != nil {
+		return err
+	}
+	product, err := odm_model.GetProductByID(ctx, productID)
+	if err != nil {
+		return err
+	}
+	name = strings.TrimSpace(name)
+	description = strings.TrimSpace(description)
+	status = strings.TrimSpace(status)
+	if name == "" {
+		return fmt.Errorf("产品名称不能为空")
+	}
+	if categoryID <= 0 {
+		return fmt.Errorf("请选择产品分类")
+	}
+	if status == "" {
+		status = product.ProductStatus
+	}
+	switch status {
+	case "development", "published", "discontinued":
+	default:
+		return fmt.Errorf("产品状态不正确")
+	}
+	category, err := odm_model.GetCategoryByID(ctx, categoryID)
+	if err != nil {
+		return fmt.Errorf("产品分类不存在")
+	}
+	if category.CategoryType != "" && category.CategoryType != odm_model.CategoryTypeProduct {
+		return fmt.Errorf("请选择产品分类")
+	}
+	product.ProductName = name
+	product.CategoryID = categoryID
+	product.Description = description
+	product.ProductStatus = status
+	return odm_model.UpdateProduct(ctx, product)
+}

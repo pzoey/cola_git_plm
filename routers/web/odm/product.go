@@ -28,6 +28,7 @@ const (
 	tplProductVersionCreate      templates.TplName = "odm/product_version_create"
 	tplProductVersionFromRelease templates.TplName = "odm/product_version_from_release"
 	tplProductDerive             templates.TplName = "odm/product_derive"
+	tplProductEdit               templates.TplName = "odm/product_edit"
 )
 
 // ProductNew renders the new product creation page.
@@ -900,4 +901,88 @@ func ProductDeriveCreate(ctx *context.Context) {
 		setting.AppSubURL +
 			fmt.Sprintf("/odm/products/%d", product.ID),
 	)
+}
+
+func loadProductForWrite(ctx *context.Context) *odm_service.ProductDetailData {
+	productID := ctx.PathParamInt64("id")
+	if productID <= 0 {
+		ctx.NotFound()
+		return nil
+	}
+	detail, err := odm_service.GetProductDetail(ctx, ctx.Doer, productID)
+	if err != nil {
+		if odm_service.IsErrProductNotExist(err) {
+			ctx.NotFound()
+			return nil
+		}
+		ctx.ServerErrorAuto(err)
+		return nil
+	}
+	permission, err := access_model.GetIndividualUserRepoPermission(ctx, detail.Repository, ctx.Doer)
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return nil
+	}
+	if !permission.CanWrite(unit_model.TypeCode) {
+		ctx.Flash.Error("没有权限编辑该产品")
+		ctx.Redirect(setting.AppSubURL + fmt.Sprintf("/odm/products/%d", productID))
+		return nil
+	}
+	return detail
+}
+
+// ProductEdit renders the main product information form.
+func ProductEdit(ctx *context.Context) {
+	detail := loadProductForWrite(ctx)
+	if detail == nil {
+		return
+	}
+	categories, _, err := odm_service.ListCategories(ctx, odm_model.CategoryListOptions{
+		Status:       "enabled",
+		CategoryType: odm_model.CategoryTypeProduct,
+		Page:         1,
+		PageSize:     1000,
+	})
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+	ctx.Data["Title"] = "编辑主要信息"
+	ctx.Data["Product"] = detail.Product
+	ctx.Data["Categories"] = categories
+	ctx.Data["CurrentVersionID"] = ctx.FormInt64("version_id")
+	ctx.HTML(http.StatusOK, tplProductEdit)
+}
+
+// ProductUpdate saves the main product information.
+func ProductUpdate(ctx *context.Context) {
+	detail := loadProductForWrite(ctx)
+	if detail == nil {
+		return
+	}
+	versionID := ctx.FormInt64("version_id")
+	redirectURL := setting.AppSubURL + fmt.Sprintf("/odm/products/%d", detail.Product.ID)
+	if versionID > 0 {
+		redirectURL += fmt.Sprintf("?version_id=%d", versionID)
+	}
+	err := odm_service.UpdateProductMainInfo(
+		ctx,
+		ctx.Doer,
+		detail.Product.ID,
+		ctx.FormTrim("product_name"),
+		ctx.FormInt64("category_id"),
+		ctx.FormTrim("description"),
+		ctx.FormTrim("product_status"),
+	)
+	if err != nil {
+		ctx.Flash.Error(err.Error())
+		editURL := setting.AppSubURL + fmt.Sprintf("/odm/products/%d/edit", detail.Product.ID)
+		if versionID > 0 {
+			editURL += fmt.Sprintf("?version_id=%d", versionID)
+		}
+		ctx.Redirect(editURL)
+		return
+	}
+	ctx.Flash.Success("产品主要信息已更新")
+	ctx.Redirect(redirectURL)
 }

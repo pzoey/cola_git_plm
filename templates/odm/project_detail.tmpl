@@ -1,0 +1,271 @@
+{{template "base/head" .}}
+
+<div role="main" aria-label="项目工作台" class="page-content">
+	<div class="ui container" style="padding-top:24px;padding-bottom:40px;">
+		{{template "base/alert" .}}
+
+		<div class="tw-text-sm tw-mb-3">
+			<a href="{{AppSubUrl}}/odm">工作台</a>
+			<span class="text grey">/</span>
+			<a href="{{AppSubUrl}}/odm/projects">项目列表</a>
+			<span class="text grey">/</span>
+			<span class="text grey">{{.Project.ProjectName}}</span>
+		</div>
+
+		<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:20px;">
+			<div>
+				<div class="text grey tw-text-sm"><code>{{.Project.ProjectCode}}</code></div>
+				<h1 style="font-size:26px;font-weight:700;margin:4px 0 8px;">{{.Project.ProjectName}}</h1>
+				<div class="text grey">
+					客户 {{.Project.CustomerName}}
+					· 负责人 {{.Project.OwnerName}}
+					{{if not .Project.PlanStartAt.IsZero}}
+						· 计划 {{.Project.PlanStartAt.Format "2006-01-02"}}
+						{{if not .Project.PlanEndAt.IsZero}}至 {{.Project.PlanEndAt.Format "2006-01-02"}}{{end}}
+					{{end}}
+				</div>
+			</div>
+			<span class="ui label">{{.Project.StatusLabel}}</span>
+		</div>
+
+		{{if .Project.Description}}
+			<div class="ui segment" style="margin-bottom:20px;">
+				<div class="text grey tw-text-sm tw-mb-1">项目描述</div>
+				<div style="white-space:pre-wrap;">{{.Project.Description}}</div>
+			</div>
+		{{end}}
+
+		<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-bottom:28px;">
+			<div class="ui segment" style="margin:0;padding:16px;">
+				<div class="text grey tw-text-sm">销售数量目标</div>
+				<div style="font-size:22px;font-weight:700;">{{.Project.TargetQuantity}}</div>
+			</div>
+			<div class="ui segment" style="margin:0;padding:16px;">
+				<div class="text grey tw-text-sm">销售金额目标</div>
+				<div style="font-size:22px;font-weight:700;">{{.Project.TargetAmountText}}</div>
+			</div>
+			<div class="ui segment" style="margin:0;padding:16px;">
+				<div class="text grey tw-text-sm">订单数量 / 金额</div>
+				<div style="font-size:22px;font-weight:700;">{{.Project.OrderCount}} / {{.Project.OrderAmountText}}</div>
+			</div>
+			<div class="ui segment" style="margin:0;padding:16px;">
+				<div class="text grey tw-text-sm">完成进度</div>
+				{{if .Project.HasAmountTarget}}
+					<div class="tw-text-sm tw-mb-1">金额 {{.Project.AmountProgress}}%</div>
+					<div class="ui tiny progress" style="margin:0;"><div class="bar" style="width:{{.Project.AmountProgress}}%;"></div></div>
+				{{else}}
+					<div class="text grey tw-mt-2">未设置金额目标</div>
+				{{end}}
+				{{if .Project.HasQuantityTarget}}
+					<div class="tw-text-sm tw-mt-2">数量 {{.Project.QuantityProgress}}%</div>
+				{{end}}
+			</div>
+		</div>
+
+		<div class="ui stackable grid">
+			<div class="eleven wide column">
+				<div class="ui segment">
+					<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+						<h3 style="margin:0;">关联订单</h3>
+					</div>
+					{{if .Orders}}
+						<table class="ui very basic table">
+							<thead>
+								<tr>
+									<th>订单编号</th>
+									<th>订单名称</th>
+									<th class="right aligned">数量</th>
+									<th class="right aligned">金额</th>
+									<th>状态</th>
+									<th>下单日期</th>
+								</tr>
+							</thead>
+							<tbody>
+								{{range $order := .Orders}}
+									<tr>
+										<td><code>{{$order.OrderCode}}</code></td>
+										<td>{{if $order.OrderName}}{{$order.OrderName}}{{else}}—{{end}}</td>
+										<td class="right aligned">{{$order.Quantity}}</td>
+										<td class="right aligned">{{$order.AmountText}}</td>
+										<td><span class="ui mini label">{{$order.StatusLabel}}</span></td>
+										<td>{{if $order.OrderedAt.IsZero}}—{{else}}{{$order.OrderedAt.Format "2006-01-02"}}{{end}}</td>
+									</tr>
+								{{end}}
+							</tbody>
+						</table>
+					{{else}}
+						<div class="text grey tw-mb-3">还没有关联订单。</div>
+					{{end}}
+
+					<form class="ui form" method="post" action="{{AppSubUrl}}/odm/projects/{{.Project.ID}}/orders">
+						{{.CsrfTokenHtml}}
+						<h4>新增订单</h4>
+						<div class="three fields">
+							<div class="field">
+								<label>订单编号</label>
+								<input type="text" name="order_code" placeholder="可留空，系统自动生成">
+							</div>
+							<div class="field">
+								<label>订单名称</label>
+								<input type="text" name="order_name">
+							</div>
+							<div class="field">
+								<label>状态</label>
+								<select name="order_status">
+									<option value="draft">草稿</option>
+									<option value="confirmed" selected>已确认</option>
+									<option value="delivered">已交付</option>
+									<option value="cancelled">已取消</option>
+								</select>
+							</div>
+						</div>
+						<div class="three fields">
+							<div class="field">
+								<label>数量</label>
+								<input type="number" name="quantity" min="0" step="1" value="0">
+							</div>
+							<div class="field">
+								<label>金额（元）</label>
+								<input type="text" name="amount" placeholder="例如 36000.00">
+							</div>
+							<div class="field">
+								<label>下单日期</label>
+								<input type="date" name="ordered_at">
+							</div>
+						</div>
+						<div class="field">
+							<label>备注</label>
+							<input type="text" name="remark">
+						</div>
+						<button class="ui primary button" type="submit">添加订单</button>
+					</form>
+				</div>
+
+				<div class="ui segment">
+					<h3>项目跟进记录</h3>
+					{{if .Logs}}
+						{{range $log := .Logs}}
+							<div style="padding:14px 0;border-bottom:1px solid var(--color-secondary);">
+								<div class="text grey tw-text-sm tw-mb-1">
+									{{$log.AuthorName}} · {{DateUtils.TimeSince $log.CreatedAt}}
+								</div>
+								<div class="markup markdown">{{ctx.RenderUtils.MarkdownToHtml $log.Content}}</div>
+								{{if $log.Attachments}}
+									<div class="tw-mt-2 tw-flex tw-flex-wrap tw-gap-2">
+										{{range $att := $log.Attachments}}
+											<a href="{{AppSubUrl}}/odm/projects/{{$.Project.ID}}/logs/{{$log.ID}}/attachments/{{$att.ID}}">{{$att.FileName}}</a>
+										{{end}}
+									</div>
+								{{end}}
+							</div>
+						{{end}}
+					{{else}}
+						<div class="text grey tw-mb-3">还没有跟进记录。</div>
+					{{end}}
+
+					<form class="ui form tw-mt-4" method="post" action="{{AppSubUrl}}/odm/projects/{{.Project.ID}}/logs" enctype="multipart/form-data">
+						{{.CsrfTokenHtml}}
+						<div class="required field">
+							<label>新增跟进</label>
+							<textarea name="content" rows="5" required placeholder="支持 Markdown 文本"></textarea>
+						</div>
+						<div class="field">
+							<label>附件</label>
+							<input type="file" name="attachments" multiple>
+							<div class="help">单个文件不超过 20MB</div>
+						</div>
+						<button class="ui primary button" type="submit">记录跟进</button>
+					</form>
+				</div>
+			</div>
+
+			<div class="five wide column">
+				<div class="ui segment">
+					<h3>关联产品</h3>
+					{{if .Products}}
+						{{range $item := .Products}}
+							<div style="padding:12px 0;border-bottom:1px solid var(--color-secondary);">
+								{{if $item.CanRead}}
+									<div>
+										<a href="{{AppSubUrl}}/odm/products/{{$item.ProductID}}"><strong>{{$item.ProductName}}</strong></a>
+										<div class="text grey tw-text-xs tw-mt-1">
+											<code>{{$item.ProductCode}}</code>
+											{{if $item.VersionName}} · {{$item.VersionName}}{{end}}
+											{{if $item.StatusLabel}} · {{$item.StatusLabel}}{{end}}
+										</div>
+									</div>
+									<form method="post" action="{{AppSubUrl}}/odm/projects/{{$.Project.ID}}/products/{{$item.ProductID}}/remove" style="margin-top:8px;">
+										{{$.CsrfTokenHtml}}
+										<button class="ui mini button" type="submit">取消关联</button>
+									</form>
+								{{else}}
+									<div class="text grey">暂无权限查看该产品</div>
+								{{end}}
+							</div>
+						{{end}}
+					{{else}}
+						<div class="text grey tw-mb-3">还没有关联产品。</div>
+					{{end}}
+
+					{{if .AvailableProducts}}
+						<form class="ui form tw-mt-3" method="post" action="{{AppSubUrl}}/odm/projects/{{.Project.ID}}/products">
+							{{.CsrfTokenHtml}}
+							<div class="field">
+								<label>添加产品</label>
+								<select name="product_id" required>
+									<option value="">选择产品</option>
+									{{range $product := .AvailableProducts}}
+										<option value="{{$product.ID}}">{{$product.ProductName}}（{{$product.ProductCode}}）</option>
+									{{end}}
+								</select>
+							</div>
+							<button class="ui primary button" type="submit">关联产品</button>
+						</form>
+					{{else}}
+						<div class="text grey tw-text-xs tw-mt-2">没有可继续关联的产品。可先到产品库创建或申请权限。</div>
+					{{end}}
+				</div>
+
+				<div class="ui segment">
+					<h3>项目里程碑</h3>
+					{{if .Milestones}}
+						{{range $item := .Milestones}}
+							<div style="padding:12px 0;border-bottom:1px solid var(--color-secondary);">
+								<div style="display:flex;justify-content:space-between;gap:8px;">
+									<strong>{{$item.Title}}</strong>
+									<span class="ui mini label">{{$item.StatusLabel}}</span>
+								</div>
+								<div class="text grey tw-text-xs tw-mt-1">
+									{{if $item.DueAt.IsZero}}未设置截止日期{{else}}截止 {{$item.DueAt.Format "2006-01-02"}}{{end}}
+									{{if not $item.CompletedAt.IsZero}} · 完成于 {{$item.CompletedAt.Format "2006-01-02"}}{{end}}
+								</div>
+								{{if eq $item.MilestoneStatus "pending"}}
+									<form method="post" action="{{AppSubUrl}}/odm/projects/{{$.Project.ID}}/milestones/{{$item.ID}}/complete" class="tw-mt-2">
+										{{$.CsrfTokenHtml}}
+										<button class="ui mini primary button" type="submit">标记完成</button>
+									</form>
+								{{end}}
+							</div>
+						{{end}}
+					{{else}}
+						<div class="text grey tw-mb-3">还没有项目里程碑。</div>
+					{{end}}
+					<form class="ui form tw-mt-3" method="post" action="{{AppSubUrl}}/odm/projects/{{.Project.ID}}/milestones">
+						{{.CsrfTokenHtml}}
+						<div class="field">
+							<label>里程碑名称</label>
+							<input type="text" name="title" required>
+						</div>
+						<div class="field">
+							<label>截止日期</label>
+							<input type="date" name="due_at">
+						</div>
+						<button class="ui button" type="submit">添加里程碑</button>
+					</form>
+				</div>
+			</div>
+		</div>
+	</div>
+</div>
+
+{{template "base/footer" .}}

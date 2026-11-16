@@ -900,3 +900,79 @@ func ApplyCommittedBOMChanges(
 		return nil
 	})
 }
+
+// BOMChangeHistoryItem is a committed BOM change for the engineering history pages.
+type BOMChangeHistoryItem struct {
+	Operation      string
+	OperationLabel string
+	MaterialCode   string
+	MaterialName   string
+	BeforeQuantity string
+	AfterQuantity  string
+	BeforeUnit     string
+	AfterUnit      string
+	BeforeRemark   string
+	AfterRemark    string
+}
+
+func BOMOperationLabel(operation string) string {
+	switch operation {
+	case odm_model.BOMOperationCreate:
+		return "新增"
+	case odm_model.BOMOperationUpdate:
+		return "修改"
+	case odm_model.BOMOperationDelete:
+		return "删除"
+	default:
+		return operation
+	}
+}
+
+// CountBOMChangesByCommitSHAs returns how many BOM changes belong to each commit.
+func CountBOMChangesByCommitSHAs(ctx context.Context, productVersionID int64, commitSHAs []string) (map[string]int, error) {
+	return odm_model.CountBOMUpdateRecordsByCommitSHAs(ctx, productVersionID, commitSHAs)
+}
+
+// ListBOMChangesByCommitSHA returns display-ready BOM changes for one commit.
+func ListBOMChangesByCommitSHA(ctx context.Context, productVersionID int64, commitSHA string) ([]*BOMChangeHistoryItem, error) {
+	records, err := odm_model.ListBOMUpdateRecordsByCommitSHA(ctx, productVersionID, commitSHA)
+	if err != nil {
+		return nil, err
+	}
+	items := make([]*BOMChangeHistoryItem, 0, len(records))
+	for _, record := range records {
+		items = append(items, buildBOMChangeHistoryItem(ctx, record))
+	}
+	return items, nil
+}
+
+func buildBOMChangeHistoryItem(ctx context.Context, record *odm_model.BOMUpdateRecord) *BOMChangeHistoryItem {
+	item := &BOMChangeHistoryItem{
+		Operation:      record.Operation,
+		OperationLabel: BOMOperationLabel(record.Operation),
+	}
+	var before, after BOMLineInput
+	_ = json.Unmarshal([]byte(record.BeforeData), &before)
+	_ = json.Unmarshal([]byte(record.AfterData), &after)
+	item.BeforeQuantity = strings.TrimSpace(before.Quantity)
+	item.AfterQuantity = strings.TrimSpace(after.Quantity)
+	item.BeforeUnit = strings.TrimSpace(before.Unit)
+	item.AfterUnit = strings.TrimSpace(after.Unit)
+	item.BeforeRemark = strings.TrimSpace(before.Remark)
+	item.AfterRemark = strings.TrimSpace(after.Remark)
+
+	materialID := after.MaterialID
+	if materialID <= 0 {
+		materialID = before.MaterialID
+	}
+	if materialID > 0 {
+		if material, err := odm_model.GetMaterialByID(ctx, materialID); err == nil && material != nil {
+			item.MaterialCode = material.MaterialCode
+			item.MaterialName = material.MaterialName
+		}
+	}
+	if item.MaterialCode == "" && materialID > 0 {
+		item.MaterialCode = fmt.Sprintf("%d", materialID)
+	}
+	return item
+}

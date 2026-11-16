@@ -11,7 +11,7 @@
                 <div class="text grey">
                     {{.Product.ProductName}}
                     · {{.CurrentVersion.VersionCode}}
-                    · <code>{{.CurrentVersion.BranchName}}</code>
+                    {{if .CurrentVersion.VersionName}} · {{.CurrentVersion.VersionName}}{{end}}
                 </div>
             </div>
             <a class="ui button"
@@ -247,7 +247,7 @@
 
             <p>
                 当前工作区处于异常状态，系统已暂停编辑和重复提交。
-                请执行恢复操作，由系统识别原 Git Commit 并继续应用 BOM。
+                请执行恢复操作，由系统识别原工程变更记录并继续应用物料清单。
             </p>
 
             <p>
@@ -257,12 +257,12 @@
 
             {{if .Workspace.CommitSHA}}
             <p>
-                Commit SHA：
+                变更编号：
                 <code>{{.Workspace.CommitSHA}}</code>
             </p>
             {{else}}
             <p>
-                尚未保存 Commit SHA，恢复程序将通过工作区唯一标识检查 Git 历史。
+                尚未保存变更编号，恢复程序将通过工作区唯一标识检查工程变更历史。
             </p>
             {{end}}
         </div>
@@ -271,7 +271,7 @@
             <h3>恢复工程变更</h3>
 
             <p class="text grey">
-                恢复操作不会重新执行 Git Commit，只会识别已有提交并完成必要的数据库应用。
+                恢复操作不会重新提交工程变更，只会识别已有记录并完成必要的数据应用。
             </p>
 
             <form method="post"
@@ -296,7 +296,7 @@
 
         <div class="ui positive message">
             <div class="header">工程变更已完成</div>
-            <p>Commit SHA：<code>{{.Workspace.CommitSHA}}</code></p>
+            <p>变更编号：<code>{{.Workspace.CommitSHA}}</code></p>
         </div>
 
         {{end}}

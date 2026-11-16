@@ -519,6 +519,22 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 	m.Get("/", optSignInHome, Home)
 	// ODM workspace
 	m.Get("/odm", reqSignIn, odm.Index)
+	m.Get("/odm/projects", reqSignIn, odm.ProjectList)
+	m.Get("/odm/projects/new", reqSignIn, odm.ProjectNew)
+	m.Post("/odm/projects", reqSignIn, odm.ProjectCreate)
+	m.Get("/odm/projects/{id}", reqSignIn, odm.ProjectDetail)
+	m.Post("/odm/projects/{id}/orders", reqSignIn, odm.ProjectOrderCreate)
+	m.Post("/odm/projects/{id}/products", reqSignIn, odm.ProjectProductAdd)
+	m.Post("/odm/projects/{id}/products/{product_id}/remove", reqSignIn, odm.ProjectProductRemove)
+	m.Post("/odm/projects/{id}/logs", reqSignIn, odm.ProjectLogCreate)
+	m.Get("/odm/projects/{id}/logs/{log_id}/attachments/{attachment_id}", reqSignIn, odm.ProjectLogAttachment)
+	m.Post("/odm/projects/{id}/milestones", reqSignIn, odm.ProjectMilestoneCreate)
+	m.Post("/odm/projects/{id}/milestones/{milestone_id}/complete", reqSignIn, odm.ProjectMilestoneComplete)
+	m.Get("/odm/materials", reqSignIn, odm.FrontMaterialList)
+	m.Get("/odm/materials/{id}", reqSignIn, odm.FrontMaterialDetail)
+	m.Get("/odm/customers", reqSignIn, odm.FrontCustomerList)
+	m.Get("/odm/customers/{id}", reqSignIn, odm.FrontCustomerDetail)
+
 	m.Get("/odm/products", reqSignIn, odm.ProductList)
 	// 产品创建
 	m.Get("/odm/products/new",
@@ -568,6 +584,16 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 		reqSignIn,
 		odm.ProductDetail,
 	)
+	m.Get("/odm/products/{id}/edit",
+		reqSignIn,
+		odm.ProductEdit,
+	)
+	m.Post("/odm/products/{id}/edit",
+		reqSignIn,
+		odm.ProductUpdate,
+	)
+	m.Get("/odm/products/{id}/changes", reqSignIn, odm.ProductChangeHistory)
+	m.Get("/odm/products/{id}/changes/{sha}", reqSignIn, odm.ProductChangeDetail)
 
 	// 产品分支团队管理
 	m.Post(
@@ -933,6 +959,15 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 		m.Post("/materials/{id}/edit", odm.MaterialUpdate)
 		m.Post("/materials/{id}/status", odm.MaterialUpdateStatus)
 		m.Post("/materials/{id}/delete", odm.MaterialDelete)
+
+		// Customer management
+		m.Get("/customers", odm.CustomerList)
+		m.Get("/customers/new", odm.CustomerNew)
+		m.Post("/customers/new", odm.CustomerCreate)
+		m.Get("/customers/{id}/edit", odm.CustomerEdit)
+		m.Post("/customers/{id}/edit", odm.CustomerUpdate)
+		m.Post("/customers/{id}/status", odm.CustomerUpdateStatus)
+		m.Post("/customers/{id}/delete", odm.CustomerDelete)
 
 		// Supplier management
 		m.Get("/suppliers", odm.SupplierList)

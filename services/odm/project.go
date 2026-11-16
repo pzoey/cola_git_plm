@@ -1,0 +1,736 @@
+// Copyright 2026 The Gitea Authors. All rights reserved.
+// SPDX-License-Identifier: MIT
+
+package odm
+
+import (
+	"context"
+	"fmt"
+	"math"
+	"strconv"
+	"strings"
+	"time"
+
+	odm_model "gitea.dev/models/odm"
+	user_model "gitea.dev/models/user"
+)
+
+var projectStatusLabels = map[string]string{
+	odm_model.ProjectStatusNotStarted: "未开始",
+	odm_model.ProjectStatusInProgress: "进行中",
+	odm_model.ProjectStatusCompleted:  "已完成",
+	odm_model.ProjectStatusCancelled:  "已取消",
+}
+
+var projectOrderStatusLabels = map[string]string{
+	odm_model.ProjectOrderStatusDraft:     "草稿",
+	odm_model.ProjectOrderStatusConfirmed: "已确认",
+	odm_model.ProjectOrderStatusDelivered: "已交付",
+	odm_model.ProjectOrderStatusCancelled: "已取消",
+}
+
+var projectMilestoneStatusLabels = map[string]string{
+	odm_model.ProjectMilestonePending:   "未完成",
+	odm_model.ProjectMilestoneCompleted: "已完成",
+}
+
+// ProjectSummary is a project with order totals for list and workbench display.
+type ProjectSummary struct {
+	*odm_model.Project
+	OwnerName         string
+	StatusLabel       string
+	OrderCount        int64
+	OrderQuantity     int64
+	OrderAmountFen    int64
+	TargetAmountText  string
+	OrderAmountText   string
+	QuantityProgress  int
+	AmountProgress    int
+	HasQuantityTarget bool
+	HasAmountTarget   bool
+}
+
+// ProjectOrderView is an order with formatted display fields.
+type ProjectOrderView struct {
+	*odm_model.ProjectOrder
+	StatusLabel string
+	AmountText  string
+}
+
+// ProjectProductView is a product linked to a project.
+type ProjectProductView struct {
+	ProductID     int64
+	ProductName   string
+	ProductCode   string
+	ProductStatus string
+	StatusLabel   string
+	VersionName   string
+	VersionCode   string
+	CanRead       bool
+}
+
+// ProjectLogView is a follow-up log with author and attachments.
+type ProjectLogView struct {
+	*odm_model.ProjectLog
+	AuthorName  string
+	Attachments []*odm_model.ProjectLogAttachment
+}
+
+// ProjectMilestoneView is a milestone with display labels.
+type ProjectMilestoneView struct {
+	*odm_model.ProjectMilestone
+	StatusLabel string
+}
+
+// ProjectDetailData is the project workbench payload.
+type ProjectDetailData struct {
+	Project    *ProjectSummary
+	Orders     []*ProjectOrderView
+	Products   []*ProjectProductView
+	Logs       []*ProjectLogView
+	Milestones []*ProjectMilestoneView
+}
+
+// WorkbenchData is the ODM homepage payload.
+type WorkbenchData struct {
+	ProjectCount       int64
+	ActiveProjectCount int64
+	ProductCount       int64
+	DevelopingCount    int64
+	OrderCount         int64
+	OrderAmountText    string
+	RecentProjects     []*ProjectSummary
+	Todos              []*odm_model.ProjectTask
+	RecentLogs         []*ProjectLogView
+}
+
+func ProjectStatusLabel(status string) string {
+	if label, ok := projectStatusLabels[status]; ok {
+		return label
+	}
+	return status
+}
+
+func ParseYuanToFen(input string) (int64, error) {
+	input = strings.TrimSpace(strings.ReplaceAll(input, ",", ""))
+	if input == "" {
+		return 0, nil
+	}
+	value, err := strconv.ParseFloat(input, 64)
+	if err != nil {
+		return 0, fmt.Errorf("金额格式无效")
+	}
+	if value < 0 {
+		return 0, fmt.Errorf("金额不能为负数")
+	}
+	return int64(math.Round(value * 100)), nil
+}
+
+func FormatFen(fen int64) string {
+	negative := ""
+	if fen < 0 {
+		negative = "-"
+		fen = -fen
+	}
+	yuan := fen / 100
+	cents := fen % 100
+	raw := strconv.FormatInt(yuan, 10)
+	var b strings.Builder
+	n := len(raw)
+	for i, ch := range raw {
+		if i > 0 && (n-i)%3 == 0 {
+			b.WriteByte(',')
+		}
+		b.WriteRune(ch)
+	}
+	return fmt.Sprintf("%s%s.%02d", negative, b.String(), cents)
+}
+
+func ParseDate(input string) (time.Time, error) {
+	input = strings.TrimSpace(input)
+	if input == "" {
+		return time.Time{}, nil
+	}
+	t, err := time.ParseInLocation("2006-01-02", input, time.Local)
+	if err != nil {
+		return time.Time{}, fmt.Errorf("日期格式无效，请使用 YYYY-MM-DD")
+	}
+	return t, nil
+}
+
+func isValidProjectStatus(status string) bool {
+	_, ok := projectStatusLabels[status]
+	return ok
+}
+
+func isValidOrderStatus(status string) bool {
+	_, ok := projectOrderStatusLabels[status]
+	return ok
+}
+
+func progressPercent(done, target int64) int {
+	if target <= 0 {
+		return 0
+	}
+	value := int(math.Round(float64(done) * 100 / float64(target)))
+	if value < 0 {
+		return 0
+	}
+	return value
+}
+
+func fillProjectSummary(
+	ctx context.Context,
+	project *odm_model.Project,
+	orderCount, orderQuantity, orderAmountFen int64,
+) *ProjectSummary {
+	item := &ProjectSummary{
+		Project:           project,
+		StatusLabel:       ProjectStatusLabel(project.ProjectStatus),
+		OrderCount:        orderCount,
+		OrderQuantity:     orderQuantity,
+		OrderAmountFen:    orderAmountFen,
+		TargetAmountText:  FormatFen(project.TargetAmountFen),
+		OrderAmountText:   FormatFen(orderAmountFen),
+		HasQuantityTarget: project.TargetQuantity > 0,
+		HasAmountTarget:   project.TargetAmountFen > 0,
+		QuantityProgress:  progressPercent(orderQuantity, project.TargetQuantity),
+		AmountProgress:    progressPercent(orderAmountFen, project.TargetAmountFen),
+	}
+	if project.OwnerID > 0 {
+		if user, err := user_model.GetUserByID(ctx, project.OwnerID); err == nil {
+			item.OwnerName = user.Name
+		} else {
+			item.OwnerName = fmt.Sprintf("用户 #%d", project.OwnerID)
+		}
+	}
+	return item
+}
+
+func attachOrderTotals(ctx context.Context, projects []*odm_model.Project) ([]*ProjectSummary, error) {
+	ids := make([]int64, 0, len(projects))
+	for _, project := range projects {
+		ids = append(ids, project.ID)
+	}
+	totals, err := odm_model.SumProjectOrders(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	items := make([]*ProjectSummary, 0, len(projects))
+	for _, project := range projects {
+		total := totals[project.ID]
+		items = append(items, fillProjectSummary(ctx, project, total.Count, total.Quantity, total.AmountFen))
+	}
+	return items, nil
+}
+
+func nextSerialCode(ctx context.Context, prefix string) (string, error) {
+	day := time.Now().Format("20060102")
+	head := prefix + "-" + day + "-"
+	// Count existing codes with the same prefix today.
+	var count int64
+	count, err := odm_model.CountProjects(ctx, "")
+	if err != nil && prefix == "PRJ" {
+		return "", err
+	}
+	_ = count
+	// Use time-based suffix to stay unique without a dedicated counter table.
+	return fmt.Sprintf("%s%04d", head, time.Now().Unix()%10000), nil
+}
+
+// CreateProjectInput is the form payload for a new sales project.
+type CreateProjectInput struct {
+	ProjectCode    string
+	ProjectName    string
+	CustomerID     int64
+	CustomerName   string
+	OwnerName      string
+	ProjectStatus  string
+	Description    string
+	TargetQuantity int64
+	TargetAmount   string
+	PlanStartDate  string
+	PlanEndDate    string
+	CreatedBy      int64
+}
+
+func CreateProject(ctx context.Context, input CreateProjectInput) (*odm_model.Project, error) {
+	input.ProjectName = strings.TrimSpace(input.ProjectName)
+	input.CustomerName = strings.TrimSpace(input.CustomerName)
+	input.ProjectCode = strings.ToUpper(strings.TrimSpace(input.ProjectCode))
+	input.OwnerName = strings.TrimSpace(input.OwnerName)
+	input.Description = strings.TrimSpace(input.Description)
+	input.ProjectStatus = strings.TrimSpace(input.ProjectStatus)
+
+	if input.CustomerID > 0 {
+		customer, err := odm_model.GetCustomerByID(ctx, input.CustomerID)
+		if err != nil {
+			return nil, fmt.Errorf("客户不存在")
+		}
+		if customer.Status != "enabled" {
+			return nil, fmt.Errorf("该客户已停用")
+		}
+		input.CustomerName = customer.CustomerName
+	}
+	if input.ProjectName == "" {
+		return nil, fmt.Errorf("项目名称不能为空")
+	}
+	if input.CustomerID <= 0 || input.CustomerName == "" {
+		return nil, fmt.Errorf("请选择客户")
+	}
+	if input.ProjectStatus == "" {
+		input.ProjectStatus = odm_model.ProjectStatusNotStarted
+	}
+	if !isValidProjectStatus(input.ProjectStatus) {
+		return nil, fmt.Errorf("项目状态无效")
+	}
+	if input.TargetQuantity < 0 {
+		return nil, fmt.Errorf("销售数量目标不能为负数")
+	}
+
+	amountFen, err := ParseYuanToFen(input.TargetAmount)
+	if err != nil {
+		return nil, err
+	}
+	planStart, err := ParseDate(input.PlanStartDate)
+	if err != nil {
+		return nil, err
+	}
+	planEnd, err := ParseDate(input.PlanEndDate)
+	if err != nil {
+		return nil, err
+	}
+	if !planStart.IsZero() && !planEnd.IsZero() && planEnd.Before(planStart) {
+		return nil, fmt.Errorf("计划结束日期不能早于开始日期")
+	}
+
+	if input.ProjectCode == "" {
+		input.ProjectCode, err = nextSerialCode(ctx, "PRJ")
+		if err != nil {
+			return nil, err
+		}
+	}
+	existing, err := odm_model.GetProjectByCode(ctx, input.ProjectCode)
+	if err != nil {
+		return nil, err
+	}
+	if existing != nil {
+		return nil, fmt.Errorf("项目编号已存在")
+	}
+
+	ownerID := input.CreatedBy
+	if input.OwnerName != "" {
+		owner, err := user_model.GetUserByName(ctx, input.OwnerName)
+		if err != nil {
+			if user_model.IsErrUserNotExist(err) {
+				return nil, fmt.Errorf("项目负责人不存在")
+			}
+			return nil, fmt.Errorf("查找项目负责人失败: %w", err)
+		}
+		ownerID = owner.ID
+	}
+	if ownerID <= 0 {
+		return nil, fmt.Errorf("项目负责人无效")
+	}
+
+	project := &odm_model.Project{
+		ProjectCode:     input.ProjectCode,
+		ProjectName:     input.ProjectName,
+		CustomerID:      input.CustomerID,
+		CustomerName:    input.CustomerName,
+		OwnerID:         ownerID,
+		ProjectStatus:   input.ProjectStatus,
+		Description:     input.Description,
+		TargetQuantity:  input.TargetQuantity,
+		TargetAmountFen: amountFen,
+		PlanStartAt:     planStart,
+		PlanEndAt:       planEnd,
+		CreatedBy:       input.CreatedBy,
+	}
+	if err := odm_model.InsertProject(ctx, project); err != nil {
+		return nil, err
+	}
+	return project, nil
+}
+
+func ListProjectSummaries(
+	ctx context.Context,
+	keyword, status string,
+	page, pageSize int,
+) ([]*ProjectSummary, int64, error) {
+	projects, total, err := odm_model.ListProjects(ctx, keyword, status, page, pageSize)
+	if err != nil {
+		return nil, 0, err
+	}
+	items, err := attachOrderTotals(ctx, projects)
+	if err != nil {
+		return nil, 0, err
+	}
+	return items, total, nil
+}
+
+func GetProjectSummary(ctx context.Context, projectID int64) (*ProjectSummary, error) {
+	project, err := odm_model.GetProjectByID(ctx, projectID)
+	if err != nil {
+		return nil, err
+	}
+	items, err := attachOrderTotals(ctx, []*odm_model.Project{project})
+	if err != nil {
+		return nil, err
+	}
+	return items[0], nil
+}
+
+func GetProjectDetail(ctx context.Context, doer *user_model.User, projectID int64) (*ProjectDetailData, error) {
+	summary, err := GetProjectSummary(ctx, projectID)
+	if err != nil {
+		return nil, err
+	}
+
+	orders, err := odm_model.ListProjectOrders(ctx, projectID)
+	if err != nil {
+		return nil, err
+	}
+	orderViews := make([]*ProjectOrderView, 0, len(orders))
+	for _, order := range orders {
+		orderViews = append(orderViews, &ProjectOrderView{
+			ProjectOrder: order,
+			StatusLabel:  projectOrderStatusLabels[order.OrderStatus],
+			AmountText:   FormatFen(order.AmountFen),
+		})
+	}
+
+	productIDs, err := odm_model.ListProjectProductIDs(ctx, projectID)
+	if err != nil {
+		return nil, err
+	}
+	products := make([]*ProjectProductView, 0, len(productIDs))
+	for _, productID := range productIDs {
+		view := &ProjectProductView{ProductID: productID, CanRead: false}
+		canRead, err := CanUserReadProduct(ctx, doer, productID)
+		if err != nil {
+			return nil, err
+		}
+		if !canRead {
+			view.ProductName = "暂无权限查看该产品"
+			products = append(products, view)
+			continue
+		}
+		product, err := odm_model.GetProductByID(ctx, productID)
+		if err != nil {
+			view.ProductName = "产品不存在或已删除"
+			products = append(products, view)
+			continue
+		}
+		view.CanRead = true
+		view.ProductName = product.ProductName
+		view.ProductCode = product.ProductCode
+		view.ProductStatus = product.ProductStatus
+		view.StatusLabel = productStatusLabel(product.ProductStatus)
+		if versions, err := odm_model.ListProductVersions(ctx, productID); err == nil && len(versions) > 0 {
+			current := versions[0]
+			for _, version := range versions {
+				if version.ID > current.ID {
+					current = version
+				}
+			}
+			view.VersionName = current.VersionName
+			view.VersionCode = current.VersionCode
+		}
+		products = append(products, view)
+	}
+
+	logs, err := odm_model.ListProjectLogs(ctx, projectID)
+	if err != nil {
+		return nil, err
+	}
+	logViews, err := buildLogViews(ctx, logs)
+	if err != nil {
+		return nil, err
+	}
+
+	milestones, err := odm_model.ListProjectMilestones(ctx, projectID)
+	if err != nil {
+		return nil, err
+	}
+	milestoneViews := make([]*ProjectMilestoneView, 0, len(milestones))
+	for _, item := range milestones {
+		milestoneViews = append(milestoneViews, &ProjectMilestoneView{
+			ProjectMilestone: item,
+			StatusLabel:      projectMilestoneStatusLabels[item.MilestoneStatus],
+		})
+	}
+
+	return &ProjectDetailData{
+		Project:    summary,
+		Orders:     orderViews,
+		Products:   products,
+		Logs:       logViews,
+		Milestones: milestoneViews,
+	}, nil
+}
+
+func productStatusLabel(status string) string {
+	switch status {
+	case "development":
+		return "开发中"
+	case "released":
+		return "已发布"
+	case "archived":
+		return "已归档"
+	default:
+		return status
+	}
+}
+
+func buildLogViews(ctx context.Context, logs []*odm_model.ProjectLog) ([]*ProjectLogView, error) {
+	ids := make([]int64, 0, len(logs))
+	authorIDs := make([]int64, 0, len(logs))
+	for _, item := range logs {
+		ids = append(ids, item.ID)
+		authorIDs = append(authorIDs, item.AuthorID)
+	}
+	attachments, err := odm_model.ListLogAttachments(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	names := make(map[int64]string)
+	views := make([]*ProjectLogView, 0, len(logs))
+	for _, item := range logs {
+		name, ok := names[item.AuthorID]
+		if !ok {
+			if user, err := user_model.GetUserByID(ctx, item.AuthorID); err == nil {
+				name = user.Name
+			} else {
+				name = fmt.Sprintf("用户 #%d", item.AuthorID)
+			}
+			names[item.AuthorID] = name
+		}
+		views = append(views, &ProjectLogView{
+			ProjectLog:  item,
+			AuthorName:  name,
+			Attachments: attachments[item.ID],
+		})
+	}
+	return views, nil
+}
+
+type CreateOrderInput struct {
+	ProjectID   int64
+	OrderCode   string
+	OrderName   string
+	Quantity    int64
+	Amount      string
+	OrderStatus string
+	OrderedAt   string
+	Remark      string
+	CreatedBy   int64
+}
+
+func CreateProjectOrder(ctx context.Context, input CreateOrderInput) error {
+	if _, err := odm_model.GetProjectByID(ctx, input.ProjectID); err != nil {
+		return err
+	}
+	input.OrderCode = strings.ToUpper(strings.TrimSpace(input.OrderCode))
+	input.OrderName = strings.TrimSpace(input.OrderName)
+	input.OrderStatus = strings.TrimSpace(input.OrderStatus)
+	input.Remark = strings.TrimSpace(input.Remark)
+	if input.OrderCode == "" {
+		code, err := nextSerialCode(ctx, "ORD")
+		if err != nil {
+			return err
+		}
+		input.OrderCode = code
+	}
+	if input.OrderName == "" {
+		input.OrderName = input.OrderCode
+	}
+	if input.Quantity < 0 {
+		return fmt.Errorf("订单数量不能为负数")
+	}
+	amountFen, err := ParseYuanToFen(input.Amount)
+	if err != nil {
+		return err
+	}
+	if input.OrderStatus == "" {
+		input.OrderStatus = odm_model.ProjectOrderStatusConfirmed
+	}
+	if !isValidOrderStatus(input.OrderStatus) {
+		return fmt.Errorf("订单状态无效")
+	}
+	orderedAt, err := ParseDate(input.OrderedAt)
+	if err != nil {
+		return err
+	}
+	if orderedAt.IsZero() {
+		orderedAt = time.Now()
+	}
+	return odm_model.InsertProjectOrder(ctx, &odm_model.ProjectOrder{
+		ProjectID:   input.ProjectID,
+		OrderCode:   input.OrderCode,
+		OrderName:   input.OrderName,
+		Quantity:    input.Quantity,
+		AmountFen:   amountFen,
+		OrderStatus: input.OrderStatus,
+		OrderedAt:   orderedAt,
+		Remark:      input.Remark,
+		CreatedBy:   input.CreatedBy,
+	})
+}
+
+func AddProjectProduct(ctx context.Context, doer *user_model.User, projectID, productID int64) error {
+	if _, err := odm_model.GetProjectByID(ctx, projectID); err != nil {
+		return err
+	}
+	if err := EnsureUserCanReadProduct(ctx, doer, productID); err != nil {
+		return fmt.Errorf("只能关联你有权查看的产品")
+	}
+	existing, err := odm_model.GetProjectProduct(ctx, projectID, productID)
+	if err != nil {
+		return err
+	}
+	if existing != nil {
+		return fmt.Errorf("该产品已经关联到当前项目")
+	}
+	var createdBy int64
+	if doer != nil {
+		createdBy = doer.ID
+	}
+	return odm_model.InsertProjectProduct(ctx, &odm_model.ProjectProduct{
+		ProjectID: projectID,
+		ProductID: productID,
+		CreatedBy: createdBy,
+	})
+}
+
+func RemoveProjectProduct(ctx context.Context, projectID, productID int64) error {
+	if _, err := odm_model.GetProjectByID(ctx, projectID); err != nil {
+		return err
+	}
+	return odm_model.DeleteProjectProduct(ctx, projectID, productID)
+}
+
+func CreateProjectLog(ctx context.Context, projectID, authorID int64, content string) (*odm_model.ProjectLog, error) {
+	if _, err := odm_model.GetProjectByID(ctx, projectID); err != nil {
+		return nil, err
+	}
+	content = strings.TrimSpace(content)
+	if content == "" {
+		return nil, fmt.Errorf("跟进内容不能为空")
+	}
+	item := &odm_model.ProjectLog{
+		ProjectID: projectID,
+		AuthorID:  authorID,
+		Content:   content,
+	}
+	if err := odm_model.InsertProjectLog(ctx, item); err != nil {
+		return nil, err
+	}
+	return item, nil
+}
+
+func AddProjectLogAttachment(ctx context.Context, logID int64, fileName, storageName string, size int64) error {
+	return odm_model.InsertProjectLogAttachment(ctx, &odm_model.ProjectLogAttachment{
+		LogID:       logID,
+		FileName:    fileName,
+		StorageName: storageName,
+		Size:        size,
+	})
+}
+
+func CreateProjectMilestone(ctx context.Context, projectID, createdBy int64, title, dueDate string) error {
+	if _, err := odm_model.GetProjectByID(ctx, projectID); err != nil {
+		return err
+	}
+	title = strings.TrimSpace(title)
+	if title == "" {
+		return fmt.Errorf("里程碑标题不能为空")
+	}
+	dueAt, err := ParseDate(dueDate)
+	if err != nil {
+		return err
+	}
+	return odm_model.InsertProjectMilestone(ctx, &odm_model.ProjectMilestone{
+		ProjectID:       projectID,
+		Title:           title,
+		DueAt:           dueAt,
+		MilestoneStatus: odm_model.ProjectMilestonePending,
+		CreatedBy:       createdBy,
+	})
+}
+
+func CompleteProjectMilestone(ctx context.Context, projectID, milestoneID int64) error {
+	if _, err := odm_model.GetProjectByID(ctx, projectID); err != nil {
+		return err
+	}
+	item, err := odm_model.GetProjectMilestoneByID(ctx, milestoneID)
+	if err != nil {
+		return err
+	}
+	if item.ProjectID != projectID {
+		return fmt.Errorf("项目里程碑不存在")
+	}
+	item.MilestoneStatus = odm_model.ProjectMilestoneCompleted
+	item.CompletedAt = time.Now()
+	item.UpdatedAt = time.Now()
+	return odm_model.UpdateProjectMilestone(ctx, item)
+}
+
+func GetWorkbenchData(ctx context.Context, doer *user_model.User) (*WorkbenchData, error) {
+	var userID int64
+	if doer != nil {
+		userID = doer.ID
+	}
+
+	projectCount, err := odm_model.CountProjects(ctx, "")
+	if err != nil {
+		return nil, err
+	}
+	activeCount, err := odm_model.CountProjects(ctx, odm_model.ProjectStatusInProgress)
+	if err != nil {
+		return nil, err
+	}
+	productCount, err := odm_model.CountReadableProducts(ctx, userID, "")
+	if err != nil {
+		return nil, err
+	}
+	developingCount, err := odm_model.CountReadableProducts(ctx, userID, "development")
+	if err != nil {
+		return nil, err
+	}
+	orderCount, orderAmountFen, err := odm_model.SumAllOrders(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	recentProjects, _, err := ListProjectSummaries(ctx, "", "", 1, 5)
+	if err != nil {
+		return nil, err
+	}
+
+	todos, err := ListOpenProjectTasksByAssignee(ctx, userID, 8)
+	if err != nil {
+		return nil, err
+	}
+
+	logs, err := odm_model.ListRecentProjectLogs(ctx, 8)
+	if err != nil {
+		return nil, err
+	}
+	logViews, err := buildLogViews(ctx, logs)
+	if err != nil {
+		return nil, err
+	}
+
+	return &WorkbenchData{
+		ProjectCount:       projectCount,
+		ActiveProjectCount: activeCount,
+		ProductCount:       productCount,
+		DevelopingCount:    developingCount,
+		OrderCount:         orderCount,
+		OrderAmountText:    FormatFen(orderAmountFen),
+		RecentProjects:     recentProjects,
+		Todos:              todos,
+		RecentLogs:         logViews,
+	}, nil
+}

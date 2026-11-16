@@ -40,15 +40,20 @@ func ListProductReposOutsideSystemOrg(ctx context.Context) ([]*ProductRepoOwner,
 		Asc("odm_product.id").
 		Find(&rows)
 	if err != nil {
-		return nil, fmt.Errorf("list product repositories outside system organization: %w", err)
+		return nil, fmt.Errorf("查询未归属系统组织的产品仓库失败：%w", err)
 	}
 	return rows, nil
 }
 
 // MigrateProductReposToSystemOrg transfers existing product repositories to the default organization.
-// Repository IDs, Git history, branches, tags and ODM product associations are preserved.
+// It uses Gitea's native StartRepositoryTransfer so repository IDs, Git history, branches, tags
+// and ODM product associations are preserved. Already migrated repositories are skipped.
 // When autofix is false, the function only reports repositories that still need migration.
 func MigrateProductReposToSystemOrg(ctx context.Context, logger log.Logger, autofix bool) error {
+	if _, err := EnsureSystemOrg(ctx); err != nil {
+		return err
+	}
+
 	rows, err := ListProductReposOutsideSystemOrg(ctx)
 	if err != nil {
 		return err
@@ -76,7 +81,7 @@ func MigrateProductReposToSystemOrg(ctx context.Context, logger log.Logger, auto
 
 	admin, err := user_model.GetAdminUser(ctx)
 	if err != nil {
-		return fmt.Errorf("get admin user for repository transfer: %w", err)
+		return fmt.Errorf("无法获取管理员帐号，产品仓库迁移需要管理员执行 Gitea 原生仓库转移：%w", err)
 	}
 
 	var failed int
@@ -90,7 +95,7 @@ func MigrateProductReposToSystemOrg(ctx context.Context, logger log.Logger, auto
 	}
 
 	if failed > 0 {
-		return fmt.Errorf("failed to transfer %d of %d product repositories", failed, len(rows))
+		return fmt.Errorf("有 %d / %d 个产品仓库迁移失败，失败原因已在上方逐条报告。已成功迁入系统组织的仓库不会被重复处理", failed, len(rows))
 	}
 	return nil
 }
@@ -98,15 +103,72 @@ func MigrateProductReposToSystemOrg(ctx context.Context, logger log.Logger, auto
 func transferProductRepo(ctx context.Context, doer, newOwner *user_model.User, row *ProductRepoOwner) error {
 	repo, err := repo_model.GetRepositoryByID(ctx, row.RepoID)
 	if err != nil {
-		return err
+		return fmt.Errorf("读取仓库失败：%w", err)
 	}
 	if err := repo.LoadOwner(ctx); err != nil {
-		return err
+		return fmt.Errorf("读取仓库所有者失败：%w", err)
 	}
 	if repo.OwnerID == newOwner.ID {
 		return nil
 	}
 
+	if repo.Status == repo_model.RepositoryPendingTransfer {
+		if err := completePendingSystemOrgTransfer(ctx, doer, newOwner, repo, row); err != nil {
+			return err
+		}
+		return nil
+	}
+
 	// Use the native transfer service so the repository ID and Git history stay unchanged.
-	return repo_service.StartRepositoryTransfer(ctx, doer, newOwner, repo, nil)
+	// Do not update repository.owner_id directly.
+	if err := repo_service.StartRepositoryTransfer(ctx, doer, newOwner, repo, nil); err != nil {
+		return describeTransferError(newOwner, row, err)
+	}
+
+	// A non-direct transfer leaves a pending record; finish it in the same run.
+	fresh, reloadErr := repo_model.GetRepositoryByID(ctx, repo.ID)
+	if reloadErr != nil {
+		return fmt.Errorf("仓库转移已发起，但无法重新读取仓库 %s/%s（repo id=%d）的状态：%w", row.OwnerName, row.RepoName, row.RepoID, reloadErr)
+	}
+	if fresh.Status == repo_model.RepositoryPendingTransfer {
+		if err := completePendingSystemOrgTransfer(ctx, doer, newOwner, fresh, row); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+func completePendingSystemOrgTransfer(ctx context.Context, doer, newOwner *user_model.User, repo *repo_model.Repository, row *ProductRepoOwner) error {
+	pending, err := repo_model.GetPendingRepositoryTransfer(ctx, repo)
+	if err != nil {
+		return fmt.Errorf("仓库 %s/%s（repo id=%d）处于待迁移状态，但无法读取迁移记录：%w", row.OwnerName, row.RepoName, row.RepoID, err)
+	}
+	if err := pending.LoadAttributes(ctx); err != nil {
+		return fmt.Errorf("读取仓库 %s/%s（repo id=%d）的待迁移记录失败：%w", row.OwnerName, row.RepoName, row.RepoID, err)
+	}
+	if pending.Recipient == nil || pending.Recipient.ID != newOwner.ID {
+		recipient := "未知目标"
+		if pending.Recipient != nil {
+			recipient = pending.Recipient.Name
+		}
+		return fmt.Errorf("仓库 %s/%s（repo id=%d）已有进行中的所有权迁移，目标为 %s，不是系统组织 %s。请先处理该迁移后再执行本命令", row.OwnerName, row.RepoName, row.RepoID, recipient, newOwner.Name)
+	}
+	if err := repo_service.AcceptTransferOwnership(ctx, repo, doer); err != nil {
+		return fmt.Errorf("接受仓库 %s/%s（repo id=%d）迁入系统组织失败：%w", row.OwnerName, row.RepoName, row.RepoID, err)
+	}
+	return nil
+}
+
+func describeTransferError(newOwner *user_model.User, row *ProductRepoOwner, err error) error {
+	if repo_model.IsErrRepoAlreadyExist(err) {
+		return fmt.Errorf("无法将仓库 %s/%s（repo id=%d）迁入系统组织 %s：该组织下已有同名仓库。仓库 ID 和产品关联保持不变，请先处理名称冲突后再迁移：%w", row.OwnerName, row.RepoName, row.RepoID, newOwner.Name, err)
+	}
+	if repo_model.IsErrRepoTransferInProgress(err) {
+		return fmt.Errorf("仓库 %s/%s（repo id=%d）已有进行中的所有权迁移，本次未重复发起：%w", row.OwnerName, row.RepoName, row.RepoID, err)
+	}
+	if repo_service.IsRepositoryLimitReached(err) {
+		return fmt.Errorf("无法将仓库 %s/%s（repo id=%d）迁入系统组织 %s：目标组织已达到仓库数量上限：%w", row.OwnerName, row.RepoName, row.RepoID, newOwner.Name, err)
+	}
+	return fmt.Errorf("使用 Gitea 原生仓库转移将 %s/%s（repo id=%d）迁入系统组织 %s 失败：%w", row.OwnerName, row.RepoName, row.RepoID, newOwner.Name, err)
 }

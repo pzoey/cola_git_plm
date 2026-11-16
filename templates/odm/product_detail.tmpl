@@ -13,7 +13,7 @@
         <!-- 页面整体采用 75% 主区 + 25% 侧栏 -->
         <div class="ui stackable grid">
             <div class="twelve wide column">
-                <!-- 当前产品与 Branch：压缩展示 -->
+                <!-- 当前产品与版本：压缩展示 -->
                 <div class="ui segment" style="padding:16px 20px;">
                     {{if .CurrentVersion}}
                         <div class="tw-flex tw-items-start tw-justify-between tw-flex-wrap tw-gap-3">
@@ -51,45 +51,40 @@
                                         {{svg "octicon-copy"}} 派生新产品
                                     </a>
                                     <a class="ui button" href="{{AppSubUrl}}/odm/products/{{.Product.ID}}/versions/new?source_version_id={{.CurrentVersionID}}">
-                                        {{svg "octicon-plus"}} 创建产品版本
+                                        {{svg "octicon-plus"}} 创建新版本
                                     </a>
                                     <a class="ui primary button" href="{{AppSubUrl}}/odm/products/{{.Product.ID}}/workspace?version_id={{.CurrentVersionID}}">
-                                        {{svg "octicon-git-commit"}} 待提交资料
+                                        {{svg "octicon-git-commit"}} 工程资料更新（待提交/工程变更）
                                     </a>
-                                    <a class="ui button" href="{{.Repository.Link}}/settings/collaboration">
-                                        {{svg "octicon-people"}} 管理协作者
+                                {{end}}
+                                <a class="ui button" href="{{AppSubUrl}}/odm/products/{{.Product.ID}}/changes?version_id={{.CurrentVersionID}}">
+                                    {{svg "octicon-history"}} 查看更新记录
+                                </a>
+                                {{if .CanWriteCode}}
+                                    <a class="ui button" href="{{AppSubUrl}}/odm/products/{{.Product.ID}}/edit?version_id={{.CurrentVersionID}}">
+                                        {{svg "octicon-pencil"}} 编辑主要信息
                                     </a>
+                                    {{if .HasPendingRelease}}
+                                        <a class="ui button" href="{{AppSubUrl}}/odm/products/{{.Product.ID}}?tab=releases&amp;version_id={{.CurrentVersionID}}">
+                                            {{svg "octicon-tag"}} 发布正式版本
+                                        </a>
+                                    {{else}}
+                                        <button class="ui button show-modal" type="button" data-modal="#product-release-modal">
+                                            {{svg "octicon-tag"}} 发布正式版本
+                                        </button>
+                                    {{end}}
                                 {{end}}
                             </div>
                         </div>
                         <div class="ui divider"></div>
-                        <div class="tw-flex tw-items-center tw-justify-between tw-flex-wrap tw-gap-2">
-                            <div class="text grey tw-text-sm">
-                                <strong>{{.Product.ProductName}}</strong>
-                                <span class="tw-mx-1">·</span>
-                                <code>{{.Product.ProductCode}}</code>
-                                <span class="tw-mx-1">·</span>
-                                {{.Product.CategoryName}}
-                                <span class="tw-mx-1">·</span>
-                                {{.Product.ProductStatus}}
-                            </div>
-                            <div class="ui compact dropdown button" tabindex="0">
-                                <span class="text">
-                                    {{svg "octicon-package"}} 切换版本
-                                </span>
-                                {{svg "octicon-chevron-down"}}
-                                <div class="menu">
-                                    {{range $version := .Versions}}
-                                        <a class="{{if eq $version.ID $.CurrentVersionID}}active {{end}}item"
-                                           href="{{AppSubUrl}}/odm/products/{{$.Product.ID}}?tab=files&amp;version_id={{$version.ID}}">
-                                            {{if $version.VersionName}}{{$version.VersionName}}{{else}}{{$version.VersionCode}}{{end}}
-                                            {{if $version.VersionName}}
-                                                <span class="text grey tw-ml-2">{{$version.VersionCode}}</span>
-                                            {{end}}
-                                        </a>
-                                    {{end}}
-                                </div>
-                            </div>
+                        <div class="text grey tw-text-sm">
+                            <strong>{{.Product.ProductName}}</strong>
+                            <span class="tw-mx-1">·</span>
+                            <code>{{.Product.ProductCode}}</code>
+                            <span class="tw-mx-1">·</span>
+                            {{.Product.CategoryName}}
+                            <span class="tw-mx-1">·</span>
+                            {{.Product.ProductStatus}}
                         </div>
                     {{else}}
                         <div class="ui warning message">
@@ -127,95 +122,14 @@
                 <!-- 工程资料 -->
                 {{if eq .ActiveTab "files"}}
                     <div class="ui bottom attached segment">
-                        <div class="tw-flex tw-items-center tw-justify-between tw-flex-wrap tw-gap-3">
-                            <div>
-                                <h3 class="tw-m-0">{{svg "octicon-file-directory"}} 工程资料</h3>
-                                <div class="text grey tw-mt-1">浏览当前产品版本中的工程文件</div>
-                            </div>
-                            {{if and .CurrentVersion (not .FileError)}}
-                                <a class="ui basic button"
-                                   href="{{AppSubUrl}}/odm/products/{{.Product.ID}}?tab=files&amp;view=history&amp;version_id={{.CurrentVersionID}}">
-                                    {{svg "octicon-history"}} 提交历史
-                                </a>
-                            {{end}}
+                        <div class="ui info message">
+                            这里展示当前产品版本的工程资料清单。如需更新资料或物料清单，请使用上方的「工程资料更新」；历史记录请查看「查看更新记录」。
                         </div>
-                        <div class="ui divider"></div>
-                        {{if .CurrentVersion}}
-                            <div class="tw-flex tw-items-center tw-justify-between tw-flex-wrap tw-gap-2">
-                                <div>
-                                    {{svg "octicon-package"}}
-                                    <strong>{{if .CurrentVersion.VersionName}}{{.CurrentVersion.VersionName}}{{else}}{{.CurrentVersion.VersionCode}}{{end}}</strong>
-                                    <span class="text grey tw-ml-2">产品版本</span>
-                                    {{if .CurrentVersion.VersionName}}
-                                        <code class="tw-ml-2">{{.CurrentVersion.VersionCode}}</code>
-                                    {{end}}
-                                </div>
-                                {{if .CurrentCommitURL}}
-                                    <a href="{{.CurrentCommitURL}}">
-                                        {{svg "octicon-git-commit"}} 查看最新 Commit
-                                    </a>
-                                {{end}}
-                            </div>
-                            <div class="ui divider"></div>
-                        {{end}}
                         				{{if .FileError}}
 					<div class="ui warning message">
 						{{.FileError}}
 					</div>
 				{{else}}
-					{{if .ShowCommitHistory}}
-						<div class="tw-flex tw-items-center tw-justify-between tw-flex-wrap tw-gap-2">
-							<h3>提交历史</h3>
-							<a class="ui basic button" href="{{.FileBrowserURL}}">
-								{{svg "octicon-arrow-left"}} 返回工程目录
-							</a>
-						</div>
-						<div class="ui divider"></div>
-						<div class="ui relaxed divided list">
-							{{range $commit := .CommitItems}}
-								<div class="item">
-									<div class="tw-flex tw-items-start tw-gap-3">
-										<div>
-											{{svg "octicon-git-commit" 24}}
-										</div>
-										<div class="tw-flex-1">
-											<div><strong>{{$commit.MessageTitle}}</strong></div>
-											<div class="text grey tw-mt-1">
-												<code>{{$commit.ID.String}}</code>
-											</div>
-											<div class="text grey tw-mt-1">
-												提交人：{{$commit.Author.Name}}
-												<span class="tw-mx-2">·</span>
-												{{DateUtils.TimeSince $commit.Author.When}}
-											</div>
-											{{if $commit.MessageBody}}
-												<details class="tw-mt-2">
-													<summary class="text grey">查看完整提交说明</summary>
-													<pre style="white-space:pre-wrap;overflow-wrap:anywhere;">{{$commit.MessageBody}}</pre>
-												</details>
-											{{end}}
-										</div>
-									</div>
-								</div>
-							{{else}}
-								<div class="item text grey">当前版本暂无提交记录</div>
-							{{end}}
-						</div>
-						<div class="ui divider"></div>
-						<div class="tw-flex tw-items-center tw-justify-between">
-							<div>
-								{{if .HasPreviousCommits}}
-									<a class="ui button" href="{{.PreviousCommitPageURL}}">上一页</a>
-								{{end}}
-							</div>
-							<div class="text grey">第 {{.CommitPage}} 页</div>
-							<div>
-								{{if .HasNextCommits}}
-									<a class="ui button" href="{{.NextCommitPageURL}}">下一页</a>
-								{{end}}
-							</div>
-						</div>
-					{{else}}
 						<div class="tw-flex tw-items-center tw-gap-2 tw-mb-3 tw-flex-wrap">
 							{{svg "octicon-home"}}
 							<a href="{{AppSubUrl}}/odm/products/{{.Product.ID}}?tab=files&amp;version_id={{.CurrentVersionID}}">
@@ -289,7 +203,6 @@
 								{{end}}
 							</div>
 						{{end}}
-					{{end}}
 				{{end}}
                     </div>
                 {{end}}
@@ -299,51 +212,64 @@
 				<h3>产品基本信息</h3>
 				<div class="ui two column stackable grid">
 					<div class="column">
-						<div class="text grey">产品名称</div>
-						<strong>{{.Product.ProductName}}</strong>
+						<div style="display:flex;gap:16px;align-items:flex-start;padding:8px 12px 8px 0;">
+							<div class="text grey" style="flex:0 0 7em;white-space:nowrap;">产品名称</div>
+							<div style="min-width:0;overflow-wrap:anywhere;"><strong>{{.Product.ProductName}}</strong></div>
+						</div>
 					</div>
 					<div class="column">
-						<div class="text grey">产品编号</div>
-						<strong>{{.Product.ProductCode}}</strong>
+						<div style="display:flex;gap:16px;align-items:flex-start;padding:8px 12px 8px 0;">
+							<div class="text grey" style="flex:0 0 7em;white-space:nowrap;">产品编号</div>
+							<div style="min-width:0;overflow-wrap:anywhere;"><strong>{{.Product.ProductCode}}</strong></div>
+						</div>
 					</div>
 					<div class="column">
-						<div class="text grey">产品分类</div>
-						<strong>{{.Product.CategoryName}}</strong>
+						<div style="display:flex;gap:16px;align-items:flex-start;padding:8px 12px 8px 0;">
+							<div class="text grey" style="flex:0 0 7em;white-space:nowrap;">产品分类</div>
+							<div style="min-width:0;overflow-wrap:anywhere;"><strong>{{.Product.CategoryName}}</strong></div>
+						</div>
 					</div>
 					<div class="column">
-						<div class="text grey">产品状态</div>
-						<strong>{{.Product.ProductStatus}}</strong>
+						<div style="display:flex;gap:16px;align-items:flex-start;padding:8px 12px 8px 0;">
+							<div class="text grey" style="flex:0 0 7em;white-space:nowrap;">产品状态</div>
+							<div style="min-width:0;overflow-wrap:anywhere;"><strong>{{.Product.ProductStatus}}</strong></div>
+						</div>
 					</div>
 					<div class="column">
-						<div class="text grey">工程仓库</div>
-						<strong>{{.Repository.FullName}}</strong>
+						<div style="display:flex;gap:16px;align-items:flex-start;padding:8px 12px 8px 0;">
+							<div class="text grey" style="flex:0 0 7em;white-space:nowrap;">工程仓库</div>
+							<div style="min-width:0;overflow-wrap:anywhere;"><strong>{{.Repository.FullName}}</strong></div>
+						</div>
 					</div>
 					<div class="column">
-						<div class="text grey">仓库默认分支</div>
-						<strong>{{.Repository.DefaultBranch}}</strong>
+						<div style="display:flex;gap:16px;align-items:flex-start;padding:8px 12px 8px 0;">
+							<div class="text grey" style="flex:0 0 7em;white-space:nowrap;">仓库默认分支</div>
+							<div style="min-width:0;overflow-wrap:anywhere;"><strong>{{.Repository.DefaultBranch}}</strong></div>
+						</div>
 					</div>
 				</div>
 				<div class="ui divider"></div>
 				<h3>产品扩展属性</h3>
-				<div class="ui three column stackable grid">
+				{{if .ProductAttributes}}
+				<div class="ui two column stackable grid">
 					{{range $attribute := .ProductAttributes}}
-						<div class="column">
-							<div class="text grey">{{$attribute.AttributeName}}</div>
-							<div class="tw-mt-2">
+					<div class="column">
+						<div style="display:flex;gap:16px;align-items:flex-start;padding:8px 12px 8px 0;">
+							<div class="text grey" style="flex:0 0 7em;white-space:nowrap;">{{$attribute.AttributeName}}</div>
+							<div style="min-width:0;overflow-wrap:anywhere;">
 								{{if $attribute.HasValue}}
-									<strong>{{$attribute.DisplayValue}}</strong>
-									{{if $attribute.Unit}}
-										<span class="text grey">{{$attribute.Unit}}</span>
-									{{end}}
+									<strong>{{$attribute.DisplayValue}}</strong>{{if $attribute.Unit}}<span class="text grey" style="white-space:nowrap;margin-left:4px;">{{$attribute.Unit}}</span>{{end}}
 								{{else}}
 									<span class="text grey">未填写</span>
 								{{end}}
 							</div>
 						</div>
-					{{else}}
-						<div class="column text grey">暂无扩展属性</div>
+					</div>
 					{{end}}
 				</div>
+				{{else}}
+				<div class="text grey">暂无扩展属性</div>
+				{{end}}
 			</div>
 		{{end}}
 
@@ -391,10 +317,15 @@
                         <div class="fields">
                             <div class="twelve wide field">
                                 <label>添加团队成员</label>
-                                <input type="text"
-                                    name="username"
-                                    placeholder="输入 Gitea 用户名"
-                                    required>
+                                <div id="search-user-box" class="ui search">
+                                    <div class="ui input">
+                                        <input class="prompt"
+                                            name="username"
+                                            placeholder="搜索用户名或姓名"
+                                            autocomplete="off"
+                                            required>
+                                    </div>
+                                </div>
                             </div>
                             <div class="four wide field">
                                 <label>&nbsp;</label>
@@ -538,14 +469,6 @@
                     {{end}}
                 </tbody>
             </table>
-            {{if and .CurrentVersion .CanWriteCode}}
-                <div class="tw-flex tw-justify-end tw-mt-3">
-                    <a class="ui primary button"
-                        href="{{AppSubUrl}}/odm/products/{{.Product.ID}}/workspace?version_id={{.CurrentVersionID}}&amp;tab=bom">
-                        {{svg "octicon-git-commit"}} 进入工程变更工作区
-                    </a>
-                </div>
-            {{end}}
         {{end}}
                 {{if eq .ActiveTab "releases"}}
             <div class="ui bottom attached segment">
@@ -555,44 +478,23 @@
                         {{if .CurrentVersion.VersionName}}{{.CurrentVersion.VersionName}} · {{end}}{{.CurrentVersion.VersionCode}}
                     </div>
                 </h3>
-                {{if and .CurrentVersion .CanWriteCode}}
-                    {{if .HasPendingRelease}}
-                        <div class="ui warning message">
-                            <strong>已有发版任务进行中</strong>
-                            <p>
-                                当前产品版本正在审批。
-                                新产生的工程变更不属于本次发版，
-                                暂时不能提交。
-                            </p>
-                        </div>
-                    {{else}}
-                        <div class="ui info message">
-                            创建发版任务前，系统会检查所有用户的待提交文件
-                            和 BOM 变更，并冻结当前 Commit SHA 与 BOM 快照。
-                        </div>
-                        <form class="ui form"
-                            method="post"
-                            action="{{AppSubUrl}}/odm/products/{{.Product.ID}}/releases">
-                            <input type="hidden" name="_csrf" value="{{.CsrfToken}}">
-                            <input type="hidden" name="version_id" value="{{.CurrentVersionID}}">
-                            <div class="field">
-                                <label>发版 Tag</label>
-                                <input type="text" name="tag_name" placeholder="例如 v1.0.0" required>
-                            </div>
-                            <button class="ui primary button" type="submit">
-                                {{svg "octicon-tag"}} 创建发版任务
-                            </button>
-                        </form>
-                    {{end}}
+                {{if and .CurrentVersion .CanWriteCode .HasPendingRelease}}
+                    <div class="ui warning message">
+                        <strong>已有发版任务进行中</strong>
+                        <p>
+                            当前产品版本正在审批。
+                            新产生的工程变更不属于本次发版，
+                            暂时不能提交。
+                        </p>
+                    </div>
                 {{end}}
-                <div class="ui divider"></div>
                 <h4>发版历史</h4>
                 <table class="ui very basic table">
                     <thead>
                         <tr>
                             <th>发版版本</th>
-                            <th>Git Tag</th>
-                            <th>Commit SHA</th>
+                            <th>发布标签</th>
+                            <th>变更编号</th>
                             <th>状态</th>
                             <th>创建时间</th>
                             <th>操作</th>
@@ -627,7 +529,7 @@
                                                 <input type="hidden" name="_csrf" value="{{$.CsrfToken}}">
                                                 <button class="ui mini primary button"
                                                     type="submit"
-                                                    onclick="return confirm('确认审批通过并创建正式 Git Tag？');">
+                                                    onclick="return confirm('确认审批通过并创建正式发布标签？');">
                                                     通过
                                                 </button>
                                             </form>
@@ -789,4 +691,32 @@
         </div><!-- /page grid -->
 	</div>
 </div>
+{{if and .CurrentVersion .CanWriteCode (not .HasPendingRelease)}}
+<dialog id="product-release-modal" class="modal-dialog">
+	<div class="header">
+		发布正式版本
+		<button class="close-modal" type="button" aria-label="关闭"></button>
+	</div>
+	<form class="ui form" method="post" action="{{AppSubUrl}}/odm/products/{{.Product.ID}}/releases">
+		<div class="content">
+			<div class="ui info message">
+				创建发版任务前，系统会检查所有用户的待提交文件和物料清单变更，并冻结当前变更编号与物料清单快照。
+			</div>
+			<input type="hidden" name="_csrf" value="{{.CsrfToken}}">
+			<input type="hidden" name="version_id" value="{{.CurrentVersionID}}">
+			<div class="field">
+				<label>发版 Tag</label>
+				<input type="text" name="tag_name" placeholder="例如 v1.0.0" required>
+			</div>
+		</div>
+		<div class="actions">
+			<button class="ui cancel button" type="button">取消</button>
+			<button class="ui primary button" type="submit">
+				{{svg "octicon-tag"}} 创建发版任务
+			</button>
+		</div>
+	</form>
+</dialog>
+{{end}}
+
 {{template "base/footer" .}}

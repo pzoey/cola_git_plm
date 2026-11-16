@@ -1,0 +1,94 @@
+{{template "base/head" .}}
+
+<div role="main" aria-label="新增项目" class="page-content">
+	<div class="ui container" style="padding-top:24px;padding-bottom:40px;">
+		{{template "base/alert" .}}
+
+		<div class="tw-text-sm tw-mb-3">
+			<a href="{{AppSubUrl}}/odm">工作台</a>
+			<span class="text grey">/</span>
+			<a href="{{AppSubUrl}}/odm/projects">项目列表</a>
+			<span class="text grey">/</span>
+			<span class="text grey">新增项目</span>
+		</div>
+
+		<h1>新增项目</h1>
+		<div class="ui segment">
+			<form class="ui form" method="post" action="{{AppSubUrl}}/odm/projects">
+				{{.CsrfTokenHtml}}
+				<div class="two fields">
+					<div class="field">
+						<label>项目编号</label>
+						<input type="text" name="project_code" placeholder="可留空，系统自动生成">
+					</div>
+					<div class="required field">
+						<label>项目名称</label>
+						<input type="text" name="project_name" required>
+					</div>
+				</div>
+				<div class="two fields">
+					<div class="required field">
+						<label>客户</label>
+						{{if .Customers}}
+							<select name="customer_id" required>
+								<option value="">请选择客户</option>
+								{{range .Customers}}
+									<option value="{{.ID}}">{{.CustomerName}}（{{.CustomerCode}}）</option>
+								{{end}}
+							</select>
+						{{else}}
+							<div class="ui warning message">请先在客户库中维护客户后，再创建项目。</div>
+						{{end}}
+					</div>
+					<div class="required field">
+						<label>项目负责人</label>
+						<div id="search-user-box" class="ui search">
+							<div class="ui input">
+								<input class="prompt" name="owner_name" value="{{.DefaultOwner}}" placeholder="搜索用户名或姓名" autocomplete="off" required>
+							</div>
+						</div>
+					</div>
+				</div>
+				<div class="three fields">
+					<div class="field">
+						<label>项目状态</label>
+						<select name="project_status">
+							<option value="not_started">未开始</option>
+							<option value="in_progress" selected>进行中</option>
+							<option value="completed">已完成</option>
+							<option value="cancelled">已取消</option>
+						</select>
+					</div>
+					<div class="field">
+						<label>计划开始日期</label>
+						<input type="date" name="plan_start_at">
+					</div>
+					<div class="field">
+						<label>计划结束日期</label>
+						<input type="date" name="plan_end_at">
+					</div>
+				</div>
+				<div class="two fields">
+					<div class="field">
+						<label>销售数量目标</label>
+						<input type="number" name="target_quantity" min="0" step="1" value="0">
+					</div>
+					<div class="field">
+						<label>销售金额目标（元）</label>
+						<input type="text" name="target_amount" placeholder="例如 120000.00">
+					</div>
+				</div>
+				<div class="field">
+					<label>项目描述</label>
+					<textarea name="description" rows="5" placeholder="说明项目背景、范围和交付要求"></textarea>
+				</div>
+				<div class="tw-flex tw-justify-end tw-gap-2">
+					<a class="ui button" href="{{AppSubUrl}}/odm/projects">取消</a>
+					<button class="ui primary button" type="submit">创建项目</button>
+				</div>
+			</form>
+		</div>
+	</div>
+</div>
+
+{{template "base/footer" .}}

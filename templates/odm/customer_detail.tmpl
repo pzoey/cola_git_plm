@@ -1,0 +1,81 @@
+{{template "base/head" .}}
+
+<div role="main" aria-label="客户详情" class="page-content">
+	<div class="ui container" style="padding-top:24px;padding-bottom:40px;">
+		{{template "base/alert" .}}
+
+		<div class="tw-text-sm tw-mb-3">
+			<a href="{{AppSubUrl}}/odm">工作台</a>
+			<span class="text grey">/</span>
+			<a href="{{AppSubUrl}}/odm/customers">客户库</a>
+			<span class="text grey">/</span>
+			<span class="text grey">{{.Customer.CustomerName}}</span>
+		</div>
+
+		<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:20px;">
+			<div>
+				<h1 style="font-size:25px;font-weight:700;margin:0 0 6px;">{{.Customer.CustomerName}}</h1>
+				<div class="text grey"><code>{{.Customer.CustomerCode}}</code>{{if .Customer.Country}} · {{.Customer.Country}}{{end}}</div>
+			</div>
+			<a class="ui button" href="{{AppSubUrl}}/odm/customers">返回客户库</a>
+		</div>
+
+		<div class="ui segment">
+			<div class="ui two column stackable grid">
+				<div class="column">
+					<div class="text grey">联系人</div>
+					<strong>{{if .Customer.ContactName}}{{.Customer.ContactName}}{{else}}未填写{{end}}</strong>
+				</div>
+				<div class="column">
+					<div class="text grey">联系电话</div>
+					<strong>{{if .Customer.ContactPhone}}{{.Customer.ContactPhone}}{{else}}未填写{{end}}</strong>
+				</div>
+				<div class="column">
+					<div class="text grey">联系邮箱</div>
+					<strong>{{if .Customer.ContactEmail}}{{.Customer.ContactEmail}}{{else}}未填写{{end}}</strong>
+				</div>
+				<div class="column">
+					<div class="text grey">地址</div>
+					<strong>{{if .Customer.Address}}{{.Customer.Address}}{{else}}未填写{{end}}</strong>
+				</div>
+			</div>
+			{{if .Customer.Remark}}
+				<div class="ui divider"></div>
+				<div class="text grey">备注</div>
+				<div style="white-space:pre-wrap;">{{.Customer.Remark}}</div>
+			{{end}}
+		</div>
+
+		<div class="ui segment">
+			<h3>参与项目</h3>
+			<table class="ui table">
+				<thead>
+					<tr>
+						<th>项目编号</th>
+						<th>项目名称</th>
+						<th>状态</th>
+						<th>更新时间</th>
+					</tr>
+				</thead>
+				<tbody>
+					{{range $item := .Projects}}
+					<tr>
+						<td><code>{{$item.ProjectCode}}</code></td>
+						<td>
+							<a href="{{AppSubUrl}}/odm/projects/{{$item.ID}}">{{$item.ProjectName}}</a>
+						</td>
+						<td>{{$item.ProjectStatus}}</td>
+						<td>{{DateUtils.TimeSince $item.UpdatedAt}}</td>
+					</tr>
+					{{else}}
+					<tr>
+						<td colspan="4" class="center aligned text grey">该客户还没有关联项目</td>
+					</tr>
+					{{end}}
+				</tbody>
+			</table>
+		</div>
+	</div>
+</div>
+
+{{template "base/footer" .}}

@@ -1,0 +1,204 @@
+// Copyright 2026 The Gitea Authors. All rights reserved.
+// SPDX-License-Identifier: MIT
+
+package odm
+
+import (
+	"context"
+	"fmt"
+	"strings"
+	"time"
+
+	"gitea.dev/models/db"
+)
+
+type Customer struct {
+	ID int64 `xorm:"pk autoincr"`
+
+	CustomerCode string `xorm:"VARCHAR(100) NOT NULL UNIQUE"`
+	CustomerName string `xorm:"VARCHAR(255) NOT NULL"`
+	Country      string `xorm:"VARCHAR(100)"`
+	ContactName  string `xorm:"VARCHAR(100)"`
+	ContactPhone string `xorm:"VARCHAR(50)"`
+	ContactEmail string `xorm:"VARCHAR(255)"`
+	Address      string `xorm:"VARCHAR(500)"`
+
+	Status string `xorm:"VARCHAR(20) NOT NULL"`
+	Remark string `xorm:"TEXT"`
+
+	CreatedAt time.Time `xorm:"created"`
+	UpdatedAt time.Time `xorm:"updated"`
+}
+
+func (Customer) TableName() string {
+	return "odm_customer"
+}
+
+func init() {
+	db.RegisterModel(new(Customer))
+}
+
+type CustomerListOptions struct {
+	Keyword  string
+	Status   string
+	Page     int
+	PageSize int
+}
+
+func ListCustomers(ctx context.Context, opts CustomerListOptions) ([]*Customer, int64, error) {
+	if opts.Page <= 0 {
+		opts.Page = 1
+	}
+	if opts.PageSize <= 0 {
+		opts.PageSize = 20
+	}
+
+	countQuery := db.GetEngine(ctx).Table("odm_customer")
+	listQuery := db.GetEngine(ctx).Table("odm_customer")
+
+	if keyword := strings.TrimSpace(opts.Keyword); keyword != "" {
+		like := "%" + strings.ToLower(keyword) + "%"
+		condition := "(LOWER(customer_code) LIKE ? OR LOWER(customer_name) LIKE ? OR LOWER(country) LIKE ? OR LOWER(contact_name) LIKE ?)"
+		countQuery = countQuery.Where(condition, like, like, like, like)
+		listQuery = listQuery.Where(condition, like, like, like, like)
+	}
+
+	if opts.Status != "" {
+		countQuery = countQuery.And("status = ?", opts.Status)
+		listQuery = listQuery.And("status = ?", opts.Status)
+	}
+
+	total, err := countQuery.Count(new(Customer))
+	if err != nil {
+		return nil, 0, fmt.Errorf("ListCustomers: count: %w", err)
+	}
+
+	customers := make([]*Customer, 0)
+	err = listQuery.
+		Desc("updated_at").
+		Desc("id").
+		Limit(opts.PageSize, (opts.Page-1)*opts.PageSize).
+		Find(&customers)
+	if err != nil {
+		return nil, 0, fmt.Errorf("ListCustomers: query: %w", err)
+	}
+	return customers, total, nil
+}
+
+func GetCustomerByID(ctx context.Context, id int64) (*Customer, error) {
+	if id <= 0 {
+		return nil, fmt.Errorf("客户ID不正确")
+	}
+	customer := new(Customer)
+	has, err := db.GetEngine(ctx).ID(id).Get(customer)
+	if err != nil {
+		return nil, fmt.Errorf("GetCustomerByID: %w", err)
+	}
+	if !has {
+		return nil, fmt.Errorf("客户不存在")
+	}
+	return customer, nil
+}
+
+func CreateCustomer(ctx context.Context, customer *Customer) error {
+	if customer == nil {
+		return fmt.Errorf("客户信息不能为空")
+	}
+	_, err := db.GetEngine(ctx).Insert(customer)
+	if err != nil {
+		return fmt.Errorf("CreateCustomer: %w", err)
+	}
+	return nil
+}
+
+func UpdateCustomer(ctx context.Context, customer *Customer) error {
+	if customer == nil || customer.ID <= 0 {
+		return fmt.Errorf("客户信息不正确")
+	}
+	affected, err := db.GetEngine(ctx).
+		ID(customer.ID).
+		Cols(
+			"customer_name",
+			"country",
+			"contact_name",
+			"contact_phone",
+			"contact_email",
+			"address",
+			"status",
+			"remark",
+		).
+		Update(customer)
+	if err != nil {
+		return fmt.Errorf("UpdateCustomer: %w", err)
+	}
+	if affected == 0 {
+		return fmt.Errorf("客户不存在")
+	}
+	return nil
+}
+
+func UpdateCustomerStatus(ctx context.Context, id int64, status string) error {
+	if id <= 0 || (status != "enabled" && status != "disabled") {
+		return fmt.Errorf("客户状态参数不正确")
+	}
+	affected, err := db.GetEngine(ctx).
+		ID(id).
+		Cols("status").
+		Update(&Customer{Status: status})
+	if err != nil {
+		return fmt.Errorf("UpdateCustomerStatus: %w", err)
+	}
+	if affected == 0 {
+		return fmt.Errorf("客户不存在")
+	}
+	return nil
+}
+
+func DeleteCustomer(ctx context.Context, id int64) error {
+	if id <= 0 {
+		return fmt.Errorf("客户ID不正确")
+	}
+	affected, err := db.GetEngine(ctx).ID(id).Delete(new(Customer))
+	if err != nil {
+		return fmt.Errorf("DeleteCustomer: %w", err)
+	}
+	if affected == 0 {
+		return fmt.Errorf("客户不存在")
+	}
+	return nil
+}
+
+func CountProjectsByCustomer(ctx context.Context, customerID int64, customerName string) (int64, error) {
+	if customerID <= 0 && strings.TrimSpace(customerName) == "" {
+		return 0, nil
+	}
+	sess := db.GetEngine(ctx).Table("odm_project")
+	if customerID > 0 && strings.TrimSpace(customerName) != "" {
+		sess = sess.Where("customer_id = ? OR (customer_id = 0 AND customer_name = ?)", customerID, customerName)
+	} else if customerID > 0 {
+		sess = sess.Where("customer_id = ?", customerID)
+	} else {
+		sess = sess.Where("customer_name = ?", customerName)
+	}
+	return sess.Count(new(Project))
+}
+
+func ListProjectsByCustomer(ctx context.Context, customerID int64, customerName string) ([]*Project, error) {
+	projects := make([]*Project, 0)
+	if customerID <= 0 && strings.TrimSpace(customerName) == "" {
+		return projects, nil
+	}
+	sess := db.GetEngine(ctx).Table("odm_project")
+	if customerID > 0 && strings.TrimSpace(customerName) != "" {
+		sess = sess.Where("customer_id = ? OR (customer_id = 0 AND customer_name = ?)", customerID, customerName)
+	} else if customerID > 0 {
+		sess = sess.Where("customer_id = ?", customerID)
+	} else {
+		sess = sess.Where("customer_name = ?", customerName)
+	}
+	err := sess.Desc("updated_at").Desc("id").Find(&projects)
+	if err != nil {
+		return nil, fmt.Errorf("ListProjectsByCustomer: %w", err)
+	}
+	return projects, nil
+}
