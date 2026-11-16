@@ -1,31 +1,76 @@
-- Never assume, verify before claiming
-- List development targets with `make help`
-- Before working on code, read the `docs` guides for every area touched: `guidelines-backend.md` for Go, `guidelines-frontend.md` for TS, CSS and Vue, both for templates, `testing.md` for tests, `development.md` for config options and migrations, `guidelines-refactoring.md` for refactors
-- Before designing a feature or behavior, check prior art in GitHub and GitLab
-- Don't add code for theoretical edge cases, only for ones that can realistically occur. Ask humans to make decisions if the edge case matters, comment the edge case for why it can be ignored if it doesn't matter
-- Write docs concisely and user-facing, skip implementation details
-- PR descriptions: minimal, only what and why, no task or file listings, no headings. Aim for less than 1000 characters. References go at the end of the description like `Fixes: <url>`.
-- PR descriptions and update comments: Include screenshots for UI changes, before and after side by side. Take them at 4x scale in dark theme, cropped to the changes with some padding, and embed them at half CSS size
-- Reference issues and PRs by full URL, not by number
-- Use Conventional Commits for commit messages and PR titles, plus Gitea's `enhance` type for user-facing enhancements
-- Add an `Assisted-by: AGENT_NAME:MODEL_VERSION` trailer to commit messages and PR descriptions, never `Co-Authored-By` or `Signed-off-by`
-- Attribute agent authorship on one trailing line in issue and PR comments, never as a PR description section
-- Never rewrite git history unless asked, update PRs with new commits and normal push
-- Comments: write almost none, short and preferably same-line, explaining why for a future reader. Never narrate code, the change or the prompt. Preserve existing ones that still apply. If you need to write a paragraph-long comment, rethink your implementation, it is likely too complicated
-- Add the current year to copyright headers of new `.go` files
-- In `options/locale`, only edit `locale_en-US.json`, other locales are synced automatically
-- In TS, use `!` instead of `?.`/`??` when a value always exists
-- In Go, prefer to use modern language features wherever possible
-- In Go, function-name prefixes in errors like `fmt.Errorf("Foo: %w", err)` must always name the function they are in
-- Write sizes as multiplications like `64 * 1024`, not bit shifts like `64 << 10`
-- Prefer `tw-*` utilities over inline `style` and `flex-*` helpers over per-child `tw-ml-*`/`tw-mr-*` margins, falling back to `tw-*` where specificity requires `!important`
-- Run `make fmt` after `.go` edits, `make tidy` after `go.mod` edits, `make generate-swagger` after API changes, and lint what changed with `make lint-go`, `lint-js`, `lint-css` or `lint-templates`
-- Fix the cause rather than disabling a linter or weakening a test. Where unavoidable, use the narrowest scope with a trailing comment giving the reason
-- Run single tests with `go test -run '^TestName$' ./modulepath/` for Go, `pnpm exec vitest <path-filter>` for TS and `GITEA_TEST_E2E_FLAGS='<filepath>' make test-e2e` for e2e
-- Write the fewest, fastest tests covering the behavior, extending an existing one where possible. Prefer unit tests where logic is testable in isolation
-- Aim for sub-2s per integration test and sub-4s per e2e test. Wait on a deterministic condition rather than `sleep`, and prefer semantic locators in e2e tests
+# AGENTS.md
 
-## Cola product engineering development
+## 一、项目定位
 
-- Before starting or resuming any Cola product engineering task (including scheduled runs), read `docs/cola_plm_doc/开发任务清单与状态.md` first, then the relevant PRD, architecture assessment, and actual code. Check the task status, dependencies, and existing branches/PRs before implementing.
-- Record the active task and branch in that checklist. Update its status and actual implementation, files, PR URL, verification results, and next step after each task and before handing off. Development completion means pending acceptance; only mark accepted after explicit user confirmation. Do not merge without authorization or start unapproved versions/tasks.
+Cola Git PLM 是基于 Gitea 改造的通用行业产品工程管理系统。
+
+- Gitea 负责底层 Git、仓库、文件、用户、权限及基础协作能力。
+- ODM 模块负责产品、项目、团队、工程变更、BOM、审批等业务。
+- 优先复用 Gitea 原生能力，不重复建设基础功能。
+- 以真实业务场景为导向，不为抽象架构而增加复杂度。
+
+## 二、核心业务约定
+
+### 1. 组织
+
+- 系统采用单一组织模式。
+- 安装配置时必须填写组织信息和第一个管理员帐号。
+- 安装完成后自动创建组织及管理员。
+- 组织作为系统内部容器，默认隐藏组织管理入口。
+- 所有产品仓库统一归属于该组织。
+
+### 2. 团队与权限
+
+区分两种业务团队：
+
+- `odm_project_team`：项目业务管理团队，与 Gitea 仓库权限无关。
+- `odm_product_team`：产品研发团队，其成员范围对应 Gitea 的分支访问白名单。
+
+Gitea Repository Team 由系统自动维护，不要求用户手工管理。产品团队成员发生变化时，同步调整对应的 Gitea 权限。
+
+暂不建设保密产品体系。
+
+### 3. 产品与版本
+
+- 产品是核心业务对象。
+- Gitea Repository 是产品的底层工程资源。
+- 产品版本及派生关系由 ODM 业务模型维护。
+- Branch 是底层技术实现，不要求用户理解 Git 分支概念。
+- 产品界面隐藏分支切换操作，通过产品及相关产品列表呈现研发关系。
+
+## 三、开发协作规则
+
+1. 统一在 `main` 分支开发，不另建开发分支，不创建 PR。
+2. 每次开始工作，先读取最新 `main`、本文件、相关需求文档及实际代码。
+3. 不再依赖已删除的「开发任务清单与状态」文档，不重建任务状态追踪体系。
+4. 需求文档描述目标，实际代码用于判断当前实现情况；发现冲突时，以最新明确确认的业务决策为准。
+5. 一次聚焦一个明确任务，不擅自扩展需求。
+6. 优先复用现有 Model、Service、Repository、权限及 Git 能力。
+7. 不重复实现已经完成的功能，不擅自改变已有业务对象关系。
+8. AI 提供明确文件路径和完整可复制代码；用户负责本地修改、构建、测试及 Git 提交。
+9. 不擅自提交、推送、合并 GitHub，不操作生产数据库，不处理部署及 CI/CD。
+
+## 四、技术开发要求
+
+- 遵循 Gitea 现有 Go、前端、模板及数据库迁移规范。
+- 修改前检查相关代码及调用关系。
+- 涉及模板时，同时核查 Controller、Service 和数据来源。
+- 数据库变更使用 Gitea 原有迁移机制。
+- 不引入不必要的依赖、数据表及抽象层。
+- 优先修复根本原因，不通过隐藏错误或弱化校验解决问题。
+- 未经实际验证，不宣称功能已经完成。
+- 不确定的业务规则先向用户确认，不自行推断。
+
+## 五、需求文档
+
+开发时根据任务选择性阅读：
+
+- `docs/cola_plm_doc/`：ODM 产品业务需求及专项开发方案。
+- `docs/guidelines-backend.md`：Go 后端开发规范。
+- `docs/guidelines-frontend.md`：前端开发规范。
+- `docs/testing.md`：测试规范。
+- `docs/development.md`：开发及数据库迁移说明。
+
+不要求每次读取全部文档，只读取当前任务实际涉及的内容。
+
+**核心原则：先理解业务，再核对代码；小步实现，实际验证；不擅自扩大范围。**
