@@ -44,11 +44,11 @@
                             </div>
                             <div class="tw-flex tw-items-center tw-gap-2 tw-flex-wrap">
                                 {{if .CanWriteCode}}
-                                    <a class="ui button" href="{{AppSubUrl}}/odm/products/{{.Product.ID}}/derive?source_version_id={{.CurrentVersionID}}">
+                                    <a class="ui button" href="{{AppSubUrl}}/odm/products/new?mode=derive&amp;product_id={{.Product.ID}}&amp;source_version_id={{.CurrentVersionID}}">
                                         {{svg "octicon-copy"}} 派生新产品
                                     </a>
-                                    <a class="ui button" href="{{AppSubUrl}}/odm/products/{{.Product.ID}}/versions/new?source_version_id={{.CurrentVersionID}}">
-                                        {{svg "octicon-plus"}} 创建新版本
+                                    <a class="ui button" href="{{AppSubUrl}}/odm/products/new?mode=upgrade&amp;product_id={{.Product.ID}}&amp;source_version_id={{.CurrentVersionID}}">
+                                        {{svg "octicon-plus"}} 创建升级版本
                                     </a>
                                     <a class="ui primary button" href="{{AppSubUrl}}/odm/products/{{.Product.ID}}/workspace?version_id={{.CurrentVersionID}}">
                                         {{svg "octicon-git-commit"}} 工程资料更新（待提交/工程变更）

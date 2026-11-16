@@ -53,6 +53,8 @@ type ForkRepoOptions struct {
 	Name         string
 	Description  string
 	SingleBranch string
+	// SingleTag copies only this exact tag and its ancestry for an independent product.
+	SingleTag string
 	// IndependentCopy creates a full Git copy under owner without a Gitea fork relationship.
 	// It is used when multiple derived products must live in the same organization.
 	IndependentCopy bool
@@ -60,6 +62,9 @@ type ForkRepoOptions struct {
 
 // ForkRepository forks a repository
 func ForkRepository(ctx context.Context, doer, owner *user_model.User, opts ForkRepoOptions) (*repo_model.Repository, error) {
+	if opts.SingleTag != "" && (!opts.IndependentCopy || opts.SingleBranch != "") {
+		return nil, fmt.Errorf("a tag baseline requires an independent copy without a branch selector")
+	}
 	if err := opts.BaseRepo.LoadOwner(ctx); err != nil {
 		return nil, err
 	}
@@ -101,7 +106,7 @@ func ForkRepository(ctx context.Context, doer, owner *user_model.User, opts Fork
 		LowerName:        strings.ToLower(opts.Name),
 		Description:      opts.Description,
 		DefaultBranch:    defaultBranch,
-		IsPrivate:        opts.BaseRepo.IsPrivate || opts.BaseRepo.Owner.Visibility == structs.VisibleTypePrivate,
+		IsPrivate:        opts.SingleTag != "" || opts.BaseRepo.IsPrivate || opts.BaseRepo.Owner.Visibility == structs.VisibleTypePrivate,
 		IsEmpty:          opts.BaseRepo.IsEmpty,
 		IsFork:           !opts.IndependentCopy,
 		ForkID:           0,
@@ -165,7 +170,12 @@ func ForkRepository(ctx context.Context, doer, owner *user_model.User, opts Fork
 		cloneOpts.SingleBranch = true
 		cloneOpts.Branch = opts.SingleBranch
 	}
-	if err = git.CloneManaged(ctx, opts.BaseRepo, repo, cloneOpts); err != nil {
+	if opts.SingleTag != "" {
+		err = git.CloneTagManaged(ctx, opts.BaseRepo, repo, opts.SingleTag, opts.BaseRepo.ObjectFormatName)
+	} else {
+		err = git.CloneManaged(ctx, opts.BaseRepo, repo, cloneOpts)
+	}
+	if err != nil {
 		log.Error("Fork Repository (git clone) Failed for %v (from %v):\nError: %v", repo, opts.BaseRepo, err)
 		return nil, fmt.Errorf("git clone: %w", err)
 	}

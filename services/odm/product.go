@@ -15,7 +15,7 @@ import (
 	odm_model "gitea.dev/models/odm"
 	repo_model "gitea.dev/models/repo"
 	user_model "gitea.dev/models/user"
-	"gitea.dev/modules/log"
+	"gitea.dev/modules/globallock"
 	"gitea.dev/modules/util"
 	"gitea.dev/services/repository"
 )
@@ -91,7 +91,8 @@ type ProductInput struct {
 
 	// 每个属性对应一个 JSON 数组字符串。
 	// 普通属性数组中只有一个元素，多选属性可以有多个元素。
-	Attributes map[int64]string
+	Attributes        map[int64]string
+	VersionAttributes map[int64]string
 }
 
 type ProductAttribute struct {
@@ -129,6 +130,9 @@ func CreateProduct(
 		return nil, fmt.Errorf("CreateProduct: invalid creator")
 	}
 
+	if len([]rune(input.ProductName)) > 255 {
+		return nil, fmt.Errorf("产品名称最多 255 个字符")
+	}
 	if input.ProductName == "" {
 		return nil, fmt.Errorf("产品名称不能为空")
 	}
@@ -141,9 +145,18 @@ func CreateProduct(
 		return nil, fmt.Errorf("请选择产品分类")
 	}
 
+	if len([]rune(input.VersionCode)) > 100 || len([]rune(input.VersionName)) > 255 {
+		return nil, fmt.Errorf("版本编号最多 100 个字符，版本名称最多 255 个字符")
+	}
 	if input.VersionCode == "" {
 		return nil, fmt.Errorf("初始版本编号不能为空")
 	}
+
+	releaseLock, err := globallock.Lock(ctx, "odm-product-code-"+strings.ToLower(input.ProductCode))
+	if err != nil {
+		return nil, err
+	}
+	defer releaseLock()
 
 	// 2. 检查分类
 	category, err := odm_model.GetCategoryByID(ctx, input.CategoryID)
@@ -151,8 +164,8 @@ func CreateProduct(
 		return nil, fmt.Errorf("CreateProduct: %w", err)
 	}
 
-	if category.Status != "enabled" {
-		return nil, fmt.Errorf("当前产品分类已停用")
+	if category.Status != "enabled" || category.CategoryType != odm_model.CategoryTypeProduct {
+		return nil, fmt.Errorf("当前产品分类不可用")
 	}
 
 	// 3. 检查产品编号是否重复
@@ -175,6 +188,11 @@ func CreateProduct(
 	)
 	if err != nil {
 		return nil, fmt.Errorf("CreateProduct: %w", err)
+	}
+
+	versionAttributes, err := buildWizardAttributeValues(ctx, input.CategoryID, "version", nil, input.VersionAttributes)
+	if err != nil {
+		return nil, err
 	}
 
 	// 5. 创建 Gitea Repository，归属系统默认组织。
@@ -275,7 +293,10 @@ func CreateProduct(
 			return err
 		}
 
-		return nil
+		for _, value := range versionAttributes {
+			value.ProductVersionID = version.ID
+		}
+		return odm_model.CreateAttributeValues(txCtx, versionAttributes)
 	})
 	if err != nil {
 		return nil, cleanupCreatedRepository(
@@ -286,7 +307,7 @@ func CreateProduct(
 	}
 
 	if syncErr := SyncProductTeamByVersionID(ctx, version.ID); syncErr != nil {
-		log.Error("Sync product team after creating product %d: %v", product.ID, syncErr)
+		return product, fmt.Errorf("产品 %s（ID=%d）已创建，但团队权限同步失败，请联系管理员修复团队权限同步，勿重复创建: %w", product.ProductCode, product.ID, syncErr)
 	}
 
 	return product, nil
@@ -321,88 +342,7 @@ func buildProductAttributeValues(
 	categoryID int64,
 	submitted map[int64]string,
 ) ([]*odm_model.AttributeValue, error) {
-	configurations, err := odm_model.ListCategoryAttributes(
-		ctx,
-		categoryID,
-	)
-	if err != nil {
-		return nil, fmt.Errorf("查询分类属性配置失败: %w", err)
-	}
-
-	values := make([]*odm_model.AttributeValue, 0)
-	allowedIDs := make(map[int64]bool)
-
-	for _, config := range configurations {
-		if config.ValueScope != "product" || !config.Visible {
-			continue
-		}
-
-		attribute, err := odm_model.GetAttributeByID(
-			ctx,
-			config.AttributeID,
-		)
-		if err != nil {
-			return nil, err
-		}
-
-		if attribute.Status != "enabled" {
-			continue
-		}
-
-		allowedIDs[attribute.ID] = config.Editable
-
-		raw := attribute.DefaultValue
-
-		if config.Editable {
-			if submittedValue, ok := submitted[attribute.ID]; ok {
-				raw = submittedValue
-			}
-		}
-
-		typedValue, empty, err := normalizeProductAttribute(
-			attribute,
-			raw,
-		)
-		if err != nil {
-			return nil, fmt.Errorf(
-				"属性 [%s]：%w",
-				attribute.AttributeName,
-				err,
-			)
-		}
-
-		if empty {
-			if config.Required {
-				return nil, fmt.Errorf(
-					"属性 [%s] 为必填项",
-					attribute.AttributeName,
-				)
-			}
-			continue
-		}
-
-		valueJSON, err := json.Marshal(typedValue)
-		if err != nil {
-			return nil, fmt.Errorf("序列化属性值失败: %w", err)
-		}
-
-		values = append(values, &odm_model.AttributeValue{
-			AttributeID: attribute.ID,
-			ValueJSON:   string(valueJSON),
-		})
-	}
-
-	// 拒绝不属于当前分类的属性提交，避免伪造属性ID。
-	for attributeID := range submitted {
-		if editable, ok := allowedIDs[attributeID]; !ok || !editable {
-			return nil, fmt.Errorf(
-				"提交了未配置或不可编辑的属性，ID: %d",
-				attributeID,
-			)
-		}
-	}
-
-	return values, nil
+	return buildWizardAttributeValues(ctx, categoryID, "product", nil, submitted)
 }
 
 // normalizeProductAttribute converts and validates one submitted value.

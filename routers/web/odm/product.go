@@ -32,93 +32,6 @@ const (
 	tplProductEdit               templates.TplName = "odm/product_edit"
 )
 
-// ProductNew renders the new product creation page.
-func ProductNew(ctx *context.Context) {
-	categories, _, err := odm_service.ListCategories(
-		ctx,
-		odm_model.CategoryListOptions{
-			Status:   "enabled",
-			Page:     1,
-			PageSize: 1000,
-		},
-	)
-	if err != nil {
-		ctx.ServerErrorAuto(err)
-		return
-	}
-
-	ctx.Data["Title"] = "创建全新产品"
-	ctx.Data["Categories"] = categories
-
-	ctx.HTML(http.StatusOK, tplProductCreate)
-}
-
-// ProductCreate handles new product submission.
-func ProductCreate(ctx *context.Context) {
-	if err := ctx.Req.ParseForm(); err != nil {
-		ctx.Flash.Error("读取产品表单失败。", true)
-		ctx.Redirect(setting.AppSubURL + "/odm/products/new")
-		return
-	}
-
-	input := odm_service.ProductInput{
-		ProductName:        ctx.FormString("product_name"),
-		ProductCode:        ctx.FormString("product_code"),
-		CategoryID:         ctx.FormInt64("category_id"),
-		Description:        ctx.FormString("description"),
-		VersionCode:        ctx.FormString("version_code"),
-		VersionName:        ctx.FormString("version_name"),
-		VersionDescription: ctx.FormString("version_description"),
-		Attributes:         make(map[int64]string),
-	}
-
-	// 接收动态属性。
-	// 前端字段名称：attributes[属性ID]
-	for key, values := range ctx.Req.Form {
-		if !strings.HasPrefix(key, "attributes[") ||
-			!strings.HasSuffix(key, "]") {
-			continue
-		}
-
-		idText := strings.TrimSuffix(
-			strings.TrimPrefix(key, "attributes["),
-			"]",
-		)
-
-		attributeID, err := strconv.ParseInt(idText, 10, 64)
-		if err != nil || attributeID <= 0 {
-			ctx.Flash.Error("产品属性参数不正确。", true)
-			ctx.Redirect(setting.AppSubURL + "/odm/products/new")
-			return
-		}
-
-		encoded, err := json.Marshal(values)
-		if err != nil {
-			ctx.Flash.Error("产品属性数据格式不正确。", true)
-			ctx.Redirect(setting.AppSubURL + "/odm/products/new")
-			return
-		}
-
-		input.Attributes[attributeID] = string(encoded)
-	}
-
-	product, err := odm_service.CreateProduct(
-		ctx,
-		ctx.Doer,
-		input,
-	)
-	if err != nil {
-		ctx.Flash.Error(err.Error())
-		ctx.Redirect(setting.AppSubURL + "/odm/products/new")
-		return
-	}
-
-	ctx.Flash.Success("产品创建成功。")
-	ctx.Redirect(setting.AppSubURL + "/odm/products")
-
-	_ = product
-}
-
 // ProductAttributeResponse represents one dynamic product attribute.
 type ProductAttributeResponse struct {
 	AttributeID   int64  `json:"attribute_id"`
@@ -142,6 +55,15 @@ func ProductAttributes(ctx *context.Context) {
 		return
 	}
 
+	scope := ctx.FormString("scope")
+	if scope == "" {
+		scope = "product"
+	}
+	if scope != "product" && scope != "version" {
+		ctx.JSONError("属性所属范围不正确")
+		return
+	}
+
 	configurations, err := odm_service.ListCategoryAttributeConfigs(
 		ctx,
 		categoryID,
@@ -154,7 +76,7 @@ func ProductAttributes(ctx *context.Context) {
 	result := make([]ProductAttributeResponse, 0)
 
 	for _, config := range configurations {
-		if config.ValueScope != "product" || !config.Visible {
+		if config.ValueScope != scope || !config.Visible {
 			continue
 		}
 
@@ -810,230 +732,6 @@ func loadProductCommitHistory(
 		setting.AppSubURL,
 		detail.Product.ID,
 		version.ID,
-	)
-}
-
-type ProductReleaseOption struct {
-	ID             int64
-	ReleaseVersion string
-	GitTag         string
-	CommitSHA      string
-}
-
-// ProductVersionFromReleaseNew renders the version upgrade form.
-func ProductVersionFromReleaseNew(ctx *context.Context) {
-	productID := ctx.PathParamInt64("id")
-
-	product, err := odm_service.GetProduct(ctx, ctx.Doer, productID)
-	if err != nil {
-		ctx.NotFound()
-		return
-	}
-
-	versions, err := odm_model.ListProductVersions(ctx, productID)
-	if err != nil {
-		ctx.ServerErrorAuto(err)
-		return
-	}
-
-	sourceVersionID := ctx.FormInt64("source_version_id")
-	releases := make([]ProductReleaseOption, 0)
-
-	if sourceVersionID > 0 {
-		validVersion := false
-
-		for _, version := range versions {
-			if version.ID == sourceVersionID {
-				validVersion = true
-				break
-			}
-		}
-
-		if !validVersion {
-			ctx.NotFound()
-			return
-		}
-
-		items, err := odm_service.ListProductReleases(
-			ctx,
-			sourceVersionID,
-		)
-		if err != nil {
-			ctx.ServerErrorAuto(err)
-			return
-		}
-
-		for _, item := range items {
-			if item.ReleaseStatus != odm_model.ProductReleaseReleased {
-				continue
-			}
-
-			releases = append(releases, ProductReleaseOption{
-				ID:             item.ID,
-				ReleaseVersion: item.ReleaseVersion,
-				GitTag:         item.GitTag,
-				CommitSHA:      item.CommitSHA,
-			})
-		}
-	}
-
-	ctx.Data["Title"] = "创建升级版本"
-	ctx.Data["Product"] = product
-	ctx.Data["Versions"] = versions
-	ctx.Data["SourceVersionID"] = sourceVersionID
-	ctx.Data["Releases"] = releases
-
-	ctx.HTML(
-		http.StatusOK,
-		tplProductVersionFromRelease,
-	)
-}
-
-// ProductVersionFromReleaseCreate creates a new version from a release.
-func ProductVersionFromReleaseCreate(ctx *context.Context) {
-	productID := ctx.PathParamInt64("id")
-
-	input := odm_service.ProductVersionFromReleaseInput{
-		ProductID:   productID,
-		ReleaseID:   ctx.FormInt64("release_id"),
-		VersionCode: ctx.FormString("version_code"),
-		VersionName: ctx.FormString("version_name"),
-		Description: ctx.FormString("description"),
-	}
-
-	version, err := odm_service.CreateProductVersionFromRelease(
-		ctx,
-		ctx.Doer,
-		input,
-	)
-	if err != nil {
-		ctx.Flash.Error(err.Error(), true)
-		ctx.Redirect(
-			setting.AppSubURL +
-				fmt.Sprintf("/odm/products/%d/versions/new", productID),
-		)
-		return
-	}
-
-	ctx.Flash.Success("升级版本创建成功。")
-	ctx.Redirect(
-		setting.AppSubURL +
-			fmt.Sprintf(
-				"/odm/products/%d?version_id=%d",
-				productID,
-				version.ID,
-			),
-	)
-}
-
-// ProductDeriveNew renders the product derivation form.
-func ProductDeriveNew(ctx *context.Context) {
-	productID := ctx.PathParamInt64("id")
-
-	product, err := odm_service.GetProduct(ctx, ctx.Doer, productID)
-	if err != nil {
-		ctx.NotFound()
-		return
-	}
-
-	versions, err := odm_model.ListProductVersions(ctx, productID)
-	if err != nil {
-		ctx.ServerErrorAuto(err)
-		return
-	}
-
-	sourceVersionID := ctx.FormInt64("source_version_id")
-	releases := make([]ProductReleaseOption, 0)
-
-	if sourceVersionID > 0 {
-		validVersion := false
-
-		for _, version := range versions {
-			if version.ID == sourceVersionID {
-				validVersion = true
-				break
-			}
-		}
-
-		if !validVersion {
-			ctx.NotFound()
-			return
-		}
-
-		items, err := odm_service.ListProductReleases(
-			ctx,
-			sourceVersionID,
-		)
-		if err != nil {
-			ctx.ServerErrorAuto(err)
-			return
-		}
-
-		for _, item := range items {
-			if item.ReleaseStatus != odm_model.ProductReleaseReleased {
-				continue
-			}
-
-			releases = append(releases, ProductReleaseOption{
-				ID:             item.ID,
-				ReleaseVersion: item.ReleaseVersion,
-				GitTag:         item.GitTag,
-				CommitSHA:      item.CommitSHA,
-			})
-		}
-	}
-
-	ctx.Data["Title"] = "派生新产品"
-	ctx.Data["Product"] = product
-	ctx.Data["Versions"] = versions
-	ctx.Data["SourceVersionID"] = sourceVersionID
-	ctx.Data["Releases"] = releases
-
-	ctx.HTML(
-		http.StatusOK,
-		tplProductDerive,
-	)
-}
-
-// ProductDeriveCreate creates a new independent derived product.
-func ProductDeriveCreate(ctx *context.Context) {
-	sourceProductID := ctx.PathParamInt64("id")
-	sourceVersionID := ctx.FormInt64("source_version_id")
-
-	redirectURL := setting.AppSubURL +
-		fmt.Sprintf(
-			"/odm/products/%d/derive?source_version_id=%d",
-			sourceProductID,
-			sourceVersionID,
-		)
-
-	input := odm_service.DeriveProductInput{
-		SourceProductID:    sourceProductID,
-		SourceReleaseID:    ctx.FormInt64("release_id"),
-		ProductCode:        ctx.FormString("product_code"),
-		ProductName:        ctx.FormString("product_name"),
-		Description:        ctx.FormString("description"),
-		VersionCode:        ctx.FormString("version_code"),
-		VersionName:        ctx.FormString("version_name"),
-		VersionDescription: ctx.FormString("version_description"),
-	}
-
-	product, err := odm_service.DeriveProductFromRelease(
-		ctx,
-		ctx.Doer,
-		input,
-	)
-	if err != nil {
-		ctx.Flash.Error(err.Error())
-		ctx.Redirect(redirectURL)
-		return
-	}
-
-	ctx.Flash.Success("新产品派生成功。")
-
-	ctx.Redirect(
-		setting.AppSubURL +
-			fmt.Sprintf("/odm/products/%d", product.ID),
 	)
 }
 

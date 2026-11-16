@@ -16,9 +16,9 @@
 				<div class="odm-page-desc">统一管理产品及其工程资料</div>
 			</div>
 			<div class="odm-page-actions">
-				<button class="ui primary button show-modal" type="button" data-modal="#product-create-wizard">
-					{{svg "octicon-plus"}} 添加产品
-				</button>
+				<a class="ui primary button" href="{{AppSubUrl}}/odm/products/new">
+					{{svg "octicon-plus"}} 创建产品
+				</a>
 			</div>
 		</div>
 
@@ -76,9 +76,9 @@
 			<div class="ui segment odm-empty">
 				<div class="odm-empty-title">暂无产品</div>
 				<div class="odm-empty-desc">还没有找到符合条件的产品。</div>
-				<button class="ui primary button show-modal tw-mt-3" type="button" data-modal="#product-create-wizard">
-					{{svg "octicon-plus"}} 添加产品
-				</button>
+				<a class="ui primary button tw-mt-3" href="{{AppSubUrl}}/odm/products/new">
+					{{svg "octicon-plus"}} 创建产品
+				</a>
 			</div>
 		{{end}}
 	</div>

@@ -1,63 +1,9 @@
-
 <dialog id="product-create-wizard" class="modal-dialog product-create-wizard">
-
-    <div class="header">
-        <span>创建产品</span>
-        <button class="close-modal" type="button" aria-label="关闭"></button>
-    </div>
-
-    <div class="content">
-        <div class="product-wizard-intro">
-            选择你希望进行的产品研发操作
-        </div>
-
-        <div class="product-wizard-options">
-
-            <a class="product-wizard-option"
-               href="{{AppSubUrl}}/odm/products/new">
-
-                <div class="product-wizard-icon">
-                    {{svg "octicon-package" 28}}
-                </div>
-
-                <div class="product-wizard-title">
-                    全新产品研发
-                </div>
-
-                <div class="product-wizard-description">
-                    创建全新的产品档案，建立初始研发版本及工程资料。
-                </div>
-
-                <div class="product-wizard-action">
-                    开始创建
-                    {{svg "octicon-arrow-right"}}
-                </div>
-
-            </a>
-
-            <a class="product-wizard-option"
-               href="{{AppSubUrl}}/odm/products/versions/new">
-
-                <div class="product-wizard-icon">
-                    {{svg "octicon-git-branch" 28}}
-                </div>
-
-                <div class="product-wizard-title">
-                    现有产品升级
-                </div>
-
-                <div class="product-wizard-description">
-                    基于已有产品创建新的研发版本，保留原有产品资料。
-                </div>
-
-                <div class="product-wizard-action">
-                    创建升级版本
-                    {{svg "octicon-arrow-right"}}
-                </div>
-
-            </a>
-
-        </div>
-    </div>
-
+	<div class="header"><span>产品创建与演进</span><button class="close-modal" type="button" aria-label="关闭"></button></div>
+	<div class="content">
+		<p>选择创建全新产品、升级现有产品，或派生新产品。</p>
+		<a class="ui button" href="{{AppSubUrl}}/odm/products/new?mode=new">新建产品</a>
+		<a class="ui button" href="{{AppSubUrl}}/odm/products/new?mode=upgrade">升级现有产品</a>
+		<a class="ui button" href="{{AppSubUrl}}/odm/products/new?mode=derive">派生新产品</a>
+	</div>
 </dialog>

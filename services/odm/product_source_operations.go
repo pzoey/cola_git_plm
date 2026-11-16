@@ -10,21 +10,26 @@ import (
 	repo_model "gitea.dev/models/repo"
 	user_model "gitea.dev/models/user"
 	git_module "gitea.dev/modules/git"
-	"gitea.dev/modules/log"
+	"gitea.dev/modules/globallock"
 	"gitea.dev/services/repository"
 )
 
 type ProductVersionFromReleaseInput struct {
-	ProductID   int64
-	ReleaseID   int64
-	VersionCode string
-	VersionName string
-	Description string
+	ProductID       int64
+	ReleaseID       int64
+	VersionCode     string
+	VersionName     string
+	Description     string
+	SourceVersionID int64
+	Attributes      map[int64]string
 }
 
 type DeriveProductInput struct {
-	SourceProductID int64
-	SourceReleaseID int64
+	SourceProductID   int64
+	SourceReleaseID   int64
+	SourceVersionID   int64
+	Attributes        map[int64]string
+	VersionAttributes map[int64]string
 
 	ProductCode string
 	ProductName string
@@ -50,20 +55,27 @@ func CreateProductVersionFromRelease(
 	input.VersionName = strings.TrimSpace(input.VersionName)
 	input.Description = strings.TrimSpace(input.Description)
 
+	if len([]rune(input.VersionCode)) > 100 || len([]rune(input.VersionName)) > 255 {
+		return nil, fmt.Errorf("版本编号最多 100 个字符，版本名称最多 255 个字符")
+	}
 	if input.VersionCode == "" {
 		return nil, fmt.Errorf("版本编号不能为空")
 	}
 
-	source, err := GetProductReleaseSource(
-		ctx,
-		input.ProductID,
-		input.ReleaseID,
-	)
+	if err := EnsureUserCanReadProduct(ctx, doer, input.ProductID); err != nil {
+		return nil, err
+	}
+	releaseLock, err := globallock.Lock(ctx, fmt.Sprintf("odm-product-upgrade-%d", input.ProductID))
+	if err != nil {
+		return nil, err
+	}
+	defer releaseLock()
+	source, err := GetProductReleaseSource(ctx, input.ProductID, input.ReleaseID)
 	if err != nil {
 		return nil, err
 	}
 
-	if err := EnsureSourceHasNoActiveRelease(ctx, source.Version); err != nil {
+	if err := ensureWizardSourcePermission(ctx, doer, source, input.SourceVersionID); err != nil {
 		return nil, err
 	}
 
@@ -72,6 +84,15 @@ func CreateProductVersionFromRelease(
 		input.ProductID,
 		input.VersionCode,
 	); err != nil {
+		return nil, err
+	}
+
+	savedAttributes, err := ListVersionAttributeValues(ctx, source.Version.ID)
+	if err != nil {
+		return nil, err
+	}
+	versionAttributes, err := buildWizardAttributeValues(ctx, source.Product.CategoryID, "version", savedAttributes, input.Attributes)
+	if err != nil {
 		return nil, err
 	}
 
@@ -125,18 +146,17 @@ func CreateProductVersionFromRelease(
 			return err
 		}
 
-		return nil
+		for _, value := range versionAttributes {
+			value.ProductVersionID = version.ID
+		}
+		return odm_model.CreateAttributeValues(txCtx, versionAttributes)
 	})
 	if err != nil {
-		return nil, fmt.Errorf(
-			"保存升级版本失败，已创建研发分支 %s，请检查后恢复: %w",
-			branchName,
-			err,
-		)
+		return nil, cleanupCreatedProductBranch(ctx, doer, source.Repository, branchName, err)
 	}
 
 	if syncErr := SyncProductTeamByVersionID(ctx, version.ID); syncErr != nil {
-		log.Error("Sync product team after creating version %d: %v", version.ID, syncErr)
+		return version, fmt.Errorf("研发版本 %s（ID=%d）已创建，但团队权限同步失败，请联系管理员修复团队权限同步，勿重复创建: %w", version.VersionCode, version.ID, syncErr)
 	}
 
 	return version, nil
@@ -163,6 +183,9 @@ func DeriveProductFromRelease(
 	if input.ProductCode == "" || !productCodePattern.MatchString(input.ProductCode) {
 		return nil, fmt.Errorf("产品编号格式不正确")
 	}
+	if len([]rune(input.ProductName)) > 255 {
+		return nil, fmt.Errorf("产品名称最多 255 个字符")
+	}
 	if input.ProductName == "" {
 		return nil, fmt.Errorf("产品名称不能为空")
 	}
@@ -170,16 +193,20 @@ func DeriveProductFromRelease(
 		return nil, fmt.Errorf("初始版本编号不能为空")
 	}
 
-	source, err := GetProductReleaseSource(
-		ctx,
-		input.SourceProductID,
-		input.SourceReleaseID,
-	)
+	if err := EnsureUserCanReadProduct(ctx, doer, input.SourceProductID); err != nil {
+		return nil, err
+	}
+	releaseLock, err := globallock.Lock(ctx, "odm-product-code-"+strings.ToLower(input.ProductCode))
+	if err != nil {
+		return nil, err
+	}
+	defer releaseLock()
+	source, err := GetProductReleaseSource(ctx, input.SourceProductID, input.SourceReleaseID)
 	if err != nil {
 		return nil, err
 	}
 
-	if err := EnsureSourceHasNoActiveRelease(ctx, source.Version); err != nil {
+	if err := ensureWizardSourcePermission(ctx, doer, source, input.SourceVersionID); err != nil {
 		return nil, err
 	}
 
@@ -207,12 +234,25 @@ func DeriveProductFromRelease(
 		return nil, fmt.Errorf("读取来源产品属性失败: %w", err)
 	}
 
+	productAttributes, err := buildWizardAttributeValues(ctx, source.Product.CategoryID, "product", sourceAttributes, input.Attributes)
+	if err != nil {
+		return nil, err
+	}
+	savedVersionAttributes, err := ListVersionAttributeValues(ctx, source.Version.ID)
+	if err != nil {
+		return nil, err
+	}
+	versionAttributes, err := buildWizardAttributeValues(ctx, source.Product.CategoryID, "version", savedVersionAttributes, input.VersionAttributes)
+	if err != nil {
+		return nil, err
+	}
+
 	org, err := GetSystemOrg(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("派生工程仓库失败: %w", err)
 	}
 
-	// 在默认组织下完整复制仓库，保留全部 Git 历史和 Tag。
+	// 只复制所选发布基线及其祖先历史，不带入后续未发布分支。
 	// 不登记为 Gitea Fork，避免同一组织下只能从同一来源派生一次。
 	forkRepo, err := repository.ForkRepository(
 		ctx,
@@ -223,6 +263,7 @@ func DeriveProductFromRelease(
 			Name:            repoName,
 			Description:     input.Description,
 			IndependentCopy: true,
+			SingleTag:       source.Release.GitTag,
 		},
 	)
 	if err != nil {
@@ -326,28 +367,16 @@ func DeriveProductFromRelease(
 			return err
 		}
 
-		// 复制产品级动态属性，保留原属性定义。
-		copiedAttributes := make(
-			[]*odm_model.AttributeValue,
-			0,
-			len(sourceAttributes),
-		)
-
-		for _, item := range sourceAttributes {
-			copiedAttributes = append(
-				copiedAttributes,
-				&odm_model.AttributeValue{
-					ProductID:   product.ID,
-					AttributeID: item.AttributeID,
-					ValueJSON:   item.ValueJSON,
-				},
-			)
+		for _, value := range productAttributes {
+			value.ProductID = product.ID
 		}
-
-		if err := odm_model.CreateAttributeValues(
-			txCtx,
-			copiedAttributes,
-		); err != nil {
+		if err := odm_model.CreateAttributeValues(txCtx, productAttributes); err != nil {
+			return err
+		}
+		for _, value := range versionAttributes {
+			value.ProductVersionID = version.ID
+		}
+		if err := odm_model.CreateAttributeValues(txCtx, versionAttributes); err != nil {
 			return err
 		}
 
@@ -366,7 +395,7 @@ func DeriveProductFromRelease(
 	}
 
 	if syncErr := SyncProductTeamByVersionID(ctx, version.ID); syncErr != nil {
-		log.Error("Sync product team after deriving product %d: %v", product.ID, syncErr)
+		return product, fmt.Errorf("派生产品 %s（ID=%d）已创建，但团队权限同步失败，请联系管理员修复团队权限同步，勿重复创建: %w", product.ProductCode, product.ID, syncErr)
 	}
 
 	return product, nil

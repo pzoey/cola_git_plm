@@ -8,7 +8,9 @@ import (
 	"gitea.dev/models/db"
 	git_model "gitea.dev/models/git"
 	odm_model "gitea.dev/models/odm"
+	access_model "gitea.dev/models/perm/access"
 	repo_model "gitea.dev/models/repo"
+	"gitea.dev/models/unit"
 	user_model "gitea.dev/models/user"
 	git_module "gitea.dev/modules/git"
 	"gitea.dev/services/repository"
@@ -53,6 +55,10 @@ func GetProductReleaseSource(
 		return nil, fmt.Errorf("只能选择已经正式发布的产品版本")
 	}
 
+	if release.RepoID != product.RepoID {
+		return nil, fmt.Errorf("正式发布记录与来源工程资料不匹配")
+	}
+
 	version := new(odm_model.ProductVersion)
 	has, err = db.GetEngine(ctx).
 		Where(
@@ -88,8 +94,7 @@ func GetProductReleaseSource(
 		return nil, err
 	}
 
-	if tag.Type != "tag" ||
-		tag.Object.String() != release.CommitSHA {
+	if tag.Object.String() != release.CommitSHA {
 		return nil, fmt.Errorf("来源正式发布 Tag 与 Commit SHA 不一致")
 	}
 
@@ -244,6 +249,14 @@ func CreateBranchFromRelease(
 	}
 	defer gitRepo.Close()
 
+	baselineTag, err := gitRepo.GetTag(ctx, source.Release.GitTag)
+	if err != nil {
+		return nil, fmt.Errorf("读取正式发布基线失败: %w", err)
+	}
+	if baselineTag.Object.String() != source.Release.CommitSHA {
+		return nil, fmt.Errorf("正式发布基线已经变化，请重新选择")
+	}
+
 	if err := repository.CreateNewBranchFromCommit(
 		ctx,
 		doer,
@@ -252,7 +265,7 @@ func CreateBranchFromRelease(
 		source.Release.CommitSHA,
 		branchName,
 	); err != nil {
-		return nil, fmt.Errorf("创建研发分支失败: %w", err)
+		return nil, fmt.Errorf("创建研发版本失败（Repository ID=%d，Branch=%s）: %w", repo.ID, branchName, err)
 	}
 
 	branch, err := git_model.GetBranchExisting(
@@ -261,12 +274,41 @@ func CreateBranchFromRelease(
 		branchName,
 	)
 	if err != nil {
-		return nil, fmt.Errorf("读取新研发分支失败: %w", err)
+		return nil, cleanupCreatedProductBranch(ctx, doer, repo, branchName, fmt.Errorf("读取新研发版本失败: %w", err))
 	}
 
 	if branch.CommitID != source.Release.CommitSHA {
-		return nil, fmt.Errorf("新研发分支起始 Commit 与正式发布版本不一致")
+		return nil, cleanupCreatedProductBranch(ctx, doer, repo, branchName, fmt.Errorf("新研发版本起始记录与正式发布基线不一致"))
 	}
 
 	return branch, nil
+}
+
+// ensureWizardSourcePermission runs at the service boundary, including for POST requests.
+func ensureWizardSourcePermission(ctx context.Context, doer *user_model.User, source *ReleasedProductSource, sourceVersionID int64) error {
+	if sourceVersionID < 0 || (sourceVersionID > 0 && source.Version.ID != sourceVersionID) {
+		return fmt.Errorf("正式发布记录不属于所选研发版本")
+	}
+	permission, err := access_model.GetIndividualUserRepoPermission(ctx, source.Repository, doer)
+	if err != nil {
+		return err
+	}
+	if !permission.CanWrite(unit.TypeCode) {
+		return fmt.Errorf("没有创建该产品研发版本或派生产品的权限")
+	}
+	return source.Repository.MustNotBeArchived()
+}
+
+// cleanupCreatedProductBranch compensates for a failed ODM version transaction.
+func cleanupCreatedProductBranch(ctx context.Context, doer *user_model.User, repo *repo_model.Repository, branchName string, cause error) error {
+	cleanupCtx := context.WithoutCancel(ctx)
+	gitRepo, err := git_module.OpenRepository(cleanupCtx, repo)
+	if err == nil {
+		defer gitRepo.Close()
+		err = repository.DeleteBranch(cleanupCtx, doer, repo, gitRepo, branchName)
+	}
+	if err != nil {
+		return fmt.Errorf("%w；清理新研发空间失败（Repository ID=%d，Branch=%s），请联系管理员恢复后重试: %v", cause, repo.ID, branchName, err)
+	}
+	return cause
 }

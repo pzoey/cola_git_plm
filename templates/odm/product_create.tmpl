@@ -1,131 +1,40 @@
 {{template "base/head" .}}
-
 <div class="page-content odm-page">
-    <div class="ui container">
-
-        {{template "base/alert" .}}
-
-        <div style="margin-bottom:24px">
-            <a href="{{AppSubUrl}}/odm/products">
-                产品库
-            </a>
-            <h2 class="ui header">创建全新产品</h2>
-            <div class="muted">
-                建立产品档案及初始研发版本
-            </div>
-        </div>
-
-        <form class="ui form"
-              method="post"
-              action="{{AppSubUrl}}/odm/products">
-
-            {{.CsrfTokenHtml}}
-
-            <div class="ui segment">
-                <h3 class="ui dividing header">
-                    产品基本信息
-                </h3>
-
-                <div class="required field">
-                    <label>产品名称</label>
-                    <input type="text"
-                           name="product_name"
-                           value="{{.ProductName}}"
-                           placeholder="请输入产品名称"
-                           required>
-                </div>
-
-                <div class="two fields">
-                    <div class="required field">
-                        <label>产品编号</label>
-                        <input type="text"
-                               name="product_code"
-                               value="{{.ProductCode}}"
-                               placeholder="请输入产品编号"
-                               required>
-                    </div>
-
-                    <div class="required field">
-                        <label>产品分类</label>
-                        <select name="category_id"
-                            id="product-category"
-                            data-attributes-url="{{AppSubUrl}}/odm/categories/{id}/product-attributes"
-                            required>
-                            <option value="">请选择产品分类</option>
-
-                            {{range .Categories}}
-                            <option value="{{.ID}}">
-                                {{.Name}}
-                            </option>
-                            {{end}}
-                        </select>
-                    </div>
-                </div>
-
-                <div class="field">
-                    <label>产品描述</label>
-                    <textarea name="description"
-                              rows="3"
-                              placeholder="请输入产品描述">{{.Description}}</textarea>
-                </div>
-            </div>
-
-            <div class="ui segment">
-                <h3 class="ui dividing header">
-                    产品属性
-                </h3>
-
-                <div id="product-attributes">
-                    <div class="ui info message">
-                        请选择产品分类，系统将自动加载对应的产品属性。
-                    </div>
-                </div>
-            </div>
-
-            <div class="ui segment">
-                <h3 class="ui dividing header">
-                    初始研发版本
-                </h3>
-
-                <div class="two fields">
-                    <div class="required field">
-                        <label>版本编号</label>
-                        <input name="version_code"
-                               placeholder="例如：V1.0"
-                               required>
-                    </div>
-
-                    <div class="field">
-                        <label>版本名称</label>
-                        <input name="version_name"
-                               placeholder="例如：第一代产品">
-                    </div>
-                </div>
-
-                <div class="field">
-                    <label>版本说明</label>
-                    <textarea name="version_description"
-                              rows="3"></textarea>
-                </div>
-            </div>
-
-            <div style="display:flex;justify-content:flex-end;gap:12px;margin-bottom:40px">
-
-                <a class="ui button"
-                   href="{{AppSubUrl}}/odm/products">
-                    取消
-                </a>
-
-                <button class="ui primary button"
-                        type="submit">
-                    {{svg "octicon-plus"}}
-                    创建产品
-                </button>
-            </div>
-
-        </form>
-    </div>
+	<div class="ui container">
+		{{template "base/alert" .}}
+		{{template "odm/product_wizard_header" .}}
+		<form class="ui form odm-product-wizard-form" method="post" action="{{AppSubUrl}}/odm/products">
+			{{.CsrfTokenHtml}}
+			<div class="ui segment">
+				<h2 class="ui dividing header">产品基本信息</h2>
+				<div class="required field"><label>产品名称</label><input name="product_name" value="{{.Form.ProductName}}" maxlength="255" required></div>
+				<div class="two fields">
+					<div class="required field"><label>产品编号</label><input name="product_code" value="{{.Form.ProductCode}}" maxlength="100" pattern="[A-Za-z0-9][A-Za-z0-9._-]*" required></div>
+					<div class="required field">
+						<label>产品分类</label>
+						<select name="category_id" id="product-category" data-attributes-url="{{AppSubUrl}}/odm/categories/{id}/product-attributes" required>
+							<option value="">请选择产品分类</option>
+							{{range .Categories}}<option value="{{.ID}}" {{if eq .ID $.Form.CategoryID}}selected{{end}}>{{.Name}}</option>{{end}}
+						</select>
+					</div>
+				</div>
+				<div class="field"><label>产品描述</label><textarea name="description" rows="3">{{.Form.Description}}</textarea></div>
+			</div>
+			<div class="ui segment">
+				<h2 class="ui dividing header">产品属性</h2>
+				<div id="product-attributes" data-product-attributes-scope="product">
+					{{if gt .Form.CategoryID 0}}
+						{{template "odm/product_wizard_attributes" (dict "Fields" .ProductAttributes "Prefix" "attributes")}}
+					{{else}}<div class="muted">请选择产品分类，系统将自动加载对应属性。</div>{{end}}
+				</div>
+			</div>
+			{{template "odm/product_wizard_version_fields" .}}
+			<div class="odm-wizard-actions">
+				<a class="ui button" href="{{.WizardReturnURL}}">取消</a>
+				<a class="ui button" href="{{AppSubUrl}}/odm/products/new">返回向导</a>
+				<button class="ui primary button" type="submit">创建产品</button>
+			</div>
+		</form>
+	</div>
 </div>
-
-
 {{template "base/footer" .}}

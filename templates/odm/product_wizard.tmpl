@@ -1,0 +1,67 @@
+{{template "base/head" .}}
+<div class="page-content odm-page">
+	<div class="ui container">
+		{{template "base/alert" .}}
+		<nav class="odm-breadcrumb" aria-label="面包屑">
+			<a href="{{AppSubUrl}}/odm/products">产品库</a><span class="sep">/</span>
+			<span>产品创建与演进</span>
+		</nav>
+		<div class="odm-page-header">
+			<div class="odm-page-header-main">
+				<h1 class="odm-page-title">产品创建与演进</h1>
+				<div class="odm-page-desc">根据实际业务需要，选择创建全新产品、升级现有产品，或基于已有产品派生新的产品。</div>
+			</div>
+		</div>
+		<div class="product-wizard-options odm-wizard-options">
+			<a class="product-wizard-option {{if eq .WizardMode "new"}}is-selected{{end}}" href="{{AppSubUrl}}/odm/products/new?mode=new">
+				<div class="product-wizard-icon">{{svg "octicon-package" 28}}</div>
+				<div class="product-wizard-title">新建产品</div>
+				<div class="product-wizard-description">创建独立产品及工程仓库，建立初始研发版本。</div>
+				<div class="product-wizard-action">开始创建 {{svg "octicon-arrow-right"}}</div>
+			</a>
+			<a class="product-wizard-option {{if eq .WizardMode "upgrade"}}is-selected{{end}}" href="{{AppSubUrl}}/odm/products/new?mode=upgrade">
+				<div class="product-wizard-icon">{{svg "octicon-git-branch" 28}}</div>
+				<div class="product-wizard-title">升级现有产品</div>
+				<div class="product-wizard-description">为已有产品创建新的研发版本，沿用原产品档案。</div>
+				<div class="product-wizard-action">选择产品 {{svg "octicon-arrow-right"}}</div>
+			</a>
+			<a class="product-wizard-option {{if eq .WizardMode "derive"}}is-selected{{end}}" href="{{AppSubUrl}}/odm/products/new?mode=derive">
+				<div class="product-wizard-icon">{{svg "octicon-copy" 28}}</div>
+				<div class="product-wizard-title">派生新产品</div>
+				<div class="product-wizard-description">基于已有产品正式发布版本，创建独立新产品。</div>
+				<div class="product-wizard-action">选择来源产品 {{svg "octicon-arrow-right"}}</div>
+			</a>
+		</div>
+		{{if .WizardMode}}
+			<section class="ui segment">
+				<h2 class="ui dividing header">{{if eq .WizardMode "upgrade"}}选择需要升级的产品{{else}}选择来源产品{{end}}</h2>
+				<form class="ui form odm-toolbar" method="get" action="{{AppSubUrl}}/odm/products/new">
+					<input type="hidden" name="mode" value="{{.WizardMode}}">
+					<div class="odm-search">
+						<input type="text" name="q" value="{{.Keyword}}" aria-label="搜索产品名称或编号" placeholder="搜索产品名称或编号">
+						<button class="ui button" type="submit">搜索</button>
+					</div>
+				</form>
+				<div class="odm-table-wrap">
+					<table class="ui very basic table">
+						<thead><tr><th>产品名称</th><th>产品编号</th><th>分类</th><th>状态</th><th></th></tr></thead>
+						<tbody>
+							{{range .Products}}
+								<tr>
+									<td>{{.ProductName}}</td><td>{{.ProductCode}}</td><td>{{.CategoryName}}</td>
+									<td>{{if eq .ProductStatus "development"}}研发中{{else if eq .ProductStatus "released"}}已发布{{else if eq .ProductStatus "archived"}}已归档{{else}}{{.ProductStatus}}{{end}}</td>
+									<td class="right aligned"><a class="ui small button" href="{{AppSubUrl}}/odm/products/new?mode={{$.WizardMode}}&amp;product_id={{.ID}}">选择</a></td>
+								</tr>
+							{{else}}
+								<tr><td colspan="5">暂无符合条件且有权访问的产品。</td></tr>
+							{{end}}
+						</tbody>
+					</table>
+				</div>
+				{{template "base/paginate" .}}
+			</section>
+		{{end}}
+		<div class="odm-wizard-actions"><a class="ui button" href="{{AppSubUrl}}/odm/products">返回产品库</a></div>
+	</div>
+</div>
+{{template "base/footer" .}}

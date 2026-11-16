@@ -1,0 +1,18 @@
+<nav class="odm-breadcrumb" aria-label="面包屑">
+	<a href="{{AppSubUrl}}/odm/products">产品库</a><span class="sep">/</span>
+	<a href="{{AppSubUrl}}/odm/products/new">产品创建与演进</a><span class="sep">/</span>
+	<span>{{.WizardTitle}}</span>
+</nav>
+<div class="odm-page-header">
+	<div class="odm-page-header-main">
+		<h1 class="odm-page-title">{{.WizardTitle}}</h1>
+		<div class="odm-page-desc">{{.WizardDescription}}</div>
+	</div>
+	<div class="odm-page-actions"><a class="ui button" href="{{AppSubUrl}}/odm/products/new">重新选择操作</a></div>
+</div>
+<ol class="odm-wizard-steps" aria-label="操作步骤">
+	<li>选择操作</li>
+	{{if ne .WizardMode "new"}}<li>选择来源产品及正式发布基线</li>{{end}}
+	<li>填写{{if eq .WizardMode "upgrade"}}新版本{{else}}产品及初始版本{{end}}信息</li>
+	<li>完成创建</li>
+</ol>

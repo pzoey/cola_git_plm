@@ -548,10 +548,12 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 	m.Get("/odm/tasks/{id}", reqSignIn, odm.TaskDetail)
 
 	m.Get("/odm/products", reqSignIn, odm.ProductList)
-	// 产品创建
+	// Compatibility for the original upgrade product picker.
+	m.Get("/odm/products/versions/new", reqSignIn, odm.ProductVersionLegacyNew)
+	// 产品创建与演进统一入口
 	m.Get("/odm/products/new",
 		reqSignIn,
-		odm.ProductNew,
+		odm.ProductWizard,
 	)
 
 	m.Post("/odm/products",

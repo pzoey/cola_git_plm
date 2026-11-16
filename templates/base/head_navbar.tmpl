@@ -51,9 +51,7 @@
 					<span class="only-mobile">创建</span>
 				</span>
 				<div class="menu">
-					<a class="item show-modal"
-					href="#"
-					data-modal="#product-create-wizard">
+					<a class="item" href="{{AppSubUrl}}/odm/products/new">
 						{{svg "octicon-plus"}} 创建产品
 					</a>
 					<a class="item" href="{{AppSubUrl}}/odm/projects/new">
@@ -117,8 +115,5 @@
 	</div>
 </nav>
 
-{{if .IsSigned}}
-    {{template "odm/product_create_wizard" .}}
-{{end}}
 {{template "base/head_impersonate_banner" .}}
 {{template "base/head_banner" .}}

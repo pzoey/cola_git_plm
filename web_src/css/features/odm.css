@@ -603,3 +603,36 @@ a.odm-stat-card.ui.segment:hover {
 .odm-diff-del {
   color: var(--color-red);
 }
+
+/* Product creation and evolution share a full-page wizard. */
+.odm-wizard-options {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-bottom: 24px;
+}
+
+.product-wizard-option.is-selected {
+  border-color: var(--color-primary);
+}
+
+.odm-wizard-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 32px;
+  margin: 0 0 24px;
+  padding-left: 20px;
+  color: var(--color-text-light);
+}
+
+.odm-wizard-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 24px;
+}
+
+@media (max-width: 767px) {
+  .odm-wizard-options {
+    grid-template-columns: 1fr;
+  }
+}

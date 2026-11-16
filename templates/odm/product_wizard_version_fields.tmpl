@@ -1,0 +1,12 @@
+<div class="ui segment">
+	<h2 class="ui dividing header">{{if eq .WizardMode "upgrade"}}新研发版本{{else}}初始研发版本{{end}}</h2>
+	<div class="two fields">
+		<div class="required field"><label>版本编号</label><input name="version_code" value="{{.Form.VersionCode}}" maxlength="100" placeholder="例如：V1.0" required></div>
+		<div class="field"><label>版本名称</label><input name="version_name" value="{{.Form.VersionName}}" maxlength="255"></div>
+	</div>
+	<div class="field"><label>版本说明</label><textarea name="version_description" rows="3">{{.Form.VersionDescription}}</textarea></div>
+	<h3 class="ui dividing header">版本属性</h3>
+	<div id="version-attributes" {{if eq .WizardMode "new"}}data-product-attributes-scope="version"{{end}}>
+		{{template "odm/product_wizard_attributes" (dict "Fields" .VersionAttributes "Prefix" "version_attributes")}}
+	</div>
+</div>
