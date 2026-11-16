@@ -519,6 +519,8 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 	m.Get("/", optSignInHome, Home)
 	// ODM workspace
 	m.Get("/odm", reqSignIn, odm.Index)
+	m.Get("/odm/demo", reqSignIn, odm.DemoPreview)
+	m.Get("/odm/demo/{page}", reqSignIn, odm.DemoPreview)
 	m.Get("/odm/projects", reqSignIn, odm.ProjectList)
 	m.Get("/odm/projects/new", reqSignIn, odm.ProjectNew)
 	m.Post("/odm/projects", reqSignIn, odm.ProjectCreate)
