@@ -49,7 +49,8 @@
 							<td>{{.ID}}</td>
 							<td>
 								<span class="username-display">
-									<a href="{{$org.HomeLink}}">{{$org.Name}}</a>
+									{{/* <a href="{{$org.HomeLink}}">{{$org.Name}}</a> */}}
+									{{$org.Name}}
 									{{if $org.FullName}}<span class="username-fullname">({{$org.FullName}})</span>{{end}}
 								</span>
 								{{if .Visibility.IsPrivate}}
