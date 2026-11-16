@@ -2,9 +2,9 @@
 @layer components {
   .odm-demo { @apply tw-min-h-screen tw-bg-gray-50 tw-text-gray-800; }
   .odm-demo a { @apply tw-no-underline; }
-  .odm-demo-shell { @apply tw-mx-auto tw-grid tw-min-h-screen tw-max-w-screen-2xl tw-grid-cols-1 tw-bg-gray-50 lg:tw-grid-cols-[232px_minmax(0,1fr)]; }
-  .odm-demo-nav { @apply tw-border-b tw-border-gray-200 tw-bg-white tw-p-4 lg:tw-border-b-0 lg:tw-border-r lg:tw-p-5; }
-  .odm-demo-main { @apply tw-min-w-0 tw-p-4 sm:tw-p-6 xl:tw-p-8; }
+  .odm-demo-shell { @apply tw-mx-auto tw-grid tw-min-h-screen tw-max-w-screen-2xl tw-grid-cols-1 tw-bg-gray-50 lg:tw-grid-cols-12; }
+  .odm-demo-nav { @apply tw-border-b tw-border-gray-200 tw-bg-white tw-p-4 lg:tw-col-span-2 lg:tw-border-b-0 lg:tw-border-r lg:tw-p-5; }
+  .odm-demo-main { @apply tw-min-w-0 tw-p-4 sm:tw-p-6 xl:tw-p-8 lg:tw-col-span-10; }
   .odm-demo-brand { @apply tw-mb-5 tw-flex tw-items-center tw-gap-3 lg:tw-mb-9; }
   .odm-demo-brand-mark { @apply tw-flex tw-h-10 tw-w-10 tw-items-center tw-justify-center tw-rounded-xl tw-bg-indigo-600 tw-text-lg tw-font-bold tw-text-white; }
   .odm-demo-nav-link { @apply tw-mb-1 tw-flex tw-items-center tw-gap-3 tw-rounded-lg tw-px-3 tw-py-2.5 tw-text-sm tw-font-medium tw-text-gray-600 hover:tw-bg-gray-100 hover:tw-text-gray-900; }
@@ -37,7 +37,7 @@
   .odm-demo-progress > span { @apply tw-block tw-h-full tw-rounded-full tw-bg-indigo-500; }
   .odm-demo-timeline { @apply tw-border-l-2 tw-border-gray-100 tw-pl-4; }
   .odm-demo-timeline-item { @apply tw-relative tw-mb-5 tw-text-sm; }
-  .odm-demo-timeline-item:before { content: ""; @apply tw-absolute -tw-left-[21px] tw-top-1.5 tw-h-2.5 tw-w-2.5 tw-rounded-full tw-bg-indigo-400; }
+  .odm-demo-timeline-item:before { content: ""; left: -21px; @apply tw-absolute tw-top-1.5 tw-h-2.5 tw-w-2.5 tw-rounded-full tw-bg-indigo-400; }
   .odm-demo-toast { @apply tw-fixed tw-bottom-5 tw-right-5 tw-z-50 tw-hidden tw-rounded-lg tw-bg-gray-900 tw-px-4 tw-py-3 tw-text-sm tw-text-white tw-shadow-lg; }
   @media (min-width: 1024px) {
     .odm-demo-nav-links { @apply tw-sticky tw-top-6; }
