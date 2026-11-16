@@ -1,23 +1,20 @@
 {{template "base/head" .}}
-<div role="main" aria-label="产品工程工作台" class="page-content">
-	<div class="ui container" style="padding-top:20px;padding-bottom:40px;">
+<div role="main" aria-label="产品工程工作台" class="page-content odm-page">
+	<div class="ui container">
 		{{template "base/alert" .}}
-		<!-- 面包屑 -->
-        <div class="tw-flex tw-items-center tw-gap-2 tw-mb-3 tw-text-sm">
-            <a href="{{AppSubUrl}}/odm">工作台</a>
-            <span class="text grey">/</span>
-            <a href="{{AppSubUrl}}/odm/products">产品库</a>
-            <span class="text grey">/</span>
-            <span class="text grey">{{.Product.ProductName}}</span>
-        </div>
-        <!-- 页面整体采用 75% 主区 + 25% 侧栏 -->
-        <div class="ui stackable grid">
-            <div class="twelve wide column">
-                <!-- 当前产品与版本：压缩展示 -->
-                <div class="ui segment" style="padding:16px 20px;">
+		<nav class="odm-breadcrumb" aria-label="面包屑">
+			<a href="{{AppSubUrl}}/odm">工作台</a>
+			<span class="sep">/</span>
+			<a href="{{AppSubUrl}}/odm/products">产品库</a>
+			<span class="sep">/</span>
+			<span>{{.Product.ProductName}}</span>
+		</nav>
+		<div class="odm-layout">
+			<div class="odm-layout-main">
+				<div class="ui segment odm-panel">
                     {{if .CurrentVersion}}
                         <div class="tw-flex tw-items-start tw-justify-between tw-flex-wrap tw-gap-3">
-                            <div class="tw-flex-1" style="min-width:240px;">
+                            <div class="tw-flex-1 tw-min-w-[240px]">
                                 <div class="text grey tw-text-sm">
                                     {{svg "octicon-package"}} 当前产品版本
                                 </div>
@@ -92,8 +89,7 @@
                         </div>
                     {{end}}
                 </div>
-                <!-- 产品工作台页签 -->
-                <div class="ui top attached tabular menu stackable">
+                <div class="ui top attached tabular menu stackable odm-tab-menu">
                     <a class="{{if eq .ActiveTab "files"}}active {{end}}item"
                        href="{{AppSubUrl}}/odm/products/{{.Product.ID}}?tab=files{{if .CurrentVersionID}}&amp;version_id={{.CurrentVersionID}}{{end}}">
                         {{svg "octicon-file-directory"}} 工程资料
@@ -161,7 +157,7 @@
 								{{if .FileIsText}}
 								<div class="ui divider"></div>
 								<pre class="code-view"
-									style="overflow:auto;max-height:700px;white-space:pre-wrap;overflow-wrap:anywhere;">{{.FileContent}}</pre>
+								 class="odm-file-preview">{{.FileContent}}</pre>
 								{{else}}
 								<div class="ui warning message tw-mt-3">
 									{{.FileError}}
@@ -234,39 +230,39 @@
 				<h3>产品基本信息</h3>
 				<div class="ui two column stackable grid">
 					<div class="column">
-						<div style="display:flex;gap:16px;align-items:flex-start;padding:8px 12px 8px 0;">
-							<div class="text grey" style="flex:0 0 7em;white-space:nowrap;">产品名称</div>
-							<div style="min-width:0;overflow-wrap:anywhere;"><strong>{{.Product.ProductName}}</strong></div>
+						<div class="odm-kv-row">
+							<div class="odm-kv-label">产品名称</div>
+							<div class="odm-kv-value"><strong>{{.Product.ProductName}}</strong></div>
 						</div>
 					</div>
 					<div class="column">
-						<div style="display:flex;gap:16px;align-items:flex-start;padding:8px 12px 8px 0;">
-							<div class="text grey" style="flex:0 0 7em;white-space:nowrap;">产品编号</div>
-							<div style="min-width:0;overflow-wrap:anywhere;"><strong>{{.Product.ProductCode}}</strong></div>
+						<div class="odm-kv-row">
+							<div class="odm-kv-label">产品编号</div>
+							<div class="odm-kv-value"><strong>{{.Product.ProductCode}}</strong></div>
 						</div>
 					</div>
 					<div class="column">
-						<div style="display:flex;gap:16px;align-items:flex-start;padding:8px 12px 8px 0;">
-							<div class="text grey" style="flex:0 0 7em;white-space:nowrap;">产品分类</div>
-							<div style="min-width:0;overflow-wrap:anywhere;"><strong>{{.Product.CategoryName}}</strong></div>
+						<div class="odm-kv-row">
+							<div class="odm-kv-label">产品分类</div>
+							<div class="odm-kv-value"><strong>{{.Product.CategoryName}}</strong></div>
 						</div>
 					</div>
 					<div class="column">
-						<div style="display:flex;gap:16px;align-items:flex-start;padding:8px 12px 8px 0;">
-							<div class="text grey" style="flex:0 0 7em;white-space:nowrap;">产品状态</div>
-							<div style="min-width:0;overflow-wrap:anywhere;"><strong>{{.Product.ProductStatus}}</strong></div>
+						<div class="odm-kv-row">
+							<div class="odm-kv-label">产品状态</div>
+							<div class="odm-kv-value"><strong>{{.Product.ProductStatus}}</strong></div>
 						</div>
 					</div>
 					<div class="column">
-						<div style="display:flex;gap:16px;align-items:flex-start;padding:8px 12px 8px 0;">
-							<div class="text grey" style="flex:0 0 7em;white-space:nowrap;">工程仓库</div>
-							<div style="min-width:0;overflow-wrap:anywhere;"><strong>{{.Repository.FullName}}</strong></div>
+						<div class="odm-kv-row">
+							<div class="odm-kv-label">工程仓库</div>
+							<div class="odm-kv-value"><strong>{{.Repository.FullName}}</strong></div>
 						</div>
 					</div>
 					<div class="column">
-						<div style="display:flex;gap:16px;align-items:flex-start;padding:8px 12px 8px 0;">
-							<div class="text grey" style="flex:0 0 7em;white-space:nowrap;">仓库默认分支</div>
-							<div style="min-width:0;overflow-wrap:anywhere;"><strong>{{.Repository.DefaultBranch}}</strong></div>
+						<div class="odm-kv-row">
+							<div class="odm-kv-label">仓库默认分支</div>
+							<div class="odm-kv-value"><strong>{{.Repository.DefaultBranch}}</strong></div>
 						</div>
 					</div>
 				</div>
@@ -276,11 +272,11 @@
 				<div class="ui two column stackable grid">
 					{{range $attribute := .ProductAttributes}}
 					<div class="column">
-						<div style="display:flex;gap:16px;align-items:flex-start;padding:8px 12px 8px 0;">
-							<div class="text grey" style="flex:0 0 7em;white-space:nowrap;">{{$attribute.AttributeName}}</div>
-							<div style="min-width:0;overflow-wrap:anywhere;">
+						<div class="odm-kv-row">
+							<div class="odm-kv-label">{{$attribute.AttributeName}}</div>
+							<div class="odm-kv-value">
 								{{if $attribute.HasValue}}
-									<strong>{{$attribute.DisplayValue}}</strong>{{if $attribute.Unit}}<span class="text grey" style="white-space:nowrap;margin-left:4px;">{{$attribute.Unit}}</span>{{end}}
+									<strong>{{$attribute.DisplayValue}}</strong>{{if $attribute.Unit}}<span class="text grey tw-ml-1">{{$attribute.Unit}}</span>{{end}}
 								{{else}}
 									<span class="text grey">未填写</span>
 								{{end}}
@@ -579,11 +575,10 @@
                 </table>
             </div>
         {{end}}
-                    </div><!-- /left column -->
+                    </div><!-- /left main -->
 
-            <!-- 右侧信息栏：贯穿整个页面的所有页签 -->
-            <div class="four wide column">
-                <div class="ui segment">
+			<aside class="odm-layout-side">
+				<div class="ui segment odm-panel">
                     <div class="tw-flex tw-items-center tw-justify-between">
                         <h4 class="ui header">
                             {{svg "octicon-inbox"}} 待办事项
@@ -628,8 +623,8 @@
                 </div>
 
 
-                <div class="ui segment">
-                    <h4 class="ui header">{{svg "octicon-package"}} 其他产品版本</h4>
+				<div class="ui segment odm-panel">
+					<h4 class="ui header">{{svg "octicon-package"}} 其他产品版本</h4>
                     <div class="ui relaxed divided list">
                         {{range $version := .Versions}}
                             {{if ne $version.ID $.CurrentVersionID}}
@@ -650,8 +645,8 @@
                     </div>
                 </div>
 
-                <div class="ui segment">
-                    <h4 class="ui header">{{svg "octicon-package"}} 相关产品</h4>
+				<div class="ui segment odm-panel">
+					<h4 class="ui header">{{svg "octicon-package"}} 相关产品</h4>
                     <div class="ui relaxed divided list">
                         {{range $item := .RelatedProducts}}
                             <div class="item">
@@ -692,8 +687,8 @@
                     </div>
                 </div>
 
-                <div class="ui segment">
-                    <h4 class="ui header">{{svg "octicon-info"}} 产品属性</h4>
+				<div class="ui segment odm-panel odm-side-meta">
+					<h4 class="ui header">{{svg "octicon-info"}} 产品属性</h4>
                     <div class="tw-mb-2">
                         <div class="text grey tw-text-sm">产品名称</div>
                         <strong>{{.Product.ProductName}}</strong>
@@ -711,8 +706,8 @@
                         {{.CreatorName}}
                     </div>
                 </div>
-            </div><!-- /right column -->
-        </div><!-- /page grid -->
+			</aside>
+		</div><!-- /odm-layout -->
 	</div>
 </div>
 {{if and .CurrentVersion .CanWriteCode (not .HasPendingRelease)}}

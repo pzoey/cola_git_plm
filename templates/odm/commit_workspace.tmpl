@@ -1,307 +1,284 @@
-
 {{template "base/head" .}}
 
-<div role="main" aria-label="工程变更工作区" class="page-content">
-    <div class="ui container tw-py-6">
+<div role="main" aria-label="工程变更工作区" class="page-content odm-page">
+	<div class="ui container">
+		{{template "base/alert" .}}
 
-        <!-- Header -->
-        <div class="tw-flex tw-items-center tw-justify-between tw-flex-wrap tw-gap-3">
-            <div>
-                <h1>工程变更工作区</h1>
-                <div class="text grey">
-                    {{.Product.ProductName}}
-                    · {{.CurrentVersion.VersionCode}}
-                    {{if .CurrentVersion.VersionName}} · {{.CurrentVersion.VersionName}}{{end}}
-                </div>
-            </div>
-            <a class="ui button"
-                href="{{AppSubUrl}}/odm/products/{{.Product.ID}}?version_id={{.CurrentVersion.ID}}">
-                {{svg "octicon-arrow-left"}} 返回产品
-            </a>
-        </div>
+		<nav class="odm-breadcrumb" aria-label="面包屑">
+			<a href="{{AppSubUrl}}/odm">工作台</a>
+			<span class="sep">/</span>
+			<a href="{{AppSubUrl}}/odm/products">产品库</a>
+			<span class="sep">/</span>
+			<a href="{{AppSubUrl}}/odm/products/{{.Product.ID}}?version_id={{.CurrentVersion.ID}}">{{.Product.ProductName}}</a>
+			<span class="sep">/</span>
+			<span>工程变更工作区</span>
+		</nav>
 
-        <div class="ui divider"></div>
+		<div class="odm-page-header">
+			<div class="odm-page-header-main">
+				<h1 class="odm-page-title">工程变更工作区</h1>
+				<div class="odm-page-desc">
+					{{.Product.ProductName}}
+					· {{.CurrentVersion.VersionCode}}
+					{{if .CurrentVersion.VersionName}} · {{.CurrentVersion.VersionName}}{{end}}
+				</div>
+			</div>
+			<div class="odm-page-actions">
+				<a class="ui button" href="{{AppSubUrl}}/odm/products/{{.Product.ID}}?version_id={{.CurrentVersion.ID}}">
+					{{svg "octicon-arrow-left"}} 返回产品
+				</a>
+			</div>
+		</div>
 
-        <!-- 工作区概况 -->
-        <div class="tw-flex tw-flex-wrap tw-gap-3 tw-mb-4">
-            <div class="ui segment tw-flex-1">
-                <div class="text grey">产品</div>
-                <strong>{{.Product.ProductName}}</strong>
-            </div>
-            <div class="ui segment tw-flex-1">
-                <div class="text grey">当前版本</div>
-                <strong>{{.CurrentVersion.VersionCode}}</strong>
-            </div>
-            <div class="ui segment tw-flex-1">
-                <div class="text grey">待提交事项</div>
-                <strong>{{.ChangeCount}}</strong>
-            </div>
-        </div>
+		<div class="odm-stat-grid">
+			<div class="ui segment odm-stat-card">
+				<div class="odm-stat-label">产品</div>
+				<div class="odm-stat-value is-compact">{{.Product.ProductName}}</div>
+			</div>
+			<div class="ui segment odm-stat-card">
+				<div class="odm-stat-label">当前版本</div>
+				<div class="odm-stat-value is-compact">{{.CurrentVersion.VersionCode}}</div>
+			</div>
+			<div class="ui segment odm-stat-card">
+				<div class="odm-stat-label">待提交事项</div>
+				<div class="odm-stat-value">{{.ChangeCount}}</div>
+			</div>
+		</div>
 
-         <!-- 发版审批状态提示 -->
-        {{if .HasActiveRelease}}
-            <div class="ui warning message">
-                <div class="header">
-                    <i class="octicon octicon-tag"></i>
-                    当前产品版本正在发版审批
-                </div>
+		{{if .HasActiveRelease}}
+			<div class="ui warning message">
+				<div class="header">
+					<i class="octicon octicon-tag"></i>
+					当前产品版本正在发版审批
+				</div>
+				<p>本次发版已经冻结当前 Commit 和 BOM 快照。</p>
+				<p>
+					你仍然可以新增、修改或撤销工程资料及 BOM 变更，
+					但这些变更不会纳入当前发版。
+					在发版审批结束之前，禁止提交工程变更。
+				</p>
+				<a href="{{AppSubUrl}}/odm/products/{{.Product.ID}}?tab=releases&amp;version_id={{.CurrentVersion.ID}}">
+					查看发版任务
+					{{svg "octicon-arrow-right"}}
+				</a>
+			</div>
+		{{end}}
 
-                <p>
-                    本次发版已经冻结当前 Commit 和 BOM 快照。
-                </p>
+		{{if eq .Workspace.Status "open"}}
 
-                <p>
-                    你仍然可以新增、修改或撤销工程资料及 BOM 变更，
-                    但这些变更不会纳入当前发版。
-                    在发版审批结束之前，禁止提交工程变更。
-                </p>
+		<div class="ui top attached tabular menu odm-tab-menu">
+			<a class="{{if eq .WorkspaceTab "files"}}active {{end}}item"
+				href="{{AppSubUrl}}/odm/products/{{.Product.ID}}/workspace?version_id={{.CurrentVersion.ID}}&amp;tab=files">
+				{{svg "octicon-file-directory"}} 工程资料
+				<span class="ui mini label">{{.FileChangeCount}}</span>
+			</a>
+			<a class="{{if eq .WorkspaceTab "bom"}}active {{end}}item"
+				href="{{AppSubUrl}}/odm/products/{{.Product.ID}}/workspace?version_id={{.CurrentVersion.ID}}&amp;tab=bom">
+				{{svg "octicon-list-unordered"}} BOM
+				<span class="ui mini label">{{.BOMChangeCount}}</span>
+			</a>
+		</div>
 
-                <a href="{{AppSubUrl}}/odm/products/{{.Product.ID}}?tab=releases&amp;version_id={{.CurrentVersion.ID}}">
-                    查看发版任务
-                    {{svg "octicon-arrow-right"}}
-                </a>
-            </div>
-        {{end}}
+		<div class="ui bottom attached segment odm-panel">
+			{{if eq .WorkspaceTab "files"}}
+				{{template "odm/commit_workspace_files" .}}
+			{{else if eq .WorkspaceTab "bom"}}
+				{{template "odm/commit_workspace_bom" .}}
+			{{end}}
+		</div>
 
-        <!-- Body：根据工作区状态显示操作 -->
-        {{if eq .Workspace.Status "open"}}
+		<div class="ui segment odm-panel" id="workspace-change-list">
+			<div class="odm-panel-header">
+				<h3 class="odm-panel-title">待提交变更清单</h3>
+				<span class="ui orange label">{{.ChangeCount}} 项</span>
+			</div>
+			<p class="text grey">
+				所有工程资料及 BOM 操作统一汇总于此。撤销操作将分别更新文件工作区或 BOM 变更记录。
+			</p>
+			<div class="odm-table-wrap">
+				<table class="ui very basic table">
+					<thead>
+						<tr>
+							<th>类型</th>
+							<th>变更对象</th>
+							<th>操作</th>
+							<th>变更内容</th>
+							<th>记录时间</th>
+							<th class="right aligned">操作</th>
+						</tr>
+					</thead>
+					<tbody>
+						{{range $item := .WorkspaceItems}}
+						<tr>
+							<td>
+								{{if eq $item.Category "file"}}
+									<span class="ui blue basic label">工程资料</span>
+								{{else}}
+									<span class="ui purple basic label">BOM</span>
+								{{end}}
+							</td>
+							<td><code>{{$item.Target}}</code></td>
+							<td>
+								{{if eq $item.Operation "create"}}
+									<span class="ui green label">新增</span>
+								{{else if eq $item.Operation "update"}}
+									<span class="ui blue label">修改</span>
+								{{else}}
+									<span class="ui red label">删除</span>
+								{{end}}
+							</td>
+							<td>{{$item.Description}}</td>
+							<td>
+								{{if eq $item.Category "bom"}}
+									{{DateUtils.TimeSince $item.CreatedAt}}
+								{{else}}
+									-
+								{{end}}
+							</td>
+							<td class="right aligned">
+								{{if eq $item.Category "file"}}
+									<form method="post"
+										action="{{AppSubUrl}}/odm/products/{{$.Product.ID}}/workspace/remove"
+										data-confirm="确定撤销该文件变更吗？">
+										{{$.CsrfTokenHtml}}
+										<input type="hidden" name="version_id" value="{{$.CurrentVersion.ID}}">
+										<input type="hidden" name="path" value="{{$item.Target}}">
+										<button type="submit" class="ui tiny basic button">
+											{{svg "octicon-undo"}} 撤销
+										</button>
+									</form>
+								{{else}}
+									<form method="post"
+										action="{{AppSubUrl}}/odm/products/{{$.Product.ID}}/bom/changes/{{$item.RecordID}}/cancel"
+										data-confirm="确定撤销该 BOM 变更吗？">
+										{{$.CsrfTokenHtml}}
+										<input type="hidden" name="version_id" value="{{$.CurrentVersion.ID}}">
+										<button type="submit" class="ui tiny basic button">
+											{{svg "octicon-undo"}} 撤销
+										</button>
+									</form>
+								{{end}}
+							</td>
+						</tr>
+						{{else}}
+						<tr>
+							<td colspan="6" class="center aligned text grey">
+								当前没有待提交变更，请先在上方操作区添加工程资料或 BOM 变更。
+							</td>
+						</tr>
+						{{end}}
+					</tbody>
+				</table>
+			</div>
+		</div>
 
-        <div class="ui top attached tabular menu">
-            <a class="{{if eq .WorkspaceTab "files"}}active {{end}}item"
-                href="{{AppSubUrl}}/odm/products/{{.Product.ID}}/workspace?version_id={{.CurrentVersion.ID}}&amp;tab=files">
-                {{svg "octicon-file-directory"}} 工程资料
-                <span class="ui mini label">{{.FileChangeCount}}</span>
-            </a>
-            <a class="{{if eq .WorkspaceTab "bom"}}active {{end}}item"
-                href="{{AppSubUrl}}/odm/products/{{.Product.ID}}/workspace?version_id={{.CurrentVersion.ID}}&amp;tab=bom">
-                {{svg "octicon-list-unordered"}} BOM
-                <span class="ui mini label">{{.BOMChangeCount}}</span>
-            </a>
-        </div>
+		<div class="ui segment odm-panel" id="workspace-commit-footer">
+			<div class="odm-panel-header">
+				<h3 class="odm-panel-title">提交工程变更</h3>
+			</div>
+			<form class="ui form"
+				method="post"
+				action="{{AppSubUrl}}/odm/products/{{.Product.ID}}/commit">
+				{{.CsrfTokenHtml}}
+				<input type="hidden" name="version_id" value="{{.CurrentVersion.ID}}">
+				<div class="required field">
+					<label>变更标题</label>
+					<input type="text" name="title" maxlength="200"
+						placeholder="例如：更新产品配方及包装资料" required>
+				</div>
+				<div class="required field">
+					<label>变更原因</label>
+					<textarea name="reason" rows="3"
+						placeholder="说明本次工程变更的原因" required></textarea>
+				</div>
+				<div class="field">
+					<label>变更说明</label>
+					<textarea name="description" rows="3"
+						placeholder="补充本次文件及 BOM 变更的具体内容"></textarea>
+				</div>
+				<div class="field">
+					<label>关联工单（可选）</label>
+					<select name="issue_index">
+						<option value="">不关联工单</option>
+						{{range $issue := .OpenIssues}}
+							<option value="{{$issue.Index}}">
+								#{{$issue.Index}} - {{$issue.Title}}
+							</option>
+						{{end}}
+					</select>
+				</div>
+				<div class="ui divider"></div>
+				<div class="tw-flex tw-items-center tw-justify-between tw-flex-wrap tw-gap-3">
+					<div>
+						<strong>本次提交包含 {{.ChangeCount}} 项变更</strong>
+						<div class="text grey">
+							工程资料 {{.FileChangeCount}} 项，
+							BOM {{.BOMChangeCount}} 项
+						</div>
+					</div>
+					<button type="submit" class="ui primary button"
+						{{if or (eq .ChangeCount 0) .HasActiveRelease}}disabled{{end}}>
+						{{svg "octicon-git-commit"}}
+						{{if .HasActiveRelease}}
+							发版审批中，暂不能提交
+						{{else}}
+							提交工程变更
+						{{end}}
+					</button>
+				</div>
+			</form>
+		</div>
 
-        <div class="ui bottom attached segment">
-            {{if eq .WorkspaceTab "files"}}
-                {{template "odm/commit_workspace_files" .}}
-            {{else if eq .WorkspaceTab "bom"}}
-                {{template "odm/commit_workspace_bom" .}}
-            {{end}}
-        </div>
+		{{else if or (eq .Workspace.Status "committing") (eq .Workspace.Status "recovery_required")}}
 
-        <!-- 统一变更清单 -->
-        <div class="ui segment tw-mt-4" id="workspace-change-list">
-            <div class="tw-flex tw-items-center tw-justify-between tw-flex-wrap tw-gap-2">
-                <h3>待提交变更清单</h3>
-                <span class="ui orange label">{{.ChangeCount}} 项</span>
-            </div>
+		<div class="ui warning message">
+			<div class="header">工程变更需要恢复</div>
+			<p>
+				当前工作区处于异常状态，系统已暂停编辑和重复提交。
+				请执行恢复操作，由系统识别原工程变更记录并继续应用物料清单。
+			</p>
+			<p>
+				当前状态：
+				<strong>{{.Workspace.Status}}</strong>
+			</p>
+			{{if .Workspace.CommitSHA}}
+			<p>
+				变更编号：
+				<code>{{.Workspace.CommitSHA}}</code>
+			</p>
+			{{else}}
+			<p>
+				尚未保存变更编号，恢复程序将通过工作区唯一标识检查工程变更历史。
+			</p>
+			{{end}}
+		</div>
 
-            <p class="text grey">
-                所有工程资料及 BOM 操作统一汇总于此。撤销操作将分别更新文件工作区或 BOM 变更记录。
-            </p>
+		<div class="ui segment odm-panel">
+			<div class="odm-panel-header">
+				<h3 class="odm-panel-title">恢复工程变更</h3>
+			</div>
+			<p class="text grey">
+				恢复操作不会重新提交工程变更，只会识别已有记录并完成必要的数据应用。
+			</p>
+			<form method="post"
+				action="{{AppSubUrl}}/odm/products/{{.Product.ID}}/workspace/recover">
+				{{.CsrfTokenHtml}}
+				<input type="hidden" name="version_id" value="{{.CurrentVersion.ID}}">
+				<button type="submit" class="ui primary button" data-confirm="确认执行工程变更恢复吗？">
+					{{svg "octicon-sync"}} 恢复工程变更
+				</button>
+			</form>
+		</div>
 
-            <table class="ui very basic table">
-                <thead>
-                    <tr>
-                        <th>类型</th>
-                        <th>变更对象</th>
-                        <th>操作</th>
-                        <th>变更内容</th>
-                        <th>记录时间</th>
-                        <th class="right aligned">操作</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {{range $item := .WorkspaceItems}}
-                    <tr>
-                        <td>
-                            {{if eq $item.Category "file"}}
-                                <span class="ui blue basic label">工程资料</span>
-                            {{else}}
-                                <span class="ui purple basic label">BOM</span>
-                            {{end}}
-                        </td>
-                        <td><code>{{$item.Target}}</code></td>
-                        <td>
-                            {{if eq $item.Operation "create"}}
-                                <span class="ui green label">新增</span>
-                            {{else if eq $item.Operation "update"}}
-                                <span class="ui blue label">修改</span>
-                            {{else}}
-                                <span class="ui red label">删除</span>
-                            {{end}}
-                        </td>
-                        <td>{{$item.Description}}</td>
-                        <td>
-                            {{if eq $item.Category "bom"}}
-                                {{DateUtils.TimeSince $item.CreatedAt}}
-                            {{else}}
-                                -
-                            {{end}}
-                        </td>
-                        <td class="right aligned">
-                            {{if eq $item.Category "file"}}
-                                <form method="post"
-                                    action="{{AppSubUrl}}/odm/products/{{$.Product.ID}}/workspace/remove"
-                                    data-confirm="确定撤销该文件变更吗？">
-                                    {{$.CsrfTokenHtml}}
-                                    <input type="hidden" name="version_id" value="{{$.CurrentVersion.ID}}">
-                                    <input type="hidden" name="path" value="{{$item.Target}}">
-                                    <button type="submit" class="ui tiny basic button">
-                                        {{svg "octicon-undo"}} 撤销
-                                    </button>
-                                </form>
-                            {{else}}
-                                <form method="post"
-                                    action="{{AppSubUrl}}/odm/products/{{$.Product.ID}}/bom/changes/{{$item.RecordID}}/cancel"
-                                    data-confirm="确定撤销该 BOM 变更吗？">
-                                    {{$.CsrfTokenHtml}}
-                                    <input type="hidden" name="version_id" value="{{$.CurrentVersion.ID}}">
-                                    <button type="submit" class="ui tiny basic button">
-                                        {{svg "octicon-undo"}} 撤销
-                                    </button>
-                                </form>
-                            {{end}}
-                        </td>
-                    </tr>
-                    {{else}}
-                    <tr>
-                        <td colspan="6" class="center aligned text grey">
-                            当前没有待提交变更，请先在上方操作区添加工程资料或 BOM 变更。
-                        </td>
-                    </tr>
-                    {{end}}
-                </tbody>
-            </table>
-        </div>
+		{{else}}
 
-        <!-- Footer：Commit 事件 -->
-        <div class="ui segment tw-mt-4" id="workspace-commit-footer">
-            <h3>提交工程变更</h3>
+		<div class="ui positive message">
+			<div class="header">工程变更已完成</div>
+			<p>变更编号：<code>{{.Workspace.CommitSHA}}</code></p>
+		</div>
 
-            <form class="ui form"
-                method="post"
-                action="{{AppSubUrl}}/odm/products/{{.Product.ID}}/commit">
-
-                {{.CsrfTokenHtml}}
-                <input type="hidden" name="version_id" value="{{.CurrentVersion.ID}}">
-
-                <div class="required field">
-                    <label>变更标题</label>
-                    <input type="text" name="title" maxlength="200"
-                        placeholder="例如：更新产品配方及包装资料" required>
-                </div>
-
-                <div class="required field">
-                    <label>变更原因</label>
-                    <textarea name="reason" rows="3"
-                        placeholder="说明本次工程变更的原因" required></textarea>
-                </div>
-
-                <div class="field">
-                    <label>变更说明</label>
-                    <textarea name="description" rows="3"
-                        placeholder="补充本次文件及 BOM 变更的具体内容"></textarea>
-                </div>
-
-                <div class="field">
-                    <label>关联工单（可选）</label>
-                    <select name="issue_index">
-                        <option value="">不关联工单</option>
-                        {{range $issue := .OpenIssues}}
-                            <option value="{{$issue.Index}}">
-                                #{{$issue.Index}} - {{$issue.Title}}
-                            </option>
-                        {{end}}
-                    </select>
-                </div>
-
-                <div class="ui divider"></div>
-
-                <div class="tw-flex tw-items-center tw-justify-between tw-flex-wrap tw-gap-3">
-                    <div>
-                        <strong>本次提交包含 {{.ChangeCount}} 项变更</strong>
-                        <div class="text grey">
-                            工程资料 {{.FileChangeCount}} 项，
-                            BOM {{.BOMChangeCount}} 项
-                        </div>
-                    </div>
-                    <button type="submit" class="ui primary button"
-                        {{if or (eq .ChangeCount 0) .HasActiveRelease}}disabled{{end}}>
-                        {{svg "octicon-git-commit"}}
-                        {{if .HasActiveRelease}}
-                            发版审批中，暂不能提交
-                        {{else}}
-                            提交工程变更
-                        {{end}}
-                    </button>
-                </div>
-            </form>
-        </div>
-
-
-        {{else if or (eq .Workspace.Status "committing") (eq .Workspace.Status "recovery_required")}}
-
-        <div class="ui warning message">
-            <div class="header">
-                工程变更需要恢复
-            </div>
-
-            <p>
-                当前工作区处于异常状态，系统已暂停编辑和重复提交。
-                请执行恢复操作，由系统识别原工程变更记录并继续应用物料清单。
-            </p>
-
-            <p>
-                当前状态：
-                <strong>{{.Workspace.Status}}</strong>
-            </p>
-
-            {{if .Workspace.CommitSHA}}
-            <p>
-                变更编号：
-                <code>{{.Workspace.CommitSHA}}</code>
-            </p>
-            {{else}}
-            <p>
-                尚未保存变更编号，恢复程序将通过工作区唯一标识检查工程变更历史。
-            </p>
-            {{end}}
-        </div>
-
-        <div class="ui segment">
-            <h3>恢复工程变更</h3>
-
-            <p class="text grey">
-                恢复操作不会重新提交工程变更，只会识别已有记录并完成必要的数据应用。
-            </p>
-
-            <form method="post"
-                action="{{AppSubUrl}}/odm/products/{{.Product.ID}}/workspace/recover">
-
-                {{.CsrfTokenHtml}}
-
-                <input type="hidden"
-                    name="version_id"
-                    value="{{.CurrentVersion.ID}}">
-
-                <button type="submit"
-                    class="ui primary button"
-                    data-confirm="确认执行工程变更恢复吗？">
-
-                    {{svg "octicon-sync"}} 恢复工程变更
-                </button>
-            </form>
-        </div>
-
-        {{else}}
-
-        <div class="ui positive message">
-            <div class="header">工程变更已完成</div>
-            <p>变更编号：<code>{{.Workspace.CommitSHA}}</code></p>
-        </div>
-
-        {{end}}
-
-    </div>
+		{{end}}
+	</div>
 </div>
 
 {{template "base/footer" .}}

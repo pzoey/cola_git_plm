@@ -1,118 +1,119 @@
 {{template "base/head" .}}
 
-<div role="main" aria-label="物料详情" class="page-content">
-	<div class="ui container" style="padding-top:24px;padding-bottom:40px;">
+<div role="main" aria-label="物料详情" class="page-content odm-page">
+	<div class="ui container">
 		{{template "base/alert" .}}
 
-		<div class="tw-text-sm tw-mb-3">
+		<nav class="odm-breadcrumb" aria-label="面包屑">
 			<a href="{{AppSubUrl}}/odm">工作台</a>
-			<span class="text grey">/</span>
+			<span class="sep">/</span>
 			<a href="{{AppSubUrl}}/odm/materials">物料库</a>
-			<span class="text grey">/</span>
-			<span class="text grey">{{.Material.MaterialName}}</span>
-		</div>
+			<span class="sep">/</span>
+			<span>{{.Material.MaterialName}}</span>
+		</nav>
 
-		<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:20px;">
-			<div>
-				<h1 style="font-size:25px;font-weight:700;margin:0 0 6px;">{{.Material.MaterialName}}</h1>
-				<div class="text grey"><code>{{.Material.MaterialCode}}</code>{{if .Material.CategoryName}} · {{.Material.CategoryName}}{{end}}</div>
+		<div class="odm-detail-header">
+			<div class="odm-page-header-main">
+				<div class="odm-detail-code"><code>{{.Material.MaterialCode}}</code></div>
+				<h1 class="odm-detail-title">{{.Material.MaterialName}}</h1>
+				<div class="odm-detail-meta">{{if .Material.CategoryName}}{{.Material.CategoryName}}{{else}}未分类{{end}}</div>
 			</div>
-			<a class="ui button" href="{{AppSubUrl}}/odm/materials">返回物料库</a>
+			<div class="odm-page-actions">
+				<a class="ui button" href="{{AppSubUrl}}/odm/materials">返回物料库</a>
+			</div>
 		</div>
 
-		<div class="ui segment">
-			<div class="ui two column stackable grid">
-				<div class="column">
-					<div style="display:flex;gap:16px;align-items:flex-start;padding:8px 12px 8px 0;">
-						<div class="text grey" style="flex:0 0 8em;white-space:nowrap;">规格</div>
-						<div style="min-width:0;overflow-wrap:anywhere;"><strong>{{if .Material.Specification}}{{.Material.Specification}}{{else}}未填写{{end}}</strong></div>
+		<div class="odm-layout">
+			<div class="odm-layout-main">
+				<div class="ui segment odm-panel">
+					<div class="odm-panel-header">
+						<h3 class="odm-panel-title">参与产品</h3>
 					</div>
-				</div>
-				<div class="column">
-					<div style="display:flex;gap:16px;align-items:flex-start;padding:8px 12px 8px 0;">
-						<div class="text grey" style="flex:0 0 8em;white-space:nowrap;">单位</div>
-						<div style="min-width:0;overflow-wrap:anywhere;"><strong>{{if .Material.Unit}}{{.Material.Unit}}{{else}}未填写{{end}}</strong></div>
-					</div>
-				</div>
-				<div class="column">
-					<div style="display:flex;gap:16px;align-items:flex-start;padding:8px 12px 8px 0;">
-						<div class="text grey" style="flex:0 0 8em;white-space:nowrap;">供应商</div>
-						<div style="min-width:0;overflow-wrap:anywhere;"><strong>{{if .Material.SupplierName}}{{.Material.SupplierName}}{{else}}未填写{{end}}</strong></div>
-					</div>
-				</div>
-				<div class="column">
-					<div style="display:flex;gap:16px;align-items:flex-start;padding:8px 12px 8px 0;">
-						<div class="text grey" style="flex:0 0 8em;white-space:nowrap;">供应商物料编码</div>
-						<div style="min-width:0;overflow-wrap:anywhere;"><strong>{{if .Material.SupplierMaterialCode}}{{.Material.SupplierMaterialCode}}{{else}}未填写{{end}}</strong></div>
-					</div>
-				</div>
-				<div class="column">
-					<div style="display:flex;gap:16px;align-items:flex-start;padding:8px 12px 8px 0;">
-						<div class="text grey" style="flex:0 0 8em;white-space:nowrap;">品牌</div>
-						<div style="min-width:0;overflow-wrap:anywhere;"><strong>{{if .Material.Brand}}{{.Material.Brand}}{{else}}未填写{{end}}</strong></div>
-					</div>
-				</div>
-				<div class="column">
-					<div style="display:flex;gap:16px;align-items:flex-start;padding:8px 12px 8px 0;">
-						<div class="text grey" style="flex:0 0 8em;white-space:nowrap;">储存条件</div>
-						<div style="min-width:0;overflow-wrap:anywhere;"><strong>{{if .Material.StorageCondition}}{{.Material.StorageCondition}}{{else}}未填写{{end}}</strong></div>
+					<div class="text grey tw-mb-3">按产品分支展示，版本列为该分支已正式发布的 Tag。</div>
+					<div class="odm-table-wrap">
+						<table class="ui very basic table">
+							<thead>
+								<tr>
+									<th>产品</th>
+									<th>分支</th>
+									<th>版本</th>
+									<th>分支状态</th>
+								</tr>
+							</thead>
+							<tbody>
+								{{range $item := .Participations}}
+								<tr>
+									<td>
+										<a href="{{AppSubUrl}}/odm/products/{{$item.ProductID}}?version_id={{$item.ProductVersionID}}">
+											<strong>{{$item.ProductName}}</strong>
+										</a>
+										<div class="text grey tw-text-sm"><code>{{$item.ProductCode}}</code></div>
+									</td>
+									<td>
+										<a href="{{AppSubUrl}}/odm/products/{{$item.ProductID}}?tab=files&amp;version_id={{$item.ProductVersionID}}">
+											{{if $item.VersionName}}{{$item.VersionName}}{{else}}{{$item.VersionCode}}{{end}}
+										</a>
+										{{if $item.VersionName}}
+											<div class="text grey tw-text-sm"><code>{{$item.VersionCode}}</code></div>
+										{{end}}
+									</td>
+									<td>
+										{{range $tag := $item.ReleaseTags}}
+											<span class="ui mini label tw-mb-1">{{$tag}}</span>
+										{{else}}
+											<span class="text grey">未正式发布</span>
+										{{end}}
+									</td>
+									<td>{{$item.VersionStatus}}</td>
+								</tr>
+								{{else}}
+								<tr>
+									<td colspan="4" class="center aligned text grey">该物料还没有进入任何产品的物料清单</td>
+								</tr>
+								{{end}}
+							</tbody>
+						</table>
 					</div>
 				</div>
 			</div>
-			{{if .Material.Remark}}
-				<div class="ui divider"></div>
-				<div style="display:flex;gap:16px;align-items:flex-start;padding:8px 12px 8px 0;">
-					<div class="text grey" style="flex:0 0 8em;white-space:nowrap;">备注</div>
-					<div style="min-width:0;overflow-wrap:anywhere;white-space:pre-wrap;">{{.Material.Remark}}</div>
-				</div>
-			{{end}}
-		</div>
 
-		<div class="ui segment">
-			<h3>参与产品</h3>
-			<div class="text grey tw-mb-3">按产品分支展示，版本列为该分支已正式发布的 Tag。</div>
-			<table class="ui table">
-				<thead>
-					<tr>
-						<th>产品</th>
-						<th>分支</th>
-						<th>版本</th>
-						<th>分支状态</th>
-					</tr>
-				</thead>
-				<tbody>
-					{{range $item := .Participations}}
-					<tr>
-						<td>
-							<a href="{{AppSubUrl}}/odm/products/{{$item.ProductID}}?version_id={{$item.ProductVersionID}}">
-								<strong>{{$item.ProductName}}</strong>
-							</a>
-							<div class="text grey tw-text-sm"><code>{{$item.ProductCode}}</code></div>
-						</td>
-						<td>
-							<a href="{{AppSubUrl}}/odm/products/{{$item.ProductID}}?tab=files&amp;version_id={{$item.ProductVersionID}}">
-								{{if $item.VersionName}}{{$item.VersionName}}{{else}}{{$item.VersionCode}}{{end}}
-							</a>
-							{{if $item.VersionName}}
-								<div class="text grey tw-text-sm"><code>{{$item.VersionCode}}</code></div>
-							{{end}}
-						</td>
-						<td>
-							{{range $tag := $item.ReleaseTags}}
-								<span class="ui mini label tw-mb-1">{{$tag}}</span>
-							{{else}}
-								<span class="text grey">未正式发布</span>
-							{{end}}
-						</td>
-						<td>{{$item.VersionStatus}}</td>
-					</tr>
-					{{else}}
-					<tr>
-						<td colspan="4" class="center aligned text grey">该物料还没有进入任何产品的物料清单</td>
-					</tr>
+			<aside class="odm-layout-side">
+				<div class="ui segment odm-panel">
+					<div class="odm-panel-header">
+						<h3 class="odm-panel-title">物料属性</h3>
+					</div>
+					<div class="odm-kv-row">
+						<div class="odm-kv-label">规格</div>
+						<div class="odm-kv-value"><strong>{{if .Material.Specification}}{{.Material.Specification}}{{else}}未填写{{end}}</strong></div>
+					</div>
+					<div class="odm-kv-row">
+						<div class="odm-kv-label">单位</div>
+						<div class="odm-kv-value"><strong>{{if .Material.Unit}}{{.Material.Unit}}{{else}}未填写{{end}}</strong></div>
+					</div>
+					<div class="odm-kv-row">
+						<div class="odm-kv-label">供应商</div>
+						<div class="odm-kv-value"><strong>{{if .Material.SupplierName}}{{.Material.SupplierName}}{{else}}未填写{{end}}</strong></div>
+					</div>
+					<div class="odm-kv-row">
+						<div class="odm-kv-label">供应商物料编码</div>
+						<div class="odm-kv-value"><strong>{{if .Material.SupplierMaterialCode}}{{.Material.SupplierMaterialCode}}{{else}}未填写{{end}}</strong></div>
+					</div>
+					<div class="odm-kv-row">
+						<div class="odm-kv-label">品牌</div>
+						<div class="odm-kv-value"><strong>{{if .Material.Brand}}{{.Material.Brand}}{{else}}未填写{{end}}</strong></div>
+					</div>
+					<div class="odm-kv-row">
+						<div class="odm-kv-label">储存条件</div>
+						<div class="odm-kv-value"><strong>{{if .Material.StorageCondition}}{{.Material.StorageCondition}}{{else}}未填写{{end}}</strong></div>
+					</div>
+					{{if .Material.Remark}}
+						<div class="odm-kv-row">
+							<div class="odm-kv-label">备注</div>
+							<div class="odm-kv-value odm-pre">{{.Material.Remark}}</div>
+						</div>
 					{{end}}
-				</tbody>
-			</table>
+				</div>
+			</aside>
 		</div>
 	</div>
 </div>

@@ -5,14 +5,13 @@
     data-create-url="{{AppSubUrl}}/odm/products/{{.Product.ID}}/bom/create"
     data-update-url="{{AppSubUrl}}/odm/products/{{.Product.ID}}/bom/{bom_id}/update">
 
-    <div class="tw-flex tw-items-center tw-justify-between tw-flex-wrap tw-gap-3">
+    <div class="odm-panel-header">
         <div>
-            <h3>产品 BOM 管理</h3>
-            <div class="text grey">
+            <h3 class="odm-panel-title">产品 BOM 管理</h3>
+            <div class="text grey tw-text-sm tw-mt-1">
                 {{.CurrentVersion.VersionCode}} · {{.CurrentVersion.BranchName}}
             </div>
         </div>
-
         <button type="button" class="ui primary button" data-action="bom-create">
             {{svg "octicon-plus"}} 新增物料
         </button>

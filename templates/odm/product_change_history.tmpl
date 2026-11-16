@@ -1,25 +1,25 @@
 {{template "base/head" .}}
 
-<div role="main" aria-label="工程变更历史" class="page-content">
-	<div class="ui container" style="padding-top:24px;padding-bottom:40px;">
+<div role="main" aria-label="工程变更历史" class="page-content odm-page">
+	<div class="ui container">
 		{{template "base/alert" .}}
 
-		<div class="tw-text-sm tw-mb-3">
+		<nav class="odm-breadcrumb" aria-label="面包屑">
 			<a href="{{AppSubUrl}}/odm">工作台</a>
-			<span class="text grey">/</span>
+			<span class="sep">/</span>
 			<a href="{{AppSubUrl}}/odm/products">产品库</a>
-			<span class="text grey">/</span>
+			<span class="sep">/</span>
 			{{if .Product}}
 				<a href="{{.ProductURL}}">{{.Product.ProductName}}</a>
-				<span class="text grey">/</span>
+				<span class="sep">/</span>
 			{{end}}
-			<span class="text grey">工程变更历史</span>
-		</div>
+			<span>工程变更历史</span>
+		</nav>
 
-		<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:20px;">
-			<div>
-				<h1 style="font-size:25px;font-weight:700;margin:0 0 6px;">工程变更历史</h1>
-				<div class="text grey">
+		<div class="odm-page-header">
+			<div class="odm-page-header-main">
+				<h1 class="odm-page-title">工程变更历史</h1>
+				<div class="odm-page-desc">
 					{{if .Product}}{{.Product.ProductName}}{{end}}
 					{{if .CurrentVersion}}
 						· {{if .CurrentVersion.VersionName}}{{.CurrentVersion.VersionName}}{{else}}{{.CurrentVersion.VersionCode}}{{end}}
@@ -27,32 +27,34 @@
 				</div>
 			</div>
 			{{if .ProductURL}}
-				<a class="ui button" href="{{.ProductURL}}">{{svg "octicon-arrow-left"}} 返回产品工作台</a>
+				<div class="odm-page-actions">
+					<a class="ui button" href="{{.ProductURL}}">{{svg "octicon-arrow-left"}} 返回产品工作台</a>
+				</div>
 			{{end}}
 		</div>
 
 		{{if .FileError}}
 			<div class="ui warning message">{{.FileError}}</div>
 		{{else if .Changes}}
-			<div class="ui segment" style="padding:0;">
+			<div class="ui segment odm-panel odm-panel-flush">
 				{{range $item := .Changes}}
-					<a href="{{AppSubUrl}}/odm/products/{{$.Product.ID}}/changes/{{$item.SHA}}{{if $.CurrentVersionID}}?version_id={{$.CurrentVersionID}}{{end}}"
-						style="display:block;padding:16px 18px;border-bottom:1px solid var(--color-secondary);color:var(--color-text);text-decoration:none;">
-						<div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;">
-							<div>
-								<strong>{{$item.Title}}</strong>
+					<a class="odm-entity-row" href="{{AppSubUrl}}/odm/products/{{$.Product.ID}}/changes/{{$item.SHA}}{{if $.CurrentVersionID}}?version_id={{$.CurrentVersionID}}{{end}}">
+						<div class="odm-entity-body">
+							<div class="odm-entity-title">
+								{{$item.Title}}
 								{{if $item.ChangeType}}
 									<span class="ui mini label tw-ml-2">{{$item.ChangeType}}</span>
 								{{end}}
 							</div>
-							<span class="text grey tw-text-sm">变更编号 {{$item.ShortSHA}}</span>
+							<div class="text grey tw-text-sm">
+								{{$item.AuthorName}}
+								{{if $item.CommittedAt}} · {{DateUtils.TimeSince $item.CommittedAt}}{{end}}
+								{{if $item.FileCount}} · {{$item.FileCount}} 个文件{{end}}
+								{{if $item.BOMCount}} · {{$item.BOMCount}} 项物料清单变更{{end}}
+								· 变更编号 {{$item.ShortSHA}}
+							</div>
 						</div>
-						<div class="text grey tw-text-sm tw-mt-1">
-							{{$item.AuthorName}}
-							{{if $item.CommittedAt}} · {{DateUtils.TimeSince $item.CommittedAt}}{{end}}
-							{{if $item.FileCount}} · {{$item.FileCount}} 个文件{{end}}
-							{{if $item.BOMCount}} · {{$item.BOMCount}} 项物料清单变更{{end}}
-						</div>
+						<span class="odm-entity-chevron">{{svg "octicon-chevron-right"}}</span>
 					</a>
 				{{end}}
 			</div>
@@ -69,9 +71,11 @@
 				</div>
 			</div>
 		{{else}}
-			<div class="ui segment" style="padding:40px 20px;text-align:center;">
-				<div style="font-weight:600;">暂无工程变更记录</div>
-				<div class="text grey tw-text-sm tw-mt-2">提交工程资料变更后，这里会显示可追溯的变更历史。</div>
+			<div class="ui segment odm-panel">
+				<div class="odm-empty">
+					<div class="odm-empty-title">暂无工程变更记录</div>
+					<div class="odm-empty-desc">提交工程资料变更后，这里会显示可追溯的变更历史。</div>
+				</div>
 			</div>
 		{{end}}
 	</div>

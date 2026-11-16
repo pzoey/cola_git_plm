@@ -1,62 +1,68 @@
 {{template "base/head" .}}
 
-<div role="main" aria-label="物料库" class="page-content">
-	<div class="ui container" style="padding-top:24px;padding-bottom:40px;">
+<div role="main" aria-label="物料库" class="page-content odm-page">
+	<div class="ui container">
 		{{template "base/alert" .}}
 
-		<div class="tw-text-sm tw-mb-3">
+		<nav class="odm-breadcrumb" aria-label="面包屑">
 			<a href="{{AppSubUrl}}/odm">工作台</a>
-			<span class="text grey">/</span>
-			<span class="text grey">物料库</span>
-		</div>
+			<span class="sep">/</span>
+			<span>物料库</span>
+		</nav>
 
-		<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:28px;">
-			<div>
-				<h1 style="font-size:25px;font-weight:700;margin:0 0 6px;">物料库</h1>
-				<div class="text grey">查看物料资料及其参与的产品分支和正式版本</div>
+		<div class="odm-page-header">
+			<div class="odm-page-header-main">
+				<h1 class="odm-page-title">物料库</h1>
+				<div class="odm-page-desc">查看物料资料及其参与的产品分支和正式版本</div>
 			</div>
 		</div>
 
 		<form method="get" action="{{AppSubUrl}}/odm/materials" class="ui form">
-			<div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:22px;">
-				<div style="display:flex;flex:1;min-width:220px;">
+			<div class="odm-toolbar">
+				<div class="odm-search">
 					<input type="text" name="q" value="{{.Keyword}}" placeholder="搜索物料编码、名称或规格">
 					<button class="ui button" type="submit">{{svg "octicon-search"}}</button>
 				</div>
 			</div>
 		</form>
 
-		<div style="display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:1px solid var(--color-secondary);">
+		<div class="odm-section-meta">
 			<strong>全部物料</strong>
 			<span class="text grey tw-text-sm">共 {{.Total}} 个物料</span>
 		</div>
 
-		{{range $item := .Materials}}
-			<a href="{{AppSubUrl}}/odm/materials/{{$item.ID}}"
-				style="display:flex;align-items:center;gap:16px;padding:20px 12px;border-bottom:1px solid var(--color-secondary);color:var(--color-text);text-decoration:none;">
-				<div style="width:46px;height:46px;flex-shrink:0;border-radius:9px;background:var(--color-secondary-bg);display:flex;align-items:center;justify-content:center;">
-					{{svg "octicon-package" 25}}
-				</div>
-				<div style="flex:1;min-width:0;">
-					<div style="font-size:16px;font-weight:600;margin-bottom:6px;">
-						{{$item.MaterialName}}
-						<span class="text grey tw-text-sm tw-ml-2"><code>{{$item.MaterialCode}}</code></span>
-					</div>
-					<div class="text grey tw-text-sm">
-						{{if $item.CategoryName}}{{$item.CategoryName}}{{else}}未分类{{end}}
-						{{if $item.Specification}} · {{$item.Specification}}{{end}}
-						{{if $item.Unit}} · {{$item.Unit}}{{end}}
-					</div>
-				</div>
-				<div style="flex-shrink:0;color:var(--color-text-light);">
-					{{svg "octicon-chevron-right" 18}}
-				</div>
-			</a>
+		{{if .Materials}}
+			<div class="odm-table-wrap">
+				<table class="ui very basic table">
+					<thead>
+						<tr>
+							<th>物料名称</th>
+							<th>物料编码</th>
+							<th>分类</th>
+							<th>规格</th>
+							<th>单位</th>
+						</tr>
+					</thead>
+					<tbody>
+						{{range $item := .Materials}}
+							<tr>
+								<td>
+									<a href="{{AppSubUrl}}/odm/materials/{{$item.ID}}"><strong>{{$item.MaterialName}}</strong></a>
+								</td>
+								<td><code>{{$item.MaterialCode}}</code></td>
+								<td>{{if $item.CategoryName}}{{$item.CategoryName}}{{else}}未分类{{end}}</td>
+								<td>{{if $item.Specification}}{{$item.Specification}}{{else}}—{{end}}</td>
+								<td>{{if $item.Unit}}{{$item.Unit}}{{else}}—{{end}}</td>
+							</tr>
+						{{end}}
+					</tbody>
+				</table>
+			</div>
+			{{template "base/paginate" .}}
 		{{else}}
-			<div style="text-align:center;padding:65px 20px;">
-				{{svg "octicon-package" 42}}
-				<h3 style="margin-top:16px;">暂无物料</h3>
-				<p class="text grey">还没有找到符合条件的物料。</p>
+			<div class="ui segment odm-empty">
+				<div class="odm-empty-title">暂无物料</div>
+				<div class="odm-empty-desc">还没有找到符合条件的物料。</div>
 			</div>
 		{{end}}
 	</div>

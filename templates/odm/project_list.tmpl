@@ -1,30 +1,32 @@
 {{template "base/head" .}}
 
-<div role="main" aria-label="项目列表" class="page-content">
-	<div class="ui container" style="padding-top:24px;padding-bottom:40px;">
+<div role="main" aria-label="项目列表" class="page-content odm-page">
+	<div class="ui container">
 		{{template "base/alert" .}}
 
-		<div class="tw-text-sm tw-mb-3">
+		<nav class="odm-breadcrumb" aria-label="面包屑">
 			<a href="{{AppSubUrl}}/odm">工作台</a>
-			<span class="text grey">/</span>
-			<span class="text grey">项目列表</span>
-		</div>
+			<span class="sep">/</span>
+			<span>项目列表</span>
+		</nav>
 
-		<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:22px;gap:12px;flex-wrap:wrap;">
-			<div>
-				<h1 style="font-size:25px;font-weight:700;margin:0 0 6px;">项目列表</h1>
-				<div class="text grey">统一管理销售项目、销售目标和关联订单</div>
+		<div class="odm-page-header">
+			<div class="odm-page-header-main">
+				<h1 class="odm-page-title">项目列表</h1>
+				<div class="odm-page-desc">统一管理销售项目、销售目标和关联订单</div>
 			</div>
-			<a class="ui primary button" href="{{AppSubUrl}}/odm/projects/new">{{svg "octicon-plus"}} 新增项目</a>
+			<div class="odm-page-actions">
+				<a class="ui primary button" href="{{AppSubUrl}}/odm/projects/new">{{svg "octicon-plus"}} 新增项目</a>
+			</div>
 		</div>
 
-		<form method="get" action="{{AppSubUrl}}/odm/projects" class="ui form" style="margin-bottom:18px;">
-			<div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
-				<div style="display:flex;flex:1;min-width:220px;">
+		<form method="get" action="{{AppSubUrl}}/odm/projects" class="ui form">
+			<div class="odm-toolbar">
+				<div class="odm-search">
 					<input type="text" name="q" value="{{.Keyword}}" placeholder="搜索项目编号、名称或客户">
 					<button class="ui button" type="submit">{{svg "octicon-search"}}</button>
 				</div>
-				<select name="status" onchange="this.form.submit()" style="width:160px;">
+				<select class="odm-filter-select" name="status" onchange="this.form.submit()">
 					<option value="" {{if eq .Status ""}}selected{{end}}>全部状态</option>
 					<option value="not_started" {{if eq .Status "not_started"}}selected{{end}}>未开始</option>
 					<option value="in_progress" {{if eq .Status "in_progress"}}selected{{end}}>进行中</option>
@@ -34,13 +36,13 @@
 			</div>
 		</form>
 
-		<div style="display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:1px solid var(--color-secondary);">
+		<div class="odm-section-meta">
 			<strong>全部项目</strong>
 			<span class="text grey tw-text-sm">共 {{.Total}} 个项目</span>
 		</div>
 
 		{{if .Projects}}
-			<div style="overflow-x:auto;">
+			<div class="odm-table-wrap">
 				<table class="ui very basic table">
 					<thead>
 						<tr>
@@ -70,10 +72,10 @@
 								<td class="right aligned">{{$item.TargetAmountText}}</td>
 								<td class="right aligned">{{$item.OrderCount}}</td>
 								<td class="right aligned">{{$item.OrderAmountText}}</td>
-								<td style="min-width:160px;">
+								<td class="odm-progress-cell">
 									{{if $item.HasAmountTarget}}
 										<div class="tw-text-xs tw-mb-1">金额 {{$item.AmountProgress}}%</div>
-										<div class="ui tiny progress" style="margin:0;">
+										<div class="ui tiny progress odm-progress">
 											<div class="bar" style="width:{{$item.AmountProgress}}%;"></div>
 										</div>
 									{{else}}
@@ -87,9 +89,9 @@
 			</div>
 			{{template "base/paginate" .}}
 		{{else}}
-			<div class="ui segment" style="padding:40px 20px;text-align:center;margin-top:16px;">
-				<div style="font-weight:600;">暂无符合条件的项目</div>
-				<div class="text grey tw-text-sm tw-mt-2">可以通过“新增项目”录入销售项目。</div>
+			<div class="ui segment odm-empty">
+				<div class="odm-empty-title">暂无符合条件的项目</div>
+				<div class="odm-empty-desc">可以通过「新增项目」录入销售项目。</div>
 			</div>
 		{{end}}
 	</div>

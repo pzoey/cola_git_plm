@@ -1,127 +1,86 @@
-
 {{template "base/head" .}}
 
-<div role="main" aria-label="产品库" class="page-content">
-	<div class="ui container" style="padding-top:24px;padding-bottom:40px;">
-
+<div role="main" aria-label="产品库" class="page-content odm-page">
+	<div class="ui container">
 		{{template "base/alert" .}}
 
-		<!-- 页面标题 -->
-		<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:28px;">
-			<div>
-				<h1 style="font-size:25px;font-weight:700;margin:0 0 6px;">产品库</h1>
-				<div class="text grey">
-					统一管理产品及其工程资料
-				</div>
-			</div>
+		<nav class="odm-breadcrumb" aria-label="面包屑">
+			<a href="{{AppSubUrl}}/odm">工作台</a>
+			<span class="sep">/</span>
+			<span>产品库</span>
+		</nav>
 
-			<button class="ui primary button show-modal"
-				type="button"
-				data-modal="#product-create-wizard">
-				{{svg "octicon-plus"}} 添加产品
-			</button>
+		<div class="odm-page-header">
+			<div class="odm-page-header-main">
+				<h1 class="odm-page-title">产品库</h1>
+				<div class="odm-page-desc">统一管理产品及其工程资料</div>
+			</div>
+			<div class="odm-page-actions">
+				<button class="ui primary button show-modal" type="button" data-modal="#product-create-wizard">
+					{{svg "octicon-plus"}} 添加产品
+				</button>
+			</div>
 		</div>
 
-		<!-- 搜索和排序 -->
 		<form method="get" action="{{AppSubUrl}}/odm/products" class="ui form">
-			<div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:22px;">
-
-				<div style="display:flex;flex:1;min-width:220px;">
-					<input
-						type="text"
-						name="q"
-						value="{{.Keyword}}"
-						placeholder="搜索产品名称或描述..."
-					>
-					<button class="ui button" type="submit">
-						{{svg "octicon-search"}}
-					</button>
+			<div class="odm-toolbar">
+				<div class="odm-search">
+					<input type="text" name="q" value="{{.Keyword}}" placeholder="搜索产品名称或描述...">
+					<button class="ui button" type="submit">{{svg "octicon-search"}}</button>
 				</div>
-
-				<div style="display:flex;align-items:center;gap:8px;">
-					<label class="text grey">排序</label>
-					<select name="sort" onchange="this.form.submit()" style="width:150px;">
+				<label class="odm-filter-label">
+					<span>排序</span>
+					<select class="odm-filter-select" name="sort" onchange="this.form.submit()">
 						<option value="recentupdate" {{if eq .SortType "recentupdate"}}selected{{end}}>最近更新</option>
 						<option value="newest" {{if eq .SortType "newest"}}selected{{end}}>创建时间</option>
 						<option value="alphabetically" {{if eq .SortType "alphabetically"}}selected{{end}}>名称</option>
 					</select>
-				</div>
-
+				</label>
 			</div>
 		</form>
 
-		<!-- 列表标题 -->
-		<div style="display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:1px solid var(--color-secondary);">
+		<div class="odm-section-meta">
 			<strong>全部产品</strong>
 			<span class="text grey tw-text-sm">共 {{.Total}} 个产品</span>
 		</div>
 
-		<!-- 产品列表 -->
-		<div>
-
-			{{range $item := .Products}}
-
-				<a href="{{AppSubUrl}}/odm/products/{{$item.ProductID}}"
-					style="display:flex;align-items:center;gap:16px;padding:20px 12px;border-bottom:1px solid var(--color-secondary);color:var(--color-text);text-decoration:none;">
-
-					<!-- 产品图标 -->
-					<div style="width:46px;height:46px;flex-shrink:0;border-radius:9px;background:var(--color-secondary-bg);display:flex;align-items:center;justify-content:center;">
-						{{svg "octicon-package" 25}}
-					</div>
-
-					<!-- 产品信息 -->
-					<div style="flex:1;min-width:0;">
-
-						<div style="font-size:16px;font-weight:600;margin-bottom:6px;">
-							{{$item.Product.ProductName}}
-							<span class="text grey tw-text-sm tw-ml-2"><code>{{$item.Product.ProductCode}}</code></span>
-						</div>
-
-						<div class="text grey tw-text-sm">
-							{{if $item.Product.Description}}
-								{{$item.Product.Description}}
-							{{else}}
-								暂无产品描述
-							{{end}}
-						</div>
-
-						<div class="text grey tw-text-xs" style="margin-top:9px;">
-							{{svg "octicon-clock" 14}}
-							最近更新于 {{DateUtils.TimeSince $item.Product.UpdatedAt}}
-						</div>
-
-					</div>
-
-					<!-- 进入详情 -->
-					<div style="flex-shrink:0;color:var(--color-text-light);">
-						{{svg "octicon-chevron-right" 18}}
-					</div>
-
-				</a>
-
-			{{else}}
-
-				<div style="text-align:center;padding:65px 20px;">
-					{{svg "octicon-package" 42}}
-					<h3 style="margin-top:16px;">暂无产品</h3>
-					<p class="text grey">
-						还没有找到符合条件的产品。
-					</p>
-
-					<button class="ui primary button show-modal"
-						type="button"
-						data-modal="#product-create-wizard">
-						{{svg "octicon-plus"}} 添加产品
-					</button>
-				</div>
-
-			{{end}}
-
-		</div>
-
-		<!-- 分页 -->
-		{{template "base/paginate" .}}
-
+		{{if .Products}}
+			<div class="odm-table-wrap">
+				<table class="ui very basic table">
+					<thead>
+						<tr>
+							<th>产品名称</th>
+							<th>产品编码</th>
+							<th>描述</th>
+							<th>最近更新</th>
+						</tr>
+					</thead>
+					<tbody>
+						{{range $item := .Products}}
+							<tr>
+								<td>
+									<a href="{{AppSubUrl}}/odm/products/{{$item.ProductID}}"><strong>{{$item.Product.ProductName}}</strong></a>
+								</td>
+								<td><code>{{$item.Product.ProductCode}}</code></td>
+								<td class="text grey">
+									{{if $item.Product.Description}}{{$item.Product.Description}}{{else}}暂无产品描述{{end}}
+								</td>
+								<td class="text grey tw-text-sm">{{DateUtils.TimeSince $item.Product.UpdatedAt}}</td>
+							</tr>
+						{{end}}
+					</tbody>
+				</table>
+			</div>
+			{{template "base/paginate" .}}
+		{{else}}
+			<div class="ui segment odm-empty">
+				<div class="odm-empty-title">暂无产品</div>
+				<div class="odm-empty-desc">还没有找到符合条件的产品。</div>
+				<button class="ui primary button show-modal tw-mt-3" type="button" data-modal="#product-create-wizard">
+					{{svg "octicon-plus"}} 添加产品
+				</button>
+			</div>
+		{{end}}
 	</div>
 </div>
 

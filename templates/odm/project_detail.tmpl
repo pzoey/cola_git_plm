@@ -1,22 +1,22 @@
 {{template "base/head" .}}
 
-<div role="main" aria-label="项目工作台" class="page-content">
-	<div class="ui container" style="padding-top:24px;padding-bottom:40px;">
+<div role="main" aria-label="项目工作台" class="page-content odm-page">
+	<div class="ui container">
 		{{template "base/alert" .}}
 
-		<div class="tw-text-sm tw-mb-3">
+		<nav class="odm-breadcrumb" aria-label="面包屑">
 			<a href="{{AppSubUrl}}/odm">工作台</a>
-			<span class="text grey">/</span>
+			<span class="sep">/</span>
 			<a href="{{AppSubUrl}}/odm/projects">项目列表</a>
-			<span class="text grey">/</span>
-			<span class="text grey">{{.Project.ProjectName}}</span>
-		</div>
+			<span class="sep">/</span>
+			<span>{{.Project.ProjectName}}</span>
+		</nav>
 
-		<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:20px;">
-			<div>
-				<div class="text grey tw-text-sm"><code>{{.Project.ProjectCode}}</code></div>
-				<h1 style="font-size:26px;font-weight:700;margin:4px 0 8px;">{{.Project.ProjectName}}</h1>
-				<div class="text grey">
+		<div class="odm-detail-header">
+			<div class="odm-page-header-main">
+				<div class="odm-detail-code"><code>{{.Project.ProjectCode}}</code></div>
+				<h1 class="odm-detail-title">{{.Project.ProjectName}}</h1>
+				<div class="odm-detail-meta">
 					客户 {{.Project.CustomerName}}
 					· 负责人 {{.Project.OwnerName}}
 					{{if not .Project.PlanStartAt.IsZero}}
@@ -25,34 +25,36 @@
 					{{end}}
 				</div>
 			</div>
-			<span class="ui label">{{.Project.StatusLabel}}</span>
+			<div class="odm-page-actions">
+				<span class="ui label">{{.Project.StatusLabel}}</span>
+			</div>
 		</div>
 
 		{{if .Project.Description}}
-			<div class="ui segment" style="margin-bottom:20px;">
+			<div class="ui segment odm-panel">
 				<div class="text grey tw-text-sm tw-mb-1">项目描述</div>
-				<div style="white-space:pre-wrap;">{{.Project.Description}}</div>
+				<div class="odm-pre">{{.Project.Description}}</div>
 			</div>
 		{{end}}
 
-		<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-bottom:28px;">
-			<div class="ui segment" style="margin:0;padding:16px;">
-				<div class="text grey tw-text-sm">销售数量目标</div>
-				<div style="font-size:22px;font-weight:700;">{{.Project.TargetQuantity}}</div>
+		<div class="odm-stat-grid">
+			<div class="ui segment odm-stat-card">
+				<div class="odm-stat-label">销售数量目标</div>
+				<div class="odm-stat-value">{{.Project.TargetQuantity}}</div>
 			</div>
-			<div class="ui segment" style="margin:0;padding:16px;">
-				<div class="text grey tw-text-sm">销售金额目标</div>
-				<div style="font-size:22px;font-weight:700;">{{.Project.TargetAmountText}}</div>
+			<div class="ui segment odm-stat-card">
+				<div class="odm-stat-label">销售金额目标</div>
+				<div class="odm-stat-value">{{.Project.TargetAmountText}}</div>
 			</div>
-			<div class="ui segment" style="margin:0;padding:16px;">
-				<div class="text grey tw-text-sm">订单数量 / 金额</div>
-				<div style="font-size:22px;font-weight:700;">{{.Project.OrderCount}} / {{.Project.OrderAmountText}}</div>
+			<div class="ui segment odm-stat-card">
+				<div class="odm-stat-label">订单数量 / 金额</div>
+				<div class="odm-stat-value">{{.Project.OrderCount}} / {{.Project.OrderAmountText}}</div>
 			</div>
-			<div class="ui segment" style="margin:0;padding:16px;">
-				<div class="text grey tw-text-sm">完成进度</div>
+			<div class="ui segment odm-stat-card">
+				<div class="odm-stat-label">完成进度</div>
 				{{if .Project.HasAmountTarget}}
 					<div class="tw-text-sm tw-mb-1">金额 {{.Project.AmountProgress}}%</div>
-					<div class="ui tiny progress" style="margin:0;"><div class="bar" style="width:{{.Project.AmountProgress}}%;"></div></div>
+					<div class="ui tiny progress odm-progress"><div class="bar" style="width:{{.Project.AmountProgress}}%;"></div></div>
 				{{else}}
 					<div class="text grey tw-mt-2">未设置金额目标</div>
 				{{end}}
@@ -62,37 +64,39 @@
 			</div>
 		</div>
 
-		<div class="ui stackable grid">
-			<div class="eleven wide column">
-				<div class="ui segment">
-					<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
-						<h3 style="margin:0;">关联订单</h3>
+		<div class="odm-layout">
+			<div class="odm-layout-main">
+				<div class="ui segment odm-panel">
+					<div class="odm-panel-header">
+						<h3 class="odm-panel-title">关联订单</h3>
 					</div>
 					{{if .Orders}}
-						<table class="ui very basic table">
-							<thead>
-								<tr>
-									<th>订单编号</th>
-									<th>订单名称</th>
-									<th class="right aligned">数量</th>
-									<th class="right aligned">金额</th>
-									<th>状态</th>
-									<th>下单日期</th>
-								</tr>
-							</thead>
-							<tbody>
-								{{range $order := .Orders}}
+						<div class="odm-table-wrap">
+							<table class="ui very basic table">
+								<thead>
 									<tr>
-										<td><code>{{$order.OrderCode}}</code></td>
-										<td>{{if $order.OrderName}}{{$order.OrderName}}{{else}}—{{end}}</td>
-										<td class="right aligned">{{$order.Quantity}}</td>
-										<td class="right aligned">{{$order.AmountText}}</td>
-										<td><span class="ui mini label">{{$order.StatusLabel}}</span></td>
-										<td>{{if $order.OrderedAt.IsZero}}—{{else}}{{$order.OrderedAt.Format "2006-01-02"}}{{end}}</td>
+										<th>订单编号</th>
+										<th>订单名称</th>
+										<th class="right aligned">数量</th>
+										<th class="right aligned">金额</th>
+										<th>状态</th>
+										<th>下单日期</th>
 									</tr>
-								{{end}}
-							</tbody>
-						</table>
+								</thead>
+								<tbody>
+									{{range $order := .Orders}}
+										<tr>
+											<td><code>{{$order.OrderCode}}</code></td>
+											<td>{{if $order.OrderName}}{{$order.OrderName}}{{else}}—{{end}}</td>
+											<td class="right aligned">{{$order.Quantity}}</td>
+											<td class="right aligned">{{$order.AmountText}}</td>
+											<td><span class="ui mini label">{{$order.StatusLabel}}</span></td>
+											<td>{{if $order.OrderedAt.IsZero}}—{{else}}{{$order.OrderedAt.Format "2006-01-02"}}{{end}}</td>
+										</tr>
+									{{end}}
+								</tbody>
+							</table>
+						</div>
 					{{else}}
 						<div class="text grey tw-mb-3">还没有关联订单。</div>
 					{{end}}
@@ -141,11 +145,13 @@
 					</form>
 				</div>
 
-				<div class="ui segment">
-					<h3>项目跟进记录</h3>
+				<div class="ui segment odm-panel">
+					<div class="odm-panel-header">
+						<h3 class="odm-panel-title">项目跟进记录</h3>
+					</div>
 					{{if .Logs}}
 						{{range $log := .Logs}}
-							<div style="padding:14px 0;border-bottom:1px solid var(--color-secondary);">
+							<div class="odm-feed-item">
 								<div class="text grey tw-text-sm tw-mb-1">
 									{{$log.AuthorName}} · {{DateUtils.TimeSince $log.CreatedAt}}
 								</div>
@@ -179,12 +185,14 @@
 				</div>
 			</div>
 
-			<div class="five wide column">
-				<div class="ui segment">
-					<h3>关联产品</h3>
+			<aside class="odm-layout-side">
+				<div class="ui segment odm-panel">
+					<div class="odm-panel-header">
+						<h3 class="odm-panel-title">关联产品</h3>
+					</div>
 					{{if .Products}}
 						{{range $item := .Products}}
-							<div style="padding:12px 0;border-bottom:1px solid var(--color-secondary);">
+							<div class="odm-side-item">
 								{{if $item.CanRead}}
 									<div>
 										<a href="{{AppSubUrl}}/odm/products/{{$item.ProductID}}"><strong>{{$item.ProductName}}</strong></a>
@@ -194,7 +202,7 @@
 											{{if $item.StatusLabel}} · {{$item.StatusLabel}}{{end}}
 										</div>
 									</div>
-									<form method="post" action="{{AppSubUrl}}/odm/projects/{{$.Project.ID}}/products/{{$item.ProductID}}/remove" style="margin-top:8px;">
+									<form method="post" action="{{AppSubUrl}}/odm/projects/{{$.Project.ID}}/products/{{$item.ProductID}}/remove" class="tw-mt-2">
 										{{$.CsrfTokenHtml}}
 										<button class="ui mini button" type="submit">取消关联</button>
 									</form>
@@ -226,12 +234,14 @@
 					{{end}}
 				</div>
 
-				<div class="ui segment">
-					<h3>项目里程碑</h3>
+				<div class="ui segment odm-panel">
+					<div class="odm-panel-header">
+						<h3 class="odm-panel-title">项目里程碑</h3>
+					</div>
 					{{if .Milestones}}
 						{{range $item := .Milestones}}
-							<div style="padding:12px 0;border-bottom:1px solid var(--color-secondary);">
-								<div style="display:flex;justify-content:space-between;gap:8px;">
+							<div class="odm-side-item">
+								<div class="tw-flex tw-justify-between tw-gap-2">
 									<strong>{{$item.Title}}</strong>
 									<span class="ui mini label">{{$item.StatusLabel}}</span>
 								</div>
@@ -263,7 +273,7 @@
 						<button class="ui button" type="submit">添加里程碑</button>
 					</form>
 				</div>
-			</div>
+			</aside>
 		</div>
 	</div>
 </div>

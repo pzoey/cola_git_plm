@@ -1,95 +1,95 @@
 {{template "base/head" .}}
 
-<div role="main" aria-label="ODM 工作台" class="page-content">
-	<div class="ui container" style="padding-top:24px;padding-bottom:40px;">
+<div role="main" aria-label="ODM 工作台" class="page-content odm-page">
+	<div class="ui container">
 		{{template "base/alert" .}}
 
-		<div style="display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:28px;">
-			<div>
-				<h1 style="font-size:26px;font-weight:700;margin:0 0 6px;">ODM 工作台</h1>
-				<div class="text grey">从销售项目进入产品工程资料管理</div>
+		<div class="odm-page-header">
+			<div class="odm-page-header-main">
+				<h1 class="odm-page-title">ODM 工作台</h1>
+				<div class="odm-page-desc">从销售项目进入产品工程资料管理</div>
 			</div>
-			<div class="tw-flex tw-gap-2 tw-flex-wrap">
+			<div class="odm-page-actions">
 				<a class="ui button" href="{{AppSubUrl}}/odm/projects/new">{{svg "octicon-plus"}} 新增项目</a>
 				<a class="ui primary button" href="{{AppSubUrl}}/odm/products">进入产品库</a>
 			</div>
 		</div>
 
-		<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-bottom:28px;">
-			<a class="ui segment" href="{{AppSubUrl}}/odm/projects" style="margin:0;padding:18px;color:var(--color-text);">
-				<div class="text grey tw-text-sm">项目总数</div>
-				<div style="font-size:25px;font-weight:700;line-height:1.4;">{{.Workbench.ProjectCount}}</div>
-				<div class="text grey tw-text-xs tw-mt-1">进入项目列表</div>
+		<div class="odm-stat-grid">
+			<a class="ui segment odm-stat-card" href="{{AppSubUrl}}/odm/projects">
+				<div class="odm-stat-label">项目总数</div>
+				<div class="odm-stat-value">{{.Workbench.ProjectCount}}</div>
+				<div class="odm-stat-hint">进入项目列表</div>
 			</a>
-			<a class="ui segment" href="{{AppSubUrl}}/odm/projects?status=in_progress" style="margin:0;padding:18px;color:var(--color-text);">
-				<div class="text grey tw-text-sm">进行中项目</div>
-				<div style="font-size:25px;font-weight:700;line-height:1.4;">{{.Workbench.ActiveProjectCount}}</div>
-				<div class="text grey tw-text-xs tw-mt-1">查看进行中的销售项目</div>
+			<a class="ui segment odm-stat-card" href="{{AppSubUrl}}/odm/projects?status=in_progress">
+				<div class="odm-stat-label">进行中项目</div>
+				<div class="odm-stat-value">{{.Workbench.ActiveProjectCount}}</div>
+				<div class="odm-stat-hint">查看进行中的销售项目</div>
 			</a>
-			<a class="ui segment" href="{{AppSubUrl}}/odm/products" style="margin:0;padding:18px;color:var(--color-text);">
-				<div class="text grey tw-text-sm">产品总数</div>
-				<div style="font-size:25px;font-weight:700;line-height:1.4;">{{.Workbench.ProductCount}}</div>
-				<div class="text grey tw-text-xs tw-mt-1">你有权查看的产品</div>
+			<a class="ui segment odm-stat-card" href="{{AppSubUrl}}/odm/products">
+				<div class="odm-stat-label">产品总数</div>
+				<div class="odm-stat-value">{{.Workbench.ProductCount}}</div>
+				<div class="odm-stat-hint">你有权查看的产品</div>
 			</a>
-			<a class="ui segment" href="{{AppSubUrl}}/odm/products" style="margin:0;padding:18px;color:var(--color-text);">
-				<div class="text grey tw-text-sm">开发中产品</div>
-				<div style="font-size:25px;font-weight:700;line-height:1.4;">{{.Workbench.DevelopingCount}}</div>
-				<div class="text grey tw-text-xs tw-mt-1">状态为开发中的产品</div>
+			<a class="ui segment odm-stat-card" href="{{AppSubUrl}}/odm/products">
+				<div class="odm-stat-label">开发中产品</div>
+				<div class="odm-stat-value">{{.Workbench.DevelopingCount}}</div>
+				<div class="odm-stat-hint">状态为开发中的产品</div>
 			</a>
-			<div class="ui segment" style="margin:0;padding:18px;">
-				<div class="text grey tw-text-sm">订单数量</div>
-				<div style="font-size:25px;font-weight:700;line-height:1.4;">{{.Workbench.OrderCount}}</div>
-				<div class="text grey tw-text-xs tw-mt-1">已关联且未取消的订单</div>
+			<div class="ui segment odm-stat-card">
+				<div class="odm-stat-label">订单数量</div>
+				<div class="odm-stat-value">{{.Workbench.OrderCount}}</div>
+				<div class="odm-stat-hint">已关联且未取消的订单</div>
 			</div>
-			<div class="ui segment" style="margin:0;padding:18px;">
-				<div class="text grey tw-text-sm">订单金额</div>
-				<div style="font-size:25px;font-weight:700;line-height:1.4;">{{.Workbench.OrderAmountText}}</div>
-				<div class="text grey tw-text-xs tw-mt-1">单位：元</div>
+			<div class="ui segment odm-stat-card">
+				<div class="odm-stat-label">订单金额</div>
+				<div class="odm-stat-value">{{.Workbench.OrderAmountText}}</div>
+				<div class="odm-stat-hint">单位：元</div>
 			</div>
 		</div>
 
-		<div class="ui stackable grid">
-			<div class="eleven wide column">
-				<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
-					<h3 style="font-size:17px;margin:0;">项目进度概况</h3>
+		<div class="odm-layout">
+			<div class="odm-layout-main">
+				<div class="odm-section-header">
+					<h3 class="odm-section-title">项目进度概况</h3>
 					<a href="{{AppSubUrl}}/odm/projects">全部项目 {{svg "octicon-chevron-right"}}</a>
 				</div>
 
-				<div class="ui segment" style="padding:0;margin-bottom:28px;">
+				<div class="ui segment odm-panel odm-panel-flush">
 					{{if .Workbench.RecentProjects}}
 						{{range $item := .Workbench.RecentProjects}}
-							<a href="{{AppSubUrl}}/odm/projects/{{$item.ID}}"
-								style="display:block;padding:16px 18px;border-bottom:1px solid var(--color-secondary);color:var(--color-text);text-decoration:none;">
-								<div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:8px;">
-									<div>
-										<strong>{{$item.ProjectName}}</strong>
+							<a class="odm-entity-row" href="{{AppSubUrl}}/odm/projects/{{$item.ID}}">
+								<div class="odm-entity-body">
+									<div class="odm-entity-title">
+										{{$item.ProjectName}}
 										<span class="text grey tw-text-sm tw-ml-2"><code>{{$item.ProjectCode}}</code></span>
+										<span class="ui mini label tw-ml-2">{{$item.StatusLabel}}</span>
 									</div>
-									<span class="ui mini label">{{$item.StatusLabel}}</span>
+									<div class="text grey tw-text-sm tw-mb-2">{{$item.CustomerName}} · 负责人 {{$item.OwnerName}}</div>
+									<div class="text grey tw-text-xs tw-mb-1">金额完成 {{$item.OrderAmountText}} / {{$item.TargetAmountText}}</div>
+									<div class="ui tiny progress odm-progress" data-percent="{{if $item.HasAmountTarget}}{{$item.AmountProgress}}{{else}}0{{end}}">
+										<div class="bar" style="width:{{if $item.HasAmountTarget}}{{$item.AmountProgress}}{{else}}0{{end}}%;"></div>
+									</div>
 								</div>
-								<div class="text grey tw-text-sm tw-mb-2">{{$item.CustomerName}} · 负责人 {{$item.OwnerName}}</div>
-								<div class="text grey tw-text-xs tw-mb-1">金额完成 {{$item.OrderAmountText}} / {{$item.TargetAmountText}}</div>
-								<div class="ui tiny progress" data-percent="{{if $item.HasAmountTarget}}{{$item.AmountProgress}}{{else}}0{{end}}" style="margin:0;">
-									<div class="bar" style="width:{{if $item.HasAmountTarget}}{{$item.AmountProgress}}{{else}}0{{end}}%;"></div>
-								</div>
+								<span class="odm-entity-chevron">{{svg "octicon-chevron-right"}}</span>
 							</a>
 						{{end}}
 					{{else}}
-						<div style="padding:36px 20px;text-align:center;">
-							<div style="font-weight:600;">还没有销售项目</div>
-							<div class="text grey tw-text-sm tw-mt-2">创建项目后，这里会显示项目进度和最近项目。</div>
+						<div class="odm-empty">
+							<div class="odm-empty-title">还没有销售项目</div>
+							<div class="odm-empty-desc">创建项目后，这里会显示项目进度和最近项目。</div>
 							<a class="ui primary button tw-mt-3" href="{{AppSubUrl}}/odm/projects/new">新增项目</a>
 						</div>
 					{{end}}
 				</div>
 
-				<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
-					<h3 style="font-size:17px;margin:0;">最近动态</h3>
+				<div class="odm-section-header">
+					<h3 class="odm-section-title">最近动态</h3>
 				</div>
-				<div class="ui segment" style="padding:0;">
+				<div class="ui segment odm-panel">
 					{{if .Workbench.RecentLogs}}
 						{{range $log := .Workbench.RecentLogs}}
-							<div style="padding:16px 18px;border-bottom:1px solid var(--color-secondary);">
+							<div class="odm-feed-item">
 								<div class="text grey tw-text-sm tw-mb-1">
 									{{$log.AuthorName}} 更新了项目跟进
 									· {{DateUtils.TimeSince $log.CreatedAt}}
@@ -99,50 +99,50 @@
 							</div>
 						{{end}}
 					{{else}}
-						<div style="padding:36px 20px;text-align:center;">
-							<div style="font-weight:600;">暂无最近动态</div>
-							<div class="text grey tw-text-sm tw-mt-2">项目跟进记录会显示在这里。</div>
+						<div class="odm-empty">
+							<div class="odm-empty-title">暂无最近动态</div>
+							<div class="odm-empty-desc">项目跟进记录会显示在这里。</div>
 						</div>
 					{{end}}
 				</div>
 			</div>
 
-			<div class="five wide column">
-				<div class="ui segment" style="padding:0;margin-bottom:20px;">
-					<div style="display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-bottom:1px solid var(--color-secondary);">
-						<strong>我的待办</strong>
-						<div style="display:flex;align-items:center;gap:8px;">
+			<div class="odm-layout-side">
+				<div class="ui segment odm-panel odm-panel-flush">
+					<div class="odm-panel-header">
+						<strong class="odm-panel-title">我的待办</strong>
+						<div class="tw-flex tw-items-center tw-gap-2">
 							<span class="ui mini label">{{len .Workbench.Todos}}</span>
 							<a class="tw-text-sm" href="{{AppSubUrl}}/odm/tasks">查看全部</a>
 						</div>
 					</div>
-					<div style="padding:8px 0;">
-						{{if .Workbench.Todos}}
-							{{range $task := .Workbench.Todos}}
-								{{if $task.ProductID}}
-								<a href="{{AppSubUrl}}/odm/products/{{$task.ProductID}}{{if $task.ProductVersionID}}?version_id={{$task.ProductVersionID}}{{end}}" style="display:block;padding:12px 16px;border-bottom:1px solid var(--color-secondary);color:var(--color-text);text-decoration:none;">
-									<div style="font-weight:600;">{{$task.TaskTitle}}</div>
-									<div class="text grey tw-text-xs tw-mt-1">{{$task.TaskCode}}</div>
-								</a>
-								{{else}}
-								<div style="padding:12px 16px;border-bottom:1px solid var(--color-secondary);">
-									<div style="font-weight:600;">{{$task.TaskTitle}}</div>
-									<div class="text grey tw-text-xs tw-mt-1">{{$task.TaskCode}}</div>
-								</div>
-								{{end}}
-							{{end}}
-						{{else}}
-							<div style="padding:28px 16px;text-align:center;">
-								<div style="font-weight:600;">暂无待办事项</div>
-								<div class="text grey tw-text-xs tw-mt-1">需要你处理的审批和事项会显示在这里。</div>
+					{{if .Workbench.Todos}}
+						{{range $task := .Workbench.Todos}}
+							{{if $task.ProductID}}
+							<a class="odm-side-item" href="{{AppSubUrl}}/odm/products/{{$task.ProductID}}{{if $task.ProductVersionID}}?version_id={{$task.ProductVersionID}}{{end}}">
+								<div class="odm-side-item-title">{{$task.TaskTitle}}</div>
+								<div class="text grey tw-text-xs tw-mt-1">{{$task.TaskCode}}</div>
+							</a>
+							{{else}}
+							<div class="odm-side-item">
+								<div class="odm-side-item-title">{{$task.TaskTitle}}</div>
+								<div class="text grey tw-text-xs tw-mt-1">{{$task.TaskCode}}</div>
 							</div>
+							{{end}}
 						{{end}}
-					</div>
+					{{else}}
+						<div class="odm-empty">
+							<div class="odm-empty-title">暂无待办事项</div>
+							<div class="odm-empty-desc">需要你处理的审批和事项会显示在这里。</div>
+						</div>
+					{{end}}
 				</div>
 
-				<div class="ui segment" style="padding:16px;">
-					<strong>快捷入口</strong>
-					<div class="tw-flex tw-flex-column tw-gap-2 tw-mt-3">
+				<div class="ui segment odm-panel">
+					<div class="odm-panel-header">
+						<strong class="odm-panel-title">快捷入口</strong>
+					</div>
+					<div class="tw-flex tw-flex-column tw-gap-2">
 						<a href="{{AppSubUrl}}/odm/projects">项目列表</a>
 						<a href="{{AppSubUrl}}/odm/products">产品库</a>
 						<a href="{{AppSubUrl}}/odm/projects/new">新增项目</a>

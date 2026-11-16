@@ -1,132 +1,140 @@
 {{template "base/head" .}}
 
-<div role="main" aria-label="工程变更详情" class="page-content">
-	<div class="ui container" style="padding-top:24px;padding-bottom:40px;">
+<div role="main" aria-label="工程变更详情" class="page-content odm-page">
+	<div class="ui container">
 		{{template "base/alert" .}}
 
-		<div class="tw-text-sm tw-mb-3">
+		<nav class="odm-breadcrumb" aria-label="面包屑">
 			<a href="{{AppSubUrl}}/odm">工作台</a>
-			<span class="text grey">/</span>
+			<span class="sep">/</span>
 			<a href="{{AppSubUrl}}/odm/products">产品库</a>
-			<span class="text grey">/</span>
+			<span class="sep">/</span>
 			{{if .Product}}
 				<a href="{{.ProductURL}}">{{.Product.ProductName}}</a>
-				<span class="text grey">/</span>
+				<span class="sep">/</span>
 			{{end}}
 			<a href="{{.HistoryURL}}">工程变更历史</a>
-			<span class="text grey">/</span>
-			<span class="text grey">变更详情</span>
-		</div>
+			<span class="sep">/</span>
+			<span>变更详情</span>
+		</nav>
 
-		<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:20px;">
-			<div>
-				<h1 style="font-size:25px;font-weight:700;margin:0 0 8px;">{{.Change.Title}}</h1>
-				<div class="text grey">
+		<div class="odm-detail-header">
+			<div class="odm-page-header-main">
+				<h1 class="odm-detail-title">{{.Change.Title}}</h1>
+				<div class="odm-detail-meta">
 					{{if .Change.ChangeType}}{{.Change.ChangeType}} · {{end}}
 					{{.AuthorName}}
 					{{if .CommittedAt}} · {{DateUtils.TimeSince .CommittedAt}}{{end}}
 					· 变更编号 {{.ShortSHA}}
 				</div>
 			</div>
-			<a class="ui button" href="{{.HistoryURL}}">{{svg "octicon-arrow-left"}} 返回变更历史</a>
+			<div class="odm-page-actions">
+				<a class="ui button" href="{{.HistoryURL}}">{{svg "octicon-arrow-left"}} 返回变更历史</a>
+			</div>
 		</div>
 
-		<div class="ui segment">
+		<div class="ui segment odm-panel">
 			{{if .Change.Reason}}
 				<div class="tw-mb-3">
 					<div class="text grey tw-text-sm">变更原因</div>
-					<div style="white-space:pre-wrap;">{{.Change.Reason}}</div>
+					<div class="odm-pre">{{.Change.Reason}}</div>
 				</div>
 			{{end}}
 			{{if .Change.Description}}
 				<div>
 					<div class="text grey tw-text-sm">变更说明</div>
-					<div style="white-space:pre-wrap;">{{.Change.Description}}</div>
+					<div class="odm-pre">{{.Change.Description}}</div>
 				</div>
 			{{end}}
 			{{if and (not .Change.Reason) (not .Change.Description) .Change.Raw}}
-				<pre style="white-space:pre-wrap;overflow-wrap:anywhere;">{{.Change.Raw}}</pre>
+				<pre class="odm-pre">{{.Change.Raw}}</pre>
 			{{end}}
 		</div>
 
 		{{if .BOMChanges}}
-		<div class="ui segment">
-			<h3>物料清单变更</h3>
-			<div class="text grey tw-mb-3">共 {{.BOMCount}} 项</div>
-			<table class="ui table">
-				<thead>
-					<tr>
-						<th>操作</th>
-						<th>物料编码</th>
-						<th>物料名称</th>
-						<th>数量</th>
-						<th>单位</th>
-						<th>备注</th>
-					</tr>
-				</thead>
-				<tbody>
-					{{range $item := .BOMChanges}}
-					<tr>
-						<td>{{$item.OperationLabel}}</td>
-						<td>{{if $item.MaterialCode}}<code>{{$item.MaterialCode}}</code>{{end}}</td>
-						<td>{{$item.MaterialName}}</td>
-						<td>
-							{{if eq $item.Operation "update"}}
-								{{if and $item.BeforeQuantity (ne $item.BeforeQuantity $item.AfterQuantity)}}
-									<span class="text grey">{{$item.BeforeQuantity}}</span> → {{$item.AfterQuantity}}
+		<div class="ui segment odm-panel">
+			<div class="odm-panel-header">
+				<h3 class="odm-panel-title">物料清单变更</h3>
+				<span class="text grey">共 {{.BOMCount}} 项</span>
+			</div>
+			<div class="odm-table-wrap">
+				<table class="ui very basic table">
+					<thead>
+						<tr>
+							<th>操作</th>
+							<th>物料编码</th>
+							<th>物料名称</th>
+							<th>数量</th>
+							<th>单位</th>
+							<th>备注</th>
+						</tr>
+					</thead>
+					<tbody>
+						{{range $item := .BOMChanges}}
+						<tr>
+							<td>{{$item.OperationLabel}}</td>
+							<td>{{if $item.MaterialCode}}<code>{{$item.MaterialCode}}</code>{{end}}</td>
+							<td>{{$item.MaterialName}}</td>
+							<td>
+								{{if eq $item.Operation "update"}}
+									{{if and $item.BeforeQuantity (ne $item.BeforeQuantity $item.AfterQuantity)}}
+										<span class="text grey">{{$item.BeforeQuantity}}</span> → {{$item.AfterQuantity}}
+									{{else}}
+										{{$item.AfterQuantity}}
+									{{end}}
+								{{else if eq $item.Operation "delete"}}
+									{{$item.BeforeQuantity}}
 								{{else}}
 									{{$item.AfterQuantity}}
 								{{end}}
-							{{else if eq $item.Operation "delete"}}
-								{{$item.BeforeQuantity}}
-							{{else}}
-								{{$item.AfterQuantity}}
-							{{end}}
-						</td>
-						<td>
-							{{if eq $item.Operation "update"}}
-								{{if and $item.BeforeUnit (ne $item.BeforeUnit $item.AfterUnit)}}
-									<span class="text grey">{{$item.BeforeUnit}}</span> → {{$item.AfterUnit}}
+							</td>
+							<td>
+								{{if eq $item.Operation "update"}}
+									{{if and $item.BeforeUnit (ne $item.BeforeUnit $item.AfterUnit)}}
+										<span class="text grey">{{$item.BeforeUnit}}</span> → {{$item.AfterUnit}}
+									{{else}}
+										{{$item.AfterUnit}}
+									{{end}}
+								{{else if eq $item.Operation "delete"}}
+									{{$item.BeforeUnit}}
 								{{else}}
 									{{$item.AfterUnit}}
 								{{end}}
-							{{else if eq $item.Operation "delete"}}
-								{{$item.BeforeUnit}}
-							{{else}}
-								{{$item.AfterUnit}}
-							{{end}}
-						</td>
-						<td>
-							{{if eq $item.Operation "update"}}
-								{{if and $item.BeforeRemark (ne $item.BeforeRemark $item.AfterRemark)}}
-									<span class="text grey">{{$item.BeforeRemark}}</span> → {{$item.AfterRemark}}
+							</td>
+							<td>
+								{{if eq $item.Operation "update"}}
+									{{if and $item.BeforeRemark (ne $item.BeforeRemark $item.AfterRemark)}}
+										<span class="text grey">{{$item.BeforeRemark}}</span> → {{$item.AfterRemark}}
+									{{else}}
+										{{$item.AfterRemark}}
+									{{end}}
+								{{else if eq $item.Operation "delete"}}
+									{{$item.BeforeRemark}}
 								{{else}}
 									{{$item.AfterRemark}}
 								{{end}}
-							{{else if eq $item.Operation "delete"}}
-								{{$item.BeforeRemark}}
-							{{else}}
-								{{$item.AfterRemark}}
-							{{end}}
-						</td>
-					</tr>
-					{{end}}
-				</tbody>
-			</table>
+							</td>
+						</tr>
+						{{end}}
+					</tbody>
+				</table>
+			</div>
 		</div>
 		{{end}}
 
-		<div class="ui segment">
-			<h3>文件差异</h3>
-			<div class="text grey tw-mb-3">
-				共 {{.FileCount}} 个文件
-				{{if .Addition}} · 新增 {{.Addition}} 行{{end}}
-				{{if .Deletion}} · 删除 {{.Deletion}} 行{{end}}
+		<div class="ui segment odm-panel">
+			<div class="odm-panel-header">
+				<h3 class="odm-panel-title">文件差异</h3>
+				<span class="text grey">
+					共 {{.FileCount}} 个文件
+					{{if .Addition}} · 新增 {{.Addition}} 行{{end}}
+					{{if .Deletion}} · 删除 {{.Deletion}} 行{{end}}
+				</span>
 			</div>
 			{{if .Files}}
 				{{range $file := .Files}}
-					<div style="margin-bottom:18px;border:1px solid var(--color-secondary);border-radius:6px;overflow:hidden;">
-						<div style="padding:10px 14px;background:var(--color-box-header);display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+					<div class="odm-diff-file">
+						<div class="odm-diff-header">
 							<div>
 								<strong>{{$file.Name}}</strong>
 								{{if and $file.OldName (ne $file.OldName $file.Name)}}
@@ -135,16 +143,16 @@
 							</div>
 							<div class="tw-text-sm">
 								<span class="ui mini label">{{$file.Label}}</span>
-								{{if $file.Addition}} <span style="color:var(--color-green);">+{{$file.Addition}}</span>{{end}}
-								{{if $file.Deletion}} <span style="color:var(--color-red);">-{{$file.Deletion}}</span>{{end}}
+								{{if $file.Addition}} <span class="odm-diff-add">+{{$file.Addition}}</span>{{end}}
+								{{if $file.Deletion}} <span class="odm-diff-del">-{{$file.Deletion}}</span>{{end}}
 							</div>
 						</div>
 						{{if $file.IsBin}}
-							<div style="padding:14px;" class="text grey">这是二进制文件，不展示内容差异。</div>
+							<div class="odm-diff-body text grey">这是二进制文件，不展示内容差异。</div>
 						{{else if $file.Sections}}
-							<pre style="margin:0;padding:0;overflow:auto;font-size:12px;line-height:1.5;">{{range $section := $file.Sections}}{{range $line := $section.Lines}}<div style="padding:0 12px;white-space:pre;{{if $line.IsDiffLineAdd}}background:rgba(46,160,67,0.15);{{else if $line.IsDiffLineDel}}background:rgba(248,81,73,0.15);{{else if $line.IsDiffLineSection}}background:var(--color-box-header);color:var(--color-text-light);{{end}}">{{$line.Content}}</div>{{end}}{{end}}</pre>
+							<pre class="odm-diff-pre">{{range $section := $file.Sections}}{{range $line := $section.Lines}}<div class="odm-diff-line{{if $line.IsDiffLineAdd}} is-add{{else if $line.IsDiffLineDel}} is-del{{else if $line.IsDiffLineSection}} is-section{{end}}">{{$line.Content}}</div>{{end}}{{end}}</pre>
 						{{else}}
-							<div style="padding:14px;" class="text grey">没有可展示的文本差异。</div>
+							<div class="odm-diff-body text grey">没有可展示的文本差异。</div>
 						{{end}}
 					</div>
 				{{end}}
