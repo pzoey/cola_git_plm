@@ -1,58 +1,27 @@
 {{template "base/head" .}}
 
-<div role="main" aria-label="创建任务" class="page-content">
-	<div class="ui container" style="padding-top:24px;padding-bottom:40px;">
+<div role="main" aria-label="创建任务" class="page-content odm-page">
+	<div class="ui container">
 		{{template "base/alert" .}}
 
-		<div class="tw-text-sm tw-mb-3">
+		<nav class="odm-breadcrumb" aria-label="面包屑">
 			<a href="{{AppSubUrl}}/odm">工作台</a>
-			<span class="text grey">/</span>
-			<a href="{{AppSubUrl}}/odm/tasks">工作事项</a>
-			<span class="text grey">/</span>
-			<span class="text grey">创建任务</span>
+			<span class="sep">/</span>
+			<a href="{{AppSubUrl}}/odm/tasks">工作任务</a>
+			<span class="sep">/</span>
+			<span>创建任务</span>
+		</nav>
+
+		<div class="odm-page-header">
+			<div class="odm-page-header-main">
+				<h1 class="odm-page-title">创建任务</h1>
+				<div class="odm-page-desc">任务必须属于一个销售项目。关联产品和产品版本可选，创建时不会自动生成工程工单。</div>
+			</div>
 		</div>
 
-		<h1>创建任务</h1>
-		<div class="ui segment">
+		<div class="ui segment odm-panel">
 			<form class="ui form" method="post" action="{{AppSubUrl}}/odm/tasks">
-				{{.CsrfTokenHtml}}
-				<div class="required field">
-					<label>任务标题</label>
-					<input type="text" name="task_title" value="{{.FormTitle}}" placeholder="例如跟进样品确认、整理工程资料" required>
-				</div>
-				<div class="two fields">
-					<div class="required field">
-						<label>任务类型</label>
-						<select name="task_type">
-							<option value="work"{{if or (eq .FormType "work") (not .FormType)}} selected{{end}}>业务任务</option>
-							<option value="approval"{{if eq .FormType "approval"}} selected{{end}}>审批任务</option>
-						</select>
-					</div>
-					<div class="field">
-						<label>截止日期</label>
-						<input type="date" name="due_at" value="{{.FormDueAt}}">
-					</div>
-				</div>
-				<div class="two fields">
-					<div class="field">
-						<label>关联项目</label>
-						<select name="project_id">
-							<option value="">请选择项目</option>
-							{{range .Projects}}
-								<option value="{{.ID}}"{{if eq $.FormProjectID .ID}} selected{{end}}>{{.ProjectName}}（{{.ProjectCode}}）</option>
-							{{end}}
-						</select>
-					</div>
-					<div class="field">
-						<label>关联产品</label>
-						<select name="product_id">
-							<option value="">请选择产品</option>
-							{{range .Products}}
-								<option value="{{.ID}}"{{if eq $.FormProductID .ID}} selected{{end}}>{{.ProductName}}（{{.ProductCode}}）</option>
-							{{end}}
-						</select>
-					</div>
-				</div>
+				{{template "odm/task_form_fields" .}}
 				<div class="required field" style="overflow:visible;">
 					<label>处理人</label>
 					<div id="search-user-box" class="ui fluid search">
@@ -61,7 +30,7 @@
 							{{svg "octicon-search"}}
 						</div>
 					</div>
-					<div class="text grey tw-text-sm tw-mt-1">输入至少 2 个字符，从系统用户中选择处理人。项目和产品至少选择一项。</div>
+					<div class="text grey tw-text-sm tw-mt-1">输入至少 2 个字符，从系统用户中选择处理人。</div>
 				</div>
 				<div class="tw-flex tw-justify-end tw-gap-2">
 					<a class="ui button" href="{{AppSubUrl}}/odm/tasks">取消</a>
@@ -71,5 +40,5 @@
 		</div>
 	</div>
 </div>
-
+{{template "odm/task_form_filter_script" .}}
 {{template "base/footer" .}}

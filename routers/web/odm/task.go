@@ -6,7 +6,9 @@ package odm
 import (
 	"fmt"
 	"net/http"
+	"strings"
 
+	"gitea.dev/models/db"
 	odm_model "gitea.dev/models/odm"
 	user_model "gitea.dev/models/user"
 	"gitea.dev/modules/setting"
@@ -59,7 +61,7 @@ func FrontTaskList(ctx *context.Context) {
 		return
 	}
 
-	ctx.Data["Title"] = "工作事项"
+	ctx.Data["Title"] = "工作任务"
 	ctx.Data["PageIsODMTasks"] = true
 	ctx.Data["Tasks"] = tasks
 	ctx.Data["Keyword"] = keyword
@@ -96,8 +98,14 @@ func TaskNew(ctx *context.Context) {
 	if ctx.Data["FormProductID"] == nil {
 		ctx.Data["FormProductID"] = ctx.FormInt64("product_id")
 	}
+	if ctx.Data["FormVersionID"] == nil {
+		ctx.Data["FormVersionID"] = ctx.FormInt64("product_version_id")
+	}
 	if ctx.Data["DefaultAssignee"] == nil {
 		ctx.Data["DefaultAssignee"] = ctx.Doer.Name
+	}
+	if ctx.Data["FormLockedProject"] == nil {
+		ctx.Data["FormLockedProject"] = ctx.FormInt64("project_id") > 0
 	}
 
 	ctx.Data["Title"] = "创建任务"
@@ -111,16 +119,26 @@ func TaskCreate(ctx *context.Context) {
 	dueAt := ctx.FormTrim("due_at")
 	projectID := ctx.FormInt64("project_id")
 	productID := ctx.FormInt64("product_id")
+	versionID := ctx.FormInt64("product_version_id")
 	assigneeName := ctx.FormTrim("assignee_name")
 
-	if err := createManualProjectTask(ctx, title, taskType, dueAt, projectID, productID, assigneeName); err != nil {
-		ctx.Flash.Error(err.Error())
-		ctx.Redirect(setting.AppSubURL + "/odm/tasks/new")
+	task, err := createManualProjectTask(ctx, title, taskType, dueAt, projectID, productID, versionID, assigneeName)
+	if err != nil {
+		ctx.Data["ErrorMsg"] = err.Error()
+		ctx.Data["FormTitle"] = title
+		ctx.Data["FormType"] = taskType
+		ctx.Data["FormDueAt"] = dueAt
+		ctx.Data["FormProjectID"] = projectID
+		ctx.Data["FormProductID"] = productID
+		ctx.Data["FormVersionID"] = versionID
+		ctx.Data["DefaultAssignee"] = assigneeName
+		ctx.Data["FormLockedProject"] = ctx.FormBool("lock_project")
+		TaskNew(ctx)
 		return
 	}
 
 	ctx.Flash.Success("任务已创建")
-	ctx.Redirect(setting.AppSubURL + "/odm/tasks?scope=initiated&status=open")
+	ctx.Redirect(fmt.Sprintf("%s/odm/tasks/%d", setting.AppSubURL, task.ID))
 }
 
 func loadTaskFormOptions(ctx *context.Context) error {
@@ -132,81 +150,92 @@ func loadTaskFormOptions(ctx *context.Context) error {
 	if err != nil {
 		return err
 	}
+
+	productIDs := make([]int64, 0, len(products))
+	for _, product := range products {
+		productIDs = append(productIDs, product.ID)
+	}
+	versions, err := odm_model.ListProductVersionsByProductIDs(ctx, productIDs)
+	if err != nil {
+		return err
+	}
+
+	links := make([]*odm_model.ProjectProduct, 0)
+	if err := db.GetEngine(ctx).Find(&links); err != nil {
+		return err
+	}
+	productProjects := map[int64][]int64{}
+	for _, link := range links {
+		productProjects[link.ProductID] = append(productProjects[link.ProductID], link.ProjectID)
+	}
+	productProjectAttr := map[int64]string{}
+	for productID, projectIDs := range productProjects {
+		parts := make([]string, 0, len(projectIDs))
+		for _, projectID := range projectIDs {
+			parts = append(parts, fmt.Sprintf("%d", projectID))
+		}
+		productProjectAttr[productID] = strings.Join(parts, ",")
+	}
+
 	ctx.Data["Projects"] = projects
 	ctx.Data["Products"] = products
+	ctx.Data["ProductVersions"] = versions
+	ctx.Data["ProductProjectAttr"] = productProjectAttr
 	return nil
 }
 
 func createManualProjectTask(
 	ctx *context.Context,
 	title, taskType, dueAt string,
-	projectID, productID int64,
+	projectID, productID, versionID int64,
 	assigneeName string,
-) error {
+) (*odm_model.ProjectTask, error) {
 	if title == "" {
-		return fmt.Errorf("任务标题不能为空")
+		return nil, fmt.Errorf("任务标题不能为空")
 	}
 	if taskType == "" {
 		taskType = odm_model.ProjectTaskTypeWork
 	}
 	if taskType != odm_model.ProjectTaskTypeWork &&
 		taskType != odm_model.ProjectTaskTypeApproval {
-		return fmt.Errorf("不支持的任务类型")
+		return nil, fmt.Errorf("不支持的任务类型")
 	}
-	if projectID <= 0 && productID <= 0 {
-		return fmt.Errorf("请至少选择一个关联项目或关联产品")
+	if projectID <= 0 {
+		return nil, fmt.Errorf("请选择所属项目")
 	}
 	if assigneeName == "" {
-		return fmt.Errorf("请选择处理人")
+		return nil, fmt.Errorf("请选择处理人")
 	}
 
 	assignee, err := user_model.GetIndividualUserByName(ctx, assigneeName)
 	if err != nil {
 		if user_model.IsErrUserNotExist(err) {
-			return fmt.Errorf("处理人不存在，请从用户列表中选择")
+			return nil, fmt.Errorf("处理人不存在，请从用户列表中选择")
 		}
-		return err
-	}
-
-	var businessType string
-	var businessID int64
-
-	if projectID > 0 {
-		if _, err := odm_model.GetProjectByID(ctx, projectID); err != nil {
-			return err
-		}
-		businessType = "project"
-		businessID = projectID
-	}
-
-	if productID > 0 {
-		if _, err := odm_service.GetProduct(ctx, ctx.Doer, productID); err != nil {
-			return fmt.Errorf("关联产品不存在，或没有读取权限")
-		}
-		if businessType == "" {
-			businessType = "product"
-			businessID = productID
-		}
+		return nil, err
 	}
 
 	task := &odm_model.ProjectTask{
-		TaskTitle:    title,
-		TaskType:     taskType,
-		ProductID:    productID,
-		BusinessType: businessType,
-		BusinessID:   businessID,
-		InitiatorID:  ctx.Doer.ID,
-		AssigneeID:   assignee.ID,
-		TaskStatus:   odm_model.ProjectTaskStatusPending,
+		TaskTitle:        title,
+		TaskType:         taskType,
+		ProjectID:        projectID,
+		ProductID:        productID,
+		ProductVersionID: versionID,
+		InitiatorID:      ctx.Doer.ID,
+		AssigneeID:       assignee.ID,
+		TaskStatus:       odm_model.ProjectTaskStatusPending,
 	}
 
 	if dueAt != "" {
 		parsed, err := odm_service.ParseDate(dueAt)
 		if err != nil {
-			return fmt.Errorf("截止日期格式不正确")
+			return nil, fmt.Errorf("截止日期格式不正确")
 		}
 		task.DueAt = parsed
 	}
 
-	return odm_service.CreateProjectTask(ctx, task)
+	if err := odm_service.CreateProjectTask(ctx, ctx.Doer, task); err != nil {
+		return nil, err
+	}
+	return task, nil
 }

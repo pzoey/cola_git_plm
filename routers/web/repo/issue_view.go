@@ -38,6 +38,7 @@ import (
 	"gitea.dev/services/context/upload"
 	issue_service "gitea.dev/services/issue"
 	"gitea.dev/services/notifications"
+	odm_service "gitea.dev/services/odm"
 	pull_service "gitea.dev/services/pull"
 	repo_service "gitea.dev/services/repository"
 	user_service "gitea.dev/services/user"
@@ -427,6 +428,15 @@ func ViewIssue(ctx *context.Context) {
 
 	if !setting.IsProd && issue.PullRequest != nil && prViewInfo.MergeBoxData != nil && prViewInfo.MergeBoxData.ReloadingInterval == 0 {
 		prViewInfo.MergeBoxData.ReloadingInterval = 1 // in dev env, force using the reloading logic to make sure it won't break
+	}
+
+	if issue != nil && !issue.IsPull {
+		sourceTask, err := odm_service.GetProjectTaskByIssueID(ctx, issue.ID)
+		if err != nil {
+			log.Error("GetProjectTaskByIssueID: %v", err)
+		} else if sourceTask != nil {
+			ctx.Data["ODMSourceTask"] = sourceTask
+		}
 	}
 
 	ctx.HTML(http.StatusOK, tplIssueView)

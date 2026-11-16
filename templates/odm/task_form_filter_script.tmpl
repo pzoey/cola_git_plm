@@ -1,0 +1,54 @@
+<script>
+(function () {
+	const projectSelect = document.getElementById('task-project-id');
+	const productSelect = document.getElementById('task-product-id');
+	const versionSelect = document.getElementById('task-product-version-id');
+	if (!productSelect || !versionSelect) {
+		return;
+	}
+	const lockedProjectInput = document.querySelector('input[name="project_id"]');
+	function selectedProjectID() {
+		if (projectSelect) {
+			return projectSelect.value;
+		}
+		return lockedProjectInput ? lockedProjectInput.value : '';
+	}
+	function filterProducts() {
+		const projectID = selectedProjectID();
+		Array.from(productSelect.options).forEach(function (option) {
+			if (!option.value) {
+				option.hidden = false;
+				return;
+			}
+			if (!projectID) {
+				option.hidden = true;
+				return;
+			}
+			const ids = (option.getAttribute('data-project-ids') || '').split(',');
+			option.hidden = ids.indexOf(projectID) === -1;
+		});
+		if (productSelect.selectedOptions[0] && productSelect.selectedOptions[0].hidden) {
+			productSelect.value = '';
+		}
+		filterVersions();
+	}
+	function filterVersions() {
+		const productID = productSelect.value;
+		Array.from(versionSelect.options).forEach(function (option) {
+			if (!option.value) {
+				option.hidden = false;
+				return;
+			}
+			option.hidden = !productID || option.getAttribute('data-product-id') !== productID;
+		});
+		if (versionSelect.selectedOptions[0] && versionSelect.selectedOptions[0].hidden) {
+			versionSelect.value = '';
+		}
+	}
+	if (projectSelect) {
+		projectSelect.addEventListener('change', filterProducts);
+	}
+	productSelect.addEventListener('change', filterVersions);
+	filterProducts();
+})();
+</script>

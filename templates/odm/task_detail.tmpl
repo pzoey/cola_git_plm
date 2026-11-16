@@ -1,0 +1,341 @@
+{{template "base/head" .}}
+
+<div role="main" aria-label="任务详情" class="page-content odm-page">
+	<div class="ui container">
+		{{template "base/alert" .}}
+
+		<nav class="odm-breadcrumb" aria-label="面包屑">
+			<a href="{{AppSubUrl}}/odm">工作台</a>
+			<span class="sep">/</span>
+			<a href="{{AppSubUrl}}/odm/tasks">工作任务</a>
+			<span class="sep">/</span>
+			<span>{{.Task.TaskTitle}}</span>
+		</nav>
+
+		<div class="odm-detail-header">
+			<div class="odm-page-header-main">
+				<div class="odm-detail-code"><code>{{.Task.TaskCode}}</code></div>
+				<h1 class="odm-detail-title">{{.Task.TaskTitle}}</h1>
+				<div class="odm-detail-meta">
+					{{.TaskView.TypeLabel}}
+					· {{.TaskView.StatusLabel}}
+					{{if .TaskView.ProjectName}}
+						· 所属项目 <a href="{{AppSubUrl}}/odm/projects/{{.Task.ProjectID}}">{{.TaskView.ProjectName}}</a>
+					{{else}}
+						· 尚未关联项目
+					{{end}}
+				</div>
+			</div>
+			<div class="odm-page-actions">
+				<span class="ui label">{{.TaskView.StatusLabel}}</span>
+				{{if .CanMutate}}
+					<a class="ui button" href="{{AppSubUrl}}/odm/tasks/{{.Task.ID}}/edit">编辑任务</a>
+					<a class="ui button" href="{{AppSubUrl}}/odm/tasks/{{.Task.ID}}/assign">指派任务</a>
+					{{if .CanCreateIssue}}
+						<a class="ui button" href="{{AppSubUrl}}/odm/tasks/{{.Task.ID}}?tab=issues">创建工程工单</a>
+					{{end}}
+					<form class="tw-inline" method="post" action="{{AppSubUrl}}/odm/tasks/{{.Task.ID}}/complete" onsubmit="return confirm('确定完成该任务？关闭工程工单不会自动完成任务，若仍有未关闭工单将无法完成。');">
+						{{.CsrfTokenHtml}}
+						<button class="ui primary button" type="submit">完成任务</button>
+					</form>
+					<form class="tw-inline" method="post" action="{{AppSubUrl}}/odm/tasks/{{.Task.ID}}/cancel" onsubmit="return confirm('确定取消该任务？');">
+						{{.CsrfTokenHtml}}
+						<button class="ui button" type="submit">取消任务</button>
+					</form>
+				{{end}}
+			</div>
+		</div>
+
+		<div class="odm-layout">
+			<div class="odm-layout-main">
+				<div class="ui top attached tabular menu stackable odm-tab-menu">
+					<a class="{{if eq .ActiveTab "info"}}active {{end}}item" href="{{AppSubUrl}}/odm/tasks/{{.Task.ID}}?tab=info">任务详情</a>
+					<a class="{{if eq .ActiveTab "issues"}}active {{end}}item" href="{{AppSubUrl}}/odm/tasks/{{.Task.ID}}?tab=issues">
+						工程工单{{if .IssueSummary}}（{{.IssueSummary.Total}}）{{end}}
+					</a>
+					<a class="{{if eq .ActiveTab "records"}}active {{end}}item" href="{{AppSubUrl}}/odm/tasks/{{.Task.ID}}?tab=records">处理记录</a>
+				</div>
+
+				{{if eq .ActiveTab "info"}}
+					<div class="ui bottom attached segment odm-panel odm-panel-flush">
+						<div class="odm-panel-header">
+							<h3 class="odm-panel-title">任务信息</h3>
+						</div>
+						<table class="ui very basic table">
+							<tbody>
+								<tr>
+									<td class="text grey" style="width:140px;">任务编号</td>
+									<td><code>{{.Task.TaskCode}}</code></td>
+								</tr>
+								<tr>
+									<td class="text grey">任务名称</td>
+									<td>{{.Task.TaskTitle}}</td>
+								</tr>
+								<tr>
+									<td class="text grey">任务类型</td>
+									<td>{{.TaskView.TypeLabel}}</td>
+								</tr>
+								<tr>
+									<td class="text grey">当前状态</td>
+									<td>{{.TaskView.StatusLabel}}</td>
+								</tr>
+								<tr>
+									<td class="text grey">所属项目</td>
+									<td>
+										{{if .TaskView.ProjectName}}
+											<a href="{{AppSubUrl}}/odm/projects/{{.Task.ProjectID}}">{{.TaskView.ProjectName}}</a>
+											{{if .TaskView.ProjectCode}}
+												<span class="text grey">（{{.TaskView.ProjectCode}}）</span>
+											{{end}}
+										{{else}}
+											<span class="text grey">尚未关联项目</span>
+										{{end}}
+									</td>
+								</tr>
+								<tr>
+									<td class="text grey">关联产品</td>
+									<td>
+										{{if .TaskView.ProductName}}
+											<a href="{{AppSubUrl}}/odm/products/{{.Task.ProductID}}{{if .Task.ProductVersionID}}?version_id={{.Task.ProductVersionID}}{{end}}">{{.TaskView.ProductName}}</a>
+											{{if .TaskView.ProductCode}}
+												<span class="text grey">（{{.TaskView.ProductCode}}）</span>
+											{{end}}
+										{{else}}
+											<span class="text grey">未关联产品</span>
+										{{end}}
+									</td>
+								</tr>
+								<tr>
+									<td class="text grey">产品版本</td>
+									<td>
+										{{if .TaskView.VersionLabel}}
+											{{.TaskView.VersionLabel}}
+										{{else}}
+											<span class="text grey">未关联版本</span>
+										{{end}}
+									</td>
+								</tr>
+							</tbody>
+						</table>
+						<div class="text grey tw-text-sm tw-mt-3">当前任务模型还没有描述和附件字段，本页只展示已有的任务信息。</div>
+					</div>
+				{{else if eq .ActiveTab "issues"}}
+					<div class="ui bottom attached segment odm-panel odm-panel-flush">
+						<div class="odm-panel-header">
+							<h3 class="odm-panel-title">工程工单</h3>
+						</div>
+						{{if .ErrorMsg}}
+							<div class="ui negative message">{{.ErrorMsg}}</div>
+						{{end}}
+						{{if .IssueSummary}}
+							<div class="text grey tw-mb-3">
+								共 {{.IssueSummary.Total}} 个工单，未关闭 {{.IssueSummary.Open}} 个，已关闭 {{.IssueSummary.Closed}} 个。
+								{{if .IssueSummary.AllClosed}}工程工单已全部结束，任务仍需由处理人确认后完成。{{end}}
+							</div>
+						{{end}}
+						{{if .Issues}}
+							<div class="odm-table-wrap">
+								<table class="ui very basic table">
+									<thead>
+										<tr>
+											<th>工单编号</th>
+											<th>工单标题</th>
+											<th>产品</th>
+											<th>负责人</th>
+											<th>状态</th>
+											<th>创建时间</th>
+										</tr>
+									</thead>
+									<tbody>
+										{{range $issue := .Issues}}
+											<tr>
+												<td>
+													{{if $issue.Link}}
+														<a href="{{$issue.Link}}">#{{$issue.Index}}</a>
+													{{else}}
+														#{{$issue.Index}}
+													{{end}}
+												</td>
+												<td>
+													{{if $issue.Link}}
+														<a href="{{$issue.Link}}">{{$issue.Title}}</a>
+													{{else}}
+														{{$issue.Title}}
+													{{end}}
+												</td>
+												<td>
+													{{if $issue.ProductName}}
+														{{$issue.ProductName}}
+													{{else}}
+														<span class="text grey">{{$issue.RepoName}}</span>
+													{{end}}
+												</td>
+												<td>
+													{{if $issue.AssigneeNames}}
+														{{range $i, $name := $issue.AssigneeNames}}{{if $i}}、{{end}}{{$name}}{{end}}
+													{{else}}
+														<span class="text grey">未指派</span>
+													{{end}}
+												</td>
+												<td><span class="ui mini label">{{$issue.StatusLabel}}</span></td>
+												<td>
+													{{if $issue.CreatedAt.IsZero}}—{{else}}{{DateUtils.AbsoluteShort $issue.CreatedAt}}{{end}}
+												</td>
+											</tr>
+										{{end}}
+									</tbody>
+								</table>
+							</div>
+						{{else}}
+							<div class="text grey tw-mb-3">还没有关联工程工单。任务可以先存在，再按需创建工单。</div>
+						{{end}}
+
+						{{if .CanCreateIssue}}
+							<form class="ui form tw-mt-4" method="post" action="{{AppSubUrl}}/odm/tasks/{{.Task.ID}}/issues">
+								{{.CsrfTokenHtml}}
+								<h4>创建工程工单</h4>
+								<div class="text grey tw-text-sm tw-mb-3">
+									源任务 {{.Task.TaskTitle}}（{{.Task.TaskCode}}）
+									{{if .TaskView.ProjectName}}，所属项目 {{.TaskView.ProjectName}}{{end}}
+									{{if .TaskView.ProductName}}，执行产品 {{.TaskView.ProductName}}{{end}}。
+									工单将创建在该产品的工程仓库中，并自动关联到本任务。
+								</div>
+								<div class="required field">
+									<label>工单标题</label>
+									<input type="text" name="issue_title" value="{{.IssueTitle}}" required>
+								</div>
+								<div class="field">
+									<label>工单描述</label>
+									<textarea name="issue_content" rows="5">{{.IssueContent}}</textarea>
+								</div>
+								<div class="field" style="overflow:visible;">
+									<label>执行负责人</label>
+									<div id="search-user-box" class="ui fluid search">
+										<div class="ui fluid icon input">
+											<input class="prompt" name="issue_assignee_name" value="{{.IssueAssignee}}" placeholder="搜索用户名或姓名" autocomplete="off">
+											{{svg "octicon-search"}}
+										</div>
+									</div>
+								</div>
+								<button class="ui primary button" type="submit">创建工程工单</button>
+							</form>
+						{{else if not .CanMutate}}
+							<div class="text grey tw-mt-3">当前任务状态不允许再创建工程工单。</div>
+						{{else}}
+							<div class="text grey tw-mt-3">没有关联产品的任务不能创建工程工单。</div>
+						{{end}}
+					</div>
+				{{else}}
+					<div class="ui bottom attached segment odm-panel odm-panel-flush">
+						<div class="odm-panel-header">
+							<h3 class="odm-panel-title">处理记录</h3>
+						</div>
+						<div class="text grey tw-text-sm tw-mb-3">当前没有独立的任务操作日志，这里只展示现在能够确定的信息，不推断未记录的历史变更。</div>
+						<div class="odm-feed-item">
+							<div class="text grey tw-text-sm tw-mb-1">当前状态</div>
+							<div>任务状态为{{.TaskView.StatusLabel}}，处理人 {{.Task.AssigneeName}}，发起人 {{.TaskView.InitiatorName}}。</div>
+						</div>
+						<div class="odm-feed-item">
+							<div class="text grey tw-text-sm tw-mb-1">创建时间</div>
+							<div>{{DateUtils.AbsoluteShort .Task.CreatedAt}}</div>
+						</div>
+						{{if not .Task.CompletedAt.IsZero}}
+							<div class="odm-feed-item">
+								<div class="text grey tw-text-sm tw-mb-1">完成或结束时间</div>
+								<div>{{DateUtils.AbsoluteShort .Task.CompletedAt}}</div>
+							</div>
+						{{end}}
+						<div class="odm-feed-item">
+							<div class="text grey tw-text-sm tw-mb-1">工程工单</div>
+							{{if .Issues}}
+								<ul class="tw-pl-5">
+									{{range $issue := .Issues}}
+										<li>
+											{{if $issue.Link}}<a href="{{$issue.Link}}">#{{$issue.Index}} {{$issue.Title}}</a>{{else}}#{{$issue.Index}} {{$issue.Title}}{{end}}
+											（{{$issue.StatusLabel}}）
+										</li>
+									{{end}}
+								</ul>
+							{{else}}
+								<div>尚未关联工程工单。</div>
+							{{end}}
+						</div>
+					</div>
+				{{end}}
+			</div>
+
+			<div class="odm-layout-side">
+				<div class="ui segment odm-panel">
+					<div class="odm-panel-header">
+						<h3 class="odm-panel-title">任务摘要</h3>
+					</div>
+					<div class="tw-mb-3">
+						<div class="text grey tw-text-sm">所属销售项目</div>
+						<div>
+							{{if .TaskView.ProjectName}}
+								<a href="{{AppSubUrl}}/odm/projects/{{.Task.ProjectID}}">{{.TaskView.ProjectName}}</a>
+								{{if .TaskView.ProjectCode}}
+									<div class="text grey tw-text-sm"><code>{{.TaskView.ProjectCode}}</code></div>
+								{{end}}
+							{{else}}
+								<span class="text grey">尚未关联项目</span>
+							{{end}}
+						</div>
+					</div>
+					<div class="tw-mb-3">
+						<div class="text grey tw-text-sm">客户</div>
+						<div>
+							{{if and .Project .Project.CustomerName}}
+								{{.Project.CustomerName}}
+							{{else}}
+								<span class="text grey">—</span>
+							{{end}}
+						</div>
+					</div>
+					<div class="tw-mb-3">
+						<div class="text grey tw-text-sm">关联产品</div>
+						<div>
+							{{if .TaskView.ProductName}}
+								<a href="{{AppSubUrl}}/odm/products/{{.Task.ProductID}}{{if .Task.ProductVersionID}}?version_id={{.Task.ProductVersionID}}{{end}}">{{.TaskView.ProductName}}</a>
+							{{else}}
+								<span class="text grey">未关联产品</span>
+							{{end}}
+						</div>
+					</div>
+					<div class="tw-mb-3">
+						<div class="text grey tw-text-sm">产品版本</div>
+						<div>
+							{{if .TaskView.VersionLabel}}{{.TaskView.VersionLabel}}{{else}}<span class="text grey">未关联版本</span>{{end}}
+						</div>
+					</div>
+					<div class="tw-mb-3">
+						<div class="text grey tw-text-sm">发起人</div>
+						<div>{{.TaskView.InitiatorName}}</div>
+					</div>
+					<div class="tw-mb-3">
+						<div class="text grey tw-text-sm">处理人</div>
+						<div>{{.Task.AssigneeName}}</div>
+					</div>
+					<div class="tw-mb-3">
+						<div class="text grey tw-text-sm">创建时间</div>
+						<div>{{DateUtils.AbsoluteShort .Task.CreatedAt}}</div>
+					</div>
+					<div class="tw-mb-3">
+						<div class="text grey tw-text-sm">截止时间</div>
+						<div>
+							{{if .Task.DueAt.IsZero}}<span class="text grey">未设置</span>{{else}}{{.Task.DueAt.Format "2006-01-02"}}{{end}}
+						</div>
+					</div>
+					<div>
+						<div class="text grey tw-text-sm">完成时间</div>
+						<div>
+							{{if .Task.CompletedAt.IsZero}}<span class="text grey">—</span>{{else}}{{DateUtils.AbsoluteShort .Task.CompletedAt}}{{end}}
+						</div>
+					</div>
+				</div>
+			</div>
+		</div>
+	</div>
+</div>
+
+{{template "base/footer" .}}

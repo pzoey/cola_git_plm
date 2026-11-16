@@ -592,7 +592,7 @@
                         {{range $task := .BranchTasks}}
                             <div class="item">
                                 <div class="tw-flex tw-items-center tw-justify-between tw-gap-2">
-                                    <strong>{{$task.TaskTitle}}</strong>
+                                    <a href="{{AppSubUrl}}/odm/tasks/{{$task.ID}}"><strong>{{$task.TaskTitle}}</strong></a>
 
                                     {{if eq $task.TaskStatus "pending"}}
                                         <span class="ui mini yellow label">待处理</span>

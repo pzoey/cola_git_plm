@@ -135,6 +135,9 @@ func ProjectDetail(ctx *context.Context) {
 	ctx.Data["Project"] = detail.Project
 	ctx.Data["Orders"] = detail.Orders
 	ctx.Data["Products"] = detail.Products
+	ctx.Data["ProjectTasks"] = detail.Tasks
+	ctx.Data["ProjectTaskTotal"] = detail.TaskTotal
+	ctx.Data["HasMoreProjectTasks"] = int64(len(detail.Tasks)) < detail.TaskTotal
 	ctx.Data["Logs"] = detail.Logs
 	ctx.Data["Milestones"] = detail.Milestones
 	ctx.Data["AvailableProducts"] = available

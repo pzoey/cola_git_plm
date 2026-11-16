@@ -26,6 +26,8 @@ type ProjectTask struct {
 	TaskType  string `xorm:"VARCHAR(30) NOT NULL INDEX"`
 
 	// Business context
+	// ProjectID is the owning sales project. 0 means not yet mapped.
+	ProjectID        int64  `xorm:"NOT NULL DEFAULT 0 INDEX"`
 	ProductID        int64  `xorm:"NOT NULL DEFAULT 0 INDEX"`
 	ProductVersionID int64  `xorm:"NOT NULL DEFAULT 0 INDEX(task_version_status)"`
 	BranchName       string `xorm:"VARCHAR(255)"`
@@ -57,6 +59,23 @@ func (ProjectTask) TableName() string {
 	return "odm_project_task"
 }
 
+// ProjectTaskIssue links one Gitea Issue to one ODM project task.
+// An Issue can belong to only one task.
+type ProjectTaskIssue struct {
+	ID int64 `xorm:"pk autoincr"`
+
+	TaskID  int64 `xorm:"NOT NULL INDEX UNIQUE(project_task_issue)"`
+	IssueID int64 `xorm:"NOT NULL UNIQUE UNIQUE(project_task_issue)"`
+
+	CreatedBy int64     `xorm:"NOT NULL INDEX"`
+	CreatedAt time.Time `xorm:"created"`
+}
+
+func (ProjectTaskIssue) TableName() string {
+	return "odm_project_task_issue"
+}
+
 func init() {
 	db.RegisterModel(new(ProjectTask))
+	db.RegisterModel(new(ProjectTaskIssue))
 }

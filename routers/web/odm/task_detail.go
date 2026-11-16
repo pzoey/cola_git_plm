@@ -1,0 +1,337 @@
+package odm
+
+import (
+	"fmt"
+	"net/http"
+	"strings"
+
+	odm_model "gitea.dev/models/odm"
+	user_model "gitea.dev/models/user"
+	"gitea.dev/modules/setting"
+	"gitea.dev/modules/templates"
+	"gitea.dev/services/context"
+	odm_service "gitea.dev/services/odm"
+)
+
+const (
+	tplTaskDetail templates.TplName = "odm/task_detail"
+	tplTaskEdit   templates.TplName = "odm/task_edit"
+	tplTaskAssign templates.TplName = "odm/task_assign"
+)
+
+func taskDetailPath(taskID int64) string {
+	return fmt.Sprintf("%s/odm/tasks/%d", setting.AppSubURL, taskID)
+}
+
+func loadTaskDetail(ctx *context.Context) *odm_service.ProjectTaskDetailData {
+	taskID := ctx.PathParamInt64("id")
+	detail, err := odm_service.GetProjectTaskDetail(ctx, taskID)
+	if err != nil {
+		if strings.Contains(err.Error(), "不存在") || strings.Contains(err.Error(), "无效") {
+			ctx.NotFound()
+			return nil
+		}
+		ctx.ServerErrorAuto(err)
+		return nil
+	}
+	return detail
+}
+
+func assignTaskPageData(ctx *context.Context, detail *odm_service.ProjectTaskDetailData) {
+	tab := ctx.FormTrim("tab")
+	if tab == "" {
+		tab = "info"
+	}
+	ctx.Data["Title"] = detail.Task.TaskTitle
+	ctx.Data["PageIsODMTasks"] = true
+	ctx.Data["Task"] = detail.Task
+	ctx.Data["TaskView"] = detail.View
+	ctx.Data["Project"] = detail.Project
+	ctx.Data["Issues"] = detail.Issues
+	ctx.Data["IssueSummary"] = detail.IssueSummary
+	ctx.Data["CanMutate"] = detail.CanMutate
+	ctx.Data["CanCreateIssue"] = detail.CanCreateIssue
+	ctx.Data["ActiveTab"] = tab
+	if ctx.Data["IssueTitle"] == nil {
+		ctx.Data["IssueTitle"] = ""
+	}
+	if ctx.Data["IssueContent"] == nil {
+		ctx.Data["IssueContent"] = ""
+	}
+	if ctx.Data["IssueAssignee"] == nil && ctx.Doer != nil {
+		ctx.Data["IssueAssignee"] = ctx.Doer.Name
+	}
+}
+
+// TaskDetail renders the ODM task detail page.
+func TaskDetail(ctx *context.Context) {
+	detail := loadTaskDetail(ctx)
+	if detail == nil {
+		return
+	}
+	assignTaskPageData(ctx, detail)
+	ctx.HTML(http.StatusOK, tplTaskDetail)
+}
+
+// TaskEdit renders the edit form.
+func TaskEdit(ctx *context.Context) {
+	detail := loadTaskDetail(ctx)
+	if detail == nil {
+		return
+	}
+	if !detail.CanMutate {
+		ctx.Flash.Error("当前状态不允许编辑任务")
+		ctx.Redirect(taskDetailPath(detail.Task.ID))
+		return
+	}
+	if err := loadTaskFormOptions(ctx); err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+	if ctx.Data["FormTitle"] == nil {
+		ctx.Data["FormTitle"] = detail.Task.TaskTitle
+	}
+	if ctx.Data["FormType"] == nil {
+		ctx.Data["FormType"] = detail.Task.TaskType
+	}
+	if ctx.Data["FormDueAt"] == nil {
+		if detail.Task.DueAt.IsZero() {
+			ctx.Data["FormDueAt"] = ""
+		} else {
+			ctx.Data["FormDueAt"] = detail.Task.DueAt.Format("2006-01-02")
+		}
+	}
+	if ctx.Data["FormProjectID"] == nil {
+		ctx.Data["FormProjectID"] = detail.Task.ProjectID
+	}
+	if ctx.Data["FormProductID"] == nil {
+		ctx.Data["FormProductID"] = detail.Task.ProductID
+	}
+	if ctx.Data["FormVersionID"] == nil {
+		ctx.Data["FormVersionID"] = detail.Task.ProductVersionID
+	}
+	ctx.Data["Title"] = "编辑任务"
+	ctx.Data["PageIsODMTasks"] = true
+	ctx.Data["Task"] = detail.Task
+	ctx.Data["TaskView"] = detail.View
+	ctx.Data["Project"] = detail.Project
+	ctx.Data["FormLockedProject"] = true
+	ctx.HTML(http.StatusOK, tplTaskEdit)
+}
+
+// TaskUpdate saves edited task fields.
+func TaskUpdate(ctx *context.Context) {
+	detail := loadTaskDetail(ctx)
+	if detail == nil {
+		return
+	}
+	if !detail.CanMutate {
+		ctx.Flash.Error("当前状态不允许编辑任务")
+		ctx.Redirect(taskDetailPath(detail.Task.ID))
+		return
+	}
+
+	title := ctx.FormTrim("task_title")
+	taskType := ctx.FormTrim("task_type")
+	dueAt := ctx.FormTrim("due_at")
+	productID := ctx.FormInt64("product_id")
+	versionID := ctx.FormInt64("product_version_id")
+
+	input := odm_service.UpdateProjectTaskInput{
+		TaskTitle:        title,
+		TaskType:         taskType,
+		ProductID:        productID,
+		ProductVersionID: versionID,
+	}
+	if dueAt == "" {
+		input.ClearDueAt = true
+	} else {
+		parsed, err := odm_service.ParseDate(dueAt)
+		if err != nil {
+			ctx.Flash.Error("截止日期格式不正确")
+			ctx.Data["FormTitle"] = title
+			ctx.Data["FormType"] = taskType
+			ctx.Data["FormDueAt"] = dueAt
+			ctx.Data["FormProjectID"] = detail.Task.ProjectID
+			ctx.Data["FormProductID"] = productID
+			ctx.Data["FormVersionID"] = versionID
+			TaskEdit(ctx)
+			return
+		}
+		input.DueAt = parsed
+	}
+
+	if err := odm_service.UpdateProjectTask(ctx, ctx.Doer, detail.Task.ID, input); err != nil {
+		ctx.Data["ErrorMsg"] = err.Error()
+		ctx.Data["FormTitle"] = title
+		ctx.Data["FormType"] = taskType
+		ctx.Data["FormDueAt"] = dueAt
+		ctx.Data["FormProjectID"] = detail.Task.ProjectID
+		ctx.Data["FormProductID"] = productID
+		ctx.Data["FormVersionID"] = versionID
+		TaskEdit(ctx)
+		return
+	}
+
+	ctx.Flash.Success("任务已更新")
+	ctx.Redirect(taskDetailPath(detail.Task.ID))
+}
+
+// TaskAssignView renders the assign form.
+func TaskAssignView(ctx *context.Context) {
+	detail := loadTaskDetail(ctx)
+	if detail == nil {
+		return
+	}
+	if !detail.CanMutate {
+		ctx.Flash.Error("当前状态不允许指派任务")
+		ctx.Redirect(taskDetailPath(detail.Task.ID))
+		return
+	}
+	assignTaskPageData(ctx, detail)
+	ctx.Data["Title"] = "指派任务"
+	if ctx.Data["DefaultAssignee"] == nil {
+		if detail.Task.AssigneeID > 0 {
+			if user, err := user_model.GetUserByID(ctx, detail.Task.AssigneeID); err == nil {
+				ctx.Data["DefaultAssignee"] = user.Name
+			}
+		}
+		if ctx.Data["DefaultAssignee"] == nil && ctx.Doer != nil {
+			ctx.Data["DefaultAssignee"] = ctx.Doer.Name
+		}
+	}
+	ctx.HTML(http.StatusOK, tplTaskAssign)
+}
+
+// TaskAssign changes the task assignee.
+func TaskAssign(ctx *context.Context) {
+	detail := loadTaskDetail(ctx)
+	if detail == nil {
+		return
+	}
+	if !detail.CanMutate {
+		ctx.Flash.Error("当前状态不允许指派任务")
+		ctx.Redirect(taskDetailPath(detail.Task.ID))
+		return
+	}
+
+	assigneeName := ctx.FormTrim("assignee_name")
+	if assigneeName == "" {
+		ctx.Flash.Error("请选择处理人")
+		ctx.Redirect(taskDetailPath(detail.Task.ID))
+		return
+	}
+	assignee, err := user_model.GetIndividualUserByName(ctx, assigneeName)
+	if err != nil {
+		if user_model.IsErrUserNotExist(err) {
+			ctx.Flash.Error("处理人不存在，请从用户列表中选择")
+		} else {
+			ctx.Flash.Error(err.Error())
+		}
+		ctx.Redirect(taskDetailPath(detail.Task.ID))
+		return
+	}
+	if err := odm_service.AssignProjectTask(ctx, detail.Task.ID, assignee.ID); err != nil {
+		ctx.Flash.Error(err.Error())
+		ctx.Redirect(taskDetailPath(detail.Task.ID))
+		return
+	}
+	ctx.Flash.Success("处理人已更新")
+	ctx.Redirect(taskDetailPath(detail.Task.ID))
+}
+
+// TaskComplete marks the task completed.
+func TaskComplete(ctx *context.Context) {
+	detail := loadTaskDetail(ctx)
+	if detail == nil {
+		return
+	}
+	if !detail.CanMutate {
+		ctx.Flash.Error("当前状态不允许完成任务")
+		ctx.Redirect(taskDetailPath(detail.Task.ID))
+		return
+	}
+	if err := odm_service.CompleteProjectTask(ctx, detail.Task.ID); err != nil {
+		ctx.Flash.Error(err.Error())
+		ctx.Redirect(taskDetailPath(detail.Task.ID))
+		return
+	}
+	ctx.Flash.Success("任务已完成")
+	ctx.Redirect(taskDetailPath(detail.Task.ID))
+}
+
+// TaskCancel cancels the task.
+func TaskCancel(ctx *context.Context) {
+	detail := loadTaskDetail(ctx)
+	if detail == nil {
+		return
+	}
+	if !detail.CanMutate {
+		ctx.Flash.Error("当前状态不允许取消任务")
+		ctx.Redirect(taskDetailPath(detail.Task.ID))
+		return
+	}
+	if err := odm_service.UpdateProjectTaskStatus(ctx, detail.Task.ID, odm_model.ProjectTaskStatusCancelled); err != nil {
+		ctx.Flash.Error(err.Error())
+		ctx.Redirect(taskDetailPath(detail.Task.ID))
+		return
+	}
+	ctx.Flash.Success("任务已取消")
+	ctx.Redirect(taskDetailPath(detail.Task.ID))
+}
+
+// TaskIssueCreate creates a Gitea Issue and links it to the task.
+func TaskIssueCreate(ctx *context.Context) {
+	detail := loadTaskDetail(ctx)
+	if detail == nil {
+		return
+	}
+	if !detail.CanCreateIssue {
+		ctx.Flash.Error("当前任务不能创建工程工单")
+		ctx.Redirect(taskDetailPath(detail.Task.ID) + "?tab=issues")
+		return
+	}
+
+	title := ctx.FormTrim("issue_title")
+	content := ctx.FormTrim("issue_content")
+	assigneeName := ctx.FormTrim("issue_assignee_name")
+
+	input := odm_service.CreateProjectTaskIssueInput{
+		TaskID:  detail.Task.ID,
+		Title:   title,
+		Content: content,
+	}
+	if assigneeName != "" {
+		assignee, err := user_model.GetIndividualUserByName(ctx, assigneeName)
+		if err != nil {
+			if user_model.IsErrUserNotExist(err) {
+				ctx.Data["ErrorMsg"] = "工单处理人不存在，请从用户列表中选择"
+			} else {
+				ctx.Data["ErrorMsg"] = err.Error()
+			}
+			ctx.Data["IssueTitle"] = title
+			ctx.Data["IssueContent"] = content
+			ctx.Data["IssueAssignee"] = assigneeName
+			assignTaskPageData(ctx, detail)
+			ctx.Data["ActiveTab"] = "issues"
+			ctx.HTML(http.StatusOK, tplTaskDetail)
+			return
+		}
+		input.AssigneeID = assignee.ID
+	}
+
+	_, _, err := odm_service.CreateProjectTaskIssue(ctx, ctx.Doer, input)
+	if err != nil {
+		ctx.Data["ErrorMsg"] = err.Error()
+		ctx.Data["IssueTitle"] = title
+		ctx.Data["IssueContent"] = content
+		ctx.Data["IssueAssignee"] = assigneeName
+		assignTaskPageData(ctx, detail)
+		ctx.Data["ActiveTab"] = "issues"
+		ctx.HTML(http.StatusOK, tplTaskDetail)
+		return
+	}
+
+	ctx.Flash.Success("工程工单已创建")
+	ctx.Redirect(taskDetailPath(detail.Task.ID) + "?tab=issues")
+}

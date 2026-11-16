@@ -1,0 +1,67 @@
+{{if .ErrorMsg}}
+	<div class="ui negative message">{{.ErrorMsg}}</div>
+{{end}}
+{{.CsrfTokenHtml}}
+<div class="required field">
+	<label>任务标题</label>
+	<input type="text" name="task_title" value="{{.FormTitle}}" placeholder="例如跟进样品确认、整理工程资料" required>
+</div>
+<div class="two fields">
+	<div class="required field">
+		<label>任务类型</label>
+		<select name="task_type">
+			<option value="work"{{if or (eq .FormType "work") (not .FormType)}} selected{{end}}>业务任务</option>
+			<option value="approval"{{if eq .FormType "approval"}} selected{{end}}>审批任务</option>
+		</select>
+	</div>
+	<div class="field">
+		<label>截止日期</label>
+		<input type="date" name="due_at" value="{{.FormDueAt}}">
+	</div>
+</div>
+<div class="two fields">
+	<div class="required field">
+		<label>所属项目</label>
+		{{if .FormLockedProject}}
+			<input type="hidden" name="project_id" value="{{.FormProjectID}}">
+			<input type="hidden" name="lock_project" value="1">
+			{{if and .Project .Project.ProjectName}}
+				<input type="text" value="{{.Project.ProjectName}}（{{.Project.ProjectCode}}）" readonly>
+			{{else}}
+				{{range .Projects}}
+					{{if eq $.FormProjectID .ID}}
+						<input type="text" value="{{.ProjectName}}（{{.ProjectCode}}）" readonly>
+					{{end}}
+				{{end}}
+			{{end}}
+		{{else}}
+			<select name="project_id" id="task-project-id" required>
+				<option value="">请选择项目</option>
+				{{range .Projects}}
+					<option value="{{.ID}}"{{if eq $.FormProjectID .ID}} selected{{end}}>{{.ProjectName}}（{{.ProjectCode}}）</option>
+				{{end}}
+			</select>
+		{{end}}
+	</div>
+	<div class="field">
+		<label>关联产品</label>
+		<select name="product_id" id="task-product-id">
+			<option value="">不关联产品</option>
+			{{range .Products}}
+				<option value="{{.ID}}" data-project-ids="{{index $.ProductProjectAttr .ID}}"{{if eq $.FormProductID .ID}} selected{{end}}>{{.ProductName}}（{{.ProductCode}}）</option>
+			{{end}}
+		</select>
+	</div>
+</div>
+<div class="field">
+	<label>产品版本</label>
+	<select name="product_version_id" id="task-product-version-id">
+		<option value="">不关联产品版本</option>
+		{{range .ProductVersions}}
+			<option value="{{.ID}}" data-product-id="{{.ProductID}}"{{if eq $.FormVersionID .ID}} selected{{end}}>
+				{{if .VersionName}}{{.VersionName}}{{else}}{{.VersionCode}}{{end}}
+			</option>
+		{{end}}
+	</select>
+	<div class="text grey tw-text-sm tw-mt-1">产品版本可选。选择版本前需要先选择产品，且该产品必须已经加入所属项目。</div>
+</div>

@@ -118,22 +118,22 @@
 					</div>
 					{{if .Workbench.Todos}}
 						{{range $task := .Workbench.Todos}}
-							{{if $task.ProductID}}
-							<a class="odm-side-item" href="{{AppSubUrl}}/odm/products/{{$task.ProductID}}{{if $task.ProductVersionID}}?version_id={{$task.ProductVersionID}}{{end}}">
+							<a class="odm-side-item" href="{{AppSubUrl}}/odm/tasks/{{$task.ID}}">
 								<div class="odm-side-item-title">{{$task.TaskTitle}}</div>
-								<div class="text grey tw-text-xs tw-mt-1">{{$task.TaskCode}}</div>
+								<div class="text grey tw-text-xs tw-mt-1">
+									<code>{{$task.TaskCode}}</code>
+									{{if $task.ProjectName}} · {{$task.ProjectName}}{{end}}
+								</div>
+								<div class="text grey tw-text-xs tw-mt-1">
+									{{$task.StatusLabel}}
+									{{if $task.IssueCount}} · 工程工单 {{$task.IssueCount}}{{if $task.OpenIssueCount}}（未关闭 {{$task.OpenIssueCount}}）{{end}}{{end}}
+								</div>
 							</a>
-							{{else}}
-							<div class="odm-side-item">
-								<div class="odm-side-item-title">{{$task.TaskTitle}}</div>
-								<div class="text grey tw-text-xs tw-mt-1">{{$task.TaskCode}}</div>
-							</div>
-							{{end}}
 						{{end}}
 					{{else}}
 						<div class="odm-empty">
-							<div class="odm-empty-title">暂无待办事项</div>
-							<div class="odm-empty-desc">需要你处理的审批和事项会显示在这里。</div>
+							<div class="odm-empty-title">暂无待办任务</div>
+							<div class="odm-empty-desc">分配给你且尚未结束的工作任务会显示在这里。</div>
 						</div>
 					{{end}}
 				</div>
@@ -145,6 +145,8 @@
 					<div class="tw-flex tw-flex-column tw-gap-2">
 						<a href="{{AppSubUrl}}/odm/projects">项目列表</a>
 						<a href="{{AppSubUrl}}/odm/products">产品库</a>
+						<a href="{{AppSubUrl}}/odm/tasks">工作任务</a>
+						<a href="{{AppSubUrl}}/odm/tasks/new">创建任务</a>
 						<a href="{{AppSubUrl}}/odm/projects/new">新增项目</a>
 					</div>
 				</div>

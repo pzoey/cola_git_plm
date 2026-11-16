@@ -1,0 +1,36 @@
+{{template "base/head" .}}
+
+<div role="main" aria-label="编辑任务" class="page-content odm-page">
+	<div class="ui container">
+		{{template "base/alert" .}}
+
+		<nav class="odm-breadcrumb" aria-label="面包屑">
+			<a href="{{AppSubUrl}}/odm">工作台</a>
+			<span class="sep">/</span>
+			<a href="{{AppSubUrl}}/odm/tasks">工作任务</a>
+			<span class="sep">/</span>
+			<a href="{{AppSubUrl}}/odm/tasks/{{.Task.ID}}">{{.Task.TaskTitle}}</a>
+			<span class="sep">/</span>
+			<span>编辑任务</span>
+		</nav>
+
+		<div class="odm-page-header">
+			<div class="odm-page-header-main">
+				<h1 class="odm-page-title">编辑任务</h1>
+				<div class="odm-page-desc">任务所属项目创建后不能在这里更改。可以调整标题、类型、产品、版本和截止日期。</div>
+			</div>
+		</div>
+
+		<div class="ui segment odm-panel">
+			<form class="ui form" method="post" action="{{AppSubUrl}}/odm/tasks/{{.Task.ID}}">
+				{{template "odm/task_form_fields" .}}
+				<div class="tw-flex tw-justify-end tw-gap-2">
+					<a class="ui button" href="{{AppSubUrl}}/odm/tasks/{{.Task.ID}}">取消</a>
+					<button class="ui primary button" type="submit">保存</button>
+				</div>
+			</form>
+		</div>
+	</div>
+</div>
+{{template "odm/task_form_filter_script" .}}
+{{template "base/footer" .}}

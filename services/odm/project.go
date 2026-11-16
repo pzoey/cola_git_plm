@@ -87,6 +87,8 @@ type ProjectDetailData struct {
 	Project    *ProjectSummary
 	Orders     []*ProjectOrderView
 	Products   []*ProjectProductView
+	Tasks      []*ProjectTaskItem
+	TaskTotal  int64
 	Logs       []*ProjectLogView
 	Milestones []*ProjectMilestoneView
 }
@@ -100,7 +102,7 @@ type WorkbenchData struct {
 	OrderCount         int64
 	OrderAmountText    string
 	RecentProjects     []*ProjectSummary
-	Todos              []*odm_model.ProjectTask
+	Todos              []*ProjectTaskItem
 	RecentLogs         []*ProjectLogView
 }
 
@@ -461,10 +463,17 @@ func GetProjectDetail(ctx context.Context, doer *user_model.User, projectID int6
 		})
 	}
 
+	tasks, taskTotal, err := ListProjectTasksByProjectID(ctx, projectID, 200)
+	if err != nil {
+		return nil, err
+	}
+
 	return &ProjectDetailData{
 		Project:    summary,
 		Orders:     orderViews,
 		Products:   products,
+		Tasks:      tasks,
+		TaskTotal:  taskTotal,
 		Logs:       logViews,
 		Milestones: milestoneViews,
 	}, nil
@@ -708,7 +717,11 @@ func GetWorkbenchData(ctx context.Context, doer *user_model.User) (*WorkbenchDat
 		return nil, err
 	}
 
-	todos, err := ListOpenProjectTasksByAssignee(ctx, userID, 8)
+	todoRows, err := ListOpenProjectTasksByAssignee(ctx, userID, 8)
+	if err != nil {
+		return nil, err
+	}
+	todos, err := decorateProjectTasks(ctx, todoRows)
 	if err != nil {
 		return nil, err
 	}

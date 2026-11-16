@@ -1,0 +1,13 @@
+{{if and .ODMSourceTask (not .Issue.IsPull)}}
+	<div class="tw-mb-3">
+		<strong>源任务</strong>
+		<div class="tw-mt-1">
+			<a href="{{AppSubUrl}}/odm/tasks/{{.ODMSourceTask.ID}}">{{.ODMSourceTask.TaskTitle}}</a>
+			<div class="text grey tw-text-sm"><code>{{.ODMSourceTask.TaskCode}}</code></div>
+			{{if .ODMSourceTask.ProjectName}}
+				<div class="text grey tw-text-sm">所属项目 {{.ODMSourceTask.ProjectName}}</div>
+			{{end}}
+		</div>
+	</div>
+	<div class="divider"></div>
+{{end}}

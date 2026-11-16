@@ -15,6 +15,8 @@ import (
 	"strings"
 	"time"
 
+	"gitea.dev/modules/storage"
+
 	audit_model "gitea.dev/models/audit"
 	"gitea.dev/modules/container"
 	"gitea.dev/modules/graceful"
@@ -135,6 +137,12 @@ func showWebStartupMessage(msg string) {
 
 func serveInstall(cmd *cli.Command) error {
 	showWebStartupMessage("Prepare to run install page")
+
+	// Initialize storage before the installation process.
+	// Organization creation generates an avatar and requires storage.
+	if err := storage.Init(); err != nil {
+		return fmt.Errorf("initialize storage for installer: %w", err)
+	}
 
 	routers.InitWebInstallPage(graceful.GetManager().HammerContext())
 

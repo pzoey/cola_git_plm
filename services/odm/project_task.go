@@ -14,54 +14,62 @@ import (
 )
 
 // CreateProjectTask creates a unified ODM task.
+// A task must belong to an existing sales project.
 func CreateProjectTask(
 	ctx context.Context,
+	doer *user_model.User,
 	task *odm_model.ProjectTask,
 ) error {
 	if task == nil {
 		return fmt.Errorf("任务对象不能为空")
 	}
+	if doer == nil || doer.ID <= 0 {
+		return fmt.Errorf("当前用户无效")
+	}
 
 	task.TaskTitle = strings.TrimSpace(task.TaskTitle)
 	task.TaskType = strings.TrimSpace(task.TaskType)
-	task.BusinessType = strings.TrimSpace(task.BusinessType)
+	task.BranchName = strings.TrimSpace(task.BranchName)
 
 	if task.TaskTitle == "" {
 		return fmt.Errorf("任务标题不能为空")
 	}
-
-	if task.TaskType == "" {
-		return fmt.Errorf("任务类型不能为空")
+	if err := validateTaskType(task.TaskType); err != nil {
+		return err
 	}
-
-	if task.BusinessType == "" || task.BusinessID <= 0 {
-		return fmt.Errorf("业务关联信息不完整")
-	}
-
 	if task.InitiatorID <= 0 {
-		return fmt.Errorf("任务发起人无效")
+		task.InitiatorID = doer.ID
+	}
+	if err := requireAssigneeUser(ctx, task.AssigneeID); err != nil {
+		return err
+	}
+	if err := validateProjectTaskRelations(
+		ctx,
+		doer,
+		task.ProjectID,
+		task.ProductID,
+		task.ProductVersionID,
+	); err != nil {
+		return err
 	}
 
-	if task.ProductID < 0 || task.ProductVersionID < 0 {
-		return fmt.Errorf("产品关联参数无效")
+	if task.ProductVersionID > 0 && task.BranchName == "" {
+		version, err := odm_model.GetProductVersionByID(ctx, task.ProductVersionID)
+		if err != nil {
+			return err
+		}
+		task.BranchName = version.BranchName
 	}
 
-	if task.ProductVersionID > 0 && task.ProductID <= 0 {
-		return fmt.Errorf("关联产品版本时必须指定产品")
-	}
+	// Keep legacy polymorphic fields in sync for compatibility.
+	task.BusinessType = "project"
+	task.BusinessID = task.ProjectID
 
 	if task.TaskStatus == "" {
 		task.TaskStatus = odm_model.ProjectTaskStatusPending
 	}
-
-	switch task.TaskStatus {
-	case odm_model.ProjectTaskStatusPending,
-		odm_model.ProjectTaskStatusInProgress,
-		odm_model.ProjectTaskStatusCompleted,
-		odm_model.ProjectTaskStatusRejected,
-		odm_model.ProjectTaskStatusCancelled:
-	default:
-		return fmt.Errorf("不支持的任务状态")
+	if err := validateTaskStatus(task.TaskStatus); err != nil {
+		return err
 	}
 
 	if task.TaskCode == "" {
@@ -72,18 +80,15 @@ func CreateProjectTask(
 	}
 
 	now := time.Now()
-
 	if task.CreatedAt.IsZero() {
 		task.CreatedAt = now
 	}
-
 	task.UpdatedAt = now
 
 	_, err := db.GetEngine(ctx).Insert(task)
 	if err != nil {
 		return fmt.Errorf("创建ODM任务失败: %w", err)
 	}
-
 	return nil
 }
 
@@ -97,19 +102,13 @@ func GetProjectTaskByID(
 	}
 
 	task := new(odm_model.ProjectTask)
-
-	has, err := db.GetEngine(ctx).
-		ID(taskID).
-		Get(task)
-
+	has, err := db.GetEngine(ctx).ID(taskID).Get(task)
 	if err != nil {
 		return nil, fmt.Errorf("读取ODM任务失败: %w", err)
 	}
-
 	if !has {
 		return nil, fmt.Errorf("ODM任务不存在")
 	}
-
 	return task, nil
 }
 
@@ -124,7 +123,6 @@ func ListOpenProjectTasksByProductVersion(
 	}
 
 	tasks := make([]*odm_model.ProjectTask, 0)
-
 	err := db.GetEngine(ctx).
 		Where("product_version_id = ?", versionID).
 		In(
@@ -136,7 +134,6 @@ func ListOpenProjectTasksByProductVersion(
 		Desc("id").
 		Limit(50).
 		Find(&tasks)
-
 	if err != nil {
 		return nil, fmt.Errorf(
 			"ListOpenProjectTasksByProductVersion: %w",
@@ -146,31 +143,23 @@ func ListOpenProjectTasksByProductVersion(
 
 	// 缓存用户名称，避免同一处理人重复查询。
 	userNames := make(map[int64]string)
-
 	for _, task := range tasks {
 		if task.AssigneeID <= 0 {
 			task.AssigneeName = "未分配"
 			continue
 		}
-
 		if name, ok := userNames[task.AssigneeID]; ok {
 			task.AssigneeName = name
 			continue
 		}
-
 		user, err := user_model.GetUserByID(ctx, task.AssigneeID)
 		if err != nil {
-			task.AssigneeName = fmt.Sprintf(
-				"用户 #%d",
-				task.AssigneeID,
-			)
+			task.AssigneeName = fmt.Sprintf("用户 #%d", task.AssigneeID)
 			continue
 		}
-
 		task.AssigneeName = user.Name
 		userNames[task.AssigneeID] = user.Name
 	}
-
 	return tasks, nil
 }
 
@@ -183,15 +172,12 @@ func UpdateProjectTaskStatus(
 	if taskID <= 0 {
 		return fmt.Errorf("任务ID无效")
 	}
+	if err := validateTaskStatus(status); err != nil {
+		return err
+	}
 
-	switch status {
-	case odm_model.ProjectTaskStatusPending,
-		odm_model.ProjectTaskStatusInProgress,
-		odm_model.ProjectTaskStatusCompleted,
-		odm_model.ProjectTaskStatusRejected,
-		odm_model.ProjectTaskStatusCancelled:
-	default:
-		return fmt.Errorf("不支持的任务状态")
+	if status == odm_model.ProjectTaskStatusCompleted {
+		return CompleteProjectTask(ctx, taskID)
 	}
 
 	task, err := GetProjectTaskByID(ctx, taskID)
@@ -202,8 +188,7 @@ func UpdateProjectTaskStatus(
 	task.TaskStatus = status
 	task.UpdatedAt = time.Now()
 
-	if status == odm_model.ProjectTaskStatusCompleted ||
-		status == odm_model.ProjectTaskStatusRejected ||
+	if status == odm_model.ProjectTaskStatusRejected ||
 		status == odm_model.ProjectTaskStatusCancelled {
 		task.CompletedAt = time.Now()
 	} else {
@@ -214,15 +199,176 @@ func UpdateProjectTaskStatus(
 		ID(task.ID).
 		Cols("task_status", "completed_at", "updated_at").
 		Update(task)
-
 	if err != nil {
 		return fmt.Errorf("更新ODM任务状态失败: %w", err)
 	}
-
 	if affected == 0 {
 		return fmt.Errorf("任务状态未发生更新")
 	}
+	return nil
+}
 
+// UpdateProjectTaskInput describes editable task fields.
+// Project ownership cannot be changed here.
+type UpdateProjectTaskInput struct {
+	TaskTitle        string
+	TaskType         string
+	ProductID        int64
+	ProductVersionID int64
+	BranchName       string
+	DueAt            time.Time
+	ClearDueAt       bool
+}
+
+// UpdateProjectTask updates task fields except project ownership.
+func UpdateProjectTask(
+	ctx context.Context,
+	doer *user_model.User,
+	taskID int64,
+	input UpdateProjectTaskInput,
+) error {
+	task, err := GetProjectTaskByID(ctx, taskID)
+	if err != nil {
+		return err
+	}
+
+	title := strings.TrimSpace(input.TaskTitle)
+	if title == "" {
+		return fmt.Errorf("任务标题不能为空")
+	}
+	taskType := strings.TrimSpace(input.TaskType)
+	if err := validateTaskType(taskType); err != nil {
+		return err
+	}
+
+	productID := input.ProductID
+	versionID := input.ProductVersionID
+	if productID <= 0 {
+		versionID = 0
+	}
+
+	if task.ProjectID <= 0 && productID > 0 {
+		return fmt.Errorf("该任务尚未关联销售项目，不能关联产品")
+	}
+	if task.ProjectID > 0 {
+		if err := validateProjectTaskRelations(
+			ctx,
+			doer,
+			task.ProjectID,
+			productID,
+			versionID,
+		); err != nil {
+			return err
+		}
+	}
+
+	branchName := strings.TrimSpace(input.BranchName)
+	if versionID > 0 && branchName == "" {
+		version, err := odm_model.GetProductVersionByID(ctx, versionID)
+		if err != nil {
+			return err
+		}
+		branchName = version.BranchName
+	}
+
+	task.TaskTitle = title
+	task.TaskType = taskType
+	task.ProductID = productID
+	task.ProductVersionID = versionID
+	task.BranchName = branchName
+	task.UpdatedAt = time.Now()
+	if input.ClearDueAt {
+		task.DueAt = time.Time{}
+	} else if !input.DueAt.IsZero() {
+		task.DueAt = input.DueAt
+	}
+
+	affected, err := db.GetEngine(ctx).
+		ID(task.ID).
+		Cols(
+			"task_title",
+			"task_type",
+			"product_id",
+			"product_version_id",
+			"branch_name",
+			"due_at",
+			"updated_at",
+		).
+		Update(task)
+	if err != nil {
+		return fmt.Errorf("更新ODM任务失败: %w", err)
+	}
+	if affected == 0 {
+		return fmt.Errorf("任务未发生更新")
+	}
+	return nil
+}
+
+// AssignProjectTask changes the task assignee.
+func AssignProjectTask(
+	ctx context.Context,
+	taskID int64,
+	assigneeID int64,
+) error {
+	task, err := GetProjectTaskByID(ctx, taskID)
+	if err != nil {
+		return err
+	}
+	if err := requireAssigneeUser(ctx, assigneeID); err != nil {
+		return err
+	}
+
+	task.AssigneeID = assigneeID
+	task.UpdatedAt = time.Now()
+
+	affected, err := db.GetEngine(ctx).
+		ID(task.ID).
+		Cols("assignee_id", "updated_at").
+		Update(task)
+	if err != nil {
+		return fmt.Errorf("指派ODM任务失败: %w", err)
+	}
+	if affected == 0 {
+		return fmt.Errorf("任务处理人未发生更新")
+	}
+	return nil
+}
+
+// CompleteProjectTask marks a task completed after checking open issues.
+func CompleteProjectTask(
+	ctx context.Context,
+	taskID int64,
+) error {
+	task, err := GetProjectTaskByID(ctx, taskID)
+	if err != nil {
+		return err
+	}
+
+	summary, err := GetProjectTaskIssueSummary(ctx, task.ID)
+	if err != nil {
+		return err
+	}
+	if summary.Open > 0 {
+		return fmt.Errorf(
+			"仍有 %d 个未关闭的工程工单，不能完成任务",
+			summary.Open,
+		)
+	}
+
+	task.TaskStatus = odm_model.ProjectTaskStatusCompleted
+	task.CompletedAt = time.Now()
+	task.UpdatedAt = task.CompletedAt
+
+	affected, err := db.GetEngine(ctx).
+		ID(task.ID).
+		Cols("task_status", "completed_at", "updated_at").
+		Update(task)
+	if err != nil {
+		return fmt.Errorf("更新ODM任务状态失败: %w", err)
+	}
+	if affected == 0 {
+		return fmt.Errorf("任务状态未发生更新")
+	}
 	return nil
 }
 
@@ -257,6 +403,42 @@ func ListOpenProjectTasksByAssignee(
 	return tasks, nil
 }
 
+// ListProjectTasksByProjectID returns tasks owned by a sales project.
+func ListProjectTasksByProjectID(
+	ctx context.Context,
+	projectID int64,
+	limit int,
+) ([]*ProjectTaskItem, int64, error) {
+	if projectID <= 0 {
+		return []*ProjectTaskItem{}, 0, nil
+	}
+	if limit <= 0 {
+		limit = 200
+	}
+
+	engine := db.GetEngine(ctx).Where("project_id = ?", projectID)
+	total, err := engine.Count(new(odm_model.ProjectTask))
+	if err != nil {
+		return nil, 0, fmt.Errorf("统计项目任务失败: %w", err)
+	}
+
+	tasks := make([]*odm_model.ProjectTask, 0)
+	err = db.GetEngine(ctx).
+		Where("project_id = ?", projectID).
+		Desc("created_at").
+		Desc("id").
+		Limit(limit).
+		Find(&tasks)
+	if err != nil {
+		return nil, 0, fmt.Errorf("查询项目任务失败: %w", err)
+	}
+	items, err := decorateProjectTasks(ctx, tasks)
+	if err != nil {
+		return nil, 0, err
+	}
+	return items, total, nil
+}
+
 // ProjectTaskListOptions filters the work-item list.
 type ProjectTaskListOptions struct {
 	UserID   int64
@@ -270,13 +452,17 @@ type ProjectTaskListOptions struct {
 // ProjectTaskItem is a work item with display fields for the list page.
 type ProjectTaskItem struct {
 	*odm_model.ProjectTask
-	InitiatorName string
-	ProductName   string
-	ProductCode   string
-	VersionLabel  string
-	StatusLabel   string
-	TypeLabel     string
-	TargetPath    string
+	InitiatorName  string
+	ProductName    string
+	ProductCode    string
+	ProjectName    string
+	ProjectCode    string
+	VersionLabel   string
+	StatusLabel    string
+	TypeLabel      string
+	TargetPath     string
+	IssueCount     int64
+	OpenIssueCount int64
 }
 
 // ListProjectTasks returns paginated ODM tasks visible to the user.
@@ -371,10 +557,14 @@ func decorateProjectTasks(
 	userIDs := make([]int64, 0)
 	productIDs := make([]int64, 0)
 	versionIDs := make([]int64, 0)
+	projectIDs := make([]int64, 0)
+	taskIDs := make([]int64, 0, len(tasks))
 	seenUser := map[int64]struct{}{}
 	seenProduct := map[int64]struct{}{}
 	seenVersion := map[int64]struct{}{}
+	seenProject := map[int64]struct{}{}
 	for _, task := range tasks {
+		taskIDs = append(taskIDs, task.ID)
 		for _, id := range []int64{task.AssigneeID, task.InitiatorID} {
 			if id > 0 {
 				if _, ok := seenUser[id]; !ok {
@@ -393,6 +583,12 @@ func decorateProjectTasks(
 			if _, ok := seenVersion[task.ProductVersionID]; !ok {
 				seenVersion[task.ProductVersionID] = struct{}{}
 				versionIDs = append(versionIDs, task.ProductVersionID)
+			}
+		}
+		if task.ProjectID > 0 {
+			if _, ok := seenProject[task.ProjectID]; !ok {
+				seenProject[task.ProjectID] = struct{}{}
+				projectIDs = append(projectIDs, task.ProjectID)
 			}
 		}
 	}
@@ -434,12 +630,30 @@ func decorateProjectTasks(
 		}
 	}
 
+	projects := map[int64]*odm_model.Project{}
+	if len(projectIDs) > 0 {
+		rows := make([]*odm_model.Project, 0)
+		if err := db.GetEngine(ctx).In("id", projectIDs).Find(&rows); err != nil {
+			return nil, fmt.Errorf("读取任务所属项目失败: %w", err)
+		}
+		for _, project := range rows {
+			projects[project.ID] = project
+		}
+	}
+
+	issueCounts, openIssueCounts, err := countProjectTaskIssuesByTaskIDs(ctx, taskIDs)
+	if err != nil {
+		return nil, err
+	}
+
 	for _, task := range tasks {
 		item := &ProjectTaskItem{
-			ProjectTask:   task,
-			InitiatorName: displayUserName(userNames, task.InitiatorID, "未知发起人"),
-			StatusLabel:   projectTaskStatusLabel(task.TaskStatus),
-			TypeLabel:     projectTaskTypeLabel(task.TaskType),
+			ProjectTask:    task,
+			InitiatorName:  displayUserName(userNames, task.InitiatorID, "未知发起人"),
+			StatusLabel:    projectTaskStatusLabel(task.TaskStatus),
+			TypeLabel:      projectTaskTypeLabel(task.TaskType),
+			IssueCount:     issueCounts[task.ID],
+			OpenIssueCount: openIssueCounts[task.ID],
 		}
 		if name, ok := userNames[task.AssigneeID]; ok {
 			task.AssigneeName = name
@@ -451,6 +665,10 @@ func decorateProjectTasks(
 		if product, ok := products[task.ProductID]; ok {
 			item.ProductName = product.ProductName
 			item.ProductCode = product.ProductCode
+		}
+		if project, ok := projects[task.ProjectID]; ok {
+			item.ProjectName = project.ProjectName
+			item.ProjectCode = project.ProjectCode
 		}
 		if version, ok := versions[task.ProductVersionID]; ok {
 			if version.VersionName != "" {
@@ -466,6 +684,8 @@ func decorateProjectTasks(
 			if task.ProductVersionID > 0 {
 				item.TargetPath += fmt.Sprintf("?version_id=%d", task.ProductVersionID)
 			}
+		} else if task.ProjectID > 0 {
+			item.TargetPath = fmt.Sprintf("/odm/projects/%d", task.ProjectID)
 		} else if task.BusinessType == "project" && task.BusinessID > 0 {
 			item.TargetPath = fmt.Sprintf("/odm/projects/%d", task.BusinessID)
 		}
@@ -513,4 +733,82 @@ func projectTaskTypeLabel(taskType string) string {
 		}
 		return taskType
 	}
+}
+
+func validateTaskType(taskType string) error {
+	switch taskType {
+	case odm_model.ProjectTaskTypeWork, odm_model.ProjectTaskTypeApproval:
+		return nil
+	case "":
+		return fmt.Errorf("任务类型不能为空")
+	default:
+		return fmt.Errorf("不支持的任务类型")
+	}
+}
+
+func validateTaskStatus(status string) error {
+	switch status {
+	case odm_model.ProjectTaskStatusPending,
+		odm_model.ProjectTaskStatusInProgress,
+		odm_model.ProjectTaskStatusCompleted,
+		odm_model.ProjectTaskStatusRejected,
+		odm_model.ProjectTaskStatusCancelled:
+		return nil
+	default:
+		return fmt.Errorf("不支持的任务状态")
+	}
+}
+
+func requireAssigneeUser(ctx context.Context, assigneeID int64) error {
+	if assigneeID <= 0 {
+		return fmt.Errorf("请选择处理人")
+	}
+	if _, err := user_model.GetUserByID(ctx, assigneeID); err != nil {
+		if user_model.IsErrUserNotExist(err) {
+			return fmt.Errorf("处理人不存在")
+		}
+		return fmt.Errorf("校验处理人失败: %w", err)
+	}
+	return nil
+}
+
+func validateProjectTaskRelations(
+	ctx context.Context,
+	doer *user_model.User,
+	projectID, productID, productVersionID int64,
+) error {
+	if projectID <= 0 {
+		return fmt.Errorf("任务必须关联销售项目")
+	}
+	if _, err := odm_model.GetProjectByID(ctx, projectID); err != nil {
+		return err
+	}
+	if productID < 0 || productVersionID < 0 {
+		return fmt.Errorf("产品关联参数无效")
+	}
+	if productVersionID > 0 && productID <= 0 {
+		return fmt.Errorf("关联产品版本时必须指定产品")
+	}
+	if productID > 0 {
+		if _, err := GetProduct(ctx, doer, productID); err != nil {
+			return fmt.Errorf("关联产品不存在，或没有读取权限")
+		}
+		link, err := odm_model.GetProjectProduct(ctx, projectID, productID)
+		if err != nil {
+			return err
+		}
+		if link == nil {
+			return fmt.Errorf("关联产品尚未加入该销售项目")
+		}
+	}
+	if productVersionID > 0 {
+		version, err := odm_model.GetProductVersionByID(ctx, productVersionID)
+		if err != nil {
+			return err
+		}
+		if version.ProductID != productID {
+			return fmt.Errorf("产品版本不属于所选产品")
+		}
+	}
+	return nil
 }

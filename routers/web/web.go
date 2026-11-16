@@ -538,6 +538,14 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 	m.Get("/odm/tasks", reqSignIn, odm.FrontTaskList)
 	m.Get("/odm/tasks/new", reqSignIn, odm.TaskNew)
 	m.Post("/odm/tasks", reqSignIn, odm.TaskCreate)
+	m.Get("/odm/tasks/{id}/edit", reqSignIn, odm.TaskEdit)
+	m.Post("/odm/tasks/{id}", reqSignIn, odm.TaskUpdate)
+	m.Get("/odm/tasks/{id}/assign", reqSignIn, odm.TaskAssignView)
+	m.Post("/odm/tasks/{id}/assign", reqSignIn, odm.TaskAssign)
+	m.Post("/odm/tasks/{id}/complete", reqSignIn, odm.TaskComplete)
+	m.Post("/odm/tasks/{id}/cancel", reqSignIn, odm.TaskCancel)
+	m.Post("/odm/tasks/{id}/issues", reqSignIn, odm.TaskIssueCreate)
+	m.Get("/odm/tasks/{id}", reqSignIn, odm.TaskDetail)
 
 	m.Get("/odm/products", reqSignIn, odm.ProductList)
 	// 产品创建
