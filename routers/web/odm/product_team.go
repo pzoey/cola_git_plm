@@ -21,7 +21,7 @@ func getWritableProductTeam(
 		return nil, 0, fmt.Errorf("产品ID无效")
 	}
 
-	product, err := odm_service.GetProduct(ctx, productID)
+	product, err := odm_service.GetProduct(ctx, ctx.Doer, productID)
 	if err != nil {
 		return nil, 0, err
 	}

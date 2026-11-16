@@ -47,8 +47,12 @@ func CommitWorkspace(ctx *context.Context) {
 		return
 	}
 
-	detail, err := odm_service.GetProductDetail(ctx, productID)
+	detail, err := odm_service.GetProductDetail(ctx, ctx.Doer, productID)
 	if err != nil {
+		if odm_service.IsErrProductNotExist(err) {
+			ctx.NotFound()
+			return
+		}
 		ctx.ServerErrorAuto(err)
 		return
 	}
@@ -206,8 +210,12 @@ func UploadWorkspaceFile(ctx *context.Context) {
 		return
 	}
 
-	detail, err := odm_service.GetProductDetail(ctx, productID)
+	detail, err := odm_service.GetProductDetail(ctx, ctx.Doer, productID)
 	if err != nil {
+		if odm_service.IsErrProductNotExist(err) {
+			ctx.NotFound()
+			return
+		}
 		ctx.ServerErrorAuto(err)
 		return
 	}
@@ -358,8 +366,12 @@ func DeleteWorkspaceFile(ctx *context.Context) {
 		return
 	}
 
-	detail, err := odm_service.GetProductDetail(ctx, productID)
+	detail, err := odm_service.GetProductDetail(ctx, ctx.Doer, productID)
 	if err != nil {
+		if odm_service.IsErrProductNotExist(err) {
+			ctx.NotFound()
+			return
+		}
 		ctx.ServerErrorAuto(err)
 		return
 	}
@@ -430,8 +442,12 @@ func RemoveWorkspaceFileChange(ctx *context.Context) {
 		versionID,
 	)
 
-	detail, err := odm_service.GetProductDetail(ctx, productID)
+	detail, err := odm_service.GetProductDetail(ctx, ctx.Doer, productID)
 	if err != nil {
+		if odm_service.IsErrProductNotExist(err) {
+			ctx.NotFound()
+			return
+		}
 		ctx.ServerErrorAuto(err)
 		return
 	}
@@ -491,8 +507,12 @@ func CommitForm(ctx *context.Context) {
 		return
 	}
 
-	detail, err := odm_service.GetProductDetail(ctx, productID)
+	detail, err := odm_service.GetProductDetail(ctx, ctx.Doer, productID)
 	if err != nil {
+		if odm_service.IsErrProductNotExist(err) {
+			ctx.NotFound()
+			return
+		}
 		ctx.ServerErrorAuto(err)
 		return
 	}
@@ -598,8 +618,12 @@ func CommitFormPost(ctx *context.Context) {
 	}
 
 	// Verify product repository permission.
-	detail, err := odm_service.GetProductDetail(ctx, productID)
+	detail, err := odm_service.GetProductDetail(ctx, ctx.Doer, productID)
 	if err != nil {
+		if odm_service.IsErrProductNotExist(err) {
+			ctx.NotFound()
+			return
+		}
 		ctx.ServerErrorAuto(err)
 		return
 	}
@@ -674,8 +698,12 @@ func RecoverWorkspacePost(ctx *context.Context) {
 	)
 
 	// 验证产品及仓库权限。
-	detail, err := odm_service.GetProductDetail(ctx, productID)
+	detail, err := odm_service.GetProductDetail(ctx, ctx.Doer, productID)
 	if err != nil {
+		if odm_service.IsErrProductNotExist(err) {
+			ctx.NotFound()
+			return
+		}
 		ctx.ServerErrorAuto(err)
 		return
 	}

@@ -45,6 +45,7 @@ import (
 	markup_service "gitea.dev/services/markup"
 	mirror_service "gitea.dev/services/mirror"
 	"gitea.dev/services/oauth2_provider"
+	odm_service "gitea.dev/services/odm"
 	packages_spec "gitea.dev/services/packages/pkgspec"
 	pull_service "gitea.dev/services/pull"
 	release_service "gitea.dev/services/release"
@@ -141,6 +142,7 @@ func InitWebInstalled(ctx context.Context) {
 	mustInit(release_service.Init)
 
 	mustInitCtx(ctx, models.Init)
+	mustInitCtx(ctx, odm_service.CheckSystemOrg)
 	mustInitCtx(ctx, authmodel.Init)
 	mustInitCtx(ctx, repo_service.Init)
 	mustInit(packages_spec.InitManager)

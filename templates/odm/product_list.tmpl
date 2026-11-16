@@ -73,13 +73,13 @@
 					<div style="flex:1;min-width:0;">
 
 						<div style="font-size:16px;font-weight:600;margin-bottom:6px;">
-							{{$item.Repository.Name}}
+							{{$item.Product.ProductName}}
+							<span class="tw-text-secondary tw-text-sm tw-ml-2"><code>{{$item.Product.ProductCode}}</code></span>
 						</div>
 
 						<div class="tw-text-secondary tw-text-sm">
-							{{$description := $item.Repository.DescriptionHTML ctx}}
-							{{if $description}}
-								{{$description}}
+							{{if $item.Product.Description}}
+								{{$item.Product.Description}}
 							{{else}}
 								暂无产品描述
 							{{end}}
@@ -87,7 +87,7 @@
 
 						<div class="tw-text-secondary tw-text-xs" style="margin-top:9px;">
 							{{svg "octicon-clock" 14}}
-							最近更新于 {{DateUtils.TimeSince $item.Repository.UpdatedUnix}}
+							最近更新于 {{DateUtils.TimeSince $item.Product.UpdatedAt}}
 						</div>
 
 					</div>

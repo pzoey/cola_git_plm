@@ -35,6 +35,9 @@ type InstallForm struct {
 	HTTPPort    string `binding:"TrimSpace;Required"`
 	AppURL      string `binding:"TrimSpace;Required"`
 
+	OrgName        string `binding:"TrimSpace;Required;Username;MaxSize(40)" locale:"install.org_name"`
+	OrgDescription string `binding:"TrimSpace;MaxSize(255)" locale:"install.org_description"`
+
 	SMTPAddr        string `binding:"TrimSpace"`
 	SMTPPort        string `binding:"TrimSpace"`
 	SMTPFrom        string `binding:"TrimSpace"`
@@ -51,10 +54,10 @@ type InstallForm struct {
 	EnableUpdateChecker            bool
 	NoReplyAddress                 string `binding:"TrimSpace"`
 
-	AdminName          string `binding:"TrimSpace;Username;MaxSize(30)" locale:"install.admin_name"`
-	AdminPasswd        string `binding:"MaxSize(255)" locale:"install.admin_password"`
-	AdminConfirmPasswd string
-	AdminEmail         string `binding:"TrimSpace;MinSize(3);MaxSize(254);Include(@)" locale:"install.admin_email"`
+	AdminName          string `binding:"TrimSpace;Required;Username;MaxSize(30)" locale:"install.admin_name"`
+	AdminPasswd        string `binding:"Required;MaxSize(255)" locale:"install.admin_password"`
+	AdminConfirmPasswd string `binding:"Required"`
+	AdminEmail         string `binding:"TrimSpace;Required;MinSize(3);MaxSize(254);Include(@)" locale:"install.admin_email"`
 
 	// ReinstallConfirmFirst we can not use 1/2/3 or A/B/C here, there is a framework bug, can not parse "reinstall_confirm_1" or "reinstall_confirm_a"
 	ReinstallConfirmFirst  bool

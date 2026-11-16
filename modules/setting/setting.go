@@ -162,6 +162,7 @@ func loadCommonSettingsFrom(cfg ConfigProvider) error {
 	loadRedisFrom(cfg)
 	loadGlobalLockFrom(cfg)
 	loadOtherFrom(cfg)
+	loadODMFrom(cfg)
 	return nil
 }
 
@@ -222,6 +223,7 @@ func LoadSettings() {
 
 	loadDBSetting(CfgProvider)
 	loadServiceFrom(CfgProvider)
+	loadODMFrom(CfgProvider)
 	loadOAuth2ClientFrom(CfgProvider)
 	loadCacheFrom(CfgProvider)
 	loadWebsocketFrom(CfgProvider)

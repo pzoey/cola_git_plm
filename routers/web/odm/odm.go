@@ -3,12 +3,12 @@ package odm
 import (
 	"net/http"
 
-	"gitea.dev/models/db"
 	odm_model "gitea.dev/models/odm"
 	repo_model "gitea.dev/models/repo"
 	"gitea.dev/modules/setting"
 	"gitea.dev/modules/templates"
 	"gitea.dev/services/context"
+	odm_service "gitea.dev/services/odm"
 
 	_ "gitea.dev/models/odm"
 )
@@ -19,6 +19,7 @@ func Index(ctx *context.Context) {
 }
 
 type ProductListItem struct {
+	Product    *odm_model.Product
 	Repository *repo_model.Repository
 	ProductID  int64
 }
@@ -32,80 +33,57 @@ func ProductList(ctx *context.Context) {
 
 	keyword := ctx.FormTrim("q")
 	sortOrder := ctx.FormString("sort")
-	if sortOrder == "" {
+	switch sortOrder {
+	case "recentupdate", "newest", "alphabetically":
+	default:
 		sortOrder = "recentupdate"
-	}
-
-	orderBy, ok := repo_model.OrderByFlatMap[sortOrder]
-	if !ok {
-		sortOrder = "recentupdate"
-		orderBy = db.SearchOrderByRecentUpdated
 	}
 
 	pageSize := setting.UI.ExplorePagingNum
 
-	repos, count, err := repo_model.SearchRepository(ctx, repo_model.SearchRepoOptions{
-		ListOptions: db.ListOptions{
-			Page:     page,
-			PageSize: pageSize,
-		},
-		Actor:              ctx.Doer,
-		OrderBy:            orderBy,
-		Keyword:            keyword,
-		AllPublic:          true,
-		AllLimited:         true,
-		Private:            true,
-		IncludeDescription: true,
-	})
+	products, count, err := odm_service.ListProducts(
+		ctx,
+		ctx.Doer,
+		keyword,
+		page,
+		pageSize,
+		sortOrder,
+	)
 	if err != nil {
 		ctx.ServerErrorAuto(err)
 		return
+	}
+
+	repoIDs := make([]int64, 0, len(products))
+	for _, product := range products {
+		if product.RepoID > 0 {
+			repoIDs = append(repoIDs, product.RepoID)
+		}
+	}
+
+	repos := map[int64]*repo_model.Repository{}
+	if len(repoIDs) > 0 {
+		repos, err = repo_model.GetRepositoriesMapByIDs(ctx, repoIDs)
+		if err != nil {
+			ctx.ServerErrorAuto(err)
+			return
+		}
+	}
+
+	items := make([]ProductListItem, 0, len(products))
+	for _, product := range products {
+		items = append(items, ProductListItem{
+			Product:    product,
+			Repository: repos[product.RepoID],
+			ProductID:  product.ID,
+		})
 	}
 
 	ctx.Data["Title"] = "产品库"
 	ctx.Data["Keyword"] = keyword
 	ctx.Data["SortType"] = sortOrder
 	ctx.Data["Total"] = count
-	// 根据 Repository ID 查询对应的 ODM 产品记录。
-	productIDs := make(map[int64]int64)
-	repoIDs := make([]int64, 0, len(repos))
-
-	for _, repo := range repos {
-		repoIDs = append(repoIDs, repo.ID)
-	}
-
-	if len(repoIDs) > 0 {
-		products := make([]*odm_model.Product, 0)
-
-		err := db.GetEngine(ctx).
-			In("repo_id", repoIDs).
-			Find(&products)
-		if err != nil {
-			ctx.ServerErrorAuto(err)
-			return
-		}
-
-		for _, product := range products {
-			productIDs[product.RepoID] = product.ID
-		}
-	}
-
-	items := make([]ProductListItem, 0, len(repos))
-
-	for _, repo := range repos {
-		productID, exists := productIDs[repo.ID]
-		if !exists {
-			continue
-		}
-
-		items = append(items, ProductListItem{
-			Repository: repo,
-			ProductID:  productID,
-		})
-	}
-
 	ctx.Data["Products"] = items
-
 	ctx.Data["Page"] = context.NewPagerBuilder(ctx).
 		TotalCount(count).
 		PerPageLimit(pageSize).

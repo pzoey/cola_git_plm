@@ -82,7 +82,13 @@ func AddProductTeamMember(
 		return fmt.Errorf("该用户当前不可用")
 	}
 
-	return odm_model.AddProductTeamMember(ctx, teamID, user.ID)
+	if err := odm_model.AddProductTeamMember(ctx, teamID, user.ID); err != nil {
+		return err
+	}
+	if err := SyncProductTeam(ctx, teamID); err != nil {
+		return fmt.Errorf("成员已加入产品团队，但同步 Gitea Team 失败: %w", err)
+	}
+	return nil
 }
 
 func RemoveProductTeamMember(
@@ -90,7 +96,13 @@ func RemoveProductTeamMember(
 	teamID int64,
 	userID int64,
 ) error {
-	return odm_model.RemoveProductTeamMember(ctx, teamID, userID)
+	if err := odm_model.RemoveProductTeamMember(ctx, teamID, userID); err != nil {
+		return err
+	}
+	if err := SyncProductTeam(ctx, teamID); err != nil {
+		return fmt.Errorf("成员已从产品团队移除，但同步 Gitea Team 失败: %w", err)
+	}
+	return nil
 }
 
 func SetProductTeamLeader(
@@ -98,5 +110,11 @@ func SetProductTeamLeader(
 	teamID int64,
 	userID int64,
 ) error {
-	return odm_model.SetProductTeamLeader(ctx, teamID, userID)
+	if err := odm_model.SetProductTeamLeader(ctx, teamID, userID); err != nil {
+		return err
+	}
+	if err := SyncProductTeam(ctx, teamID); err != nil {
+		return fmt.Errorf("负责人已更新，但同步 Gitea Team 失败: %w", err)
+	}
+	return nil
 }

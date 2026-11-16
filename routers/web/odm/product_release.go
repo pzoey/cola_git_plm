@@ -33,7 +33,7 @@ func checkReleasePermission(
 		return fmt.Errorf("产品或版本参数无效")
 	}
 
-	detail, err := odm_service.GetProductDetail(ctx, productID)
+	detail, err := odm_service.GetProductDetail(ctx, ctx.Doer, productID)
 	if err != nil {
 		return err
 	}

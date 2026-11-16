@@ -53,6 +53,9 @@ type ForkRepoOptions struct {
 	Name         string
 	Description  string
 	SingleBranch string
+	// IndependentCopy creates a full Git copy under owner without a Gitea fork relationship.
+	// It is used when multiple derived products must live in the same organization.
+	IndependentCopy bool
 }
 
 // ForkRepository forks a repository
@@ -72,15 +75,17 @@ func ForkRepository(ctx context.Context, doer, owner *user_model.User, opts Fork
 		}
 	}
 
-	forkedRepo, err := repo_model.GetUserFork(ctx, opts.BaseRepo.ID, owner.ID)
-	if err != nil {
-		return nil, err
-	}
-	if forkedRepo != nil {
-		return nil, ErrForkAlreadyExist{
-			Uname:    owner.Name,
-			RepoName: opts.BaseRepo.FullName(),
-			ForkName: forkedRepo.FullName(),
+	if !opts.IndependentCopy {
+		forkedRepo, err := repo_model.GetUserFork(ctx, opts.BaseRepo.ID, owner.ID)
+		if err != nil {
+			return nil, err
+		}
+		if forkedRepo != nil {
+			return nil, ErrForkAlreadyExist{
+				Uname:    owner.Name,
+				RepoName: opts.BaseRepo.FullName(),
+				ForkName: forkedRepo.FullName(),
+			}
 		}
 	}
 
@@ -98,19 +103,24 @@ func ForkRepository(ctx context.Context, doer, owner *user_model.User, opts Fork
 		DefaultBranch:    defaultBranch,
 		IsPrivate:        opts.BaseRepo.IsPrivate || opts.BaseRepo.Owner.Visibility == structs.VisibleTypePrivate,
 		IsEmpty:          opts.BaseRepo.IsEmpty,
-		IsFork:           true,
-		ForkID:           opts.BaseRepo.ID,
+		IsFork:           !opts.IndependentCopy,
+		ForkID:           0,
 		ObjectFormatName: opts.BaseRepo.ObjectFormatName,
 		Status:           repo_model.RepositoryBeingMigrated,
 	}
+	if !opts.IndependentCopy {
+		repo.ForkID = opts.BaseRepo.ID
+	}
 
 	// 1 - Create the repository in the database
-	err = db.WithTx(ctx, func(ctx context.Context) error {
-		if err = createRepositoryInDB(ctx, doer, owner, repo, true); err != nil {
+	err := db.WithTx(ctx, func(ctx context.Context) error {
+		if err := createRepositoryInDB(ctx, doer, owner, repo, !opts.IndependentCopy); err != nil {
 			return err
 		}
-		if err = repo_model.IncrementRepoForkNum(ctx, opts.BaseRepo.ID); err != nil {
-			return err
+		if !opts.IndependentCopy {
+			if err := repo_model.IncrementRepoForkNum(ctx, opts.BaseRepo.ID); err != nil {
+				return err
+			}
 		}
 
 		// copy lfs files failure should not be ignored
@@ -205,7 +215,11 @@ func ForkRepository(ctx context.Context, doer, owner *user_model.User, opts Fork
 		return nil, fmt.Errorf("UpdateRepositoryCols: %w", err)
 	}
 
-	notify_service.ForkRepository(ctx, doer, opts.BaseRepo, repo)
+	if opts.IndependentCopy {
+		notify_service.CreateRepository(ctx, doer, owner, repo)
+	} else {
+		notify_service.ForkRepository(ctx, doer, opts.BaseRepo, repo)
+	}
 
 	return repo, nil
 }

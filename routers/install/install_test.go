@@ -48,14 +48,14 @@ func TestFillInstallConfig(t *testing.T) {
 		cfg := fillInstallConfig(ctx, []string{
 			"GITEA__OAUTH2__JWT_SECRET_URI=any",
 			"GITEA____APP_NAME=EnvAppName",
-		}, f)
+		}, f, nil)
 		assert.Equal(t, "EnvAppName", cfg.Section("").Key("APP_NAME").String())
 		assert.Empty(t, cfg.Section("oauth2").Key("JWT_SECRET").String())
 		assert.Equal(t, "any", cfg.Section("oauth2").Key("JWT_SECRET_URI").String())
 	})
 	t.Run("NoEnv", func(t *testing.T) {
 		f := &forms.InstallForm{AppName: "TestAppName"}
-		cfg := fillInstallConfig(ctx, []string{}, f)
+		cfg := fillInstallConfig(ctx, []string{}, f, nil)
 		assert.Equal(t, "TestAppName", cfg.Section("").Key("APP_NAME").String())
 		assert.NotEmpty(t, cfg.Section("oauth2").Key("JWT_SECRET").String())
 		assert.Empty(t, cfg.Section("oauth2").Key("JWT_SECRET_URI").String())
@@ -63,7 +63,7 @@ func TestFillInstallConfig(t *testing.T) {
 	t.Run("CleanUp", func(t *testing.T) {
 		tmpFile := t.TempDir() + "/test.ini"
 		f := &forms.InstallForm{AppName: "foo\x00\r\nbar"}
-		cfg := fillInstallConfig(ctx, []string{}, f)
+		cfg := fillInstallConfig(ctx, []string{}, f, nil)
 		err := cfg.SaveTo(tmpFile)
 		assert.NoError(t, err)
 		ini, err := setting.NewConfigProviderFromFile(tmpFile)

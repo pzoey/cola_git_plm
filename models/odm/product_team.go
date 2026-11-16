@@ -15,6 +15,11 @@ type ProductTeam struct {
 	ProductVersionID int64 `xorm:"NOT NULL UNIQUE"`
 	TeamLeaderID     int64 `xorm:"NOT NULL INDEX"`
 
+	GiteaTeamID   int64     `xorm:"INDEX NOT NULL DEFAULT 0"`
+	SyncStatus    string    `xorm:"VARCHAR(30) NOT NULL DEFAULT ''"`
+	LastSyncAt    time.Time `xorm:"DATETIME"`
+	LastSyncError string    `xorm:"TEXT"`
+
 	CreatedAt time.Time `xorm:"created"`
 	UpdatedAt time.Time `xorm:"updated"`
 }
@@ -47,6 +52,10 @@ func init() {
 const (
 	ProductTeamRoleLeader = "leader"
 	ProductTeamRoleMember = "member"
+
+	ProductTeamSyncStatusPending = "pending"
+	ProductTeamSyncStatusSynced  = "synced"
+	ProductTeamSyncStatusError   = "error"
 )
 
 // CreateProductTeam creates a team for a newly created product version.
@@ -277,4 +286,52 @@ func SetProductTeamLeader(
 
 		return nil
 	})
+}
+
+// GetProductTeamByID returns a product team by ID.
+func GetProductTeamByID(ctx context.Context, teamID int64) (*ProductTeam, error) {
+	if teamID <= 0 {
+		return nil, fmt.Errorf("产品团队ID无效")
+	}
+
+	team := new(ProductTeam)
+	has, err := db.GetEngine(ctx).ID(teamID).Get(team)
+	if err != nil {
+		return nil, fmt.Errorf("查询产品团队失败: %w", err)
+	}
+	if !has {
+		return nil, fmt.Errorf("产品团队不存在")
+	}
+	return team, nil
+}
+
+// ListProductTeams returns all product teams.
+func ListProductTeams(ctx context.Context) ([]*ProductTeam, error) {
+	teams := make([]*ProductTeam, 0)
+	if err := db.GetEngine(ctx).Asc("id").Find(&teams); err != nil {
+		return nil, fmt.Errorf("查询产品团队列表失败: %w", err)
+	}
+	return teams, nil
+}
+
+// UpdateProductTeamSyncState stores the latest Gitea Team sync result.
+func UpdateProductTeamSyncState(ctx context.Context, teamID, giteaTeamID int64, status, errMsg string) error {
+	if teamID <= 0 {
+		return fmt.Errorf("产品团队ID无效")
+	}
+
+	team := &ProductTeam{
+		GiteaTeamID:   giteaTeamID,
+		SyncStatus:    status,
+		LastSyncAt:    time.Now(),
+		LastSyncError: errMsg,
+	}
+	cols := []string{"sync_status", "last_sync_at", "last_sync_error"}
+	if giteaTeamID > 0 {
+		cols = append(cols, "gitea_team_id")
+	}
+	if _, err := db.GetEngine(ctx).ID(teamID).Cols(cols...).Update(team); err != nil {
+		return fmt.Errorf("更新产品团队同步状态失败: %w", err)
+	}
+	return nil
 }

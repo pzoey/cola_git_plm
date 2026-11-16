@@ -19,6 +19,7 @@ import (
 	user_model "gitea.dev/models/user"
 	"gitea.dev/modules/git/gitrepo"
 	issue_indexer "gitea.dev/modules/indexer/issues"
+	"gitea.dev/modules/setting"
 	"gitea.dev/modules/storage"
 	"gitea.dev/modules/structs"
 	"gitea.dev/modules/util"
@@ -56,6 +57,11 @@ func deleteOrganization(ctx context.Context, org *org_model.Organization) error 
 
 // DeleteOrganization completely and permanently deletes everything of organization.
 func DeleteOrganization(ctx context.Context, org *org_model.Organization, purge bool) error {
+	if org != nil && ((setting.ODM.SystemOrgID > 0 && org.ID == setting.ODM.SystemOrgID) ||
+		(setting.ODM.SystemOrgName != "" && org.Name == setting.ODM.SystemOrgName)) {
+		return fmt.Errorf("the system organization cannot be deleted")
+	}
+
 	// outside the transaction below, because each repository deletion owns one and deletes storage after committing
 	if purge {
 		if err := repo_service.DeleteOwnerRepositoriesDirectly(ctx, org.AsUser()); err != nil {

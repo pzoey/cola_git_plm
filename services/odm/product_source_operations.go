@@ -10,6 +10,7 @@ import (
 	repo_model "gitea.dev/models/repo"
 	user_model "gitea.dev/models/user"
 	git_module "gitea.dev/modules/git"
+	"gitea.dev/modules/log"
 	"gitea.dev/services/repository"
 )
 
@@ -134,6 +135,10 @@ func CreateProductVersionFromRelease(
 		)
 	}
 
+	if syncErr := SyncProductTeamByVersionID(ctx, version.ID); syncErr != nil {
+		log.Error("Sync product team after creating version %d: %v", version.ID, syncErr)
+	}
+
 	return version, nil
 }
 
@@ -202,15 +207,22 @@ func DeriveProductFromRelease(
 		return nil, fmt.Errorf("读取来源产品属性失败: %w", err)
 	}
 
-	// Fork 完整仓库，保留全部 Git 历史和 Tag。
+	org, err := GetSystemOrg(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("派生工程仓库失败: %w", err)
+	}
+
+	// 在默认组织下完整复制仓库，保留全部 Git 历史和 Tag。
+	// 不登记为 Gitea Fork，避免同一组织下只能从同一来源派生一次。
 	forkRepo, err := repository.ForkRepository(
 		ctx,
 		doer,
-		doer,
+		org.AsUser(),
 		repository.ForkRepoOptions{
-			BaseRepo:    source.Repository,
-			Name:        repoName,
-			Description: input.Description,
+			BaseRepo:        source.Repository,
+			Name:            repoName,
+			Description:     input.Description,
+			IndependentCopy: true,
 		},
 	)
 	if err != nil {
@@ -351,6 +363,10 @@ func DeriveProductFromRelease(
 	})
 	if err != nil {
 		return nil, cleanup(fmt.Errorf("保存派生产品数据失败: %w", err))
+	}
+
+	if syncErr := SyncProductTeamByVersionID(ctx, version.ID); syncErr != nil {
+		log.Error("Sync product team after deriving product %d: %v", product.ID, syncErr)
 	}
 
 	return product, nil

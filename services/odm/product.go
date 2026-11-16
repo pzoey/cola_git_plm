@@ -15,6 +15,7 @@ import (
 	odm_model "gitea.dev/models/odm"
 	repo_model "gitea.dev/models/repo"
 	user_model "gitea.dev/models/user"
+	"gitea.dev/modules/log"
 	"gitea.dev/modules/util"
 	"gitea.dev/services/repository"
 )
@@ -176,14 +177,19 @@ func CreateProduct(
 		return nil, fmt.Errorf("CreateProduct: %w", err)
 	}
 
-	// 5. 创建 Gitea Repository
+	// 5. 创建 Gitea Repository，归属系统默认组织。
 	// 产品编号直接作为仓库名称，统一转换为小写。
 	repoName := strings.ToLower(input.ProductCode)
+
+	org, err := GetSystemOrg(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("创建产品工程仓库失败: %w", err)
+	}
 
 	repo, err := repository.CreateRepositoryDirectly(
 		ctx,
 		doer,
-		doer,
+		org.AsUser(),
 		repository.CreateRepoOptions{
 			Name:        repoName,
 			Description: input.Description,
@@ -222,6 +228,7 @@ func CreateProduct(
 		CreatedBy:     doer.ID,
 	}
 
+	var version *odm_model.ProductVersion
 	err = db.WithTx(ctx, func(txCtx context.Context) error {
 		// 创建产品
 		if err := odm_model.CreateProduct(txCtx, product); err != nil {
@@ -229,7 +236,7 @@ func CreateProduct(
 		}
 
 		// 创建初始产品版本
-		version := &odm_model.ProductVersion{
+		version = &odm_model.ProductVersion{
 			ProductID:     product.ID,
 			BranchID:      branch.ID,
 			BranchName:    repo.DefaultBranch,
@@ -276,6 +283,10 @@ func CreateProduct(
 			repo.ID,
 			fmt.Errorf("保存 ODM 产品数据失败: %w", err),
 		)
+	}
+
+	if syncErr := SyncProductTeamByVersionID(ctx, version.ID); syncErr != nil {
+		log.Error("Sync product team after creating product %d: %v", product.ID, syncErr)
 	}
 
 	return product, nil
@@ -520,22 +531,36 @@ func validateAttributeOptions(
 	return nil
 }
 
-// GetProduct returns a product by ID.
+// GetProduct returns a product by ID if the user can read it.
 func GetProduct(
 	ctx context.Context,
+	doer *user_model.User,
 	id int64,
 ) (*odm_model.Product, error) {
-	return odm_model.GetProductByID(ctx, id)
+	if err := EnsureUserCanReadProduct(ctx, doer, id); err != nil {
+		return nil, err
+	}
+	product, err := odm_model.GetProductByID(ctx, id)
+	if err != nil {
+		return nil, ErrProductNotExist
+	}
+	return product, nil
 }
 
-// ListProducts returns filtered and paginated products.
+// ListProducts returns filtered and paginated products visible to the user.
 func ListProducts(
 	ctx context.Context,
+	doer *user_model.User,
 	keyword string,
 	page int,
 	pageSize int,
+	sortOrder string,
 ) ([]*odm_model.Product, int64, error) {
-	return odm_model.ListProducts(ctx, keyword, page, pageSize)
+	var userID int64
+	if doer != nil {
+		userID = doer.ID
+	}
+	return odm_model.ListProducts(ctx, userID, keyword, page, pageSize, sortOrder)
 }
 
 // ListProductAttributes returns the product-level attributes configured for a category.
@@ -551,27 +576,33 @@ func ListProductAttributes(
 // and all their product branches in batch.
 func getRelatedProductDisplays(
 	ctx context.Context,
+	doer *user_model.User,
 	product *odm_model.Product,
 ) ([]RelatedProductDisplay, error) {
 	products := make([]*odm_model.Product, 0)
 
-	// 1. 查询来源产品
+	// 1. 查询来源产品，无权读取时直接省略，不暴露任何信息。
 	if product.SourceProductID > 0 {
-		source, err := odm_model.GetProductByID(
-			ctx,
-			product.SourceProductID,
-		)
+		canRead, err := CanUserReadProduct(ctx, doer, product.SourceProductID)
 		if err != nil {
-			return nil, fmt.Errorf(
-				"load source product: %w",
-				err,
-			)
+			return nil, fmt.Errorf("load source product: %w", err)
 		}
-
-		products = append(products, source)
+		if canRead {
+			source, err := odm_model.GetProductByID(
+				ctx,
+				product.SourceProductID,
+			)
+			if err != nil {
+				return nil, fmt.Errorf(
+					"load source product: %w",
+					err,
+				)
+			}
+			products = append(products, source)
+		}
 	}
 
-	// 2. 查询派生产品
+	// 2. 查询派生产品，只返回当前用户有权读取的产品。
 	derived, err := odm_model.ListDerivedProducts(
 		ctx,
 		product.ID,
@@ -583,7 +614,15 @@ func getRelatedProductDisplays(
 		)
 	}
 
-	products = append(products, derived...)
+	for _, item := range derived {
+		canRead, err := CanUserReadProduct(ctx, doer, item.ID)
+		if err != nil {
+			return nil, fmt.Errorf("filter derived products: %w", err)
+		}
+		if canRead {
+			products = append(products, item)
+		}
+	}
 
 	if len(products) == 0 {
 		return []RelatedProductDisplay{}, nil
@@ -666,12 +705,17 @@ func getRelatedProductDisplays(
 // GetProductDetail returns all data required by the product workspace.
 func GetProductDetail(
 	ctx context.Context,
+	doer *user_model.User,
 	productID int64,
 ) (*ProductDetailData, error) {
+	if err := EnsureUserCanReadProduct(ctx, doer, productID); err != nil {
+		return nil, err
+	}
+
 	// 1. 产品基本信息
 	product, err := odm_model.GetProductByID(ctx, productID)
 	if err != nil {
-		return nil, fmt.Errorf("GetProductDetail: %w", err)
+		return nil, ErrProductNotExist
 	}
 
 	// 2. 产品分类
@@ -792,6 +836,7 @@ func GetProductDetail(
 	// 7. 来源产品及派生产品
 	relatedProducts, err := getRelatedProductDisplays(
 		ctx,
+		doer,
 		product,
 	)
 	if err != nil {

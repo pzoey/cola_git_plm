@@ -305,6 +305,9 @@ func (u *User) CanCreateRepoIn(owner *User) bool {
 
 // CanCreateOrganization returns true if user can create organisation.
 func (u *User) CanCreateOrganization() bool {
+	if setting.ODM.DisableCreateOrganization {
+		return false
+	}
 	return u.IsAdmin || (u.AllowCreateOrganization && !setting.Admin.DisableRegularOrgCreation)
 }
 

@@ -157,6 +157,39 @@
 						</div>
 					</div>
 
+					<!-- Organization Settings -->
+					<h4 class="ui dividing header {{if .Err_Org}}tw-text-red{{end}}">{{ctx.Locale.Tr "install.org_title"}}</h4>
+					<p class="center">{{ctx.Locale.Tr "install.org_setting_desc"}}</p>
+					<div class="inline required field {{if .Err_OrgName}}error{{end}}">
+						<label for="org_name">{{ctx.Locale.Tr "install.org_name"}}</label>
+						<input id="org_name" name="org_name" value="{{.org_name}}" required>
+						<span class="help">{{ctx.Locale.Tr "install.org_name_helper"}}</span>
+					</div>
+					<div class="inline field {{if .Err_OrgDescription}}error{{end}}">
+						<label for="org_description">{{ctx.Locale.Tr "install.org_description"}}</label>
+						<input id="org_description" name="org_description" value="{{.org_description}}">
+					</div>
+
+					<!-- Administrator Account -->
+					<h4 class="ui dividing header {{if .Err_Admin}}tw-text-red{{end}}">{{ctx.Locale.Tr "install.admin_title"}}</h4>
+					<p class="center">{{ctx.Locale.Tr "install.admin_setting_desc"}}</p>
+					<div class="inline required field {{if .Err_AdminName}}error{{end}}">
+						<label for="admin_name">{{ctx.Locale.Tr "install.admin_name"}}</label>
+						<input id="admin_name" name="admin_name" value="{{.admin_name}}" required>
+					</div>
+					<div class="inline required field {{if .Err_AdminEmail}}error{{end}}">
+						<label for="admin_email">{{ctx.Locale.Tr "install.admin_email"}}</label>
+						<input id="admin_email" name="admin_email" type="email" value="{{.admin_email}}" required>
+					</div>
+					<div class="inline required field {{if .Err_AdminPasswd}}error{{end}}">
+						<label for="admin_passwd">{{ctx.Locale.Tr "install.admin_password"}}</label>
+						<input id="admin_passwd" name="admin_passwd" type="password" autocomplete="new-password" value="{{.admin_passwd}}" required>
+					</div>
+					<div class="inline required field {{if .Err_AdminPasswd}}error{{end}}">
+						<label for="admin_confirm_passwd">{{ctx.Locale.Tr "install.confirm_password"}}</label>
+						<input id="admin_confirm_passwd" name="admin_confirm_passwd" autocomplete="new-password" type="password" value="{{.admin_confirm_passwd}}" required>
+					</div>
+
 					<!-- Optional Settings -->
 					<h4 class="ui dividing header">{{ctx.Locale.Tr "install.optional_title"}}</h4>
 					<div>
@@ -212,39 +245,9 @@
 								</div>
 							</div>
 							<div class="inline field">
-								<div class="ui checkbox">
-									<label data-tooltip-content="{{ctx.Locale.Tr "install.default_allow_create_organization_popup"}}">{{ctx.Locale.Tr "install.default_allow_create_organization"}}</label>
-									<input name="default_allow_create_organization" type="checkbox" {{if .default_allow_create_organization}}checked{{end}}>
-								</div>
-							</div>
-							<div class="inline field">
 								<label for="no_reply_address">{{ctx.Locale.Tr "install.no_reply_address"}}</label>
 								<input id="_no_reply_address" name="no_reply_address" value="{{.no_reply_address}}">
 								<span class="help">{{ctx.Locale.Tr "install.no_reply_address_helper"}}</span>
-							</div>
-						</details>
-
-						<!-- Admin -->
-						<details class="optional field" {{if .Err_Admin}}open{{end}}>
-							<summary class="right-content tw-py-2 {{if .Err_Admin}}tw-text-red{{end}}">
-								{{ctx.Locale.Tr "install.admin_title"}}
-							</summary>
-							<p class="center">{{ctx.Locale.Tr "install.admin_setting_desc"}}</p>
-							<div class="inline field {{if .Err_AdminName}}error{{end}}">
-								<label for="admin_name">{{ctx.Locale.Tr "install.admin_name"}}</label>
-								<input id="admin_name" name="admin_name" value="{{.admin_name}}">
-							</div>
-							<div class="inline field {{if .Err_AdminEmail}}error{{end}}">
-								<label for="admin_email">{{ctx.Locale.Tr "install.admin_email"}}</label>
-								<input id="admin_email" name="admin_email" type="email" value="{{.admin_email}}">
-							</div>
-							<div class="inline field {{if .Err_AdminPasswd}}error{{end}}">
-								<label for="admin_passwd">{{ctx.Locale.Tr "install.admin_password"}}</label>
-								<input id="admin_passwd" name="admin_passwd" type="password" autocomplete="new-password" value="{{.admin_passwd}}">
-							</div>
-							<div class="inline field {{if .Err_AdminPasswd}}error{{end}}">
-								<label for="admin_confirm_passwd">{{ctx.Locale.Tr "install.confirm_password"}}</label>
-								<input id="admin_confirm_passwd" name="admin_confirm_passwd" autocomplete="new-password" type="password" value="{{.admin_confirm_passwd}}">
 							</div>
 						</details>
 					</div>

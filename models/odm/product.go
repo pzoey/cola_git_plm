@@ -10,6 +10,8 @@ import (
 	"time"
 
 	"gitea.dev/models/db"
+
+	"xorm.io/builder"
 )
 
 type Product struct {
@@ -67,13 +69,45 @@ func GetProductByID(ctx context.Context, id int64) (*Product, error) {
 	return product, nil
 }
 
-// ListProducts returns filtered and paginated products.
+// readableProductCond limits products to those whose any product team includes the user.
+func readableProductCond(userID int64) builder.Cond {
+	return builder.In("id",
+		builder.Select("odm_product_version.product_id").
+			From("product_team").
+			InnerJoin("product_team_member", "product_team_member.product_team_id = product_team.id").
+			InnerJoin("odm_product_version", "odm_product_version.id = product_team.product_version_id").
+			Where(builder.Eq{"product_team_member.user_id": userID}).
+			GroupBy("odm_product_version.product_id"),
+	)
+}
+
+// UserCanReadProduct reports whether the user belongs to any product team of the product.
+func UserCanReadProduct(ctx context.Context, userID, productID int64) (bool, error) {
+	if userID <= 0 || productID <= 0 {
+		return false, nil
+	}
+
+	return db.GetEngine(ctx).
+		Table("product_team").
+		Join("INNER", "product_team_member", "product_team_member.product_team_id = product_team.id").
+		Join("INNER", "odm_product_version", "odm_product_version.id = product_team.product_version_id").
+		Where("odm_product_version.product_id = ? AND product_team_member.user_id = ?", productID, userID).
+		Exist()
+}
+
+// ListProducts returns filtered and paginated products visible to the user.
 func ListProducts(
 	ctx context.Context,
+	userID int64,
 	keyword string,
 	page int,
 	pageSize int,
+	sortOrder string,
 ) ([]*Product, int64, error) {
+	if userID <= 0 {
+		return []*Product{}, 0, nil
+	}
+
 	if page <= 0 {
 		page = 1
 	}
@@ -82,8 +116,8 @@ func ListProducts(
 		pageSize = 20
 	}
 
-	countQuery := db.GetEngine(ctx).Table("odm_product")
-	listQuery := db.GetEngine(ctx).Table("odm_product")
+	countQuery := db.GetEngine(ctx).Table("odm_product").Where(readableProductCond(userID))
+	listQuery := db.GetEngine(ctx).Table("odm_product").Where(readableProductCond(userID))
 
 	if keyword = strings.TrimSpace(keyword); keyword != "" {
 		like := "%" + strings.ToLower(keyword) + "%"
@@ -98,10 +132,18 @@ func ListProducts(
 		return nil, 0, fmt.Errorf("count ODM products: %w", err)
 	}
 
+	switch sortOrder {
+	case "newest":
+		listQuery = listQuery.Desc("created_at")
+	case "alphabetically":
+		listQuery = listQuery.Asc("product_name").Asc("id")
+	default:
+		listQuery = listQuery.Desc("updated_at")
+	}
+
 	products := make([]*Product, 0)
 
 	err = listQuery.
-		Desc("updated_at").
 		Limit(pageSize, (page-1)*pageSize).
 		Find(&products)
 	if err != nil {

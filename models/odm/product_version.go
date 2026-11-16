@@ -117,3 +117,20 @@ func ListProductVersionsByProductIDs(
 
 	return versions, nil
 }
+
+// GetProductVersionByID returns a product version by ID.
+func GetProductVersionByID(ctx context.Context, versionID int64) (*ProductVersion, error) {
+	if versionID <= 0 {
+		return nil, fmt.Errorf("产品版本ID无效")
+	}
+
+	version := new(ProductVersion)
+	has, err := db.GetEngine(ctx).ID(versionID).Get(version)
+	if err != nil {
+		return nil, fmt.Errorf("查询产品版本失败: %w", err)
+	}
+	if !has {
+		return nil, fmt.Errorf("产品版本不存在")
+	}
+	return version, nil
+}

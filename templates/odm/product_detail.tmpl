@@ -19,14 +19,16 @@
                         <div class="tw-flex tw-items-start tw-justify-between tw-flex-wrap tw-gap-3">
                             <div class="tw-flex-1" style="min-width:240px;">
                                 <div class="text grey tw-text-sm">
-                                    {{svg "octicon-git-branch"}} 当前研发分支
+                                    {{svg "octicon-package"}} 当前产品版本
                                 </div>
                                 <div class="tw-flex tw-items-center tw-flex-wrap tw-gap-2 tw-mt-1">
-                                    <h2 class="tw-m-0">{{.CurrentVersion.BranchName}}</h2>
-                                    <span class="ui small blue label">{{.CurrentVersion.VersionCode}}</span>
+                                    <h2 class="tw-m-0">{{if .CurrentVersion.VersionName}}{{.CurrentVersion.VersionName}}{{else}}{{.CurrentVersion.VersionCode}}{{end}}</h2>
+                                    {{if .CurrentVersion.VersionName}}
+                                        <span class="ui small blue label">{{.CurrentVersion.VersionCode}}</span>
+                                    {{end}}
                                     <span class="ui small label">{{.CurrentVersion.VersionStatus}}</span>
                                     {{if not .CurrentVersion.BranchExists}}
-                                        <span class="ui small red label">Git Branch 不存在</span>
+                                        <span class="ui small red label">工程资料不可用</span>
                                     {{end}}
                                 </div>
                                 {{if .CurrentVersion.Branch}}
@@ -49,7 +51,7 @@
                                         {{svg "octicon-copy"}} 派生新产品
                                     </a>
                                     <a class="ui button" href="{{AppSubUrl}}/odm/products/{{.Product.ID}}/versions/new?source_version_id={{.CurrentVersionID}}">
-                                        {{svg "octicon-git-branch"}} 创建研发分支
+                                        {{svg "octicon-plus"}} 创建产品版本
                                     </a>
                                     <a class="ui primary button" href="{{AppSubUrl}}/odm/products/{{.Product.ID}}/workspace?version_id={{.CurrentVersionID}}">
                                         {{svg "octicon-git-commit"}} 待提交资料
@@ -73,15 +75,17 @@
                             </div>
                             <div class="ui compact dropdown button" tabindex="0">
                                 <span class="text">
-                                    {{svg "octicon-git-branch"}} 切换分支
+                                    {{svg "octicon-package"}} 切换版本
                                 </span>
                                 {{svg "octicon-chevron-down"}}
                                 <div class="menu">
                                     {{range $version := .Versions}}
                                         <a class="{{if eq $version.ID $.CurrentVersionID}}active {{end}}item"
                                            href="{{AppSubUrl}}/odm/products/{{$.Product.ID}}?tab=files&amp;version_id={{$version.ID}}">
-                                            {{$version.BranchName}}
-                                            <span class="text grey tw-ml-2">{{$version.VersionCode}}</span>
+                                            {{if $version.VersionName}}{{$version.VersionName}}{{else}}{{$version.VersionCode}}{{end}}
+                                            {{if $version.VersionName}}
+                                                <span class="text grey tw-ml-2">{{$version.VersionCode}}</span>
+                                            {{end}}
                                         </a>
                                     {{end}}
                                 </div>
@@ -89,7 +93,7 @@
                         </div>
                     {{else}}
                         <div class="ui warning message">
-                            当前产品尚未关联有效的研发分支。
+                            当前产品尚未关联有效的产品版本。
                         </div>
                     {{end}}
                 </div>
@@ -126,7 +130,7 @@
                         <div class="tw-flex tw-items-center tw-justify-between tw-flex-wrap tw-gap-3">
                             <div>
                                 <h3 class="tw-m-0">{{svg "octicon-file-directory"}} 工程资料</h3>
-                                <div class="text grey tw-mt-1">浏览当前研发分支中的工程文件</div>
+                                <div class="text grey tw-mt-1">浏览当前产品版本中的工程文件</div>
                             </div>
                             {{if and .CurrentVersion (not .FileError)}}
                                 <a class="ui basic button"
@@ -139,9 +143,12 @@
                         {{if .CurrentVersion}}
                             <div class="tw-flex tw-items-center tw-justify-between tw-flex-wrap tw-gap-2">
                                 <div>
-                                    {{svg "octicon-git-branch"}}
-                                    <strong>{{.CurrentVersion.BranchName}}</strong>
-                                    <span class="text grey tw-ml-2">研发分支</span>
+                                    {{svg "octicon-package"}}
+                                    <strong>{{if .CurrentVersion.VersionName}}{{.CurrentVersion.VersionName}}{{else}}{{.CurrentVersion.VersionCode}}{{end}}</strong>
+                                    <span class="text grey tw-ml-2">产品版本</span>
+                                    {{if .CurrentVersion.VersionName}}
+                                        <code class="tw-ml-2">{{.CurrentVersion.VersionCode}}</code>
+                                    {{end}}
                                 </div>
                                 {{if .CurrentCommitURL}}
                                     <a href="{{.CurrentCommitURL}}">
@@ -158,7 +165,7 @@
 				{{else}}
 					{{if .ShowCommitHistory}}
 						<div class="tw-flex tw-items-center tw-justify-between tw-flex-wrap tw-gap-2">
-							<h3>Branch 提交历史</h3>
+							<h3>提交历史</h3>
 							<a class="ui basic button" href="{{.FileBrowserURL}}">
 								{{svg "octicon-arrow-left"}} 返回工程目录
 							</a>
@@ -191,7 +198,7 @@
 									</div>
 								</div>
 							{{else}}
-								<div class="item text grey">当前 Branch 暂无提交记录</div>
+								<div class="item text grey">当前版本暂无提交记录</div>
 							{{end}}
 						</div>
 						<div class="ui divider"></div>
@@ -344,16 +351,16 @@
         {{if eq .ActiveTab "members"}}
             <div class="ui bottom attached segment">
                 <h3 class="ui header">
-                    {{svg "octicon-people"}} 产品分支团队
+                    {{svg "octicon-people"}} 产品版本团队
                     <div class="sub header">
-                        {{.CurrentVersion.BranchName}}
-                        · {{.CurrentVersion.VersionCode}}
+                        {{if .CurrentVersion.VersionName}}{{.CurrentVersion.VersionName}}{{else}}{{.CurrentVersion.VersionCode}}{{end}}
+                        {{if .CurrentVersion.VersionName}}· {{.CurrentVersion.VersionCode}}{{end}}
                     </div>
                 </h3>
 
                 <div class="ui info message">
-                    每个产品分支拥有独立团队。
-                    团队负责人负责该分支的工程审批。
+                    每个产品版本拥有独立团队。
+                    团队负责人负责该版本的工程审批。
                 </div>
 
                 <div class="tw-flex tw-items-center tw-justify-between tw-flex-wrap tw-gap-2">
@@ -486,8 +493,7 @@
             <h3 class="ui header">
                 物料清单 BOM
                 <div class="sub header">
-                    {{.CurrentVersion.VersionCode}}
-                    · {{.CurrentVersion.BranchName}}
+                    {{if .CurrentVersion.VersionName}}{{.CurrentVersion.VersionName}} · {{end}}{{.CurrentVersion.VersionCode}}
                 </div>
             </h3>
             <div class="ui info message">
@@ -546,8 +552,7 @@
                 <h3 class="ui header">
                     {{svg "octicon-tag"}} 正式发布管理
                     <div class="sub header">
-                        {{.CurrentVersion.VersionCode}}
-                        · {{.CurrentVersion.BranchName}}
+                        {{if .CurrentVersion.VersionName}}{{.CurrentVersion.VersionName}} · {{end}}{{.CurrentVersion.VersionCode}}
                     </div>
                 </h3>
                 {{if and .CurrentVersion .CanWriteCode}}
@@ -690,7 +695,7 @@
                             </div>
                         {{else}}
                             <div class="item text grey">
-                                当前 Branch 暂无待办事项
+                                当前版本暂无待办事项
                             </div>
                         {{end}}
                     </div>
@@ -698,23 +703,23 @@
 
 
                 <div class="ui segment">
-                    <h4 class="ui header">{{svg "octicon-git-branch"}} 其他研发分支</h4>
+                    <h4 class="ui header">{{svg "octicon-package"}} 其他产品版本</h4>
                     <div class="ui relaxed divided list">
                         {{range $version := .Versions}}
                             {{if ne $version.ID $.CurrentVersionID}}
                                 <div class="item">
                                     <div>
                                         <a href="{{AppSubUrl}}/odm/products/{{$.Product.ID}}?tab=files&amp;version_id={{$version.ID}}">
-                                            <strong>{{$version.BranchName}}</strong>
+                                            <strong>{{if $version.VersionName}}{{$version.VersionName}}{{else}}{{$version.VersionCode}}{{end}}</strong>
                                         </a>
                                     </div>
                                     <div class="text grey tw-text-sm tw-mt-1">
-                                        {{$version.VersionCode}} · {{$version.VersionStatus}}
+                                        {{if $version.VersionName}}{{$version.VersionCode}} · {{end}}{{$version.VersionStatus}}
                                     </div>
                                 </div>
                             {{end}}
                         {{else}}
-                            <div class="item text grey">暂无其他研发分支</div>
+                            <div class="item text grey">暂无其他产品版本</div>
                         {{end}}
                     </div>
                 </div>
@@ -740,17 +745,16 @@
                                 {{range $branch := $item.Branches}}
                                     <div class="tw-mt-2 tw-pl-2">
                                         <a href="{{AppSubUrl}}/odm/products/{{$item.ProductID}}?tab=files&amp;version_id={{$branch.ProductVersionID}}">
-                                            {{svg "octicon-git-branch"}}
-                                            {{$branch.BranchName}}
+                                            {{svg "octicon-package"}}
+                                            {{if $branch.VersionName}}{{$branch.VersionName}}{{else}}{{$branch.VersionCode}}{{end}}
                                         </a>
                                         <div class="text grey tw-text-sm">
-                                            {{$branch.VersionCode}}
-                                            · {{$branch.VersionStatus}}
+                                            {{if $branch.VersionName}}{{$branch.VersionCode}} · {{end}}{{$branch.VersionStatus}}
                                         </div>
                                     </div>
                                 {{else}}
                                     <div class="text grey tw-text-sm tw-mt-2">
-                                        暂无研发分支
+                                        暂无产品版本
                                     </div>
                                 {{end}}
                             </div>

@@ -212,8 +212,12 @@ func ProductDetail(ctx *context.Context) {
 		return
 	}
 
-	detail, err := odm_service.GetProductDetail(ctx, productID)
+	detail, err := odm_service.GetProductDetail(ctx, ctx.Doer, productID)
 	if err != nil {
+		if odm_service.IsErrProductNotExist(err) {
+			ctx.NotFound()
+			return
+		}
 		ctx.ServerErrorAuto(err)
 		return
 	}
@@ -685,7 +689,7 @@ type ProductReleaseOption struct {
 func ProductVersionFromReleaseNew(ctx *context.Context) {
 	productID := ctx.PathParamInt64("id")
 
-	product, err := odm_service.GetProduct(ctx, productID)
+	product, err := odm_service.GetProduct(ctx, ctx.Doer, productID)
 	if err != nil {
 		ctx.NotFound()
 		return
@@ -791,7 +795,7 @@ func ProductVersionFromReleaseCreate(ctx *context.Context) {
 func ProductDeriveNew(ctx *context.Context) {
 	productID := ctx.PathParamInt64("id")
 
-	product, err := odm_service.GetProduct(ctx, productID)
+	product, err := odm_service.GetProduct(ctx, ctx.Doer, productID)
 	if err != nil {
 		ctx.NotFound()
 		return

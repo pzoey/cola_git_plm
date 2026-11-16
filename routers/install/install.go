@@ -19,6 +19,7 @@ import (
 	audit_model "gitea.dev/models/audit"
 	"gitea.dev/models/db"
 	db_install "gitea.dev/models/db/install"
+	"gitea.dev/models/organization"
 	user_model "gitea.dev/models/user"
 	"gitea.dev/modules/generate"
 	"gitea.dev/modules/graceful"
@@ -35,6 +36,7 @@ import (
 	auth_service "gitea.dev/services/auth"
 	"gitea.dev/services/context"
 	"gitea.dev/services/forms"
+	org_service "gitea.dev/services/org"
 	"gitea.dev/services/versioned_migration"
 )
 
@@ -163,18 +165,28 @@ func checkDatabase(ctx *context.Context, form *forms.InstallForm) bool {
 		log.Info("User confirmed re-installation of Gitea into a pre-existing database")
 	}
 
+	if form.AdminName == "" {
+		ctx.Data["Err_Admin"] = true
+		ctx.RenderWithErrDeprecated(ctx.Tr("install.err_empty_admin_name"), tplInstall, form)
+		return false
+	}
+
 	if hasPostInstallationUser {
-		// non-empty user table
-		if form.AdminName != "" {
-			ctx.Data["Err_Admin"] = true
-			ctx.RenderWithErrDeprecated(ctx.Tr("install.admin_user_recreation_disallowed"), tplInstall, form)
+		// non-empty user table: reuse the existing administrator, do not create another one
+		existingAdmin, err := user_model.GetUserByName(ctx, form.AdminName)
+		if err != nil {
+			if user_model.IsErrUserNotExist(err) {
+				ctx.Data["Err_Admin"] = true
+				ctx.RenderWithErrDeprecated(ctx.Tr("install.admin_user_recreation_disallowed"), tplInstall, form)
+				return false
+			}
+			ctx.Data["Err_DbSetting"] = true
+			ctx.RenderWithErrDeprecated(ctx.Tr("install.invalid_db_table", "user", err), tplInstall, form)
 			return false
 		}
-	} else {
-		// empty user table, check logic loophole between disable self-registration and no admin account.
-		if form.DisableRegistration && form.AdminName == "" {
+		if !existingAdmin.IsAdmin {
 			ctx.Data["Err_Admin"] = true
-			ctx.RenderWithErrDeprecated(ctx.Tr("install.no_admin_and_disable_registration"), tplInstall, form)
+			ctx.RenderWithErrDeprecated(ctx.Tr("install.err_existing_user_not_admin"), tplInstall, form)
 			return false
 		}
 	}
@@ -205,6 +217,7 @@ func SubmitInstall(ctx *context.Context) {
 	if ctx.HasError() {
 		ctx.Data["Err_SMTP"] = ctx.Data["Err_SMTPUser"] != nil
 		ctx.Data["Err_Admin"] = ctx.Data["Err_AdminName"] != nil || ctx.Data["Err_AdminPasswd"] != nil || ctx.Data["Err_AdminEmail"] != nil
+		ctx.Data["Err_Org"] = ctx.Data["Err_OrgName"] != nil || ctx.Data["Err_OrgDescription"] != nil
 		ctx.HTML(http.StatusOK, tplInstall)
 		return
 	}
@@ -240,42 +253,47 @@ func SubmitInstall(ctx *context.Context) {
 		return
 	}
 
-	// Check admin user creation
-	if form.AdminName != "" {
-		// Ensure AdminName is valid
-		if err := user_model.IsUsableUsername(form.AdminName); err != nil {
-			ctx.Data["Err_Admin"] = true
-			ctx.Data["Err_AdminName"] = true
-			if db.IsErrNameReserved(err) {
-				ctx.RenderWithErrDeprecated(ctx.Tr("install.err_admin_name_is_reserved"), tplInstall, form)
-				return
-			} else if db.IsErrNamePatternNotAllowed(err) {
-				ctx.RenderWithErrDeprecated(ctx.Tr("install.err_admin_name_pattern_not_allowed"), tplInstall, form)
-				return
-			}
-			ctx.RenderWithErrDeprecated(ctx.Tr("install.err_admin_name_is_invalid"), tplInstall, form)
+	// Check admin user creation. An administrator account is required.
+	if form.AdminName == "" {
+		ctx.Data["Err_Admin"] = true
+		ctx.Data["Err_AdminName"] = true
+		ctx.RenderWithErrDeprecated(ctx.Tr("install.err_empty_admin_name"), tplInstall, form)
+		return
+	}
+	if err := user_model.IsUsableUsername(form.AdminName); err != nil {
+		ctx.Data["Err_Admin"] = true
+		ctx.Data["Err_AdminName"] = true
+		if db.IsErrNameReserved(err) {
+			ctx.RenderWithErrDeprecated(ctx.Tr("install.err_admin_name_is_reserved"), tplInstall, form)
+			return
+		} else if db.IsErrNamePatternNotAllowed(err) {
+			ctx.RenderWithErrDeprecated(ctx.Tr("install.err_admin_name_pattern_not_allowed"), tplInstall, form)
 			return
 		}
-		// Check Admin email
-		if len(form.AdminEmail) == 0 {
-			ctx.Data["Err_Admin"] = true
-			ctx.Data["Err_AdminEmail"] = true
-			ctx.RenderWithErrDeprecated(ctx.Tr("install.err_empty_admin_email"), tplInstall, form)
-			return
-		}
-		// Check admin password.
-		if len(form.AdminPasswd) == 0 {
-			ctx.Data["Err_Admin"] = true
-			ctx.Data["Err_AdminPasswd"] = true
-			ctx.RenderWithErrDeprecated(ctx.Tr("install.err_empty_admin_password"), tplInstall, form)
-			return
-		}
-		if form.AdminPasswd != form.AdminConfirmPasswd {
-			ctx.Data["Err_Admin"] = true
-			ctx.Data["Err_AdminPasswd"] = true
-			ctx.RenderWithErrDeprecated(ctx.Tr("form.password_not_match"), tplInstall, form)
-			return
-		}
+		ctx.RenderWithErrDeprecated(ctx.Tr("install.err_admin_name_is_invalid"), tplInstall, form)
+		return
+	}
+	if len(form.AdminEmail) == 0 {
+		ctx.Data["Err_Admin"] = true
+		ctx.Data["Err_AdminEmail"] = true
+		ctx.RenderWithErrDeprecated(ctx.Tr("install.err_empty_admin_email"), tplInstall, form)
+		return
+	}
+	if len(form.AdminPasswd) == 0 {
+		ctx.Data["Err_Admin"] = true
+		ctx.Data["Err_AdminPasswd"] = true
+		ctx.RenderWithErrDeprecated(ctx.Tr("install.err_empty_admin_password"), tplInstall, form)
+		return
+	}
+	if form.AdminPasswd != form.AdminConfirmPasswd {
+		ctx.Data["Err_Admin"] = true
+		ctx.Data["Err_AdminPasswd"] = true
+		ctx.RenderWithErrDeprecated(ctx.Tr("form.password_not_match"), tplInstall, form)
+		return
+	}
+
+	if !validateInstallOrg(ctx, form) {
+		return
 	}
 
 	// Init the engine with migration
@@ -286,14 +304,20 @@ func SubmitInstall(ctx *context.Context) {
 		return
 	}
 
-	cfg := fillInstallConfig(ctx, os.Environ(), form)
+	adminUser, ok := initAdminUser(ctx, form)
+	if !ok {
+		return
+	}
+	org, ok := initDefaultOrganization(ctx, form, adminUser)
+	if !ok {
+		return
+	}
+
+	cfg := fillInstallConfig(ctx, os.Environ(), form, org)
 	if cfg == nil {
 		return
 	}
 	if !saveConfigReinitDB(ctx, cfg, form) {
-		return
-	}
-	if !initAdminUser(ctx, form) {
 		return
 	}
 
@@ -301,7 +325,7 @@ func SubmitInstall(ctx *context.Context) {
 	restartServer(ctx)
 }
 
-func fillInstallConfig(ctx *context.Context, envs []string, form *forms.InstallForm) setting.ConfigProvider {
+func fillInstallConfig(ctx *context.Context, envs []string, form *forms.InstallForm, org *organization.Organization) setting.ConfigProvider {
 	// Some logic also depends on the config values, so EnvironmentToConfig should also be applied first.
 	// EnvironmentToConfig is applied on each start up, so it also must override the "install form", so it must be applied after (twice).
 	cfg, err := setting.NewConfigProviderFromFile(setting.CustomConf)
@@ -364,10 +388,18 @@ func fillInstallConfig(ctx *context.Context, envs []string, form *forms.InstallF
 	cfg.Section("service").Key("ENABLE_CAPTCHA").SetValue(strconv.FormatBool(form.EnableCaptcha))
 	cfg.Section("service").Key("REQUIRE_SIGNIN_VIEW").SetValue(strconv.FormatBool(form.RequireSignInView))
 	cfg.Section("service").Key("DEFAULT_KEEP_EMAIL_PRIVATE").SetValue(strconv.FormatBool(form.DefaultKeepEmailPrivate))
-	cfg.Section("service").Key("DEFAULT_ALLOW_CREATE_ORGANIZATION").SetValue(strconv.FormatBool(form.DefaultAllowCreateOrganization))
+	cfg.Section("service").Key("DEFAULT_ALLOW_CREATE_ORGANIZATION").SetValue("false")
 	cfg.Section("service").Key("NO_REPLY_ADDRESS").SetValue(form.NoReplyAddress)
+	cfg.Section("service.explore").Key("DISABLE_ORGANIZATIONS_PAGE").SetValue("true")
+	cfg.Section("admin").Key("DISABLE_REGULAR_ORG_CREATION").SetValue("true")
 
 	cfg.Section("cron.update_checker").Key("ENABLED").SetValue(strconv.FormatBool(form.EnableUpdateChecker))
+
+	if org != nil {
+		cfg.Section("odm").Key("SYSTEM_ORG_ID").SetValue(strconv.FormatInt(org.ID, 10))
+		cfg.Section("odm").Key("SYSTEM_ORG_NAME").SetValue(org.Name)
+		cfg.Section("odm").Key("DISABLE_CREATE_ORGANIZATION").SetValue("true")
+	}
 
 	cfg.Section("repository.signing").Key("DEFAULT_TRUST_MODEL").SetValue("committer")
 
@@ -449,9 +481,27 @@ func saveConfigReinitDB(ctx *context.Context, cfg setting.ConfigProvider, form *
 	return true
 }
 
-func initAdminUser(ctx *context.Context, form *forms.InstallForm) bool {
+func initAdminUser(ctx *context.Context, form *forms.InstallForm) (*user_model.User, bool) {
 	if form.AdminName == "" {
-		return true
+		ctx.Data["Err_Admin"] = true
+		ctx.RenderWithErrDeprecated(ctx.Tr("install.err_empty_admin_name"), tplInstall, form)
+		return nil, false
+	}
+
+	existing, err := user_model.GetUserByName(ctx, form.AdminName)
+	if err == nil {
+		if !existing.IsAdmin {
+			ctx.Data["Err_Admin"] = true
+			ctx.RenderWithErrDeprecated(ctx.Tr("install.err_existing_user_not_admin"), tplInstall, form)
+			return nil, false
+		}
+		loginAsInstallAdmin(ctx, existing)
+		return existing, true
+	}
+	if !user_model.IsErrUserNotExist(err) {
+		ctx.Data["Err_Admin"] = true
+		ctx.RenderWithErrDeprecated(ctx.Tr("install.invalid_admin_setting", err), tplInstall, form)
+		return nil, false
 	}
 
 	adminUser := &user_model.User{
@@ -473,21 +523,111 @@ func initAdminUser(ctx *context.Context, form *forms.InstallForm) bool {
 		} else {
 			ctx.RenderWithErrDeprecated(ctx.Tr("install.invalid_admin_setting", err), tplInstall, form)
 		}
-		return false
+		return nil, false
 	}
 
 	audit.RecordAs(ctx, adminUser, audit_model.UserCreate, adminUser)
+	loginAsInstallAdmin(ctx, adminUser)
+	return adminUser, true
+}
 
+func loginAsInstallAdmin(ctx *context.Context, adminUser *user_model.User) {
 	nt, token, err := auth_service.CreateAuthTokenForUserID(ctx, adminUser.ID)
 	if err != nil {
-		ctx.ServerErrorAuto(err)
-		return false
+		log.Error("Unable to create auth token for install admin: %v", err)
+		return
 	}
 
 	// Auto-login for admin, even if any "session" error happens, it should still continue
 	ctx.SetSiteCookie(setting.CookieRememberName, nt.ID+":"+token, setting.LogInRememberDays*timeutil.Day)
 	_ = ctx.Session.Set(session.KeyUID, adminUser.ID)
 	_ = ctx.Session.Release()
+}
+
+func validateInstallOrg(ctx *context.Context, form *forms.InstallForm) bool {
+	if form.OrgName == "" {
+		ctx.Data["Err_Org"] = true
+		ctx.Data["Err_OrgName"] = true
+		ctx.RenderWithErrDeprecated(ctx.Tr("install.err_empty_org_name"), tplInstall, form)
+		return false
+	}
+	if strings.EqualFold(form.OrgName, form.AdminName) {
+		ctx.Data["Err_Org"] = true
+		ctx.Data["Err_OrgName"] = true
+		ctx.RenderWithErrDeprecated(ctx.Tr("install.err_org_name_same_as_admin"), tplInstall, form)
+		return false
+	}
+	if err := user_model.IsUsableUsername(form.OrgName); err != nil {
+		ctx.Data["Err_Org"] = true
+		ctx.Data["Err_OrgName"] = true
+		if db.IsErrNameReserved(err) {
+			ctx.RenderWithErrDeprecated(ctx.Tr("install.err_org_name_is_reserved"), tplInstall, form)
+			return false
+		} else if db.IsErrNamePatternNotAllowed(err) {
+			ctx.RenderWithErrDeprecated(ctx.Tr("install.err_org_name_pattern_not_allowed"), tplInstall, form)
+			return false
+		}
+		ctx.RenderWithErrDeprecated(ctx.Tr("install.err_org_name_is_invalid"), tplInstall, form)
+		return false
+	}
+	return true
+}
+
+func initDefaultOrganization(ctx *context.Context, form *forms.InstallForm, adminUser *user_model.User) (*organization.Organization, bool) {
+	if adminUser == nil {
+		ctx.Data["Err_Org"] = true
+		ctx.RenderWithErrDeprecated(ctx.Tr("install.invalid_org_setting", "administrator account is missing"), tplInstall, form)
+		return nil, false
+	}
+
+	existing, err := organization.GetOrgByName(ctx, form.OrgName)
+	if err == nil {
+		if !ensureInstallOrgOwner(ctx, form, existing, adminUser) {
+			return nil, false
+		}
+		return existing, true
+	}
+	if !organization.IsErrOrgNotExist(err) {
+		ctx.Data["Err_Org"] = true
+		ctx.RenderWithErrDeprecated(ctx.Tr("install.invalid_org_setting", err), tplInstall, form)
+		return nil, false
+	}
+
+	org := &organization.Organization{
+		Name:        form.OrgName,
+		Description: form.OrgDescription,
+	}
+	if err := organization.CreateOrganization(ctx, org, adminUser); err != nil {
+		ctx.Data["Err_Org"] = true
+		ctx.Data["Err_OrgName"] = true
+		ctx.RenderWithErrDeprecated(ctx.Tr("install.invalid_org_setting", err), tplInstall, form)
+		return nil, false
+	}
+	return org, true
+}
+
+func ensureInstallOrgOwner(ctx *context.Context, form *forms.InstallForm, org *organization.Organization, adminUser *user_model.User) bool {
+	isOwner, err := org.IsOwnedBy(ctx, adminUser.ID)
+	if err != nil {
+		ctx.Data["Err_Org"] = true
+		ctx.RenderWithErrDeprecated(ctx.Tr("install.invalid_org_setting", err), tplInstall, form)
+		return false
+	}
+	if isOwner {
+		return true
+	}
+
+	ownerTeam, err := org.GetOwnerTeam(ctx)
+	if err != nil {
+		ctx.Data["Err_Org"] = true
+		ctx.RenderWithErrDeprecated(ctx.Tr("install.invalid_org_setting", err), tplInstall, form)
+		return false
+	}
+	if err := org_service.AddTeamMember(ctx, ownerTeam, adminUser); err != nil {
+		ctx.Data["Err_Org"] = true
+		ctx.RenderWithErrDeprecated(ctx.Tr("install.invalid_org_setting", err), tplInstall, form)
+		return false
+	}
 	return true
 }
 

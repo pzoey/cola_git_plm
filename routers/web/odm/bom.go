@@ -128,7 +128,7 @@ func checkBOMVersion(
 	}
 
 	// 2. 获取产品及其关联仓库。
-	detail, err := odm_service.GetProductDetail(ctx, productID)
+	detail, err := odm_service.GetProductDetail(ctx, ctx.Doer, productID)
 	if err != nil {
 		return err
 	}
