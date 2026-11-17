@@ -192,8 +192,8 @@
           {{template "odm/demo/components/metric" (dict "Label" "待提交文件" "Value" "4" "Hint" "2 项修改 · 1 项新增 · 1 项删除")}}
           {{template "odm/demo/components/metric" (dict "Label" "最近提交" "Value" "2 小时前" "Hint" "王工 · 更新配方设计说明")}}
         </div>
-        <form data-demo-change-form class="tw-grid tw-grid-cols-1 tw-gap-5 xl:tw-grid-cols-12">
-          <div class="tw-space-y-5 xl:tw-col-span-8">
+        <form data-demo-change-form class="odm-demo-change-layout">
+          <div class="odm-demo-change-main">
             <section class="odm-demo-card">
               <div class="tw-mb-4 tw-flex tw-flex-wrap tw-items-center tw-justify-between tw-gap-3"><div><h2 class="odm-demo-card-title tw-mb-1">待提交工程资料</h2><p class="tw-text-xs tw-text-gray-400">选择需要纳入本次提交的文件。文件变更由用户在 Web 工作区中明确选择。</p></div><span class="odm-demo-badge odm-demo-badge-blue">工作区 · 4 项变更</span></div>
               <div class="tw-mb-3 tw-flex tw-flex-wrap tw-items-center tw-justify-between tw-gap-2"><label class="tw-flex tw-items-center tw-gap-2 tw-text-xs tw-font-medium tw-text-gray-600"><input type="checkbox" data-change-select-all checked class="tw-accent-indigo-600"> 全选</label><div class="tw-flex tw-gap-2"><button type="button" class="odm-demo-btn" data-change-refresh>刷新文件列表</button><button type="button" class="odm-demo-btn" data-change-clear>清空选择</button></div></div>
@@ -211,7 +211,7 @@
               <div class="tw-grid tw-grid-cols-1 tw-gap-4 md:tw-grid-cols-2"><label class="odm-demo-form-field"><span>变更类别</span><select class="odm-demo-input"><option>产品设计变更</option><option>配方调整</option><option>包装结构调整</option><option>质量规范更新</option><option>其他</option></select></label><label class="odm-demo-form-field"><span>关联工作事项</span><select class="odm-demo-input"><option>TSK-26088 · 确认唇釉包装结构样</option><option>TSK-26091 · 复核 BOM 用量与损耗</option></select></label></div>
             </div></section>
           </div>
-          <aside class="tw-space-y-5 xl:tw-col-span-4">
+          <aside class="odm-demo-change-aside">
             <section class="odm-demo-card"><h2 class="odm-demo-card-title">提交摘要</h2><div class="tw-space-y-3"><div class="tw-flex tw-justify-between tw-text-sm"><span class="tw-text-gray-500">产品</span><strong>PRD-LP-1024</strong></div><div class="tw-flex tw-justify-between tw-text-sm"><span class="tw-text-gray-500">目标分支</span><strong>V1.2-DEV</strong></div><div class="tw-flex tw-justify-between tw-text-sm"><span class="tw-text-gray-500">已选文件</span><strong data-change-summary-count>4 项</strong></div><div class="tw-flex tw-justify-between tw-text-sm"><span class="tw-text-gray-500">提交人</span><strong>当前用户</strong></div></div><div class="tw-mt-4 tw-rounded-lg tw-bg-gray-50 tw-p-3 tw-text-xs tw-leading-5 tw-text-gray-500">提交后将形成新的工程历史记录。正式流程中，只有提交成功后才会更新正式工程资料状态。</div></section>
             <section class="odm-demo-card"><h2 class="odm-demo-card-title">提交前检查</h2><div class="tw-space-y-3 tw-text-sm"><label class="tw-flex tw-items-start tw-gap-2"><input type="checkbox" checked class="tw-mt-1 tw-accent-indigo-600"><span>已确认所选文件属于本次变更范围</span></label><label class="tw-flex tw-items-start tw-gap-2"><input type="checkbox" checked class="tw-mt-1 tw-accent-indigo-600"><span>已填写清晰的变更标题和说明</span></label><label class="tw-flex tw-items-start tw-gap-2"><input type="checkbox" class="tw-mt-1 tw-accent-indigo-600"><span>已完成必要的内部检查</span></label></div></section>
             <div class="tw-flex tw-flex-col tw-gap-2"><button type="button" class="odm-demo-btn" data-toast="已保存变更说明草稿">保存草稿</button><button type="submit" class="odm-demo-btn odm-demo-btn-primary">提交工程变更</button><a class="odm-demo-btn" href="{{AppSubUrl}}/odm/demo/product">返回产品工程</a></div>
