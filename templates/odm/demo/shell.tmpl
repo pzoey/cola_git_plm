@@ -165,8 +165,8 @@
   root.querySelectorAll('[data-toast]').forEach((button) => button.addEventListener('click', () => {
     const toast = document.getElementById('odm-demo-toast');
     toast.textContent = button.dataset.toast + '（仅模拟）';
-    toast.classList.remove('tw-hidden');
-    window.setTimeout(() => toast.classList.add('tw-hidden'), 2400);
+    toast.classList.add('is-visible');
+    window.setTimeout(() => toast.classList.remove('is-visible'), 2400);
   }));
 })();
 </script>
