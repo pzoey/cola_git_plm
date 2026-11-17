@@ -35,7 +35,7 @@ func AIOperationSave(ctx *context.Context){
  op.UserPrompt=ctx.FormTrim("user_prompt")
  op.QueryTemplate=ctx.FormTrim("query_template")
  op.OutputMode=mode;op.OutputSchema=schema;op.OutputExample=ctx.FormTrim("output_example")
- op.Enabled=ctx.FormBool("enabled");op.AutoExecute=ctx.FormBool("auto_execute")
+ op.Enabled=ctx.FormTrim("enabled")=="on";op.AutoExecute=ctx.FormTrim("auto_execute")=="on"
  if op.AutoExecute{op.AutoExecute=false;ctx.Flash.Warning("自动执行调度尚未启用，已保留为关闭")}
  op.Temperature,_=strconv.ParseFloat(ctx.FormTrim("temperature"),64)
  if op.Temperature<0||op.Temperature>2{op.Temperature=0.2}
