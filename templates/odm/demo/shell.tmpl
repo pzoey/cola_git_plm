@@ -227,10 +227,10 @@
           <div class="odm-demo-workspace-panel tw-hidden" data-ws-panel="bom">
             <div class="tw-mb-4 tw-flex tw-flex-wrap tw-items-center tw-justify-between tw-gap-3"><div><h3 class="tw-text-sm tw-font-semibold tw-text-gray-900">当前版本 BOM</h3><p class="tw-mt-1 tw-text-xs tw-text-gray-400">新增、修改和删除均先写入待提交变更记录，不直接覆盖正式 BOM。</p></div><button type="button" class="odm-demo-btn odm-demo-btn-primary" data-ws-bom-add>＋ 新增物料</button></div>
             <div class="odm-demo-table-wrap"><table class="odm-demo-table"><thead><tr><th>物料编码</th><th>物料名称</th><th>分类</th><th>规格型号</th><th>用量</th><th>单位</th><th>备注</th><th>状态</th><th class="tw-text-right">操作</th></tr></thead><tbody data-ws-bom-rows>
-              <tr data-bom-row="101"><td><code>RM-00418</code></td><td>色浆 A / 05 暖棕</td><td>原料</td><td>棕色色浆</td><td>0.420</td><td>g/支</td><td>主色料</td><td><span class="odm-demo-badge odm-demo-badge-amber">待修改</span></td><td class="tw-text-right"><span class="tw-text-xs tw-text-gray-400">请在统一变更清单中撤销</span></td></tr>
-              <tr data-bom-row="102"><td><code>RM-00216</code></td><td>成膜剂 B</td><td>原料</td><td>成膜助剂</td><td>0.650</td><td>g/支</td><td>改善附着力</td><td><span class="odm-demo-badge odm-demo-badge-amber">待修改</span></td><td class="tw-text-right"><span class="tw-text-xs tw-text-gray-400">请在统一变更清单中撤销</span></td></tr>
-              <tr data-bom-row="103"><td><code>PK-01023</code></td><td>唇釉瓶 / 5 mL</td><td>包材</td><td>透明瓶身</td><td>1.000</td><td>个/支</td><td>主包装</td><td><span class="odm-demo-badge">正式数据</span></td><td class="tw-text-right"><button type="button" class="odm-demo-btn odm-demo-btn-small" data-ws-bom-edit="103">修改</button> <button type="button" class="odm-demo-btn odm-demo-btn-small" data-ws-bom-delete="103">删除</button></td></tr>
-              <tr data-bom-row="new-1025"><td><code>PK-01025</code></td><td>新包装瓶</td><td>包材</td><td>5 mL 透明瓶</td><td>1.000</td><td>个/支</td><td>新包装方案</td><td><span class="odm-demo-badge odm-demo-badge-green">待新增</span></td><td class="tw-text-right"><span class="tw-text-xs tw-text-gray-400">请在统一变更清单中撤销</span></td></tr>
+              <tr data-bom-row="101" data-ws-bom-code="RM-00418"><td><code>RM-00418</code></td><td>色浆 A / 05 暖棕</td><td>原料</td><td>棕色色浆</td><td>0.450</td><td>g/支</td><td>调整暖棕色相</td><td><span class="odm-demo-badge odm-demo-badge-amber">待修改</span></td><td class="tw-text-right"><span class="tw-text-xs tw-text-gray-400">请在统一变更清单中撤销</span></td></tr>
+              <tr data-bom-row="102" data-ws-bom-code="RM-00216"><td><code>RM-00216</code></td><td>成膜剂 B</td><td>原料</td><td>成膜助剂</td><td>0.680</td><td>g/支</td><td>提高成膜性能</td><td><span class="odm-demo-badge odm-demo-badge-amber">待修改</span></td><td class="tw-text-right"><span class="tw-text-xs tw-text-gray-400">请在统一变更清单中撤销</span></td></tr>
+              <tr data-bom-row="103" data-ws-bom-code="PK-01023"><td><code>PK-01023</code></td><td>唇釉瓶 / 5 mL</td><td>包材</td><td>透明瓶身</td><td>1.000</td><td>个/支</td><td>主包装</td><td><span class="odm-demo-badge">正式数据</span></td><td class="tw-text-right"><button type="button" class="odm-demo-btn odm-demo-btn-small" data-ws-bom-edit="103">修改</button> <button type="button" class="odm-demo-btn odm-demo-btn-small" data-ws-bom-delete="103">删除</button></td></tr>
+              <tr data-bom-row="new-1025" data-ws-bom-code="PK-01025"><td><code>PK-01025</code></td><td>新包装瓶</td><td>包材</td><td>5 mL 透明瓶</td><td>1.000</td><td>个/支</td><td>新包装方案</td><td><span class="odm-demo-badge odm-demo-badge-green">待新增</span></td><td class="tw-text-right"><span class="tw-text-xs tw-text-gray-400">请在统一变更清单中撤销</span></td></tr>
             </tbody></table></div>
             <form class="odm-demo-bom-editor tw-mt-5 tw-hidden" data-ws-bom-form>
               <div class="tw-mb-3 tw-flex tw-items-center tw-justify-between"><h3 class="tw-text-sm tw-font-semibold" data-ws-bom-form-title>新增 BOM 物料</h3><button type="button" class="odm-demo-btn odm-demo-btn-small" data-ws-bom-cancel>取消</button></div>
@@ -355,9 +355,9 @@
     let pendingItems = [
       {id:'f1',category:'file',target:'formula-spec.md',operation:'update',description:'替换工程文件 · 8.6 KB',time:'刚刚'},
       {id:'f2',category:'file',target:'formula-flow.png',operation:'create',description:'新增工程文件 · 320 KB',time:'刚刚'},
-      {id:'b1',category:'bom',target:'RM-00418',operation:'update',description:'色浆 A；用量：0.450 g/支；备注：调整暖棕色相',time:'刚刚'},
+      {id:'b1',category:'bom',target:'RM-00418',operation:'update',description:'色浆 A；用量：0.450 g/支；备注：调整暖棕色相',time:'刚刚',beforeValues:['RM-00418','色浆 A / 05 暖棕','原料','棕色色浆','0.420','g/支','主色料']},
       {id:'b2',category:'bom',target:'PK-01025',operation:'create',description:'新包装瓶；用量：1.000 个/支',time:'刚刚'},
-      {id:'b3',category:'bom',target:'RM-00216',operation:'update',description:'成膜剂 B；用量：0.680 g/支；备注：提高成膜性能',time:'刚刚'},
+      {id:'b3',category:'bom',target:'RM-00216',operation:'update',description:'成膜剂 B；用量：0.680 g/支；备注：提高成膜性能',time:'刚刚',beforeValues:['RM-00216','成膜剂 B','原料','成膜助剂','0.650','g/支','改善附着力']},
     ];
     const operationText = (op) => ({create:'新增',update:'修改',delete:'删除'}[op] || op);
     const renderPending = () => {
@@ -414,6 +414,25 @@
     pending.addEventListener('click',(event)=>{
       const button=event.target.closest('[data-ws-undo]');
       if(!button)return;
+      const item=pendingItems.find(x=>x.id===button.dataset.wsUndo);
+      if(!item)return;
+      if(item.category==='bom'){
+        const row=Array.from(bomRows.querySelectorAll('[data-ws-bom-code]')).find(x=>x.dataset.wsBomCode===item.target);
+        if(row){
+          if(item.operation==='create'){row.remove();}
+          else {
+            if(item.beforeValues){item.beforeValues.forEach((value,index)=>{row.cells[index].textContent=value;});}
+            row.cells[7].textContent='正式数据';
+            const action=row.cells[8];action.replaceChildren();
+            const edit=document.createElement('button');edit.type='button';edit.className='odm-demo-btn odm-demo-btn-small';edit.textContent='修改';edit.dataset.wsBomEdit=row.dataset.bomRow;
+            const del=document.createElement('button');del.type='button';del.className='odm-demo-btn odm-demo-btn-small';del.textContent='删除';del.dataset.wsBomDelete=row.dataset.bomRow;
+            action.append(edit,document.createTextNode(' '),del);
+          }
+        }
+      } else if(item.operation==='delete'){
+        const fileRow=Array.from(root.querySelectorAll('[data-current-file]')).find(x=>x.dataset.currentFile===item.target);
+        if(fileRow){const action=fileRow.cells[3];action.replaceChildren();const del=document.createElement('button');del.type='button';del.className='odm-demo-btn odm-demo-btn-small';del.textContent='登记删除';del.dataset.wsDeleteFile=item.target;action.append(del);}
+      }
       pendingItems=pendingItems.filter(x=>x.id!==button.dataset.wsUndo);
       renderPending(); showToast('已撤销对应待提交变更');
     });
@@ -490,9 +509,11 @@
       }
       const target=code;
       const desc=name+'；用量：'+quantity+' '+unit+(remark?'；备注：'+remark:'');
+      const beforeValues=row?Array.from(cells).slice(0,7).map(cell=>cell.textContent.trim()):null;
       const prior=pendingItems.find(x=>x.category==='bom'&&x.target===target);
       if(prior){prior.operation=operation;prior.description=desc;prior.time='刚刚';}
-      else pendingItems.push({id:'b'+Date.now(),category:'bom',target,operation,description:desc,time:'刚刚'});
+      else pendingItems.push({id:'b'+Date.now(),category:'bom',target,operation,description:desc,time:'刚刚',beforeValues});
+      if(row){cells[7].textContent='待修改';cells[8].textContent='请在统一变更清单中撤销';}
       bomForm.classList.add('tw-hidden');bomForm.reset();renderPending();showToast('BOM 变更已暂存');
     });
     root.querySelector('[data-ws-discard]').addEventListener('click',()=>{
