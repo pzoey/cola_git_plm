@@ -184,49 +184,95 @@
         </div>
 
       {{else if eq .DemoPage "change-preparation"}}
-        {{template "odm/demo/components/page-header" (dict "Eyebrow" "ENGINEERING CHANGE / WORKSPACE" "Title" "工程变更准备区" "Subtitle" "在同一个工作区整理工程资料与 BOM 数据变更，统一填写变更说明并形成一条可追溯的工程提交记录。")}}
-        <div class="tw-mb-5 tw-flex tw-flex-wrap tw-items-center tw-gap-2 tw-text-xs tw-text-gray-400"><a class="tw-text-indigo-700" href="{{AppSubUrl}}/odm/demo/product">产品工程</a><span>/</span><span>工程变更准备区</span></div>
-        <div class="tw-mb-5 tw-grid tw-grid-cols-2 tw-gap-3 xl:tw-grid-cols-4">
-          {{template "odm/demo/components/metric" (dict "Label" "当前产品" "Value" "PRD-LP-1024" "Hint" "丝绒唇釉 · 05 暖棕")}}
-          {{template "odm/demo/components/metric" (dict "Label" "目标版本" "Value" "V1.2-DEV" "Hint" "当前研发分支")}}
-          {{template "odm/demo/components/metric" (dict "Label" "待提交变更" "Value" "7" "Hint" "工程资料 4 项 · BOM 数据 3 项")}}
-          {{template "odm/demo/components/metric" (dict "Label" "最近提交" "Value" "2 小时前" "Hint" "王工 · 更新配方设计说明")}}
-        </div>
-        <form data-demo-change-form class="odm-demo-change-layout">
-          <div class="odm-demo-change-main">
-            <section class="odm-demo-card">
-              <div class="tw-mb-4 tw-flex tw-flex-wrap tw-items-center tw-justify-between tw-gap-3"><div><h2 class="odm-demo-card-title tw-mb-1">待提交工程资料</h2><p class="tw-text-xs tw-text-gray-400">选择需要纳入本次提交的文件。文件变更由用户在 Web 工作区中明确选择。</p></div><span class="odm-demo-badge odm-demo-badge-blue">工程资料 · 4 项</span></div>
-              <div class="tw-mb-3 tw-flex tw-flex-wrap tw-items-center tw-justify-between tw-gap-2"><label class="tw-flex tw-items-center tw-gap-2 tw-text-xs tw-font-medium tw-text-gray-600"><input type="checkbox" data-change-select-all checked class="tw-accent-indigo-600"> 全选</label><div class="tw-flex tw-gap-2"><button type="button" class="odm-demo-btn" data-change-refresh>刷新文件列表</button><button type="button" class="odm-demo-btn" data-change-clear>清空选择</button></div></div>
-              <div class="odm-demo-table-wrap"><table class="odm-demo-table"><thead><tr><th class="tw-w-10">选择</th><th>工程资料</th><th>变更类型</th><th>变更说明</th></tr></thead><tbody>
-                <tr><td><input type="checkbox" data-change-file checked class="tw-accent-indigo-600"></td><td><div class="tw-font-medium">配方设计说明书.md</div><div class="tw-mt-1 tw-text-xs tw-text-gray-400">docs/formula/design-spec.md</div></td><td><span class="odm-demo-badge odm-demo-badge-amber">已修改</span></td><td class="tw-text-xs">更新色浆比例与工艺参数</td></tr>
-                <tr><td><input type="checkbox" data-change-file checked class="tw-accent-indigo-600"></td><td><div class="tw-font-medium">包装结构图.pdf</div><div class="tw-mt-1 tw-text-xs tw-text-gray-400">docs/package/structure-v2.pdf</div></td><td><span class="odm-demo-badge odm-demo-badge-green">新增</span></td><td class="tw-text-xs">补充第二轮结构样图纸</td></tr>
-                <tr><td><input type="checkbox" data-change-file checked class="tw-accent-indigo-600"></td><td><div class="tw-font-medium">检验规范.md</div><div class="tw-mt-1 tw-text-xs tw-text-gray-400">docs/quality/inspection.md</div></td><td><span class="odm-demo-badge odm-demo-badge-amber">已修改</span></td><td class="tw-text-xs">调整刷头刮擦测试标准</td></tr>
-                <tr><td><input type="checkbox" data-change-file checked class="tw-accent-indigo-600"></td><td><div class="tw-font-medium">结构图旧版.dwg</div><div class="tw-mt-1 tw-text-xs tw-text-gray-400">docs/package/structure-v1.dwg</div></td><td><span class="odm-demo-badge">已删除</span></td><td class="tw-text-xs">旧版图纸已由 V2 替代</td></tr>
-              </tbody></table></div>
-              <div class="tw-mt-4 tw-flex tw-flex-wrap tw-items-center tw-justify-between tw-gap-2 tw-border-t tw-border-gray-100 tw-pt-4"><span class="tw-text-xs tw-text-gray-400"><strong data-change-count>4</strong> 项工程资料已选择</span><span class="tw-text-xs tw-text-gray-400">示例数据 · 未连接真实 Git 工作区</span></div>
-            </section>
-            <section class="odm-demo-card">
-              <div class="tw-mb-4 tw-flex tw-flex-wrap tw-items-center tw-justify-between tw-gap-3"><div><h2 class="odm-demo-card-title tw-mb-1">BOM 数据变更</h2><p class="tw-text-xs tw-text-gray-400">展示本次对产品物料组成、标准用量及损耗参数的调整。BOM 数据仍以业务数据库为权威来源。</p></div><span class="odm-demo-badge odm-demo-badge-green">BOM · 3 项</span></div>
-              <div class="tw-mb-3 tw-flex tw-flex-wrap tw-items-center tw-justify-between tw-gap-2"><label class="tw-flex tw-items-center tw-gap-2 tw-text-xs tw-font-medium tw-text-gray-600"><input type="checkbox" data-bom-select-all checked class="tw-accent-indigo-600"> 全选 BOM 变更</label><span class="tw-text-xs tw-text-gray-400">物料增删改独立选择，与工程资料共同提交</span></div>
-              <div class="odm-demo-table-wrap"><table class="odm-demo-table"><thead><tr><th class="tw-w-10">选择</th><th>物料编码 / 名称</th><th>变更类型</th><th>原值</th><th>变更后</th><th>单位</th></tr></thead><tbody>
-                <tr><td><input type="checkbox" data-change-bom checked class="tw-accent-indigo-600"></td><td><div class="tw-font-medium">RM-00418 · 色浆 A / 05 暖棕</div><div class="tw-mt-1 tw-text-xs tw-text-gray-400">原料 · 配方组分</div></td><td><span class="odm-demo-badge odm-demo-badge-amber">用量调整</span></td><td>0.420</td><td class="tw-font-semibold tw-text-indigo-700">0.450</td><td>g/支</td></tr>
-                <tr><td><input type="checkbox" data-change-bom checked class="tw-accent-indigo-600"></td><td><div class="tw-font-medium">RM-00216 · 成膜剂 B</div><div class="tw-mt-1 tw-text-xs tw-text-gray-400">原料 · 配方组分</div></td><td><span class="odm-demo-badge odm-demo-badge-amber">损耗调整</span></td><td>1.50%</td><td class="tw-font-semibold tw-text-indigo-700">2.00%</td><td>%</td></tr>
-                <tr><td><input type="checkbox" data-change-bom checked class="tw-accent-indigo-600"></td><td><div class="tw-font-medium">PK-01025 · 新包装瓶</div><div class="tw-mt-1 tw-text-xs tw-text-gray-400">包材 · 主包装</div></td><td><span class="odm-demo-badge odm-demo-badge-green">新增物料</span></td><td>—</td><td class="tw-font-semibold tw-text-indigo-700">1.000</td><td>个/支</td></tr>
-              </tbody></table></div>
-              <div class="tw-mt-4 tw-flex tw-flex-wrap tw-items-center tw-justify-between tw-gap-2 tw-border-t tw-border-gray-100 tw-pt-4"><span class="tw-text-xs tw-text-gray-400"><strong data-bom-count>3</strong> 项 BOM 变更已选择</span><span class="tw-text-xs tw-text-gray-400">示例数据 · 暂存模型模拟 BOM Update Record</span></div>
-            </section>
-            <section class="odm-demo-card"><h2 class="odm-demo-card-title">变更说明</h2><div class="tw-space-y-4">
-              <label class="odm-demo-form-field"><span>提交标题 <b>*</b></span><input class="odm-demo-input" name="change-title" required value="优化唇釉配方及包装结构"></label>
-              <label class="odm-demo-form-field"><span>详细说明</span><textarea class="odm-demo-input" name="change-description" rows="5" placeholder="说明本次变更的背景、具体内容、验证结果及注意事项。"></textarea></label>
-              <div class="tw-grid tw-grid-cols-1 tw-gap-4 md:tw-grid-cols-2"><label class="odm-demo-form-field"><span>变更类别</span><select class="odm-demo-input"><option>产品设计变更</option><option>配方调整</option><option>包装结构调整</option><option>质量规范更新</option><option>其他</option></select></label><label class="odm-demo-form-field"><span>关联工作事项</span><select class="odm-demo-input"><option>TSK-26088 · 确认唇釉包装结构样</option><option>TSK-26091 · 复核 BOM 用量与损耗</option></select></label></div>
-            </div></section>
+        {{template "odm/demo/components/page-header" (dict "Eyebrow" "ENGINEERING CHANGE / WORKSPACE" "Title" "工程变更工作区" "Subtitle" "围绕当前产品版本，分别维护工程资料与 BOM 待变更内容，并在统一清单中核对后一次提交。")}}
+        <div class="tw-mb-5 tw-flex tw-flex-wrap tw-items-center tw-gap-2 tw-text-xs tw-text-gray-400"><a class="tw-text-indigo-700" href="{{AppSubUrl}}/odm/demo/product">产品工程</a><span>/</span><span>工程变更工作区</span></div>
+
+        <section class="odm-demo-card tw-mb-5">
+          <div class="tw-flex tw-flex-wrap tw-items-start tw-justify-between tw-gap-4">
+            <div><div class="tw-text-xs tw-font-medium tw-text-gray-400">当前产品</div><div class="tw-mt-1 tw-text-lg tw-font-semibold tw-text-gray-900">PRD-LP-1024 · 丝绒唇釉 · 05 暖棕</div><div class="tw-mt-1 tw-text-sm tw-text-gray-500">当前研发版本：<strong>V1.2-DEV</strong> · Branch：<code>v1.2-dev</code> · 基线 Commit：<code>8f3a2c91d4</code></div></div>
+            <div class="tw-flex tw-flex-wrap tw-gap-2"><span class="odm-demo-badge odm-demo-badge-blue">工作区：进行中</span><span class="odm-demo-badge">所有者：王工</span></div>
           </div>
-          <aside class="odm-demo-change-aside">
-            <section class="odm-demo-card"><h2 class="odm-demo-card-title">提交摘要</h2><div class="tw-space-y-3"><div class="tw-flex tw-justify-between tw-text-sm"><span class="tw-text-gray-500">产品</span><strong>PRD-LP-1024</strong></div><div class="tw-flex tw-justify-between tw-text-sm"><span class="tw-text-gray-500">目标分支</span><strong>V1.2-DEV</strong></div><div class="tw-flex tw-justify-between tw-text-sm"><span class="tw-text-gray-500">工程资料</span><strong data-change-summary-count>4 项</strong></div><div class="tw-flex tw-justify-between tw-text-sm"><span class="tw-text-gray-500">BOM 数据</span><strong data-bom-summary-count>3 项</strong></div><div class="tw-flex tw-justify-between tw-border-t tw-border-gray-100 tw-pt-3 tw-text-sm"><span class="tw-font-semibold tw-text-gray-700">合计变更</span><strong data-change-total-count>7 项</strong></div><div class="tw-flex tw-justify-between tw-text-sm"><span class="tw-text-gray-500">提交人</span><strong>当前用户</strong></div></div><div class="tw-mt-4 tw-rounded-lg tw-bg-gray-50 tw-p-3 tw-text-xs tw-leading-5 tw-text-gray-500">两类变更统一形成一条工程变更记录。正式流程中，Git 资料提交与 BOM 数据应用分别执行，成功后共同关联同一 Commit。</div></section>
-            <section class="odm-demo-card"><h2 class="odm-demo-card-title">提交前检查</h2><div class="tw-space-y-3 tw-text-sm"><label class="tw-flex tw-items-start tw-gap-2"><input type="checkbox" checked class="tw-mt-1 tw-accent-indigo-600"><span>已确认所选文件属于本次变更范围</span></label><label class="tw-flex tw-items-start tw-gap-2"><input type="checkbox" checked class="tw-mt-1 tw-accent-indigo-600"><span>已填写清晰的变更标题和说明</span></label><label class="tw-flex tw-items-start tw-gap-2"><input type="checkbox" class="tw-mt-1 tw-accent-indigo-600"><span>已完成必要的内部检查</span></label></div></section>
-            <div class="tw-flex tw-flex-col tw-gap-2"><button type="button" class="odm-demo-btn" data-toast="已保存变更说明草稿">保存草稿</button><button type="submit" class="odm-demo-btn odm-demo-btn-primary">提交工程变更</button><a class="odm-demo-btn" href="{{AppSubUrl}}/odm/demo/product">返回产品工程</a></div>
-          </aside>
-        </form>
+          <div class="tw-mt-5 tw-grid tw-grid-cols-2 tw-gap-3 lg:tw-grid-cols-4">
+            <div class="odm-demo-workspace-stat"><span>待提交事项</span><strong data-ws-total>5</strong></div>
+            <div class="odm-demo-workspace-stat"><span>工程资料</span><strong data-ws-files>2</strong></div>
+            <div class="odm-demo-workspace-stat"><span>BOM 变更</span><strong data-ws-bom>3</strong></div>
+            <div class="odm-demo-workspace-stat"><span>工作区有效期</span><strong class="odm-demo-workspace-stat-small">24 小时</strong></div>
+          </div>
+        </section>
+
+        <div class="odm-demo-release-notice tw-mb-5">
+          <div class="tw-flex tw-items-start tw-gap-3"><span class="tw-text-lg">ⓘ</span><div><strong>发版状态提示（示例）</strong><p class="tw-mt-1">当前没有进行中的发版审批，可以继续暂存和提交工程变更。若发版审批已启动，工作区仍可继续整理，但提交操作将被冻结，当前发版使用已冻结的 Commit 与 BOM 快照。</p></div></div>
+        </div>
+
+        <section class="odm-demo-card tw-mb-5">
+          <div class="tw-mb-4 tw-flex tw-flex-wrap tw-items-center tw-justify-between tw-gap-3"><div><h2 class="odm-demo-card-title tw-mb-1">变更内容维护</h2><p class="tw-text-xs tw-text-gray-400">在对应业务区域执行新增、替换、删除或修改；操作结果自动进入下方统一待提交清单。</p></div><span class="odm-demo-badge odm-demo-badge-blue">统一工作区</span></div>
+          <div class="odm-demo-workspace-tabs" role="tablist" aria-label="变更类型">
+            <button type="button" class="odm-demo-workspace-tab is-active" data-ws-tab="files" role="tab" aria-selected="true">工程资料 <span data-ws-tab-files-count>2</span></button>
+            <button type="button" class="odm-demo-workspace-tab" data-ws-tab="bom" role="tab" aria-selected="false">BOM <span data-ws-tab-bom-count>3</span></button>
+          </div>
+
+          <div class="odm-demo-workspace-panel" data-ws-panel="files">
+            <div class="tw-mb-4"><h3 class="tw-text-sm tw-font-semibold tw-text-gray-900">当前仓库文件</h3><p class="tw-mt-1 tw-text-xs tw-text-gray-400">文件上传时自动识别新增或替换；删除操作只登记为待提交变更，不会立即修改正式分支。</p></div>
+            <div class="odm-demo-table-wrap"><table class="odm-demo-table"><thead><tr><th>文件名称</th><th>文件大小</th><th>当前状态</th><th class="tw-text-right">操作</th></tr></thead><tbody data-ws-current-files>
+              <tr data-current-file="info.md"><td><div class="tw-font-medium">info.md</div><div class="tw-mt-1 tw-text-xs tw-text-gray-400">产品基础信息</div></td><td>2.4 KB</td><td><span class="odm-demo-badge">正式文件</span></td><td class="tw-text-right"><button type="button" class="odm-demo-btn odm-demo-btn-small" data-ws-delete-file="info.md">登记删除</button></td></tr>
+              <tr data-current-file="formula-spec.md"><td><div class="tw-font-medium">formula-spec.md</div><div class="tw-mt-1 tw-text-xs tw-text-gray-400">配方设计说明</div></td><td>8.6 KB</td><td><span class="odm-demo-badge">正式文件</span></td><td class="tw-text-right"><button type="button" class="odm-demo-btn odm-demo-btn-small" data-ws-delete-file="formula-spec.md">登记删除</button></td></tr>
+              <tr data-current-file="inspection-standard.pdf"><td><div class="tw-font-medium">inspection-standard.pdf</div><div class="tw-mt-1 tw-text-xs tw-text-gray-400">检验规范</div></td><td>1.2 MB</td><td><span class="odm-demo-badge">正式文件</span></td><td class="tw-text-right"><button type="button" class="odm-demo-btn odm-demo-btn-small" data-ws-delete-file="inspection-standard.pdf">登记删除</button></td></tr>
+            </tbody></table></div>
+            <div class="odm-demo-upload-panel tw-mt-5">
+              <div><h3 class="tw-text-sm tw-font-semibold tw-text-gray-900">上传工程资料</h3><p class="tw-mt-1 tw-text-xs tw-text-gray-500">支持多文件。文件名与当前仓库文件相同则识别为替换，否则识别为新增。</p></div>
+              <div class="tw-mt-3 tw-flex tw-flex-wrap tw-items-center tw-gap-3"><input type="file" multiple data-ws-upload class="tw-min-w-0 tw-flex-1 tw-text-sm"><button type="button" class="odm-demo-btn odm-demo-btn-primary" data-ws-stage-upload>上传并暂存</button></div>
+            </div>
+          </div>
+
+          <div class="odm-demo-workspace-panel tw-hidden" data-ws-panel="bom">
+            <div class="tw-mb-4 tw-flex tw-flex-wrap tw-items-center tw-justify-between tw-gap-3"><div><h3 class="tw-text-sm tw-font-semibold tw-text-gray-900">当前版本 BOM</h3><p class="tw-mt-1 tw-text-xs tw-text-gray-400">新增、修改和删除均先写入待提交变更记录，不直接覆盖正式 BOM。</p></div><button type="button" class="odm-demo-btn odm-demo-btn-primary" data-ws-bom-add>＋ 新增物料</button></div>
+            <div class="odm-demo-table-wrap"><table class="odm-demo-table"><thead><tr><th>物料编码</th><th>物料名称</th><th>分类</th><th>规格型号</th><th>用量</th><th>单位</th><th>备注</th><th>状态</th><th class="tw-text-right">操作</th></tr></thead><tbody data-ws-bom-rows>
+              <tr data-bom-row="101"><td><code>RM-00418</code></td><td>色浆 A / 05 暖棕</td><td>原料</td><td>棕色色浆</td><td>0.420</td><td>g/支</td><td>主色料</td><td><span class="odm-demo-badge">正式数据</span></td><td class="tw-text-right"><button type="button" class="odm-demo-btn odm-demo-btn-small" data-ws-bom-edit="101">修改</button> <button type="button" class="odm-demo-btn odm-demo-btn-small" data-ws-bom-delete="101">删除</button></td></tr>
+              <tr data-bom-row="102"><td><code>RM-00216</code></td><td>成膜剂 B</td><td>原料</td><td>成膜助剂</td><td>0.650</td><td>g/支</td><td>改善附着力</td><td><span class="odm-demo-badge">正式数据</span></td><td class="tw-text-right"><button type="button" class="odm-demo-btn odm-demo-btn-small" data-ws-bom-edit="102">修改</button> <button type="button" class="odm-demo-btn odm-demo-btn-small" data-ws-bom-delete="102">删除</button></td></tr>
+              <tr data-bom-row="103"><td><code>PK-01023</code></td><td>唇釉瓶 / 5 mL</td><td>包材</td><td>透明瓶身</td><td>1.000</td><td>个/支</td><td>主包装</td><td><span class="odm-demo-badge">正式数据</span></td><td class="tw-text-right"><button type="button" class="odm-demo-btn odm-demo-btn-small" data-ws-bom-edit="103">修改</button> <button type="button" class="odm-demo-btn odm-demo-btn-small" data-ws-bom-delete="103">删除</button></td></tr>
+            </tbody></table></div>
+            <form class="odm-demo-bom-editor tw-mt-5 tw-hidden" data-ws-bom-form>
+              <div class="tw-mb-3 tw-flex tw-items-center tw-justify-between"><h3 class="tw-text-sm tw-font-semibold" data-ws-bom-form-title>新增 BOM 物料</h3><button type="button" class="odm-demo-btn odm-demo-btn-small" data-ws-bom-cancel>取消</button></div>
+              <input type="hidden" name="bom-id">
+              <div class="tw-grid tw-grid-cols-1 tw-gap-3 md:tw-grid-cols-2 xl:tw-grid-cols-3">
+                <label class="odm-demo-form-field"><span>物料</span><select class="odm-demo-input" name="material" required><option value="">请选择物料</option><option value="RM-00418|色浆 A / 05 暖棕|原料|棕色色浆|g/支">RM-00418 · 色浆 A / 05 暖棕</option><option value="RM-00216|成膜剂 B|原料|成膜助剂|g/支">RM-00216 · 成膜剂 B</option><option value="PK-01025|新包装瓶|包材|5 mL 透明瓶|个/支">PK-01025 · 新包装瓶</option></select></label>
+                <label class="odm-demo-form-field"><span>标准用量</span><input class="odm-demo-input" name="quantity" type="number" min="0.000001" step="0.000001" required placeholder="0.000"></label>
+                <label class="odm-demo-form-field"><span>计量单位</span><input class="odm-demo-input" name="unit" required value="g/支"></label>
+                <label class="odm-demo-form-field md:tw-col-span-2 xl:tw-col-span-3"><span>备注</span><input class="odm-demo-input" name="remark" placeholder="补充物料使用说明"></label>
+              </div>
+              <div class="tw-mt-3 tw-flex tw-justify-end"><button type="submit" class="odm-demo-btn odm-demo-btn-primary">暂存 BOM 变更</button></div>
+            </form>
+          </div>
+        </section>
+
+        <section class="odm-demo-card tw-mb-5" id="demo-workspace-change-list">
+          <div class="tw-mb-3 tw-flex tw-flex-wrap tw-items-center tw-justify-between tw-gap-3"><div><h2 class="odm-demo-card-title tw-mb-1">待提交变更清单</h2><p class="tw-text-xs tw-text-gray-400">工程资料与 BOM 操作统一汇总。撤销仅移除对应暂存记录，不修改正式数据。</p></div><span class="odm-demo-badge odm-demo-badge-amber"><strong data-ws-list-count>5</strong> 项待提交</span></div>
+          <div class="odm-demo-table-wrap"><table class="odm-demo-table"><thead><tr><th>类型</th><th>变更对象</th><th>操作</th><th>变更内容</th><th>记录时间</th><th class="tw-text-right">操作</th></tr></thead><tbody data-ws-pending-list>
+            <tr data-pending-id="f1"><td><span class="odm-demo-badge odm-demo-badge-blue">工程资料</span></td><td><code>formula-spec.md</code></td><td><span class="odm-demo-badge odm-demo-badge-amber">替换</span></td><td>替换工程文件 · 8.6 KB</td><td>10 分钟前</td><td class="tw-text-right"><button type="button" class="odm-demo-btn odm-demo-btn-small" data-ws-undo="f1">撤销</button></td></tr>
+            <tr data-pending-id="f2"><td><span class="odm-demo-badge odm-demo-badge-blue">工程资料</span></td><td><code>formula-flow.png</code></td><td><span class="odm-demo-badge odm-demo-badge-green">新增</span></td><td>新增工程文件 · 320 KB</td><td>8 分钟前</td><td class="tw-text-right"><button type="button" class="odm-demo-btn odm-demo-btn-small" data-ws-undo="f2">撤销</button></td></tr>
+            <tr data-pending-id="b1"><td><span class="odm-demo-badge odm-demo-badge-purple">BOM</span></td><td><code>RM-00418</code></td><td><span class="odm-demo-badge odm-demo-badge-amber">修改</span></td><td>色浆 A；用量：0.450 g/支；备注：调整暖棕色相</td><td>6 分钟前</td><td class="tw-text-right"><button type="button" class="odm-demo-btn odm-demo-btn-small" data-ws-undo="b1">撤销</button></td></tr>
+            <tr data-pending-id="b2"><td><span class="odm-demo-badge odm-demo-badge-purple">BOM</span></td><td><code>PK-01025</code></td><td><span class="odm-demo-badge odm-demo-badge-green">新增</span></td><td>新包装瓶；用量：1.000 个/支</td><td>5 分钟前</td><td class="tw-text-right"><button type="button" class="odm-demo-btn odm-demo-btn-small" data-ws-undo="b2">撤销</button></td></tr>
+            <tr data-pending-id="b3"><td><span class="odm-demo-badge odm-demo-badge-purple">BOM</span></td><td><code>RM-00216</code></td><td><span class="odm-demo-badge odm-demo-badge-amber">修改</span></td><td>成膜剂 B；用量：0.680 g/支；备注：提高成膜性能</td><td>3 分钟前</td><td class="tw-text-right"><button type="button" class="odm-demo-btn odm-demo-btn-small" data-ws-undo="b3">撤销</button></td></tr>
+          </tbody></table></div>
+          <div class="tw-mt-3 tw-flex tw-flex-wrap tw-justify-between tw-gap-2 tw-border-t tw-border-gray-100 tw-pt-3"><span class="tw-text-xs tw-text-gray-500">工程资料 <strong data-ws-files>2</strong> 项 · BOM <strong data-ws-bom>3</strong> 项 · 合计 <strong data-ws-total>5</strong> 项</span><button type="button" class="odm-demo-btn" data-ws-discard>放弃整个工作区</button></div>
+        </section>
+
+        <section class="odm-demo-card" id="demo-workspace-commit">
+          <div class="tw-mb-4"><h2 class="odm-demo-card-title tw-mb-1">提交工程变更</h2><p class="tw-text-xs tw-text-gray-400">统一描述本次变更原因与内容；提交后，工程资料和 BOM 数据共同关联同一条工程变更历史。</p></div>
+          <form class="tw-space-y-4" data-ws-commit-form>
+            <div class="tw-grid tw-grid-cols-1 tw-gap-4 lg:tw-grid-cols-2">
+              <label class="odm-demo-form-field"><span>变更标题 <b>*</b></span><input class="odm-demo-input" name="title" maxlength="200" required placeholder="例如：更新唇釉配方及包装资料"></label>
+              <label class="odm-demo-form-field"><span>变更类型 <b>*</b></span><select class="odm-demo-input" name="change-type" required><option value="">请选择变更类型</option><option>配方调整</option><option>包装变更</option><option>工艺优化</option><option>资料完善</option><option>问题修正</option><option>其他</option></select></label>
+            </div>
+            <label class="odm-demo-form-field"><span>变更原因 <b>*</b></span><textarea class="odm-demo-input" name="reason" rows="3" required placeholder="说明为什么需要进行本次工程变更"></textarea></label>
+            <label class="odm-demo-form-field"><span>变更说明</span><textarea class="odm-demo-input" name="description" rows="3" placeholder="补充本次工程资料及 BOM 变更的具体内容、影响范围等"></textarea></label>
+            <div class="tw-grid tw-grid-cols-1 tw-gap-4 lg:tw-grid-cols-2">
+              <label class="odm-demo-form-field"><span>关联工单（可选）</span><select class="odm-demo-input" name="issue"><option value="">不关联工单</option><option>#26088 · 确认唇釉包装结构样</option><option>#26091 · 复核 BOM 用量与损耗</option></select><small>提交成功后，可按正式业务规则完成关联事项。</small></label>
+              <div class="odm-demo-commit-summary"><div class="tw-text-xs tw-text-gray-500">本次提交包含</div><div class="tw-mt-1 tw-text-2xl tw-font-semibold" data-ws-commit-total>5 项</div><div class="tw-mt-1 tw-text-xs tw-text-gray-500">工程资料 <span data-ws-commit-files>2</span> 项 · BOM <span data-ws-commit-bom>3</span> 项</div></div>
+            </div>
+            <div class="tw-flex tw-flex-wrap tw-items-center tw-justify-between tw-gap-3 tw-border-t tw-border-gray-100 tw-pt-4"><p class="tw-max-w-3xl tw-text-xs tw-leading-5 tw-text-gray-500">正式提交时，系统先形成 Git Commit，再按工作区记录应用 BOM 变更；若后续应用异常，工作区进入恢复流程，不应重复创建 Commit。</p><button type="submit" class="odm-demo-btn odm-demo-btn-primary" data-ws-submit>提交工程变更</button></div>
+          </form>
+        </section>
       {{else}}
         {{template "odm/demo/components/page-header" (dict "Eyebrow" "PRODUCT ENGINEERING / PRD-LP-1024" "Title" "丝绒唇釉 · 05 暖棕" "Subtitle" "产品编码 PRD-LP-1024 · 当前研发版本 V1.2-DEV · 工程负责人 王工")}}
         <div class="tw-mb-5 tw-grid tw-grid-cols-2 tw-gap-3 xl:tw-grid-cols-4">
@@ -299,43 +345,165 @@
   };
   root.querySelectorAll('[data-toast]').forEach((button) => button.addEventListener('click', () => showToast(button.dataset.toast)));
 
-  const changeForm = root.querySelector('[data-demo-change-form]');
-  if (changeForm) {
-    const files = Array.from(changeForm.querySelectorAll('[data-change-file]'));
-    const bomItems = Array.from(changeForm.querySelectorAll('[data-change-bom]'));
-    const fileSelectAll = changeForm.querySelector('[data-change-select-all]');
-    const bomSelectAll = changeForm.querySelector('[data-bom-select-all]');
-    const syncSelection = () => {
-      const selectedFiles = files.filter((item) => item.checked).length;
-      const selectedBom = bomItems.filter((item) => item.checked).length;
-      changeForm.querySelector('[data-change-count]').textContent = String(selectedFiles);
-      changeForm.querySelector('[data-change-summary-count]').textContent = selectedFiles + ' 项';
-      changeForm.querySelector('[data-bom-count]').textContent = String(selectedBom);
-      changeForm.querySelector('[data-bom-summary-count]').textContent = selectedBom + ' 项';
-      changeForm.querySelector('[data-change-total-count]').textContent = (selectedFiles + selectedBom) + ' 项';
-      fileSelectAll.checked = selectedFiles === files.length;
-      fileSelectAll.indeterminate = selectedFiles > 0 && selectedFiles < files.length;
-      bomSelectAll.checked = selectedBom === bomItems.length;
-      bomSelectAll.indeterminate = selectedBom > 0 && selectedBom < bomItems.length;
-    };
-    files.concat(bomItems).forEach((item) => item.addEventListener('change', syncSelection));
-    fileSelectAll.addEventListener('change', () => { files.forEach((item) => { item.checked = fileSelectAll.checked; }); syncSelection(); });
-    bomSelectAll.addEventListener('change', () => { bomItems.forEach((item) => { item.checked = bomSelectAll.checked; }); syncSelection(); });
-    changeForm.querySelector('[data-change-clear]').addEventListener('click', () => {
-      files.concat(bomItems).forEach((item) => { item.checked = false; });
-      syncSelection();
-    });
-    changeForm.querySelector('[data-change-refresh]').addEventListener('click', () => showToast('示例工作区文件列表已刷新'));
-    changeForm.addEventListener('submit', (event) => {
-      event.preventDefault();
-      if (!changeForm.reportValidity()) return;
-      if (!files.some((item) => item.checked) && !bomItems.some((item) => item.checked)) {
-        showToast('请至少选择一项工程资料或 BOM 变更');
-        return;
+  const workspace = root.querySelector('[data-ws-tab]');
+  if (workspace) {
+    const tabs = Array.from(root.querySelectorAll('[data-ws-tab]'));
+    const panels = Array.from(root.querySelectorAll('[data-ws-panel]'));
+    const pending = root.querySelector('[data-ws-pending-list]');
+    const commitForm = root.querySelector('[data-ws-commit-form]');
+    let pendingItems = [
+      {id:'f1',category:'file',target:'formula-spec.md',operation:'update',description:'替换工程文件 · 8.6 KB',time:'刚刚'},
+      {id:'f2',category:'file',target:'formula-flow.png',operation:'create',description:'新增工程文件 · 320 KB',time:'刚刚'},
+      {id:'b1',category:'bom',target:'RM-00418',operation:'update',description:'色浆 A；用量：0.450 g/支；备注：调整暖棕色相',time:'刚刚'},
+      {id:'b2',category:'bom',target:'PK-01025',operation:'create',description:'新包装瓶；用量：1.000 个/支',time:'刚刚'},
+      {id:'b3',category:'bom',target:'RM-00216',operation:'update',description:'成膜剂 B；用量：0.680 g/支；备注：提高成膜性能',time:'刚刚'},
+    ];
+    const operationText = (op) => ({create:'新增',update:'修改',delete:'删除'}[op] || op);
+    const renderPending = () => {
+      pending.innerHTML = '';
+      if (!pendingItems.length) {
+        const row = document.createElement('tr');
+        const cell = document.createElement('td');
+        cell.colSpan = 6;
+        cell.className = 'tw-py-8 tw-text-center tw-text-sm tw-text-gray-400';
+        cell.textContent = '当前没有待提交变更，请先在上方添加工程资料或 BOM 变更。';
+        row.append(cell); pending.append(row);
+      } else {
+        pendingItems.forEach((item) => {
+          const row = document.createElement('tr');
+          const values = [
+            item.category === 'file' ? '工程资料' : 'BOM',
+            item.target,
+            operationText(item.operation),
+            item.description,
+            item.time,
+          ];
+          values.forEach((value,index) => {
+            const cell = document.createElement('td');
+            cell.textContent = value;
+            if(index === 1) { const code = document.createElement('code'); code.textContent=value; cell.replaceChildren(code); }
+            if(index === 0) { const badge = document.createElement('span'); badge.className = 'odm-demo-badge ' + (item.category==='file'?'odm-demo-badge-blue':'odm-demo-badge-purple'); badge.textContent=value; cell.replaceChildren(badge); }
+            if(index === 2) { const badge = document.createElement('span'); badge.className = 'odm-demo-badge ' + (item.operation==='create'?'odm-demo-badge-green':item.operation==='delete'?'odm-demo-badge-red':'odm-demo-badge-amber'); badge.textContent=value; cell.replaceChildren(badge); }
+            row.append(cell);
+          });
+          const action = document.createElement('td'); action.className='tw-text-right';
+          const undo = document.createElement('button'); undo.type='button'; undo.className='odm-demo-btn odm-demo-btn-small'; undo.textContent='撤销'; undo.dataset.wsUndo=item.id;
+          action.append(undo); row.append(action); pending.append(row);
+        });
       }
-      showToast('工程变更提交已模拟');
+      const fileCount=pendingItems.filter(x=>x.category==='file').length;
+      const bomCount=pendingItems.filter(x=>x.category==='bom').length;
+      const total=pendingItems.length;
+      root.querySelectorAll('[data-ws-total]').forEach(x=>x.textContent=String(total));
+      root.querySelectorAll('[data-ws-files]').forEach(x=>x.textContent=String(fileCount));
+      root.querySelectorAll('[data-ws-bom]').forEach(x=>x.textContent=String(bomCount));
+      root.querySelectorAll('[data-ws-list-count]').forEach(x=>x.textContent=String(total));
+      root.querySelectorAll('[data-ws-tab-files-count]').forEach(x=>x.textContent=String(fileCount));
+      root.querySelectorAll('[data-ws-tab-bom-count]').forEach(x=>x.textContent=String(bomCount));
+      root.querySelectorAll('[data-ws-commit-total]').forEach(x=>x.textContent=total+' 项');
+      root.querySelectorAll('[data-ws-commit-files]').forEach(x=>x.textContent=String(fileCount));
+      root.querySelectorAll('[data-ws-commit-bom]').forEach(x=>x.textContent=String(bomCount));
+      const submit=root.querySelector('[data-ws-submit]');
+      if(submit) submit.disabled=total===0;
+    };
+    tabs.forEach((tab)=>tab.addEventListener('click',()=>{
+      tabs.forEach(x=>{const active=x===tab;x.classList.toggle('is-active',active);x.setAttribute('aria-selected',String(active));});
+      panels.forEach(panel=>panel.classList.toggle('tw-hidden',panel.dataset.wsPanel!==tab.dataset.wsTab));
+    }));
+    pending.addEventListener('click',(event)=>{
+      const button=event.target.closest('[data-ws-undo]');
+      if(!button)return;
+      pendingItems=pendingItems.filter(x=>x.id!==button.dataset.wsUndo);
+      renderPending(); showToast('已撤销对应待提交变更');
     });
-    syncSelection();
+    root.querySelectorAll('[data-ws-delete-file]').forEach(button=>button.addEventListener('click',()=>{
+      const path=button.dataset.wsDeleteFile;
+      if(pendingItems.some(x=>x.category==='file'&&x.target===path&&x.operation==='delete')){showToast('该文件已登记待删除');return;}
+      pendingItems.push({id:'f'+Date.now(),category:'file',target:path,operation:'delete',description:'登记删除工程文件',time:'刚刚'});
+      button.disabled=true;button.textContent='待删除';
+      renderPending();showToast('文件已加入待提交删除清单');
+    }));
+    const uploadInput=root.querySelector('[data-ws-upload]');
+    root.querySelector('[data-ws-stage-upload]').addEventListener('click',()=>{
+      const chosen=Array.from(uploadInput.files||[]);
+      if(!chosen.length){showToast('请先选择工程资料文件');return;}
+      chosen.forEach(file=>{
+        const exists=Array.from(root.querySelectorAll('[data-current-file]')).some(row=>row.dataset.currentFile===file.name);
+        const operation=exists?'update':'create';
+        const existing=pendingItems.find(x=>x.category==='file'&&x.target===file.name);
+        if(existing){existing.operation=operation;existing.description=(operation==='update'?'替换':'新增')+'工程文件 · '+Math.max(1,Math.round(file.size/1024))+' KB';}
+        else pendingItems.push({id:'f'+Date.now()+Math.random(),category:'file',target:file.name,operation,description:(operation==='update'?'替换':'新增')+'工程文件 · '+Math.max(1,Math.round(file.size/1024))+' KB',time:'刚刚'});
+      });
+      uploadInput.value='';renderPending();showToast('所选文件已加入待提交工作区');
+    });
+    const bomForm=root.querySelector('[data-ws-bom-form]');
+    const bomRows=root.querySelector('[data-ws-bom-rows]');
+    const openBomForm=(mode,row)=>{
+      bomForm.classList.remove('tw-hidden');
+      bomForm.dataset.mode=mode;
+      bomForm.querySelector('[data-ws-bom-form-title]').textContent=mode==='create'?'新增 BOM 物料':'修改 BOM 物料';
+      bomForm.elements['bom-id'].value=row?.dataset.bomRow||'';
+      if(row){
+        const cells=row.querySelectorAll('td');
+        const code=cells[0].textContent.trim();
+        const option=Array.from(bomForm.elements.material.options).find(o=>o.value.startsWith(code+'|'));
+        if(option)bomForm.elements.material.value=option.value;
+        bomForm.elements.quantity.value=cells[4].textContent.trim();
+        bomForm.elements.unit.value=cells[5].textContent.trim();
+        bomForm.elements.remark.value=cells[6].textContent.trim();
+      }else{bomForm.reset();bomForm.elements['bom-id'].value='';}
+      bomForm.scrollIntoView({behavior:'smooth',block:'nearest'});
+    };
+    root.querySelector('[data-ws-bom-add]').addEventListener('click',()=>openBomForm('create',null));
+    bomRows.addEventListener('click',(event)=>{
+      const edit=event.target.closest('[data-ws-bom-edit]');
+      const del=event.target.closest('[data-ws-bom-delete]');
+      if(edit){openBomForm('update',bomRows.querySelector('[data-bom-row="'+edit.dataset.wsBomEdit+'"]'));return;}
+      if(del){
+        const row=bomRows.querySelector('[data-bom-row="'+del.dataset.wsBomDelete+'"]');
+        const code=row.querySelector('td').textContent.trim();
+        pendingItems.push({id:'b'+Date.now(),category:'bom',target:code,operation:'delete',description:'登记删除 BOM 明细',time:'刚刚'});
+        row.querySelectorAll('button').forEach(x=>x.disabled=true);
+        row.querySelectorAll('td')[7].textContent='待删除';
+        renderPending();showToast('BOM 删除变更已暂存');
+      }
+    });
+    bomForm.querySelector('[data-ws-bom-cancel]').addEventListener('click',()=>bomForm.classList.add('tw-hidden'));
+    bomForm.addEventListener('submit',(event)=>{
+      event.preventDefault();if(!bomForm.reportValidity())return;
+      const [code,name,category,spec,defaultUnit]=bomForm.elements.material.value.split('|');
+      const quantity=bomForm.elements.quantity.value;
+      const unit=bomForm.elements.unit.value||defaultUnit;
+      const remark=bomForm.elements.remark.value;
+      const id=bomForm.elements['bom-id'].value;
+      const row=id?bomRows.querySelector('[data-bom-row="'+id+'"]'):null;
+      const operation=id?'update':'create';
+      const cells=row?row.querySelectorAll('td'):null;
+      if(row){
+        [code,name,category,spec,quantity,unit,remark].forEach((v,i)=>cells[i].textContent=v);
+        cells[7].textContent='待修改';
+      }else{
+        const tr=document.createElement('tr');tr.dataset.bomRow='new-'+Date.now();
+        [code,name,category,spec,quantity,unit,remark,'待新增'].forEach((v)=>{const td=document.createElement('td');td.textContent=v;tr.append(td);});
+        const action=document.createElement('td');action.className='tw-text-right';action.textContent='请在统一变更清单中撤销';tr.append(action);bomRows.append(tr);
+      }
+      const target=code;
+      const desc=name+'；用量：'+quantity+' '+unit+(remark?'；备注：'+remark:'');
+      const prior=pendingItems.find(x=>x.category==='bom'&&x.target===target);
+      if(prior){prior.operation=operation;prior.description=desc;prior.time='刚刚';}
+      else pendingItems.push({id:'b'+Date.now(),category:'bom',target,operation,description:desc,time:'刚刚'});
+      bomForm.classList.add('tw-hidden');bomForm.reset();renderPending();showToast('BOM 变更已暂存');
+    });
+    root.querySelector('[data-ws-discard]').addEventListener('click',()=>{
+      if(!window.confirm('确定放弃整个工作区吗？所有暂存的文件及 BOM 变更都将被清除。'))return;
+      pendingItems=[];renderPending();showToast('工作区已模拟放弃');
+    });
+    commitForm.addEventListener('submit',(event)=>{
+      event.preventDefault();if(!commitForm.reportValidity())return;
+      if(!pendingItems.length){showToast('当前没有待提交变更');return;}
+      showToast('工程变更提交已模拟；正式系统将统一关联 Git Commit 与 BOM 数据应用');
+    });
+    renderPending();
   }
   const productForm = root.querySelector('[data-demo-product-form]');
   productForm?.addEventListener('submit', (event) => {
