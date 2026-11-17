@@ -201,7 +201,7 @@
         </section>
 
         <div class="odm-demo-release-notice tw-mb-5">
-          <div class="tw-flex tw-items-start tw-gap-3"><span class="tw-text-lg">ⓘ</span><div><strong>发版状态提示（示例）</strong><p class="tw-mt-1">当前没有进行中的发版审批，可以继续暂存和提交工程变更。若发版审批已启动，工作区仍可继续整理，但提交操作将被冻结，当前发版使用已冻结的 Commit 与 BOM 快照。</p></div></div>
+          <div class="tw-flex tw-flex-wrap tw-items-start tw-justify-between tw-gap-3"><div class="tw-flex tw-min-w-0 tw-items-start tw-gap-3"><span class="tw-text-lg">ⓘ</span><div><strong data-ws-release-state>当前无进行中的发版审批</strong><p class="tw-mt-1" data-ws-release-description>可以正常暂存并提交工程变更。发版审批启动后，工作区仍可继续整理，但提交操作将被冻结；发版使用已冻结的 Commit 与 BOM 快照。</p></div></div><button type="button" class="odm-demo-btn odm-demo-btn-small" data-ws-release-toggle>模拟发版审批中</button></div>
         </div>
 
         <section class="odm-demo-card tw-mb-5">
@@ -524,6 +524,17 @@
       event.preventDefault();if(!commitForm.reportValidity())return;
       if(!pendingItems.length){showToast('当前没有待提交变更');return;}
       showToast('工程变更提交已模拟；正式系统将统一关联 Git Commit 与 BOM 数据应用');
+    });
+    let releaseActive=false;
+    const releaseToggle=root.querySelector('[data-ws-release-toggle]');
+    releaseToggle.addEventListener('click',()=>{
+      releaseActive=!releaseActive;
+      root.querySelector('[data-ws-release-state]').textContent=releaseActive?'发版审批进行中':'当前无进行中的发版审批';
+      root.querySelector('[data-ws-release-description]').textContent=releaseActive?'当前发版已冻结 Commit 与 BOM 快照。你仍可继续暂存或撤销变更，但不能提交新的工程变更。':'可以正常暂存并提交工程变更。发版审批启动后，工作区仍可继续整理，但提交操作将被冻结；发版使用已冻结的 Commit 与 BOM 快照。';
+      releaseToggle.textContent=releaseActive?'结束模拟发版审批':'模拟发版审批中';
+      releaseToggle.classList.toggle('odm-demo-btn-primary',releaseActive);
+      const submit=root.querySelector('[data-ws-submit]');
+      if(submit){submit.disabled=releaseActive||pendingItems.length===0;submit.textContent=releaseActive?'发版审批中，暂不能提交':'提交工程变更';}
     });
     renderPending();
   }
