@@ -499,17 +499,17 @@
       const row=id?bomRows.querySelector('[data-bom-row="'+id+'"]'):null;
       const operation=id?'update':'create';
       const cells=row?row.querySelectorAll('td'):null;
+      const beforeValues=row?Array.from(cells).slice(0,7).map(cell=>cell.textContent.trim()):null;
       if(row){
         [code,name,category,spec,quantity,unit,remark].forEach((v,i)=>cells[i].textContent=v);
         cells[7].textContent='待修改';
       }else{
-        const tr=document.createElement('tr');tr.dataset.bomRow='new-'+Date.now();
+        const tr=document.createElement('tr');tr.dataset.bomRow='new-'+Date.now();tr.dataset.wsBomCode=code;
         [code,name,category,spec,quantity,unit,remark,'待新增'].forEach((v)=>{const td=document.createElement('td');td.textContent=v;tr.append(td);});
         const action=document.createElement('td');action.className='tw-text-right';action.textContent='请在统一变更清单中撤销';tr.append(action);bomRows.append(tr);
       }
       const target=code;
       const desc=name+'；用量：'+quantity+' '+unit+(remark?'；备注：'+remark:'');
-      const beforeValues=row?Array.from(cells).slice(0,7).map(cell=>cell.textContent.trim()):null;
       const prior=pendingItems.find(x=>x.category==='bom'&&x.target===target);
       if(prior){prior.operation=operation;prior.description=desc;prior.time='刚刚';}
       else pendingItems.push({id:'b'+Date.now(),category:'bom',target,operation,description:desc,time:'刚刚',beforeValues});
