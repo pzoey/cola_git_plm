@@ -99,6 +99,91 @@
           </aside>
         </div>
 
+      {{else if eq .DemoPage "create-product"}}
+        {{template "odm/demo/components/page-header" (dict "Eyebrow" "PRODUCTS / NEW MASTER DATA" "Title" "创建产品" "Subtitle" "建立产品主数据。产品创建后，再在产品工程空间中维护版本、BOM 与工程资料。")}}
+        <div class="tw-mx-auto tw-max-w-5xl">
+          <div class="tw-mb-5 tw-flex tw-items-center tw-gap-2 tw-text-xs tw-text-gray-400"><a class="tw-text-indigo-700" href="{{AppSubUrl}}/odm/demo/products">产品库</a><span>/</span><span>新建产品</span></div>
+          <form class="tw-space-y-5" data-demo-product-form>
+            <section class="odm-demo-card">
+              <div class="tw-mb-5 tw-flex tw-items-start tw-justify-between"><div><h2 class="odm-demo-card-title tw-mb-1">基本信息</h2><p class="tw-text-xs tw-text-gray-400">用于产品识别、检索及跨部门协作的核心信息。</p></div><span class="odm-demo-badge">必填字段 *</span></div>
+              <div class="tw-grid tw-grid-cols-1 tw-gap-x-5 tw-gap-y-4 md:tw-grid-cols-2">
+                <label class="odm-demo-form-field"><span>产品编码 <b>*</b></span><input class="odm-demo-input" name="code" required placeholder="例如 PRD-LP-1027"><small>按企业产品编码规则填写，需保持唯一。</small></label>
+                <label class="odm-demo-form-field"><span>产品名称 <b>*</b></span><input class="odm-demo-input" name="name" required placeholder="输入产品名称"></label>
+                <label class="odm-demo-form-field"><span>产品类别 <b>*</b></span><select class="odm-demo-input" required><option value="">请选择产品类别</option><option>彩妆 / 唇部 / 唇釉</option><option>彩妆 / 唇部 / 唇膏</option><option>彩妆 / 面部 / 粉底</option><option>彩妆 / 眼部 / 眼影</option></select></label>
+                <label class="odm-demo-form-field"><span>产品类型 <b>*</b></span><select class="odm-demo-input" required><option value="">请选择产品类型</option><option>ODM 自研</option><option>OEM 定制</option><option>客户指定配方</option><option>标准产品</option></select></label>
+                <label class="odm-demo-form-field"><span>品牌</span><select class="odm-demo-input"><option>请选择品牌</option><option>示例品牌</option><option>客户自有品牌</option></select></label>
+                <label class="odm-demo-form-field"><span>产品系列</span><input class="odm-demo-input" placeholder="例如 2027 春夏彩妆系列"></label>
+                <label class="odm-demo-form-field"><span>规格型号</span><input class="odm-demo-input" placeholder="例如 5 mL / 支"></label>
+                <label class="odm-demo-form-field"><span>产品简称 / 检索关键字</span><input class="odm-demo-input" placeholder="便于列表检索与内部沟通"></label>
+              </div>
+            </section>
+            <section class="odm-demo-card">
+              <h2 class="odm-demo-card-title">计量与供应属性</h2>
+              <div class="tw-grid tw-grid-cols-1 tw-gap-x-5 tw-gap-y-4 md:tw-grid-cols-2">
+                <label class="odm-demo-form-field"><span>库存计量单位 <b>*</b></span><select class="odm-demo-input" required><option value="">请选择单位</option><option>支（EA）</option><option>盒（BOX）</option><option>套（SET）</option><option>千克（KG）</option></select></label>
+                <label class="odm-demo-form-field"><span>辅助计量单位</span><select class="odm-demo-input"><option>无</option><option>箱（CTN）</option><option>打（DOZ）</option></select></label>
+                <label class="odm-demo-form-field"><span>净含量 / 净重</span><input class="odm-demo-input" type="number" min="0" step="0.01" placeholder="例如 5.00"></label>
+                <label class="odm-demo-form-field"><span>净含量单位</span><select class="odm-demo-input"><option>g</option><option>mL</option><option>kg</option><option>L</option></select></label>
+                <label class="odm-demo-form-field"><span>默认供应商</span><select class="odm-demo-input"><option>请选择供应商</option><option>华南包材有限公司</option><option>优彩原料科技</option></select></label>
+                <label class="odm-demo-form-field"><span>原产地</span><input class="odm-demo-input" placeholder="国家 / 地区"></label>
+              </div>
+            </section>
+            <section class="odm-demo-card">
+              <h2 class="odm-demo-card-title">研发与管理属性</h2>
+              <div class="tw-grid tw-grid-cols-1 tw-gap-x-5 tw-gap-y-4 md:tw-grid-cols-2">
+                <label class="odm-demo-form-field"><span>产品负责人</span><select class="odm-demo-input"><option>请选择负责人</option><option>王工</option><option>周工</option><option>林工</option></select></label>
+                <label class="odm-demo-form-field"><span>责任部门</span><select class="odm-demo-input"><option>请选择部门</option><option>研发中心</option><option>产品工程部</option><option>包装工程部</option></select></label>
+                <label class="odm-demo-form-field"><span>生命周期状态</span><select class="odm-demo-input"><option>预研</option><option selected>研发中</option><option>试产</option><option>已发布</option><option>暂停</option><option>停用</option></select></label>
+                <label class="odm-demo-form-field"><span>保密等级</span><select class="odm-demo-input"><option>普通</option><option>内部</option><option>机密</option></select></label>
+                <label class="odm-demo-form-field md:tw-col-span-2"><span>产品描述</span><textarea class="odm-demo-input" rows="3" placeholder="产品定位、主要特征、适用范围等"></textarea></label>
+              </div>
+            </section>
+            <div class="tw-flex tw-flex-col-reverse tw-justify-between tw-gap-3 sm:tw-flex-row sm:tw-items-center"><p class="tw-text-xs tw-text-gray-400">当前为交互原型，提交不会写入正式产品数据。</p><div class="tw-flex tw-gap-2"><a class="odm-demo-btn" href="{{AppSubUrl}}/odm/demo/products">取消</a><button class="odm-demo-btn" type="button" data-toast="已暂存产品信息（模拟）">保存草稿</button><button class="odm-demo-btn odm-demo-btn-primary" type="submit">创建产品</button></div></div>
+          </form>
+        </div>
+
+      {{else if eq .DemoPage "task-followup"}}
+        {{template "odm/demo/components/page-header" (dict "Eyebrow" "TASK / TSK-26088" "Title" "确认唇釉包装结构样（第 2 轮）" "Subtitle" "任务跟进 · 关联销售项目 MY-ODM-26018 · 关联产品 PRD-LP-1024")}}
+        <div class="tw-grid tw-grid-cols-1 tw-gap-5 lg:tw-grid-cols-12">
+          <div class="tw-space-y-5 lg:tw-col-span-9">
+            <section class="odm-demo-card">
+              <div class="tw-mb-4 tw-flex tw-flex-wrap tw-items-center tw-justify-between tw-gap-3"><div class="tw-flex tw-items-center tw-gap-2"><span class="odm-demo-badge odm-demo-badge-amber">处理中</span><span class="tw-text-xs tw-text-gray-400">创建于 2026-11-14 10:20</span></div><span class="tw-text-xs tw-text-gray-400">任务编号 TSK-26088</span></div>
+              <h2 class="tw-mb-3 tw-text-base tw-font-semibold tw-text-gray-900">任务说明</h2>
+              <p class="tw-text-sm tw-leading-6 tw-text-gray-600">根据客户第二轮反馈，调整唇釉瓶肩部过渡与刷头插入深度，提交更新后的结构样供项目团队确认。请记录本轮样品结果、问题及下一步安排。</p>
+              <div class="tw-mt-5 tw-grid tw-grid-cols-2 tw-gap-4 border-t tw-border-gray-100 tw-pt-4 md:tw-grid-cols-4"><div><p class="odm-demo-field-label">任务类型</p><p class="odm-demo-field-value">样品确认</p></div><div><p class="odm-demo-field-label">优先级</p><p class="odm-demo-field-value">高</p></div><div><p class="odm-demo-field-label">截止日期</p><p class="odm-demo-field-value">2026-11-18</p></div><div><p class="odm-demo-field-label">当前处理人</p><p class="odm-demo-field-value">陈敏</p></div></div>
+            </section>
+            <section class="odm-demo-card">
+              <div class="tw-mb-5 tw-flex tw-items-center tw-justify-between"><h2 class="odm-demo-card-title tw-mb-0">跟进记录</h2><span class="odm-demo-badge">3 条记录</span></div>
+              <div class="odm-demo-comment-list">
+                <article class="odm-demo-comment"><div class="odm-demo-avatar">李</div><div class="tw-min-w-0 tw-flex-1"><div class="tw-flex tw-flex-wrap tw-items-center tw-gap-2"><strong class="tw-text-sm">李颖</strong><span class="tw-text-xs tw-text-gray-400">销售负责人</span><time class="tw-ml-auto tw-text-xs tw-text-gray-400">11 月 14 日 10:20</time></div><div class="tw-mt-2 tw-text-sm tw-leading-6 tw-text-gray-700">客户反馈上一轮样品的瓶肩弧度偏直，希望过渡更柔和；刷头插入后有轻微刮擦感。请工程协助调整，预计本周三前提供新样。</div></div></article>
+                <article class="odm-demo-comment"><div class="odm-demo-avatar">王</div><div class="tw-min-w-0 tw-flex-1"><div class="tw-flex tw-flex-wrap tw-items-center tw-gap-2"><strong class="tw-text-sm">王工</strong><span class="tw-text-xs tw-text-gray-400">包装工程</span><time class="tw-ml-auto tw-text-xs tw-text-gray-400">11 月 15 日 15:42</time></div><div class="tw-mt-2 tw-text-sm tw-leading-6 tw-text-gray-700">已调整瓶肩 R 角并优化刷头导向结构。新结构图已更新，待安排手板打样。<div class="tw-mt-3 tw-flex tw-flex-wrap tw-gap-2"><span class="odm-demo-attachment">▧ 结构图_V2.pdf <small>2.4 MB</small></span><span class="odm-demo-attachment">▧ 刷头尺寸对照.png <small>860 KB</small></span></div></div></div></article>
+                <article class="odm-demo-comment"><div class="odm-demo-avatar">陈</div><div class="tw-min-w-0 tw-flex-1"><div class="tw-flex tw-flex-wrap tw-items-center tw-gap-2"><strong class="tw-text-sm">陈敏</strong><span class="tw-text-xs tw-text-gray-400">项目负责人</span><time class="tw-ml-auto tw-text-xs tw-text-gray-400">11 月 16 日 09:10</time></div><div class="tw-mt-2 tw-text-sm tw-leading-6 tw-text-gray-700">请按更新后的结构图安排手板。样品到达后先做开合与刮擦测试，再提交客户确认。<div class="tw-mt-2 tw-rounded-lg tw-bg-gray-50 tw-p-3 tw-text-xs tw-text-gray-500">下一步：手板打样 → 内部测试 → 客户确认</div></div></div></article>
+              </div>
+            </section>
+            <section class="odm-demo-card" id="followup-editor">
+              <div class="tw-mb-4 tw-flex tw-items-center tw-justify-between"><div><h2 class="odm-demo-card-title tw-mb-1">添加跟进</h2><p class="tw-text-xs tw-text-gray-400">记录进展、结论与后续安排，形成可追溯的任务过程。</p></div><span class="odm-demo-badge odm-demo-badge-blue">新增记录</span></div>
+              <form data-demo-followup-form>
+                <div class="odm-demo-form-field tw-mb-4"><span>跟进类型 <b>*</b></span><select class="odm-demo-input" required><option>进度更新</option><option>问题反馈</option><option>样品结果</option><option>评审结论</option><option>风险提醒</option><option>完成说明</option></select></div>
+                <div class="odm-demo-editor">
+                  <div class="odm-demo-editor-toolbar"><button type="button" data-md="**粗体**" aria-label="粗体"><strong>B</strong></button><button type="button" data-md="*斜体*" aria-label="斜体"><em>I</em></button><button type="button" data-md="## 标题" aria-label="标题">H</button><button type="button" data-md="- 列表项" aria-label="列表">≡</button><button type="button" data-md="> 引用内容" aria-label="引用">❞</button><button type="button" data-md="`代码`" aria-label="代码">{ }</button><span class="tw-ml-auto tw-text-xs tw-text-gray-400">Markdown</span></div>
+                  <textarea class="odm-demo-editor-input" name="comment" rows="7" required placeholder="描述本次进展、验证结果、遇到的问题以及下一步安排……"></textarea>
+                  <div class="odm-demo-editor-preview tw-hidden" data-markdown-preview></div>
+                  <div class="odm-demo-editor-footer"><span>支持 Markdown 格式 · 可添加附件</span><button type="button" class="tw-font-medium tw-text-indigo-700" data-preview-toggle>预览</button></div>
+                </div>
+                <div class="tw-mt-4 tw-flex tw-flex-col tw-gap-3 sm:tw-flex-row sm:tw-items-center sm:tw-justify-between">
+                  <label class="odm-demo-upload"><input type="file" multiple class="tw-sr-only" data-followup-files><span>＋ 添加附件</span><small data-file-names>图片、PDF、Office 文档等</small></label>
+                  <div class="tw-flex tw-flex-wrap tw-items-center tw-gap-2"><label class="tw-flex tw-items-center tw-gap-2 tw-text-xs tw-text-gray-500"><input type="checkbox" class="tw-accent-indigo-600"> 同时更新任务状态</label><button class="odm-demo-btn odm-demo-btn-primary" type="submit">提交跟进</button></div>
+                </div>
+              </form>
+            </section>
+          </div>
+          <aside class="tw-space-y-5 lg:tw-col-span-3">
+            <section class="odm-demo-card"><h2 class="odm-demo-card-title">任务状态</h2><div class="tw-mb-3">{{template "odm/demo/components/status" (dict "Text" "处理中" "Tone" "blue")}}</div><div class="tw-space-y-3"><div><p class="odm-demo-field-label">负责人</p><p class="odm-demo-field-value">陈敏</p></div><div><p class="odm-demo-field-label">创建人</p><p class="odm-demo-field-value">李颖</p></div><div><p class="odm-demo-field-label">计划开始</p><p class="odm-demo-field-value">2026-11-14</p></div><div><p class="odm-demo-field-label">计划完成</p><p class="odm-demo-field-value">2026-11-18</p></div></div></section>
+            <section class="odm-demo-card"><h2 class="odm-demo-card-title">关联对象</h2><div class="tw-space-y-3"><div><p class="odm-demo-field-label">销售项目</p><a class="tw-mt-1 tw-block tw-text-sm tw-font-medium tw-text-indigo-700" href="{{AppSubUrl}}/odm/demo/project">MY-ODM-26018 · 丝绒唇釉新品开发</a></div><div><p class="odm-demo-field-label">产品</p><a class="tw-mt-1 tw-block tw-text-sm tw-font-medium tw-text-indigo-700" href="{{AppSubUrl}}/odm/demo/product">PRD-LP-1024 · 05 暖棕</a></div></div></section>
+            <section class="odm-demo-card"><h2 class="odm-demo-card-title">任务参与人</h2><div class="tw-space-y-3"><div class="tw-flex tw-items-center tw-gap-2"><div class="odm-demo-avatar odm-demo-avatar-small">陈</div><span class="tw-text-sm">陈敏 <span class="tw-text-xs tw-text-gray-400">· 负责人</span></span></div><div class="tw-flex tw-items-center tw-gap-2"><div class="odm-demo-avatar odm-demo-avatar-small">王</div><span class="tw-text-sm">王工 <span class="tw-text-xs tw-text-gray-400">· 工程</span></span></div><div class="tw-flex tw-items-center tw-gap-2"><div class="odm-demo-avatar odm-demo-avatar-small">李</div><span class="tw-text-sm">李颖 <span class="tw-text-xs tw-text-gray-400">· 发起人</span></span></div></div></section>
+          </aside>
+        </div>
+
       {{else}}
         {{template "odm/demo/components/page-header" (dict "Eyebrow" "PRODUCT ENGINEERING / PRD-LP-1024" "Title" "丝绒唇釉 · 05 暖棕" "Subtitle" "产品编码 PRD-LP-1024 · 当前研发版本 V1.2-DEV · 工程负责人 王工")}}
         <div class="tw-mb-5 tw-grid tw-grid-cols-2 tw-gap-3 xl:tw-grid-cols-4">
