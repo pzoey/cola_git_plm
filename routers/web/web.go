@@ -525,6 +525,7 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 	m.Get("/odm/projects/new", reqSignIn, odm.ProjectNew)
 	m.Post("/odm/projects", reqSignIn, odm.ProjectCreate)
 	m.Get("/odm/projects/{id}", reqSignIn, odm.ProjectDetail)
+	m.Post("/odm/projects/{id}/ai-review", reqSignIn, odm.ProjectAIReview)
 	m.Post("/odm/projects/{id}/orders", reqSignIn, odm.ProjectOrderCreate)
 	m.Post("/odm/projects/{id}/products", reqSignIn, odm.ProjectProductAdd)
 	m.Post("/odm/projects/{id}/products/{product_id}/remove", reqSignIn, odm.ProjectProductRemove)
