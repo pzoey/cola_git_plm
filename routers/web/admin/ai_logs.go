@@ -17,6 +17,8 @@ func AILogs(ctx *context.Context){
  ctx.Data["AILogs"]=items
  ctx.Data["Total"]=total
  ctx.Data["PageNumber"]=page
+ ctx.Data["PrevPage"]=page-1
+ ctx.Data["NextPage"]=page+1
  ctx.Data["HasNext"]=int64(page*30)<total
  ctx.Data["Scenario"]=scenario
  ctx.Data["Status"]=status
