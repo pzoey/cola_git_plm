@@ -1,0 +1,18 @@
+{{template "admin/layout_head" (dict "pageClass" "admin ai-operation-edit")}}
+<div class="admin-setting-content"><h2>AI 操作配置：{{.AIOperation.Name}}</h2>
+<form class="ui form" method="post">{{.CsrfTokenHtml}}
+<div class="field"><label>操作编码</label><input readonly value="{{.AIOperation.Code}}"></div>
+<div class="field"><label>名称</label><input name="name" value="{{.AIOperation.Name}}" required></div>
+<div class="field"><label>角色设定</label><textarea name="role_definition">{{.AIOperation.RoleDefinition}}</textarea></div>
+<div class="field"><label>系统提示词</label><textarea name="system_prompt">{{.AIOperation.SystemPrompt}}</textarea></div>
+<div class="field"><label>用户提示词模板</label><textarea name="user_prompt">{{.AIOperation.UserPrompt}}</textarea></div>
+<div class="field"><label>SQL 模板（仅保存，尚不执行自定义 SQL）</label><textarea name="query_template">{{.AIOperation.QueryTemplate}}</textarea></div>
+<div class="field"><label>输出格式</label><select name="output_mode"><option value="text" {{if eq .AIOperation.OutputMode "text"}}selected{{end}}>文本</option><option value="markdown" {{if eq .AIOperation.OutputMode "markdown"}}selected{{end}}>Markdown</option><option value="json" {{if eq .AIOperation.OutputMode "json"}}selected{{end}}>JSON</option></select></div>
+<div class="field"><label>JSON Schema</label><textarea name="output_schema">{{.AIOperation.OutputSchema}}</textarea></div>
+<div class="field"><label>输出示例</label><textarea name="output_example">{{.AIOperation.OutputExample}}</textarea></div>
+<div class="field"><label>Temperature (0-2)</label><input type="number" min="0" max="2" step="0.1" name="temperature" value="{{.AIOperation.Temperature}}"></div>
+<div class="field"><div class="ui checkbox"><input type="checkbox" name="enabled" {{if .AIOperation.Enabled}}checked{{end}}><label>启用</label></div></div>
+<div class="field"><div class="ui checkbox"><input type="checkbox" name="auto_execute" {{if .AIOperation.AutoExecute}}checked{{end}}><label>自动执行（调度尚未实现，保存时保持关闭）</label></div></div>
+<button class="ui primary button" type="submit">保存配置</button><a class="ui button" href="{{AppSubUrl}}/-/admin/monitor/ai_operations">返回</a>
+</form></div>
+{{template "admin/layout_footer" .}}
