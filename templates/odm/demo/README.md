@@ -133,8 +133,8 @@ templates/odm/demo/
 页面路由：
 - `/odm/demo`：业务工作台首页
 - `/odm/demo/products`：产品库列表
-- `/odm/demo/product/new`：产品创建（简洁表单）
-- `/odm/demo/task/followup`：任务跟进（复杂表单 / 富文本）
+- `/odm/demo/product-new`：产品创建（简洁表单）
+- `/odm/demo/task-followup`：任务跟进（复杂表单 / 富文本）
 - `/odm/demo/project`：销售项目详情
 - `/odm/demo/product`：产品工程详情
 
