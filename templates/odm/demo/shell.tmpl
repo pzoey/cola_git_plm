@@ -255,7 +255,7 @@
             <tr data-pending-id="b2"><td><span class="odm-demo-badge odm-demo-badge-purple">BOM</span></td><td><code>PK-01025</code></td><td><span class="odm-demo-badge odm-demo-badge-green">新增</span></td><td>新包装瓶；用量：1.000 个/支</td><td>5 分钟前</td><td class="tw-text-right"><button type="button" class="odm-demo-btn odm-demo-btn-small" data-ws-undo="b2">撤销</button></td></tr>
             <tr data-pending-id="b3"><td><span class="odm-demo-badge odm-demo-badge-purple">BOM</span></td><td><code>RM-00216</code></td><td><span class="odm-demo-badge odm-demo-badge-amber">修改</span></td><td>成膜剂 B；用量：0.680 g/支；备注：提高成膜性能</td><td>3 分钟前</td><td class="tw-text-right"><button type="button" class="odm-demo-btn odm-demo-btn-small" data-ws-undo="b3">撤销</button></td></tr>
           </tbody></table></div>
-          <div class="tw-mt-3 tw-flex tw-flex-wrap tw-justify-between tw-gap-2 tw-border-t tw-border-gray-100 tw-pt-3"><span class="tw-text-xs tw-text-gray-500">工程资料 <strong data-ws-files>2</strong> 项 · BOM <strong data-ws-bom>3</strong> 项 · 合计 <strong data-ws-total>5</strong> 项</span><button type="button" class="odm-demo-btn" data-ws-discard>放弃整个工作区</button></div>
+          <div class="tw-mt-3 tw-flex tw-flex-wrap tw-justify-between tw-gap-2 tw-border-t tw-border-gray-100 tw-pt-3"><span class="tw-text-xs tw-text-gray-500">工程资料 <strong data-ws-files>2</strong> 项 · BOM <strong data-ws-bom>3</strong> 项 · 合计 <strong data-ws-total>5</strong> 项</span></div>
         </section>
 
         <section class="odm-demo-card" id="demo-workspace-commit">
@@ -517,10 +517,6 @@
       else pendingItems.push({id:'b'+Date.now(),category:'bom',target,operation,description:desc,time:'刚刚',beforeValues});
       if(row){cells[7].textContent='待修改';cells[8].textContent='请在统一变更清单中撤销';}
       bomForm.classList.add('tw-hidden');bomForm.reset();renderPending();showToast('BOM 变更已暂存');
-    });
-    root.querySelector('[data-ws-discard]').addEventListener('click',()=>{
-      if(!window.confirm('确定放弃整个工作区吗？所有暂存的文件及 BOM 变更都将被清除。'))return;
-      pendingItems=[];renderPending();showToast('工作区已模拟放弃');
     });
     commitForm.addEventListener('submit',(event)=>{
       event.preventDefault();if(!commitForm.reportValidity())return;
