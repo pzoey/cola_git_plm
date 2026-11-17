@@ -27,7 +27,11 @@
 			</div>
 			<div class="odm-page-actions">
 				<span class="ui label">{{.Project.StatusLabel}}</span>
-				<a class="ui primary button" href="{{AppSubUrl}}/odm/tasks/new?project_id={{.Project.ID}}">{{svg "octicon-plus"}} 新增任务</a>
+				<form method="post" action="{{AppSubUrl}}/odm/projects/{{.Project.ID}}/ai-review" class="tw-inline-block">
+                    {{.CsrfTokenHtml}}
+                    <button class="ui button" type="submit">AI 评审</button>
+                </form>
+                <a class="ui primary button" href="{{AppSubUrl}}/odm/tasks/new?project_id={{.Project.ID}}">{{svg "octicon-plus"}} 新增任务</a>
 			</div>
 		</div>
 
