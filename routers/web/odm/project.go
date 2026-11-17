@@ -304,3 +304,20 @@ func ProjectMilestoneComplete(ctx *context.Context) {
 	}
 	projectRedirect(ctx, projectID)
 }
+
+// ProjectAIReview provides advisory analysis only; it never approves a project.
+func ProjectAIReview(ctx *context.Context) {
+ projectID:=ctx.PathParamInt64("id")
+ project,err:=odm_model.GetProjectByID(ctx,projectID)
+ if err!=nil {ctx.NotFound();return}
+ // Project-level visibility is currently governed by the project's owner.
+ if ctx.Doer.ID!=project.OwnerID && !ctx.Doer.IsAdmin {
+  ctx.NotFound();return
+ }
+ opinion,err:=odm_service.ReviewProjectWithAI(ctx,projectID)
+ if err!=nil {ctx.Flash.Error("AI评审失败："+err.Error());projectRedirect(ctx,projectID);return}
+ ctx.Data["Title"]="AI项目评审"
+ ctx.Data["Project"]=project
+ ctx.Data["AIReviewOpinion"]=opinion
+ ctx.HTML(http.StatusOK,templates.TplName("odm/project_ai_review"))
+}
