@@ -1,0 +1,16 @@
+{{template "admin/layout_head" (dict "pageClass" "admin ai-logs")}}
+<div class="admin-setting-content">
+ <h2>AI 日志</h2>
+ <form class="ui form" method="get">
+  <div class="fields">
+   <div class="field"><label>业务场景</label><input name="scenario" value="{{.Scenario}}" placeholder="如 project_initial_review"></div>
+   <div class="field"><label>状态</label><select name="status"><option value="">全部</option><option value="pending" {{if eq .Status "pending"}}selected{{end}}>进行中</option><option value="success" {{if eq .Status "success"}}selected{{end}}>成功</option><option value="failed" {{if eq .Status "failed"}}selected{{end}}>失败</option></select></div>
+   <div class="field"><label>筛选</label><button class="ui button" type="submit">查询</button></div>
+  </div>
+ </form>
+ <table class="ui celled table"><thead><tr><th>ID</th><th>时间</th><th>事项</th><th>业务对象</th><th>发起人ID</th><th>模型</th><th>状态</th><th>耗时</th></tr></thead><tbody>
+ {{range .AILogs}}<tr><td><a href="{{AppSubUrl}}/-/admin/monitor/ai_logs/{{.ID}}">{{.ID}}</a></td><td>{{.CreatedAt.Format "2006-01-02 15:04:05"}}</td><td>{{.Scenario}}</td><td>{{.BusinessType}} #{{.BusinessID}}</td><td>{{.InitiatorID}}</td><td>{{.ModelName}}</td><td>{{.Status}}</td><td>{{.DurationMS}} ms</td></tr>{{else}}<tr><td colspan="8">暂无记录</td></tr>{{end}}
+ </tbody></table>
+ <div class="tw-flex tw-gap-3"><span>共 {{.Total}} 条</span>{{if gt .PageNumber 1}}<a href="?page={{.PrevPage}}">上一页</a>{{end}}{{if .HasNext}}<a href="?page={{.NextPage}}">下一页</a>{{end}}</div>
+</div>
+{{template "admin/layout_footer" .}}
