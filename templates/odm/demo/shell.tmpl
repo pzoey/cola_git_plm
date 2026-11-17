@@ -405,7 +405,7 @@
       root.querySelectorAll('[data-ws-commit-files]').forEach(x=>x.textContent=String(fileCount));
       root.querySelectorAll('[data-ws-commit-bom]').forEach(x=>x.textContent=String(bomCount));
       const submit=root.querySelector('[data-ws-submit]');
-      if(submit) submit.disabled=total===0;
+      if(submit){submit.disabled=releaseActive||total===0;if(!releaseActive)submit.textContent='提交工程变更';}
     };
     tabs.forEach((tab)=>tab.addEventListener('click',()=>{
       tabs.forEach(x=>{const active=x===tab;x.classList.toggle('is-active',active);x.setAttribute('aria-selected',String(active));});
@@ -438,8 +438,10 @@
     });
     root.querySelectorAll('[data-ws-delete-file]').forEach(button=>button.addEventListener('click',()=>{
       const path=button.dataset.wsDeleteFile;
-      if(pendingItems.some(x=>x.category==='file'&&x.target===path&&x.operation==='delete')){showToast('该文件已登记待删除');return;}
-      pendingItems.push({id:'f'+Date.now(),category:'file',target:path,operation:'delete',description:'登记删除工程文件',time:'刚刚'});
+      const existing=pendingItems.find(x=>x.category==='file'&&x.target===path);
+      if(existing&&existing.operation==='delete'){showToast('该文件已登记待删除');return;}
+      if(existing){existing.operation='delete';existing.description='登记删除工程文件';existing.time='刚刚';}
+      else pendingItems.push({id:'f'+Date.now(),category:'file',target:path,operation:'delete',description:'登记删除工程文件',time:'刚刚'});
       button.disabled=true;button.textContent='待删除';
       renderPending();showToast('文件已加入待提交删除清单');
     }));
