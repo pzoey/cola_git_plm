@@ -1,0 +1,6 @@
+{{template "admin/layout_head" (dict "pageClass" "admin ai-operations")}}
+<div class="admin-setting-content"><h2>AI 操作配置</h2>
+<table class="ui celled table"><thead><tr><th>操作编码</th><th>名称</th><th>业务类型</th><th>启用</th><th>自动执行</th><th>配置版本</th><th>操作</th></tr></thead><tbody>
+{{range .AIOperations}}<tr><td>{{.Code}}</td><td>{{.Name}}</td><td>{{.BusinessType}}</td><td>{{if .Enabled}}是{{else}}否{{end}}</td><td>{{if .AutoExecute}}是{{else}}否{{end}}</td><td>{{.Version}}</td><td><a href="{{AppSubUrl}}/-/admin/monitor/ai_operations/{{.ID}}">编辑</a></td></tr>{{else}}<tr><td colspan="7">暂无操作配置</td></tr>{{end}}
+</tbody></table></div>
+{{template "admin/layout_footer" .}}
