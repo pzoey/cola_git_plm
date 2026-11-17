@@ -77,7 +77,7 @@
           {{template "odm/demo/components/metric" (dict "Label" "关联产品" "Value" "3" "Hint" "3 个产品开发项")}}
         </div>
         <div class="tw-grid tw-grid-cols-1 tw-gap-5 lg:tw-grid-cols-12">
-          <div class="tw-space-y-5 lg:tw-col-span-9">
+          <div class="tw-space-y-5 lg:tw-col-span-10">
             <section class="odm-demo-card"><div class="tw-mb-4 tw-flex tw-items-center tw-justify-between"><h2 class="odm-demo-card-title tw-mb-0">项目基本信息</h2>{{template "odm/demo/components/status" (dict "Text" "打样阶段" "Tone" "blue")}}</div><dl class="tw-grid tw-grid-cols-2 tw-gap-x-6 tw-gap-y-5 md:tw-grid-cols-3">
               {{template "odm/demo/components/property" (dict "Label" "项目编号" "Value" "MY-ODM-26018")}}
               {{template "odm/demo/components/property" (dict "Label" "业务类型" "Value" "全新品开发")}}
@@ -92,7 +92,7 @@
             <section class="odm-demo-card"><div class="tw-mb-4 tw-flex tw-items-center tw-justify-between"><h2 class="odm-demo-card-title tw-mb-0">项目执行与关联对象</h2><a class="tw-text-sm tw-font-medium tw-text-indigo-700" href="{{AppSubUrl}}/odm/demo/products">查看产品库 →</a></div><div class="tw-overflow-x-auto"><table class="odm-demo-table"><thead><tr><th>产品编码</th><th>产品名称</th><th>研发版本</th><th>工程状态</th><th>负责人</th></tr></thead><tbody><tr><td><a class="tw-font-semibold tw-text-indigo-700" href="{{AppSubUrl}}/odm/demo/product">PRD-LP-1024</a></td><td>丝绒唇釉 · 05 暖棕</td><td>V1.2-DEV</td><td>{{template "odm/demo/components/status" (dict "Text" "BOM 评审" "Tone" "blue")}}</td><td>王工</td></tr><tr><td>PRD-LP-1025</td><td>丝绒唇釉 · 08 豆沙</td><td>V1.0-DEV</td><td>{{template "odm/demo/components/status" (dict "Text" "配方验证" "Tone" "amber")}}</td><td>周工</td></tr><tr><td>PRD-LP-1026</td><td>丝绒唇釉 · 12 浆果</td><td>V1.0-DEV</td><td>{{template "odm/demo/components/status" (dict "Text" "结构样" "Tone" "blue")}}</td><td>王工</td></tr></tbody></table></div></section>
             <section class="odm-demo-card"><h2 class="odm-demo-card-title">协作任务与打样报价</h2><div class="tw-overflow-x-auto"><table class="odm-demo-table"><thead><tr><th>事项编号</th><th>工作内容</th><th>负责人</th><th>截止日期</th><th>状态</th></tr></thead><tbody><tr><td>TSK-26088</td><td>确认包装结构样（第 2 轮）</td><td>陈敏</td><td>2026-11-18</td><td>{{template "odm/demo/components/status" (dict "Text" "待处理" "Tone" "amber")}}</td></tr><tr><td>TSK-26091</td><td>复核 BOM 用量与损耗</td><td>王工</td><td>2026-11-20</td><td>{{template "odm/demo/components/status" (dict "Text" "进行中" "Tone" "blue")}}</td></tr><tr><td>QUO-26035</td><td>销售报价 V2 · CNY</td><td>李颖</td><td>2026-11-21</td><td>{{template "odm/demo/components/status" (dict "Text" "内部复核" "Tone" "blue")}}</td></tr></tbody></table></div></section>
           </div>
-          <aside class="tw-space-y-5 lg:tw-col-span-3">
+          <aside class="tw-space-y-5 lg:tw-col-span-2">
             <section class="odm-demo-card"><h2 class="odm-demo-card-title">项目进度</h2><div class="tw-mb-2 tw-flex tw-justify-between tw-text-sm"><span class="tw-text-gray-500">整体完成度</span><strong>62%</strong></div><div class="odm-demo-progress"><span style="width:62%"></span></div><div class="tw-mt-4 tw-space-y-3"><div class="tw-flex tw-justify-between tw-text-sm"><span>需求确认</span>{{template "odm/demo/components/status" (dict "Text" "已完成" "Tone" "green")}}</div><div class="tw-flex tw-justify-between tw-text-sm"><span>方案与报价</span>{{template "odm/demo/components/status" (dict "Text" "已完成" "Tone" "green")}}</div><div class="tw-flex tw-justify-between tw-text-sm"><span>打样验证</span>{{template "odm/demo/components/status" (dict "Text" "进行中" "Tone" "blue")}}</div><div class="tw-flex tw-justify-between tw-text-sm"><span>订单转化</span>{{template "odm/demo/components/status" (dict "Text" "未开始" "Tone" "")}}</div></div></section>
             <section class="odm-demo-card"><h2 class="odm-demo-card-title">项目团队</h2><div class="tw-space-y-3"><div class="tw-flex tw-items-center tw-gap-3"><div class="tw-flex tw-h-8 tw-w-8 tw-items-center tw-justify-center tw-rounded-full tw-bg-indigo-100 tw-text-xs tw-font-semibold tw-text-indigo-700">陈</div><div><p class="tw-text-sm tw-font-medium">陈敏</p><p class="tw-text-xs tw-text-gray-400">项目负责人</p></div></div><div class="tw-flex tw-items-center tw-gap-3"><div class="tw-flex tw-h-8 tw-w-8 tw-items-center tw-justify-center tw-rounded-full tw-bg-emerald-100 tw-text-xs tw-font-semibold tw-text-emerald-700">李</div><div><p class="tw-text-sm tw-font-medium">李颖</p><p class="tw-text-xs tw-text-gray-400">销售负责人</p></div></div><div class="tw-flex tw-items-center tw-gap-3"><div class="tw-flex tw-h-8 tw-w-8 tw-items-center tw-justify-center tw-rounded-full tw-bg-amber-100 tw-text-xs tw-font-semibold tw-text-amber-700">王</div><div><p class="tw-text-sm tw-font-medium">王工</p><p class="tw-text-xs tw-text-gray-400">产品工程负责人</p></div></div></div></section>
             <section class="odm-demo-card"><h2 class="odm-demo-card-title">关键日期</h2><div class="tw-space-y-3 tw-text-sm"><div><p class="tw-text-xs tw-text-gray-400">项目立项</p><p class="tw-mt-1 tw-font-medium">2026-10-28</p></div><div><p class="tw-text-xs tw-text-gray-400">结构样确认</p><p class="tw-mt-1 tw-font-medium">2026-11-18</p></div><div><p class="tw-text-xs tw-text-gray-400">目标交期</p><p class="tw-mt-1 tw-font-medium">2027-02-15</p></div></div></section>
@@ -164,12 +164,12 @@
               <div class="tw-mb-4 tw-flex tw-items-center tw-justify-between"><div><h2 class="odm-demo-card-title tw-mb-1">添加跟进</h2><p class="tw-text-xs tw-text-gray-400">记录进展、结论与后续安排，形成可追溯的任务过程。</p></div><span class="odm-demo-badge odm-demo-badge-blue">新增记录</span></div>
               <form data-demo-followup-form>
                 <div class="odm-demo-form-field tw-mb-4"><span>跟进类型 <b>*</b></span><select class="odm-demo-input" required><option>进度更新</option><option>问题反馈</option><option>样品结果</option><option>评审结论</option><option>风险提醒</option><option>完成说明</option></select></div>
-                <div class="odm-demo-editor">
-                  <div class="odm-demo-editor-toolbar"><button type="button" data-md="**粗体**" aria-label="粗体"><strong>B</strong></button><button type="button" data-md="*斜体*" aria-label="斜体"><em>I</em></button><button type="button" data-md="## 标题" aria-label="标题">H</button><button type="button" data-md="- 列表项" aria-label="列表">≡</button><button type="button" data-md="> 引用内容" aria-label="引用">❞</button><button type="button" data-md="`代码`" aria-label="代码">{ }</button><span class="tw-ml-auto tw-text-xs tw-text-gray-400">Markdown</span></div>
-                  <textarea class="odm-demo-editor-input" name="comment" rows="7" required placeholder="描述本次进展、验证结果、遇到的问题以及下一步安排……"></textarea>
-                  <div class="odm-demo-editor-preview tw-hidden" data-markdown-preview></div>
-                  <div class="odm-demo-editor-footer"><span>支持 Markdown 格式 · 可添加附件</span><button type="button" class="tw-font-medium tw-text-indigo-700" data-preview-toggle>预览</button></div>
-                </div>
+                {{template "shared/combomarkdowneditor" (dict
+                  "MarkdownEditorContext" (ctx.MiscUtils.MarkdownEditorGeneral .SignedUser)
+                  "TextareaName" "comment"
+                  "TextareaPlaceholder" "描述本次进展、验证结果、遇到的问题以及下一步安排……"
+                )}}
+div>
                 <div class="tw-mt-4 tw-flex tw-flex-col tw-gap-3 sm:tw-flex-row sm:tw-items-center sm:tw-justify-between">
                   <label class="odm-demo-upload"><input type="file" multiple class="tw-sr-only" data-followup-files><span>＋ 添加附件</span><small data-file-names>图片、PDF、Office 文档等</small></label>
                   <div class="tw-flex tw-flex-wrap tw-items-center tw-gap-2"><label class="tw-flex tw-items-center tw-gap-2 tw-text-xs tw-text-gray-500"><input type="checkbox" class="tw-accent-indigo-600"> 同时更新任务状态</label><button class="odm-demo-btn odm-demo-btn-primary" type="submit">提交跟进</button></div>
@@ -265,37 +265,6 @@
 
   const followupForm = root.querySelector('[data-demo-followup-form]');
   const commentInput = followupForm?.querySelector('[name="comment"]');
-  const preview = followupForm?.querySelector('[data-markdown-preview]');
-  const previewToggle = followupForm?.querySelector('[data-preview-toggle]');
-  previewToggle?.addEventListener('click', () => {
-    const showing = !preview.classList.contains('tw-hidden');
-    if (showing) {
-      preview.classList.add('tw-hidden');
-      commentInput.classList.remove('tw-hidden');
-      previewToggle.textContent = '预览';
-    } else {
-      const escapeHTML = (value) => value.replace(/[&<>\"']/g, (char) => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',"'":'&#39;'}[char]));
-      const markdown = escapeHTML(commentInput.value || '暂无内容').split('\n').map((line) => {
-        if (line.startsWith('### ')) return '<h4>' + line.slice(4) + '</h4>';
-        if (line.startsWith('## ')) return '<h3>' + line.slice(3) + '</h3>';
-        if (line.startsWith('# ')) return '<h2>' + line.slice(2) + '</h2>';
-        if (line.startsWith('- ')) return '<p>• ' + line.slice(2) + '</p>';
-        return '<p>' + line.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/\*(.+?)\*/g, '<em>$1</em>').replace(/`(.+?)`/g, '<code>$1</code>') + '</p>';
-        return '<p>' + line.replace(/\\*\\*(.+?)\\*\\*/g, '<strong>$1</strong>').replace(/\\*(.+?)\\*/g, '<em>$1</em>').replace(/\\x60(.+?)\\x60/g, '<code>$1</code>') + '</p>';
-      }).join('');
-      preview.innerHTML = markdown;
-      preview.classList.remove('tw-hidden');
-      commentInput.classList.add('tw-hidden');
-      previewToggle.textContent = '返回编辑';
-    }
-  });
-  followupForm?.querySelectorAll('[data-md]').forEach((button) => button.addEventListener('click', () => {
-    const token = button.dataset.md;
-    const start = commentInput.selectionStart;
-    const end = commentInput.selectionEnd;
-    commentInput.setRangeText(token, start, end, 'end');
-    commentInput.focus();
-  }));
   const fileInput = followupForm?.querySelector('[data-followup-files]');
   fileInput?.addEventListener('change', () => {
     const names = Array.from(fileInput.files || []).map((file) => file.name);
@@ -333,9 +302,6 @@
     article.append(avatar, body);
     list.append(article);
     followupForm.reset();
-    if (preview) preview.classList.add('tw-hidden');
-    if (commentInput) commentInput.classList.remove('tw-hidden');
-    if (previewToggle) previewToggle.textContent = '预览';
     showToast('跟进记录已添加到本页');
   });
 })();
