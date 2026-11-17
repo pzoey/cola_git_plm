@@ -60,7 +60,7 @@
 
   .odm-demo-form-field { @apply tw-flex tw-min-w-0 tw-flex-col tw-gap-2; }
   .odm-demo-form-field > span { @apply tw-text-sm tw-font-medium tw-text-gray-700; }
-  .odm-demo-form-field > span b { @apply tw-font-semibold tw-text-red-600; }
+  .odm-demo-form-field > span b { color: #dc2626; font-weight: 600; }
   .odm-demo-form-field small { @apply tw-text-xs tw-leading-5 tw-text-gray-400; }
   .odm-demo-form-field textarea { resize: vertical; }
   .odm-demo-comment-list { @apply tw-space-y-0; }
