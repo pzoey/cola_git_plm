@@ -7,6 +7,8 @@ import (
  "context"
  "time"
  "gitea.dev/models/db"
+ "fmt"
+ "xorm.io/xorm"
 )
 
 // AIInteraction is an audit trail for a single AI request, not an approval.
@@ -41,4 +43,24 @@ func InsertAIInteraction(ctx context.Context, item *AIInteraction) error {
 }
 func UpdateAIInteraction(ctx context.Context,item *AIInteraction) error {
  _,err:=db.GetEngine(ctx).ID(item.ID).AllCols().Update(item);return err
+}
+
+func ListAIInteractions(ctx context.Context, scenario,status string,page,pageSize int)([]*AIInteraction,int64,error){
+ if page<1{page=1};if pageSize<1||pageSize>100{pageSize=30}
+ query:=func()*xorm.Session{
+  q:=db.GetEngine(ctx).Table("odm_ai_interaction")
+  if scenario!=""{q=q.Where("scenario = ?",scenario)}
+  if status!=""{q=q.Where("status = ?",status)}
+  return q
+ }
+ total,err:=query().Count(new(AIInteraction));if err!=nil{return nil,0,err}
+ items:=make([]*AIInteraction,0)
+ err=query().Desc("id").Limit(pageSize,(page-1)*pageSize).Find(&items)
+ return items,total,err
+}
+func GetAIInteraction(ctx context.Context,id int64)(*AIInteraction,error){
+ item:=new(AIInteraction)
+ has,err:=db.GetEngine(ctx).ID(id).Get(item)
+ if err!=nil{return nil,err};if !has{return nil,fmt.Errorf("日志不存在")}
+ return item,nil
 }
