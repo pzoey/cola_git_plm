@@ -32,6 +32,12 @@ func DemoPreview(ctx *context.Context) {
 		tpl = "odm/demo/dashboard"
 	case "products":
 		tpl = "odm/demo/products"
+	case "product/new":
+		page = "create-product"
+		tpl = "odm/demo/product-create"
+	case "task/followup":
+		page = "task-followup"
+		tpl = "odm/demo/task-followup"
 	case "project":
 		tpl = "odm/demo/project-workspace"
 	case "product":
