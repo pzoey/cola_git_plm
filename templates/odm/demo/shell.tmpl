@@ -20,7 +20,7 @@
           <section class="odm-demo-card xl:tw-col-span-7">
             <div class="tw-mb-4 tw-flex tw-items-center tw-justify-between"><h2 class="odm-demo-card-title tw-mb-0">优先处理</h2><span class="odm-demo-badge odm-demo-badge-amber">3 项待关注</span></div>
             <div class="odm-demo-table-wrap"><table class="odm-demo-table"><thead><tr><th>工作事项</th><th>关联对象</th><th>截止日期</th><th>状态</th></tr></thead><tbody>
-              <tr><td><a class="tw-font-medium tw-text-indigo-700" href="{{AppSubUrl}}/odm/demo/project">确认唇釉包装结构样</a></td><td>MY-ODM-26018</td><td>11-18</td><td>{{template "odm/demo/components/status" (dict "Text" "待处理" "Tone" "amber")}}</td></tr>
+              <tr><td><a class="tw-font-medium tw-text-indigo-700" href="{{AppSubUrl}}/odm/demo/task/followup">确认唇釉包装结构样</a></td><td>MY-ODM-26018</td><td>11-18</td><td>{{template "odm/demo/components/status" (dict "Text" "待处理" "Tone" "amber")}}</td></tr>
               <tr><td>复核产品版本 BOM 损耗</td><td>PRD-LP-1024</td><td>11-19</td><td>{{template "odm/demo/components/status" (dict "Text" "进行中" "Tone" "blue")}}</td></tr>
               <tr><td>审核工程变更 ECN-026</td><td>PRD-LP-1024</td><td>11-20</td><td>{{template "odm/demo/components/status" (dict "Text" "待评审" "Tone" "amber")}}</td></tr>
               <tr><td>确认眼影盘试产排期</td><td>MY-ODM-26011</td><td>11-21</td><td>{{template "odm/demo/components/status" (dict "Text" "待处理" "Tone" "amber")}}</td></tr>
@@ -51,7 +51,7 @@
         <section class="odm-demo-card">
           <div class="tw-mb-5 tw-flex tw-flex-col tw-justify-between tw-gap-3 lg:tw-flex-row lg:tw-items-center">
             <div><h2 class="odm-demo-card-title tw-mb-1">产品主数据</h2><p class="tw-text-xs tw-text-gray-400">按产品编码、名称、类别及生命周期状态检索</p></div>
-            <button class="odm-demo-btn odm-demo-btn-primary" data-toast="产品创建入口为模拟交互">＋ 新建产品</button>
+            <a class="odm-demo-btn odm-demo-btn-primary" href="{{AppSubUrl}}/odm/demo/product/new">＋ 新建产品</a>
           </div>
           <div class="tw-mb-4 tw-grid tw-grid-cols-1 tw-gap-3 md:tw-grid-cols-3">
             <input class="odm-demo-input" type="search" placeholder="搜索产品编码、名称、规格…" data-product-search>
@@ -279,6 +279,7 @@
         if (line.startsWith('### ')) return '<h4>' + line.slice(4) + '</h4>';
         if (line.startsWith('## ')) return '<h3>' + line.slice(3) + '</h3>';
         if (line.startsWith('# ')) return '<h2>' + line.slice(2) + '</h2>';
+        if (line.startsWith('- ')) return '<p>• ' + line.slice(2) + '</p>';
         return '<p>' + line.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/\*(.+?)\*/g, '<em>$1</em>').replace(/`(.+?)`/g, '<code>$1</code>') + '</p>';
         return '<p>' + line.replace(/\\*\\*(.+?)\\*\\*/g, '<strong>$1</strong>').replace(/\\*(.+?)\\*/g, '<em>$1</em>').replace(/\\x60(.+?)\\x60/g, '<code>$1</code>') + '</p>';
       }).join('');
