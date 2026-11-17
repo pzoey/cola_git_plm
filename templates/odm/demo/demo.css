@@ -69,11 +69,48 @@
   .odm-demo-avatar-small { @apply tw-h-7 tw-w-7 tw-text-xs; }
   .odm-demo-attachment { @apply tw-inline-flex tw-items-center tw-gap-2 tw-rounded-lg tw-border tw-border-gray-200 tw-bg-gray-50 tw-px-3 tw-py-2 tw-text-xs tw-font-medium tw-text-gray-700; }
   .odm-demo-attachment small { @apply tw-font-normal tw-text-gray-400; }
-  .odm-demo-editor { @apply tw-overflow-hidden tw-rounded-lg tw-border tw-border-gray-300 tw-bg-white; }
-  .odm-demo-editor-toolbar { @apply tw-flex tw-flex-wrap tw-items-center tw-gap-1 tw-border-b tw-border-gray-200 tw-bg-gray-50 tw-px-3 tw-py-2; }
-  .odm-demo-editor-toolbar button { @apply tw-flex tw-h-7 tw-min-w-7 tw-items-center tw-justify-center tw-rounded tw-px-2 tw-text-xs tw-font-medium tw-text-gray-600 hover:tw-bg-gray-200; }
-  .odm-demo-editor-input { display: block; width: 100%; resize: vertical; border: 0; outline: 0; @apply tw-p-4 tw-text-sm tw-leading-6 tw-text-gray-800; }
-  .odm-demo-editor-preview { min-height: 10rem; @apply tw-whitespace-pre-wrap tw-p-4 tw-text-sm tw-leading-6 tw-text-gray-700; }
-  .odm-demo-editor-footer { @apply tw-flex tw-items-center tw-justify-between tw-border-t tw-border-gray-100 tw-px-3 tw-py-2 tw-text-xs tw-text-gray-400; }
   .odm-demo-upload { @apply tw-flex tw-flex-wrap tw-items-center tw-gap-2 tw-text-xs tw-text-gray-500; }
   .odm-demo-upload > span { @apply tw-cursor-pointer tw-rounded-lg tw-border tw-border-gray-300 tw-px-3 tw-py-2 tw-font-medium tw-text-gray-700; }
+
+  /* Keep the product workspace tabs independent from Fomantic and Tailwind utility cascade. */
+  .odm-demo .odm-demo-tab {
+    display: inline-flex !important;
+    align-items: center !important;
+    min-height: 44px !important;
+    padding: 0 4px !important;
+    border: 0 !important;
+    border-bottom: 2px solid transparent !important;
+    background: transparent !important;
+    color: #6b7280 !important;
+    font-size: 14px !important;
+    font-weight: 500 !important;
+    white-space: nowrap !important;
+    cursor: pointer !important;
+  }
+  .odm-demo .odm-demo-tab.is-active {
+    border-bottom-color: #4f46e5 !important;
+    color: #4338ca !important;
+  }
+  .odm-demo .odm-demo-tab:hover { color: #111827 !important; }
+
+  /* Gitea's shared ComboMarkdownEditor fills the available content width. */
+  .odm-demo .combo-markdown-editor {
+    display: block !important;
+    width: 100% !important;
+    max-width: none !important;
+    min-width: 0 !important;
+  }
+  .odm-demo .combo-markdown-editor .ui.tab { width: 100% !important; }
+  .odm-demo .combo-markdown-editor .markdown-text-editor {
+    display: block !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    min-height: 220px;
+    box-sizing: border-box !important;
+  }
+  .odm-demo .combo-markdown-editor .EasyMDEContainer,
+  .odm-demo .combo-markdown-editor .CodeMirror {
+    width: 100% !important;
+    max-width: none !important;
+    box-sizing: border-box !important;
+  }
