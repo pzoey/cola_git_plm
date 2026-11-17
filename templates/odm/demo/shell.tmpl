@@ -275,11 +275,11 @@
       previewToggle.textContent = '预览';
     } else {
       const escapeHTML = (value) => value.replace(/[&<>\"']/g, (char) => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',"'":'&#39;'}[char]));
-      const markdown = escapeHTML(commentInput.value || '暂无内容').split('\\n').map((line) => {
+      const markdown = escapeHTML(commentInput.value || '暂无内容').split('\n').map((line) => {
         if (line.startsWith('### ')) return '<h4>' + line.slice(4) + '</h4>';
         if (line.startsWith('## ')) return '<h3>' + line.slice(3) + '</h3>';
         if (line.startsWith('# ')) return '<h2>' + line.slice(2) + '</h2>';
-        if (line.startsWith('- ')) return '<p>• ' + line.slice(2) + '</p>';
+        return '<p>' + line.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/\*(.+?)\*/g, '<em>$1</em>').replace(/`(.+?)`/g, '<code>$1</code>') + '</p>';
         return '<p>' + line.replace(/\\*\\*(.+?)\\*\\*/g, '<strong>$1</strong>').replace(/\\*(.+?)\\*/g, '<em>$1</em>').replace(/\\x60(.+?)\\x60/g, '<code>$1</code>') + '</p>';
       }).join('');
       preview.innerHTML = markdown;
