@@ -95,13 +95,15 @@
 - FilterToolbar：搜索和组合筛选；
 - Progress / Timeline：进度和动态；
 - DetailSidebar：详情页右侧上下文；
-- EmptyState / Toast：空状态和操作反馈。
+- EmptyState / Toast：空状态和操作反馈；
+- FormSection / FormField：分组表单与字段；
+- MarkdownEditor / CommentItem / AttachmentList：过程跟进编辑器、历史记录和附件。
 
 抽取原则：
 - 至少在两个页面存在稳定共性时再抽取，不为抽象而抽象。
 - 组件负责结构与样式；业务字段、顺序和页面组合由页面决定。
 - 避免在模板中重复写整套导航、标题、卡片、状态标签。
-- 组件使用语义化类名；基础视觉通过本目录 CSS 的 Tailwind `@apply` 组件层统一维护。
+- 组件使用语义化类名；基础视觉通过本目录 `demo.css` 中的 Tailwind `@apply` 规则统一维护。
 - 模板内直接使用 Tailwind 工具类时，必须带 `tw-` 前缀；不要使用无前缀类名。
 - 不使用依赖 CDN 的样式或脚本，不引入新的 UI 组件库。
 
