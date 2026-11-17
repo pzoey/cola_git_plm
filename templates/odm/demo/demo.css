@@ -37,7 +37,8 @@
   .odm-demo-timeline { @apply tw-border-l-2 tw-border-gray-100 tw-pl-4; }
   .odm-demo-timeline-item { @apply tw-relative tw-mb-5 tw-text-sm; }
   .odm-demo-timeline-item:before { content: ""; left: -21px; @apply tw-absolute tw-top-1.5 tw-h-2.5 tw-w-2.5 tw-rounded-full tw-bg-indigo-400; }
-  .odm-demo-toast { @apply tw-fixed tw-bottom-5 tw-right-5 tw-z-50 tw-hidden tw-rounded-lg tw-bg-gray-900 tw-px-4 tw-py-3 tw-text-sm tw-text-white; }
+  .odm-demo-toast { display: none; @apply tw-fixed tw-bottom-5 tw-right-5 tw-z-50 tw-rounded-lg tw-bg-gray-900 tw-px-4 tw-py-3 tw-text-sm tw-text-white; }
+  .odm-demo-toast.is-visible { display: block; }
   .odm-demo-nav-link:hover { @apply tw-bg-gray-100 tw-text-gray-900; }
   .odm-demo-btn:hover { @apply tw-bg-gray-50; }
   .odm-demo-btn-primary:hover { @apply tw-bg-indigo-700; }
