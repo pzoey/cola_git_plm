@@ -1,0 +1,24 @@
+{{template "admin/layout_head" (dict "pageClass" "admin ai-log-detail")}}
+<div class="admin-setting-content">
+ <h2>AI 日志 #{{.AILog.ID}}</h2>
+ <a href="{{AppSubUrl}}/-/admin/monitor/ai_logs">返回列表</a>
+ <table class="ui definition table"><tbody>
+ <tr><td>业务事项</td><td>{{.AILog.Scenario}}</td></tr>
+ <tr><td>业务对象</td><td>{{.AILog.BusinessType}} #{{.AILog.BusinessID}}</td></tr>
+ <tr><td>发起人 ID</td><td>{{.AILog.InitiatorID}}</td></tr>
+ <tr><td>服务商 / 模型</td><td>{{.AILog.Provider}} / {{.AILog.ModelName}}</td></tr>
+ <tr><td>状态 / 耗时</td><td>{{.AILog.Status}} / {{.AILog.DurationMS}} ms</td></tr>
+ <tr><td>开始时间</td><td>{{.AILog.StartedAt}}</td></tr>
+ <tr><td>完成时间</td><td>{{.AILog.CompletedAt}}</td></tr>
+ </tbody></table>
+ <h3>角色设定</h3><pre class="odm-pre">{{.AILog.RoleDefinition}}</pre>
+ <h3>系统提示词</h3><pre class="odm-pre">{{.AILog.SystemPrompt}}</pre>
+ <h3>用户提示词</h3><pre class="odm-pre">{{.AILog.UserPrompt}}</pre>
+ <h3>SQL 查询依据 / 查询方法</h3><pre class="odm-pre">{{.AILog.QueryManifest}}</pre>
+ <h3>输入数据快照</h3><pre class="odm-pre">{{.AILog.InputSnapshot}}</pre>
+ <h3>请求内容（不含密钥）</h3><pre class="odm-pre">{{.AILog.RequestPayload}}</pre>
+ <h3>AI 评审结果</h3><pre class="odm-pre">{{.AILog.ResultText}}</pre>
+ <h3>原始响应</h3><pre class="odm-pre">{{.AILog.ResponsePayload}}</pre>
+ {{if .AILog.ErrorMessage}}<h3>错误信息</h3><pre class="odm-pre">{{.AILog.ErrorMessage}}</pre>{{end}}
+</div>
+{{template "admin/layout_footer" .}}
