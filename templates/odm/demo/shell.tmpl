@@ -247,12 +247,88 @@
   };
   [search, category, state].forEach((input) => input?.addEventListener('input', applyProductFilters));
   [category, state].forEach((input) => input?.addEventListener('change', applyProductFilters));
-  root.querySelectorAll('[data-toast]').forEach((button) => button.addEventListener('click', () => {
+  const showToast = (message) => {
     const toast = document.getElementById('odm-demo-toast');
-    toast.textContent = button.dataset.toast + '（仅模拟）';
+    if (!toast) return;
+    toast.textContent = message + '（仅模拟，未写入正式数据）';
     toast.classList.add('is-visible');
-    window.setTimeout(() => toast.classList.remove('is-visible'), 2400);
+    window.setTimeout(() => toast.classList.remove('is-visible'), 2600);
+  };
+  root.querySelectorAll('[data-toast]').forEach((button) => button.addEventListener('click', () => showToast(button.dataset.toast)));
+
+  const productForm = root.querySelector('[data-demo-product-form]');
+  productForm?.addEventListener('submit', (event) => {
+    event.preventDefault();
+    if (!productForm.reportValidity()) return;
+    showToast('产品信息校验通过，产品创建操作已模拟');
+  });
+
+  const followupForm = root.querySelector('[data-demo-followup-form]');
+  const commentInput = followupForm?.querySelector('[name="comment"]');
+  const preview = followupForm?.querySelector('[data-markdown-preview]');
+  const previewToggle = followupForm?.querySelector('[data-preview-toggle]');
+  previewToggle?.addEventListener('click', () => {
+    const showing = !preview.classList.contains('tw-hidden');
+    if (showing) {
+      preview.classList.add('tw-hidden');
+      commentInput.classList.remove('tw-hidden');
+      previewToggle.textContent = '预览';
+    } else {
+      preview.textContent = commentInput.value || '暂无内容';
+      preview.classList.remove('tw-hidden');
+      commentInput.classList.add('tw-hidden');
+      previewToggle.textContent = '返回编辑';
+    }
+  });
+  followupForm?.querySelectorAll('[data-md]').forEach((button) => button.addEventListener('click', () => {
+    const token = button.dataset.md;
+    const start = commentInput.selectionStart;
+    const end = commentInput.selectionEnd;
+    commentInput.setRangeText(token, start, end, 'end');
+    commentInput.focus();
   }));
+  const fileInput = followupForm?.querySelector('[data-followup-files]');
+  fileInput?.addEventListener('change', () => {
+    const names = Array.from(fileInput.files || []).map((file) => file.name);
+    followupForm.querySelector('[data-file-names]').textContent = names.length ? names.join('、') : '图片、PDF、Office 文档等';
+  });
+  followupForm?.addEventListener('submit', (event) => {
+    event.preventDefault();
+    if (!followupForm.reportValidity()) return;
+    const value = commentInput.value.trim();
+    if (!value) {
+      commentInput.focus();
+      return;
+    }
+    const list = root.querySelector('.odm-demo-comment-list');
+    const article = document.createElement('article');
+    article.className = 'odm-demo-comment';
+    const avatar = document.createElement('div');
+    avatar.className = 'odm-demo-avatar';
+    avatar.textContent = '我';
+    const body = document.createElement('div');
+    body.className = 'tw-min-w-0 tw-flex-1';
+    const heading = document.createElement('div');
+    heading.className = 'tw-flex tw-flex-wrap tw-items-center tw-gap-2';
+    const author = document.createElement('strong');
+    author.className = 'tw-text-sm';
+    author.textContent = '当前用户';
+    const timestamp = document.createElement('time');
+    timestamp.className = 'tw-ml-auto tw-text-xs tw-text-gray-400';
+    timestamp.textContent = '刚刚 · 模拟记录';
+    heading.append(author, timestamp);
+    const paragraph = document.createElement('p');
+    paragraph.className = 'tw-mt-2 tw-whitespace-pre-wrap tw-text-sm tw-leading-6 tw-text-gray-700';
+    paragraph.textContent = value;
+    body.append(heading, paragraph);
+    article.append(avatar, body);
+    list.append(article);
+    followupForm.reset();
+    if (preview) preview.classList.add('tw-hidden');
+    if (commentInput) commentInput.classList.remove('tw-hidden');
+    if (previewToggle) previewToggle.textContent = '预览';
+    showToast('跟进记录已添加到本页');
+  });
 })();
 </script>
 {{template "base/footer" .}}
