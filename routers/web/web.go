@@ -1015,6 +1015,8 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 		})
 
 		m.Group("/monitor", func() {
+			m.Get("/ai_logs", admin.AILogs)
+			m.Get("/ai_logs/{id}", admin.AILogDetail)
 			m.Get("/audit_logs", admin.ViewAuditLogs)
 			m.Get("/audit_logs/export", admin.ExportAuditLogs)
 			m.Get("/stats", admin.MonitorStats)
