@@ -314,7 +314,7 @@ func ProjectAIReview(ctx *context.Context) {
  if ctx.Doer.ID!=project.OwnerID && !ctx.Doer.IsAdmin {
   ctx.NotFound();return
  }
- opinion,err:=odm_service.ReviewProjectWithAI(ctx,projectID)
+ opinion,err:=odm_service.ReviewProjectWithAI(ctx,projectID,ctx.Doer.ID)
  if err!=nil {ctx.Flash.Error("AI评审失败："+err.Error());projectRedirect(ctx,projectID);return}
  ctx.Data["Title"]="AI项目评审"
  ctx.Data["Project"]=project
