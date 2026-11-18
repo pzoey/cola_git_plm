@@ -19,7 +19,6 @@ import (
 	"gitea.dev/modules/templates"
 	"gitea.dev/routers/web/auth"
 	"gitea.dev/routers/web/feed"
-	"gitea.dev/routers/web/user"
 	"gitea.dev/services/context"
 )
 
@@ -31,7 +30,7 @@ func Home(ctx *context.Context) {
 		return
 	}
 	if ctx.IsSigned {
-		user.Dashboard(ctx)
+		ctx.Redirect(setting.AppSubURL + "/odm")
 		return
 	}
 
