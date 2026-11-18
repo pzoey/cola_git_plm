@@ -70,6 +70,18 @@ func TaskDetail(ctx *context.Context) {
 		return
 	}
 	assignTaskPageData(ctx, detail)
+	if ok, err := odm_service.CanAccessProjectMessages(ctx, ctx.Doer, detail.Task.ProjectID); err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	} else if ok {
+		if err := loadPortalPanel(ctx, detail.Task.ProjectID, detail.Task.ID); err != nil {
+			portalUIError(ctx, err)
+			return
+		}
+	} else if ctx.FormTrim("tab") == "messages" {
+		ctx.NotFound()
+		return
+	}
 	ctx.HTML(http.StatusOK, tplTaskDetail)
 }
 

@@ -1,0 +1,6 @@
+{{template "admin/layout_head" (dict "pageClass" "admin odm")}}
+<div class="admin-setting-content"><h2>客户消息待关联</h2><p>客户与负责人匹配完成后，可创建销售项目并在此关联。消息原文和附件会保留。</p>
+ {{range $map := .PendingMappings}}<div class="ui segment"><h3>{{$map.RequirementNo}}</h3><p>{{$map.CustomerEmail}}</p><p class="text grey">{{$map.LastError}}</p>{{range $msg := $map.Messages}}<p><a href="{{AppSubUrl}}/odm/messages/{{$msg.MessageID}}">{{$msg.Subject}}</a></p>{{end}}<form class="ui form" method="post" action="{{AppSubUrl}}/-/admin/odm/message-mappings">{{$.CsrfTokenHtml}}<input type="hidden" name="requirement_id" value="{{$map.RequirementID}}"><div class="field"><label>关联已有销售项目 ID</label><input type="number" name="project_id" min="1" required></div><button class="ui primary button" type="submit">关联项目</button><a class="ui button" href="{{AppSubUrl}}/odm/projects/new">新建销售项目</a></form></div>{{else}}<div class="ui segment text grey">没有待关联消息</div>{{end}}
+ <div class="tw-flex tw-gap-3">{{if gt .PreviousPage 0}}<a href="?page={{.PreviousPage}}">上一页</a>{{end}}<a href="?page={{.NextPage}}">下一页</a></div>
+</div>
+{{template "admin/layout_footer" .}}

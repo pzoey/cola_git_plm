@@ -16,10 +16,11 @@ import (
 )
 
 var projectStatusLabels = map[string]string{
-	odm_model.ProjectStatusNotStarted: "未开始",
-	odm_model.ProjectStatusInProgress: "进行中",
-	odm_model.ProjectStatusCompleted:  "已完成",
-	odm_model.ProjectStatusCancelled:  "已取消",
+	odm_model.ProjectStatusPendingFollowup: "待跟进",
+	odm_model.ProjectStatusNotStarted:      "未开始",
+	odm_model.ProjectStatusInProgress:      "进行中",
+	odm_model.ProjectStatusCompleted:       "已完成",
+	odm_model.ProjectStatusCancelled:       "已取消",
 }
 
 var projectOrderStatusLabels = map[string]string{

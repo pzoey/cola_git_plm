@@ -160,6 +160,7 @@ func registerSyncRepoLicenses() {
 }
 
 func initBasicTasks() {
+	registerODMPortalExchange()
 	if setting.Mirror.Enabled {
 		registerUpdateMirrorTask()
 	}

@@ -13,10 +13,11 @@ import (
 )
 
 const (
-	ProjectStatusNotStarted = "not_started"
-	ProjectStatusInProgress = "in_progress"
-	ProjectStatusCompleted  = "completed"
-	ProjectStatusCancelled  = "cancelled"
+	ProjectStatusPendingFollowup = "pending_followup"
+	ProjectStatusNotStarted      = "not_started"
+	ProjectStatusInProgress      = "in_progress"
+	ProjectStatusCompleted       = "completed"
+	ProjectStatusCancelled       = "cancelled"
 
 	ProjectOrderStatusDraft     = "draft"
 	ProjectOrderStatusConfirmed = "confirmed"

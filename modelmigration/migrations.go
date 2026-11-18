@@ -454,6 +454,7 @@ func prepareMigrationTasks() []*migration {
 		newMigration(375, "Add ODM task project_id and task-issue link", v29.AddODMProjectTaskProjectIDAndIssueLink),
 		newMigration(376, "Add ODM AI interaction logs", v29.AddODMAIInteractionLogs),
 		newMigration(377, "Add configurable ODM AI operations and jobs", v29.AddODMAIOperations),
+		newMigration(378, "Add ODM project portal messaging", v29.AddODMProjectMessaging),
 	}
 	return preparedMigrations
 }

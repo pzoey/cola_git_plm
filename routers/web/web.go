@@ -525,6 +525,18 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 	m.Get("/odm/projects/new", reqSignIn, odm.ProjectNew)
 	m.Post("/odm/projects", reqSignIn, odm.ProjectCreate)
 	m.Get("/odm/projects/{id}", reqSignIn, odm.ProjectDetail)
+	m.Get("/odm/projects/{id}/messages", reqSignIn, odm.ProjectMessages)
+	m.Get("/odm/messages/new", reqSignIn, odm.MessageNew)
+	m.Post("/odm/messages", reqSignIn, odm.MessageCreate)
+	m.Get("/odm/messages/{message_id}", reqSignIn, odm.MessageDetail)
+	m.Post("/odm/messages/{message_id}/save", reqSignIn, odm.MessageSave)
+	m.Post("/odm/messages/{message_id}/publish", reqSignIn, odm.MessagePublish)
+	m.Post("/odm/messages/{message_id}/retry", reqSignIn, odm.MessageRetry)
+	m.Post("/odm/messages/{message_id}/link-task", reqSignIn, odm.MessageLinkTask)
+	m.Post("/odm/messages/{message_id}/attachments", reqSignIn, odm.MessageUpload)
+	m.Post("/odm/messages/{message_id}/attachment-reference", reqSignIn, odm.MessageReference)
+	m.Get("/odm/messages/{message_id}/attachments/{attachment_id}", reqSignIn, odm.MessageAttachmentDownload)
+	m.Post("/odm/messages/{message_id}/attachments/{attachment_id}/delete", reqSignIn, odm.MessageAttachmentDelete)
 	m.Post("/odm/projects/{id}/ai-review", reqSignIn, odm.ProjectAIReview)
 	m.Post("/odm/projects/{id}/orders", reqSignIn, odm.ProjectOrderCreate)
 	m.Post("/odm/projects/{id}/products", reqSignIn, odm.ProjectProductAdd)
@@ -941,6 +953,10 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 
 	// ODM management
 	m.Group("/-/admin/odm", func() {
+		m.Get("/message-categories", odm.MessageCategories)
+		m.Post("/message-categories", odm.MessageCategorySave)
+		m.Get("/message-mappings", odm.PortalPendingMappings)
+		m.Post("/message-mappings", odm.PortalAssociateMapping)
 		// Attribute management
 		m.Get("/attributes", odm.AttributeList)
 

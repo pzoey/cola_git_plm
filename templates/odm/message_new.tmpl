@@ -1,0 +1,20 @@
+{{template "base/head" .}}
+<div role="main" class="page-content odm-page"><div class="ui container">
+ {{template "base/alert" .}}
+ <nav class="odm-breadcrumb"><a href="{{AppSubUrl}}/odm/projects/{{.ProjectID}}">项目看板</a><span class="sep">/</span><span>新建对外消息</span></nav>
+ <div class="ui segment odm-panel">
+  <h2>新建对外消息</h2>
+  <form class="ui form" method="post" action="{{AppSubUrl}}/odm/messages">
+   {{.CsrfTokenHtml}}<input type="hidden" name="message_id" value="{{.DraftID}}">
+   <div class="required field"><label>来源任务</label>{{if .SourceTask}}<input type="hidden" name="task_id" value="{{.SourceTask.ID}}"><p>{{.SourceTask.TaskCode}} · {{.SourceTask.TaskTitle}}</p>{{else}}<select name="task_id" required><option value="">选择本项目的来源任务</option>{{range $task := .SourceTasks}}<option value="{{$task.ID}}">{{$task.TaskCode}} · {{$task.TaskTitle}}</option>{{end}}</select>{{end}}</div>
+   {{if .ReplyMessage}}<input type="hidden" name="reply_to_message_id" value="{{.ReplyMessage.MessageID}}"><input type="hidden" name="requirement_id" value="{{.ReplyMessage.ExternalRequirementID}}"><div class="field"><label>回复消息</label><p>{{.ReplyMessage.Subject}} · {{.ReplyMessage.ExternalRequirementNo}}</p></div>{{else}}
+   <div class="field"><label>Website 外部需求</label><select name="requirement_id"><option value="">暂不选择，先保存草稿</option>{{range $map := .PortalMappings}}<option value="{{$map.RequirementID}}">{{$map.RequirementNo}} · {{$map.CustomerEmail}}</option>{{end}}</select></div>{{end}}
+   <div class="required field"><label>消息类别</label><select name="category_code" required>{{range $cat := .MessageCategories}}<option value="{{$cat.Code}}">{{$cat.Name}}{{if $cat.RequiresAck}}（需要客户确认）{{end}}</option>{{end}}</select></div>
+   <div class="required field"><label>主题</label><input type="text" name="subject" maxlength="255" required value="{{if .ReplyMessage}}回复：{{.ReplyMessage.Subject}}{{else if .SourceTask}}{{.SourceTask.TaskTitle}}{{end}}"></div>
+   <div class="field"><label>正文（支持 Markdown）</label><textarea name="body" rows="10"></textarea></div>
+   <p class="text grey">保存后可添加附件并预览。只有明确发送后，客户才能看到消息。</p>
+   <button class="ui primary button" type="submit">保存草稿</button>
+  </form>
+ </div>
+</div></div>
+{{template "base/footer" .}}

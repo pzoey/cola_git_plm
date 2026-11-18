@@ -1,0 +1,35 @@
+{{if .PortalPanel}}
+{{$panel := .PortalPanel}}
+<div class="ui segment odm-panel" id="customer-messages">
+ <div class="odm-panel-header">
+  <h3 class="odm-panel-title">客户往来消息（{{$panel.Total}}）</h3>
+  <a class="ui primary button" href="{{AppSubUrl}}/odm/messages/new?project_id={{$panel.ProjectID}}{{if $panel.TaskID}}&amp;task_id={{$panel.TaskID}}{{end}}">新建对外消息</a>
+ </div>
+ <form class="ui form" method="get" action="{{$panel.URL}}">
+  {{if $panel.TaskID}}<input type="hidden" name="tab" value="messages">{{end}}
+  <div class="four fields">
+   <div class="field"><label>外部需求</label><select name="message_requirement"><option value="">全部需求</option>{{range $map := $panel.Mappings}}<option value="{{$map.RequirementID}}" {{if eq $panel.RequirementID $map.RequirementID}}selected{{end}}>{{$map.RequirementNo}}</option>{{end}}</select></div>
+   <div class="field"><label>类别</label><select name="message_category"><option value="">全部类别</option>{{range $cat := $panel.Categories}}<option value="{{$cat.Code}}" {{if eq $panel.Category $cat.Code}}selected{{end}}>{{$cat.Name}}</option>{{end}}</select></div>
+   <div class="field"><label>方向</label><select name="message_direction"><option value="">全部方向</option><option value="inbound" {{if eq $panel.Direction "inbound"}}selected{{end}}>客户来信</option><option value="outbound" {{if eq $panel.Direction "outbound"}}selected{{end}}>发给客户</option></select></div>
+   <div class="field"><label>同步状态</label><select name="message_state"><option value="">全部状态</option><option value="draft" {{if eq $panel.State "draft"}}selected{{end}}>草稿</option><option value="pending" {{if eq $panel.State "pending"}}selected{{end}}>等待发送</option><option value="delivered" {{if eq $panel.State "delivered"}}selected{{end}}>Website 已接收</option><option value="processed" {{if eq $panel.State "processed"}}selected{{end}}>接收完成</option><option value="retry_wait" {{if eq $panel.State "retry_wait"}}selected{{end}}>等待重试</option><option value="failed" {{if eq $panel.State "failed"}}selected{{end}}>失败</option></select></div>
+  </div>
+  {{if $panel.TaskID}}<input type="hidden" name="task_id" value="{{$panel.TaskID}}">{{end}}
+  <button class="ui small button" type="submit">筛选</button>
+ </form>
+ <div class="odm-table-wrap tw-mt-4"><table class="ui very basic table">
+  <thead><tr><th>消息 / 主题</th><th>方向 / 类别</th><th>外部需求 / 来源任务</th><th>发件 / 收件</th><th>附件</th><th>状态</th><th>时间</th></tr></thead>
+  <tbody>{{range $row := $panel.Rows}}<tr>
+   <td><a href="{{AppSubUrl}}/odm/messages/{{$row.MessageID}}">{{$row.Subject}}</a><div class="text grey tw-text-xs">{{$row.MessageNo}}</div></td>
+   <td>{{$row.DirectionLabel}}<div class="ui mini label">{{$row.CategoryNameSnapshot}}</div></td>
+   <td>{{$row.ExternalRequirementNo}}<div>{{if $row.SourceTaskID}}<a href="{{AppSubUrl}}/odm/tasks/{{$row.SourceTaskID}}">{{$row.SourceTaskCodeSnapshot}} · {{$row.SourceTaskTitleSnapshot}}</a>{{else}}<span class="text grey">待关联任务</span>{{end}}</div></td>
+   <td><div>{{$row.SenderEmail}}</div><div class="text grey">{{$row.RecipientEmail}}</div></td>
+   <td>{{$row.AttachmentCount}}</td><td>{{$row.SyncLabel}}<div class="text grey tw-text-xs">{{$row.AckLabel}}</div></td>
+   <td>{{DateUtils.AbsoluteShort $row.CreatedAt}}</td>
+  </tr>{{else}}<tr><td colspan="7" class="text grey">暂无消息。任务和内部跟进记录不会自动发送给客户。</td></tr>{{end}}</tbody>
+ </table></div>
+ <div class="tw-flex tw-gap-3 tw-mt-3">
+  {{if gt $panel.PreviousPage 0}}<a href="{{AppSubUrl}}/odm/projects/{{$panel.ProjectID}}/messages?message_page={{$panel.PreviousPage}}{{if $panel.TaskID}}&amp;task_id={{$panel.TaskID}}{{end}}&amp;message_requirement={{$panel.RequirementID}}&amp;message_category={{$panel.Category}}&amp;message_direction={{$panel.Direction}}&amp;message_state={{$panel.State}}">上一页</a>{{end}}
+  {{if $panel.HasNext}}<a href="{{AppSubUrl}}/odm/projects/{{$panel.ProjectID}}/messages?message_page={{$panel.NextPage}}{{if $panel.TaskID}}&amp;task_id={{$panel.TaskID}}{{end}}&amp;message_requirement={{$panel.RequirementID}}&amp;message_category={{$panel.Category}}&amp;message_direction={{$panel.Direction}}&amp;message_state={{$panel.State}}">下一页</a>{{end}}
+ </div>
+</div>
+{{end}}

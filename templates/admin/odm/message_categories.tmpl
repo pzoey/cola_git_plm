@@ -1,0 +1,12 @@
+{{template "admin/layout_head" (dict "pageClass" "admin odm")}}
+<div class="admin-setting-content"><h2>项目消息类别</h2>
+ <p class="text grey">类别统一提供给客户门户。编码创建后固定，停用不影响历史消息。</p>
+ {{range $cat := .MessageCategories}}
+ <div class="ui segment"><form class="ui form" method="post" action="{{AppSubUrl}}/-/admin/odm/message-categories">
+  {{$.CsrfTokenHtml}}<input type="hidden" name="id" value="{{$cat.ID}}"><input type="hidden" name="code" value="{{$cat.Code}}"><h4><code>{{$cat.Code}}</code></h4>
+  <div class="three fields"><div class="field"><label>名称</label><input name="name" value="{{$cat.Name}}" maxlength="255" required></div><div class="field"><label>说明</label><input name="description" value="{{$cat.Description}}"></div><div class="field"><label>排序</label><input type="number" name="sort_order" value="{{$cat.SortOrder}}"></div></div>
+  <div class="inline fields"><div class="field"><label><input type="checkbox" name="enabled" {{if $cat.Enabled}}checked{{end}}> 启用</label></div><div class="field"><label><input type="checkbox" name="requires_ack" {{if $cat.RequiresAck}}checked{{end}}> 需要客户确认</label></div></div><button class="ui button" type="submit">保存</button>
+ </form></div>{{end}}
+ <div class="ui segment"><h3>新增类别</h3><form class="ui form" method="post" action="{{AppSubUrl}}/-/admin/odm/message-categories">{{.CsrfTokenHtml}}<div class="three fields"><div class="field"><label>编码（大写字母、数字、下划线）</label><input name="code" maxlength="64" required></div><div class="field"><label>名称</label><input name="name" maxlength="255" required></div><div class="field"><label>排序</label><input type="number" name="sort_order" value="100"></div></div><div class="field"><label>说明</label><input name="description"></div><div class="inline fields"><div class="field"><label><input type="checkbox" name="enabled" checked> 启用</label></div><div class="field"><label><input type="checkbox" name="requires_ack"> 需要客户确认</label></div></div><button class="ui primary button" type="submit">新增类别</button></form></div>
+</div>
+{{template "admin/layout_footer" .}}

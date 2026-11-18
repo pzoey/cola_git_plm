@@ -1,0 +1,46 @@
+{{template "base/head" .}}
+{{$message := .Message}}
+<div role="main" class="page-content odm-page"><div class="ui container">
+ {{template "base/alert" .}}
+ <nav class="odm-breadcrumb">{{if $message.ProjectID}}<a href="{{AppSubUrl}}/odm/projects/{{$message.ProjectID}}">项目看板</a>{{else}}<a href="{{AppSubUrl}}/-/admin/odm/message-mappings">待关联消息</a>{{end}}<span class="sep">/</span><span>{{$message.MessageNo}}</span></nav>
+ <div class="odm-detail-header"><div><h1>{{$message.Subject}}</h1><div class="text grey">{{.MessageSyncLabel}} · {{.MessageAckLabel}}</div></div><div class="odm-page-actions">{{if and (eq $message.PublishState "published") $message.ProjectID}}<a class="ui button" href="{{AppSubUrl}}/odm/messages/new?reply_to_message_id={{$message.MessageID}}">回复客户</a>{{end}}</div></div>
+ <div class="odm-layout"><div class="odm-layout-main">
+ {{if eq $message.PublishState "draft"}}
+ <div class="ui segment odm-panel"><h3>编辑草稿</h3>
+ <form class="ui form" method="post" action="{{AppSubUrl}}/odm/messages/{{$message.MessageID}}/save">
+  {{.CsrfTokenHtml}}<input type="hidden" name="revision" value="{{$message.Revision}}"><input type="hidden" name="reply_to_message_id" value="{{$message.ReplyToMessageID}}">
+  <div class="field"><label>外部需求 / 授权收件人</label><select name="requirement_id"><option value="">暂不关联</option>{{range $map := .PortalMappings}}<option value="{{$map.RequirementID}}" {{if eq $map.RequirementID $message.ExternalRequirementID}}selected{{end}}>{{$map.RequirementNo}} · {{$map.CustomerEmail}}</option>{{end}}</select></div>
+  <div class="field"><label>类别</label><select name="category_code">{{range $cat := .MessageCategories}}<option value="{{$cat.Code}}" {{if eq $cat.Code $message.CategoryCode}}selected{{end}}>{{$cat.Name}}{{if $cat.RequiresAck}}（需要确认）{{end}}</option>{{end}}</select></div>
+  <div class="required field"><label>主题</label><input name="subject" value="{{$message.Subject}}" maxlength="255" required></div>
+  <div class="field"><label>正文（Markdown）</label><textarea name="body" rows="10">{{$message.Body}}</textarea></div>
+  <button class="ui primary button" type="submit">保存并更新预览</button>
+ </form></div>
+ {{end}}
+ <div class="ui segment odm-panel"><h3>{{if eq $message.PublishState "draft"}}对外预览（已保存内容）{{else}}消息内容{{end}}</h3>
+  <p>{{$message.CategoryNameSnapshot}}{{if $message.RequiresAckSnapshot}} · 需要客户确认{{end}}</p>
+  <p>外部需求：{{$message.ExternalRequirementNo}}</p><p>发件：{{if eq $message.PublishState "draft"}}{{.PortalSenderEmail}}{{else}}{{$message.SenderEmail}}{{end}}<br>收件：{{$message.RecipientEmail}}</p>
+  {{if eq $message.BodyFormat "plain"}}<div class="odm-pre">{{$message.Body}}</div>{{else}}<div class="markup markdown">{{ctx.RenderUtils.MarkdownToHtml $message.Body}}</div>{{end}}
+  {{if $message.ReplyToMessageID}}<p class="tw-mt-3">回复：<a href="{{AppSubUrl}}/odm/messages/{{$message.ReplyToMessageID}}">{{$message.ReplyToMessageID}}</a></p>{{end}}
+  <h4>附件</h4>{{range $att := .MessageAttachments}}<div class="tw-flex tw-items-center tw-gap-3 tw-mb-2"><a href="{{AppSubUrl}}/odm/messages/{{$message.MessageID}}/attachments/{{$att.AttachmentID}}">{{$att.Filename}}</a><span class="text grey">{{$att.ByteSize}} bytes · {{$att.State}}</span>{{if eq $message.PublishState "draft"}}<form method="post" action="{{AppSubUrl}}/odm/messages/{{$message.MessageID}}/attachments/{{$att.AttachmentID}}/delete">{{$.CsrfTokenHtml}}<button class="ui tiny button" type="submit">移除</button></form>{{end}}</div>{{else}}<p class="text grey">无附件</p>{{end}}
+  {{if eq $message.PublishState "draft"}}
+  <form method="post" action="{{AppSubUrl}}/odm/messages/{{$message.MessageID}}/publish" class="tw-mt-4" onsubmit="return confirm('将发送当前已保存的正文和附件给该需求的客户。发送后不能改写历史，确认发送？');">{{.CsrfTokenHtml}}<input type="hidden" name="revision" value="{{$message.Revision}}"><button class="ui primary button" type="submit" {{if not $message.ExternalRequirementID}}disabled{{end}}>发送给客户</button></form>
+  {{if not $message.ExternalRequirementID}}<p class="text grey">发送前请关联 Website 外部需求。缺少关联时可保留草稿。</p>{{end}}
+  {{end}}
+ </div>
+ {{if eq $message.PublishState "draft"}}
+ <div class="ui segment odm-panel"><h3>添加附件</h3>
+  <form class="ui form" method="post" enctype="multipart/form-data" action="{{AppSubUrl}}/odm/messages/{{$message.MessageID}}/attachments">{{.CsrfTokenHtml}}<div class="field"><input type="file" name="file" required><div class="help">单文件最多 {{.PortalMaxFileMB}} MB，每条消息最多 {{.PortalMaxFiles}} 个附件。</div></div><button class="ui button" type="submit">上传附件</button></form>
+  <details class="tw-mt-4"><summary>引用已有附件</summary><form class="ui form tw-mt-3" method="post" action="{{AppSubUrl}}/odm/messages/{{$message.MessageID}}/attachment-reference">{{.CsrfTokenHtml}}<div class="field"><label>选择已有附件</label><select name="reference_choice" required><option value="">选择项目跟进或来源工单的附件</option>{{range $option := .MessageReferenceOptions}}<option value="{{$option.Value}}">{{$option.Label}}</option>{{end}}</select></div><p class="text grey">校验原文件权限后复制为消息附件，不会自动分享原资源。</p><button class="ui button" type="submit">添加附件快照</button></form></details>
+ </div>{{end}}
+ <div class="ui segment odm-panel"><h3>同步记录</h3><table class="ui very basic table"><thead><tr><th>事件</th><th>来源 → 目标</th><th>状态 / 次数</th><th>处理结果</th></tr></thead><tbody>{{range $ex := .MessageExchanges}}<tr><td><code>{{$ex.EventID}}</code></td><td>{{$ex.SourceSystem}} → {{$ex.TargetSystem}}</td><td>{{$ex.State}} / {{$ex.Attempts}}</td><td>{{$ex.LastError}}</td></tr>{{else}}<tr><td colspan="4" class="text grey">草稿尚未产生同步事件</td></tr>{{end}}</tbody></table>
+ {{if eq $message.PublishState "published"}}<form method="post" action="{{AppSubUrl}}/odm/messages/{{$message.MessageID}}/retry">{{.CsrfTokenHtml}}<button class="ui button" type="submit">重试失败事件</button></form>{{end}}
+ </div>
+ {{if .MessageAcks}}<div class="ui segment odm-panel"><h3>客户确认记录</h3>{{range $ack := .MessageAcks}}<div class="odm-feed-item"><div>{{$ack.ActorEmail}} · {{$ack.Action}} · {{DateUtils.AbsoluteShort $ack.OccurredAt}}</div><div class="odm-pre">{{$ack.Comment}}</div></div>{{end}}</div>{{end}}
+ <div class="ui segment odm-panel"><h3>需求往来记录</h3>{{range $item := .MessageThread}}<div class="odm-feed-item"><a href="{{AppSubUrl}}/odm/messages/{{$item.MessageID}}">{{$item.Subject}}</a><div class="text grey">{{$item.CategoryNameSnapshot}} · {{$item.SenderEmail}} · {{DateUtils.AbsoluteShort $item.SentAt}}</div></div>{{end}}<div class="tw-flex tw-gap-3 tw-mt-3">{{if gt .ThreadPreviousPage 0}}<a href="?thread_page={{.ThreadPreviousPage}}">上一页</a>{{end}}{{if .HasMoreThread}}<a href="?thread_page={{.ThreadNextPage}}">下一页</a>{{end}}</div></div>
+ </div><aside class="odm-layout-side">
+ <div class="ui segment odm-panel"><h3>消息来源</h3><p>{{$message.MessageNo}}</p>{{if $message.SourceTaskID}}<a href="{{AppSubUrl}}/odm/tasks/{{$message.SourceTaskID}}">{{$message.SourceTaskCodeSnapshot}} · {{$message.SourceTaskTitleSnapshot}}</a>{{else}}<p class="text grey">待关联任务</p>{{if $message.ProjectID}}<form class="ui form" method="post" action="{{AppSubUrl}}/odm/messages/{{$message.MessageID}}/link-task">{{.CsrfTokenHtml}}<div class="field"><select name="task_id" required><option value="">选择本项目任务</option>{{range $task := .SourceTasks}}<option value="{{$task.ID}}">{{$task.TaskCode}} · {{$task.TaskTitle}}</option>{{end}}</select></div><button class="ui button" type="submit">关联来源任务</button></form>{{else}}<a href="{{AppSubUrl}}/-/admin/odm/message-mappings">先关联销售项目</a>{{end}}{{end}}
+ </div>
+ <div class="ui segment odm-panel"><h3>操作记录</h3>{{range $audit := .MessageAudits}}<div class="odm-feed-item"><div>{{$audit.Action}}</div><div class="text grey tw-text-xs">操作人 {{$audit.ActorID}} · {{DateUtils.AbsoluteShort $audit.CreatedAt}}</div></div>{{end}}</div>
+ </aside></div>
+</div></div>
+{{template "base/footer" .}}

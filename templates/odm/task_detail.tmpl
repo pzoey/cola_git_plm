@@ -53,6 +53,7 @@
 					<a class="{{if eq .ActiveTab "issues"}}active {{end}}item" href="{{AppSubUrl}}/odm/tasks/{{.Task.ID}}?tab=issues">
 						工程工单{{if .IssueSummary}}（{{.IssueSummary.Total}}）{{end}}
 					</a>
+					{{if .PortalPanel}}<a class="{{if eq .ActiveTab "messages"}}active {{end}}item" href="{{AppSubUrl}}/odm/tasks/{{.Task.ID}}?tab=messages">客户消息</a>{{end}}
 					<a class="{{if eq .ActiveTab "records"}}active {{end}}item" href="{{AppSubUrl}}/odm/tasks/{{.Task.ID}}?tab=records">处理记录</a>
 				</div>
 
@@ -225,6 +226,8 @@
 							<div class="text grey tw-mt-3">没有关联产品的任务不能创建工程工单。</div>
 						{{end}}
 					</div>
+				{{else if eq .ActiveTab "messages"}}
+					{{template "odm/message_panel" .}}
 				{{else}}
 					<div class="ui bottom attached segment odm-panel odm-panel-flush">
 						<div class="odm-panel-header">

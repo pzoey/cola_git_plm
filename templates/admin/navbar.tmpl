@@ -33,7 +33,7 @@
 				</a>
 			</div>
 		</details>
-		<details class="item" {{if or .PageIsAdminConfig .PageIsAdminAIService .PageIsAdminODMAttributes .PageIsAdminODMMaterials .PageIsAdminODMSuppliers .PageIsAdminODMCustomers .PageIsAdminODMCategories}}open{{end}}>
+		<details class="item" {{if or .PageIsAdminConfig .PageIsAdminAIService .PageIsAdminODMAttributes .PageIsAdminODMMaterials .PageIsAdminODMSuppliers .PageIsAdminODMCustomers .PageIsAdminODMCategories .PageIsAdminPortalCategories .PageIsAdminPortalMappings}}open{{end}}>
 			<summary>{{ctx.Locale.Tr "admin.config"}}</summary>
 			<div class="menu">
 				<a class="{{if .PageIsAdminAIService}}active {{end}}item" href="{{AppSubUrl}}/-/admin/config/ai">AI 服务设置</a>
@@ -47,6 +47,8 @@
 				href="{{AppSubUrl}}/-/admin/odm/attributes">
 					属性定义库
 				</a>
+				<a class="{{if .PageIsAdminPortalCategories}}active {{end}}item" href="{{AppSubUrl}}/-/admin/odm/message-categories">项目消息类别</a>
+				<a class="{{if .PageIsAdminPortalMappings}}active {{end}}item" href="{{AppSubUrl}}/-/admin/odm/message-mappings">客户消息待关联</a>
 				<a class="{{if .PageIsAdminODMCategories}}active {{end}}item"
 					href="{{AppSubUrl}}/-/admin/odm/categories">
 					物料与产品分类
