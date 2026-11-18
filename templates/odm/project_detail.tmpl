@@ -160,6 +160,34 @@
 											<td><span class="ui mini label">{{$order.StatusLabel}}</span></td>
 											<td>{{if $order.OrderedAt.IsZero}}—{{else}}{{$order.OrderedAt.Format "2006-01-02"}}{{end}}</td>
 										</tr>
+										<tr><td colspan="6">
+											<div class="tw-flex tw-flex-wrap tw-gap-4 tw-text-sm tw-mb-2">
+												<strong>累计收款：{{$order.ReceivedAmountText}}</strong>
+												<span>待收金额：{{$order.OutstandingAmountText}}</span>
+											</div>
+											{{if $order.Deliveries}}<div class="tw-text-sm tw-mb-2">交付记录：{{range $delivery := $order.Deliveries}}<span class="ui mini label">{{$delivery.DeliveryNo}} · {{$delivery.Quantity}} 件 · {{if eq $delivery.DeliveryStatus "accepted"}}客户已验收{{else}}已发货{{end}}</span>{{end}}</div>{{end}}
+											{{if $order.Payments}}<div class="tw-text-sm tw-mb-2">收款记录：{{range $payment := $order.Payments}}<span class="ui mini label">{{$payment.AmountFen}} 分 · {{if $payment.PaidAt.IsZero}}—{{else}}{{$payment.PaidAt.Format "2006-01-02"}}{{end}}</span>{{end}}</div>{{end}}
+											<div class="tw-flex tw-flex-wrap tw-gap-3">
+												<form class="ui mini form" method="post" action="{{AppSubUrl}}/odm/projects/{{$.Project.ID}}/orders/{{$order.ID}}/deliveries">
+													{{$.CsrfTokenHtml}}<strong>登记交付</strong>
+													<input class="tw-mt-1" type="text" name="delivery_no" placeholder="出货单号">
+													<input class="tw-mt-1" type="number" name="quantity" min="1" required placeholder="出货数量">
+													<input class="tw-mt-1" type="date" name="delivery_at">
+													<select class="tw-mt-1" name="delivery_status"><option value="shipped">已发货</option><option value="accepted">客户已验收</option></select>
+													<input class="tw-mt-1" type="text" name="remark" placeholder="备注">
+													<button class="ui mini button tw-mt-1" type="submit">保存交付</button>
+												</form>
+												<form class="ui mini form" method="post" action="{{AppSubUrl}}/odm/projects/{{$.Project.ID}}/orders/{{$order.ID}}/payments">
+													{{$.CsrfTokenHtml}}<strong>登记收款</strong>
+													<input class="tw-mt-1" type="text" name="amount" required placeholder="收款金额（元）">
+													<input class="tw-mt-1" type="date" name="paid_at">
+													<input class="tw-mt-1" type="text" name="payment_method" placeholder="收款方式">
+													<input class="tw-mt-1" type="text" name="reference_no" placeholder="流水/凭证号">
+													<input class="tw-mt-1" type="text" name="remark" placeholder="备注">
+													<button class="ui mini button tw-mt-1" type="submit">保存收款</button>
+												</form>
+											</div>
+										</td></tr>
 									{{end}}
 								</tbody>
 							</table>

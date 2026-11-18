@@ -187,6 +187,28 @@ func ProjectOrderCreate(ctx *context.Context) {
 	projectRedirect(ctx, projectID)
 }
 
+
+func ProjectOrderDeliveryCreate(ctx *context.Context) {
+	projectID, orderID := ctx.PathParamInt64("id"), ctx.PathParamInt64("order_id")
+	err := odm_service.CreateProjectOrderDelivery(ctx, odm_service.CreateOrderDeliveryInput{
+		ProjectID: projectID, OrderID: orderID, Quantity: ctx.FormInt64("quantity"),
+		DeliveryNo: ctx.FormTrim("delivery_no"), DeliveryAt: ctx.FormTrim("delivery_at"),
+		Status: ctx.FormTrim("delivery_status"), Remark: ctx.FormTrim("remark"), CreatedBy: ctx.Doer.ID,
+	})
+	if err != nil { ctx.Flash.Error(err.Error()) } else { ctx.Flash.Success("订单交付记录已保存") }
+	projectRedirect(ctx, projectID)
+}
+func ProjectOrderPaymentCreate(ctx *context.Context) {
+	projectID, orderID := ctx.PathParamInt64("id"), ctx.PathParamInt64("order_id")
+	err := odm_service.CreateProjectOrderPayment(ctx, odm_service.CreateOrderPaymentInput{
+		ProjectID: projectID, OrderID: orderID, Amount: ctx.FormTrim("amount"), PaidAt: ctx.FormTrim("paid_at"),
+		Method: ctx.FormTrim("payment_method"), ReferenceNo: ctx.FormTrim("reference_no"),
+		Remark: ctx.FormTrim("remark"), CreatedBy: ctx.Doer.ID,
+	})
+	if err != nil { ctx.Flash.Error(err.Error()) } else { ctx.Flash.Success("收款记录已保存") }
+	projectRedirect(ctx, projectID)
+}
+
 // ProjectProductAdd links a product to a project.
 func ProjectProductAdd(ctx *context.Context) {
 	projectID := ctx.PathParamInt64("id")

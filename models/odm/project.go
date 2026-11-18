@@ -86,6 +86,34 @@ type ProjectOrder struct {
 
 func (ProjectOrder) TableName() string { return "odm_project_order" }
 
+type ProjectOrderDelivery struct {
+	ID int64 `xorm:"pk autoincr"`
+	OrderID int64 `xorm:"NOT NULL INDEX"`
+	DeliveryNo string `xorm:"VARCHAR(64)"`
+	Quantity int64 `xorm:"NOT NULL DEFAULT 0"`
+	DeliveryAt time.Time `xorm:"DATETIME"`
+	AcceptedAt time.Time `xorm:"DATETIME"`
+	DeliveryStatus string `xorm:"VARCHAR(24) NOT NULL INDEX"`
+	Remark string `xorm:"TEXT"`
+	CreatedBy int64 `xorm:"NOT NULL"`
+	CreatedAt time.Time `xorm:"created"`
+}
+func (ProjectOrderDelivery) TableName() string { return "odm_project_order_delivery" }
+
+type ProjectOrderPayment struct {
+	ID int64 `xorm:"pk autoincr"`
+	OrderID int64 `xorm:"NOT NULL INDEX"`
+	AmountFen int64 `xorm:"NOT NULL DEFAULT 0"`
+	PaidAt time.Time `xorm:"DATETIME"`
+	PaymentMethod string `xorm:"VARCHAR(40)"`
+	ReferenceNo string `xorm:"VARCHAR(100)"`
+	Remark string `xorm:"TEXT"`
+	CreatedBy int64 `xorm:"NOT NULL"`
+	CreatedAt time.Time `xorm:"created"`
+}
+func (ProjectOrderPayment) TableName() string { return "odm_project_order_payment" }
+
+
 // ProjectProduct links a product to a sales project.
 type ProjectProduct struct {
 	ID        int64     `xorm:"pk autoincr"`
@@ -155,6 +183,8 @@ func (ProjectLifecycleLog) TableName() string { return "odm_project_lifecycle_lo
 func init() {
 	db.RegisterModel(new(Project))
 	db.RegisterModel(new(ProjectOrder))
+	db.RegisterModel(new(ProjectOrderDelivery))
+	db.RegisterModel(new(ProjectOrderPayment))
 	db.RegisterModel(new(ProjectProduct))
 	db.RegisterModel(new(ProjectLog))
 	db.RegisterModel(new(ProjectLogAttachment))
@@ -341,6 +371,42 @@ func ListProjectOrders(ctx context.Context, projectID int64) ([]*ProjectOrder, e
 		return nil, fmt.Errorf("查询项目订单失败: %w", err)
 	}
 	return orders, nil
+}
+
+
+func GetProjectOrderByID(ctx context.Context, id int64) (*ProjectOrder, error) {
+	if id <= 0 { return nil, fmt.Errorf("订单ID无效") }
+	item := new(ProjectOrder)
+	has, err := db.GetEngine(ctx).ID(id).Get(item)
+	if err != nil { return nil, fmt.Errorf("读取订单失败: %w", err) }
+	if !has { return nil, fmt.Errorf("订单不存在") }
+	return item, nil
+}
+func ListOrderDeliveries(ctx context.Context, orderIDs []int64) (map[int64][]*ProjectOrderDelivery, error) {
+	result := make(map[int64][]*ProjectOrderDelivery)
+	if len(orderIDs) == 0 { return result, nil }
+	items := make([]*ProjectOrderDelivery, 0)
+	if err := db.GetEngine(ctx).In("order_id", orderIDs).Desc("delivery_at").Desc("id").Find(&items); err != nil { return nil, fmt.Errorf("查询订单交付记录失败: %w", err) }
+	for _, item := range items { result[item.OrderID] = append(result[item.OrderID], item) }
+	return result, nil
+}
+func InsertOrderDelivery(ctx context.Context, item *ProjectOrderDelivery) error {
+	_, err := db.GetEngine(ctx).Insert(item)
+	if err != nil { return fmt.Errorf("保存订单交付记录失败: %w", err) }
+	return nil
+}
+func ListOrderPayments(ctx context.Context, orderIDs []int64) (map[int64][]*ProjectOrderPayment, error) {
+	result := make(map[int64][]*ProjectOrderPayment)
+	if len(orderIDs) == 0 { return result, nil }
+	items := make([]*ProjectOrderPayment, 0)
+	if err := db.GetEngine(ctx).In("order_id", orderIDs).Desc("paid_at").Desc("id").Find(&items); err != nil { return nil, fmt.Errorf("查询订单收款记录失败: %w", err) }
+	for _, item := range items { result[item.OrderID] = append(result[item.OrderID], item) }
+	return result, nil
+}
+func InsertOrderPayment(ctx context.Context, item *ProjectOrderPayment) error {
+	_, err := db.GetEngine(ctx).Insert(item)
+	if err != nil { return fmt.Errorf("保存订单收款记录失败: %w", err) }
+	return nil
 }
 
 func InsertProjectOrder(ctx context.Context, order *ProjectOrder) error {

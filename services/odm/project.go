@@ -76,7 +76,11 @@ type ProjectSummary struct {
 type ProjectOrderView struct {
 	*odm_model.ProjectOrder
 	StatusLabel string
-	AmountText  string
+	AmountText string
+	ReceivedAmountText string
+	OutstandingAmountText string
+	Deliveries []*odm_model.ProjectOrderDelivery
+	Payments []*odm_model.ProjectOrderPayment
 }
 
 // ProjectProductView is a product linked to a project.
@@ -449,13 +453,20 @@ func GetProjectDetail(ctx context.Context, doer *user_model.User, projectID int6
 	if err != nil {
 		return nil, err
 	}
+	orderIDs := make([]int64, 0, len(orders))
+	for _, order := range orders { orderIDs = append(orderIDs, order.ID) }
+	deliveries, err := odm_model.ListOrderDeliveries(ctx, orderIDs)
+	if err != nil { return nil, err }
+	payments, err := odm_model.ListOrderPayments(ctx, orderIDs)
+	if err != nil { return nil, err }
 	orderViews := make([]*ProjectOrderView, 0, len(orders))
 	for _, order := range orders {
-		orderViews = append(orderViews, &ProjectOrderView{
-			ProjectOrder: order,
-			StatusLabel:  projectOrderStatusLabels[order.OrderStatus],
-			AmountText:   FormatFen(order.AmountFen),
-		})
+		view := &ProjectOrderView{ProjectOrder: order, StatusLabel: projectOrderStatusLabels[order.OrderStatus], AmountText: FormatFen(order.AmountFen), Deliveries: deliveries[order.ID], Payments: payments[order.ID]}
+		var received int64
+		for _, payment := range view.Payments { received += payment.AmountFen }
+		view.ReceivedAmountText = FormatFen(received)
+		view.OutstandingAmountText = FormatFen(max(int64(0), order.AmountFen-received))
+		orderViews = append(orderViews, view)
 	}
 
 	productIDs, err := odm_model.ListProjectProductIDs(ctx, projectID)
@@ -647,6 +658,40 @@ func CreateProjectOrder(ctx context.Context, input CreateOrderInput) error {
 		Remark:      input.Remark,
 		CreatedBy:   input.CreatedBy,
 	})
+}
+
+
+type CreateOrderDeliveryInput struct {
+	ProjectID, OrderID, Quantity, CreatedBy int64
+	DeliveryNo, DeliveryAt, Status, Remark string
+}
+func CreateProjectOrderDelivery(ctx context.Context, input CreateOrderDeliveryInput) error {
+	order, err := odm_model.GetProjectOrderByID(ctx, input.OrderID)
+	if err != nil { return err }
+	if order.ProjectID != input.ProjectID { return fmt.Errorf("订单不属于当前项目") }
+	if input.Quantity <= 0 { return fmt.Errorf("本次出货数量必须大于零") }
+	at, err := ParseDate(input.DeliveryAt)
+	if err != nil { return err }; if at.IsZero() { at = time.Now() }
+	status := strings.TrimSpace(input.Status)
+	if status == "" { status = "shipped" }
+	if status != "shipped" && status != "accepted" { return fmt.Errorf("交付状态无效") }
+	item := &odm_model.ProjectOrderDelivery{OrderID:order.ID, DeliveryNo:strings.TrimSpace(input.DeliveryNo), Quantity:input.Quantity, DeliveryAt:at, DeliveryStatus:status, Remark:strings.TrimSpace(input.Remark), CreatedBy:input.CreatedBy}
+	if status == "accepted" { item.AcceptedAt = at }
+	return odm_model.InsertOrderDelivery(ctx, item)
+}
+type CreateOrderPaymentInput struct {
+	ProjectID, OrderID, CreatedBy int64
+	Amount, PaidAt, Method, ReferenceNo, Remark string
+}
+func CreateProjectOrderPayment(ctx context.Context, input CreateOrderPaymentInput) error {
+	order, err := odm_model.GetProjectOrderByID(ctx, input.OrderID)
+	if err != nil { return err }
+	if order.ProjectID != input.ProjectID { return fmt.Errorf("订单不属于当前项目") }
+	amount, err := ParseYuanToFen(input.Amount)
+	if err != nil { return err }; if amount <= 0 { return fmt.Errorf("收款金额必须大于零") }
+	at, err := ParseDate(input.PaidAt)
+	if err != nil { return err }; if at.IsZero() { at = time.Now() }
+	return odm_model.InsertOrderPayment(ctx, &odm_model.ProjectOrderPayment{OrderID:order.ID, AmountFen:amount, PaidAt:at, PaymentMethod:strings.TrimSpace(input.Method), ReferenceNo:strings.TrimSpace(input.ReferenceNo), Remark:strings.TrimSpace(input.Remark), CreatedBy:input.CreatedBy})
 }
 
 func AddProjectProduct(ctx context.Context, doer *user_model.User, projectID, productID int64) error {
