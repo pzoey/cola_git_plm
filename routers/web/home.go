@@ -41,6 +41,7 @@ func Home(ctx *context.Context) {
 	}
 
 	auth.PrepareSignInPageData(ctx)
+	ctx.Data["EnablePasskeyAuth"] = false
 	ctx.Data["PageIsHome"] = true
 	ctx.Data["IsRepoIndexerEnabled"] = setting.Indexer.RepoIndexerEnabled
 	ctx.HTML(http.StatusOK, tplHome)
