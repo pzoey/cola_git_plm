@@ -33,9 +33,10 @@
 				</a>
 			</div>
 		</details>
-		<details class="item" {{if or .PageIsAdminConfig .PageIsAdminODMAttributes .PageIsAdminODMMaterials .PageIsAdminODMSuppliers .PageIsAdminODMCustomers .PageIsAdminODMCategories}}open{{end}}>
+		<details class="item" {{if or .PageIsAdminConfig .PageIsAdminAIService .PageIsAdminODMAttributes .PageIsAdminODMMaterials .PageIsAdminODMSuppliers .PageIsAdminODMCustomers .PageIsAdminODMCategories}}open{{end}}>
 			<summary>{{ctx.Locale.Tr "admin.config"}}</summary>
 			<div class="menu">
+				<a class="{{if .PageIsAdminAIService}}active {{end}}item" href="{{AppSubUrl}}/-/admin/ai">AI 服务设置</a>
 				<a class="{{if .PageIsAdminConfigSummary}}active {{end}}item" href="{{AppSubUrl}}/-/admin/config">
 					{{ctx.Locale.Tr "admin.config_summary"}}
 				</a>
