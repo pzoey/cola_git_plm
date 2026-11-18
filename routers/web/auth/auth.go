@@ -178,19 +178,10 @@ func rememberAuthRedirectLink(ctx *context.Context) {
 }
 
 func consumeAuthRedirectLink(ctx *context.Context) string {
-	redirects := []string{ctx.FormString("redirect_to"), middleware.GetRedirectToCookie(ctx.Req)}
+	// Clear any previously stored destination. ColaFlow always opens its
+	// business workspace after successful authentication.
 	middleware.DeleteRedirectToCookie(ctx.Resp)
-	if setting.LandingPageURL == setting.LandingPageLogin {
-		redirects = append(redirects, setting.AppSubURL+"/") // do not cycle-redirect to the login page
-	} else {
-		redirects = append(redirects, setting.AppSubURL+string(setting.LandingPageURL))
-	}
-	for _, link := range redirects {
-		if link != "" && httplib.IsCurrentGiteaSiteURL(ctx, link) {
-			return link
-		}
-	}
-	return setting.AppSubURL + "/"
+	return setting.AppSubURL + "/odm"
 }
 
 func redirectAfterAuth(ctx *context.Context) {
