@@ -20,7 +20,7 @@
 	{{template "base/head_script" .}}
 	{{template "custom/header" .}}
 </head>
-<body>
+<body{{if or .PageIsHome .PageIsSignIn}} class="colaflow-public-page"{{end}}>
 	{{template "custom/body_outer_pre" .}}
 
 	<div class="full height">
