@@ -17,8 +17,8 @@ body.colaflow-public-page footer.page-footer {
   --cf-ink: #17212f;
   --cf-muted: #657184;
   --cf-line: #e4e8ee;
-  --cf-orange: #1858c7;
-  --cf-orange-dark: #104baa;
+  --cf-accent: #1858c7;
+  --cf-accent-hover: #104baa;
   --cf-navy: #1c252e;
   min-height: 100vh;
   overflow: hidden;
@@ -74,7 +74,7 @@ body.colaflow-public-page footer.page-footer {
   text-decoration: none;
 }
 .colaflow-nav a:hover,
-.colaflow-header-login:hover { color: var(--cf-orange-dark); text-decoration: none; }
+.colaflow-header-login:hover { color: var(--cf-accent-hover); text-decoration: none; }
 .colaflow-header-login {
   padding: 10px 16px;
   border: 1px solid #d9dee6;
@@ -102,7 +102,7 @@ body.colaflow-public-page footer.page-footer {
 }
 .colaflow-eyebrow { display: flex; align-items: center; gap: 10px; margin-bottom: 26px; }
 .colaflow-eyebrow span {
-  width: 7px; height: 7px; border-radius: 50%; background: var(--cf-orange);
+  width: 7px; height: 7px; border-radius: 50%; background: var(--cf-accent);
   box-shadow: 0 0 0 4px rgba(232, 121, 67, .12);
 }
 .colaflow-hero h1 {
@@ -113,7 +113,7 @@ body.colaflow-public-page footer.page-footer {
   letter-spacing: -2.4px;
   font-weight: 650;
 }
-.colaflow-hero h1 em { color: var(--cf-orange-dark); font-style: normal; }
+.colaflow-hero h1 em { color: var(--cf-accent-hover); font-style: normal; }
 .colaflow-hero-description {
   max-width: 590px;
   margin: 25px 0 0;
@@ -126,7 +126,7 @@ body.colaflow-public-page footer.page-footer {
   display: inline-flex; align-items: center; gap: 22px;
   padding: 14px 20px;
   border-radius: 40px;
-  background: var(--cf-orange);
+  background: var(--cf-accent);
   color: #fff;
   font-size: 14px;
   font-weight: 600;
@@ -134,9 +134,9 @@ body.colaflow-public-page footer.page-footer {
   box-shadow: 0 8px 20px rgba(24, 88, 199, .16);
   transition: background .18s, transform .18s;
 }
-.colaflow-primary-link:hover { background: var(--cf-orange-dark); color: #fff; text-decoration: none; transform: translateY(-1px); }
+.colaflow-primary-link:hover { background: var(--cf-accent-hover); color: #fff; text-decoration: none; transform: translateY(-1px); }
 .colaflow-text-link { color: #536175; font-size: 13px; text-decoration: none; }
-.colaflow-text-link:hover { color: var(--cf-orange-dark); text-decoration: none; }
+.colaflow-text-link:hover { color: var(--cf-accent-hover); text-decoration: none; }
 .colaflow-proof {
   display: flex; align-items: center; gap: 12px;
   margin-top: 62px; color: #7c8796; font-size: 12px; letter-spacing: .3px;
@@ -179,11 +179,11 @@ body.colaflow-public-page footer.page-footer {
   min-height: 44px;
   margin-top: 4px;
   border-radius: 40px;
-  background: var(--cf-orange);
+  background: var(--cf-accent);
   font-size: 13px;
   font-weight: 600;
 }
-.colaflow-login-form .ui.form button.ui.primary.button:hover { background: var(--cf-orange-dark); }
+.colaflow-login-form .ui.form button.ui.primary.button:hover { background: var(--cf-accent-hover); }
 .colaflow-login-form .ui.form a { color: #1858c7; font-size: 12px; }
 .colaflow-login-form .ui.message { font-size: 12px; }
 .colaflow-login-form #external-login-navigator { margin-top: 12px; }
@@ -216,7 +216,7 @@ body.colaflow-public-page footer.page-footer {
   transition: border-color .18s, transform .18s;
 }
 .colaflow-capability:hover { border-color: #9db8eb; transform: translateY(-3px); }
-.colaflow-capability-index { color: var(--cf-orange); font-size: 12px; font-weight: 700; letter-spacing: 1px; }
+.colaflow-capability-index { color: var(--cf-accent); font-size: 12px; font-weight: 700; letter-spacing: 1px; }
 .colaflow-capability h3 { margin: 22px 0 9px; color: var(--cf-navy); font-size: 17px; font-weight: 650; }
 .colaflow-capability p { margin: 0; color: var(--cf-muted); font-size: 13px; line-height: 1.85; }
 .colaflow-workflow {
@@ -236,7 +236,7 @@ body.colaflow-public-page footer.page-footer {
   padding: 28px 22px; border: 1px solid #e4e8ee; border-radius: 10px; background: #fff;
 }
 .colaflow-flow-step { display: flex; flex-direction: column; gap: 9px; min-width: 82px; }
-.colaflow-flow-step span { color: var(--cf-orange); font-size: 11px; font-weight: 700; }
+.colaflow-flow-step span { color: var(--cf-accent); font-size: 11px; font-weight: 700; }
 .colaflow-flow-step strong { color: var(--cf-navy); font-size: 12px; white-space: nowrap; }
 .colaflow-flow-step small { color: #929cab; font-size: 10px; }
 .colaflow-flow-connector { width: 18px; height: 1px; flex: 1; margin: 0 8px; background: #d9dfe7; }
@@ -252,7 +252,7 @@ body.colaflow-public-page footer.page-footer {
   color: #8993a1; font-size: 11px;
 }
 .colaflow-footer a { color: #657184; text-decoration: none; }
-.colaflow-footer a:hover { color: var(--cf-orange-dark); }
+.colaflow-footer a:hover { color: var(--cf-accent-hover); }
 .colaflow-footer .colaflow-footer-brand { color: var(--cf-navy); font-size: 16px; font-weight: 700; }
 
 @media (max-width: 900px) {
