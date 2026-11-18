@@ -50,7 +50,10 @@ type AIJob struct {
  UpdatedAt time.Time `xorm:"updated"`
 }
 func (AIJob)TableName()string{return "odm_ai_job"}
-func init(){db.RegisterModel(new(AIOperation),new(AIJob))}
+func init(){
+ db.RegisterModel(new(AIOperation))
+ db.RegisterModel(new(AIJob))
+}
 func GetAIOperationByCode(ctx context.Context,code string)(*AIOperation,error){
  op:=new(AIOperation);has,err:=db.GetEngine(ctx).Where("code = ?",code).Get(op)
  if err!=nil{return nil,err};if !has{return nil,fmt.Errorf("AI 操作不存在: %s",code)}
