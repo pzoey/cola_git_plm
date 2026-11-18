@@ -1012,6 +1012,8 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 			m.Post("/test_mail", admin.SendTestMail)
 			m.Post("/test_cache", admin.TestCache)
 			m.Get("/settings", admin.ConfigSettings)
+			m.Get("/ai", admin.AIServiceSettings)
+			m.Post("/ai", admin.SaveAIServiceSettings)
 		})
 
 		m.Group("/monitor", func() {
