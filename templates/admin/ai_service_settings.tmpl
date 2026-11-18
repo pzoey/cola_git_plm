@@ -1,0 +1,13 @@
+{{template "admin/layout_head" (dict "pageClass" "admin ai-service-settings")}}
+<div class="admin-setting-content">
+ <h2>AI 服务设置</h2>
+ <div class="ui info message">配置全局 TokenHub 连接信息。API Key 使用系统 SECRET_KEY 加密保存；留空表示保持现有密钥不变。</div>
+ <form class="ui form" method="post" action="{{AppSubUrl}}/-/admin/ai">{{.CsrfTokenHtml}}
+  <div class="field"><label>TokenHub API Base URL</label><input name="base_url" value="{{.AIService.BaseURL}}" placeholder="https://api.example.com/v1"></div>
+  <div class="field"><label>API Key {{if .AIService.APIKeySet}}（已配置，留空不修改）{{else}}（尚未配置）{{end}}</label><input type="password" name="api_key" autocomplete="new-password" placeholder="输入新的 API Key"></div>
+  <div class="field"><label>默认模型</label><input name="model" value="{{.AIService.Model}}" placeholder="模型名称"></div>
+  <div class="field"><div class="ui checkbox"><input type="checkbox" name="enabled" {{if .AIService.Enabled}}checked{{end}}><label>启用 AI 服务</label></div></div>
+  <button class="ui primary button" type="submit">保存设置</button>
+ </form>
+</div>
+{{template "admin/layout_footer" .}}
