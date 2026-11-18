@@ -290,3 +290,61 @@ body.colaflow-public-page footer.page-footer {
   .colaflow-principles { grid-template-columns: 1fr; gap: 22px; padding: 54px 20px; }
   .colaflow-footer { width: calc(100% - 36px); min-height: 78px; flex-wrap: wrap; gap: 8px 16px; padding: 18px 0; }
 }
+
+
+/* Keep the embedded authentication form light even when the user's Gitea theme is dark. */
+body.colaflow-public-page .colaflow-login-form,
+body.colaflow-public-page .colaflow-login-form .ui.container,
+body.colaflow-public-page .colaflow-login-form .ui.segment,
+body.colaflow-public-page .colaflow-login-form .ui.attached.segment,
+body.colaflow-public-page .colaflow-login-form .ui.form,
+body.colaflow-public-page .colaflow-login-form .ui.message,
+body.colaflow-public-page .colaflow-login-form .flex-relaxed-list {
+  background: #fff !important;
+  background-color: #fff !important;
+  color: #263445 !important;
+  border-color: #e5e9ef !important;
+  box-shadow: none;
+}
+body.colaflow-public-page .colaflow-login-form .ui.form .field > label,
+body.colaflow-public-page .colaflow-login-form .ui.checkbox label,
+body.colaflow-public-page .colaflow-login-form .ui.message,
+body.colaflow-public-page .colaflow-login-form .flex-relaxed-list .item {
+  color: #526074 !important;
+}
+body.colaflow-public-page .colaflow-login-form .ui.form input:not([type="checkbox"]):not([type="radio"]) {
+  color: #263445 !important;
+  background: #fbfcfe !important;
+  border: 1px solid #dfe4eb !important;
+  caret-color: #1858c7;
+}
+body.colaflow-public-page .colaflow-login-form .ui.form input:not([type="checkbox"]):not([type="radio"]):focus {
+  background: #fff !important;
+  border-color: #1858c7 !important;
+}
+body.colaflow-public-page .colaflow-login-form .ui.checkbox input[type="checkbox"],
+body.colaflow-public-page .colaflow-login-form .ui.checkbox input[type="radio"] {
+  width: auto !important;
+  min-height: 0 !important;
+  background: transparent !important;
+}
+body.colaflow-public-page .colaflow-login-form .ui.form .inline.field {
+  display: flex;
+  align-items: center;
+  min-height: 24px;
+}
+body.colaflow-public-page .colaflow-login-form .ui.checkbox {
+  display: inline-flex;
+  align-items: center;
+}
+body.colaflow-public-page .colaflow-login-form .divider {
+  background: #fff !important;
+  color: #8b96a5 !important;
+}
+body.colaflow-public-page .colaflow-login-form .flex-relaxed-list {
+  margin-top: 12px;
+  padding: 12px 0 0;
+}
+body.colaflow-public-page .colaflow-login-form .flex-relaxed-list .item {
+  background: transparent !important;
+}
