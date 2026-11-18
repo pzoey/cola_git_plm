@@ -45,3 +45,13 @@ func AIOperationSave(ctx *context.Context){
  ctx.Flash.Success("AI 操作配置已保存")
  ctx.Redirect("/-/admin/monitor/ai_operations")
 }
+
+func AIOperationToggle(ctx *context.Context){
+ op,err:=odm_model.GetAIOperation(ctx,ctx.PathParamInt64("id"));if err!=nil{ctx.NotFound();return}
+ op.Enabled=!op.Enabled
+ op.Version++
+ op.UpdatedBy=ctx.Doer.ID
+ if err:=odm_model.SaveAIOperation(ctx,op);err!=nil{ctx.ServerErrorAuto(err);return}
+ if op.Enabled{ctx.Flash.Success("AI 操作已启用")}else{ctx.Flash.Success("AI 操作已停用")}
+ ctx.Redirect("/-/admin/monitor/ai_operations")
+}
