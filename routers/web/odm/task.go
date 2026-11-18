@@ -142,7 +142,7 @@ func TaskCreate(ctx *context.Context) {
 }
 
 func loadTaskFormOptions(ctx *context.Context) error {
-	projects, _, err := odm_model.ListProjects(ctx, "", "", 1, 1000)
+	projects, _, err := odm_model.ListProjects(ctx, "", "", "", 1, 1000)
 	if err != nil {
 		return err
 	}
