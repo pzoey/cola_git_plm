@@ -10,8 +10,7 @@ import (
  "fmt"
  "io"
  "net/http"
- "os"
- "strings"
+  "strings"
  "time"
 
  odm_model "gitea.dev/models/odm"
@@ -20,12 +19,14 @@ import (
 // ReviewProjectWithAI reads a fixed, permission-scoped project snapshot.
 // The model never generates SQL or changes approval state.
 func ReviewProjectWithAI(ctx context.Context, projectID, initiatorID int64) (answer string, reviewErr error) {
- apiKey:=strings.TrimSpace(os.Getenv("TOKENHUB_API_KEY"))
- if apiKey=="" {return "",fmt.Errorf("未配置 TOKENHUB_API_KEY")}
- model:=strings.TrimSpace(os.Getenv("TOKENHUB_MODEL"))
- if model=="" {return "",fmt.Errorf("未配置 TOKENHUB_MODEL")}
- base:=strings.TrimRight(strings.TrimSpace(os.Getenv("TOKENHUB_BASE_URL")),"/")
- if base=="" {return "",fmt.Errorf("未配置 TOKENHUB_BASE_URL")}
+ serviceSettings,err:=odm_model.GetAIServiceSettings(ctx);if err!=nil{return "",err}
+ if !serviceSettings.Enabled{return "",fmt.Errorf("AI 服务未启用")}
+ apiKey:=strings.TrimSpace(serviceSettings.APIKey)
+ if apiKey=="" {return "",fmt.Errorf("尚未配置 TokenHub API Key")}
+ model:=strings.TrimSpace(serviceSettings.Model)
+ base:=strings.TrimRight(strings.TrimSpace(serviceSettings.BaseURL),"/")
+ if model=="" {return "",fmt.Errorf("尚未配置 TokenHub 默认模型")}
+ if base=="" {return "",fmt.Errorf("尚未配置 TokenHub API Base URL")}
  if !strings.HasPrefix(base,"https://") && !strings.HasPrefix(base,"http://127.0.0.1:") && !strings.HasPrefix(base,"http://localhost:") {return "",fmt.Errorf("TokenHub 地址必须使用 HTTPS")}
  operation,err:=odm_model.GetAIOperationByCode(ctx,"project_initial_review");if err!=nil{return "",err}
  if !operation.Enabled{return "",fmt.Errorf("项目 AI 评审已关闭")}
