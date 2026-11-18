@@ -2,10 +2,8 @@
 // SPDX-License-Identifier: MIT
 package admin
 import (
- "encoding/json"
- "net/http"
- "strconv"
- "strings"
+  "net/http"
+  "strings"
  odm_model "gitea.dev/models/odm"
  "gitea.dev/modules/templates"
  "gitea.dev/services/context"
@@ -25,9 +23,7 @@ func AIOperationEdit(ctx *context.Context){
 func AIOperationSave(ctx *context.Context){
  op,err:=odm_model.GetAIOperation(ctx,ctx.PathParamInt64("id"));if err!=nil{ctx.NotFound();return}
  mode:=ctx.FormTrim("output_mode")
- if mode!="text"&&mode!="markdown"&&mode!="json"{ctx.Flash.Error("输出模式无效");ctx.Redirect("/-/admin/monitor/ai_operations");return}
  schema:=ctx.FormTrim("output_schema")
- if mode=="json"&&schema!=""{var obj map[string]any;if json.Unmarshal([]byte(schema),&obj)!=nil{ctx.Flash.Error("JSON Schema 格式错误");ctx.Redirect("/-/admin/monitor/ai_operations");return}}
  // The SQL field is retained for configuration review. Execution is restricted to trusted queries.
  op.Name=strings.TrimSpace(ctx.FormTrim("name"))
  op.RoleDefinition=ctx.FormTrim("role_definition")
@@ -35,10 +31,14 @@ func AIOperationSave(ctx *context.Context){
  op.UserPrompt=ctx.FormTrim("user_prompt")
  op.QueryTemplate=ctx.FormTrim("query_template")
  op.OutputMode=mode;op.OutputSchema=schema;op.OutputExample=ctx.FormTrim("output_example")
+ op.Provider=ctx.FormTrim("provider")
+ op.ModelName=ctx.FormTrim("model_name")
+ op.MaxTokens=ctx.FormInt("max_tokens")
+ op.TimeoutSeconds=ctx.FormInt("timeout_seconds")
+ op.TriggerEvent=ctx.FormTrim("trigger_event")
+ op.DelaySeconds=ctx.FormInt("delay_seconds")
  op.Enabled=ctx.FormTrim("enabled")=="on";op.AutoExecute=ctx.FormTrim("auto_execute")=="on"
- if op.AutoExecute{op.AutoExecute=false;ctx.Flash.Warning("自动执行调度尚未启用，已保留为关闭")}
- op.Temperature,_=strconv.ParseFloat(ctx.FormTrim("temperature"),64)
- if op.Temperature<0||op.Temperature>2{op.Temperature=0.2}
+ op.Temperature=ctx.FormFloat("temperature")
  op.Version++;op.UpdatedBy=ctx.Doer.ID
  if err:=odm_model.SaveAIOperation(ctx,op);err!=nil{ctx.ServerErrorAuto(err);return}
  ctx.Flash.Success("AI 操作配置已保存")
