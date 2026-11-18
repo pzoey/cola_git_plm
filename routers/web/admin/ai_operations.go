@@ -3,6 +3,7 @@
 package admin
 import (
   "net/http"
+ "strconv"
   "strings"
  odm_model "gitea.dev/models/odm"
  "gitea.dev/modules/templates"
@@ -38,7 +39,7 @@ func AIOperationSave(ctx *context.Context){
  op.TriggerEvent=ctx.FormTrim("trigger_event")
  op.DelaySeconds=ctx.FormInt("delay_seconds")
  op.Enabled=ctx.FormTrim("enabled")=="on";op.AutoExecute=ctx.FormTrim("auto_execute")=="on"
- op.Temperature=ctx.FormFloat("temperature")
+ op.Temperature,_=strconv.ParseFloat(ctx.FormTrim("temperature"),64)
  op.Version++;op.UpdatedBy=ctx.Doer.ID
  if err:=odm_model.SaveAIOperation(ctx,op);err!=nil{ctx.ServerErrorAuto(err);return}
  ctx.Flash.Success("AI 操作配置已保存")
