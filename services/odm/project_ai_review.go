@@ -27,7 +27,6 @@ func ReviewProjectWithAI(ctx context.Context, projectID, initiatorID int64) (ans
  base:=strings.TrimRight(strings.TrimSpace(os.Getenv("TOKENHUB_BASE_URL")),"/")
  if base=="" {return "",fmt.Errorf("未配置 TOKENHUB_BASE_URL")}
  if !strings.HasPrefix(base,"https://") && !strings.HasPrefix(base,"http://127.0.0.1:") && !strings.HasPrefix(base,"http://localhost:") {return "",fmt.Errorf("TokenHub 地址必须使用 HTTPS")}
- if err:=odm_model.EnsureDefaultProjectAIReview(ctx);err!=nil{return "",err}
  operation,err:=odm_model.GetAIOperationByCode(ctx,"project_initial_review");if err!=nil{return "",err}
  if !operation.Enabled{return "",fmt.Errorf("项目 AI 评审已关闭")}
  if operation.ModelName!=""{model=operation.ModelName}
