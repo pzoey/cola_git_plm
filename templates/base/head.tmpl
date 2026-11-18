@@ -61,6 +61,37 @@
 		body.colaflow-public-page .colaflow-login-form .divider { background:#fff !important; color:#8b96a5 !important; }
 		body.colaflow-public-page .colaflow-login-form .signin-passkey-container,
 		body.colaflow-public-page .colaflow-login-form .signin-passkey { display:none !important; }
+		/* Explicit portal login skin: do not inherit Fomantic or user-theme surfaces. */
+		body.colaflow-public-page #colaflow-login { color-scheme: light !important; }
+		body.colaflow-public-page #colaflow-login .colaflow-login-container,
+		body.colaflow-public-page #colaflow-login .colaflow-login-segment,
+		body.colaflow-public-page #colaflow-login .colaflow-login-native-form,
+		body.colaflow-public-page #colaflow-login .colaflow-login-native-form .field,
+		body.colaflow-public-page #colaflow-login .colaflow-login-native-form .inline.field {
+			background: #fff !important;
+			background-color: #fff !important;
+			color: #263445 !important;
+			border-color: #e5e9ef !important;
+		}
+		body.colaflow-public-page #colaflow-login .colaflow-login-native-form label {
+			color: #526074 !important;
+		}
+		body.colaflow-public-page #colaflow-login .colaflow-login-native-form input:not([type="checkbox"]):not([type="radio"]) {
+			background: #fbfcfe !important;
+			background-color: #fbfcfe !important;
+			color: #263445 !important;
+			border: 1px solid #dfe4eb !important;
+			box-shadow: none !important;
+		}
+		body.colaflow-public-page #colaflow-login .colaflow-login-native-form button[type="submit"] {
+			background: #1858c7 !important;
+			color: #fff !important;
+			border: 0 !important;
+		}
+		body.colaflow-public-page #colaflow-login [class*="passkey"],
+		body.colaflow-public-page #colaflow-login [href*="webauthn"] {
+			display: none !important;
+		}
 	</style>
 {{end}}
 	{{template "base/head_script" .}}
