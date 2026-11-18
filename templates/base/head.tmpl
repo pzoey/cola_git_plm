@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="{{ctx.Locale.Lang}}" data-theme="{{ctx.CurrentWebTheme.InternalName}}">
+<html lang="{{ctx.Locale.Lang}}" data-theme="{{if or .PageIsHome .PageIsSignIn}}gitea{{else}}{{ctx.CurrentWebTheme.InternalName}}{{end}}">
 <head>
 	{{ctx.HeadMetaContentSecurityPolicy}}
 	<meta name="viewport" content="width=device-width, initial-scale=1">
@@ -17,6 +17,52 @@
 	<link rel="alternate icon" href="{{AssetUrlPrefix}}/img/favicon.png" type="image/png">
 	{{template "base/head_opengraph" .}}
 	{{template "base/head_style" .}}
+{{if or .PageIsHome .PageIsSignIn}}
+	<style>
+		/* The public entry always uses the light palette, independent of the user's saved theme. */
+		body.colaflow-public-page,
+		body.colaflow-public-page .full.height { background: #fff !important; color: #263445 !important; }
+		body.colaflow-public-page .colaflow-login-panel,
+		body.colaflow-public-page .colaflow-login-form,
+		body.colaflow-public-page .colaflow-login-form .ui.container,
+		body.colaflow-public-page .colaflow-login-form .ui.segment,
+		body.colaflow-public-page .colaflow-login-form .ui.attached.segment,
+		body.colaflow-public-page .colaflow-login-form .ui.form,
+		body.colaflow-public-page .colaflow-login-form .ui.message,
+		body.colaflow-public-page .colaflow-login-form .flex-relaxed-list {
+			background: #fff !important;
+			background-color: #fff !important;
+			color: #263445 !important;
+			border-color: #e5e9ef !important;
+			box-shadow: none;
+		}
+		body.colaflow-public-page .colaflow-login-form .ui.form .field > label,
+		body.colaflow-public-page .colaflow-login-form .ui.checkbox label,
+		body.colaflow-public-page .colaflow-login-form .ui.message,
+		body.colaflow-public-page .colaflow-login-form .flex-relaxed-list .item {
+			color: #526074 !important;
+		}
+		body.colaflow-public-page .colaflow-login-form .ui.form input:not([type="checkbox"]):not([type="radio"]) {
+			color: #263445 !important;
+			background: #fbfcfe !important;
+			border: 1px solid #dfe4eb !important;
+			caret-color: #1858c7;
+		}
+		body.colaflow-public-page .colaflow-login-form .ui.form input:not([type="checkbox"]):not([type="radio"]):focus {
+			background: #fff !important;
+			border-color: #1858c7 !important;
+		}
+		body.colaflow-public-page .colaflow-login-form .ui.checkbox input[type="checkbox"],
+		body.colaflow-public-page .colaflow-login-form .ui.checkbox input[type="radio"] {
+			width: auto !important; min-height: 0 !important; background: transparent !important;
+		}
+		body.colaflow-public-page .colaflow-login-form .ui.form .inline.field { display:flex; align-items:center; min-height:24px; }
+		body.colaflow-public-page .colaflow-login-form .ui.checkbox { display:inline-flex; align-items:center; }
+		body.colaflow-public-page .colaflow-login-form .divider { background:#fff !important; color:#8b96a5 !important; }
+		body.colaflow-public-page .colaflow-login-form .signin-passkey-container,
+		body.colaflow-public-page .colaflow-login-form .signin-passkey { display:none !important; }
+	</style>
+{{end}}
 	{{template "base/head_script" .}}
 	{{template "custom/header" .}}
 </head>
