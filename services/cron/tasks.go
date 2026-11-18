@@ -169,10 +169,9 @@ func GetTask(name string) *Task {
 func RegisterTask[T Config](name string, config T, fun func(context.Context, *user_model.User, T) error) error {
 	log.Debug("Registering task: %s", name)
 
-	i18nKey := "admin.dashboard." + name
-	if value := translation.NewLocale("en-US").TrString(i18nKey); value == i18nKey {
-		return fmt.Errorf("translation is missing for task %q, please add translation for %q", name, i18nKey)
-	}
+	// Cron task registration must not depend on an optional admin-dashboard
+	// translation. A missing display label must never prevent the server from
+	// starting; the task identifier remains the stable internal name.
 
 	_, err := setting.GetCronSettings(name, config)
 	if err != nil {
