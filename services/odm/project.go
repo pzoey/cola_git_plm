@@ -73,6 +73,11 @@ type ProjectSummary struct {
 }
 
 // ProjectOrderView is an order with formatted display fields.
+type ProjectOrderPaymentView struct {
+	*odm_model.ProjectOrderPayment
+	AmountText string
+}
+
 type ProjectOrderView struct {
 	*odm_model.ProjectOrder
 	StatusLabel string
@@ -80,7 +85,7 @@ type ProjectOrderView struct {
 	ReceivedAmountText string
 	OutstandingAmountText string
 	Deliveries []*odm_model.ProjectOrderDelivery
-	Payments []*odm_model.ProjectOrderPayment
+	Payments []*ProjectOrderPaymentView
 }
 
 // ProjectProductView is a product linked to a project.
@@ -461,7 +466,10 @@ func GetProjectDetail(ctx context.Context, doer *user_model.User, projectID int6
 	if err != nil { return nil, err }
 	orderViews := make([]*ProjectOrderView, 0, len(orders))
 	for _, order := range orders {
-		view := &ProjectOrderView{ProjectOrder: order, StatusLabel: projectOrderStatusLabels[order.OrderStatus], AmountText: FormatFen(order.AmountFen), Deliveries: deliveries[order.ID], Payments: payments[order.ID]}
+		view := &ProjectOrderView{ProjectOrder: order, StatusLabel: projectOrderStatusLabels[order.OrderStatus], AmountText: FormatFen(order.AmountFen), Deliveries: deliveries[order.ID]}
+		for _, payment := range payments[order.ID] {
+			view.Payments = append(view.Payments, &ProjectOrderPaymentView{ProjectOrderPayment: payment, AmountText: FormatFen(payment.AmountFen)})
+		}
 		var received int64
 		for _, payment := range view.Payments { received += payment.AmountFen }
 		view.ReceivedAmountText = FormatFen(received)

@@ -166,7 +166,7 @@
 												<span>待收金额：{{$order.OutstandingAmountText}}</span>
 											</div>
 											{{if $order.Deliveries}}<div class="tw-text-sm tw-mb-2">交付记录：{{range $delivery := $order.Deliveries}}<span class="ui mini label">{{$delivery.DeliveryNo}} · {{$delivery.Quantity}} 件 · {{if eq $delivery.DeliveryStatus "accepted"}}客户已验收{{else}}已发货{{end}}</span>{{end}}</div>{{end}}
-											{{if $order.Payments}}<div class="tw-text-sm tw-mb-2">收款记录：{{range $payment := $order.Payments}}<span class="ui mini label">{{$payment.AmountFen}} 分 · {{if $payment.PaidAt.IsZero}}—{{else}}{{$payment.PaidAt.Format "2006-01-02"}}{{end}}</span>{{end}}</div>{{end}}
+											{{if $order.Payments}}<div class="tw-text-sm tw-mb-2">收款记录：{{range $payment := $order.Payments}}<span class="ui mini label">{{$payment.AmountText}} · {{if $payment.PaidAt.IsZero}}—{{else}}{{$payment.PaidAt.Format "2006-01-02"}}{{end}}</span>{{end}}</div>{{end}}
 											<div class="tw-flex tw-flex-wrap tw-gap-3">
 												<form class="ui mini form" method="post" action="{{AppSubUrl}}/odm/projects/{{$.Project.ID}}/orders/{{$order.ID}}/deliveries">
 													{{$.CsrfTokenHtml}}<strong>登记交付</strong>
