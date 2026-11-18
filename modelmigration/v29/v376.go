@@ -3,6 +3,7 @@
 package v29
 import (
  "context"
+ "time"
  "gitea.dev/modelmigration/base"
 )
 type aiInteractionV376 struct {
