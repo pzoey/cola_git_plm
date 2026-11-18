@@ -268,6 +268,11 @@ func prepareSignInPageData(ctx *context.Context) (ret preparedSignInData) {
 	return ret
 }
 
+// PrepareSignInPageData exposes standard sign-in data for the unified public landing page.
+func PrepareSignInPageData(ctx *context.Context) {
+	prepareSignInPageData(ctx)
+}
+
 // SignIn render sign in page
 func SignIn(ctx *context.Context) {
 	if performAutoLogin(ctx) {
