@@ -1,6 +1,6 @@
 /* ColaFlow public landing page */
 body.colaflow-public-page {
-  background: #f7f8fa;
+  background: #ffffff;
   color: #17212f;
 }
 body.colaflow-public-page #navbar {
@@ -17,12 +17,12 @@ body.colaflow-public-page footer.page-footer {
   --cf-ink: #17212f;
   --cf-muted: #657184;
   --cf-line: #e4e8ee;
-  --cf-orange: #e87943;
-  --cf-orange-dark: #cf6330;
-  --cf-navy: #172b43;
+  --cf-orange: #1858c7;
+  --cf-orange-dark: #104baa;
+  --cf-navy: #1c252e;
   min-height: 100vh;
   overflow: hidden;
-  background: #f7f8fa;
+  background: #ffffff;
   color: var(--cf-ink);
   font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
 }
@@ -78,7 +78,7 @@ body.colaflow-public-page footer.page-footer {
 .colaflow-header-login {
   padding: 10px 16px;
   border: 1px solid #d9dee6;
-  border-radius: 6px;
+  border-radius: 28px;
   color: var(--cf-ink);
 }
 .colaflow-hero {
@@ -95,7 +95,7 @@ body.colaflow-public-page footer.page-footer {
 .colaflow-eyebrow,
 .colaflow-section-kicker,
 .colaflow-login-kicker {
-  color: #9a6a50;
+  color: #5d6773;
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 1.8px;
@@ -125,13 +125,13 @@ body.colaflow-public-page footer.page-footer {
 .colaflow-primary-link {
   display: inline-flex; align-items: center; gap: 22px;
   padding: 14px 20px;
-  border-radius: 6px;
+  border-radius: 40px;
   background: var(--cf-orange);
   color: #fff;
   font-size: 14px;
   font-weight: 600;
   text-decoration: none;
-  box-shadow: 0 8px 20px rgba(208, 102, 51, .16);
+  box-shadow: 0 8px 20px rgba(24, 88, 199, .16);
   transition: background .18s, transform .18s;
 }
 .colaflow-primary-link:hover { background: var(--cf-orange-dark); color: #fff; text-decoration: none; transform: translateY(-1px); }
@@ -141,17 +141,17 @@ body.colaflow-public-page footer.page-footer {
   display: flex; align-items: center; gap: 12px;
   margin-top: 62px; color: #7c8796; font-size: 12px; letter-spacing: .3px;
 }
-.colaflow-proof-line { width: 34px; height: 1px; background: #d8a183; }
+.colaflow-proof-line { width: 34px; height: 1px; background: #1858c7; }
 .colaflow-login-panel {
   padding: 30px 28px 22px;
   border: 1px solid #e5e8ed;
-  border-radius: 12px;
+  border-radius: 22px;
   background: #fff;
-  box-shadow: 0 22px 60px rgba(23, 43, 67, .08);
+  box-shadow: 0 22px 60px rgba(28, 37, 46, .08);
   scroll-margin-top: 24px;
 }
 .colaflow-login-heading { margin-bottom: 22px; }
-.colaflow-login-kicker { color: #b16d49; font-size: 9px; letter-spacing: 1.5px; }
+.colaflow-login-kicker { color: #1858c7; font-size: 9px; letter-spacing: 1.5px; }
 .colaflow-login-heading h2 { margin: 10px 0 5px; color: var(--cf-navy); font-size: 23px; font-weight: 650; }
 .colaflow-login-heading p { margin: 0; color: #8993a1; font-size: 12px; }
 .colaflow-login-form > .ui.container { width: 100% !important; }
@@ -173,25 +173,25 @@ body.colaflow-public-page footer.page-footer {
   box-shadow: none;
   font-size: 13px;
 }
-.colaflow-login-form .ui.form input:focus { border-color: #d98a61; background: #fff; }
+.colaflow-login-form .ui.form input:focus { border-color: #1858c7; background: #fff; }
 .colaflow-login-form .ui.form .ui.checkbox label { color: #697587; font-size: 12px; }
 .colaflow-login-form .ui.form button.ui.primary.button {
   min-height: 44px;
   margin-top: 4px;
-  border-radius: 6px;
+  border-radius: 40px;
   background: var(--cf-orange);
   font-size: 13px;
   font-weight: 600;
 }
 .colaflow-login-form .ui.form button.ui.primary.button:hover { background: var(--cf-orange-dark); }
-.colaflow-login-form .ui.form a { color: #b86b45; font-size: 12px; }
+.colaflow-login-form .ui.form a { color: #1858c7; font-size: 12px; }
 .colaflow-login-form .ui.message { font-size: 12px; }
 .colaflow-login-form #external-login-navigator { margin-top: 12px; }
 .colaflow-login-form .external-login-link { border-radius: 6px; font-size: 12px; }
 .colaflow-login-form .divider { color: #9aa3af; font-size: 11px; }
 .colaflow-login-form .flex-relaxed-list { padding: 14px 0 0; border: 0; box-shadow: none; }
 .colaflow-login-form .flex-relaxed-list .item { font-size: 12px; color: #7c8796; }
-.colaflow-login-form .flex-relaxed-list .item a { color: #b86b45; }
+.colaflow-login-form .flex-relaxed-list .item a { color: #1858c7; }
 .colaflow-login-foot {
   margin-top: 18px; padding-top: 15px; border-top: 1px solid #eef0f3;
   color: #9aa3af; font-size: 10px; text-align: center; letter-spacing: .5px;
@@ -212,10 +212,10 @@ body.colaflow-public-page footer.page-footer {
 }
 .colaflow-capability {
   min-height: 205px; padding: 27px 28px;
-  border: 1px solid #e9edf1; border-radius: 8px; background: #fff;
+  border: 1px solid #e9edf1; border-radius: 20px; background: #fff;
   transition: border-color .18s, transform .18s;
 }
-.colaflow-capability:hover { border-color: #e6b89f; transform: translateY(-3px); }
+.colaflow-capability:hover { border-color: #9db8eb; transform: translateY(-3px); }
 .colaflow-capability-index { color: var(--cf-orange); font-size: 12px; font-weight: 700; letter-spacing: 1px; }
 .colaflow-capability h3 { margin: 22px 0 9px; color: var(--cf-navy); font-size: 17px; font-weight: 650; }
 .colaflow-capability p { margin: 0; color: var(--cf-muted); font-size: 13px; line-height: 1.85; }
@@ -243,7 +243,7 @@ body.colaflow-public-page footer.page-footer {
 .colaflow-principles {
   display: grid; grid-template-columns: 1fr 1fr; gap: 80px; align-items: center;
   padding: 66px max(32px, calc((100% - 1180px) / 2));
-  background: #edf1f5;
+  background: #f5f7fa;
 }
 .colaflow-principles h2 { margin-bottom: 0; }
 .colaflow-footer {
