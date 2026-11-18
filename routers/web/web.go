@@ -538,6 +538,7 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 	m.Get("/odm/messages/{message_id}/attachments/{attachment_id}", reqSignIn, odm.MessageAttachmentDownload)
 	m.Post("/odm/messages/{message_id}/attachments/{attachment_id}/delete", reqSignIn, odm.MessageAttachmentDelete)
 	m.Post("/odm/projects/{id}/ai-review", reqSignIn, odm.ProjectAIReview)
+	m.Post("/odm/projects/{id}/lifecycle", reqSignIn, odm.ProjectLifecycleUpdate)
 	m.Post("/odm/projects/{id}/orders", reqSignIn, odm.ProjectOrderCreate)
 	m.Post("/odm/projects/{id}/orders/{order_id}/deliveries", reqSignIn, odm.ProjectOrderDeliveryCreate)
 	m.Post("/odm/projects/{id}/orders/{order_id}/payments", reqSignIn, odm.ProjectOrderPaymentCreate)
