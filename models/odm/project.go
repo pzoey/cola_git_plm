@@ -13,6 +13,21 @@ import (
 )
 
 const (
+	ProjectStageDemand      = "demand"
+	ProjectStageAssessment  = "assessment"
+	ProjectStageIntention   = "intention"
+	ProjectStagePrototyping = "prototyping"
+	ProjectStageOrdering    = "ordering"
+	ProjectStageDelivery    = "delivery"
+	ProjectStageCollection  = "collection"
+	ProjectStageClosed      = "closed"
+
+	ProjectStateActive     = "active"
+	ProjectStatePaused     = "paused"
+	ProjectStateTerminated = "terminated"
+	ProjectStateLost       = "lost"
+	ProjectStateCompleted  = "completed"
+
 	ProjectStatusPendingFollowup = "pending_followup"
 	ProjectStatusNotStarted      = "not_started"
 	ProjectStatusInProgress      = "in_progress"
@@ -38,6 +53,9 @@ type Project struct {
 	CustomerName    string    `xorm:"VARCHAR(255) NOT NULL"`
 	OwnerID         int64     `xorm:"NOT NULL INDEX"`
 	ProjectStatus   string    `xorm:"VARCHAR(30) NOT NULL INDEX"`
+	ProjectStage    string    `xorm:"VARCHAR(30) NOT NULL DEFAULT 'demand' INDEX"`
+	ProjectState    string    `xorm:"VARCHAR(30) NOT NULL DEFAULT 'active' INDEX"`
+	StageUpdatedAt  time.Time `xorm:"DATETIME"`
 	Description     string    `xorm:"TEXT"`
 	TargetQuantity  int64     `xorm:"NOT NULL DEFAULT 0"`
 	TargetAmountFen int64     `xorm:"NOT NULL DEFAULT 0"`
@@ -117,6 +135,23 @@ type ProjectMilestone struct {
 
 func (ProjectMilestone) TableName() string { return "odm_project_milestone" }
 
+// ProjectLifecycleLog records stage and lifecycle-state changes independently
+// from task, order, and milestone statuses.
+type ProjectLifecycleLog struct {
+	ID        int64     `xorm:"pk autoincr"`
+	ProjectID int64     `xorm:"NOT NULL INDEX"`
+	FromStage string    `xorm:"VARCHAR(30)"`
+	ToStage   string    `xorm:"VARCHAR(30)"`
+	FromState string    `xorm:"VARCHAR(30)"`
+	ToState   string    `xorm:"VARCHAR(30)"`
+	Note      string    `xorm:"TEXT"`
+	ActorID   int64     `xorm:"NOT NULL INDEX"`
+	CreatedAt time.Time `xorm:"created INDEX"`
+}
+
+func (ProjectLifecycleLog) TableName() string { return "odm_project_lifecycle_log" }
+
+
 func init() {
 	db.RegisterModel(new(Project))
 	db.RegisterModel(new(ProjectOrder))
@@ -124,6 +159,7 @@ func init() {
 	db.RegisterModel(new(ProjectLog))
 	db.RegisterModel(new(ProjectLogAttachment))
 	db.RegisterModel(new(ProjectMilestone))
+	db.RegisterModel(new(ProjectLifecycleLog))
 }
 
 func GetProjectByID(ctx context.Context, id int64) (*Project, error) {
@@ -158,7 +194,7 @@ func GetProjectByCode(ctx context.Context, code string) (*Project, error) {
 }
 
 // ListProjects returns filtered and paginated sales projects.
-func ListProjects(ctx context.Context, keyword, status string, page, pageSize int) ([]*Project, int64, error) {
+func ListProjects(ctx context.Context, keyword, status, stage string, page, pageSize int) ([]*Project, int64, error) {
 	if page <= 0 {
 		page = 1
 	}
@@ -178,6 +214,10 @@ func ListProjects(ctx context.Context, keyword, status string, page, pageSize in
 	if status = strings.TrimSpace(status); status != "" {
 		countQuery = countQuery.Where("project_status = ?", status)
 		listQuery = listQuery.Where("project_status = ?", status)
+	}
+	if stage = strings.TrimSpace(stage); stage != "" {
+		countQuery = countQuery.Where("project_stage = ?", stage)
+		listQuery = listQuery.Where("project_stage = ?", stage)
 	}
 
 	total, err := countQuery.Count(new(Project))
@@ -205,6 +245,31 @@ func CountProjects(ctx context.Context, status string) (int64, error) {
 		return 0, fmt.Errorf("统计项目失败: %w", err)
 	}
 	return total, nil
+}
+
+func ListProjectLifecycleLogs(ctx context.Context, projectID int64) ([]*ProjectLifecycleLog, error) {
+	items := make([]*ProjectLifecycleLog, 0)
+	err := db.GetEngine(ctx).Where("project_id = ?", projectID).Desc("created_at").Desc("id").Find(&items)
+	if err != nil {
+		return nil, fmt.Errorf("查询项目生命周期记录失败: %w", err)
+	}
+	return items, nil
+}
+
+func InsertProjectLifecycleLog(ctx context.Context, item *ProjectLifecycleLog) error {
+	_, err := db.GetEngine(ctx).Insert(item)
+	if err != nil {
+		return fmt.Errorf("保存项目生命周期记录失败: %w", err)
+	}
+	return nil
+}
+
+func UpdateProjectLifecycle(ctx context.Context, project *Project) error {
+	_, err := db.GetEngine(ctx).ID(project.ID).Cols("project_stage", "project_state", "stage_updated_at", "updated_at").Update(project)
+	if err != nil {
+		return fmt.Errorf("更新项目生命周期失败: %w", err)
+	}
+	return nil
 }
 
 func InsertProject(ctx context.Context, project *Project) error {

@@ -15,6 +15,25 @@ import (
 	user_model "gitea.dev/models/user"
 )
 
+var projectStageLabels = map[string]string{
+	odm_model.ProjectStageDemand: "客户需求",
+	odm_model.ProjectStageAssessment: "评估评审",
+	odm_model.ProjectStageIntention: "确定意向",
+	odm_model.ProjectStagePrototyping: "设计打样",
+	odm_model.ProjectStageOrdering: "正式下单",
+	odm_model.ProjectStageDelivery: "完工出货",
+	odm_model.ProjectStageCollection: "财务收款",
+	odm_model.ProjectStageClosed: "业务结束",
+}
+
+var projectStateLabels = map[string]string{
+	odm_model.ProjectStateActive: "正常推进",
+	odm_model.ProjectStatePaused: "已暂停",
+	odm_model.ProjectStateTerminated: "已终止",
+	odm_model.ProjectStateLost: "未成交",
+	odm_model.ProjectStateCompleted: "已完成",
+}
+
 var projectStatusLabels = map[string]string{
 	odm_model.ProjectStatusPendingFollowup: "待跟进",
 	odm_model.ProjectStatusNotStarted:      "未开始",
@@ -40,6 +59,8 @@ type ProjectSummary struct {
 	*odm_model.Project
 	OwnerName         string
 	StatusLabel       string
+	StageLabel        string
+	StateLabel        string
 	OrderCount        int64
 	OrderQuantity     int64
 	OrderAmountFen    int64
@@ -92,6 +113,7 @@ type ProjectDetailData struct {
 	TaskTotal  int64
 	Logs       []*ProjectLogView
 	Milestones []*ProjectMilestoneView
+	LifecycleLogs []*odm_model.ProjectLifecycleLog
 }
 
 // WorkbenchData is the ODM homepage payload.
@@ -105,6 +127,34 @@ type WorkbenchData struct {
 	RecentProjects     []*ProjectSummary
 	Todos              []*ProjectTaskItem
 	RecentLogs         []*ProjectLogView
+}
+
+func ProjectStageLabel(stage string) string { return projectStageLabels[stage] }
+func ProjectStateLabel(state string) string { return projectStateLabels[state] }
+
+func ChangeProjectLifecycle(ctx context.Context, projectID, actorID int64, stage, state, note string) error {
+	project, err := odm_model.GetProjectByID(ctx, projectID)
+	if err != nil { return err }
+	stage = strings.TrimSpace(stage)
+	state = strings.TrimSpace(state)
+	note = strings.TrimSpace(note)
+	if _, ok := projectStageLabels[stage]; !ok { return fmt.Errorf("项目阶段无效") }
+	if _, ok := projectStateLabels[state]; !ok { return fmt.Errorf("项目状态无效") }
+	if project.ProjectState == odm_model.ProjectStateTerminated && state == odm_model.ProjectStateActive && note == "" {
+		return fmt.Errorf("终止项目重新启动时必须填写原因")
+	}
+	if project.ProjectStage == stage && project.ProjectState == state {
+		return fmt.Errorf("项目阶段和状态没有变化")
+	}
+	log := &odm_model.ProjectLifecycleLog{
+		ProjectID: project.ID, FromStage: project.ProjectStage, ToStage: stage,
+		FromState: project.ProjectState, ToState: state, Note: note, ActorID: actorID,
+	}
+	project.ProjectStage = stage
+	project.ProjectState = state
+	project.StageUpdatedAt = time.Now()
+	if err := odm_model.UpdateProjectLifecycle(ctx, project); err != nil { return err }
+	return odm_model.InsertProjectLifecycleLog(ctx, log)
 }
 
 func ProjectStatusLabel(status string) string {
@@ -190,6 +240,8 @@ func fillProjectSummary(
 	item := &ProjectSummary{
 		Project:           project,
 		StatusLabel:       ProjectStatusLabel(project.ProjectStatus),
+		StageLabel:        projectStageLabels[project.ProjectStage],
+		StateLabel:        projectStateLabels[project.ProjectState],
 		OrderCount:        orderCount,
 		OrderQuantity:     orderQuantity,
 		OrderAmountFen:    orderAmountFen,
@@ -358,10 +410,10 @@ func CreateProject(ctx context.Context, input CreateProjectInput) (*odm_model.Pr
 
 func ListProjectSummaries(
 	ctx context.Context,
-	keyword, status string,
+	keyword, status, stage string,
 	page, pageSize int,
 ) ([]*ProjectSummary, int64, error) {
-	projects, total, err := odm_model.ListProjects(ctx, keyword, status, page, pageSize)
+	projects, total, err := odm_model.ListProjects(ctx, keyword, status, stage, page, pageSize)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -464,6 +516,11 @@ func GetProjectDetail(ctx context.Context, doer *user_model.User, projectID int6
 		})
 	}
 
+	lifecycleLogs, err := odm_model.ListProjectLifecycleLogs(ctx, projectID)
+	if err != nil {
+		return nil, err
+	}
+
 	tasks, taskTotal, err := ListProjectTasksByProjectID(ctx, projectID, 200)
 	if err != nil {
 		return nil, err
@@ -477,6 +534,7 @@ func GetProjectDetail(ctx context.Context, doer *user_model.User, projectID int6
 		TaskTotal:  taskTotal,
 		Logs:       logViews,
 		Milestones: milestoneViews,
+		LifecycleLogs: lifecycleLogs,
 	}, nil
 }
 
@@ -713,7 +771,7 @@ func GetWorkbenchData(ctx context.Context, doer *user_model.User) (*WorkbenchDat
 		return nil, err
 	}
 
-	recentProjects, _, err := ListProjectSummaries(ctx, "", "", 1, 5)
+	recentProjects, _, err := ListProjectSummaries(ctx, "", "", "", 1, 5)
 	if err != nil {
 		return nil, err
 	}

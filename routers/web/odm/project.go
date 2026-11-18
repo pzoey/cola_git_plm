@@ -41,9 +41,10 @@ func ProjectList(ctx *context.Context) {
 	}
 	keyword := ctx.FormTrim("q")
 	status := ctx.FormTrim("status")
+	stage := ctx.FormTrim("stage")
 	pageSize := setting.UI.ExplorePagingNum
 
-	items, total, err := odm_service.ListProjectSummaries(ctx, keyword, status, page, pageSize)
+	items, total, err := odm_service.ListProjectSummaries(ctx, keyword, status, stage, page, pageSize)
 	if err != nil {
 		ctx.ServerErrorAuto(err)
 		return
@@ -52,6 +53,7 @@ func ProjectList(ctx *context.Context) {
 	ctx.Data["Title"] = "项目列表"
 	ctx.Data["Keyword"] = keyword
 	ctx.Data["Status"] = status
+	ctx.Data["Stage"] = stage
 	ctx.Data["Projects"] = items
 	ctx.Data["Total"] = total
 	ctx.Data["Link"] = setting.AppSubURL + "/odm/projects"
@@ -140,6 +142,7 @@ func ProjectDetail(ctx *context.Context) {
 	ctx.Data["HasMoreProjectTasks"] = int64(len(detail.Tasks)) < detail.TaskTotal
 	ctx.Data["Logs"] = detail.Logs
 	ctx.Data["Milestones"] = detail.Milestones
+	ctx.Data["LifecycleLogs"] = detail.LifecycleLogs
 	ctx.Data["AvailableProducts"] = available
 	if ok, err := odm_service.CanAccessProjectMessages(ctx, ctx.Doer, projectID); err != nil {
 		ctx.ServerErrorAuto(err)
@@ -151,6 +154,15 @@ func ProjectDetail(ctx *context.Context) {
 		}
 	}
 	ctx.HTML(http.StatusOK, tplProjectDetail)
+}
+
+// ProjectLifecycleUpdate changes the project's business stage and lifecycle state.
+func ProjectLifecycleUpdate(ctx *context.Context) {
+	projectID := ctx.PathParamInt64("id")
+	err := odm_service.ChangeProjectLifecycle(ctx, projectID, ctx.Doer.ID,
+		ctx.FormTrim("project_stage"), ctx.FormTrim("project_state"), ctx.FormTrim("note"))
+	if err != nil { ctx.Flash.Error(err.Error()) } else { ctx.Flash.Success("项目生命周期已更新") }
+	projectRedirect(ctx, projectID)
 }
 
 // ProjectOrderCreate adds an order to a project.

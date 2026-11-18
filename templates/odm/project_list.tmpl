@@ -26,6 +26,17 @@
 					<input type="text" name="q" value="{{.Keyword}}" placeholder="搜索项目编号、名称或客户">
 					<button class="ui button" type="submit">{{svg "octicon-search"}}</button>
 				</div>
+				<select class="odm-filter-select" name="stage" onchange="this.form.submit()">
+					<option value="" {{if eq .Stage ""}}selected{{end}}>全部业务阶段</option>
+					<option value="demand" {{if eq .Stage "demand"}}selected{{end}}>客户需求</option>
+					<option value="assessment" {{if eq .Stage "assessment"}}selected{{end}}>评估评审</option>
+					<option value="intention" {{if eq .Stage "intention"}}selected{{end}}>确定意向</option>
+					<option value="prototyping" {{if eq .Stage "prototyping"}}selected{{end}}>设计打样</option>
+					<option value="ordering" {{if eq .Stage "ordering"}}selected{{end}}>正式下单</option>
+					<option value="delivery" {{if eq .Stage "delivery"}}selected{{end}}>完工出货</option>
+					<option value="collection" {{if eq .Stage "collection"}}selected{{end}}>财务收款</option>
+					<option value="closed" {{if eq .Stage "closed"}}selected{{end}}>业务结束</option>
+				</select>
 				<select class="odm-filter-select" name="status" onchange="this.form.submit()">
 					<option value="" {{if eq .Status ""}}selected{{end}}>全部状态</option>
 					<option value="pending_followup" {{if eq .Status "pending_followup"}}selected{{end}}>待跟进</option>
@@ -51,7 +62,8 @@
 							<th>项目名称</th>
 							<th>客户</th>
 							<th>项目负责人</th>
-							<th>状态</th>
+							<th>业务阶段</th>
+							<th>项目状态</th>
 							<th class="right aligned">销售数量目标</th>
 							<th class="right aligned">销售金额目标</th>
 							<th class="right aligned">订单数量</th>
@@ -68,7 +80,8 @@
 								</td>
 								<td>{{$item.CustomerName}}</td>
 								<td>{{$item.OwnerName}}</td>
-								<td><span class="ui mini label">{{$item.StatusLabel}}</span></td>
+								<td><span class="ui mini label">{{$item.StageLabel}}</span></td>
+								<td><span class="ui mini label">{{$item.StateLabel}}</span></td>
 								<td class="right aligned">{{$item.TargetQuantity}}</td>
 								<td class="right aligned">{{$item.TargetAmountText}}</td>
 								<td class="right aligned">{{$item.OrderCount}}</td>

@@ -35,6 +35,64 @@
 			</div>
 		</div>
 
+		<div class="ui segment odm-panel">
+			<div class="odm-panel-header">
+				<h3 class="odm-panel-title">项目生命周期</h3>
+				<span class="ui label">{{.Project.StageLabel}}</span>
+				<span class="ui label">{{.Project.StateLabel}}</span>
+			</div>
+			<div class="tw-flex tw-flex-wrap tw-gap-2 tw-items-center tw-mb-3">
+				{{range $key, $label := .ProjectStageLabels}}
+					<span class="ui mini label">{{$label}}</span>
+				{{end}}
+			</div>
+			<form class="ui form" method="post" action="{{AppSubUrl}}/odm/projects/{{.Project.ID}}/lifecycle">
+				{{.CsrfTokenHtml}}
+				<div class="three fields">
+					<div class="field">
+						<label>业务阶段</label>
+						<select name="project_stage">
+							<option value="demand" {{if eq .Project.ProjectStage "demand"}}selected{{end}}>客户需求</option>
+							<option value="assessment" {{if eq .Project.ProjectStage "assessment"}}selected{{end}}>评估评审</option>
+							<option value="intention" {{if eq .Project.ProjectStage "intention"}}selected{{end}}>确定意向</option>
+							<option value="prototyping" {{if eq .Project.ProjectStage "prototyping"}}selected{{end}}>设计打样</option>
+							<option value="ordering" {{if eq .Project.ProjectStage "ordering"}}selected{{end}}>正式下单</option>
+							<option value="delivery" {{if eq .Project.ProjectStage "delivery"}}selected{{end}}>完工出货</option>
+							<option value="collection" {{if eq .Project.ProjectStage "collection"}}selected{{end}}>财务收款</option>
+							<option value="closed" {{if eq .Project.ProjectStage "closed"}}selected{{end}}>业务结束</option>
+						</select>
+					</div>
+					<div class="field">
+						<label>项目状态</label>
+						<select name="project_state">
+							<option value="active" {{if eq .Project.ProjectState "active"}}selected{{end}}>正常推进</option>
+							<option value="paused" {{if eq .Project.ProjectState "paused"}}selected{{end}}>已暂停</option>
+							<option value="terminated" {{if eq .Project.ProjectState "terminated"}}selected{{end}}>已终止</option>
+							<option value="lost" {{if eq .Project.ProjectState "lost"}}selected{{end}}>未成交</option>
+							<option value="completed" {{if eq .Project.ProjectState "completed"}}selected{{end}}>已完成</option>
+						</select>
+					</div>
+					<div class="field">
+						<label>变更说明</label>
+						<input type="text" name="note" placeholder="阶段推进、回退或状态调整原因">
+					</div>
+				</div>
+				<button class="ui primary button" type="submit">保存生命周期</button>
+			</form>
+			{{if .LifecycleLogs}}
+				<div class="ui relaxed divided list tw-mt-3">
+					{{range $log := .LifecycleLogs}}
+						<div class="item">
+							<div class="content">
+								<div class="header">{{if $log.FromStage}}{{$log.FromStage}}{{else}}新建{{end}} → {{$log.ToStage}} · {{$log.FromState}} → {{$log.ToState}}</div>
+								<div class="description">{{$log.Note}} · {{DateUtils.AbsoluteShort $log.CreatedAt}}</div>
+							</div>
+						</div>
+					{{end}}
+				</div>
+			{{end}}
+		</div>
+
 		{{if .Project.Description}}
 			<div class="ui segment odm-panel">
 				<div class="text grey tw-text-sm tw-mb-1">项目描述</div>
