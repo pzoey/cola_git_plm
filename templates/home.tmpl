@@ -1,51 +1,99 @@
 {{template "base/head" .}}
-<div role="main" aria-label="{{if .IsSigned}}{{ctx.Locale.Tr "dashboard"}}{{else}}{{ctx.Locale.Tr "home_title"}}{{end}}" class="page-content home">
-	<div class="tw-mb-8 tw-px-8">
-		<div class="center">
-			<img class="logo" width="220" height="220" src="{{AssetUrlPrefix}}/img/logo.svg" alt="{{ctx.Locale.Tr "logo"}}">
-			<div class="hero">
-				<h1 class="ui icon header title tw-text-balance">
-					{{AppName}}
-				</h1>
-				<h2 class="tw-text-balance">{{ctx.Locale.Tr "startpage.app_desc"}}</h2>
-			</div>
-		</div>
-	</div>
-	<div class="ui stackable middle very relaxed page grid">
-		<div class="eight wide center column">
-			<h1 class="hero ui icon header">
-				{{svg "octicon-flame"}} {{ctx.Locale.Tr "startpage.install"}}
-			</h1>
-			<p class="large tw-text-balance">
-				{{ctx.Locale.Tr "startpage.install_desc" "https://docs.gitea.com/installation/install-from-binary" "https://github.com/go-gitea/gitea/tree/master/docker" "https://docs.gitea.com/installation/install-from-package"}}
-			</p>
-		</div>
-		<div class="eight wide center column">
-			<h1 class="hero ui icon header">
-				{{svg "octicon-device-desktop"}} {{ctx.Locale.Tr "startpage.platform"}}
-			</h1>
-			<p class="large tw-text-balance">
-				{{ctx.Locale.Tr "startpage.platform_desc" "https://go.dev/"}}
-			</p>
-		</div>
-	</div>
-	<div class="ui stackable middle very relaxed page grid">
-		<div class="eight wide center column">
-			<h1 class="hero ui icon header">
-				{{svg "octicon-rocket"}} {{ctx.Locale.Tr "startpage.lightweight"}}
-			</h1>
-			<p class="large tw-text-balance">
-				{{ctx.Locale.Tr "startpage.lightweight_desc"}}
-			</p>
-		</div>
-		<div class="eight wide center column">
-			<h1 class="hero ui icon header">
-				{{svg "octicon-code"}} {{ctx.Locale.Tr "startpage.license"}}
-			</h1>
-			<p class="large tw-text-balance">
-				{{ctx.Locale.Tr "startpage.license_desc" "https://gitea.dev" "gitea.dev" "https://github.com/go-gitea/gitea"}}
-			</p>
-		</div>
-	</div>
-</div>
+<main class="colaflow-landing" id="top">
+  <header class="colaflow-header">
+    <a class="colaflow-brand" href="{{AppSubUrl}}/" aria-label="ColaFlow 首页">
+      <span class="colaflow-brand-mark">C</span>
+      <span class="colaflow-brand-name">ColaFlow</span>
+    </a>
+    <nav class="colaflow-nav" aria-label="主导航">
+      <a href="#platform">平台能力</a>
+      <a href="#workflow">业务流程</a>
+      <a href="#principles">产品原则</a>
+    </nav>
+    <a class="colaflow-header-login" href="#colaflow-login">登录系统 <span aria-hidden="true">↗</span></a>
+  </header>
+
+  <section class="colaflow-hero">
+    <div class="colaflow-hero-copy">
+      <div class="colaflow-eyebrow"><span></span> BUSINESS FLOW & ENGINEERING COLLABORATION</div>
+      <h1>从客户需求，<br><em>到项目推进与产品交付。</em></h1>
+      <p class="colaflow-hero-description">ColaFlow 将客户、项目、需求、任务与工程变更连接在同一条业务链路中，让过程清晰可见，让每一次交付都有据可循。</p>
+      <div class="colaflow-hero-actions">
+        <a class="colaflow-primary-link" href="#colaflow-login">进入工作台 <span aria-hidden="true">→</span></a>
+        <a class="colaflow-text-link" href="#platform">了解平台能力 <span aria-hidden="true">↓</span></a>
+      </div>
+      <div class="colaflow-proof"><span class="colaflow-proof-line"></span> 业务过程管理 · 工程协同 · 版本化知识</div>
+    </div>
+
+    <aside class="colaflow-login-panel" id="colaflow-login">
+      <div class="colaflow-login-heading">
+        <div class="colaflow-login-kicker">COLAFLOW WORKSPACE</div>
+        <h2>登录工作台</h2>
+        <p>使用企业账号继续工作</p>
+      </div>
+      <div class="colaflow-login-form">
+        {{template "user/auth/signin_inner" .}}
+      </div>
+      <div class="colaflow-login-foot">安全连接 · 企业协作空间</div>
+    </aside>
+  </section>
+
+  <section class="colaflow-capabilities" id="platform">
+    <div class="colaflow-section-heading">
+      <div class="colaflow-section-kicker">ONE CONNECTED WORKFLOW</div>
+      <h2>让业务与工程，沿着同一条主线协作</h2>
+      <p>减少信息断点，让业务决策、执行过程与工程成果彼此关联。</p>
+    </div>
+    <div class="colaflow-capability-grid">
+      <article class="colaflow-capability">
+        <div class="colaflow-capability-index">01</div>
+        <h3>客户与项目</h3>
+        <p>集中管理客户关系、销售项目与订单目标，持续跟进业务进展。</p>
+      </article>
+      <article class="colaflow-capability">
+        <div class="colaflow-capability-index">02</div>
+        <h3>需求与任务</h3>
+        <p>将项目目标逐步拆解为需求和执行任务，明确责任、状态与交付节点。</p>
+      </article>
+      <article class="colaflow-capability">
+        <div class="colaflow-capability-index">03</div>
+        <h3>工程与版本</h3>
+        <p>让工程资料、BOM 与变更记录保持版本关联，形成可追溯的交付依据。</p>
+      </article>
+    </div>
+  </section>
+
+  <section class="colaflow-workflow" id="workflow">
+    <div class="colaflow-workflow-intro">
+      <div class="colaflow-section-kicker">FROM REQUEST TO DELIVERY</div>
+      <h2>过程有连接，<br>成果有依据。</h2>
+      <p>业务信息不再散落在不同表格与沟通记录中。ColaFlow 以项目为上下文，串联需求、任务、工程工单与版本交付。</p>
+    </div>
+    <div class="colaflow-flow-steps">
+      <div class="colaflow-flow-step"><span>01</span><strong>客户与项目</strong><small>业务目标</small></div>
+      <div class="colaflow-flow-connector"></div>
+      <div class="colaflow-flow-step"><span>02</span><strong>项目需求</strong><small>目标拆解</small></div>
+      <div class="colaflow-flow-connector"></div>
+      <div class="colaflow-flow-step"><span>03</span><strong>执行任务</strong><small>责任落实</small></div>
+      <div class="colaflow-flow-connector"></div>
+      <div class="colaflow-flow-step"><span>04</span><strong>工程变更</strong><small>过程留痕</small></div>
+      <div class="colaflow-flow-connector"></div>
+      <div class="colaflow-flow-step"><span>05</span><strong>版本交付</strong><small>成果沉淀</small></div>
+    </div>
+  </section>
+
+  <section class="colaflow-principles" id="principles">
+    <div>
+      <div class="colaflow-section-kicker">PRODUCT PRINCIPLES</div>
+      <h2>尊重现有业务，<br>让协作自然发生。</h2>
+    </div>
+    <p>ColaFlow 不要求企业推倒重来，而是以清晰的业务对象和连续的过程记录连接日常工作。Git 提供可靠的版本基础，业务模型承载真实协作，AI 在需要时提供理解与辅助。</p>
+  </section>
+
+  <footer class="colaflow-footer">
+    <a class="colaflow-footer-brand" href="#top">ColaFlow</a>
+    <span>让业务过程清晰，让工程交付有据可循。</span>
+    <a href="https://www.colacodeai.com" target="_blank" rel="noopener noreferrer">可乐可得 AI ↗</a>
+  </footer>
+</main>
 {{template "base/footer" .}}
