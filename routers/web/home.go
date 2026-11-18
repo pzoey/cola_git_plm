@@ -17,6 +17,7 @@ import (
 	"gitea.dev/modules/sitemap"
 	"gitea.dev/modules/structs"
 	"gitea.dev/modules/templates"
+	"gitea.dev/routers/web/auth"
 	"gitea.dev/routers/web/feed"
 	"gitea.dev/routers/web/user"
 	"gitea.dev/services/context"
@@ -32,10 +33,6 @@ func Home(ctx *context.Context) {
 	if ctx.IsSigned {
 		user.Dashboard(ctx)
 		return
-	} else if setting.LandingPageURL != setting.LandingPageHome {
-		// Check non-logged users landing page
-		ctx.Redirect(setting.AppSubURL + string(setting.LandingPageURL))
-		return
 	}
 
 	// Check auto-login.
@@ -44,6 +41,7 @@ func Home(ctx *context.Context) {
 		return
 	}
 
+	auth.PrepareSignInPageData(ctx)
 	ctx.Data["PageIsHome"] = true
 	ctx.Data["IsRepoIndexerEnabled"] = setting.Indexer.RepoIndexerEnabled
 	ctx.HTML(http.StatusOK, tplHome)
