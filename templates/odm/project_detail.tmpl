@@ -42,9 +42,13 @@
 				<span class="ui label">{{.Project.StateLabel}}</span>
 			</div>
 			<div class="tw-flex tw-flex-wrap tw-gap-2 tw-items-center tw-mb-3">
-				{{range $key, $label := .ProjectStageLabels}}
-					<span class="ui mini label">{{$label}}</span>
-				{{end}}
+				<span class="ui mini {{if eq .Project.ProjectStage "demand"}}primary{{end}} label">1 客户需求</span>
+				<span class="ui mini {{if eq .Project.ProjectStage "assessment"}}primary{{end}} label">2 评估评审</span>
+				<span class="ui mini {{if eq .Project.ProjectStage "intention"}}primary{{end}} label">3 确定意向</span>
+				<span class="ui mini {{if eq .Project.ProjectStage "prototyping"}}primary{{end}} label">4 设计打样</span>
+				<span class="ui mini {{if eq .Project.ProjectStage "ordering"}}primary{{end}} label">5 正式下单</span>
+				<span class="ui mini {{if eq .Project.ProjectStage "delivery"}}primary{{end}} label">6 完工出货</span>
+				<span class="ui mini {{if eq .Project.ProjectStage "collection"}}primary{{end}} label">7 财务收款</span>
 			</div>
 			<form class="ui form" method="post" action="{{AppSubUrl}}/odm/projects/{{.Project.ID}}/lifecycle">
 				{{.CsrfTokenHtml}}
