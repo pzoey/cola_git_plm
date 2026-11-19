@@ -816,7 +816,7 @@ func GetWorkbenchData(ctx context.Context, doer *user_model.User) (*WorkbenchDat
 		userID = doer.ID
 	}
 
-	projectCount, err := odm_model.CountProjects(ctx, "")
+	projectCount, err := odm_model.CountProjectsForUser(ctx, userID, "")
 	if err != nil {
 		return nil, err
 	}
