@@ -1,3 +1,5 @@
+> **ColaGitPLM：** 正式业务资料统一从[文档入口](docs/README.md)阅读。业务规则以PRD为准；下方保留Gitea底座的开发与开源说明。
+
 # Gitea
 
 [![](https://github.com/go-gitea/gitea/actions/workflows/release-nightly.yml/badge.svg?branch=main)](https://github.com/go-gitea/gitea/actions/workflows/release-nightly.yml?query=branch%3Amain "Release Nightly")
