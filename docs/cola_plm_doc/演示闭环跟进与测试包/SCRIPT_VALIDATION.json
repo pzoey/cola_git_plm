@@ -1,0 +1,19 @@
+{
+  "scope": "Disposable SQLite SQL-logic tests only; not application acceptance",
+  "checks": [
+    "PASS: six master-data tables, exact expected counts",
+    "PASS: repeat seed is idempotent",
+    "PASS: late collision rolls back earlier inserts, no overwrite",
+    "PASS: missing/disabled administrator blocks all business inserts",
+    "PASS: observed schema mismatch blocks seed",
+    "PASS: unimplemented target schema is BLOCKED, not PASS",
+    "PASS: absent workflow subjects never produce vacuous PASS_DB",
+    "PASS: read-only invariants accept matching local samples and reject wrong BOM/source SHA/payment totals",
+    "PASS: 60 SQL case definitions, repeat import safe, empty evidence cannot PASS",
+    "PASS: absent results keep 25/39/55 gates NOT_READY; unfilled actual build SHA is rejected",
+    "PASS: dependency order is acyclic and complete",
+    "PASS: namespace substitution is single-pass and does not corrupt prefixes"
+  ],
+  "mysql_runtime_tested": false,
+  "remote_database_access": false
+}

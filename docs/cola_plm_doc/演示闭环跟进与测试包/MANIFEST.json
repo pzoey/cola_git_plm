@@ -1,0 +1,143 @@
+{
+  "package_version": "1.0",
+  "date": "2026-11-19",
+  "repository": "pzoey/cola_git_plm",
+  "branch": "main",
+  "source_commit": "0c41a5c86399205bae2bb66c970ed781e2d3f88c",
+  "prd": "V1.3",
+  "detailed_design": "V1.2",
+  "case_count": 60,
+  "application_tests_executed": false,
+  "files": [
+    {
+      "path": "01_演示闭环跟进事项清单.md",
+      "sha256": "6c5cf9f8fd4445da130dd3129d0008b06999cc7d6ef62aca3ddc761514865f6f",
+      "bytes": 16781
+    },
+    {
+      "path": "02_快速测试与实施说明.md",
+      "sha256": "bc4ae005614cbaa053be6706fba83401f70809bf2c789f079d012a90f3982b91",
+      "bytes": 53344
+    },
+    {
+      "path": "README.md",
+      "sha256": "e299414e24c4f5cd7f9ece8f7bfc6eb111897b21c75c26f60402246133312325",
+      "bytes": 2615
+    },
+    {
+      "path": "SCRIPT_VALIDATION.json",
+      "sha256": "dcedd893d866353c045caf31a104465ee42b39470d2cb58ecd26b8c7f05183bf",
+      "bytes": 1017
+    },
+    {
+      "path": "SCRIPT_VALIDATION.md",
+      "sha256": "2a4a0e77b8997c967d054dc3f522707d0474cb88b2f30dedd743043f68fc5c22",
+      "bytes": 1906
+    },
+    {
+      "path": "profiles/demo.json",
+      "sha256": "7e6ab4a6a17dff2440e060439bba882d8ce4cb369802d0d86da6060533484661",
+      "bytes": 911
+    },
+    {
+      "path": "profiles/test_cases.json",
+      "sha256": "a401ec01e8681bdda3e2d6cfa21005cf02eafb61f3d2bab740cc5f47ee56c529",
+      "bytes": 42878
+    },
+    {
+      "path": "sample_files/v1/packaging.md",
+      "sha256": "5460192abad147153f795bb64d56f9d5576e46cc09c25e9e9d75576c2f779e4c",
+      "bytes": 189
+    },
+    {
+      "path": "sample_files/v1/specification.md",
+      "sha256": "481bcbaf2df3bdb54123d950ef11d2724cfc5a5ca0a91c3592890746f0be93ac",
+      "bytes": 261
+    },
+    {
+      "path": "sample_files/v2/packaging.md",
+      "sha256": "4421069078242e0ac43807b5cf36c5d71b5166195d001754d7d29ed95f9a2dbd",
+      "bytes": 280
+    },
+    {
+      "path": "sample_files/v2/specification.md",
+      "sha256": "b6e9b938580ed3c6c0c72df40cba2afe4d3ba790bcc08c421c75089954b44816",
+      "bytes": 357
+    },
+    {
+      "path": "sql/03_test_case_catalog.sql",
+      "sha256": "e338e183849190d9a6c2ca6e5b58cc97d7e0315b62de7331626ed45988c08e8e",
+      "bytes": 45349
+    },
+    {
+      "path": "sql/06_qa_run_registration.sql.example",
+      "sha256": "96c594123a98863b98053ab30655be5c530b8b45d91a2c8b27a490ca954fcc8e",
+      "bytes": 910
+    },
+    {
+      "path": "sql/07_qa_result_summary.sql",
+      "sha256": "b77e9063dca4487fcf70cfd126941124fdb4f344687823196fe49a5d705c3f58",
+      "bytes": 3202
+    },
+    {
+      "path": "sql/mysql/01_preflight.sql",
+      "sha256": "cfec6dd5108f3b78a5692a977a233cd609a7878ed4c0a5a580c6818c18e30b0e",
+      "bytes": 2862
+    },
+    {
+      "path": "sql/mysql/02_seed_master_data.sql",
+      "sha256": "1979188d63cd85db1bde429bfe6de4e1d0d479dc60743752fa041744106c4957",
+      "bytes": 44556
+    },
+    {
+      "path": "sql/mysql/04_current_db_checks.sql",
+      "sha256": "5561659a1c74576ffea8b9577284a66563f962488a2fec9118371da9236943fc",
+      "bytes": 9727
+    },
+    {
+      "path": "sql/mysql/05_target_schema_readiness.sql",
+      "sha256": "6036cabfe5a5c9ac92e0b0e747573bddaaa993b7c401976c366230a53321e4f4",
+      "bytes": 1737
+    },
+    {
+      "path": "sql/sqlite/01_preflight.sql",
+      "sha256": "8f27c47dc4f95ff20f71b608e13933cedccad8c438aae8c5272a66595f49ddca",
+      "bytes": 2407
+    },
+    {
+      "path": "sql/sqlite/02_seed_master_data.sql",
+      "sha256": "39d7a611afb684e7b1567f0da99805f7bb1a58a46fcd1e180ea07043e9e547e8",
+      "bytes": 43756
+    },
+    {
+      "path": "sql/sqlite/04_current_db_checks.sql",
+      "sha256": "5561659a1c74576ffea8b9577284a66563f962488a2fec9118371da9236943fc",
+      "bytes": 9727
+    },
+    {
+      "path": "sql/sqlite/05_target_schema_readiness.sql",
+      "sha256": "038c49608adf4e7fadcb0153e036ce640c00c5e77228a9f902c4a94997873ae8",
+      "bytes": 1477
+    },
+    {
+      "path": "tools/build_sql.py",
+      "sha256": "b5ecafae5beb36256584668ce98be6aabdf71bef99cb27dd2fa0b06bb0c368a9",
+      "bytes": 27128
+    },
+    {
+      "path": "tools/define_cases.py",
+      "sha256": "2d68a2aee15e89789a45b905ecdca8532d0b950199af590acd5d1868099f9727",
+      "bytes": 30756
+    },
+    {
+      "path": "tools/render_case_guide.py",
+      "sha256": "c2eede61e1d51dd0020f2c196fdf1aafc840c4ee1d74a8e48c8e4e1d020ba951",
+      "bytes": 1065
+    },
+    {
+      "path": "tools/selfcheck_sql.py",
+      "sha256": "5ca88018400ceba1624a7fe980f84645771b6156117d580365c8b418353b6f82",
+      "bytes": 11288
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+-- READ ONLY: candidate field names from SDD / follow-up design, not claimed as implemented.
+-- READY_FOR_REVIEW means fields exist, not correctness. Approvals, board and delivery need final design adapters.
+-- When final migration uses different names, update this script under that migration task. Never create columns here.
+SELECT 'TARGET-REQ' AS check_id, CASE WHEN (SELECT COUNT(DISTINCT column_name) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='odm_project_requirement' AND column_name IN ('id','project_id','product_version_id','owner_id'))=4 THEN 'READY_FOR_REVIEW' ELSE 'BLOCKED_SCHEMA' END AS result;
+SELECT 'TARGET-TASK-SOURCE' AS check_id, CASE WHEN (SELECT COUNT(DISTINCT column_name) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='odm_project_task' AND column_name IN ('source_type','source_id'))=2 THEN 'READY_FOR_REVIEW' ELSE 'BLOCKED_SCHEMA' END AS result;
+SELECT 'TARGET-WORKSPACE-SNAPSHOT' AS check_id, CASE WHEN (SELECT COUNT(DISTINCT column_name) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='odm_commit_workspace' AND column_name IN ('task_id','task_code_snapshot','task_title_snapshot','task_source_type_snapshot','task_source_id_snapshot','task_linked_by','task_linked_at'))=7 THEN 'READY_FOR_REVIEW' ELSE 'BLOCKED_SCHEMA' END AS result;
+SELECT 'TARGET-BOM-BATCH' AS check_id, CASE WHEN (SELECT COUNT(DISTINCT column_name) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='odm_bom_update_record' AND column_name IN ('workspace_id'))=1 THEN 'READY_FOR_REVIEW' ELSE 'BLOCKED_SCHEMA' END AS result;
+SELECT 'TARGET-APPROVAL-DELIVERY-BOARD' AS check_id, 'NEEDS_FINAL_SCHEMA_ADAPTER' AS result;

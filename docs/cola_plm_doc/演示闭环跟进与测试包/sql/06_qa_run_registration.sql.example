@@ -1,0 +1,6 @@
+-- QA DATABASE ONLY. Replace run id, ACTUAL BUILD SHA, date and operator BEFORE execution.
+-- The SHA placeholder intentionally fails the length constraint if unchanged.
+INSERT INTO qa_test_run(run_id,app_commit,profile_id,database_type,started_at,operator_name) VALUES ('CGD1-RUN-001','REPLACE_WITH_ACTUAL_BUILD_SHA','colagitplm_demo_v1','sqlite','REPLACE_WITH_ACTUAL_UTC_TIME','REPLACE_WITH_OPERATOR');
+INSERT INTO qa_test_result(run_id,case_id,result,evidence,note,executed_at) SELECT 'CGD1-RUN-001',c.case_id,'NOT_RUN','','','' FROM qa_test_case c WHERE EXISTS (SELECT 1 FROM qa_test_run WHERE run_id='CGD1-RUN-001') AND NOT EXISTS (SELECT 1 FROM qa_test_result r WHERE r.run_id='CGD1-RUN-001' AND r.case_id=c.case_id);
+-- Do not auto-update to PASS. Record each actual result/evidence after running the application steps.
+-- Use a new run_id for a new build; never overwrite a previous acceptance record.
