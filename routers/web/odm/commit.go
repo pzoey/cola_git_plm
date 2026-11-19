@@ -497,88 +497,18 @@ func RemoveWorkspaceFileChange(ctx *context.Context) {
 	ctx.Redirect(redirectURL)
 }
 
-// CommitForm renders the ODM engineering change form.
+// CommitForm redirects the legacy form URL to the single formal workspace entry.
 func CommitForm(ctx *context.Context) {
 	productID := ctx.PathParamInt64("id")
 	versionID := ctx.FormInt64("version_id")
-
 	if productID <= 0 || versionID <= 0 {
 		ctx.NotFound()
 		return
 	}
-
-	detail, err := odm_service.GetProductDetail(ctx, ctx.Doer, productID)
-	if err != nil {
-		if odm_service.IsErrProductNotExist(err) {
-			ctx.NotFound()
-			return
-		}
-		ctx.ServerErrorAuto(err)
-		return
-	}
-
-	permission, err := access_model.GetIndividualUserRepoPermission(
-		ctx, detail.Repository, ctx.Doer,
-	)
-	if err != nil {
-		ctx.ServerErrorAuto(err)
-		return
-	}
-
-	if !permission.CanWrite(unit_model.TypeCode) {
-		ctx.NotFound()
-		return
-	}
-
-	var currentVersion *odm_service.ProductVersionDisplay
-
-	for i := range detail.Versions {
-		if detail.Versions[i].ID == versionID {
-			currentVersion = &detail.Versions[i]
-			break
-		}
-	}
-
-	if currentVersion == nil || !currentVersion.BranchExists {
-		ctx.NotFound()
-		return
-	}
-
-	workspace, changes, err := odm_service.GetCommitWorkspaceChanges(
-		ctx,
-		ctx.Doer,
-		productID,
-		versionID,
-	)
-	if err != nil {
-		ctx.ServerErrorAuto(err)
-		return
-	}
-
-	if len(changes) == 0 {
-		ctx.Flash.Warning("当前没有待提交的文件变更")
-		ctx.Redirect(fmt.Sprintf(
-			"%s/odm/products/%d/workspace?version_id=%d",
-			setting.AppSubURL, productID, versionID,
-		))
-		return
-	}
-
-	issues, err := odm_service.ListOpenCommitIssues(ctx, productID)
-	if err != nil {
-		ctx.ServerErrorAuto(err)
-		return
-	}
-
-	ctx.Data["Title"] = "提交工程资料变更"
-	ctx.Data["Product"] = detail.Product
-	ctx.Data["CurrentVersion"] = currentVersion
-	ctx.Data["Workspace"] = workspace
-	ctx.Data["Changes"] = changes
-	ctx.Data["ChangeCount"] = len(changes)
-	ctx.Data["OpenIssues"] = issues
-
-	ctx.HTML(http.StatusOK, tplCommitForm)
+	ctx.Redirect(fmt.Sprintf(
+		"%s/odm/products/%d/workspace?version_id=%d#workspace-commit-footer",
+		setting.AppSubURL, productID, versionID,
+	))
 }
 
 // CommitFormPost executes the ODM engineering file commit.
@@ -590,12 +520,6 @@ func CommitFormPost(ctx *context.Context) {
 	changeType := strings.TrimSpace(ctx.FormString("change_type"))
 	reason := strings.TrimSpace(ctx.FormString("reason"))
 	description := strings.TrimSpace(ctx.FormString("description"))
-
-	issueIndex := ctx.FormInt64("issue_index")
-
-	if issueIndex < 0 {
-		issueIndex = 0
-	}
 
 	if productID <= 0 || versionID <= 0 {
 		ctx.NotFound()
@@ -652,7 +576,6 @@ func CommitFormPost(ctx *context.Context) {
 		changeType,
 		reason,
 		description,
-		issueIndex,
 	)
 	if err != nil {
 		if commitSHA != "" {
