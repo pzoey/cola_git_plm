@@ -25,6 +25,9 @@ func taskDetailPath(taskID int64) string {
 
 func loadTaskDetail(ctx *context.Context) *odm_service.ProjectTaskDetailData {
 	taskID := ctx.PathParamInt64("id")
+	task, err := odm_service.GetProjectTaskByID(ctx, taskID)
+	if err != nil { ctx.NotFound(); return nil }
+	if !requireProjectMembership(ctx, task.ProjectID) { return nil }
 	detail, err := odm_service.GetProjectTaskDetail(ctx, taskID)
 	if err != nil {
 		if strings.Contains(err.Error(), "不存在") || strings.Contains(err.Error(), "无效") {
