@@ -436,6 +436,15 @@ func ListProjectSummaries(
 	return items, total, nil
 }
 
+// ListVisibleProjectSummaries enforces team membership at the query boundary.
+func ListVisibleProjectSummaries(ctx context.Context, doer *user_model.User, keyword, status, stage string, page, pageSize int) ([]*ProjectSummary, int64, error) {
+ if doer == nil { return []*ProjectSummary{}, 0, nil }
+ projects, total, err := odm_model.ListProjectsForUser(ctx, doer.ID, keyword, status, stage, page, pageSize)
+ if err != nil { return nil, 0, err }
+ items, err := attachOrderTotals(ctx, projects)
+ return items, total, err
+}
+
 func GetProjectSummary(ctx context.Context, projectID int64) (*ProjectSummary, error) {
 	project, err := odm_model.GetProjectByID(ctx, projectID)
 	if err != nil {
@@ -449,6 +458,7 @@ func GetProjectSummary(ctx context.Context, projectID int64) (*ProjectSummary, e
 }
 
 func GetProjectDetail(ctx context.Context, doer *user_model.User, projectID int64) (*ProjectDetailData, error) {
+	if err := EnsureCanReadProject(ctx, doer, projectID); err != nil { return nil, err }
 	summary, err := GetProjectSummary(ctx, projectID)
 	if err != nil {
 		return nil, err
