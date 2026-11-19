@@ -846,7 +846,13 @@ func GetWorkbenchData(ctx context.Context, doer *user_model.User) (*WorkbenchDat
 	if err != nil {
 		return nil, err
 	}
-	todos, err := decorateProjectTasks(ctx, todoRows)
+	visibleTodos := make([]*odm_model.ProjectTask, 0, len(todoRows))
+	for _, task := range todoRows {
+		allowed, err := CanReadProject(ctx, doer, task.ProjectID)
+		if err != nil { return nil, err }
+		if allowed { visibleTodos = append(visibleTodos, task) }
+	}
+	todos, err := decorateProjectTasks(ctx, visibleTodos)
 	if err != nil {
 		return nil, err
 	}
