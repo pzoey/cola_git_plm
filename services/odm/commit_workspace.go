@@ -15,13 +15,11 @@ import (
 
 	"gitea.dev/models/db"
 	git_model "gitea.dev/models/git"
-	issues_model "gitea.dev/models/issues"
 	odm_model "gitea.dev/models/odm"
 	repo_model "gitea.dev/models/repo"
 	user_model "gitea.dev/models/user"
 	git_module "gitea.dev/modules/git"
 	"gitea.dev/modules/log"
-	issue_service "gitea.dev/services/issue"
 	files_service "gitea.dev/services/repository/files"
 )
 
@@ -836,6 +834,16 @@ func persistWorkspaceCommitSHA(
 	})
 }
 
+// IsValidODMChangeType reports whether a submitted change type is supported by the formal form.
+func IsValidODMChangeType(changeType string) bool {
+	switch strings.TrimSpace(changeType) {
+	case "配方调整", "包装变更", "工艺优化", "资料完善", "问题修正", "其他":
+		return true
+	default:
+		return false
+	}
+}
+
 // CommitODMWorkspace submits all pending workspace changes
 // as one Git commit.
 
@@ -848,7 +856,6 @@ func CommitODMWorkspace(
 	changeType string,
 	reason string,
 	description string,
-	issueIndex int64,
 ) (string, error) {
 	title = strings.TrimSpace(title)
 	changeType = strings.TrimSpace(changeType)
@@ -858,8 +865,11 @@ func CommitODMWorkspace(
 	if doer == nil || doer.ID <= 0 {
 		return "", fmt.Errorf("无效的当前用户")
 	}
-	if title == "" || reason == "" {
-		return "", fmt.Errorf("变更标题和原因不能为空")
+	if title == "" || changeType == "" || reason == "" {
+		return "", fmt.Errorf("变更标题、变更类型和原因不能为空")
+	}
+	if !IsValidODMChangeType(changeType) {
+		return "", fmt.Errorf("不支持的工程变更类型：%s", changeType)
 	}
 
 	// 发版审批期间禁止工程 Commit。
@@ -932,18 +942,6 @@ func CommitODMWorkspace(
 	}
 	if repo.ID != workspace.RepoID {
 		return "", fmt.Errorf("工作区Repository不匹配")
-	}
-
-	// 4. 校验关联工单。
-	var linkedIssue *issues_model.Issue
-	if issueIndex > 0 {
-		linkedIssue, err = issues_model.GetIssueByIndex(ctx, repo.ID, issueIndex)
-		if err != nil {
-			return "", fmt.Errorf("关联工单不存在: %w", err)
-		}
-		if linkedIssue.IsPull || linkedIssue.IsClosed {
-			return "", fmt.Errorf("不能关联已关闭工单或Pull Request")
-		}
 	}
 
 	// 5. 校验分支HEAD。
@@ -1027,14 +1025,6 @@ func CommitODMWorkspace(
 	}
 
 	message += "\n\n产品版本：" + version.VersionCode
-
-	if linkedIssue != nil {
-		message += fmt.Sprintf(
-			"\n\n关联工单：#%d %s",
-			linkedIssue.Index,
-			linkedIssue.Title,
-		)
-	}
 
 	message += "\n\n" + workspaceCommitMarker(workspace.WorkspaceUUID)
 
@@ -1226,21 +1216,6 @@ func CommitODMWorkspace(
 		}
 	}
 
-	// 16. 最后关闭关联工单。
-	if linkedIssue != nil {
-		if err := issue_service.CloseIssue(
-			ctx,
-			linkedIssue,
-			doer,
-			commitSHA,
-		); err != nil {
-			return commitSHA, fmt.Errorf(
-				"工程变更已完成，但工单 #%d 自动关闭失败: %w",
-				linkedIssue.Index,
-				err,
-			)
-		}
-	}
 
 	return commitSHA, nil
 }
@@ -1439,29 +1414,3 @@ func RecoverODMWorkspace(
 	return commitSHA, nil
 }
 
-// ListOpenCommitIssues returns open, non-pull-request issues
-// belonging to the product repository.
-func ListOpenCommitIssues(
-	ctx context.Context,
-	productID int64,
-) (issues_model.IssueList, error) {
-	product, err := odm_model.GetProductByID(ctx, productID)
-	if err != nil {
-		return nil, err
-	}
-
-	issues := make(issues_model.IssueList, 0)
-
-	err = db.GetEngine(ctx).
-		Where("repo_id = ?", product.RepoID).
-		And("is_closed = ?", false).
-		And("is_pull = ?", false).
-		OrderBy("`index` DESC").
-		Limit(200).
-		Find(&issues)
-	if err != nil {
-		return nil, fmt.Errorf("读取产品未关闭工单失败: %w", err)
-	}
-
-	return issues, nil
-}
