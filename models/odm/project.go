@@ -324,11 +324,14 @@ func UpdateProjectLifecycle(ctx context.Context, project *Project) error {
 }
 
 func InsertProject(ctx context.Context, project *Project) error {
-	_, err := db.GetEngine(ctx).Insert(project)
-	if err != nil {
-		return fmt.Errorf("创建项目失败: %w", err)
-	}
-	return nil
+ return db.WithTx(ctx, func(ctx context.Context) error {
+  if _, err := db.GetEngine(ctx).Insert(project); err != nil { return fmt.Errorf("创建项目失败: %w", err) }
+  team := &ProjectTeam{ProjectID: project.ID, TeamLeaderID: project.OwnerID}
+  if _, err := db.GetEngine(ctx).Insert(team); err != nil { return fmt.Errorf("创建项目团队失败: %w", err) }
+  member := &ProjectTeamMember{ProjectTeamID: team.ID, UserID: project.OwnerID, TeamRole: "leader", JoinedAt: time.Now()}
+  if _, err := db.GetEngine(ctx).Insert(member); err != nil { return fmt.Errorf("创建项目负责人成员失败: %w", err) }
+  return nil
+ })
 }
 
 func SumProjectOrders(ctx context.Context, projectIDs []int64) (map[int64]struct {
