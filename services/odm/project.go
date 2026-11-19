@@ -293,7 +293,7 @@ func nextSerialCode(ctx context.Context, prefix string) (string, error) {
 	head := prefix + "-" + day + "-"
 	// Count existing codes with the same prefix today.
 	var count int64
-	count, err := odm_model.CountProjects(ctx, "")
+	count, err := odm_model.CountProjectsForUser(ctx, userID, "")
 	if err != nil && prefix == "PRJ" {
 		return "", err
 	}
@@ -820,7 +820,7 @@ func GetWorkbenchData(ctx context.Context, doer *user_model.User) (*WorkbenchDat
 	if err != nil {
 		return nil, err
 	}
-	activeCount, err := odm_model.CountProjects(ctx, odm_model.ProjectStatusInProgress)
+	activeCount, err := odm_model.CountProjectsForUser(ctx, userID, odm_model.ProjectStatusInProgress)
 	if err != nil {
 		return nil, err
 	}
@@ -832,12 +832,12 @@ func GetWorkbenchData(ctx context.Context, doer *user_model.User) (*WorkbenchDat
 	if err != nil {
 		return nil, err
 	}
-	orderCount, orderAmountFen, err := odm_model.SumAllOrders(ctx)
+	orderCount, orderAmountFen, err := odm_model.SumOrdersForUser(ctx, userID)
 	if err != nil {
 		return nil, err
 	}
 
-	recentProjects, _, err := ListProjectSummaries(ctx, "", "", "", 1, 5)
+	recentProjects, _, err := ListVisibleProjectSummaries(ctx, doer, "", "", "", 1, 5)
 	if err != nil {
 		return nil, err
 	}
@@ -851,7 +851,7 @@ func GetWorkbenchData(ctx context.Context, doer *user_model.User) (*WorkbenchDat
 		return nil, err
 	}
 
-	logs, err := odm_model.ListRecentProjectLogs(ctx, 8)
+	logs, err := odm_model.ListRecentProjectLogsForUser(ctx, userID, 8)
 	if err != nil {
 		return nil, err
 	}
