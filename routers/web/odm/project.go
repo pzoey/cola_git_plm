@@ -25,6 +25,14 @@ const (
 	tplProjectDetail templates.TplName = "odm/project_detail"
 )
 
+// requireProjectMembership denies direct URLs, downloads and writes before data access.
+func requireProjectMembership(ctx *context.Context, projectID int64) bool {
+	allowed, err := odm_service.CanReadProject(ctx, ctx.Doer, projectID)
+	if err != nil { ctx.ServerErrorAuto(err); return false }
+	if !allowed { ctx.NotFound(); return false }
+	return true
+}
+
 func projectRedirect(ctx *context.Context, projectID int64) {
 	ctx.Redirect(fmt.Sprintf("%s/odm/projects/%d", setting.AppSubURL, projectID))
 }
@@ -110,6 +118,7 @@ func ProjectCreate(ctx *context.Context) {
 // ProjectDetail renders the project workbench.
 func ProjectDetail(ctx *context.Context) {
 	projectID := ctx.PathParamInt64("id")
+	if !requireProjectMembership(ctx, projectID) { return }
 	detail, err := odm_service.GetProjectDetail(ctx, ctx.Doer, projectID)
 	if err != nil {
 		ctx.NotFound()
@@ -159,6 +168,7 @@ func ProjectDetail(ctx *context.Context) {
 // ProjectLifecycleUpdate changes the project's business stage and lifecycle state.
 func ProjectLifecycleUpdate(ctx *context.Context) {
 	projectID := ctx.PathParamInt64("id")
+	if !requireProjectMembership(ctx, projectID) { return }
 	err := odm_service.ChangeProjectLifecycle(ctx, projectID, ctx.Doer.ID,
 		ctx.FormTrim("project_stage"), ctx.FormTrim("project_state"), ctx.FormTrim("note"))
 	if err != nil { ctx.Flash.Error(err.Error()) } else { ctx.Flash.Success("项目生命周期已更新") }
@@ -168,6 +178,7 @@ func ProjectLifecycleUpdate(ctx *context.Context) {
 // ProjectOrderCreate adds an order to a project.
 func ProjectOrderCreate(ctx *context.Context) {
 	projectID := ctx.PathParamInt64("id")
+	if !requireProjectMembership(ctx, projectID) { return }
 	err := odm_service.CreateProjectOrder(ctx, odm_service.CreateOrderInput{
 		ProjectID:   projectID,
 		OrderCode:   ctx.FormTrim("order_code"),
@@ -212,6 +223,7 @@ func ProjectOrderPaymentCreate(ctx *context.Context) {
 // ProjectProductAdd links a product to a project.
 func ProjectProductAdd(ctx *context.Context) {
 	projectID := ctx.PathParamInt64("id")
+	if !requireProjectMembership(ctx, projectID) { return }
 	productID := ctx.FormInt64("product_id")
 	err := odm_service.AddProjectProduct(ctx, ctx.Doer, projectID, productID)
 	if err != nil {
@@ -225,6 +237,7 @@ func ProjectProductAdd(ctx *context.Context) {
 // ProjectProductRemove unlinks a product from a project.
 func ProjectProductRemove(ctx *context.Context) {
 	projectID := ctx.PathParamInt64("id")
+	if !requireProjectMembership(ctx, projectID) { return }
 	productID := ctx.PathParamInt64("product_id")
 	err := odm_service.RemoveProjectProduct(ctx, projectID, productID)
 	if err != nil {
@@ -238,6 +251,7 @@ func ProjectProductRemove(ctx *context.Context) {
 // ProjectLogCreate adds a follow-up log, with optional attachments.
 func ProjectLogCreate(ctx *context.Context) {
 	projectID := ctx.PathParamInt64("id")
+	if !requireProjectMembership(ctx, projectID) { return }
 	content := ctx.FormTrim("content")
 
 	logEntry, err := odm_service.CreateProjectLog(ctx, projectID, ctx.Doer.ID, content)
@@ -295,6 +309,7 @@ func ProjectLogCreate(ctx *context.Context) {
 // ProjectLogAttachment downloads a follow-up attachment.
 func ProjectLogAttachment(ctx *context.Context) {
 	projectID := ctx.PathParamInt64("id")
+	if !requireProjectMembership(ctx, projectID) { return }
 	logID := ctx.PathParamInt64("log_id")
 	attachmentID := ctx.PathParamInt64("attachment_id")
 
@@ -320,6 +335,7 @@ func ProjectLogAttachment(ctx *context.Context) {
 // ProjectMilestoneCreate adds a milestone.
 func ProjectMilestoneCreate(ctx *context.Context) {
 	projectID := ctx.PathParamInt64("id")
+	if !requireProjectMembership(ctx, projectID) { return }
 	err := odm_service.CreateProjectMilestone(
 		ctx,
 		projectID,
@@ -338,6 +354,7 @@ func ProjectMilestoneCreate(ctx *context.Context) {
 // ProjectMilestoneComplete marks a milestone as completed.
 func ProjectMilestoneComplete(ctx *context.Context) {
 	projectID := ctx.PathParamInt64("id")
+	if !requireProjectMembership(ctx, projectID) { return }
 	milestoneID := ctx.PathParamInt64("milestone_id")
 	err := odm_service.CompleteProjectMilestone(ctx, projectID, milestoneID)
 	if err != nil {
@@ -351,13 +368,9 @@ func ProjectMilestoneComplete(ctx *context.Context) {
 // ProjectAIReview provides advisory analysis only; it never approves a project.
 func ProjectAIReview(ctx *context.Context) {
 	projectID := ctx.PathParamInt64("id")
+	if !requireProjectMembership(ctx, projectID) { return }
 	project, err := odm_model.GetProjectByID(ctx, projectID)
 	if err != nil {
-		ctx.NotFound()
-		return
-	}
-	// Project-level visibility is currently governed by the project's owner.
-	if ctx.Doer.ID != project.OwnerID && !ctx.Doer.IsAdmin {
 		ctx.NotFound()
 		return
 	}
