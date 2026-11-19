@@ -8,7 +8,6 @@ import (
  "fmt"
 
  "gitea.dev/models/db"
- odm_model "gitea.dev/models/odm"
  user_model "gitea.dev/models/user"
 )
 
