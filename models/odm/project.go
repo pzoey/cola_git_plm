@@ -265,6 +265,27 @@ func ListProjects(ctx context.Context, keyword, status, stage string, page, page
 	return projects, total, nil
 }
 
+// ListProjectsForUser applies membership filtering before pagination and counting.
+func ListProjectsForUser(ctx context.Context, userID int64, keyword, status, stage string, page, pageSize int) ([]*Project, int64, error) {
+ if userID <= 0 { return []*Project{}, 0, nil }
+ if page <= 0 { page = 1 }; if pageSize <= 0 { pageSize = 20 }
+ condition := "id IN (SELECT pt.project_id FROM odm_project_team pt INNER JOIN odm_project_team_member pm ON pm.project_team_id = pt.id WHERE pm.user_id = ?)"
+ countQuery := db.GetEngine(ctx).Table("odm_project").Where(condition, userID)
+ listQuery := db.GetEngine(ctx).Table("odm_project").Where(condition, userID)
+ if keyword = strings.TrimSpace(keyword); keyword != "" {
+  like := "%" + strings.ToLower(keyword) + "%"
+  filter := "(LOWER(project_name) LIKE ? OR LOWER(project_code) LIKE ? OR LOWER(customer_name) LIKE ?)"
+  countQuery = countQuery.And(filter, like, like, like)
+  listQuery = listQuery.And(filter, like, like, like)
+ }
+ if status = strings.TrimSpace(status); status != "" { countQuery = countQuery.And("project_status = ?", status); listQuery = listQuery.And("project_status = ?", status) }
+ if stage = strings.TrimSpace(stage); stage != "" { countQuery = countQuery.And("project_stage = ?", stage); listQuery = listQuery.And("project_stage = ?", stage) }
+ total, err := countQuery.Count(new(Project)); if err != nil { return nil, 0, err }
+ projects := make([]*Project, 0)
+ err = listQuery.Desc("updated_at").Desc("id").Limit(pageSize, (page-1)*pageSize).Find(&projects)
+ return projects, total, err
+}
+
 func CountProjects(ctx context.Context, status string) (int64, error) {
 	sess := db.GetEngine(ctx).Table("odm_project")
 	if status != "" {
