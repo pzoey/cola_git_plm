@@ -286,6 +286,31 @@ func ListProjectsForUser(ctx context.Context, userID int64, keyword, status, sta
  return projects, total, err
 }
 
+// CountProjectsForUser counts only current team-visible projects.
+func CountProjectsForUser(ctx context.Context, userID int64, status string) (int64, error) {
+ if userID <= 0 { return 0, nil }
+ q := db.GetEngine(ctx).Table("odm_project").Where("id IN (SELECT pt.project_id FROM odm_project_team pt INNER JOIN odm_project_team_member pm ON pm.project_team_id = pt.id WHERE pm.user_id = ?)", userID)
+ if status != "" { q = q.And("project_status = ?", status) }
+ return q.Count(new(Project))
+}
+
+// SumOrdersForUser excludes orders from projects outside the current team.
+func SumOrdersForUser(ctx context.Context, userID int64) (int64, int64, error) {
+ if userID <= 0 { return 0, 0, nil }
+ type totals struct { Count int64 `xorm:"cnt"`; Amount int64 `xorm:"amount"` }
+ t := new(totals)
+ _, err := db.GetEngine(ctx).Table("odm_project_order").Select("COUNT(*) AS cnt, COALESCE(SUM(amount_fen), 0) AS amount").Where("order_status <> ? AND project_id IN (SELECT pt.project_id FROM odm_project_team pt INNER JOIN odm_project_team_member pm ON pm.project_team_id = pt.id WHERE pm.user_id = ?)", ProjectOrderStatusCancelled, userID).Get(t)
+ return t.Count, t.Amount, err
+}
+
+// ListRecentProjectLogsForUser prevents dashboard log disclosure.
+func ListRecentProjectLogsForUser(ctx context.Context, userID int64, limit int) ([]*ProjectLog, error) {
+ logs := make([]*ProjectLog, 0)
+ if userID <= 0 { return logs, nil }
+ err := db.GetEngine(ctx).Where("project_id IN (SELECT pt.project_id FROM odm_project_team pt INNER JOIN odm_project_team_member pm ON pm.project_team_id = pt.id WHERE pm.user_id = ?)", userID).Desc("created_at").Desc("id").Limit(limit).Find(&logs)
+ return logs, err
+}
+
 func CountProjects(ctx context.Context, status string) (int64, error) {
 	sess := db.GetEngine(ctx).Table("odm_project")
 	if status != "" {
