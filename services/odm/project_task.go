@@ -521,6 +521,7 @@ func ListProjectTasks(
 		))
 	}
 
+	cond = cond.And(builder.Expr("project_id IN (SELECT pt.project_id FROM odm_project_team pt INNER JOIN odm_project_team_member pm ON pm.project_team_id = pt.id WHERE pm.user_id = ?)", opts.UserID))
 	engine := db.GetEngine(ctx)
 	total, err := engine.Where(cond).Count(new(odm_model.ProjectTask))
 	if err != nil {
@@ -783,6 +784,7 @@ func validateProjectTaskRelations(
 	if _, err := odm_model.GetProjectByID(ctx, projectID); err != nil {
 		return err
 	}
+	if err := EnsureCanReadProject(ctx, doer, projectID); err != nil { return err }
 	if productID < 0 || productVersionID < 0 {
 		return fmt.Errorf("产品关联参数无效")
 	}
