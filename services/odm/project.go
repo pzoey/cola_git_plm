@@ -141,7 +141,14 @@ type WorkbenchData struct {
 func ProjectStageLabel(stage string) string { return projectStageLabels[stage] }
 func ProjectStateLabel(state string) string { return projectStateLabels[state] }
 
+func ensureProjectMemberID(ctx context.Context, projectID, userID int64) error {
+ if userID <= 0 { return fmt.Errorf("用户无效") }
+ doer := &user_model.User{ID: userID}
+ return EnsureCanReadProject(ctx, doer, projectID)
+}
+
 func ChangeProjectLifecycle(ctx context.Context, projectID, actorID int64, stage, state, note string) error {
+	if err := ensureProjectMemberID(ctx, projectID, actorID); err != nil { return err }
 	project, err := odm_model.GetProjectByID(ctx, projectID)
 	if err != nil { return err }
 	stage = strings.TrimSpace(stage)
@@ -628,6 +635,7 @@ type CreateOrderInput struct {
 }
 
 func CreateProjectOrder(ctx context.Context, input CreateOrderInput) error {
+	if err := ensureProjectMemberID(ctx, input.ProjectID, input.CreatedBy); err != nil { return err }
 	if _, err := odm_model.GetProjectByID(ctx, input.ProjectID); err != nil {
 		return err
 	}
@@ -684,6 +692,7 @@ type CreateOrderDeliveryInput struct {
 	DeliveryNo, DeliveryAt, Status, Remark string
 }
 func CreateProjectOrderDelivery(ctx context.Context, input CreateOrderDeliveryInput) error {
+	if err := ensureProjectMemberID(ctx, input.ProjectID, input.CreatedBy); err != nil { return err }
 	order, err := odm_model.GetProjectOrderByID(ctx, input.OrderID)
 	if err != nil { return err }
 	if order.ProjectID != input.ProjectID { return fmt.Errorf("订单不属于当前项目") }
@@ -702,6 +711,7 @@ type CreateOrderPaymentInput struct {
 	Amount, PaidAt, Method, ReferenceNo, Remark string
 }
 func CreateProjectOrderPayment(ctx context.Context, input CreateOrderPaymentInput) error {
+	if err := ensureProjectMemberID(ctx, input.ProjectID, input.CreatedBy); err != nil { return err }
 	order, err := odm_model.GetProjectOrderByID(ctx, input.OrderID)
 	if err != nil { return err }
 	if order.ProjectID != input.ProjectID { return fmt.Errorf("订单不属于当前项目") }
@@ -745,6 +755,7 @@ func RemoveProjectProduct(ctx context.Context, projectID, productID int64) error
 }
 
 func CreateProjectLog(ctx context.Context, projectID, authorID int64, content string) (*odm_model.ProjectLog, error) {
+	if err := ensureProjectMemberID(ctx, projectID, authorID); err != nil { return nil, err }
 	if _, err := odm_model.GetProjectByID(ctx, projectID); err != nil {
 		return nil, err
 	}
@@ -773,6 +784,7 @@ func AddProjectLogAttachment(ctx context.Context, logID int64, fileName, storage
 }
 
 func CreateProjectMilestone(ctx context.Context, projectID, createdBy int64, title, dueDate string) error {
+	if err := ensureProjectMemberID(ctx, projectID, createdBy); err != nil { return err }
 	if _, err := odm_model.GetProjectByID(ctx, projectID); err != nil {
 		return err
 	}
