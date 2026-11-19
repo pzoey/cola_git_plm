@@ -149,11 +149,6 @@ func CommitWorkspace(ctx *context.Context) {
 		return
 	}
 
-	issues, err := odm_service.ListOpenCommitIssues(ctx, productID)
-	if err != nil {
-		ctx.ServerErrorAuto(err)
-		return
-	}
 
 	ctx.Data["BOMLines"] = bomLines
 	ctx.Data["BOMMaterials"] = materials
@@ -162,7 +157,6 @@ func CommitWorkspace(ctx *context.Context) {
 	ctx.Data["FileChangeCount"] = len(changes)
 	ctx.Data["BOMChangeCount"] = len(bomPreview.Changes)
 	ctx.Data["ChangeCount"] = len(workspaceItems)
-	ctx.Data["OpenIssues"] = issues
 
 	workspaceTab := ctx.FormString("tab")
 	if workspaceTab != "bom" {
