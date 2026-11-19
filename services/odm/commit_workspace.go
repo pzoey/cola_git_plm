@@ -11,7 +11,7 @@ import (
 	"path"
 	"strings"
 	"time"
-	"uuid"
+	"github.com/google/uuid"
 
 	"gitea.dev/models/db"
 	git_model "gitea.dev/models/git"
