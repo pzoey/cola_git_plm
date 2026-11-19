@@ -201,6 +201,7 @@ func ProjectOrderCreate(ctx *context.Context) {
 
 func ProjectOrderDeliveryCreate(ctx *context.Context) {
 	projectID, orderID := ctx.PathParamInt64("id"), ctx.PathParamInt64("order_id")
+	if !requireProjectMembership(ctx, projectID) { return }
 	err := odm_service.CreateProjectOrderDelivery(ctx, odm_service.CreateOrderDeliveryInput{
 		ProjectID: projectID, OrderID: orderID, Quantity: ctx.FormInt64("quantity"),
 		DeliveryNo: ctx.FormTrim("delivery_no"), DeliveryAt: ctx.FormTrim("delivery_at"),
@@ -211,6 +212,7 @@ func ProjectOrderDeliveryCreate(ctx *context.Context) {
 }
 func ProjectOrderPaymentCreate(ctx *context.Context) {
 	projectID, orderID := ctx.PathParamInt64("id"), ctx.PathParamInt64("order_id")
+	if !requireProjectMembership(ctx, projectID) { return }
 	err := odm_service.CreateProjectOrderPayment(ctx, odm_service.CreateOrderPaymentInput{
 		ProjectID: projectID, OrderID: orderID, Amount: ctx.FormTrim("amount"), PaidAt: ctx.FormTrim("paid_at"),
 		Method: ctx.FormTrim("payment_method"), ReferenceNo: ctx.FormTrim("reference_no"),
