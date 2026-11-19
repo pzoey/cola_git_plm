@@ -187,6 +187,18 @@
 						placeholder="例如：更新产品配方及包装资料" required>
 				</div>
 				<div class="required field">
+					<label>变更类型</label>
+					<select name="change_type" required>
+						<option value="">请选择变更类型</option>
+						<option value="配方调整">配方调整</option>
+						<option value="包装变更">包装变更</option>
+						<option value="工艺优化">工艺优化</option>
+						<option value="资料完善">资料完善</option>
+						<option value="问题修正">问题修正</option>
+						<option value="其他">其他</option>
+					</select>
+				</div>
+				<div class="required field">
 					<label>变更原因</label>
 					<textarea name="reason" rows="3"
 						placeholder="说明本次工程变更的原因" required></textarea>
@@ -195,17 +207,6 @@
 					<label>变更说明</label>
 					<textarea name="description" rows="3"
 						placeholder="补充本次文件及 BOM 变更的具体内容"></textarea>
-				</div>
-				<div class="field">
-					<label>关联工单（可选）</label>
-					<select name="issue_index">
-						<option value="">不关联工单</option>
-						{{range $issue := .OpenIssues}}
-							<option value="{{$issue.Index}}">
-								#{{$issue.Index}} - {{$issue.Title}}
-							</option>
-						{{end}}
-					</select>
 				</div>
 				<div class="ui divider"></div>
 				<div class="tw-flex tw-items-center tw-justify-between tw-flex-wrap tw-gap-3">
