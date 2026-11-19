@@ -142,7 +142,7 @@ func TaskCreate(ctx *context.Context) {
 }
 
 func loadTaskFormOptions(ctx *context.Context) error {
-	projects, _, err := odm_model.ListProjects(ctx, "", "", "", 1, 1000)
+	projects, _, err := odm_model.ListProjectsForUser(ctx, ctx.Doer.ID, "", "", "", 1, 1000)
 	if err != nil {
 		return err
 	}
@@ -161,7 +161,7 @@ func loadTaskFormOptions(ctx *context.Context) error {
 	}
 
 	links := make([]*odm_model.ProjectProduct, 0)
-	if err := db.GetEngine(ctx).Find(&links); err != nil {
+	if err := db.GetEngine(ctx).Where("project_id IN (SELECT pt.project_id FROM odm_project_team pt INNER JOIN odm_project_team_member pm ON pm.project_team_id = pt.id WHERE pm.user_id = ?)", ctx.Doer.ID).Find(&links); err != nil {
 		return err
 	}
 	productProjects := map[int64][]int64{}
