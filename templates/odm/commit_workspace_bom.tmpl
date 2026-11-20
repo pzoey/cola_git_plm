@@ -70,6 +70,8 @@
                         data-confirm="确定暂存删除该 BOM 明细吗？">
                         {{$.CsrfTokenHtml}}
                         <input type="hidden" name="version_id" value="{{$.CurrentVersion.ID}}">
+                        <input type="hidden" name="workspace_uuid" value="{{$.Workspace.WorkspaceUUID}}">
+                        <input type="hidden" name="workspace_revision" value="{{$.Workspace.WorkspaceRevision}}">
                         <button type="submit" class="ui tiny basic red button">删除</button>
                     </form>
                     {{else}}
@@ -97,6 +99,8 @@
 
             {{.CsrfTokenHtml}}
             <input type="hidden" name="version_id" value="{{.CurrentVersion.ID}}">
+            <input type="hidden" name="workspace_uuid" value="{{.Workspace.WorkspaceUUID}}">
+            <input type="hidden" name="workspace_revision" value="{{.Workspace.WorkspaceRevision}}">
             <input type="hidden" name="material_id" id="bom-material-id">
 
             <div class="required field">
@@ -195,3 +199,4 @@
 </dialog>
 
 {{end}}
+

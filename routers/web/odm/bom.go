@@ -19,6 +19,11 @@ func BOMCreate(ctx *context.Context) {
 		bomRedirectError(ctx, productID, versionID, err)
 		return
 	}
+	expected, err := readWorkspaceExpectation(ctx)
+	if err != nil {
+		bomRedirectError(ctx, productID, versionID, err)
+		return
+	}
 
 	input := odm_service.BOMLineInput{
 		MaterialID: ctx.FormInt64("material_id"),
@@ -28,7 +33,7 @@ func BOMCreate(ctx *context.Context) {
 	}
 
 	if err := odm_service.CreateBOMLineChange(
-		ctx, versionID, ctx.Doer.ID, input,
+		ctx, versionID, ctx.Doer.ID, input, expected,
 	); err != nil {
 		bomRedirectError(ctx, productID, versionID, err)
 		return
@@ -46,6 +51,11 @@ func BOMUpdate(ctx *context.Context) {
 		bomRedirectError(ctx, productID, versionID, err)
 		return
 	}
+	expected, err := readWorkspaceExpectation(ctx)
+	if err != nil {
+		bomRedirectError(ctx, productID, versionID, err)
+		return
+	}
 
 	input := odm_service.BOMLineInput{
 		MaterialID: ctx.FormInt64("material_id"),
@@ -55,7 +65,7 @@ func BOMUpdate(ctx *context.Context) {
 	}
 
 	if err := odm_service.UpdateBOMLineChange(
-		ctx, versionID, bomID, ctx.Doer.ID, input,
+		ctx, versionID, bomID, ctx.Doer.ID, input, expected,
 	); err != nil {
 		bomRedirectError(ctx, productID, versionID, err)
 		return
@@ -73,9 +83,14 @@ func BOMDelete(ctx *context.Context) {
 		bomRedirectError(ctx, productID, versionID, err)
 		return
 	}
+	expected, err := readWorkspaceExpectation(ctx)
+	if err != nil {
+		bomRedirectError(ctx, productID, versionID, err)
+		return
+	}
 
 	if err := odm_service.DeleteBOMLineChange(
-		ctx, versionID, bomID, ctx.Doer.ID,
+		ctx, versionID, bomID, ctx.Doer.ID, expected,
 	); err != nil {
 		bomRedirectError(ctx, productID, versionID, err)
 		return
@@ -93,9 +108,14 @@ func BOMChangeCancel(ctx *context.Context) {
 		bomRedirectError(ctx, productID, versionID, err)
 		return
 	}
+	expected, err := readWorkspaceExpectation(ctx)
+	if err != nil {
+		bomRedirectError(ctx, productID, versionID, err)
+		return
+	}
 
 	if err := odm_service.CancelBOMLineChange(
-		ctx, recordID, ctx.Doer.ID,
+		ctx, versionID, recordID, ctx.Doer.ID, expected,
 	); err != nil {
 		bomRedirectError(ctx, productID, versionID, err)
 		return

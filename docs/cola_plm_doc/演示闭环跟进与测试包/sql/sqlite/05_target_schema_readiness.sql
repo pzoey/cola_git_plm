@@ -4,5 +4,15 @@
 SELECT 'TARGET-REQ' AS check_id, CASE WHEN (SELECT COUNT(DISTINCT name) FROM pragma_table_info('odm_project_requirement') WHERE name IN ('id','project_id','product_version_id','owner_id'))=4 THEN 'READY_FOR_REVIEW' ELSE 'BLOCKED_SCHEMA' END AS result;
 SELECT 'TARGET-TASK-SOURCE' AS check_id, CASE WHEN (SELECT COUNT(DISTINCT name) FROM pragma_table_info('odm_project_task') WHERE name IN ('source_type','source_id'))=2 THEN 'READY_FOR_REVIEW' ELSE 'BLOCKED_SCHEMA' END AS result;
 SELECT 'TARGET-WORKSPACE-SNAPSHOT' AS check_id, CASE WHEN (SELECT COUNT(DISTINCT name) FROM pragma_table_info('odm_commit_workspace') WHERE name IN ('task_id','task_code_snapshot','task_title_snapshot','task_source_type_snapshot','task_source_id_snapshot','task_linked_by','task_linked_at'))=7 THEN 'READY_FOR_REVIEW' ELSE 'BLOCKED_SCHEMA' END AS result;
-SELECT 'TARGET-BOM-BATCH' AS check_id, CASE WHEN (SELECT COUNT(DISTINCT name) FROM pragma_table_info('odm_bom_update_record') WHERE name IN ('workspace_id'))=1 THEN 'READY_FOR_REVIEW' ELSE 'BLOCKED_SCHEMA' END AS result;
+SELECT 'TARGET-BOM-BATCH' AS check_id, CASE WHEN (SELECT COUNT(DISTINCT name) FROM pragma_table_info('odm_bom_update_record') WHERE name IN ('workspace_uuid'))=1 THEN 'READY_FOR_REVIEW' ELSE 'BLOCKED_SCHEMA' END AS result;
 SELECT 'TARGET-APPROVAL-DELIVERY-BOARD' AS check_id, 'NEEDS_FINAL_SCHEMA_ADAPTER' AS result;
+
+
+SELECT 'TARGET-W09-WORKSPACE-CAS' AS check_id,
+CASE WHEN (SELECT COUNT(DISTINCT name) FROM pragma_table_info('odm_commit_workspace')
+ WHERE name IN ('workspace_revision','content_hash','frozen_revision','frozen_content_hash'))=4
+THEN 'READY_FOR_REVIEW' ELSE 'BLOCKED_SCHEMA' END AS result;
+SELECT 'TARGET-W09-VERSION-COORDINATION' AS check_id,
+CASE WHEN (SELECT COUNT(DISTINCT name) FROM pragma_table_info('odm_product_version')
+ WHERE name IN ('active_workspace_id','active_release_id','coordination_revision'))=3
+THEN 'READY_FOR_REVIEW' ELSE 'BLOCKED_SCHEMA' END AS result;

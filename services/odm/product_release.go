@@ -63,7 +63,7 @@ func ListProductReleases(
 }
 
 // CreateProductRelease creates an immutable release candidate.
-func CreateProductRelease(
+func createProductRelease(
 	ctx context.Context,
 	productID int64,
 	versionID int64,
@@ -114,6 +114,8 @@ func CreateProductRelease(
 			ODMWorkspaceStatusOpen,
 			ODMWorkspaceStatusCommitting,
 			ODMWorkspaceStatusRecoveryRequired,
+			"pending_approval",
+			"approved_pending_commit",
 		).
 		Find(&workspaces)
 	if err != nil {
@@ -233,7 +235,7 @@ func CreateProductRelease(
 		}
 
 		affected, err := db.GetEngine(txCtx).
-			Where("id = ? AND active_release_id = 0", versionID).
+			Where("id = ? AND active_release_id = 0 AND active_workspace_id = 0", versionID).
 			Cols("active_release_id").
 			Update(&odm_model.ProductVersion{
 				ActiveReleaseID: release.ID,
@@ -256,7 +258,7 @@ func CreateProductRelease(
 
 // ApproveProductRelease creates the final annotated Git tag.
 // The operation is idempotent: an existing matching tag can be recovered.
-func ApproveProductRelease(
+func approveProductRelease(
 	ctx context.Context,
 	releaseID int64,
 	approverID int64,
@@ -414,7 +416,7 @@ func ApproveProductRelease(
 
 // RejectProductRelease rejects a release and unlocks the version.
 // Pending file and BOM changes are deliberately preserved.
-func RejectProductRelease(
+func rejectProductRelease(
 	ctx context.Context,
 	releaseID int64,
 	actorID int64,
@@ -425,8 +427,12 @@ func RejectProductRelease(
 	}
 
 	allowed, accessErr := odm_model.UserCanReadProductVersion(ctx, actorID, release.ProductVersionID)
-	if accessErr != nil { return accessErr }
-	if !allowed { return fmt.Errorf("没有该产品版本的审批权限") }
+	if accessErr != nil {
+		return accessErr
+	}
+	if !allowed {
+		return fmt.Errorf("没有该产品版本的审批权限")
+	}
 
 	if release.ReleaseStatus != odm_model.ProductReleasePendingApproval {
 		return fmt.Errorf("只有审批中的发版任务可以拒绝")
@@ -489,4 +495,69 @@ func HasActiveProductRelease(
 	}
 
 	return version.ActiveReleaseID > 0, nil
+}
+
+// Release snapshot capture and activity acquisition share the same version row
+// lock as workspace edits, freezing, execution and recovery.
+func CreateProductRelease(ctx context.Context, productID, versionID int64, tagName string, userID int64) (*odm_model.ProductRelease, error) {
+	if err := ensureBOMVersionWriter(ctx, versionID, userID); err != nil {
+		return nil, err
+	}
+	var release *odm_model.ProductRelease
+	err := odm_model.WithProductVersionCoordination(ctx, versionID, func(txCtx context.Context, version *odm_model.ProductVersion) error {
+		if version.ProductID != productID || version.ActiveWorkspaceID != 0 {
+			return fmt.Errorf("当前版本有审批、提交或恢复活动批次，不能发版")
+		}
+		var err error
+		release, err = createProductRelease(txCtx, productID, versionID, tagName, userID)
+		return err
+	})
+	return release, err
+}
+
+func ApproveProductRelease(ctx context.Context, releaseID, approverID int64) error {
+	release, err := GetProductReleaseByID(ctx, releaseID)
+	if err != nil {
+		return err
+	}
+	if err := ensureBOMVersionWriter(ctx, release.ProductVersionID, approverID); err != nil {
+		return err
+	}
+	return odm_model.WithProductVersionCoordination(ctx, release.ProductVersionID, func(txCtx context.Context, version *odm_model.ProductVersion) error {
+		if version.ActiveWorkspaceID != 0 {
+			return fmt.Errorf("当前版本存在工程活动批次，拒绝发布")
+		}
+		return approveProductRelease(txCtx, releaseID, approverID)
+	})
+}
+
+func RejectProductRelease(ctx context.Context, releaseID, actorID int64) error {
+	release, err := GetProductReleaseByID(ctx, releaseID)
+	if err != nil {
+		return err
+	}
+	if err := ensureBOMVersionWriter(ctx, release.ProductVersionID, actorID); err != nil {
+		return err
+	}
+	return odm_model.WithProductVersionCoordination(ctx, release.ProductVersionID, func(txCtx context.Context, version *odm_model.ProductVersion) error {
+		if version.ActiveWorkspaceID != 0 {
+			return fmt.Errorf("当前版本存在工程活动批次，拒绝操作")
+		}
+		// Tag may have succeeded before an earlier DB failure. Do not unlock that
+		// candidate as rejected; use its existing approval retry/recovery path.
+		repo, err := repo_model.GetRepositoryByID(txCtx, release.RepoID)
+		if err != nil {
+			return err
+		}
+		gitRepo, err := git_module.OpenRepository(txCtx, repo)
+		if err != nil {
+			return err
+		}
+		exists := gitRepo.IsTagExist(txCtx, release.GitTag)
+		_ = gitRepo.Close()
+		if exists {
+			return fmt.Errorf("发布Tag已经存在，请恢复发布结果，不能拒绝并解除版本锁定")
+		}
+		return rejectProductRelease(txCtx, releaseID, actorID)
+	})
 }

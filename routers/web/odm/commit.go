@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"net/http"
 	"path"
+	"strconv"
 	"strings"
 	"time"
 
@@ -149,7 +150,6 @@ func CommitWorkspace(ctx *context.Context) {
 		return
 	}
 
-
 	ctx.Data["BOMLines"] = bomLines
 	ctx.Data["BOMMaterials"] = materials
 
@@ -273,6 +273,22 @@ func UploadWorkspaceFile(ctx *context.Context) {
 		return
 	}
 
+	expected, err := readWorkspaceExpectation(ctx)
+	if err != nil {
+		ctx.Flash.Error(err.Error())
+		ctx.Redirect(redirectURL)
+		return
+	}
+	uploads := make([]odm_service.WorkspaceUploadInput, 0, len(fileHeaders))
+	registered := false
+	defer func() {
+		if !registered {
+			for _, item := range uploads {
+				_ = repo.DeleteUploadByUUID(ctx, item.Upload.UUID)
+			}
+		}
+	}()
+
 	for _, header := range fileHeaders {
 		if header.Size > maxSize {
 			ctx.Flash.Error("文件超过允许的上传大小: " + header.Filename)
@@ -295,6 +311,7 @@ func UploadWorkspaceFile(ctx *context.Context) {
 			productID,
 			versionID,
 			fileName,
+			expected,
 		)
 		if err != nil {
 			ctx.Flash.Error(err.Error())
@@ -328,22 +345,15 @@ func UploadWorkspaceFile(ctx *context.Context) {
 			return
 		}
 
-		if err := odm_service.RegisterWorkspaceUpload(
-			ctx,
-			ctx.Doer,
-			productID,
-			versionID,
-			uploadRecord,
-			fileName,
-			operation,
-			header.Size,
-		); err != nil {
-			_ = repo.DeleteUploadByUUID(ctx, uploadRecord.UUID)
-			ctx.Flash.Error(err.Error())
-			ctx.Redirect(redirectURL)
-			return
-		}
+		uploads = append(uploads, odm_service.WorkspaceUploadInput{Upload: uploadRecord, Path: fileName, Operation: operation, Size: header.Size})
 	}
+
+	if err := odm_service.RegisterWorkspaceUploads(ctx, ctx.Doer, productID, versionID, uploads, expected); err != nil {
+		ctx.Flash.Error(err.Error())
+		ctx.Redirect(redirectURL)
+		return
+	}
+	registered = true
 
 	ctx.Flash.Success("所选文件已加入待提交工作区")
 	ctx.Redirect(redirectURL)
@@ -401,12 +411,20 @@ func DeleteWorkspaceFile(ctx *context.Context) {
 		return
 	}
 
+	expected, err := readWorkspaceExpectation(ctx)
+	if err != nil {
+		ctx.Flash.Error(err.Error())
+		ctx.Redirect(redirectURL)
+		return
+	}
+
 	err = odm_service.RegisterWorkspaceDelete(
 		ctx,
 		ctx.Doer,
 		productID,
 		versionID,
 		filePath,
+		expected,
 	)
 	if err != nil {
 		ctx.Flash.Error("登记文件删除失败：" + err.Error())
@@ -474,12 +492,20 @@ func RemoveWorkspaceFileChange(ctx *context.Context) {
 		return
 	}
 
+	expected, err := readWorkspaceExpectation(ctx)
+	if err != nil {
+		ctx.Flash.Error(err.Error())
+		ctx.Redirect(redirectURL)
+		return
+	}
+
 	err = odm_service.RemoveWorkspaceChange(
 		ctx,
 		ctx.Doer,
 		productID,
 		versionID,
 		filePath,
+		expected,
 	)
 	if err != nil {
 		ctx.Flash.Error("撤销变更失败：" + err.Error())
@@ -561,6 +587,13 @@ func CommitFormPost(ctx *context.Context) {
 	}
 
 	// Execute the actual Git commit.
+	expected, err := readWorkspaceExpectation(ctx)
+	if err != nil {
+		ctx.Flash.Error(err.Error())
+		ctx.Redirect(redirectURL)
+		return
+	}
+
 	commitSHA, err := odm_service.CommitODMWorkspace(
 		ctx,
 		ctx.Doer,
@@ -570,6 +603,7 @@ func CommitFormPost(ctx *context.Context) {
 		changeType,
 		reason,
 		description,
+		expected,
 	)
 	if err != nil {
 		if commitSHA != "" {
@@ -656,11 +690,19 @@ func RecoverWorkspacePost(ctx *context.Context) {
 		return
 	}
 
+	expected, err := readWorkspaceExpectation(ctx)
+	if err != nil {
+		ctx.Flash.Error(err.Error())
+		ctx.Redirect(redirectURL)
+		return
+	}
+
 	commitSHA, err := odm_service.RecoverODMWorkspace(
 		ctx,
 		ctx.Doer,
 		productID,
 		versionID,
+		expected,
 	)
 	if err != nil {
 		if commitSHA != "" {
@@ -753,4 +795,14 @@ func buildWorkspaceChangeItems(
 	}
 
 	return items, nil
+}
+
+// Missing/malformed revision must not silently become valid revision zero.
+func readWorkspaceExpectation(ctx *context.Context) (odm_service.WorkspaceExpectation, error) {
+	revision, err := strconv.ParseInt(ctx.FormString("workspace_revision"), 10, 64)
+	uuid := strings.TrimSpace(ctx.FormString("workspace_uuid"))
+	if err != nil || revision < 0 || uuid == "" {
+		return odm_service.WorkspaceExpectation{}, fmt.Errorf("缺少有效的工作区UUID或预期修订号，请刷新页面")
+	}
+	return odm_service.WorkspaceExpectation{UUID: uuid, Revision: revision}, nil
 }

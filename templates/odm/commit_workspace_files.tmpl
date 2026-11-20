@@ -55,6 +55,8 @@
                                 data-confirm="确定将该文件加入待提交删除清单吗？">
                                 {{$.CsrfTokenHtml}}
                                 <input type="hidden" name="version_id" value="{{$.CurrentVersion.ID}}">
+                                <input type="hidden" name="workspace_uuid" value="{{$.Workspace.WorkspaceUUID}}">
+                                <input type="hidden" name="workspace_revision" value="{{$.Workspace.WorkspaceRevision}}">
                                 <input type="hidden" name="path" value="{{$file.Path}}">
                                 <button type="submit" class="ui tiny basic red button">
                                     {{svg "octicon-trash"}} 删除
@@ -85,6 +87,8 @@
 
         {{.CsrfTokenHtml}}
         <input type="hidden" name="version_id" value="{{.CurrentVersion.ID}}">
+        <input type="hidden" name="workspace_uuid" value="{{.Workspace.WorkspaceUUID}}">
+        <input type="hidden" name="workspace_revision" value="{{.Workspace.WorkspaceRevision}}">
 
         <div class="field">
             <label>选择文件</label>
@@ -103,3 +107,4 @@
 </div>
 
 {{end}}
+

@@ -157,29 +157,10 @@ func ensureBOMVersionWriter(ctx context.Context, productVersionID, userID int64)
 	return nil
 }
 
-// getBOMWorkspace resolves the current user's active workspace for a product version.
-func getBOMWorkspace(ctx context.Context, productVersionID, userID int64) (*odm_model.CommitWorkspace, error) {
-	if productVersionID <= 0 || userID <= 0 {
-		return nil, fmt.Errorf("产品版本或用户参数无效")
-	}
-	version := new(odm_model.ProductVersion)
-	has, err := db.GetEngine(ctx).ID(productVersionID).Get(version)
-	if err != nil {
-		return nil, fmt.Errorf("读取产品版本失败: %w", err)
-	}
-	if !has {
-		return nil, fmt.Errorf("产品版本不存在")
-	}
-	doer, err := user_model.GetUserByID(ctx, userID)
-	if err != nil {
-		return nil, fmt.Errorf("读取当前用户失败: %w", err)
-	}
-	return GetOrCreateCommitWorkspace(ctx, doer, version.ProductID, productVersionID)
-}
-
 // CreateBOMLineChange stages a new BOM line.
-func CreateBOMLineChange(
+func createBOMLineChange(
 	ctx context.Context,
+	workspace *odm_model.CommitWorkspace,
 	productVersionID int64,
 	userID int64,
 	input BOMLineInput,
@@ -190,17 +171,11 @@ func CreateBOMLineChange(
 	if err := ensureBOMVersionWriter(ctx, productVersionID, userID); err != nil {
 		return err
 	}
-	if err := EnsureBOMWorkspaceWritable(ctx, productVersionID); err != nil {
-		return err
-	}
 
 	if userID <= 0 {
 		return fmt.Errorf("创建人无效")
 	}
-	workspace, err := getBOMWorkspace(ctx, productVersionID, userID)
-	if err != nil {
-		return err
-	}
+
 	if err := normalizeBOMLineInput(&input); err != nil {
 		return err
 	}
@@ -244,8 +219,9 @@ func CreateBOMLineChange(
 }
 
 // UpdateBOMLineChange stages an update to an existing BOM line.
-func UpdateBOMLineChange(
+func updateBOMLineChange(
 	ctx context.Context,
+	workspace *odm_model.CommitWorkspace,
 	productVersionID int64,
 	bomID int64,
 	userID int64,
@@ -258,17 +234,10 @@ func UpdateBOMLineChange(
 		return err
 	}
 
-	if err := EnsureBOMWorkspaceWritable(ctx, productVersionID); err != nil {
-		return err
-	}
-
 	if userID <= 0 || bomID <= 0 {
 		return fmt.Errorf("参数无效")
 	}
-	workspace, err := getBOMWorkspace(ctx, productVersionID, userID)
-	if err != nil {
-		return err
-	}
+
 	formal, err := odm_model.GetBOMByID(ctx, bomID)
 	if err != nil {
 		return err
@@ -284,6 +253,12 @@ func UpdateBOMLineChange(
 
 	if err := normalizeBOMLineInput(&input); err != nil {
 		return err
+	}
+
+	currentQty, currentOK := new(big.Rat).SetString(formal.Quantity)
+	newQty, newOK := new(big.Rat).SetString(input.Quantity)
+	if currentOK && newOK && currentQty.Cmp(newQty) == 0 && formal.Unit == input.Unit && formal.Remark == input.Remark {
+		return errWorkspaceUnchanged
 	}
 
 	// BOM 明细不允许直接更换物料。
@@ -317,8 +292,9 @@ func UpdateBOMLineChange(
 }
 
 // DeleteBOMLineChange stages deletion of an existing BOM line.
-func DeleteBOMLineChange(
+func deleteBOMLineChange(
 	ctx context.Context,
+	workspace *odm_model.CommitWorkspace,
 	productVersionID int64,
 	bomID int64,
 	userID int64,
@@ -330,16 +306,8 @@ func DeleteBOMLineChange(
 		return err
 	}
 
-	if err := EnsureBOMWorkspaceWritable(ctx, productVersionID); err != nil {
-		return err
-	}
-
 	if userID <= 0 || bomID <= 0 {
 		return fmt.Errorf("参数无效")
-	}
-	workspace, err := getBOMWorkspace(ctx, productVersionID, userID)
-	if err != nil {
-		return err
 	}
 
 	formal, err := odm_model.GetBOMByID(ctx, bomID)
@@ -407,8 +375,9 @@ func PreviewBOMChanges(
 }
 
 // CancelBOMLineChange cancels a pending change created by the current user.
-func CancelBOMLineChange(
+func cancelBOMLineChange(
 	ctx context.Context,
+	workspace *odm_model.CommitWorkspace,
 	recordID int64,
 	userID int64,
 ) error {
@@ -421,17 +390,13 @@ func CancelBOMLineChange(
 		return err
 	}
 
-	if err := EnsureBOMWorkspaceWritable(
-		ctx,
-		record.ProductVersionID,
-	); err != nil {
-		return err
-	}
-
 	if err := ensureBOMVersionWriter(ctx, record.ProductVersionID, userID); err != nil {
 		return err
 	}
 
+	if record.ProductVersionID != workspace.ProductVersionID || record.WorkspaceUUID != workspace.WorkspaceUUID {
+		return fmt.Errorf("BOM变更不属于本次工作区")
+	}
 	if record.CreatedBy != userID {
 		return fmt.Errorf("只能撤销自己创建的待提交变更")
 	}
@@ -441,39 +406,6 @@ func CancelBOMLineChange(
 	}
 
 	return odm_model.CancelBOMUpdateRecord(ctx, recordID)
-}
-
-// EnsureBOMWorkspaceWritable prevents BOM changes while
-// an engineering workspace is committing or requires recovery.
-func EnsureBOMWorkspaceWritable(
-	ctx context.Context,
-	productVersionID int64,
-) error {
-	if productVersionID <= 0 {
-		return fmt.Errorf("产品版本ID无效")
-	}
-
-	workspace := new(odm_model.CommitWorkspace)
-
-	has, err := db.GetEngine(ctx).
-		Where("product_version_id = ?", productVersionID).
-		And(
-			"status IN (?, ?)",
-			ODMWorkspaceStatusCommitting,
-			ODMWorkspaceStatusRecoveryRequired,
-		).
-		Get(workspace)
-	if err != nil {
-		return fmt.Errorf("检查工程工作区状态失败: %w", err)
-	}
-
-	if has {
-		return fmt.Errorf(
-			"当前产品版本存在正在提交或需要恢复的工程变更，暂时不能修改BOM",
-		)
-	}
-
-	return nil
 }
 
 func validateBOMProductVersion(
@@ -1071,4 +1003,41 @@ func buildBOMChangeHistoryItem(ctx context.Context, record *odm_model.BOMUpdateR
 		item.MaterialCode = fmt.Sprintf("%d", materialID)
 	}
 	return item
+}
+
+// All BOM mutations participate in the same CAS transaction as file mutations.
+func withBOMWorkspaceEdit(ctx context.Context, versionID, userID int64, expected WorkspaceExpectation, edit func(context.Context, *odm_model.CommitWorkspace) error) error {
+	version, err := odm_model.GetProductVersionByID(ctx, versionID)
+	if err != nil {
+		return err
+	}
+	doer, err := user_model.GetUserByID(ctx, userID)
+	if err != nil {
+		return err
+	}
+	return withWorkspaceEdit(ctx, doer, version.ProductID, versionID, expected, edit)
+}
+
+func CreateBOMLineChange(ctx context.Context, versionID, userID int64, input BOMLineInput, expected WorkspaceExpectation) error {
+	return withBOMWorkspaceEdit(ctx, versionID, userID, expected, func(txCtx context.Context, workspace *odm_model.CommitWorkspace) error {
+		return createBOMLineChange(txCtx, workspace, versionID, userID, input)
+	})
+}
+
+func UpdateBOMLineChange(ctx context.Context, versionID, bomID, userID int64, input BOMLineInput, expected WorkspaceExpectation) error {
+	return withBOMWorkspaceEdit(ctx, versionID, userID, expected, func(txCtx context.Context, workspace *odm_model.CommitWorkspace) error {
+		return updateBOMLineChange(txCtx, workspace, versionID, bomID, userID, input)
+	})
+}
+
+func DeleteBOMLineChange(ctx context.Context, versionID, bomID, userID int64, expected WorkspaceExpectation) error {
+	return withBOMWorkspaceEdit(ctx, versionID, userID, expected, func(txCtx context.Context, workspace *odm_model.CommitWorkspace) error {
+		return deleteBOMLineChange(txCtx, workspace, versionID, bomID, userID)
+	})
+}
+
+func CancelBOMLineChange(ctx context.Context, versionID, recordID, userID int64, expected WorkspaceExpectation) error {
+	return withBOMWorkspaceEdit(ctx, versionID, userID, expected, func(txCtx context.Context, workspace *odm_model.CommitWorkspace) error {
+		return cancelBOMLineChange(txCtx, workspace, recordID, userID)
+	})
 }

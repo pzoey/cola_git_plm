@@ -19,7 +19,7 @@
 				<h1 class="odm-page-title">工程变更工作区</h1>
 				<div class="odm-page-desc">
 					{{.Product.ProductName}}
-					· {{.CurrentVersion.VersionCode}}
+					· {{.CurrentVersion.VersionCode}} · 工作区修订 {{.Workspace.WorkspaceRevision}}
 					{{if .CurrentVersion.VersionName}} · {{.CurrentVersion.VersionName}}{{end}}
 				</div>
 			</div>
@@ -53,9 +53,7 @@
 				</div>
 				<p>本次发版已经冻结当前 Commit 和 BOM 快照。</p>
 				<p>
-					你仍然可以新增、修改或撤销工程资料及 BOM 变更，
-					但这些变更不会纳入当前发版。
-					在发版审批结束之前，禁止提交工程变更。
+					发版审批结束前，工程资料与 BOM 暂存、撤销及正式提交均已锁定。
 				</p>
 				<a href="{{AppSubUrl}}/odm/products/{{.Product.ID}}?tab=releases&amp;version_id={{.CurrentVersion.ID}}">
 					查看发版任务
@@ -142,6 +140,8 @@
 										data-confirm="确定撤销该文件变更吗？">
 										{{$.CsrfTokenHtml}}
 										<input type="hidden" name="version_id" value="{{$.CurrentVersion.ID}}">
+										<input type="hidden" name="workspace_uuid" value="{{$.Workspace.WorkspaceUUID}}">
+										<input type="hidden" name="workspace_revision" value="{{$.Workspace.WorkspaceRevision}}">
 										<input type="hidden" name="path" value="{{$item.Target}}">
 										<button type="submit" class="ui tiny basic button">
 											{{svg "octicon-undo"}} 撤销
@@ -153,6 +153,8 @@
 										data-confirm="确定撤销该 BOM 变更吗？">
 										{{$.CsrfTokenHtml}}
 										<input type="hidden" name="version_id" value="{{$.CurrentVersion.ID}}">
+										<input type="hidden" name="workspace_uuid" value="{{$.Workspace.WorkspaceUUID}}">
+										<input type="hidden" name="workspace_revision" value="{{$.Workspace.WorkspaceRevision}}">
 										<button type="submit" class="ui tiny basic button">
 											{{svg "octicon-undo"}} 撤销
 										</button>
@@ -181,6 +183,8 @@
 				action="{{AppSubUrl}}/odm/products/{{.Product.ID}}/commit">
 				{{.CsrfTokenHtml}}
 				<input type="hidden" name="version_id" value="{{.CurrentVersion.ID}}">
+				<input type="hidden" name="workspace_uuid" value="{{.Workspace.WorkspaceUUID}}">
+				<input type="hidden" name="workspace_revision" value="{{.Workspace.WorkspaceRevision}}">
 				<div class="required field">
 					<label>变更标题</label>
 					<input type="text" name="title" maxlength="200"
@@ -265,21 +269,26 @@
 				action="{{AppSubUrl}}/odm/products/{{.Product.ID}}/workspace/recover">
 				{{.CsrfTokenHtml}}
 				<input type="hidden" name="version_id" value="{{.CurrentVersion.ID}}">
+				<input type="hidden" name="workspace_uuid" value="{{.Workspace.WorkspaceUUID}}">
+				<input type="hidden" name="workspace_revision" value="{{.Workspace.WorkspaceRevision}}">
 				<button type="submit" class="ui primary button" data-confirm="确认执行工程变更恢复吗？">
 					{{svg "octicon-sync"}} 恢复工程变更
 				</button>
 			</form>
 		</div>
 
-		{{else}}
+		{{else if eq .Workspace.Status "completed"}}
 
 		<div class="ui positive message">
 			<div class="header">工程变更已完成</div>
 			<p>变更编号：<code>{{.Workspace.CommitSHA}}</code></p>
 		</div>
 
+		{{else}}
+		<div class="ui info message">本轮工作区内容已冻结，当前状态：{{.Workspace.Status}}。</div>
 		{{end}}
 	</div>
 </div>
 
 {{template "base/footer" .}}
+

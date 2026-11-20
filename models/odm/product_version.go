@@ -35,6 +35,11 @@ type ProductVersion struct {
 	// Zero means there is no active release task.
 	ActiveReleaseID int64 `xorm:"NOT NULL DEFAULT 0 INDEX"`
 
+	// A durable activity slot; release and workspace acquisition share this row.
+	ActiveWorkspaceID int64 `xorm:"NOT NULL DEFAULT 0 INDEX"`
+	// Incremented inside a transaction to lock this version across processes.
+	CoordinationRevision int64 `xorm:"NOT NULL DEFAULT 0"`
+
 	// SourceReleaseID identifies the published release used to create this version.
 	SourceReleaseID int64 `xorm:"NOT NULL DEFAULT 0 INDEX"`
 }

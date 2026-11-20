@@ -17,7 +17,7 @@ type CommitWorkspace struct {
 	WorkspaceUUID string `xorm:"VARCHAR(36) UNIQUE NOT NULL"`
 
 	ProductID        int64 `xorm:"NOT NULL INDEX"`
-	ProductVersionID int64 `xorm:"NOT NULL INDEX"`
+	ProductVersionID int64 `xorm:"NOT NULL INDEX INDEX(workspace_version_status)"`
 	RepoID           int64 `xorm:"NOT NULL INDEX"`
 
 	OwnerUserID int64 `xorm:"NOT NULL INDEX(workspace_owner_version_status)"`
@@ -27,6 +27,13 @@ type CommitWorkspace struct {
 
 	ChangesJSON string `xorm:"TEXT"`
 
+	// WorkspaceRevision covers both the file list and this UUID's BOM batch.
+	WorkspaceRevision int64  `xorm:"NOT NULL DEFAULT 0"`
+	ContentHash       string `xorm:"VARCHAR(64)"`
+	// FrozenRevision/FrozenContentHash identify the immutable execution intent.
+	FrozenRevision    int64  `xorm:"NOT NULL DEFAULT 0"`
+	FrozenContentHash string `xorm:"VARCHAR(64)"`
+
 	// CommitMessage is persisted before executing Git Commit.
 	// It includes the unique workspace UUID marker.
 	CommitMessage string `xorm:"TEXT"`
@@ -35,7 +42,7 @@ type CommitWorkspace struct {
 	// It is the recovery credential for applying BOM changes.
 	CommitSHA string `xorm:"VARCHAR(64)"`
 
-	Status string `xorm:"VARCHAR(20) NOT NULL INDEX(workspace_owner_version_status)"`
+	Status string `xorm:"VARCHAR(20) NOT NULL INDEX(workspace_owner_version_status) INDEX(workspace_version_status)"`
 
 	ExpiresAt time.Time `xorm:"DATETIME"`
 

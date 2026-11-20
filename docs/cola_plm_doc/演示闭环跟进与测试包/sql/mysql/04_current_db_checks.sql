@@ -18,3 +18,35 @@ SELECT 'DB-ORDER-01' AS check_id, CASE WHEN NOT ((SELECT COUNT(*) FROM odm_proje
 -- Inspect real identifiers for manual/Git evidence. No credentials or full customer data are selected.
 SELECT p.product_code,v.id AS product_version_id,v.version_code,v.branch_name,p.repo_id FROM odm_product p JOIN odm_product_version v ON v.product_id=p.id WHERE p.product_code IN ('CGD1-P-LIP','CGD1-P-DER');
 SELECT r.id AS release_id,r.git_tag,r.commit_sha,r.release_status FROM odm_product_release r JOIN odm_product_version v ON v.id=r.product_version_id JOIN odm_product p ON p.id=v.product_id WHERE p.product_code='CGD1-P-LIP';
+
+
+-- W09 post-migration invariants (read only). These never prove Git behavior or
+-- concurrent request execution. Empty subjects are BLOCKED_DATA, not a pass.
+SELECT 'DB-W09-ACTIVITY' AS check_id,
+ CASE WHEN NOT EXISTS(SELECT 1 FROM odm_product_version) THEN 'BLOCKED_DATA'
+ WHEN EXISTS(SELECT 1 FROM odm_product_version v WHERE
+  (v.active_workspace_id<>0 AND v.active_release_id<>0) OR
+  (v.active_workspace_id<>0 AND NOT EXISTS(SELECT 1 FROM odm_commit_workspace w
+   WHERE w.id=v.active_workspace_id AND w.product_version_id=v.id
+    AND w.status IN ('pending_approval','approved_pending_commit','committing','recovery_required'))))
+ OR EXISTS(SELECT 1 FROM odm_commit_workspace w WHERE w.status IN
+  ('pending_approval','approved_pending_commit','committing','recovery_required')
+  AND NOT EXISTS(SELECT 1 FROM odm_product_version v WHERE v.id=w.product_version_id AND v.active_workspace_id=w.id))
+ THEN 'FAIL' ELSE 'PASS_DB' END AS result;
+SELECT 'DB-W09-FROZEN-REVISION' AS check_id,
+ CASE WHEN NOT EXISTS(SELECT 1 FROM odm_commit_workspace WHERE COALESCE(frozen_content_hash,'')<>'') THEN 'BLOCKED_DATA'
+ WHEN EXISTS(SELECT 1 FROM odm_commit_workspace WHERE workspace_revision<0 OR
+  (COALESCE(frozen_content_hash,'')<>'' AND status IN
+   ('pending_approval','approved_pending_commit','committing','recovery_required','completed')
+   AND (workspace_revision<>frozen_revision OR LENGTH(frozen_content_hash)<>64 OR COALESCE(content_hash,'')<>frozen_content_hash)))
+ THEN 'FAIL' ELSE 'PASS_DB' END AS result;
+SELECT 'DB-W09-BOM-BATCH-SHA' AS check_id,
+ CASE WHEN NOT EXISTS(SELECT 1 FROM odm_bom_update_record WHERE COALESCE(workspace_uuid,'')<>'') THEN 'BLOCKED_DATA'
+ WHEN EXISTS(SELECT 1 FROM odm_bom_update_record b WHERE COALESCE(b.workspace_uuid,'')<>'' AND
+  (NOT EXISTS(SELECT 1 FROM odm_commit_workspace w WHERE w.workspace_uuid=b.workspace_uuid AND w.product_version_id=b.product_version_id)
+   OR (b.update_status='committed' AND NOT EXISTS(SELECT 1 FROM odm_commit_workspace w
+    WHERE w.workspace_uuid=b.workspace_uuid AND w.product_version_id=b.product_version_id
+    AND w.commit_sha=b.commit_sha AND w.status IN ('recovery_required','completed')))))
+ THEN 'FAIL' ELSE 'PASS_DB' END AS result;
+SELECT id,workspace_uuid,product_version_id,workspace_revision,frozen_revision,status,commit_sha
+ FROM odm_commit_workspace WHERE status IN ('pending_approval','approved_pending_commit','committing','recovery_required');
