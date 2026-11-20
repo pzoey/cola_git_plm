@@ -2156,3 +2156,74 @@ a.odm-stat-card.ui.segment:hover {
     max-width: none;
   }
 }
+
+/* Product library — adjustments to the shared list layout. */
+.odm-product-list-page .odm-project-filter-controls {
+  grid-template-columns: minmax(0, 1fr) minmax(150px, 190px);
+}
+
+.odm-product-list-page .odm-project-search {
+  grid-column: auto;
+}
+
+.odm-product-list-page .odm-project-table.ui.table {
+  min-width: 570px;
+  table-layout: fixed;
+}
+
+.odm-product-list-page .odm-product-identity {
+  width: 37%;
+}
+
+.odm-product-list-page .odm-product-updated {
+  width: 21%;
+  color: #64748b;
+  overflow-wrap: anywhere;
+}
+
+.odm-product-list-page .odm-project-name {
+  color: #3745a3;
+  font-size: 13px;
+}
+
+.odm-product-list-page .odm-project-code {
+  margin: 3px 0 0;
+  color: #64748b;
+  font-size: 11px;
+}
+
+.odm-product-list-page .odm-product-description {
+  color: #64748b;
+  line-height: 1.55;
+}
+
+.odm-product-list-page .odm-project-name,
+.odm-product-list-page .odm-product-description {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.odm-product-list-page .odm-project-pagination .ui.pagination.menu {
+  min-width: 0;
+  max-width: 100%;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+@media (max-width: 600px) {
+  .odm-product-list-page .odm-project-filter-controls {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .odm-product-list-page .odm-project-pagination .navigation_label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}

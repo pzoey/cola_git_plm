@@ -1,87 +1,120 @@
 {{template "base/head" .}}
 
-<div role="main" aria-label="产品库" class="page-content odm-page">
-	<div class="ui container">
+<main class="page-content odm-page odm-project-list-page odm-product-list-page" aria-labelledby="odm-product-list-title">
+	<div class="ui container odm-project-list-container">
 		{{template "base/alert" .}}
 
 		<nav class="odm-breadcrumb" aria-label="面包屑">
 			<a href="{{AppSubUrl}}/odm">工作台</a>
-			<span class="sep">/</span>
-			<span>产品库</span>
+			<span class="sep" aria-hidden="true">/</span>
+			<span aria-current="page">产品库</span>
 		</nav>
 
-		<div class="odm-page-header">
-			<div class="odm-page-header-main">
-				<h1 class="odm-page-title">产品库</h1>
-				<div class="odm-page-desc">统一管理产品及其工程资料</div>
+		<header class="odm-project-list-heading">
+			<div class="odm-project-list-heading-main">
+				<div class="odm-project-list-eyebrow"><span aria-hidden="true"></span> 产品工程 · 产品管理</div>
+				<h1 class="odm-page-title" id="odm-product-list-title">产品库</h1>
+				<p class="odm-page-desc">查找产品，进入工程工作台查看版本与工程资料。</p>
 			</div>
 			<div class="odm-page-actions">
-				<a class="ui primary button" href="{{AppSubUrl}}/odm/products/new">
-					{{svg "octicon-plus"}} 创建产品
-				</a>
+				<a class="odm-project-primary-button" href="{{AppSubUrl}}/odm/products/new">{{svg "octicon-plus"}} 创建产品</a>
 			</div>
-		</div>
+		</header>
 
-		<form method="get" action="{{AppSubUrl}}/odm/products" class="ui form">
-			<div class="odm-toolbar">
-				<div class="odm-search">
-					<input type="text" name="q" value="{{.Keyword}}" placeholder="搜索产品名称或描述...">
-					<button class="ui button" type="submit">{{svg "octicon-search"}}</button>
+		<form method="get" action="{{AppSubUrl}}/odm/products" class="odm-project-filter-panel" role="search" aria-label="搜索产品">
+			<div class="odm-project-filter-heading">
+				<div class="odm-project-filter-title">{{svg "octicon-filter"}} 搜索与排序</div>
+				{{if .Keyword}}
+					<a class="odm-project-clear-link" href="{{AppSubUrl}}/odm/products?sort={{.SortType}}">{{svg "octicon-x-circle"}} 清除搜索</a>
+				{{end}}
+			</div>
+			<div class="odm-project-filter-controls">
+				<div class="odm-project-search">
+					<label class="tw-sr-only" for="odm-product-keyword">搜索产品名称或编码</label>
+					{{svg "octicon-search"}}
+					<input id="odm-product-keyword" type="search" name="q" value="{{.Keyword}}" placeholder="搜索产品名称或编码">
+					<button type="submit" class="odm-project-search-button">搜索</button>
 				</div>
-				<label class="odm-filter-label">
-					<span>排序</span>
-					<select class="odm-filter-select" name="sort" onchange="this.form.submit()">
+				<div class="odm-project-filter-select">
+					<label class="tw-sr-only" for="odm-product-sort">排序</label>
+					<select id="odm-product-sort" name="sort" onchange="this.form.requestSubmit()">
 						<option value="recentupdate" {{if eq .SortType "recentupdate"}}selected{{end}}>最近更新</option>
 						<option value="newest" {{if eq .SortType "newest"}}selected{{end}}>创建时间</option>
 						<option value="alphabetically" {{if eq .SortType "alphabetically"}}selected{{end}}>名称</option>
 					</select>
-				</label>
+				</div>
 			</div>
 		</form>
 
-		<div class="odm-section-meta">
-			<strong>全部产品</strong>
-			<span class="text grey tw-text-sm">共 {{.Total}} 个产品</span>
-		</div>
+		<section class="odm-project-table-card" aria-labelledby="odm-product-results-title">
+			<div class="odm-project-table-heading">
+				<div>
+					<h2 id="odm-product-results-title">{{if .Keyword}}搜索结果{{else}}产品清单{{end}}</h2>
+					<p>仅展示当前账号有权查看的产品</p>
+				</div>
+				<div class="odm-project-total"><strong>{{.Total}}</strong><span>个产品</span></div>
+			</div>
 
-		{{if .Products}}
-			<div class="odm-table-wrap">
-				<table class="ui very basic table">
-					<thead>
-						<tr>
-							<th>产品名称</th>
-							<th>产品编码</th>
-							<th>描述</th>
-							<th>最近更新</th>
-						</tr>
-					</thead>
-					<tbody>
-						{{range $item := .Products}}
+			{{if .Products}}
+				<div class="odm-project-table-scroll" role="region" tabindex="0" aria-label="产品表格，可横向滚动查看完整字段">
+					<table class="ui unstackable table odm-project-table" aria-label="产品清单">
+						<thead>
 							<tr>
-								<td>
-									<a href="{{AppSubUrl}}/odm/products/{{$item.ProductID}}"><strong>{{$item.Product.ProductName}}</strong></a>
-								</td>
-								<td><code>{{$item.Product.ProductCode}}</code></td>
-								<td class="text grey">
-									{{if $item.Product.Description}}{{$item.Product.Description}}{{else}}暂无产品描述{{end}}
-								</td>
-								<td class="text grey tw-text-sm">{{DateUtils.TimeSince $item.Product.UpdatedAt}}</td>
+								<th class="odm-product-identity" scope="col">产品名称 / 编码</th>
+								<th scope="col">产品描述</th>
+								<th class="odm-product-updated" scope="col">最近更新</th>
 							</tr>
+						</thead>
+						<tbody>
+							{{range $item := .Products}}
+								<tr>
+									<td>
+										<a class="odm-project-name" href="{{AppSubUrl}}/odm/products/{{$item.ProductID}}" title="{{$item.Product.ProductName}}">{{$item.Product.ProductName}}</a>
+										<code class="odm-project-code">{{$item.Product.ProductCode}}</code>
+									</td>
+									<td>
+										{{if $item.Product.Description}}
+											<span class="odm-product-description" title="{{$item.Product.Description}}">{{$item.Product.Description}}</span>
+										{{else}}
+											<span class="odm-product-description">暂无产品描述</span>
+										{{end}}
+									</td>
+									<td class="odm-product-updated">{{DateUtils.TimeSince $item.Product.UpdatedAt}}</td>
+								</tr>
+							{{end}}
+						</tbody>
+					</table>
+				</div>
+			{{else}}
+				<div class="odm-project-empty">
+					<div class="odm-project-empty-icon" aria-hidden="true">{{svg "octicon-package" 24}}</div>
+					{{if .Total}}
+						<h3>当前页没有产品</h3>
+						<p>列表可能已更新，返回第一页继续查看。</p>
+						{{if .Keyword}}
+							<a class="odm-project-secondary-button" href="{{AppSubUrl}}/odm/products?q={{.Keyword}}&amp;sort={{.SortType}}">返回第一页</a>
+						{{else}}
+							<a class="odm-project-secondary-button" href="{{AppSubUrl}}/odm/products?sort={{.SortType}}">返回第一页</a>
 						{{end}}
-					</tbody>
-				</table>
-			</div>
-			{{template "base/paginate" .}}
-		{{else}}
-			<div class="ui segment odm-empty">
-				<div class="odm-empty-title">暂无产品</div>
-				<div class="odm-empty-desc">还没有找到符合条件的产品。</div>
-				<a class="ui primary button tw-mt-3" href="{{AppSubUrl}}/odm/products/new">
-					{{svg "octicon-plus"}} 创建产品
-				</a>
-			</div>
-		{{end}}
+					{{else if .Keyword}}
+						<h3>没有找到匹配的产品</h3>
+						<p>试试其他产品名称或编码，也可以清除搜索查看全部可见产品。</p>
+						<a class="odm-project-secondary-button" href="{{AppSubUrl}}/odm/products?sort={{.SortType}}">清除搜索</a>
+					{{else}}
+						<h3>暂无可见产品</h3>
+						<p>当前账号还没有可查看的产品。你可以创建产品，或联系产品负责人加入产品团队。</p>
+						<a class="odm-project-primary-button" href="{{AppSubUrl}}/odm/products/new">{{svg "octicon-plus"}} 创建产品</a>
+					{{end}}
+				</div>
+			{{end}}
+
+			{{if gt .Page.Paginator.TotalPages 1}}
+				<nav class="odm-project-pagination" aria-label="产品列表分页">
+					{{template "base/paginate" .}}
+				</nav>
+			{{end}}
+		</section>
 	</div>
-</div>
+</main>
 
 {{template "base/footer" .}}
