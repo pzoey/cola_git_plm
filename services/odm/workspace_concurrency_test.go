@@ -253,6 +253,32 @@ func TestWorkspaceFrozenFileDigestSurvivesUploadLoss(t *testing.T) {
 	assert.Equal(t, frozen.FrozenContentHash, hash)
 }
 
+func TestWorkspaceReprepareBaselinePreservesStagedContent(t *testing.T) {
+	env := setupTaskTestEnv(t)
+	workspace := insertConcurrencyWorkspace(t, env, env.Version.ID, env.Doer.ID, true)
+	workspace.BaseCommitID = strings.Repeat("a", 40)
+	workspace.ContentHash = ""
+	_, err := db.GetEngine(t.Context()).ID(workspace.ID).Cols("base_commit_id", "content_hash").Update(workspace)
+	require.NoError(t, err)
+
+	newBase, err := ReprepareODMWorkspaceBase(t.Context(), env.Doer, env.Product.ID, env.Version.ID, workspaceExpected(workspace))
+	require.NoError(t, err)
+	require.NotEmpty(t, newBase)
+	assert.NotEqual(t, strings.Repeat("a", 40), newBase)
+
+	current := new(odm_model.CommitWorkspace)
+	_, err = db.GetEngine(t.Context()).ID(workspace.ID).Get(current)
+	require.NoError(t, err)
+	assert.Equal(t, newBase, current.BaseCommitID)
+	assert.EqualValues(t, workspace.WorkspaceRevision+1, current.WorkspaceRevision)
+	assert.Equal(t, ODMWorkspaceStatusOpen, current.Status)
+	assert.Equal(t, workspace.ChangesJSON, current.ChangesJSON)
+	hash, err := workspaceContentHash(t.Context(), current)
+	require.NoError(t, err)
+	assert.Equal(t, hash, current.ContentHash)
+	assert.Empty(t, current.CommitSHA)
+}
+
 func TestWorkspaceCoordinationRollsBackActivity(t *testing.T) {
 	env := setupTaskTestEnv(t)
 	workspace := insertConcurrencyWorkspace(t, env, env.Version.ID, env.Doer.ID, false)
