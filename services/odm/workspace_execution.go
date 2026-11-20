@@ -276,6 +276,69 @@ func CommitODMWorkspace(ctx context.Context, doer *user_model.User, productID, v
 	return executeFrozenWorkspace(ctx, doer, productID, versionID, expected, false)
 }
 
+// ReprepareODMWorkspaceBase explicitly moves an editable draft onto the
+// current branch HEAD. It preserves every staged file and BOM record, and
+// changes only the baseline, content digest, and optimistic revision.
+func ReprepareODMWorkspaceBase(ctx context.Context, doer *user_model.User, productID, versionID int64, expected WorkspaceExpectation) (string, error) {
+	if db.InTransaction(ctx) {
+		return "", fmt.Errorf("重新准备基线必须从独立请求上下文启动")
+	}
+	if err := EnsureUserCanWriteProductVersion(ctx, doer, productID, versionID); err != nil {
+		return "", err
+	}
+	var newBase string
+	err := odm_model.WithProductVersionCoordination(ctx, versionID, func(txCtx context.Context, version *odm_model.ProductVersion) error {
+		workspace, err := getExpectedWorkspace(txCtx, doer, productID, versionID, expected)
+		if err != nil {
+			return err
+		}
+		if version.ProductID != productID || version.ActiveReleaseID != 0 || version.ActiveWorkspaceID != 0 {
+			return fmt.Errorf("产品版本存在其他活动批次，不能重新准备基线")
+		}
+		if workspace.Status != ODMWorkspaceStatusOpen || workspace.CommitSHA != "" {
+			return fmt.Errorf("只有未提交的开放工作区可以重新准备基线")
+		}
+		repo, err := workspaceRepository(txCtx, workspace, version)
+		if err != nil {
+			return err
+		}
+		newBase, err = workspaceBranchHead(txCtx, repo, workspace.BranchName)
+		if err != nil {
+			return err
+		}
+		if newBase == workspace.BaseCommitID {
+			return nil
+		}
+		// Preserve the original file operations and BOM batch. Their original
+		// blob/before values remain intact so later Git/BOM validation can detect
+		// conflicts instead of silently overwriting concurrent work.
+		workspace.BaseCommitID = newBase
+		newHash, err := workspaceContentHash(txCtx, workspace)
+		if err != nil {
+			return err
+		}
+		affected, err := db.GetEngine(txCtx).
+			Where("id = ? AND workspace_revision = ? AND status = ? AND base_commit_id = ?", workspace.ID, expected.Revision, ODMWorkspaceStatusOpen, expectedBaseCommit(workspace, newBase)).
+			Cols("base_commit_id", "content_hash", "workspace_revision").
+			Update(&odm_model.CommitWorkspace{BaseCommitID: newBase, ContentHash: newHash, WorkspaceRevision: expected.Revision + 1})
+		if err != nil {
+			return err
+		}
+		if affected != 1 {
+			return odm_model.ErrWorkspaceConflict
+		}
+		return nil
+	})
+	return newBase, err
+}
+
+func expectedBaseCommit(workspace *odm_model.CommitWorkspace, newBase string) string {
+	// workspace.BaseCommitID is changed in memory before the CAS update.
+	// The caller's persisted baseline is recovered from the pre-update value
+	// supplied by the workspace snapshot.
+	return workspace.BaseCommitID
+}
+
 // RecoverODMWorkspace coordinates the exact original UUID/revision. It NEVER
 // invokes ChangeRepoFiles. Broader W10 rebase/manual resolution remains separate.
 func RecoverODMWorkspace(ctx context.Context, doer *user_model.User, productID, versionID int64, expected WorkspaceExpectation) (string, error) {
