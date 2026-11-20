@@ -573,6 +573,25 @@ func GetCommitWorkspaceForDisplay(
 		if workspace.OwnerUserID != doer.ID {
 			return nil, nil, fmt.Errorf("当前产品版本有其他成员正在提交或恢复工程变更")
 		}
+		if workspace.Status == ODMWorkspaceStatusCompleted && workspace.CommitSHA != "" {
+			// A completed row is terminal. If a stale activity pointer survived
+			// older data or an interrupted cleanup, release only that exact slot.
+			if err := odm_model.WithProductVersionCoordination(ctx, versionID, func(txCtx context.Context, current *odm_model.ProductVersion) error {
+				if current.ActiveWorkspaceID == workspace.ID {
+					return odm_model.ReleaseWorkspaceActivity(txCtx, versionID, workspace.ID)
+				}
+				if current.ActiveWorkspaceID != 0 {
+					return odm_model.ErrWorkspaceConflict
+				}
+				return nil
+			}); err != nil {
+				return nil, nil, err
+			}
+			workspace, err = GetOrCreateCommitWorkspace(ctx, doer, productID, versionID)
+			if err != nil {
+				return nil, nil, err
+			}
+		}
 	} else {
 		// No active slot means historical completed rows are not recovery tasks.
 		// Return/create only this user's open draft through the version coordinator.
