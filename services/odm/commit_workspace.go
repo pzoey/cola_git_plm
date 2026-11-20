@@ -632,7 +632,7 @@ func GetCommitWorkspaceForDisplay(
 	}
 
 	if err := EnsureUserCanWriteProductVersion(ctx, doer, productID, versionID); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
 	workspace := new(odm_model.CommitWorkspace)
