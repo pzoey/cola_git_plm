@@ -463,6 +463,12 @@ func ProductFileDownload(ctx *context.Context) {
 		return
 	}
 
+	requestedVersionID := ctx.FormInt64("version_id")
+	if requestedVersionID > 0 {
+		found := false
+		for i := range detail.Versions { if detail.Versions[i].ID == requestedVersionID { found = true; break } }
+		if !found { ctx.NotFound(); return }
+	}
 	version := selectCurrentProductVersion(
 		detail.Versions,
 		ctx.FormInt64("version_id"),
