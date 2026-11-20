@@ -119,7 +119,7 @@
                 {{if eq .ActiveTab "files"}}
                     <div class="ui bottom attached segment">
                         <div class="ui info message">
-                            这里展示当前产品版本的工程资料清单。如需更新资料或物料清单，请使用上方的「工程资料更新」；历史记录请查看「查看更新记录」。
+                            这里展示当前版本的正式工程资料。更新资料或 BOM 请进入「工程变更」，历史记录请使用「变更历史」。
                         </div>
 						{{if and .FileError (not .FileViewing)}}
 					<div class="ui warning message">
@@ -156,8 +156,7 @@
 								{{end}}
 								{{if .FileIsText}}
 								<div class="ui divider"></div>
-								<pre class="code-view"
-								 class="odm-file-preview">{{.FileContent}}</pre>
+								<pre class="code-view odm-file-preview">{{.FileContent}}</pre>
 								{{else}}
 								<div class="ui warning message tw-mt-3">
 									{{.FileError}}
@@ -484,6 +483,7 @@
 
 		<!-- 其他业务模块 -->
         {{if eq .ActiveTab "bom"}}
+            <div class="ui bottom attached segment odm-product-bom-panel">
             <h3 class="ui header">
                 物料清单 BOM
                 <div class="sub header">
@@ -494,7 +494,7 @@
                 当前展示该产品版本的正式 BOM。
                 如需新增、修改或删除物料，请进入待提交工程变更工作区。
             </div>
-            <table class="ui very basic table">
+            <div class="odm-product-table-scroll"><table class="ui very basic table">
                 <thead>
                     <tr>
                         <th>物料编码</th>
@@ -531,7 +531,7 @@
                         </tr>
                     {{end}}
                 </tbody>
-            </table>
+            </table></div>
             </div>
         {{end}}
                 {{if eq .ActiveTab "releases"}}
