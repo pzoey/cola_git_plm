@@ -81,6 +81,7 @@ type RequirementListOptions struct {
 	CustomerID int64
 	ProjectID int64
 	OwnerID int64
+	UserID int64
 	Page int
 	PageSize int
 }
@@ -111,6 +112,11 @@ func ListProjectRequirements(ctx context.Context, opts RequirementListOptions) (
 	if opts.OwnerID > 0 {
 		countQuery = countQuery.And("owner_id = ?", opts.OwnerID)
 		listQuery = listQuery.And("owner_id = ?", opts.OwnerID)
+	}
+	if opts.UserID > 0 {
+		visibility := "(project_id = 0 AND (owner_id = ? OR created_by = ?)) OR project_id IN (SELECT id FROM odm_project WHERE owner_id = ? OR created_by = ? UNION SELECT pt.project_id FROM odm_project_team pt INNER JOIN odm_project_team_member pm ON pm.project_team_id = pt.id WHERE pm.user_id = ?)"
+		countQuery = countQuery.And(visibility, opts.UserID, opts.UserID, opts.UserID, opts.UserID, opts.UserID)
+		listQuery = listQuery.And(visibility, opts.UserID, opts.UserID, opts.UserID, opts.UserID, opts.UserID)
 	}
 	total, err := countQuery.Count(new(ProjectRequirement))
 	if err != nil { return nil, 0, fmt.Errorf("统计需求失败: %w", err) }
