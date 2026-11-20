@@ -141,6 +141,7 @@
 										{{$.CsrfTokenHtml}}
 										<input type="hidden" name="version_id" value="{{$.CurrentVersion.ID}}">
 										<input type="hidden" name="workspace_uuid" value="{{$.Workspace.WorkspaceUUID}}">
+				<input type="hidden" name="workspace_id" value="{{.Workspace.ID}}">
 										<input type="hidden" name="workspace_revision" value="{{$.Workspace.WorkspaceRevision}}">
 										<input type="hidden" name="path" value="{{$item.Target}}">
 										<button type="submit" class="ui tiny basic button">
@@ -154,6 +155,7 @@
 										{{$.CsrfTokenHtml}}
 										<input type="hidden" name="version_id" value="{{$.CurrentVersion.ID}}">
 										<input type="hidden" name="workspace_uuid" value="{{$.Workspace.WorkspaceUUID}}">
+				<input type="hidden" name="workspace_id" value="{{.Workspace.ID}}">
 										<input type="hidden" name="workspace_revision" value="{{$.Workspace.WorkspaceRevision}}">
 										<button type="submit" class="ui tiny basic button">
 											{{svg "octicon-undo"}} 撤销
@@ -188,6 +190,7 @@
 					{{.CsrfTokenHtml}}
 					<input type="hidden" name="version_id" value="{{.CurrentVersion.ID}}">
 					<input type="hidden" name="workspace_uuid" value="{{.Workspace.WorkspaceUUID}}">
+				<input type="hidden" name="workspace_id" value="{{.Workspace.ID}}">
 					<input type="hidden" name="workspace_revision" value="{{.Workspace.WorkspaceRevision}}">
 					<button type="submit" class="ui button" data-confirm="确认将此工作区基线更新为当前分支 HEAD？已暂存文件及 BOM 内容会保留。">
 						{{svg "octicon-sync"}} 确认重新准备基线
@@ -201,6 +204,7 @@
 				{{.CsrfTokenHtml}}
 				<input type="hidden" name="version_id" value="{{.CurrentVersion.ID}}">
 				<input type="hidden" name="workspace_uuid" value="{{.Workspace.WorkspaceUUID}}">
+				<input type="hidden" name="workspace_id" value="{{.Workspace.ID}}">
 				<input type="hidden" name="workspace_revision" value="{{.Workspace.WorkspaceRevision}}">
 				<div class="required field">
 					<label>变更标题</label>
@@ -287,6 +291,7 @@
 				{{.CsrfTokenHtml}}
 				<input type="hidden" name="version_id" value="{{.CurrentVersion.ID}}">
 				<input type="hidden" name="workspace_uuid" value="{{.Workspace.WorkspaceUUID}}">
+				<input type="hidden" name="workspace_id" value="{{.Workspace.ID}}">
 				<input type="hidden" name="workspace_revision" value="{{.Workspace.WorkspaceRevision}}">
 				<button type="submit" class="ui primary button" data-confirm="确认执行工程变更恢复吗？">
 					{{svg "octicon-sync"}} 恢复工程变更
