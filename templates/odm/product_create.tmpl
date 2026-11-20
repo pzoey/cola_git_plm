@@ -1,40 +1,58 @@
 {{template "base/head" .}}
-<div class="page-content odm-page">
-	<div class="ui container">
-		{{template "base/alert" .}}
-		{{template "odm/product_wizard_header" .}}
-		<form class="ui form odm-product-wizard-form" method="post" action="{{AppSubUrl}}/odm/products">
-			{{.CsrfTokenHtml}}
-			<div class="ui segment">
-				<h2 class="ui dividing header">产品基本信息</h2>
-				<div class="required field"><label>产品名称</label><input name="product_name" value="{{.Form.ProductName}}" maxlength="255" required></div>
-				<div class="two fields">
-					<div class="required field"><label>产品编号</label><input name="product_code" value="{{.Form.ProductCode}}" maxlength="100" pattern="[A-Za-z0-9][A-Za-z0-9._-]*" required></div>
-					<div class="required field">
-						<label>产品分类</label>
-						<select name="category_id" id="product-category" data-attributes-url="{{AppSubUrl}}/odm/categories/{id}/product-attributes" required>
-							<option value="">请选择产品分类</option>
-							{{range .Categories}}<option value="{{.ID}}" {{if eq .ID $.Form.CategoryID}}selected{{end}}>{{.Name}}</option>{{end}}
-						</select>
-					</div>
-				</div>
-				<div class="field"><label>产品描述</label><textarea name="description" rows="3">{{.Form.Description}}</textarea></div>
-			</div>
-			<div class="ui segment">
-				<h2 class="ui dividing header">产品属性</h2>
-				<div id="product-attributes" data-product-attributes-scope="product">
-					{{if gt .Form.CategoryID 0}}
-						{{template "odm/product_wizard_attributes" (dict "Fields" .ProductAttributes "Prefix" "attributes")}}
-					{{else}}<div class="muted">请选择产品分类，系统将自动加载对应属性。</div>{{end}}
-				</div>
-			</div>
-			{{template "odm/product_wizard_version_fields" .}}
-			<div class="odm-wizard-actions">
-				<a class="ui button" href="{{.WizardReturnURL}}">取消</a>
-				<a class="ui button" href="{{AppSubUrl}}/odm/products/new">返回向导</a>
-				<button class="ui primary button" type="submit">创建产品</button>
-			</div>
-		</form>
-	</div>
-</div>
+<main class="page-content odm-page odm-project-list-page odm-product-create-page">
+ <div class="ui container odm-product-create-container">
+  {{template "odm/product_wizard_header" .}}
+  {{template "base/alert" .}}
+  <form class="ui form odm-product-wizard-form odm-product-create-form" method="post" action="{{AppSubUrl}}/odm/products">
+   {{.CsrfTokenHtml}}
+   <section class="odm-product-create-card" aria-labelledby="product-create-basic">
+    <div class="odm-product-create-card-heading"><div class="odm-product-create-card-icon">{{svg "octicon-package" 18}}</div><div><h2 id="product-create-basic">产品基本信息</h2><p>建立独立产品档案，并指定产品分类。</p></div></div>
+    <div class="odm-product-create-grid">
+     <div class="required field"><label for="product-create-name">产品名称</label><input id="product-create-name" name="product_name" value="{{.Form.ProductName}}" maxlength="255" placeholder="请输入产品名称" required></div>
+     <div class="required field"><label for="product-create-code">产品编号</label><input id="product-create-code" name="product_code" value="{{.Form.ProductCode}}" maxlength="100" pattern="[A-Za-z0-9][A-Za-z0-9._-]*" placeholder="例如：PRD-001" aria-describedby="product-create-code-help" required><p class="odm-product-create-help" id="product-create-code-help">以字母或数字开头，可包含字母、数字、点、下划线和连字符。</p></div>
+     <div class="required field odm-product-create-wide"><label for="product-category">产品分类</label><select name="category_id" id="product-category" data-attributes-url="{{AppSubUrl}}/odm/categories/{id}/product-attributes" aria-describedby="product-create-category-help" required><option value="">请选择产品分类</option>{{range .Categories}}<option value="{{.ID}}" {{if eq .ID $.Form.CategoryID}}selected{{end}}>{{.Name}}</option>{{end}}</select><p class="odm-product-create-help" id="product-create-category-help">分类决定下方产品属性及初始版本属性；切换分类后将按新分类重新加载属性。</p></div>
+     <div class="field odm-product-create-wide"><label for="product-create-description">产品描述</label><textarea id="product-create-description" name="description" rows="3" placeholder="填写产品用途、特点或其他说明（选填）">{{.Form.Description}}</textarea></div>
+    </div>
+   </section>
+   <section class="odm-product-create-card" aria-labelledby="product-create-attributes">
+    <div class="odm-product-create-card-heading"><div class="odm-product-create-card-icon">{{svg "octicon-list-unordered" 18}}</div><div><h2 id="product-create-attributes">产品分类属性</h2><p>根据所选分类显示；带必填标记的属性需要填写。</p></div></div>
+    <div id="product-attributes" class="odm-product-create-attribute-fields" data-product-attributes-scope="product" aria-live="polite">
+     {{if gt .Form.CategoryID 0}}{{template "odm/product_wizard_attributes" (dict "Fields" .ProductAttributes "Prefix" "attributes")}}{{else}}<p class="odm-product-create-empty">请选择产品分类，系统将自动加载对应属性。</p>{{end}}
+    </div>
+   </section>
+   <div class="odm-product-create-version">{{template "odm/product_wizard_version_fields" .}}</div>
+   <div class="odm-product-create-actions"><a class="odm-project-secondary-button" href="{{.WizardReturnURL}}">取消并返回产品库</a><a class="odm-project-secondary-button" href="{{AppSubUrl}}/odm/products/new">返回创建向导</a><button class="ui primary button" type="submit">{{svg "octicon-plus"}} 创建产品</button></div>
+  </form>
+ </div>
+</main>
+<style>
+.odm-product-create-page{background:#f3f6fb;min-height:calc(100vh - 110px);padding-bottom:44px}
+.odm-product-create-container{max-width:1080px!important}
+.odm-product-create-page .odm-product-wizard-form{margin-top:18px}
+.odm-product-create-card,.odm-product-create-version>.ui.segment{background:#fff;border:1px solid #dce5f0;border-radius:12px;box-shadow:0 2px 8px #203b5810;padding:22px 24px;margin:0 0 16px}
+.odm-product-create-card-heading{display:flex;align-items:flex-start;gap:12px;margin-bottom:22px}
+.odm-product-create-card-icon{width:36px;height:36px;flex:none;display:grid;place-items:center;background:#eef4fc;color:#4777b0;border-radius:9px}
+.odm-product-create-card-heading h2,.odm-product-create-version h2{margin:0;color:#24384e;font-size:17px;font-weight:650}
+.odm-product-create-card-heading p{margin:5px 0 0;color:#6c7e91;font-size:13px}
+.odm-product-create-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px 20px}
+.odm-product-create-grid>.field{min-width:0;margin:0!important}
+.odm-product-create-wide{grid-column:1/-1}
+.odm-product-create-page .ui.form .field>label{color:#35485e;font-weight:600;margin-bottom:7px;overflow-wrap:anywhere}
+.odm-product-create-page .ui.form input,.odm-product-create-page .ui.form select,.odm-product-create-page .ui.form textarea{max-width:100%;border-color:#d6e0eb;border-radius:7px}
+.odm-product-create-help{font-size:12px;color:#75869a;line-height:1.6;margin:6px 0 0}
+.odm-product-create-attribute-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px 20px}
+.odm-product-create-attribute-fields>.field{min-width:0;margin:0!important}
+.odm-product-create-attribute-fields>.muted,.odm-product-create-empty{grid-column:1/-1;color:#75869a;background:#f7f9fc;border:1px dashed #d8e2ee;border-radius:8px;padding:16px;margin:0}
+.odm-product-create-version>.ui.segment{margin-top:0}
+.odm-product-create-version h2.ui.dividing.header{padding-bottom:13px;margin-bottom:18px}
+.odm-product-create-version h3.ui.dividing.header{font-size:15px;margin-top:22px}
+.odm-product-create-version .two.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;margin:0 0 15px}
+.odm-product-create-version .two.fields>.field{width:auto!important;margin:0!important;padding:0!important}
+.odm-product-create-version #version-attributes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px 20px}
+.odm-product-create-version #version-attributes>.field{min-width:0;margin:0!important}
+.odm-product-create-version #version-attributes>.muted{grid-column:1/-1;color:#75869a}
+.odm-product-create-actions{display:flex;align-items:center;justify-content:flex-end;gap:10px;flex-wrap:wrap;padding:8px 0}
+.odm-product-create-actions .ui.primary.button{margin:0}
+@media(max-width:700px){.odm-product-create-card,.odm-product-create-version>.ui.segment{padding:17px 15px}.odm-product-create-grid,.odm-product-create-attribute-fields,.odm-product-create-version .two.fields,.odm-product-create-version #version-attributes{grid-template-columns:minmax(0,1fr)}.odm-product-create-actions{justify-content:stretch}.odm-product-create-actions>a,.odm-product-create-actions>button{flex:1 1 100%;text-align:center}}
+</style>
 {{template "base/footer" .}}
