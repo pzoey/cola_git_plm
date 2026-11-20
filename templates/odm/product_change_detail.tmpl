@@ -1,166 +1,403 @@
 {{template "base/head" .}}
 
-<div role="main" aria-label="工程变更详情" class="page-content odm-page">
+<div role="main" aria-labelledby="odm-change-title" class="page-content odm-page odm-change-detail">
 	<div class="ui container">
 		{{template "base/alert" .}}
 
 		<nav class="odm-breadcrumb" aria-label="面包屑">
 			<a href="{{AppSubUrl}}/odm">工作台</a>
-			<span class="sep">/</span>
+			<span class="sep" aria-hidden="true">/</span>
 			<a href="{{AppSubUrl}}/odm/products">产品库</a>
-			<span class="sep">/</span>
-			{{if .Product}}
-				<a href="{{.ProductURL}}">{{.Product.ProductName}}</a>
-				<span class="sep">/</span>
-			{{end}}
+			<span class="sep" aria-hidden="true">/</span>
+			<a href="{{.ProductURL}}">{{or .Product.ProductName "产品工作台"}}</a>
+			<span class="sep" aria-hidden="true">/</span>
 			<a href="{{.HistoryURL}}">工程变更历史</a>
-			<span class="sep">/</span>
-			<span>变更详情</span>
+			<span class="sep" aria-hidden="true">/</span>
+			<span aria-current="page">变更详情</span>
 		</nav>
 
-		<div class="odm-detail-header">
-			<div class="odm-page-header-main">
-				<h1 class="odm-detail-title">{{.Change.Title}}</h1>
-				<div class="odm-detail-meta">
-					{{if .Change.ChangeType}}{{.Change.ChangeType}} · {{end}}
-					{{.AuthorName}}
-					{{if .CommittedAt}} · {{DateUtils.TimeSince .CommittedAt}}{{end}}
-					· 变更编号 {{.ShortSHA}}
+		<header class="odm-change-card odm-change-hero">
+			<div class="odm-page-header odm-change-heading">
+				<div class="odm-page-header-main">
+					<div class="odm-change-meta">{{svg "octicon-history"}} 工程变更详情</div>
+					<h1 class="odm-page-title" id="odm-change-title">{{or .Change.Title "未填写变更标题"}}</h1>
+					<div class="odm-change-meta odm-change-inline">
+						<span><strong>产品版本</strong>
+							{{with .CurrentVersion}}
+								{{or .VersionName .VersionCode "未命名版本"}}
+								{{if and .VersionName .VersionCode (ne .VersionName .VersionCode)}}
+									<span class="odm-change-badge">{{.VersionCode}}</span>
+								{{end}}
+							{{else}}未识别版本{{end}}
+						</span>
+						<span>{{svg "octicon-person"}} <strong>提交人</strong> {{or .AuthorName "未记录"}}</span>
+						<span>{{svg "octicon-clock"}} <strong>提交时间</strong>
+							{{with .CommittedAt}}{{if .IsZero}}未记录{{else}}{{DateUtils.TimeSince .}}{{end}}{{else}}未记录{{end}}
+						</span>
+					</div>
+				</div>
+				<div class="odm-page-actions">
+					<a class="ui button" href="{{.HistoryURL}}">{{svg "octicon-arrow-left"}} 返回变更历史</a>
+					<a class="ui button" href="{{.ProductURL}}">返回产品工作台</a>
 				</div>
 			</div>
-			<div class="odm-page-actions">
-				<a class="ui button" href="{{.HistoryURL}}">{{svg "octicon-arrow-left"}} 返回变更历史</a>
-			</div>
-		</div>
+			<nav class="odm-change-overview odm-change-inline" aria-label="变更摘要">
+				{{with .Change.ChangeType}}<span class="odm-change-badge">{{.}}</span>{{end}}
+				<a class="odm-change-badge" href="#odm-change-bom">{{svg "octicon-list-unordered"}} BOM {{.BOMCount}} 项</a>
+				<a class="odm-change-badge" href="#odm-change-files">{{svg "octicon-file-diff"}} 工程资料 {{.FileCount}} 个文件</a>
+			</nav>
+		</header>
 
-		<div class="ui segment odm-panel">
-			{{if .Change.Reason}}
-				<div class="tw-mb-3">
-					<div class="text grey tw-text-sm">变更原因</div>
-					<div class="odm-pre">{{.Change.Reason}}</div>
-				</div>
-			{{end}}
-			{{if .Change.Description}}
-				<div>
-					<div class="text grey tw-text-sm">变更说明</div>
-					<div class="odm-pre">{{.Change.Description}}</div>
-				</div>
-			{{end}}
-			{{if and (not .Change.Reason) (not .Change.Description) .Change.Raw}}
-				<pre class="odm-pre">{{.Change.Raw}}</pre>
-			{{end}}
-		</div>
-
-		{{if .BOMChanges}}
-		<div class="ui segment odm-panel">
-			<div class="odm-panel-header">
-				<h3 class="odm-panel-title">物料清单变更</h3>
-				<span class="text grey">共 {{.BOMCount}} 项</span>
+		{{if or .Change.Reason .Change.Description .Change.Raw}}
+		<section class="odm-change-card" aria-labelledby="odm-change-notes">
+			<div class="odm-change-section">
+				<h2 class="odm-panel-title" id="odm-change-notes">变更说明</h2>
 			</div>
-			<div class="odm-table-wrap">
-				<table class="ui very basic table">
-					<thead>
-						<tr>
-							<th>操作</th>
-							<th>物料编码</th>
-							<th>物料名称</th>
-							<th>数量</th>
-							<th>单位</th>
-							<th>备注</th>
-						</tr>
-					</thead>
-					<tbody>
-						{{range $item := .BOMChanges}}
-						<tr>
-							<td>{{$item.OperationLabel}}</td>
-							<td>{{if $item.MaterialCode}}<code>{{$item.MaterialCode}}</code>{{end}}</td>
-							<td>{{$item.MaterialName}}</td>
-							<td>
-								{{if eq $item.Operation "update"}}
-									{{if and $item.BeforeQuantity (ne $item.BeforeQuantity $item.AfterQuantity)}}
-										<span class="text grey">{{$item.BeforeQuantity}}</span> → {{$item.AfterQuantity}}
-									{{else}}
-										{{$item.AfterQuantity}}
-									{{end}}
-								{{else if eq $item.Operation "delete"}}
-									{{$item.BeforeQuantity}}
-								{{else}}
-									{{$item.AfterQuantity}}
-								{{end}}
-							</td>
-							<td>
-								{{if eq $item.Operation "update"}}
-									{{if and $item.BeforeUnit (ne $item.BeforeUnit $item.AfterUnit)}}
-										<span class="text grey">{{$item.BeforeUnit}}</span> → {{$item.AfterUnit}}
-									{{else}}
-										{{$item.AfterUnit}}
-									{{end}}
-								{{else if eq $item.Operation "delete"}}
-									{{$item.BeforeUnit}}
-								{{else}}
-									{{$item.AfterUnit}}
-								{{end}}
-							</td>
-							<td>
-								{{if eq $item.Operation "update"}}
-									{{if and $item.BeforeRemark (ne $item.BeforeRemark $item.AfterRemark)}}
-										<span class="text grey">{{$item.BeforeRemark}}</span> → {{$item.AfterRemark}}
-									{{else}}
-										{{$item.AfterRemark}}
-									{{end}}
-								{{else if eq $item.Operation "delete"}}
-									{{$item.BeforeRemark}}
-								{{else}}
-									{{$item.AfterRemark}}
-								{{end}}
-							</td>
-						</tr>
-						{{end}}
-					</tbody>
-				</table>
+			<div class="odm-change-notes">
+				{{with .Change.Reason}}
+					<h3>变更原因</h3>
+					<p class="odm-pre">{{.}}</p>
+				{{end}}
+				{{with .Change.Description}}
+					<h3>说明正文</h3>
+					<p class="odm-pre">{{.}}</p>
+				{{end}}
+				{{if and (not .Change.Reason) (not .Change.Description) .Change.Raw}}
+					<h3>原始提交说明</h3>
+					<p class="odm-pre">{{.Change.Raw}}</p>
+				{{end}}
 			</div>
-		</div>
+		</section>
 		{{end}}
 
-		<div class="ui segment odm-panel">
-			<div class="odm-panel-header">
-				<h3 class="odm-panel-title">文件差异</h3>
-				<span class="text grey">
-					共 {{.FileCount}} 个文件
-					{{if .Addition}} · 新增 {{.Addition}} 行{{end}}
-					{{if .Deletion}} · 删除 {{.Deletion}} 行{{end}}
-				</span>
+		<section class="odm-change-card" aria-labelledby="odm-change-bom">
+			<div class="odm-change-section">
+				<h2 class="odm-panel-title" id="odm-change-bom">{{svg "octicon-list-unordered"}} BOM 变更</h2>
+				<span class="odm-change-meta">共 {{.BOMCount}} 项</span>
 			</div>
+			{{if .BOMChanges}}
+					<div class="odm-table-wrap odm-change-table" role="region" aria-label="BOM 变更明细表" tabindex="0">
+					<table class="ui unstackable very basic table">
+						<thead>
+							<tr>
+								<th scope="col">操作</th>
+								<th scope="col">物料编码</th>
+								<th scope="col">物料名称</th>
+								<th scope="col">数量</th>
+								<th scope="col">单位</th>
+								<th scope="col">备注</th>
+							</tr>
+						</thead>
+						<tbody>
+							{{range $item := .BOMChanges}}
+							<tr>
+								<td><span class="odm-change-badge">{{or $item.OperationLabel "未记录"}}</span></td>
+								<td>{{with $item.MaterialCode}}<code>{{.}}</code>{{else}}—{{end}}</td>
+								<td>{{or $item.MaterialName "—"}}</td>
+								<td>
+									{{if eq $item.Operation "update"}}
+										{{if and $item.BeforeQuantity (ne $item.BeforeQuantity $item.AfterQuantity)}}
+											<span class="text grey">{{or $item.BeforeQuantity "—"}}</span> → {{or $item.AfterQuantity "—"}}
+										{{else}}
+											{{or $item.AfterQuantity "—"}}
+										{{end}}
+									{{else if eq $item.Operation "delete"}}
+										{{or $item.BeforeQuantity "—"}}
+									{{else}}
+										{{or $item.AfterQuantity "—"}}
+									{{end}}
+								</td>
+								<td>
+									{{if eq $item.Operation "update"}}
+										{{if and $item.BeforeUnit (ne $item.BeforeUnit $item.AfterUnit)}}
+											<span class="text grey">{{or $item.BeforeUnit "—"}}</span> → {{or $item.AfterUnit "—"}}
+										{{else}}
+											{{or $item.AfterUnit "—"}}
+										{{end}}
+									{{else if eq $item.Operation "delete"}}
+										{{or $item.BeforeUnit "—"}}
+									{{else}}
+										{{or $item.AfterUnit "—"}}
+									{{end}}
+								</td>
+								<td>
+									{{if eq $item.Operation "update"}}
+										{{if and $item.BeforeRemark (ne $item.BeforeRemark $item.AfterRemark)}}
+											<span class="text grey">{{or $item.BeforeRemark "—"}}</span> → {{or $item.AfterRemark "—"}}
+										{{else}}
+											{{or $item.AfterRemark "—"}}
+										{{end}}
+									{{else if eq $item.Operation "delete"}}
+										{{or $item.BeforeRemark "—"}}
+									{{else}}
+										{{or $item.AfterRemark "—"}}
+									{{end}}
+								</td>
+							</tr>
+							{{end}}
+						</tbody>
+					</table>
+				</div>
+			{{else}}
+				<p class="odm-change-empty">未找到本次提交对应的 BOM 变更记录。</p>
+			{{end}}
+		</section>
+
+		<section class="odm-change-card" aria-labelledby="odm-change-files">
+			<div class="odm-change-section">
+				<h2 class="odm-panel-title" id="odm-change-files">{{svg "octicon-file-diff"}} 工程资料变更</h2>
+				<div class="odm-change-meta odm-change-inline">
+					<span>共 {{.FileCount}} 个文件</span>
+					{{if .Addition}}<span class="odm-diff-add">新增 {{.Addition}} 行</span>{{end}}
+					{{if .Deletion}}<span class="odm-diff-del">删除 {{.Deletion}} 行</span>{{end}}
+				</div>
+			</div>
+			{{if gt .FileCount (len .Files)}}
+				<p class="odm-change-empty">本页提供 {{len .Files}} 个文件的差异明细，少于本次提交涉及的文件总数。</p>
+			{{end}}
 			{{if .Files}}
-				{{range $file := .Files}}
-					<div class="odm-diff-file">
-						<div class="odm-diff-header">
-							<div>
-								<strong>{{$file.Name}}</strong>
+				<ul class="odm-change-file-list" role="list">
+					{{range $file := .Files}}
+					<li class="odm-change-file">
+						<div class="odm-change-file-head">
+							<div class="odm-change-path">
+								<strong>{{or $file.Name "未记录文件路径"}}</strong>
 								{{if and $file.OldName (ne $file.OldName $file.Name)}}
-									<span class="text grey tw-text-sm">（原 {{$file.OldName}}）</span>
+									<div class="odm-change-meta">原路径 {{$file.OldName}}</div>
 								{{end}}
 							</div>
-							<div class="tw-text-sm">
-								<span class="ui mini label">{{$file.Label}}</span>
-								{{if $file.Addition}} <span class="odm-diff-add">+{{$file.Addition}}</span>{{end}}
-								{{if $file.Deletion}} <span class="odm-diff-del">-{{$file.Deletion}}</span>{{end}}
+							<div class="odm-change-inline odm-change-meta">
+								{{with $file.Label}}<span class="odm-change-badge">{{.}}</span>{{end}}
+								{{if $file.Addition}}<span class="odm-diff-add">+{{$file.Addition}}</span>{{end}}
+								{{if $file.Deletion}}<span class="odm-diff-del">−{{$file.Deletion}}</span>{{end}}
 							</div>
 						</div>
 						{{if $file.IsBin}}
-							<div class="odm-diff-body text grey">这是二进制文件，不展示内容差异。</div>
+							<p class="odm-change-file-note">二进制文件，不展示内容差异。</p>
 						{{else if $file.Sections}}
-							<pre class="odm-diff-pre">{{range $section := $file.Sections}}{{range $line := $section.Lines}}<div class="odm-diff-line{{if $line.IsDiffLineAdd}} is-add{{else if $line.IsDiffLineDel}} is-del{{else if $line.IsDiffLineSection}} is-section{{end}}">{{$line.Content}}</div>{{end}}{{end}}</pre>
+							<details class="odm-change-diff">
+								<summary aria-label="文本差异 {{or $file.Name "未记录文件路径"}}">查看文本差异</summary>
+								<div class="odm-diff-pre odm-change-diff-scroll" role="region" aria-label="差异内容" tabindex="0"><code>{{range $section := $file.Sections}}{{range $line := $section.Lines}}<span class="odm-diff-line{{if $line.IsDiffLineAdd}} is-add{{else if $line.IsDiffLineDel}} is-del{{else if $line.IsDiffLineSection}} is-section{{end}}">{{$line.Content}}</span>{{end}}{{end}}</code></div>
+							</details>
 						{{else}}
-							<div class="odm-diff-body text grey">没有可展示的文本差异。</div>
+							<p class="odm-change-file-note">没有可展示的文本差异。</p>
 						{{end}}
-					</div>
-				{{end}}
-			{{else}}
-				<div class="text grey">本次变更没有文件差异。</div>
+					</li>
+					{{end}}
+				</ul>
+			{{else if not .FileCount}}
+				<p class="odm-change-empty">本次变更没有文件差异。</p>
 			{{end}}
-		</div>
+		</section>
+
+		{{with .SHA}}
+		<section class="odm-change-card" aria-labelledby="odm-change-trace">
+			<div class="odm-change-section">
+				<h2 class="odm-panel-title" id="odm-change-trace">{{svg "octicon-git-commit"}} 追溯信息</h2>
+			</div>
+			<div class="odm-change-section odm-change-meta odm-change-trace">
+				<span>Commit SHA</span>
+				<code>{{.}}</code>
+			</div>
+		</section>
+		{{end}}
 	</div>
 </div>
+
+<style>
+.odm-change-detail {
+	background: color-mix(in srgb, #5483b8 7%, var(--color-body));
+	overflow-wrap: anywhere;
+}
+
+.odm-change-card {
+	min-width: 0;
+	margin-bottom: 14px;
+	border: 1px solid color-mix(in srgb, var(--color-secondary) 60%, var(--color-box-body));
+	border-radius: 10px;
+	background: var(--color-box-body);
+	box-shadow: 0 2px 10px rgba(30, 55, 90, .035);
+}
+
+.odm-change-hero {
+	border-top: 3px solid #5483b8;
+	padding: 16px 20px 12px;
+}
+
+.odm-change-detail .odm-change-heading {
+	margin-bottom: 12px;
+	align-items: center;
+}
+
+.odm-change-heading .odm-page-header-main {
+	flex: 1 1 280px;
+}
+
+.odm-change-heading .odm-page-actions .ui.button {
+	margin: 0;
+}
+
+.odm-change-meta,
+.odm-change-empty,
+.odm-change-file-note {
+	color: var(--color-text-light);
+	font-size: 13px;
+}
+
+.odm-change-meta strong {
+	color: var(--color-text);
+}
+
+.odm-change-inline {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 4px 12px;
+}
+
+.odm-change-overview {
+	border-top: 1px solid var(--color-secondary);
+	padding-top: 10px;
+}
+
+.odm-change-badge {
+	display: inline-block;
+	max-width: 100%;
+	padding: 2px 8px;
+	border-radius: 5px;
+	background: color-mix(in srgb, var(--color-primary) 10%, var(--color-box-body));
+	color: var(--color-text);
+	font-size: 12px;
+	line-height: 1.6;
+}
+
+.odm-change-section {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 6px 12px;
+	padding: 10px 16px;
+	border-bottom: 1px solid var(--color-secondary);
+}
+
+.odm-change-trace {
+	justify-content: flex-start;
+	border-bottom: 0;
+}
+
+.odm-change-notes,
+.odm-change-empty {
+	margin: 0;
+	padding: 12px 16px;
+}
+
+.odm-change-notes h3 {
+	margin: 0 0 4px;
+	font-size: 13px;
+}
+
+.odm-change-notes p {
+	margin: 0;
+}
+
+.odm-change-notes p + h3 {
+	margin-top: 12px;
+}
+
+.odm-change-table .ui.table {
+	min-width: 620px;
+	margin: 0;
+}
+
+.odm-change-table .ui.table :is(th, td) {
+	padding: 9px 12px;
+}
+
+.odm-change-table .ui.table th {
+	background: color-mix(in srgb, #5483b8 6%, var(--color-box-body));
+}
+
+.odm-change-table .ui.table :is(td, th):first-child {
+	white-space: nowrap;
+}
+
+.odm-change-file-list {
+	list-style: none;
+	padding: 0;
+	margin: 0;
+}
+
+.odm-change-file {
+	padding: 10px 16px;
+}
+
+.odm-change-file + .odm-change-file {
+	border-top: 1px solid var(--color-secondary);
+}
+
+.odm-change-file-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 4px 12px;
+}
+
+.odm-change-path {
+	flex: 1 1 240px;
+	min-width: 0;
+}
+
+.odm-change-file-note {
+	margin: 4px 0 0;
+}
+
+.odm-change-diff > summary {
+	margin-top: 5px;
+	width: fit-content;
+	color: var(--color-primary);
+	cursor: pointer;
+	font-size: 13px;
+}
+
+.odm-change-diff .odm-change-diff-scroll {
+	max-height: 360px;
+	margin-top: 8px;
+	border: 1px solid var(--color-secondary);
+	border-radius: 6px;
+}
+
+.odm-change-diff-scroll > code {
+	display: block;
+	width: max-content;
+	min-width: 100%;
+	padding: 0;
+	background: none;
+	color: inherit;
+}
+
+.odm-change-diff-scroll .odm-diff-line {
+	display: block;
+	min-height: 1lh;
+}
+
+@media (max-width: 600px) {
+	.odm-change-hero,
+	.odm-change-section,
+	.odm-change-notes,
+	.odm-change-empty,
+	.odm-change-file {
+		padding-inline: 12px;
+	}
+
+	.odm-change-heading .odm-page-header-main {
+		flex-basis: 100%;
+	}
+
+	.odm-change-heading .odm-page-title {
+		font-size: 21px;
+	}
+}
+</style>
 
 {{template "base/footer" .}}
