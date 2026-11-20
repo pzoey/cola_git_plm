@@ -1399,6 +1399,7 @@ func RecoverODMWorkspace(
 	if err := ApplyCommittedBOMChanges(
 		ctx,
 		versionID,
+		workspace.WorkspaceUUID,
 		commitSHA,
 	); err != nil {
 		return commitSHA, fmt.Errorf("恢复BOM应用失败: %w", err)
