@@ -122,16 +122,22 @@ func ensureProductGiteaTeam(ctx context.Context, orgID int64, team *odm_model.Pr
 
 func syncProductGiteaTeamMembers(ctx context.Context, giteaTeam *organization.Team, targetIDs []int64) error {
 	wantedIDs := make(map[int64]struct{}, len(targetIDs))
+	for _, userID := range targetIDs { wantedIDs[userID] = struct{}{} }
+	current, err := organization.GetTeamMembers(ctx, &organization.SearchMembersOptions{TeamID: giteaTeam.ID})
+	if err != nil { return fmt.Errorf("读取 Gitea Team 成员失败: %w", err) }
+	currentIDs := make(map[int64]struct{}, len(current))
+	for _, user := range current { currentIDs[user.ID] = struct{}{} }
+
+	// Add only missing users, making retries idempotent even if the previous
+	// attempt completed some membership writes before an interruption.
 	for _, userID := range targetIDs {
-		wantedIDs[userID] = struct{}{}
+		if _, exists := currentIDs[userID]; exists { continue }
 		user, err := user_model.GetUserByID(ctx, userID)
 		if err != nil { return fmt.Errorf("读取产品团队目标成员 %d 失败: %w", userID, err) }
 		if err := org_service.AddTeamMember(ctx, giteaTeam, user); err != nil {
 			return fmt.Errorf("同步成员 %s 到 Gitea Team 失败: %w", user.Name, err)
 		}
 	}
-	current, err := organization.GetTeamMembers(ctx, &organization.SearchMembersOptions{TeamID: giteaTeam.ID})
-	if err != nil { return fmt.Errorf("读取 Gitea Team 成员失败: %w", err) }
 	for _, user := range current {
 		if _, ok := wantedIDs[user.ID]; ok { continue }
 		if err := org_service.RemoveTeamMember(ctx, giteaTeam, user); err != nil {
