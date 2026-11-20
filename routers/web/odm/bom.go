@@ -6,8 +6,6 @@ import (
 
 	"gitea.dev/models/db"
 	odm_model "gitea.dev/models/odm"
-	access_model "gitea.dev/models/perm/access"
-	unit_model "gitea.dev/models/unit"
 	"gitea.dev/modules/setting"
 	"gitea.dev/services/context"
 	odm_service "gitea.dev/services/odm"
@@ -127,23 +125,8 @@ func checkBOMVersion(
 		return http.ErrNoLocation
 	}
 
-	// 2. 获取产品及其关联仓库。
-	detail, err := odm_service.GetProductDetail(ctx, ctx.Doer, productID)
-	if err != nil {
-		return err
-	}
-
-	// 3. 验证当前用户的仓库写权限。
-	permission, err := access_model.GetIndividualUserRepoPermission(
-		ctx,
-		detail.Repository,
-		ctx.Doer,
-	)
-	if err != nil {
-		return err
-	}
-
-	if !permission.CanWrite(unit_model.TypeCode) {
+	// ProductTeam is the business authorization source; repository write permission is not a substitute.
+	if err := odm_service.EnsureUserCanWriteProductVersion(ctx, ctx.Doer, productID, versionID); err != nil {
 		return http.ErrNoLocation
 	}
 
