@@ -1,96 +1,97 @@
 {{template "base/head" .}}
 
-<div role="main" aria-label="客户详情" class="page-content odm-page">
-	<div class="ui container">
-		{{template "base/alert" .}}
+<style>
+.odm-customer-detail .odm-customer-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:20px;margin:14px 0 22px}
+.odm-customer-detail .odm-customer-heading-main{min-width:0}
+.odm-customer-detail .odm-customer-eyebrow{font-size:12px;font-weight:600;color:var(--color-text-light);margin-bottom:8px}
+.odm-customer-detail .odm-customer-title{font-size:25px;line-height:1.35;overflow-wrap:anywhere;margin:0 0 10px}
+.odm-customer-detail .odm-customer-subtitle{display:flex;align-items:center;flex-wrap:wrap;gap:10px;color:var(--color-text-light)}
+.odm-customer-detail .odm-customer-subtitle code{overflow-wrap:anywhere}
+.odm-customer-detail .odm-customer-card{background:var(--color-box-body);border:1px solid var(--color-secondary);border-radius:8px;padding:20px;margin-bottom:16px;min-width:0}
+.odm-customer-detail .odm-customer-card h2{font-size:16px;margin:0 0 16px}
+.odm-customer-detail .odm-customer-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 24px}
+.odm-customer-detail .odm-customer-field{min-width:0}
+.odm-customer-detail .odm-customer-field-label{font-size:12px;color:var(--color-text-light);margin-bottom:6px}
+.odm-customer-detail .odm-customer-field-value{overflow-wrap:anywhere;font-weight:500}
+.odm-customer-detail .odm-customer-muted{color:var(--color-text-light);font-weight:400}
+.odm-customer-detail .odm-customer-notes{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.65}
+.odm-customer-detail .odm-customer-table-scroll{overflow-x:auto}
+.odm-customer-detail .odm-customer-table{min-width:520px}
+.odm-customer-detail .odm-customer-table a{overflow-wrap:anywhere}
+.odm-customer-detail .odm-customer-empty{padding:28px 12px;text-align:center;color:var(--color-text-light)}
+.odm-customer-detail .odm-customer-empty strong{display:block;color:var(--color-text);margin-bottom:6px}
+@media(max-width:767px){.odm-customer-detail .odm-customer-heading{flex-direction:column;gap:12px}.odm-customer-detail .odm-customer-title{font-size:21px}.odm-customer-detail .odm-customer-card{padding:16px}.odm-customer-detail .odm-customer-fields{grid-template-columns:1fr}}
+</style>
 
-		<nav class="odm-breadcrumb" aria-label="面包屑">
-			<a href="{{AppSubUrl}}/odm">工作台</a>
-			<span class="sep">/</span>
-			<a href="{{AppSubUrl}}/odm/customers">客户库</a>
-			<span class="sep">/</span>
-			<span>{{.Customer.CustomerName}}</span>
-		</nav>
+<main class="page-content odm-page odm-customer-detail" aria-labelledby="odm-customer-title">
+  <div class="ui container">
+    {{template "base/alert" .}}
+    <nav class="odm-breadcrumb" aria-label="面包屑">
+      <a href="{{AppSubUrl}}/odm">工作台</a><span class="sep" aria-hidden="true">/</span>
+      <a href="{{AppSubUrl}}/odm/customers">客户库</a><span class="sep" aria-hidden="true">/</span>
+      <span aria-current="page">{{.Customer.CustomerName}}</span>
+    </nav>
 
-		<div class="odm-detail-header">
-			<div class="odm-page-header-main">
-				<div class="odm-detail-code"><code>{{.Customer.CustomerCode}}</code></div>
-				<h1 class="odm-detail-title">{{.Customer.CustomerName}}</h1>
-				<div class="odm-detail-meta">{{if .Customer.Country}}{{.Customer.Country}}{{else}}未填写国家/地区{{end}}</div>
-			</div>
-			<div class="odm-page-actions">
-				<a class="ui button" href="{{AppSubUrl}}/odm/customers">返回客户库</a>
-			</div>
-		</div>
+    <header class="odm-customer-heading">
+      <div class="odm-customer-heading-main">
+        <div class="odm-customer-eyebrow">业务资料 · 客户详情</div>
+        <h1 id="odm-customer-title" class="odm-customer-title">{{.Customer.CustomerName}}</h1>
+        <div class="odm-customer-subtitle">
+          <code>{{.Customer.CustomerCode}}</code>
+          {{if eq .Customer.Status "enabled"}}<span class="ui mini green label">已启用</span>{{else if eq .Customer.Status "disabled"}}<span class="ui mini grey label">已停用</span>{{else}}<span class="ui mini label">{{.Customer.Status}}</span>{{end}}
+        </div>
+      </div>
+      <a class="ui button" href="{{AppSubUrl}}/odm/customers">{{svg "octicon-arrow-left"}} 返回客户库</a>
+    </header>
 
-		<div class="odm-layout">
-			<div class="odm-layout-main">
-				<div class="ui segment odm-panel">
-					<div class="odm-panel-header">
-						<h3 class="odm-panel-title">参与项目</h3>
-					</div>
-					<div class="odm-table-wrap">
-						<table class="ui very basic table">
-							<thead>
-								<tr>
-									<th>项目编号</th>
-									<th>项目名称</th>
-									<th>状态</th>
-									<th>更新时间</th>
-								</tr>
-							</thead>
-							<tbody>
-								{{range $item := .Projects}}
-								<tr>
-									<td><code>{{$item.ProjectCode}}</code></td>
-									<td>
-										<a href="{{AppSubUrl}}/odm/projects/{{$item.ID}}"><strong>{{$item.ProjectName}}</strong></a>
-									</td>
-									<td><span class="ui mini label">{{$item.ProjectStatus}}</span></td>
-									<td>{{DateUtils.TimeSince $item.UpdatedAt}}</td>
-								</tr>
-								{{else}}
-								<tr>
-									<td colspan="4" class="center aligned text grey">该客户还没有关联项目</td>
-								</tr>
-								{{end}}
-							</tbody>
-						</table>
-					</div>
-				</div>
-			</div>
+    <div class="odm-layout">
+      <div class="odm-layout-main">
+        <section class="odm-customer-card" aria-labelledby="odm-customer-projects">
+          <h2 id="odm-customer-projects">{{svg "octicon-project"}} 参与项目</h2>
+          {{if .Projects}}
+            <div class="odm-customer-table-scroll" role="region" tabindex="0" aria-label="关联项目表格，可横向滚动">
+              <table class="ui very basic unstackable table odm-customer-table">
+                <thead><tr><th scope="col">项目名称 / 编号</th><th scope="col">状态</th><th scope="col">更新时间</th></tr></thead>
+                <tbody>
+                  {{range $item := .Projects}}
+                    <tr>
+                      <td><a href="{{AppSubUrl}}/odm/projects/{{$item.ID}}"><strong>{{$item.ProjectName}}</strong></a><div class="tw-mt-1"><code>{{$item.ProjectCode}}</code></div></td>
+                      <td><span class="ui mini label">{{$item.ProjectStatus}}</span></td>
+                      <td>{{DateUtils.TimeSince $item.UpdatedAt}}</td>
+                    </tr>
+                  {{end}}
+                </tbody>
+              </table>
+            </div>
+          {{else}}
+            <div class="odm-customer-empty"><strong>暂无关联项目</strong>该客户目前没有可展示的销售项目。</div>
+          {{end}}
+        </section>
+        <section class="odm-customer-card" aria-labelledby="odm-customer-remark">
+          <h2 id="odm-customer-remark">{{svg "octicon-note"}} 客户备注</h2>
+          {{if .Customer.Remark}}<div class="odm-customer-notes">{{.Customer.Remark}}</div>{{else}}<div class="odm-customer-muted">未填写备注</div>{{end}}
+        </section>
+      </div>
 
-			<aside class="odm-layout-side">
-				<div class="ui segment odm-panel odm-side-meta">
-					<div class="odm-panel-header">
-						<h3 class="odm-panel-title">联系信息</h3>
-					</div>
-					<div class="odm-side-meta-item">
-						<div class="odm-side-meta-label">联系人</div>
-						<strong>{{if .Customer.ContactName}}{{.Customer.ContactName}}{{else}}未填写{{end}}</strong>
-					</div>
-					<div class="odm-side-meta-item">
-						<div class="odm-side-meta-label">联系电话</div>
-						<strong>{{if .Customer.ContactPhone}}{{.Customer.ContactPhone}}{{else}}未填写{{end}}</strong>
-					</div>
-					<div class="odm-side-meta-item">
-						<div class="odm-side-meta-label">联系邮箱</div>
-						<strong>{{if .Customer.ContactEmail}}{{.Customer.ContactEmail}}{{else}}未填写{{end}}</strong>
-					</div>
-					<div class="odm-side-meta-item">
-						<div class="odm-side-meta-label">地址</div>
-						<strong>{{if .Customer.Address}}{{.Customer.Address}}{{else}}未填写{{end}}</strong>
-					</div>
-					{{if .Customer.Remark}}
-						<div class="odm-side-meta-item">
-							<div class="odm-side-meta-label">备注</div>
-							<div class="odm-pre">{{.Customer.Remark}}</div>
-						</div>
-					{{end}}
-				</div>
-			</aside>
-		</div>
-	</div>
-</div>
-
+      <aside class="odm-layout-side" aria-label="客户基本信息和联系方式">
+        <section class="odm-customer-card" aria-labelledby="odm-customer-basic">
+          <h2 id="odm-customer-basic">{{svg "octicon-organization"}} 基本信息</h2>
+          <div class="odm-customer-fields">
+            <div class="odm-customer-field"><div class="odm-customer-field-label">客户编码</div><div class="odm-customer-field-value"><code>{{.Customer.CustomerCode}}</code></div></div>
+            <div class="odm-customer-field"><div class="odm-customer-field-label">国家 / 地区</div><div class="odm-customer-field-value">{{if .Customer.Country}}{{.Customer.Country}}{{else}}<span class="odm-customer-muted">未填写</span>{{end}}</div></div>
+          </div>
+        </section>
+        <section class="odm-customer-card" aria-labelledby="odm-customer-contact">
+          <h2 id="odm-customer-contact">{{svg "octicon-person"}} 联系信息</h2>
+          <div class="odm-customer-fields">
+            <div class="odm-customer-field"><div class="odm-customer-field-label">联系人</div><div class="odm-customer-field-value">{{if .Customer.ContactName}}{{.Customer.ContactName}}{{else}}<span class="odm-customer-muted">未填写</span>{{end}}</div></div>
+            <div class="odm-customer-field"><div class="odm-customer-field-label">联系电话</div><div class="odm-customer-field-value">{{if .Customer.ContactPhone}}{{.Customer.ContactPhone}}{{else}}<span class="odm-customer-muted">未填写</span>{{end}}</div></div>
+            <div class="odm-customer-field"><div class="odm-customer-field-label">联系邮箱</div><div class="odm-customer-field-value">{{if .Customer.ContactEmail}}<a href="mailto:{{.Customer.ContactEmail}}">{{.Customer.ContactEmail}}</a>{{else}}<span class="odm-customer-muted">未填写</span>{{end}}</div></div>
+            <div class="odm-customer-field"><div class="odm-customer-field-label">联系地址</div><div class="odm-customer-field-value">{{if .Customer.Address}}{{.Customer.Address}}{{else}}<span class="odm-customer-muted">未填写</span>{{end}}</div></div>
+          </div>
+        </section>
+      </aside>
+    </div>
+  </div>
+</main>
 {{template "base/footer" .}}
