@@ -82,6 +82,7 @@
 								<th>项目负责人</th>
 								<th>业务阶段</th>
 								<th>执行状态</th>
+								<th>管理状态</th>
 								<th class="right aligned">销售数量目标</th>
 								<th class="right aligned">销售金额目标</th>
 								<th class="right aligned">订单数量</th>
@@ -102,6 +103,7 @@
 									<td>
 										<span class="odm-project-status {{if eq $item.ProjectStatus "pending_followup"}}is-pending{{else if eq $item.ProjectStatus "in_progress"}}is-progress{{else if eq $item.ProjectStatus "completed"}}is-completed{{else if eq $item.ProjectStatus "cancelled"}}is-cancelled{{else}}is-neutral{{end}}">{{$item.StatusLabel}}</span>
 									</td>
+									<td><span class="odm-project-lifecycle {{if eq $item.ProjectState "active"}}is-active{{else if eq $item.ProjectState "paused"}}is-paused{{else if eq $item.ProjectState "terminated"}}is-terminated{{else if eq $item.ProjectState "lost"}}is-lost{{else if eq $item.ProjectState "completed"}}is-completed{{else}}is-unknown{{end}}">{{$item.StateLabel}}</span></td>
 									<td class="right aligned odm-project-number">{{if $item.HasQuantityTarget}}{{$item.TargetQuantity}}{{else}}<span class="odm-project-unset">未设置</span>{{end}}</td>
 									<td class="right aligned odm-project-number">{{if $item.HasAmountTarget}}￥{{$item.TargetAmountText}}{{else}}<span class="odm-project-unset">未设置</span>{{end}}</td>
 									<td class="right aligned odm-project-number">{{$item.OrderCount}}</td>
