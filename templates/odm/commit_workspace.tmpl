@@ -1,6 +1,6 @@
 {{template "base/head" .}}
 
-<div role="main" aria-label="工程变更工作区" class="page-content odm-page">
+<div role="main" aria-label="工程变更工作区" class="page-content odm-page odm-workspace-page">
 	<div class="ui container">
 		{{template "base/alert" .}}
 
@@ -32,18 +32,20 @@
 
 		<div class="odm-stat-grid">
 			<div class="ui segment odm-stat-card">
-				<div class="odm-stat-label">产品</div>
+				<div class="odm-stat-label">所属产品</div>
 				<div class="odm-stat-value is-compact">{{.Product.ProductName}}</div>
 			</div>
 			<div class="ui segment odm-stat-card">
-				<div class="odm-stat-label">当前版本</div>
+				<div class="odm-stat-label">当前操作版本</div>
 				<div class="odm-stat-value is-compact">{{.CurrentVersion.VersionCode}}</div>
 			</div>
 			<div class="ui segment odm-stat-card">
-				<div class="odm-stat-label">待提交事项</div>
+				<div class="odm-stat-label">待提交变更</div>
 				<div class="odm-stat-value">{{.ChangeCount}}</div>
 			</div>
 		</div>
+
+		<div class="odm-workspace-status ui segment"><div><strong>工作区状态</strong> <span class="ui basic label">{{.Workspace.Status}}</span> <span class="text grey">修订 {{.Workspace.WorkspaceRevision}}</span></div><div class="text grey">工程资料 {{.FileChangeCount}} 项 · BOM {{.BOMChangeCount}} 项</div></div>
 
 		{{if .HasActiveRelease}}
 			<div class="ui warning message">
@@ -64,6 +66,7 @@
 
 		{{if eq .Workspace.Status "open"}}
 
+		<div class="odm-workspace-section-heading"><span class="ui circular label">1</span><strong>准备工程变更</strong><span class="text grey">选择工程资料或 BOM，操作将暂存到当前版本</span></div>
 		<div class="ui top attached tabular menu odm-tab-menu">
 			<a class="{{if eq .WorkspaceTab "files"}}active {{end}}item"
 				href="{{AppSubUrl}}/odm/products/{{.Product.ID}}/workspace?version_id={{.CurrentVersion.ID}}&amp;tab=files">
@@ -85,6 +88,7 @@
 			{{end}}
 		</div>
 
+		<div class="odm-workspace-section-heading"><span class="ui circular label">2</span><strong>核对待提交清单</strong></div>
 		<div class="ui segment odm-panel" id="workspace-change-list">
 			<div class="odm-panel-header">
 				<h3 class="odm-panel-title">待提交变更清单</h3>
@@ -115,7 +119,7 @@
 									<span class="ui purple basic label">BOM</span>
 								{{end}}
 							</td>
-							<td><code>{{$item.Target}}</code></td>
+							<td class="odm-workspace-target"><code>{{$item.Target}}</code></td>
 							<td>
 								{{if eq $item.Operation "create"}}
 									<span class="ui green label">新增</span>
@@ -176,6 +180,7 @@
 			</div>
 		</div>
 
+		<div class="odm-workspace-section-heading"><span class="ui circular label">3</span><strong>提交或重新准备</strong></div>
 		<div class="ui segment odm-panel" id="workspace-commit-footer">
 			<div class="odm-panel-header">
 				<h3 class="odm-panel-title">提交工程变更</h3>
@@ -247,6 +252,10 @@
 						{{svg "octicon-git-commit"}}
 						{{if .HasActiveRelease}}
 							发版审批中，暂不能提交
+						{{else if .WorkspaceBaseStale}}
+							基线已过期，请先重新准备
+						{{else if eq .ChangeCount 0}}
+							暂无待提交变更
 						{{else}}
 							提交工程变更
 						{{end}}
@@ -312,5 +321,19 @@
 	</div>
 </div>
 
+<style>
+.odm-workspace-page{background:#f3f6fb;min-height:calc(100vh - 64px)}
+.odm-workspace-page .odm-panel,.odm-workspace-page .odm-stat-card,.odm-workspace-status{background:#fff;border:1px solid #dfe7f1;border-radius:10px;box-shadow:0 2px 9px rgba(31,58,94,.035)}
+.odm-workspace-status{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:14px 18px;margin:14px 0 20px}
+.odm-workspace-section-heading{display:flex;align-items:center;gap:10px;margin:24px 0 10px;flex-wrap:wrap}
+.odm-workspace-section-heading strong{font-size:16px;color:#243c5b}
+.odm-workspace-section-heading .text.grey{font-size:13px}
+.odm-workspace-page .odm-table-wrap{max-width:100%;overflow-x:auto}
+.odm-workspace-target{max-width:360px}
+.odm-workspace-target code{white-space:normal;overflow-wrap:anywhere;word-break:break-word}
+.odm-workspace-page #workspace-commit-footer{scroll-margin-top:90px}
+.odm-workspace-page .odm-tab-menu{overflow-x:auto}
+@media(max-width:767px){.odm-workspace-page .odm-stat-grid{grid-template-columns:1fr}.odm-workspace-page .odm-panel{padding:14px}.odm-workspace-page .odm-table-wrap table{min-width:690px}.odm-workspace-target{min-width:160px}.odm-workspace-page .odm-page-actions{width:100%}}
+</style>
 {{template "base/footer" .}}
 
