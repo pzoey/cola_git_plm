@@ -253,6 +253,32 @@ func TestWorkspaceFrozenFileDigestSurvivesUploadLoss(t *testing.T) {
 	assert.Equal(t, frozen.FrozenContentHash, hash)
 }
 
+func TestWorkspaceExpectationRejectsMismatchedRowID(t *testing.T) {
+	env := setupTaskTestEnv(t)
+	workspace := insertConcurrencyWorkspace(t, env, env.Version.ID, env.Doer.ID, false)
+	expected := workspaceExpected(workspace)
+	expected.ID++
+	_, err := getExpectedWorkspace(t.Context(), env.Doer, env.Product.ID, env.Version.ID, expected)
+	require.ErrorIs(t, err, odm_model.ErrWorkspaceConflict)
+}
+
+func TestCommittedBOMBatchRejectsPartialStatus(t *testing.T) {
+	env := setupTaskTestEnv(t)
+	workspace := insertConcurrencyWorkspace(t, env, env.Version.ID, env.Doer.ID, false)
+	commitSHA := strings.Repeat("d", 40)
+	for _, status := range []string{odm_model.BOMUpdateCommitting, odm_model.BOMUpdateCommitted} {
+		_, err := db.GetEngine(t.Context()).Insert(&odm_model.BOMUpdateRecord{
+			ProductVersionID: env.Version.ID, WorkspaceUUID: workspace.WorkspaceUUID,
+			Operation: odm_model.BOMOperationCreate,
+			AfterData: `{"material_id":1,"quantity":"1","unit":"g"}`,
+			UpdateStatus: status, CommitSHA: commitSHA, CreatedBy: env.Doer.ID,
+		})
+		require.NoError(t, err)
+	}
+	err := ApplyCommittedBOMChanges(t.Context(), env.Version.ID, workspace.WorkspaceUUID, commitSHA)
+	require.ErrorContains(t, err, "部分已应用状态")
+}
+
 func TestCommittedBOMBatchRecoveryIsIdempotent(t *testing.T) {
 	env := setupTaskTestEnv(t)
 	workspace := insertConcurrencyWorkspace(t, env, env.Version.ID, env.Doer.ID, false)
