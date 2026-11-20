@@ -1,110 +1,133 @@
-
 {{define "odm/commit_workspace_files"}}
 
 <div id="workspace-files">
+	<div class="odm-panel-header">
+		<div>
+			<h3 class="odm-panel-title">工程资料管理</h3>
+			<p class="odm-workspace-files-note">上传、替换和删除均先暂存，正式资料在提交后更新。</p>
+		</div>
+		{{if .FileChangeCount}}
+			<a class="ui orange basic label" href="#workspace-change-list">待提交 {{.FileChangeCount}} 项</a>
+		{{end}}
+	</div>
 
-    <div class="odm-panel-header">
-        <h3 class="odm-panel-title">工程资料管理</h3>
-        <span class="text grey">当前 Branch：{{.CurrentVersion.BranchName}}</span>
-    </div>
+	<section class="odm-workspace-upload" aria-labelledby="workspace-upload-title">
+		<h4 id="workspace-upload-title">{{svg "octicon-upload"}} 上传工程资料</h4>
+		<form class="ui form" method="post" enctype="multipart/form-data"
+			action="{{AppSubUrl}}/odm/products/{{.Product.ID}}/workspace/upload">
+			{{.CsrfTokenHtml}}
+			<input type="hidden" name="version_id" value="{{.CurrentVersion.ID}}">
+			<input type="hidden" name="workspace_uuid" value="{{.Workspace.WorkspaceUUID}}">
+			<input type="hidden" name="workspace_id" value="{{.Workspace.ID}}">
+			<input type="hidden" name="workspace_revision" value="{{.Workspace.WorkspaceRevision}}">
 
-    <div class="ui info message">
-        上传文件自动识别新增或替换；删除仅登记为待提交变更。
-        所有操作结果统一显示在下方的待提交变更清单。
-    </div>
+			<div class="odm-workspace-upload-controls">
+				<div class="field">
+					<label for="workspace-upload-files">选择文件</label>
+					<input type="file" id="workspace-upload-files" name="files" aria-describedby="workspace-upload-help" multiple required>
+				</div>
+				<button type="submit" class="ui small primary button">
+					{{svg "octicon-upload"}} 上传并暂存
+				</button>
+			</div>
+			<p class="odm-workspace-files-note" id="workspace-upload-help">支持多选。同名文件暂存为替换，其余暂存为新增，结果见下方待提交变更清单。</p>
+		</form>
+	</section>
 
-    <h4 class="ui dividing header">当前仓库文件</h4>
-
-    <table class="ui very basic table">
-        <thead>
-            <tr>
-                <th>文件名称</th>
-                <th>文件大小</th>
-                <th class="right aligned">操作</th>
-            </tr>
-        </thead>
-        <tbody>
-            {{range $file := .FileItems}}
-            <tr>
-                <td>
-                    {{if $file.IsDir}}
-                        {{svg "octicon-file-directory"}}
-                    {{else}}
-                        {{svg "octicon-file"}}
-                    {{end}}
-                    {{$file.Name}}
-                </td>
-                <td>
-                    {{if not $file.IsDir}}{{$file.Size}} bytes{{else}}-{{end}}
-                </td>
-                <td class="right aligned">
-                    {{if not $file.IsDir}}
-                        {{$pendingDelete := false}}
-                        {{range $change := $.Changes}}
-                            {{if and (eq $change.Path $file.Path) (eq $change.Operation "delete")}}
-                                {{$pendingDelete = true}}
-                            {{end}}
-                        {{end}}
-
-                        {{if $pendingDelete}}
-                            <span class="ui red basic label">待删除</span>
-                        {{else}}
-                            <form method="post"
-                                class="tw-inline-block"
-                                action="{{AppSubUrl}}/odm/products/{{$.Product.ID}}/workspace/delete"
-                                data-confirm="确定将该文件加入待提交删除清单吗？">
-                                {{$.CsrfTokenHtml}}
-                                <input type="hidden" name="version_id" value="{{$.CurrentVersion.ID}}">
-                                <input type="hidden" name="workspace_uuid" value="{{$.Workspace.WorkspaceUUID}}">
-                                <input type="hidden" name="workspace_revision" value="{{$.Workspace.WorkspaceRevision}}">
-                                <input type="hidden" name="path" value="{{$file.Path}}">
-                                <button type="submit" class="ui tiny basic red button">
-                                    {{svg "octicon-trash"}} 删除
-                                </button>
-                            </form>
-                        {{end}}
-                    {{else}}
-                        <span class="text grey">目录</span>
-                    {{end}}
-                </td>
-            </tr>
-            {{else}}
-            <tr>
-                <td colspan="3" class="center aligned text grey">当前仓库没有文件</td>
-            </tr>
-            {{end}}
-        </tbody>
-    </table>
-
-    <div class="ui divider"></div>
-
-    <h4 class="ui dividing header">上传工程资料</h4>
-
-    <form class="ui form"
-        method="post"
-        enctype="multipart/form-data"
-        action="{{AppSubUrl}}/odm/products/{{.Product.ID}}/workspace/upload">
-
-        {{.CsrfTokenHtml}}
-        <input type="hidden" name="version_id" value="{{.CurrentVersion.ID}}">
-        <input type="hidden" name="workspace_uuid" value="{{.Workspace.WorkspaceUUID}}">
-        <input type="hidden" name="workspace_revision" value="{{.Workspace.WorkspaceRevision}}">
-
-        <div class="field">
-            <label>选择文件</label>
-            <input type="file" name="files" multiple required>
-            <div class="help">
-                支持多文件上传，系统自动识别新增或替换。
-                文件暂存于当前工程变更工作区。
-            </div>
-        </div>
-
-        <button type="submit" class="ui primary button">
-            {{svg "octicon-upload"}} 上传并暂存
-        </button>
-    </form>
-
+	<section aria-labelledby="workspace-file-list-title">
+		<div class="odm-panel-header">
+			<h4 class="odm-panel-title" id="workspace-file-list-title">当前版本根目录</h4>
+			<span class="odm-workspace-files-note">{{.CurrentVersion.VersionCode}}</span>
+		</div>
+		{{if .FileItems}}
+			<table class="ui unstackable very basic compact table odm-workspace-file-table">
+				<thead>
+					<tr>
+						<th scope="col">名称</th>
+						<th scope="col">大小</th>
+						<th scope="col" class="right aligned">操作</th>
+					</tr>
+				</thead>
+				<tbody>
+					{{range $file := .FileItems}}
+					<tr>
+						<td>
+							<div class="odm-workspace-file-name">
+								{{if $file.IsDir}}{{svg "octicon-file-directory"}}{{else}}{{svg "octicon-file"}}{{end}}
+								<div class="odm-workspace-file-title">
+									<span>{{$file.Name}}</span>
+									{{if $file.IsDir}}
+										<span class="ui mini basic label">目录</span>
+									{{else if eq $file.PendingOperation "delete"}}
+										<span class="ui mini red basic label">待删除</span>
+									{{else if eq $file.PendingOperation "update"}}
+										<span class="ui mini orange basic label">待替换</span>
+									{{else if eq $file.PendingOperation "create"}}
+										<span class="ui mini orange basic label">待新增</span>
+									{{end}}
+								</div>
+							</div>
+						</td>
+						<td>{{if not $file.IsDir}}{{$file.Size}} B{{else}}—{{end}}</td>
+						<td class="right aligned">
+							{{if and (not $file.IsDir) (ne $file.PendingOperation "delete")}}
+								<form method="post" class="tw-inline-block"
+									action="{{AppSubUrl}}/odm/products/{{$.Product.ID}}/workspace/delete"
+									data-confirm="确定将该文件加入待提交删除清单吗？">
+									{{$.CsrfTokenHtml}}
+									<input type="hidden" name="version_id" value="{{$.CurrentVersion.ID}}">
+									<input type="hidden" name="workspace_uuid" value="{{$.Workspace.WorkspaceUUID}}">
+									<input type="hidden" name="workspace_id" value="{{$.Workspace.ID}}">
+									<input type="hidden" name="workspace_revision" value="{{$.Workspace.WorkspaceRevision}}">
+									<input type="hidden" name="path" value="{{$file.Path}}">
+									<button type="submit" class="ui mini basic red button">
+										{{svg "octicon-trash"}} 删除
+									</button>
+								</form>
+							{{else if eq $file.PendingOperation "delete"}}
+								<a href="#workspace-change-list">查看变更</a>
+							{{else}}
+								<span class="text grey">—</span>
+							{{end}}
+						</td>
+					</tr>
+					{{end}}
+				</tbody>
+			</table>
+		{{else}}
+			<div class="odm-workspace-files-empty">
+				{{svg "octicon-file-directory" 24}}
+				<div class="odm-empty-title">当前版本根目录为空</div>
+				<div class="odm-workspace-files-note">可在上方上传工程资料。已暂存的文件可在下方变更清单查看或撤销。</div>
+			</div>
+		{{end}}
+	</section>
 </div>
 
-{{end}}
+<style>
+#workspace-files .odm-panel-header { margin-bottom: 10px; }
+.odm-workspace-files-note { margin: 4px 0 0; color: var(--color-text-light); font-size: 13px; }
+.odm-workspace-upload { margin-bottom: 18px; padding: 14px; border: 1px solid var(--color-secondary); border-radius: 8px; background: var(--color-secondary-bg); }
+.odm-workspace-upload h4 { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; }
+.odm-workspace-upload-controls { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 8px; }
+#workspace-files .odm-workspace-upload-controls > .field { flex: 1 1 16rem; min-width: 0; margin: 0; }
+.odm-workspace-upload-controls input[type="file"] { width: 100%; min-width: 0; }
+.odm-workspace-upload-controls .ui.button, .odm-workspace-file-table .ui.button { margin: 0; }
+#workspace-files .odm-workspace-file-table { margin: 0; table-layout: fixed; }
+#workspace-files .odm-workspace-file-table th { background: var(--color-secondary-bg); }
+.odm-workspace-file-table th:nth-child(2) { width: 8rem; }
+.odm-workspace-file-table th:last-child { width: 7rem; }
+.odm-workspace-file-table td:nth-child(2) { overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.odm-workspace-file-name { display: flex; align-items: flex-start; gap: 8px; }
+.odm-workspace-file-name > svg { flex-shrink: 0; margin-top: 2px; color: var(--color-text-light); }
+.odm-workspace-file-title { min-width: 0; overflow-wrap: anywhere; }
+.odm-workspace-file-title .ui.label { margin: 2px 0 2px 4px; white-space: nowrap; }
+.odm-workspace-files-empty { padding: 20px 12px; background: var(--color-secondary-bg); border-radius: 8px; text-align: center; }
+.odm-workspace-files-empty > svg { margin-bottom: 6px; color: var(--color-text-light); }
+@media (max-width: 767px) {
+	.odm-workspace-file-table th:nth-child(2) { width: 4.25rem; }
+	.odm-workspace-file-table th:last-child { width: 5.75rem; }
+}
+</style>
 
+{{end}}
