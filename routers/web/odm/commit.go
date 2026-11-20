@@ -856,16 +856,17 @@ func buildWorkspaceChangeItems(
 
 // Missing/malformed revision must not silently become valid revision zero.
 func readWorkspaceExpectation(ctx *context.Context) (odm_service.WorkspaceExpectation, error) {
-	revision, err := strconv.ParseInt(ctx.FormString("workspace_revision"), 10, 64)
+	revision, revisionErr := strconv.ParseInt(ctx.FormString("workspace_revision"), 10, 64)
 	uuid := strings.TrimSpace(ctx.FormString("workspace_uuid"))
 	workspaceID := int64(0)
 	if rawID := strings.TrimSpace(ctx.FormString("workspace_id")); rawID != "" {
-		workspaceID, err = strconv.ParseInt(rawID, 10, 64)
-		if err != nil || workspaceID <= 0 {
+		parsedID, idErr := strconv.ParseInt(rawID, 10, 64)
+		if idErr != nil || parsedID <= 0 {
 			return odm_service.WorkspaceExpectation{}, fmt.Errorf("工作区ID无效，请刷新页面")
 		}
+		workspaceID = parsedID
 	}
-	if err != nil || revision < 0 || uuid == "" {
+	if revisionErr != nil || revision < 0 || uuid == "" {
 		return odm_service.WorkspaceExpectation{}, fmt.Errorf("缺少有效的工作区UUID或预期修订号，请刷新页面")
 	}
 	return odm_service.WorkspaceExpectation{ID: workspaceID, UUID: uuid, Revision: revision}, nil
