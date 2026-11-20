@@ -38,7 +38,7 @@ func insertConcurrencyWorkspace(t *testing.T, env *taskTestEnv, versionID, owner
 }
 
 func workspaceExpected(workspace *odm_model.CommitWorkspace) WorkspaceExpectation {
-	return WorkspaceExpectation{UUID: workspace.WorkspaceUUID, Revision: workspace.WorkspaceRevision}
+	return WorkspaceExpectation{ID: workspace.ID, UUID: workspace.WorkspaceUUID, Revision: workspace.WorkspaceRevision}
 }
 
 // Two browser sessions read revision zero. The first file mutation wins; the
