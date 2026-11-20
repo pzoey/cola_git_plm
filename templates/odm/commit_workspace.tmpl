@@ -178,6 +178,23 @@
 			<div class="odm-panel-header">
 				<h3 class="odm-panel-title">提交工程变更</h3>
 			</div>
+{{if .WorkspaceBaseStale}}
+			<div class="ui warning message">
+				<div class="header">工程基线已过期，提交已阻断</div>
+				<p>当前分支 HEAD：<code>{{.WorkspaceCurrentHead}}</code></p>
+				<p>工作区原基线：<code>{{.Workspace.BaseCommitID}}</code></p>
+				<p>重新准备只更新工作区基线，不会删除或覆盖已暂存的工程资料及 BOM 变更。重新准备后，请检查原文件操作是否与新版本冲突。</p>
+				<form method="post" action="{{AppSubUrl}}/odm/products/{{.Product.ID}}/workspace/reprepare">
+					{{.CsrfTokenHtml}}
+					<input type="hidden" name="version_id" value="{{.CurrentVersion.ID}}">
+					<input type="hidden" name="workspace_uuid" value="{{.Workspace.WorkspaceUUID}}">
+					<input type="hidden" name="workspace_revision" value="{{.Workspace.WorkspaceRevision}}">
+					<button type="submit" class="ui button" data-confirm="确认将此工作区基线更新为当前分支 HEAD？已暂存文件及 BOM 内容会保留。">
+						{{svg "octicon-sync"}} 确认重新准备基线
+					</button>
+				</form>
+			</div>
+		{{end}}
 			<form class="ui form"
 				method="post"
 				action="{{AppSubUrl}}/odm/products/{{.Product.ID}}/commit">
@@ -222,7 +239,7 @@
 						</div>
 					</div>
 					<button type="submit" class="ui primary button"
-						{{if or (eq .ChangeCount 0) .HasActiveRelease}}disabled{{end}}>
+						{{if or (eq .ChangeCount 0) .HasActiveRelease .WorkspaceBaseStale}}disabled{{end}}>
 						{{svg "octicon-git-commit"}}
 						{{if .HasActiveRelease}}
 							发版审批中，暂不能提交
