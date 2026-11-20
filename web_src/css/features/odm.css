@@ -1248,3 +1248,584 @@ a.odm-stat-card.ui.segment:hover {
     font-size: 20px;
   }
 }
+
+
+/* Sales project list — scoped to the formal /odm/projects page. */
+.odm-project-list-page {
+  min-height: calc(100vh - 80px);
+  padding: 24px 24px 48px;
+  overflow-x: clip;
+  background: #f4f6fb;
+  color: #334155;
+  color-scheme: light;
+  --color-text: #334155;
+  --color-text-light: #64748b;
+  --color-primary: #4f46e5;
+  --color-secondary: #e2e8f0;
+}
+
+.odm-project-list-page > .odm-project-list-container {
+  width: 100%;
+  max-width: 1440px;
+  padding: 0;
+  margin: 0 auto;
+}
+
+.odm-project-list-page .odm-breadcrumb {
+  margin-bottom: 14px;
+  color: #8490a4;
+}
+
+.odm-project-list-page .odm-breadcrumb a {
+  color: #6366c9;
+}
+
+.odm-project-list-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+}
+
+.odm-project-list-heading-main {
+  min-width: 0;
+}
+
+.odm-project-list-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 7px;
+  color: #7779ad;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.odm-project-list-eyebrow span {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #818cf8;
+}
+
+.odm-project-list-page .odm-page-title {
+  margin-bottom: 5px;
+  color: #202d43;
+  font-size: 26px;
+  letter-spacing: -0.025em;
+}
+
+.odm-project-list-page .odm-page-desc {
+  color: #758198;
+  font-size: 13px;
+}
+
+.odm-project-primary-button,
+.odm-project-secondary-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 38px;
+  padding: 8px 14px;
+  border: 1px solid #4f46e5;
+  border-radius: 8px;
+  background: #4f46e5;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.5;
+  text-decoration: none;
+  white-space: nowrap;
+  box-shadow: 0 2px 6px rgb(79 70 229 / 12%);
+}
+
+.odm-project-primary-button:hover {
+  border-color: #4338ca;
+  background: #4338ca;
+  color: #fff;
+  text-decoration: none;
+}
+
+.odm-project-secondary-button {
+  border-color: #dce2ee;
+  background: #fff;
+  color: #536078;
+  box-shadow: none;
+}
+
+.odm-project-secondary-button:hover {
+  border-color: #c7d2fe;
+  background: #f8faff;
+  color: #4338ca;
+  text-decoration: none;
+}
+
+.odm-project-filter-panel,
+.odm-project-table-card {
+  min-width: 0;
+  border: 1px solid #e5e9f2;
+  border-radius: 11px;
+  background: #fff;
+  box-shadow: 0 3px 12px rgb(38 53 87 / 3%);
+}
+
+.odm-project-filter-panel {
+  padding: 15px 18px 17px;
+  margin-bottom: 16px;
+}
+
+.odm-project-filter-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.odm-project-filter-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #344158;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.odm-project-filter-title svg {
+  color: #8184c9;
+}
+
+.odm-project-clear-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #7b8498;
+  font-size: 12px;
+  text-decoration: none;
+}
+
+.odm-project-clear-link:hover {
+  color: #4f46e5;
+}
+
+.odm-project-filter-controls {
+  display: grid;
+  grid-template-columns: minmax(260px, 1fr) minmax(160px, 190px) minmax(160px, 190px);
+  gap: 10px;
+  align-items: center;
+}
+
+.odm-project-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.odm-project-search > svg {
+  position: absolute;
+  left: 12px;
+  width: 15px;
+  height: 15px;
+  color: #98a2b4;
+  pointer-events: none;
+}
+
+.odm-project-search input {
+  width: 100%;
+  min-width: 0;
+  height: 38px;
+  padding: 8px 82px 8px 36px;
+  border: 1px solid #e1e6ef;
+  border-radius: 7px;
+  background: #fbfcfe;
+  color: #344158;
+  font-size: 12px;
+  box-shadow: none;
+}
+
+.odm-project-search input:focus,
+.odm-project-filter-select select:focus {
+  border-color: #a5a8ed;
+  outline: 0;
+  box-shadow: 0 0 0 3px rgb(99 102 241 / 10%);
+}
+
+.odm-project-search input::placeholder {
+  color: #a0a9b8;
+}
+
+.odm-project-search-button {
+  position: absolute;
+  right: 4px;
+  height: 30px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 5px;
+  background: #eef0ff;
+  color: #5759b2;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.odm-project-search-button:hover {
+  background: #e3e5ff;
+  color: #4338ca;
+}
+
+.odm-project-filter-select {
+  min-width: 0;
+}
+
+.odm-project-filter-select select {
+  width: 100%;
+  height: 38px;
+  padding: 7px 30px 7px 11px;
+  border: 1px solid #e1e6ef;
+  border-radius: 7px;
+  background-color: #fbfcfe;
+  color: #536078;
+  font-size: 12px;
+}
+
+.odm-project-table-card {
+  overflow: hidden;
+}
+
+.odm-project-table-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 19px;
+  border-bottom: 1px solid #edf0f5;
+}
+
+.odm-project-table-heading h2 {
+  margin: 0;
+  color: #2d3a50;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.odm-project-table-heading p {
+  margin: 5px 0 0;
+  color: #8a95a7;
+  font-size: 11px;
+}
+
+.odm-project-total {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  color: #8a95a7;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.odm-project-total strong {
+  color: #505d75;
+  font-size: 17px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.odm-project-table-scroll {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.odm-project-table-scroll:focus-visible {
+  outline: 2px solid #818cf8;
+  outline-offset: -2px;
+}
+
+.odm-project-table.ui.table {
+  width: 100%;
+  min-width: 1120px;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  border-collapse: separate;
+  border-spacing: 0;
+  color: #435069;
+  font-size: 12px;
+}
+
+.odm-project-table.ui.table thead th {
+  padding: 12px 13px;
+  border: 0;
+  border-bottom: 1px solid #e8ecf3;
+  background: #f7f8fc;
+  color: #7a8599;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.odm-project-table.ui.table tbody td {
+  padding: 13px;
+  border: 0;
+  border-bottom: 1px solid #eff1f6;
+  background: #fff;
+  vertical-align: middle;
+}
+
+.odm-project-table.ui.table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.odm-project-table.ui.table tbody tr:hover td {
+  background: #fafbff;
+}
+
+.odm-project-table .odm-project-name-column {
+  min-width: 220px;
+}
+
+.odm-project-table .odm-project-name-cell {
+  min-width: 220px;
+  max-width: 300px;
+}
+
+.odm-project-code {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  padding: 0;
+  margin-bottom: 5px;
+  overflow-wrap: anywhere;
+  border: 0;
+  background: transparent;
+  color: #99a3b3;
+  font-size: 10px;
+}
+
+.odm-project-name {
+  display: block;
+  color: #344158;
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  text-decoration: none;
+}
+
+.odm-project-name:hover {
+  color: #4f46e5;
+  text-decoration: none;
+}
+
+.odm-project-secondary {
+  max-width: 180px;
+  color: #69768c;
+  overflow-wrap: anywhere;
+}
+
+.odm-project-stage,
+.odm-project-status {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 8px;
+  border-radius: 5px;
+  font-size: 10px;
+  font-weight: 550;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.odm-project-stage {
+  background: #f0efff;
+  color: #6b65b6;
+}
+
+.odm-project-status.is-pending {
+  background: #fff5e6;
+  color: #a9782c;
+}
+
+.odm-project-status.is-progress {
+  background: #edf4ff;
+  color: #4777b5;
+}
+
+.odm-project-status.is-completed {
+  background: #eaf6f0;
+  color: #398568;
+}
+
+.odm-project-status.is-cancelled {
+  background: #f1f2f5;
+  color: #7b8492;
+}
+
+.odm-project-status.is-neutral {
+  background: #f1f3f7;
+  color: #68758a;
+}
+
+.odm-project-number {
+  color: #435069;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.odm-project-unset {
+  color: #9aa3b2;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.odm-project-progress-column {
+  min-width: 190px;
+}
+
+.odm-project-progress-cell {
+  min-width: 190px;
+}
+
+.odm-project-progress-label {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 7px;
+  white-space: nowrap;
+}
+
+.odm-project-progress-label strong {
+  color: #5962b4;
+  font-size: 12px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.odm-project-progress-label span {
+  color: #9aa3b2;
+  font-size: 10px;
+}
+
+.odm-project-progress-track {
+  height: 6px;
+  overflow: hidden;
+  border-radius: 8px;
+  background: #edf0f6;
+}
+
+.odm-project-progress-track > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #a5b4fc, #6366d9);
+}
+
+.odm-project-pagination {
+  padding: 8px 16px 2px;
+  border-top: 1px solid #edf0f5;
+}
+
+.odm-project-pagination .center.page.buttons {
+  margin: 8px 0 10px;
+}
+
+.odm-project-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 250px;
+  padding: 36px 20px;
+  text-align: center;
+}
+
+.odm-project-empty-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 46px;
+  margin-bottom: 13px;
+  border-radius: 12px;
+  background: #f0efff;
+  color: #7776c5;
+}
+
+.odm-project-empty h3 {
+  margin: 0;
+  color: #45516a;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.odm-project-empty p {
+  max-width: 420px;
+  margin: 7px 0 16px;
+  color: #8a95a7;
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.odm-project-list-page a:focus-visible,
+.odm-project-list-page button:focus-visible,
+.odm-project-list-page select:focus-visible {
+  outline: 2px solid #818cf8;
+  outline-offset: 2px;
+}
+
+@media (max-width: 900px) {
+  .odm-project-filter-controls {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .odm-project-search {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 600px) {
+  .odm-project-list-page {
+    padding: 16px 12px 30px;
+  }
+
+  .odm-project-list-heading {
+    align-items: stretch;
+    gap: 14px;
+  }
+
+  .odm-project-list-heading .odm-page-actions,
+  .odm-project-primary-button {
+    width: 100%;
+  }
+
+  .odm-project-list-page .odm-page-title {
+    font-size: 23px;
+  }
+
+  .odm-project-filter-panel {
+    padding: 13px;
+  }
+
+  .odm-project-filter-controls {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .odm-project-search {
+    grid-column: auto;
+  }
+
+  .odm-project-table-heading {
+    padding: 14px;
+  }
+
+  .odm-project-table-heading p {
+    max-width: 230px;
+    line-height: 1.5;
+  }
+}
