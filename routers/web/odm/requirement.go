@@ -26,7 +26,7 @@ func RequirementList(ctx *context.Context) {
 	keyword := ctx.FormTrim("q")
 	status := ctx.FormTrim("status")
 	if status != "" && status != odm_model.RequirementStatusOpen && status != odm_model.RequirementStatusActive && status != odm_model.RequirementStatusClosed { status = "" }
-	items, total, err := odm_model.ListProjectRequirements(ctx, odm_model.RequirementListOptions{Keyword: keyword, Status: status, Page: page, PageSize: 20})
+	items, total, err := odm_model.ListProjectRequirements(ctx, odm_model.RequirementListOptions{Keyword: keyword, Status: status, UserID: ctx.Doer.ID, Page: page, PageSize: 20})
 	if err != nil { ctx.ServerErrorAuto(err); return }
 	ctx.Data["Title"] = "需求库"
 	ctx.Data["PageIsODMRequirements"] = true
@@ -82,6 +82,9 @@ func RequirementDetail(ctx *context.Context) {
 		allowed, err := odm_service.CanReadProject(ctx, ctx.Doer, item.ProjectID)
 		if err != nil { ctx.ServerErrorAuto(err); return }
 		if !allowed { ctx.NotFound(); return }
+	} else if item.OwnerID != ctx.Doer.ID && item.CreatedBy != ctx.Doer.ID {
+		ctx.NotFound()
+		return
 	}
 	customer, err := odm_service.GetCustomer(ctx, item.CustomerID)
 	if err != nil { ctx.ServerErrorAuto(err); return }
@@ -112,6 +115,9 @@ func RequirementFollowupCreate(ctx *context.Context) {
 		allowed, err := odm_service.CanReadProject(ctx, ctx.Doer, item.ProjectID)
 		if err != nil { ctx.ServerErrorAuto(err); return }
 		if !allowed { ctx.NotFound(); return }
+	} else if item.OwnerID != ctx.Doer.ID && item.CreatedBy != ctx.Doer.ID {
+		ctx.NotFound()
+		return
 	}
 	err = odm_service.AddRequirementFollowup(ctx, id, ctx.Doer.ID, ctx.FormTrim("contacted_at"),
 		ctx.FormTrim("contact_person"), ctx.FormTrim("content"), ctx.FormTrim("next_step"))
@@ -127,6 +133,9 @@ func RequirementStatusUpdate(ctx *context.Context) {
 		allowed, err := odm_service.CanReadProject(ctx, ctx.Doer, item.ProjectID)
 		if err != nil { ctx.ServerErrorAuto(err); return }
 		if !allowed { ctx.NotFound(); return }
+	} else if item.OwnerID != ctx.Doer.ID && item.CreatedBy != ctx.Doer.ID {
+		ctx.NotFound()
+		return
 	}
 	if err := odm_service.ChangeRequirementStatus(ctx, id, ctx.FormTrim("status")); err != nil {
 		ctx.Flash.Error(err.Error())
