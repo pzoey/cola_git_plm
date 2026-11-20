@@ -59,15 +59,15 @@
 				<div class="odm-stat-value">{{.Project.OrderCount}} / {{.Project.OrderAmountText}}</div>
 			</div>
 			<div class="ui segment odm-stat-card">
-				<div class="odm-stat-label">完成进度</div>
+				<div class="odm-stat-label">销售目标完成度</div>
 				{{if .Project.HasAmountTarget}}
-					<div class="tw-text-sm tw-mb-1">金额 {{.Project.AmountProgress}}%</div>
+					<div class="tw-text-sm tw-mb-1">金额目标 {{.Project.AmountProgress}}%</div>
 					<div class="ui tiny progress odm-progress"><div class="bar" style="width:{{.Project.AmountProgress}}%;"></div></div>
 				{{else}}
 					<div class="text grey tw-mt-2">未设置金额目标</div>
 				{{end}}
 				{{if .Project.HasQuantityTarget}}
-					<div class="tw-text-sm tw-mt-2">数量 {{.Project.QuantityProgress}}%</div>
+					<div class="tw-text-sm tw-mt-2">数量目标 {{.Project.QuantityProgress}}%</div>
 				{{end}}
 			</div>
 		</div></section>
