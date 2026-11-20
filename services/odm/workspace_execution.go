@@ -298,6 +298,9 @@ func ReprepareODMWorkspaceBase(ctx context.Context, doer *user_model.User, produ
 		if workspace.Status != ODMWorkspaceStatusOpen || workspace.CommitSHA != "" {
 			return fmt.Errorf("只有未提交的开放工作区可以重新准备基线")
 		}
+		if workspace.WorkspaceRevision == int64(1<<63-1) {
+			return fmt.Errorf("工作区修订号已达到上限")
+		}
 		repo, err := workspaceRepository(txCtx, workspace, version)
 		if err != nil {
 			return err
