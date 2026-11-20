@@ -636,3 +636,270 @@ a.odm-stat-card.ui.segment:hover {
     grid-template-columns: 1fr;
   }
 }
+
+/* The live workbench shares the Demo's visual primitives, never its mock data or scripts. */
+.odm-workbench {
+  color-scheme: light;
+}
+
+.odm-workbench .odm-demo-shell {
+  min-height: calc(100vh - 100px);
+}
+
+.odm-workbench .odm-workbench-brand {
+  color: #0f172a;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.odm-workbench .odm-demo-brand .odm-demo-eyebrow {
+  margin-top: 4px;
+  font-size: 10px;
+  letter-spacing: 0.06em;
+}
+
+.odm-workbench .odm-workbench-nav-group {
+  padding: 0 12px;
+  margin: 20px 0 8px;
+}
+
+.odm-workbench .odm-demo-mobile-toggle {
+  display: none;
+}
+
+.odm-workbench .odm-demo-nav-links {
+  display: block;
+}
+
+.odm-workbench .odm-demo-nav-link .svg {
+  flex-shrink: 0;
+}
+
+.odm-workbench .odm-demo-title {
+  margin: 4px 0 0;
+}
+
+.odm-workbench .odm-demo-subtitle {
+  margin-bottom: 0;
+  line-height: 1.65;
+}
+
+.odm-workbench .odm-workbench-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.odm-workbench .odm-demo-btn {
+  gap: 6px;
+}
+
+.odm-workbench .odm-demo-card-title {
+  margin: 0;
+}
+
+.odm-workbench .odm-demo-section-heading {
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+
+.odm-workbench .odm-demo-text-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.odm-workbench .odm-demo-dashboard-metric .odm-demo-metric-value {
+  color: #0f172a;
+}
+
+.odm-workbench .odm-workbench-todos {
+  grid-column: 1;
+}
+
+.odm-workbench .odm-workbench-activity {
+  grid-column: 1;
+  grid-row: 2 / span 2;
+}
+
+.odm-workbench .odm-demo-dashboard-item-main {
+  overflow-wrap: anywhere;
+}
+
+.odm-workbench .odm-demo-dashboard-item-title {
+  margin: 8px 0 4px;
+  line-height: 1.6;
+}
+
+.odm-workbench .odm-demo-dashboard-item-title a,
+.odm-workbench .odm-demo-project-title {
+  color: #1e293b;
+}
+
+.odm-workbench .odm-demo-project-title {
+  overflow-wrap: anywhere;
+}
+
+.odm-workbench .odm-demo-dashboard-item-title a:hover,
+.odm-workbench .odm-demo-project-title:hover {
+  color: #4338ca;
+}
+
+.odm-workbench .odm-workbench-list-count {
+  margin: 12px 0 0;
+}
+
+.odm-workbench .odm-demo-dashboard-meta a {
+  color: #4f46e5;
+}
+
+.odm-workbench .odm-workbench-progress-label {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 12px 0 6px;
+  color: #64748b;
+  font-size: 11px;
+}
+
+.odm-workbench .odm-workbench-timeline {
+  margin-top: 20px;
+}
+
+.odm-workbench .odm-workbench-activity-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  color: #64748b;
+  font-size: 12px;
+}
+
+.odm-workbench .odm-workbench-activity-heading strong {
+  color: #334155;
+}
+
+.odm-workbench .odm-workbench-log {
+  padding: 12px 14px;
+  margin-top: 10px;
+  overflow: auto;
+  max-height: 320px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #f8fafc;
+  overflow-wrap: anywhere;
+  /* Keep Gitea's rendered Markdown readable inside the always-light workbench. */
+  --color-text: #334155;
+  --color-text-light: #64748b;
+  --color-text-light-1: #64748b;
+  --color-text-light-2: #94a3b8;
+  --color-primary: #4f46e5;
+  --color-secondary: #e2e8f0;
+  --color-secondary-alpha-40: #e2e8f0;
+  --color-box-body: #ffffff;
+  --color-box-header: #f1f5f9;
+  --color-markup-code-block: #f1f5f9;
+  --color-markup-code-inline: #f1f5f9;
+  --color-markup-table-even: #f1f5f9;
+}
+
+.odm-workbench .odm-workbench-order-summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: 14px;
+  margin: 20px 0 16px;
+}
+
+.odm-workbench .odm-workbench-order-summary dd {
+  margin: 8px 0 0;
+  color: #0f172a;
+  font-size: 25px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.odm-workbench .odm-workbench-order-summary .odm-workbench-order-amount {
+  font-size: 21px;
+}
+
+.odm-workbench .odm-workbench-shortcuts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.odm-workbench .odm-demo-empty p {
+  margin: 8px 0;
+}
+
+.odm-workbench .odm-demo-empty .odm-demo-btn {
+  margin-top: 12px;
+}
+
+.odm-workbench .odm-workbench-empty-title {
+  color: #475569;
+  font-weight: 600;
+}
+
+.odm-workbench .odm-workbench-empty-icon {
+  margin-bottom: 10px;
+  color: #818cf8;
+}
+
+.odm-workbench a:focus-visible,
+.odm-workbench button:focus-visible,
+.odm-workbench input:focus-visible {
+  outline: 2px solid #6366f1;
+  outline-offset: 3px;
+}
+
+@media (max-width: 1199px) {
+  .odm-workbench .odm-workbench-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .odm-workbench .odm-workbench-activity {
+    grid-row: auto;
+  }
+}
+
+@media (min-width: 1024px) {
+  .odm-workbench .odm-demo-shell {
+    grid-template-columns: 220px minmax(0, 1fr);
+  }
+
+  .odm-workbench .odm-demo-nav {
+    grid-column: 1;
+  }
+
+  .odm-workbench .odm-demo-main {
+    grid-column: 2;
+  }
+}
+
+@media (max-width: 1023px) {
+  .odm-workbench.is-enhanced .odm-demo-mobile-toggle {
+    display: flex;
+  }
+
+  .odm-workbench.is-enhanced .odm-demo-nav-links:not(.is-open) {
+    display: none;
+  }
+}
+
+@media (max-width: 600px) {
+  .odm-workbench .odm-workbench-actions {
+    width: 100%;
+  }
+
+  .odm-workbench .odm-workbench-actions .odm-demo-btn {
+    flex: 1;
+  }
+
+  .odm-workbench .odm-demo-dashboard-tabs {
+    gap: 12px;
+  }
+}

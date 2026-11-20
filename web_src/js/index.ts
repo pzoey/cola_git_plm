@@ -75,6 +75,7 @@ import {initGlobalModal} from './modules/modal.ts';
 import {initODMProductCreate} from './features/odm-product-create.ts';
 import {initODMCommitWorkspace} from './features/odm-commit-workspace.ts';
 import {initODMSearchCustomerBox} from './features/odm-search-customer.ts';
+import {initODMWorkbench} from './features/odm-workbench.ts';
 
 
 const initStartTime = performance.now();
@@ -178,6 +179,7 @@ const initPerformanceTracer = callInitFunctions([
   initODMProductCreate,
   initODMCommitWorkspace,
   initODMSearchCustomerBox,
+  initODMWorkbench,
 
   initDevtest,
 ]);
