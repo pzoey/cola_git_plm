@@ -343,6 +343,7 @@ func UserIsProductTeamLeader(ctx context.Context, userID, versionID int64) (bool
 	}
 	return db.GetEngine(ctx).
 		Table("product_team").
-		Where("product_version_id = ? AND team_leader_id = ?", versionID, userID).
+		Join("INNER", "product_team_member", "product_team_member.product_team_id = product_team.id").
+		Where("product_team.product_version_id = ? AND product_team.team_leader_id = ? AND product_team_member.user_id = ? AND product_team_member.team_role = ?", versionID, userID, userID, ProductTeamRoleLeader).
 		Exist()
 }
