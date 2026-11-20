@@ -1,67 +1,125 @@
 {{template "base/head" .}}
-<div class="page-content odm-page">
-	<div class="ui container">
-		{{template "base/alert" .}}
-		<nav class="odm-breadcrumb" aria-label="面包屑">
-			<a href="{{AppSubUrl}}/odm/products">产品库</a><span class="sep">/</span>
-			<span>产品创建与演进</span>
-		</nav>
-		<div class="odm-page-header">
-			<div class="odm-page-header-main">
-				<h1 class="odm-page-title">产品创建与演进</h1>
-				<div class="odm-page-desc">根据实际业务需要，选择创建全新产品、升级现有产品，或基于已有产品派生新的产品。</div>
-			</div>
-		</div>
-		<div class="product-wizard-options odm-wizard-options">
-			<a class="product-wizard-option {{if eq .WizardMode "new"}}is-selected{{end}}" href="{{AppSubUrl}}/odm/products/new?mode=new">
-				<div class="product-wizard-icon">{{svg "octicon-package" 28}}</div>
-				<div class="product-wizard-title">新建产品</div>
-				<div class="product-wizard-description">创建独立产品及工程仓库，建立初始研发版本。</div>
-				<div class="product-wizard-action">开始创建 {{svg "octicon-arrow-right"}}</div>
-			</a>
-			<a class="product-wizard-option {{if eq .WizardMode "upgrade"}}is-selected{{end}}" href="{{AppSubUrl}}/odm/products/new?mode=upgrade">
-				<div class="product-wizard-icon">{{svg "octicon-git-branch" 28}}</div>
-				<div class="product-wizard-title">升级现有产品</div>
-				<div class="product-wizard-description">为已有产品创建新的研发版本，沿用原产品档案。</div>
-				<div class="product-wizard-action">选择产品 {{svg "octicon-arrow-right"}}</div>
-			</a>
-			<a class="product-wizard-option {{if eq .WizardMode "derive"}}is-selected{{end}}" href="{{AppSubUrl}}/odm/products/new?mode=derive">
-				<div class="product-wizard-icon">{{svg "octicon-copy" 28}}</div>
-				<div class="product-wizard-title">派生新产品</div>
-				<div class="product-wizard-description">基于已有产品正式发布版本，创建独立新产品。</div>
-				<div class="product-wizard-action">选择来源产品 {{svg "octicon-arrow-right"}}</div>
-			</a>
-		</div>
-		{{if .WizardMode}}
-			<section class="ui segment">
-				<h2 class="ui dividing header">{{if eq .WizardMode "upgrade"}}选择需要升级的产品{{else}}选择来源产品{{end}}</h2>
-				<form class="ui form odm-toolbar" method="get" action="{{AppSubUrl}}/odm/products/new">
-					<input type="hidden" name="mode" value="{{.WizardMode}}">
-					<div class="odm-search">
-						<input type="text" name="q" value="{{.Keyword}}" aria-label="搜索产品名称或编号" placeholder="搜索产品名称或编号">
-						<button class="ui button" type="submit">搜索</button>
-					</div>
-				</form>
-				<div class="odm-table-wrap">
-					<table class="ui very basic table">
-						<thead><tr><th>产品名称</th><th>产品编号</th><th>分类</th><th>状态</th><th></th></tr></thead>
-						<tbody>
-							{{range .Products}}
-								<tr>
-									<td>{{.ProductName}}</td><td>{{.ProductCode}}</td><td>{{.CategoryName}}</td>
-									<td>{{if eq .ProductStatus "development"}}研发中{{else if eq .ProductStatus "released"}}已发布{{else if eq .ProductStatus "archived"}}已归档{{else}}{{.ProductStatus}}{{end}}</td>
-									<td class="right aligned"><a class="ui small button" href="{{AppSubUrl}}/odm/products/new?mode={{$.WizardMode}}&amp;product_id={{.ID}}">选择</a></td>
-								</tr>
-							{{else}}
-								<tr><td colspan="5">暂无符合条件且有权访问的产品。</td></tr>
-							{{end}}
-						</tbody>
-					</table>
-				</div>
-				{{template "base/paginate" .}}
-			</section>
-		{{end}}
-		<div class="odm-wizard-actions"><a class="ui button" href="{{AppSubUrl}}/odm/products">返回产品库</a></div>
-	</div>
-</div>
+<main class="page-content odm-page odm-project-list-page odm-product-list-page odm-product-wizard-page">
+ <div class="ui container odm-project-list-container">
+  {{template "base/alert" .}}
+  <nav class="odm-breadcrumb" aria-label="面包屑">
+   <a href="{{AppSubUrl}}/odm">工作台</a><span class="sep">/</span>
+   <a href="{{AppSubUrl}}/odm/products">产品库</a><span class="sep">/</span>
+   <span aria-current="page">产品创建与演进</span>
+  </nav>
+  <header class="odm-project-list-heading">
+   <div class="odm-project-list-heading-main">
+    <div class="odm-project-list-eyebrow"><span aria-hidden="true"></span> 产品工程 · 创建向导</div>
+    <h1 class="odm-page-title">产品创建与演进</h1>
+    <p class="odm-page-desc">选择新建、升级或派生，明确本次操作将创建的产品和版本。</p>
+   </div>
+   <div class="odm-page-actions"><a class="odm-project-secondary-button" href="{{AppSubUrl}}/odm/products">返回产品库</a></div>
+  </header>
+  <div class="odm-wizard-mode-grid" aria-label="选择产品创建方式">
+   <a class="odm-wizard-mode-card" href="{{AppSubUrl}}/odm/products/new?mode=new">
+    <span class="odm-wizard-mode-icon">{{svg "octicon-package" 24}}</span>
+    <span class="odm-wizard-mode-heading">新建产品</span>
+    <span class="odm-wizard-mode-copy">从零建立独立产品、工程仓库和初始研发版本。</span>
+    <span class="odm-wizard-mode-result">结果：新产品 + 初始版本</span>
+    <span class="odm-wizard-mode-action">填写新产品资料 {{svg "octicon-arrow-right"}}</span>
+   </a>
+   <a class="odm-wizard-mode-card {{if eq .WizardMode "upgrade"}}is-selected{{end}}" href="{{AppSubUrl}}/odm/products/new?mode=upgrade" {{if eq .WizardMode "upgrade"}}aria-current="step"{{end}}>
+    <span class="odm-wizard-mode-icon">{{svg "octicon-git-branch" 24}}</span>
+    <span class="odm-wizard-mode-heading">升级现有产品</span>
+    <span class="odm-wizard-mode-copy">选择已有产品和正式发布基线，在原产品下建立新版本。</span>
+    <span class="odm-wizard-mode-result">结果：原产品 + 新版本</span>
+    <span class="odm-wizard-mode-action">选择需要升级的产品 {{svg "octicon-arrow-right"}}</span>
+   </a>
+   <a class="odm-wizard-mode-card {{if eq .WizardMode "derive"}}is-selected{{end}}" href="{{AppSubUrl}}/odm/products/new?mode=derive" {{if eq .WizardMode "derive"}}aria-current="step"{{end}}>
+    <span class="odm-wizard-mode-icon">{{svg "octicon-copy" 24}}</span>
+    <span class="odm-wizard-mode-heading">派生新产品</span>
+    <span class="odm-wizard-mode-copy">从已有产品的正式发布基线出发，创建独立产品及仓库。</span>
+    <span class="odm-wizard-mode-result">结果：独立新产品 + 初始版本</span>
+    <span class="odm-wizard-mode-action">选择来源产品 {{svg "octicon-arrow-right"}}</span>
+   </a>
+  </div>
+  {{if .WizardMode}}
+   <section class="odm-project-table-card" aria-labelledby="odm-wizard-source-title">
+    <div class="odm-project-table-heading">
+     <div>
+      <h2 id="odm-wizard-source-title">{{if eq .WizardMode "upgrade"}}选择需要升级的产品{{else}}选择派生来源产品{{end}}</h2>
+      <p>第 1 步：选择有权访问的来源产品。下一步将选择正式发布基线并填写资料。</p>
+     </div>
+    </div>
+    <form class="odm-project-filter-panel odm-wizard-search" method="get" action="{{AppSubUrl}}/odm/products/new" role="search">
+     <input type="hidden" name="mode" value="{{.WizardMode}}">
+     <div class="odm-project-filter-controls">
+      <div class="odm-project-search">
+       <label class="tw-sr-only" for="odm-wizard-keyword">搜索产品名称或编码</label>
+       {{svg "octicon-search"}}
+       <input id="odm-wizard-keyword" type="search" name="q" value="{{.Keyword}}" placeholder="搜索产品名称或编码">
+       <button class="odm-project-search-button" type="submit">搜索</button>
+      </div>
+      {{if .Keyword}}<a class="odm-project-clear-link" href="{{AppSubUrl}}/odm/products/new?mode={{.WizardMode}}">清除搜索</a>{{end}}
+     </div>
+    </form>
+    {{if .Products}}
+     <div class="odm-project-table-scroll" role="region" tabindex="0" aria-label="来源产品列表，可横向滚动">
+      <table class="ui unstackable table odm-project-table">
+       <thead><tr><th scope="col">产品名称 / 编码</th><th scope="col">分类</th><th scope="col">状态</th><th scope="col">操作</th></tr></thead>
+       <tbody>
+        {{range .Products}}
+         <tr>
+          <td><span class="odm-project-name">{{.ProductName}}</span><code class="odm-project-code">{{.ProductCode}}</code></td>
+          <td>{{if .CategoryName}}{{.CategoryName}}{{else}}—{{end}}</td>
+          <td>{{if eq .ProductStatus "development"}}研发中{{else if eq .ProductStatus "released"}}已发布{{else if eq .ProductStatus "archived"}}已归档{{else}}{{.ProductStatus}}{{end}}</td>
+          <td><a class="odm-project-secondary-button" href="{{AppSubUrl}}/odm/products/new?mode={{$.WizardMode}}&amp;product_id={{.ID}}">选择产品</a></td>
+         </tr>
+        {{end}}
+       </tbody>
+      </table>
+     </div>
+    {{else}}
+     <div class="odm-project-empty">
+      <div class="odm-project-empty-icon" aria-hidden="true">{{svg "octicon-package" 24}}</div>
+      {{if .Keyword}}
+       <h3>没有找到匹配的产品</h3>
+       <p>请更换关键词，或清除搜索查看当前账号可见的产品。</p>
+       <a class="odm-project-secondary-button" href="{{AppSubUrl}}/odm/products/new?mode={{.WizardMode}}">清除搜索</a>
+      {{else}}
+       <h3>暂无可选择的产品</h3>
+       <p>当前账号没有可见的来源产品。可返回产品库，或联系产品负责人确认权限。</p>
+      {{end}}
+     </div>
+    {{end}}
+    {{with .Page.Paginator}}
+     {{if gt .TotalPages 1}}
+      <nav class="odm-project-pagination" aria-label="来源产品分页">
+       <div class="ui borderless pagination menu">
+        {{if .HasPrevious}}<a class="item navigation" href="{{AppSubUrl}}/odm/products/new?mode={{$.WizardMode}}&amp;q={{$.Keyword}}&amp;page={{.Previous}}">上一页</a>{{end}}
+        {{range .Pages}}
+         {{if gt .Num 0}}
+          <a class="{{if .IsCurrent}}active {{end}}item" {{if not .IsCurrent}}href="{{AppSubUrl}}/odm/products/new?mode={{$.WizardMode}}&amp;q={{$.Keyword}}&amp;page={{.Num}}"{{end}}>{{.Num}}</a>
+         {{else}}<span class="disabled item">…</span>{{end}}
+        {{end}}
+        {{if .HasNext}}<a class="item navigation" href="{{AppSubUrl}}/odm/products/new?mode={{$.WizardMode}}&amp;q={{$.Keyword}}&amp;page={{.Next}}">下一页</a>{{end}}
+       </div>
+      </nav>
+     {{end}}
+    {{end}}
+   </section>
+  {{end}}
+ </div>
+</main>
+<style>
+.odm-product-wizard-page .odm-wizard-mode-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:16px 0 20px}
+.odm-product-wizard-page .odm-wizard-mode-card{display:flex;flex-direction:column;gap:10px;min-width:0;padding:20px;background:#fff;border:1px solid #dbe4ef;border-radius:12px;color:inherit;transition:border-color .15s,box-shadow .15s}
+.odm-product-wizard-page .odm-wizard-mode-card:hover,.odm-product-wizard-page .odm-wizard-mode-card:focus-visible{border-color:#648ac6;box-shadow:0 4px 16px #24466c12;text-decoration:none}
+.odm-product-wizard-page .odm-wizard-mode-card.is-selected{border-color:#5a85c5;box-shadow:inset 0 0 0 1px #5a85c5}
+.odm-product-wizard-page .odm-wizard-mode-icon{color:#4776ad}
+.odm-product-wizard-page .odm-wizard-mode-heading{font-size:17px;font-weight:650;color:#23364c}
+.odm-product-wizard-page .odm-wizard-mode-copy{color:#61748a;line-height:1.6;min-height:3.2em}
+.odm-product-wizard-page .odm-wizard-mode-result{color:#355c8d;background:#f0f5fc;border-radius:6px;padding:7px 10px;font-size:12px}
+.odm-product-wizard-page .odm-wizard-mode-action{margin-top:auto;padding-top:5px;color:#3469a6;font-weight:600;display:flex;align-items:center;gap:6px}
+.odm-product-wizard-page .odm-wizard-search{margin:0 16px 14px}
+.odm-product-wizard-page .odm-project-table-card{overflow:hidden}
+.odm-product-wizard-page .odm-project-pagination{padding:12px}
+.odm-product-wizard-page .odm-project-code{display:block;margin-top:5px;overflow-wrap:anywhere}
+@media(max-width:800px){.odm-product-wizard-page .odm-wizard-mode-grid{grid-template-columns:1fr}.odm-product-wizard-page .odm-wizard-mode-copy{min-height:0}.odm-product-wizard-page .odm-wizard-mode-card{padding:16px}}
+</style>
 {{template "base/footer" .}}
