@@ -12,6 +12,7 @@
 			{{/* No links */}}
 		{{else if .IsSigned}}
 			<a class="item" href="{{AppSubUrl}}/odm/projects">项目</a>
+			<a class="item{{if .PageIsODMRequirements}} active{{end}}" href="{{AppSubUrl}}/odm/requirements">需求库</a>
 			<a class="item" href="{{AppSubUrl}}/odm/products">产品库</a>
 
 			<a class="item{{if .PageIsODMTasks}} active{{end}}" href="{{AppSubUrl}}/odm/tasks">工作任务</a>
