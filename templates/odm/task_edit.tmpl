@@ -1,36 +1,60 @@
 {{template "base/head" .}}
 
-<div role="main" aria-label="编辑任务" class="page-content odm-page">
-	<div class="ui container">
-		{{template "base/alert" .}}
+<div role="main" aria-label="编辑任务" class="page-content odm-page odm-task-edit">
+  <div class="ui container">
+    {{template "base/alert" .}}
+    <nav class="odm-breadcrumb" aria-label="面包屑">
+      <a href="{{AppSubUrl}}/odm">工作台</a>
+      <span class="sep">/</span>
+      <a href="{{AppSubUrl}}/odm/tasks">工作任务</a>
+      <span class="sep">/</span>
+      <a href="{{AppSubUrl}}/odm/tasks/{{.Task.ID}}">{{.Task.TaskTitle}}</a>
+      <span class="sep">/</span>
+      <span>编辑任务</span>
+    </nav>
 
-		<nav class="odm-breadcrumb" aria-label="面包屑">
-			<a href="{{AppSubUrl}}/odm">工作台</a>
-			<span class="sep">/</span>
-			<a href="{{AppSubUrl}}/odm/tasks">工作任务</a>
-			<span class="sep">/</span>
-			<a href="{{AppSubUrl}}/odm/tasks/{{.Task.ID}}">{{.Task.TaskTitle}}</a>
-			<span class="sep">/</span>
-			<span>编辑任务</span>
-		</nav>
+    <div class="odm-task-edit-header">
+      <div class="odm-page-header-main">
+        <div class="odm-task-edit-code">编辑任务 · <code>{{.Task.TaskCode}}</code></div>
+        <h1 class="odm-page-title">{{.Task.TaskTitle}}</h1>
+        <div class="odm-page-desc">修改任务基本信息和关联对象。所属项目不可更改，处理人请在任务详情中使用「指派任务」维护。</div>
+      </div>
+      <a class="ui button" href="{{AppSubUrl}}/odm/tasks/{{.Task.ID}}">返回任务详情</a>
+    </div>
 
-		<div class="odm-page-header">
-			<div class="odm-page-header-main">
-				<h1 class="odm-page-title">编辑任务</h1>
-				<div class="odm-page-desc">任务所属项目创建后不能在这里更改。可以调整标题、类型、产品、版本和截止日期。</div>
-			</div>
-		</div>
-
-		<div class="ui segment odm-panel">
-			<form class="ui form" method="post" action="{{AppSubUrl}}/odm/tasks/{{.Task.ID}}">
-				{{template "odm/task_form_fields" .}}
-				<div class="tw-flex tw-justify-end tw-gap-2">
-					<a class="ui button" href="{{AppSubUrl}}/odm/tasks/{{.Task.ID}}">取消</a>
-					<button class="ui primary button" type="submit">保存</button>
-				</div>
-			</form>
-		</div>
-	</div>
+    <div class="ui segment odm-panel odm-task-edit-panel">
+      <div class="odm-task-edit-intro">
+        <strong>编辑任务信息</strong>
+        <span>标有 * 的字段为必填项；保存后返回当前任务详情。</span>
+      </div>
+      <form class="ui form odm-task-edit-form" method="post" action="{{AppSubUrl}}/odm/tasks/{{.Task.ID}}">
+        {{template "odm/task_form_fields" .}}
+        <div class="odm-task-edit-note">所属销售项目为只读信息。关联产品和产品版本按该项目的可选范围联动；不选择产品时可保留空关联。</div>
+        <div class="odm-task-edit-actions">
+          <a class="ui button" href="{{AppSubUrl}}/odm/tasks/{{.Task.ID}}">取消</a>
+          <button class="ui primary button" type="submit">保存修改</button>
+        </div>
+      </form>
+    </div>
+  </div>
 </div>
+<style>
+.odm-task-edit{background:#f5f7fb;min-height:calc(100vh - 60px)}
+.odm-task-edit .odm-task-edit-header{display:flex;align-items:flex-start;justify-content:space-between;gap:1rem;flex-wrap:wrap;padding:1.2rem 1.5rem;margin:1rem 0;background:#fff;border:1px solid #dfe7f1;border-radius:10px}
+.odm-task-edit .odm-task-edit-header .odm-page-title{overflow-wrap:anywhere;margin:.35rem 0}
+.odm-task-edit .odm-task-edit-code{color:#64748b;font-size:13px}
+.odm-task-edit .odm-task-edit-panel{max-width:980px;margin:20px auto!important;padding:28px!important;border:1px solid #e3e9f1!important;border-radius:12px!important;box-shadow:0 4px 18px rgba(25,45,75,.04)!important}
+.odm-task-edit .odm-task-edit-intro{display:flex;flex-direction:column;gap:5px;padding-bottom:18px;margin-bottom:22px;border-bottom:1px solid #e9edf4}
+.odm-task-edit .odm-task-edit-intro strong{font-size:17px;color:#26364a}
+.odm-task-edit .odm-task-edit-intro span{font-size:13px;color:#69798b}
+.odm-task-edit .odm-task-edit-form .field{min-width:0}
+.odm-task-edit .odm-task-edit-form .field>label{font-weight:600!important;color:#334155!important;margin-bottom:8px!important}
+.odm-task-edit .odm-task-edit-form input,.odm-task-edit .odm-task-edit-form select{min-height:40px!important;border-radius:6px!important}
+.odm-task-edit .odm-task-edit-form input[readonly]{background:#f5f7fb!important;color:#64748b!important}
+.odm-task-edit .odm-task-edit-form .two.fields{margin-bottom:12px!important}
+.odm-task-edit .odm-task-edit-note{font-size:13px;line-height:1.6;color:#64748b;padding-top:12px}
+.odm-task-edit .odm-task-edit-actions{display:flex;justify-content:flex-end;gap:.5rem;flex-wrap:wrap;padding-top:20px;margin-top:18px;border-top:1px solid #e9edf4}
+@media(max-width:767px){.odm-task-edit .odm-task-edit-header{padding:1rem}.odm-task-edit .odm-task-edit-panel{padding:18px!important;margin:12px 0!important}.odm-task-edit .odm-task-edit-form .two.fields{display:block!important}.odm-task-edit .odm-task-edit-form .two.fields>.field{width:100%!important;margin:0 0 16px!important}}
+</style>
 {{template "odm/task_form_filter_script" .}}
 {{template "base/footer" .}}
