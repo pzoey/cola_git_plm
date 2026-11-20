@@ -73,23 +73,23 @@
   const storagePrefix = 'colaGitPLMDemo.dashboard.';
   const today = '2026-11-20';
   const tasks = [
-    {id:'TASK-26042',title:'确认唇釉包装结构样',source:'销售项目直接任务',related:'MY-ODM-26018 · 丝绒唇釉新品开发',due:'2026-11-20',status:'处理中',target:'task',url:'{{AppSubUrl}}/odm/demo/task-followup',summary:'跟进包装结构样确认结果，并补充样品反馈与下一步安排。'},
-    {id:'TASK-26051',title:'复核产品版本 BOM 损耗',source:'客户需求 · REQ-26008',related:'PRD-LP-1024 · V1.2-DEV',due:'2026-11-21',status:'待处理',target:'product',url:'{{AppSubUrl}}/odm/demo/product',summary:'核对唇釉产品版本的物料用量与损耗数据。'},
-    {id:'TASK-26057',title:'确认眼影盘试产排期',source:'销售项目 · MY-ODM-26011',related:'秋季眼影盘升级',due:'2026-11-24',status:'待处理',target:'project',url:'{{AppSubUrl}}/odm/demo/project',summary:'与项目团队确认试产窗口及关键物料准备情况。'}
+    {id:'TSK-26088',title:'确认唇釉包装结构样（第 2 轮）',source:'销售项目直接任务',related:'MY-ODM-26018 · 丝绒唇釉新品开发',due:'2026-11-18',status:'处理中',target:'task',url:'{{AppSubUrl}}/odm/demo/task-followup',summary:'根据客户第二轮反馈，调整唇釉瓶肩部过渡与刷头插入深度，提交更新后的结构样供项目团队确认。'},
+    {id:'TSK-26091',title:'复核 BOM 用量与损耗',source:'销售项目直接任务',related:'MY-ODM-26018 · PRD-LP-1024 / V1.2-DEV',due:'2026-11-20',status:'进行中',target:'summary',summary:'复核唇釉产品版本的 BOM 用量与损耗，任务详情尚未单独提供，本处展示事项摘要。'},
+    {id:'TSK-26102',title:'确认眼影盘试产排期',source:'销售项目直接任务',related:'MY-ODM-26011 · 秋季眼影盘升级',due:'2026-11-24',status:'待处理',target:'summary',summary:'与项目团队确认试产窗口及关键物料准备情况。该项目详情尚未纳入本轮可访问的 Demo 详情对象。'}
   ];
   const approvals = [
-    {id:'APR-26018',kind:'任务结果审批',title:'确认包装结构样任务结果',source:'任务 TASK-26042',related:'MY-ODM-26018 · 丝绒唇釉新品开发',due:'2026-11-20',status:'待我审批',target:'summary',summary:'任务处理人已提交结构样确认结果，等待当前审批节点确认。该审批只确认任务结果，不代表工程变更已获准提交。'},
-    {id:'APR-26021',kind:'工程变更审批',title:'唇釉配方与 BOM 变更',source:'任务 TASK-26051 · Workspace WS-26009',related:'PRD-LP-1024 · V1.2-DEV',due:'2026-11-21',status:'待我审批',target:'change',url:'{{AppSubUrl}}/odm/demo/change-preparation',summary:'本轮审批针对关联任务下的工程变更内容。审批通过仅授权本轮 Workspace 提交，不自动完成任务。'}
+    {id:'APR-26018',kind:'任务结果审批',title:'确认包装结构样任务结果',source:'任务 TSK-26088',related:'MY-ODM-26018 · 丝绒唇釉新品开发',due:'2026-11-20',status:'待我审批',target:'summary',summary:'任务 TSK-26088 已提交结构样确认结果，等待当前审批节点确认。该审批只确认任务结果，不代表工程变更已获准提交。'},
+    {id:'APR-26021',kind:'工程变更审批',title:'唇釉配方与 BOM 变更',source:'任务 TSK-26091 · Workspace WS-26009',related:'PRD-LP-1024 · V1.2-DEV',due:'2026-11-21',status:'待我审批',target:'change',url:'{{AppSubUrl}}/odm/demo/change-preparation',summary:'本轮审批针对关联任务下的工程变更内容。审批通过仅授权本轮 Workspace 提交，不自动完成任务。'}
   ];
   const projects = [
-    {id:'MY-ODM-26018',name:'丝绒唇釉新品开发',owner:'王经理',stage:'样品确认',state:'正常推进',reason:'结构样确认任务今日到期，等待结果提交。',url:'{{AppSubUrl}}/odm/demo/project'},
-    {id:'MY-ODM-26011',name:'秋季眼影盘升级',owner:'陈经理',stage:'工程验证',state:'需协调',reason:'试产排期尚未确认，影响后续验证安排。',url:'{{AppSubUrl}}/odm/demo/project'},
-    {id:'MY-ODM-26023',name:'气垫粉底翻单',owner:'林经理',stage:'报价复核',state:'待反馈',reason:'报价复核任务尚未收到供应侧反馈。',url:'{{AppSubUrl}}/odm/demo/project'}
+    {id:'MY-ODM-26018',name:'丝绒唇釉新品开发',owner:'陈敏',stage:'打样阶段',state:'需关注',reason:'任务 TSK-26088 已逾期 2 天，结构样确认结果仍待处理。',url:'{{AppSubUrl}}/odm/demo/project',summary:'项目详情当前展示打样阶段，关联产品 PRD-LP-1024 / V1.2-DEV；结构样确认任务 TSK-26088 已逾期。'},
+    {id:'MY-ODM-26011',name:'秋季眼影盘升级',owner:'项目负责人待确认',stage:'工程验证',state:'需协调',reason:'试产排期尚未确认，影响后续验证安排。',summary:'试产排期尚未确认，当前 Demo 尚无该项目的独立详情页。'},
+    {id:'MY-ODM-26023',name:'气垫粉底翻单',owner:'项目负责人待确认',stage:'报价复核',state:'待反馈',reason:'报价复核尚未收到供应侧反馈。',summary:'报价复核尚未收到供应侧反馈，当前 Demo 尚无该项目的独立详情页。'}
   ];
   const milestones = [
-    {id:'MS-26018-03',title:'包装结构样确认',date:'2026-11-20',owner:'MY-ODM-26018 · 丝绒唇釉新品开发',status:'进行中',url:'{{AppSubUrl}}/odm/demo/project'},
-    {id:'MS-26011-04',title:'试产排期确认',date:'2026-11-21',owner:'MY-ODM-26011 · 秋季眼影盘升级',status:'未完成',url:'{{AppSubUrl}}/odm/demo/project'},
-    {id:'MS-PRD-1024-02',title:'BOM 评审',date:'2026-11-24',owner:'PRD-LP-1024 · V1.2-DEV',status:'计划中',url:'{{AppSubUrl}}/odm/demo/product'}
+    {id:'MS-26018-03',title:'包装结构样确认',date:'2026-11-18',owner:'MY-ODM-26018 · 丝绒唇釉新品开发',status:'进行中',url:'{{AppSubUrl}}/odm/demo/project',summary:'对应项目 MY-ODM-26018，任务 TSK-26088 的计划完成日期为 2026-11-18。'},
+    {id:'MS-26018-04',title:'BOM 评审',date:'2026-11-20',owner:'MY-ODM-26018 · 丝绒唇釉新品开发',status:'计划中',url:'{{AppSubUrl}}/odm/demo/product',summary:'对应产品 PRD-LP-1024 / V1.2-DEV 的 BOM 评审。'},
+    {id:'MS-26018-05',title:'版本发布准备',date:'2026-11-24',owner:'PRD-LP-1024 · V1.2-DEV',status:'计划中',url:'{{AppSubUrl}}/odm/demo/product',summary:'对应产品 PRD-LP-1024 / V1.2-DEV 的版本发布准备。'}
   ];
   const activity = [
     {text:'产品配方资料更新',time:'今天 09:15',object:'PRD-LP-1024 · V1.2-DEV',url:'{{AppSubUrl}}/odm/demo/product'},
@@ -134,7 +134,7 @@
       top.append(make('span','odm-demo-badge',item.status));
       main.append(top,make('h3','odm-demo-dashboard-item-title',item.title),make('p','odm-demo-dashboard-meta','来源：'+item.source),make('p','odm-demo-dashboard-meta','关联：'+item.related));
       const foot=make('div','odm-demo-dashboard-item-foot');
-      foot.append(make('span','odm-demo-dashboard-due','截止 '+item.due));
+      foot.append(make('span','odm-demo-dashboard-due',item.due?dueLabel(item.due):'未设置截止日期'));
       const action=make('button','odm-demo-btn odm-demo-btn-small',item.target==='summary'?'查看摘要':'查看事项');
       action.type='button'; action.addEventListener('click',()=>item.target==='summary'?openModal(item):window.location.assign(item.url));
       foot.append(action); card.append(main,foot); list.append(card);
@@ -167,7 +167,8 @@
   projects.forEach(project=>{
     const card=make('article','odm-demo-project-item');
     const head=make('div','odm-demo-project-head');head.append(make('code','odm-demo-dashboard-id',project.id),make('span','odm-demo-badge',project.state));
-    const title=make('a','odm-demo-project-title',project.name);title.href=project.url;
+    const title=make(project.url?'a':'button','odm-demo-project-title',project.name);
+    if(project.url) title.href=project.url; else { title.type='button'; title.addEventListener('click',()=>openModal({id:project.id,title:project.name,kind:'项目关注',source:'销售项目',related:project.id,due:'未设置',status:project.state,summary:project.summary})); }
     card.append(head,title,make('p','odm-demo-dashboard-meta','负责人：'+project.owner+' · 阶段：'+project.stage),make('p','odm-demo-project-reason','关注原因：'+project.reason));
     $('[data-dashboard-projects]').append(card);
   });
@@ -175,7 +176,8 @@
   $('[data-milestone-count]').textContent=upcoming.length+' 项';
   upcoming.forEach(m=>{
     const item=make('article','odm-demo-milestone-item');
-    const title=make('a','odm-demo-milestone-title',m.title);title.href=m.url;
+    const title=make(m.url?'a':'button','odm-demo-milestone-title',m.title);
+    if(m.url) title.href=m.url; else { title.type='button'; title.addEventListener('click',()=>openModal({id:m.id,title:m.title,kind:'项目里程碑',source:'近期里程碑',related:m.owner,due:m.date,status:m.status,summary:m.summary})); }
     const meta=make('p','odm-demo-dashboard-meta',m.id+' · '+m.owner);
     const due=make('span','odm-demo-badge '+(days(m.date)<=0?'odm-demo-badge-amber':'odm-demo-badge-blue'),m.date+' · '+dueLabel(m.date));
     item.append(title,meta,due); $('[data-dashboard-milestones]').append(item);
