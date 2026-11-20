@@ -1937,3 +1937,222 @@ a.odm-stat-card.ui.segment:hover {
 .odm-project-detail-page .odm-layout-side .odm-project-lifecycle-panel{padding:16px}
 .odm-project-detail-page .odm-layout-side .odm-project-lifecycle-panel .three.fields{display:grid;grid-template-columns:1fr;gap:8px;margin:0 0 10px}
 .odm-project-detail-page .odm-layout-side .odm-project-lifecycle-panel .three.fields>.field{width:100%;padding:0}
+
+/* Sales project creation — scoped to /odm/projects/new. */
+.odm-project-new-page {
+  min-height: calc(100vh - 80px);
+  padding: 24px 24px 40px;
+  background: #f4f6fb;
+  color: #334155;
+  color-scheme: light;
+  --color-text: #334155;
+  --color-text-light: #64748b;
+  --color-primary: #4f46e5;
+  --color-secondary: #e2e8f0;
+  --color-placeholder-text: #64748b;
+}
+
+.odm-project-new-page .odm-project-new-container {
+  max-width: 880px;
+  margin-inline: auto;
+}
+
+.odm-project-new-page .odm-project-new-heading,
+.odm-project-new-page .odm-project-new-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+}
+
+.odm-project-new-page .odm-project-new-heading {
+  margin-bottom: 18px;
+}
+
+.odm-project-new-page .odm-page-title {
+  margin: 0 0 4px;
+  color: #202d43;
+  font-size: 26px;
+  letter-spacing: -0.025em;
+}
+
+.odm-project-new-page .odm-project-new-heading p {
+  margin: 0;
+  color: #64748b;
+  font-size: 13px;
+}
+
+.odm-project-new-page .odm-project-new-form {
+  display: grid;
+  gap: 14px;
+}
+
+.odm-project-new-page .odm-project-new-card {
+  min-width: 0;
+  padding: 16px 20px 18px;
+  border: 1px solid #e5e9f2;
+  border-radius: 11px;
+  background: #fff;
+  box-shadow: 0 3px 12px rgb(38 53 87 / 3%);
+}
+
+.odm-project-new-page .odm-project-new-card h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 13px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #edf0f6;
+  color: #27364d;
+  font-size: 15px;
+}
+
+.odm-project-new-page .odm-project-new-card h2 .svg {
+  color: #4f46e5;
+}
+
+.odm-project-new-page .odm-project-new-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 18px;
+}
+
+.odm-project-new-page .odm-project-new-wide {
+  grid-column: 1 / -1;
+}
+
+.odm-project-new-page .odm-project-new-wide select {
+  max-width: 300px;
+}
+
+.odm-project-new-page .ui.form .field {
+  min-width: 0;
+  margin: 0;
+}
+
+.odm-project-new-page .ui.form .field > label {
+  margin: 0 0 5px;
+  color: #334155;
+  font-size: 13px;
+}
+
+.odm-project-new-page .odm-project-new-required,
+.odm-project-new-page .odm-project-new-help.text.red {
+  color: #b42318;
+}
+
+.odm-project-new-page .ui.form input:not([type="hidden"]),
+.odm-project-new-page .ui.form select,
+.odm-project-new-page .ui.form textarea {
+  width: 100%;
+  min-width: 0;
+  min-height: 38px;
+  border-color: #dce2ee;
+  border-radius: 8px;
+  background: #fff;
+  color: #334155;
+  font-size: 14px;
+}
+
+.odm-project-new-page .ui.form textarea {
+  resize: vertical;
+}
+
+.odm-project-new-page .ui.form input:focus,
+.odm-project-new-page .ui.form select:focus,
+.odm-project-new-page .ui.form textarea:focus {
+  border-color: #6366f1;
+  box-shadow: 0 0 0 2px #e0e7ff;
+}
+
+.odm-project-new-page .ui.fluid.search {
+  position: relative;
+  min-width: 0;
+}
+
+.odm-project-new-page .ui.search > .results {
+  position: absolute;
+  z-index: 20;
+  top: 100%;
+  inset-inline: 0;
+  width: 100%;
+  max-height: 240px;
+  margin-top: 5px;
+  overflow: auto;
+  border-color: #dce2ee;
+  background: #fff;
+  color: #334155;
+}
+
+.odm-project-new-page .ui.search > .results:empty {
+  display: none;
+}
+
+.odm-project-new-page .ui.search > .results .result {
+  border-color: #edf0f6;
+  background: #fff;
+}
+
+.odm-project-new-page .ui.search > .results .result:is(:hover, .active) {
+  background: #eef2ff;
+}
+
+.odm-project-new-page .ui.search > .results .title,
+.odm-project-new-page .ui.search > .results .description {
+  color: #334155;
+  overflow-wrap: anywhere;
+}
+
+.odm-project-new-page .odm-project-new-help {
+  margin-top: 4px;
+  color: #64748b;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.odm-project-new-page .odm-project-new-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 9px 11px;
+  border: 1px solid #f5dfa7;
+  border-radius: 8px;
+  background: #fffbeb;
+  color: #854d0e;
+  font-size: 13px;
+}
+
+.odm-project-new-page .odm-project-new-notice .svg {
+  flex: none;
+}
+
+.odm-project-new-page .odm-project-new-actions {
+  justify-content: flex-end;
+}
+
+.odm-project-new-page .odm-project-primary-button:disabled {
+  cursor: not-allowed;
+  border-color: #dce2ee;
+  background: #e2e8f0;
+  color: #64748b;
+  box-shadow: none;
+}
+
+@media (max-width: 640px) {
+  .odm-project-new-page {
+    padding: 16px 12px 32px;
+  }
+
+  .odm-project-new-page .odm-project-new-card {
+    padding-inline: 14px;
+  }
+
+  .odm-project-new-page .odm-project-new-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .odm-project-new-page .odm-project-new-wide select {
+    max-width: none;
+  }
+}
