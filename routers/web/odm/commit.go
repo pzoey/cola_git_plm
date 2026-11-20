@@ -180,6 +180,8 @@ func CommitWorkspace(ctx *context.Context) {
 		ctx.ServerErrorAuto(err)
 		return
 	}
+	ctx.Data["WorkspaceCurrentHead"] = commit.ID.String()
+	ctx.Data["WorkspaceBaseStale"] = workspace.Status == odm_service.ODMWorkspaceStatusOpen && workspace.BaseCommitID != commit.ID.String()
 
 	// 复用产品详情页已有的文件目录加载方法。
 	loadProductDirectory(
@@ -631,6 +633,61 @@ func CommitFormPost(ctx *context.Context) {
 		"%s/odm/products/%d/changes/%s?version_id=%d",
 		setting.AppSubURL, productID, commitSHA, versionID,
 	))
+}
+
+// ReprepareWorkspacePost explicitly confirms a new branch baseline while
+// preserving the exact staged Workspace file and BOM content.
+func ReprepareWorkspacePost(ctx *context.Context) {
+	productID := ctx.PathParamInt64("id")
+	versionID := ctx.FormInt64("version_id")
+	if productID <= 0 || versionID <= 0 {
+		ctx.NotFound()
+		return
+	}
+	redirectURL := fmt.Sprintf("%s/odm/products/%d/workspace?version_id=%d", setting.AppSubURL, productID, versionID)
+	detail, err := odm_service.GetProductDetail(ctx, ctx.Doer, productID)
+	if err != nil {
+		if odm_service.IsErrProductNotExist(err) {
+			ctx.NotFound()
+			return
+		}
+		ctx.ServerErrorAuto(err)
+		return
+	}
+	permission, err := access_model.GetIndividualUserRepoPermission(ctx, detail.Repository, ctx.Doer)
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+	if !permission.CanWrite(unit_model.TypeCode) {
+		ctx.NotFound()
+		return
+	}
+	versionExists := false
+	for _, version := range detail.Versions {
+		if version.ID == versionID {
+			versionExists = true
+			break
+		}
+	}
+	if !versionExists {
+		ctx.NotFound()
+		return
+	}
+	expected, err := readWorkspaceExpectation(ctx)
+	if err != nil {
+		ctx.Flash.Error(err.Error())
+		ctx.Redirect(redirectURL)
+		return
+	}
+	newBase, err := odm_service.ReprepareODMWorkspaceBase(ctx, ctx.Doer, productID, versionID, expected)
+	if err != nil {
+		ctx.Flash.Warning("工作区基线重新准备失败，原暂存内容已保留：" + err.Error())
+		ctx.Redirect(redirectURL)
+		return
+	}
+	ctx.Flash.Success("工作区基线已更新为 " + newBase + "。原文件及 BOM 暂存内容均已保留，请检查变更后再提交。")
+	ctx.Redirect(redirectURL)
 }
 
 // RecoverWorkspacePost resumes an interrupted ODM engineering commit.
