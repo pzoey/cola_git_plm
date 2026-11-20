@@ -6,6 +6,7 @@ package v29
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"gitea.dev/modelmigration/base"
 
@@ -28,15 +29,15 @@ type projectRequirementV384 struct {
 	InternalReviewStatus string `xorm:"VARCHAR(30) NOT NULL DEFAULT 'not_started'"`
 	CustomerConfirmStatus string `xorm:"VARCHAR(30) NOT NULL DEFAULT 'unconfirmed'"`
 	CreatedBy int64 `xorm:"NOT NULL INDEX"`
-	CreatedAt int64 `xorm:"created"`
-	UpdatedAt int64 `xorm:"updated"`
+	CreatedAt time.Time `xorm:"created"`
+	UpdatedAt time.Time `xorm:"updated"`
 }
 func (projectRequirementV384) TableName() string { return "odm_project_requirement" }
 
 type requirementFollowupV384 struct {
 	ID int64 `xorm:"pk autoincr"`
 	RequirementID int64 `xorm:"NOT NULL INDEX"`
-	ContactedAt int64 `xorm:"DATETIME"`
+	ContactedAt time.Time `xorm:"DATETIME"`
 	ContactPerson string `xorm:"VARCHAR(255)"`
 	Content string `xorm:"TEXT NOT NULL"`
 	NextStep string `xorm:"TEXT"`
@@ -54,7 +55,7 @@ type requirementConfirmationV384 struct {
 	Evidence string `xorm:"TEXT"`
 	Remark string `xorm:"TEXT"`
 	ConfirmedBy int64 `xorm:"NOT NULL INDEX"`
-	ConfirmedAt int64 `xorm:"DATETIME"`
+	ConfirmedAt time.Time `xorm:"DATETIME"`
 	CreatedAt int64 `xorm:"created"`
 }
 func (requirementConfirmationV384) TableName() string { return "odm_requirement_confirmation" }
