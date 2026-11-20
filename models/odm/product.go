@@ -95,6 +95,18 @@ func UserCanReadProduct(ctx context.Context, userID, productID int64) (bool, err
 		Exist()
 }
 
+// UserCanReadProductVersion reports membership in the exact target version team.
+func UserCanReadProductVersion(ctx context.Context, userID, versionID int64) (bool, error) {
+	if userID <= 0 || versionID <= 0 {
+		return false, nil
+	}
+	return db.GetEngine(ctx).
+		Table("product_team_member").
+		Join("INNER", "product_team", "product_team.id = product_team_member.product_team_id").
+		Where("product_team.product_version_id = ? AND product_team_member.user_id = ?", versionID, userID).
+		Exist()
+}
+
 // ListProducts returns filtered and paginated products visible to the user.
 func ListProducts(
 	ctx context.Context,
