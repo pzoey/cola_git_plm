@@ -1549,7 +1549,7 @@ a.odm-stat-card.ui.segment:hover {
 
 .odm-project-table.ui.table {
   width: 100%;
-  min-width: 1120px;
+  min-width: 1240px;
   margin: 0;
   border: 0;
   border-radius: 0;
@@ -1828,4 +1828,42 @@ a.odm-stat-card.ui.segment:hover {
     max-width: 230px;
     line-height: 1.5;
   }
+}
+
+
+.odm-project-lifecycle {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 8px;
+  border-radius: 5px;
+  font-size: 10px;
+  font-weight: 550;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.odm-project-lifecycle.is-active {
+  background: #edf4ff;
+  color: #4777b5;
+}
+
+.odm-project-lifecycle.is-paused {
+  background: #fff5e6;
+  color: #a9782c;
+}
+
+.odm-project-lifecycle.is-terminated {
+  background: #fff0ef;
+  color: #b85d58;
+}
+
+.odm-project-lifecycle.is-lost,
+.odm-project-lifecycle.is-unknown {
+  background: #f1f2f5;
+  color: #7b8492;
+}
+
+.odm-project-lifecycle.is-completed {
+  background: #eaf6f0;
+  color: #398568;
 }
