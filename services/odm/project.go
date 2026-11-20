@@ -300,7 +300,7 @@ func nextSerialCode(ctx context.Context, prefix string) (string, error) {
 	head := prefix + "-" + day + "-"
 	// Count existing codes with the same prefix today.
 	var count int64
-	count, err := odm_model.CountProjectsForUser(ctx, userID, "")
+	count, err := odm_model.CountProjects(ctx, "")
 	if err != nil && prefix == "PRJ" {
 		return "", err
 	}
