@@ -337,6 +337,10 @@ func DeleteBOMLineChange(
 	if userID <= 0 || bomID <= 0 {
 		return fmt.Errorf("参数无效")
 	}
+	workspace, err := getBOMWorkspace(ctx, productVersionID, userID)
+	if err != nil {
+		return err
+	}
 
 	formal, err := odm_model.GetBOMByID(ctx, bomID)
 	if err != nil {
@@ -347,7 +351,7 @@ func DeleteBOMLineChange(
 		return fmt.Errorf("BOM明细不属于当前产品版本")
 	}
 
-	if err := ensureNoPendingBOMChange(ctx, productVersionID, bomID); err != nil {
+	if err := ensureNoPendingBOMChange(ctx, productVersionID, workspace.WorkspaceUUID, bomID); err != nil {
 		return err
 	}
 
@@ -363,6 +367,7 @@ func DeleteBOMLineChange(
 
 	return odm_model.CreateBOMUpdateRecord(ctx, &odm_model.BOMUpdateRecord{
 		ProductVersionID: productVersionID,
+		WorkspaceUUID:    workspace.WorkspaceUUID,
 		BOMID:            bomID,
 		Operation:        odm_model.BOMOperationDelete,
 		BeforeData:       string(before),
