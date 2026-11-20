@@ -59,8 +59,12 @@ func CanUserReadProductVersion(ctx context.Context, doer *user_model.User, versi
 // EnsureUserCanReadProductVersion denies access unless the user belongs to the exact version team.
 func EnsureUserCanReadProductVersion(ctx context.Context, doer *user_model.User, versionID int64) error {
 	ok, err := CanUserReadProductVersion(ctx, doer, versionID)
-	if err != nil { return err }
-	if !ok { return ErrProductNotExist }
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return ErrProductNotExist
+	}
 	return nil
 }
 
@@ -69,15 +73,23 @@ func EnsureUserCanReadProductVersion(ctx context.Context, doer *user_model.User,
 func EnsureUserCanWriteProductVersion(ctx context.Context, doer *user_model.User, productID, versionID int64) error {
 	if err := EnsureUserCanReadProductVersion(ctx, doer, versionID); err != nil { return err }
 	version, err := odm_model.GetProductVersionByID(ctx, versionID)
-	if err != nil || version.ProductID != productID { return ErrProductNotExist }
+	if err != nil || version.ProductID != productID {
+		return ErrProductNotExist
+	}
 	return nil
 }
 
 // EnsureUserCanManageProductTeam restricts membership and leader changes to the current version leader.
 func EnsureUserCanManageProductTeam(ctx context.Context, doer *user_model.User, versionID int64) error {
-	if doer == nil || doer.ID <= 0 || versionID <= 0 { return fmt.Errorf("没有管理该产品版本团队的权限") }
+	if doer == nil || doer.ID <= 0 || versionID <= 0 {
+		return fmt.Errorf("没有管理该产品版本团队的权限")
+	}
 	ok, err := odm_model.UserIsProductTeamLeader(ctx, doer.ID, versionID)
-	if err != nil { return err }
-	if !ok { return fmt.Errorf("只有当前产品版本的团队负责人可以管理团队") }
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return fmt.Errorf("只有当前产品版本的团队负责人可以管理团队")
+	}
 	return nil
 }
