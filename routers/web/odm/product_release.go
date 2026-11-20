@@ -4,8 +4,6 @@ import (
 	"fmt"
 
 	odm_model "gitea.dev/models/odm"
-	access_model "gitea.dev/models/perm/access"
-	unit_model "gitea.dev/models/unit"
 	"gitea.dev/modules/setting"
 	"gitea.dev/services/context"
 	odm_service "gitea.dev/services/odm"
@@ -29,35 +27,7 @@ func checkReleasePermission(
 	productID int64,
 	versionID int64,
 ) error {
-	if productID <= 0 || versionID <= 0 {
-		return fmt.Errorf("产品或版本参数无效")
-	}
-
-	detail, err := odm_service.GetProductDetail(ctx, ctx.Doer, productID)
-	if err != nil {
-		return err
-	}
-
-	permission, err := access_model.GetIndividualUserRepoPermission(
-		ctx,
-		detail.Repository,
-		ctx.Doer,
-	)
-	if err != nil {
-		return err
-	}
-
-	if !permission.CanWrite(unit_model.TypeCode) {
-		return fmt.Errorf("没有产品工程写权限")
-	}
-
-	for _, version := range detail.Versions {
-		if version.ID == versionID {
-			return nil
-		}
-	}
-
-	return fmt.Errorf("产品版本不存在")
+	return odm_service.EnsureUserCanWriteProductVersion(ctx, ctx.Doer, productID, versionID)
 }
 
 // ProductReleaseCreate creates a release approval task.
@@ -148,6 +118,7 @@ func ProductReleaseReject(ctx *context.Context) {
 	if err := odm_service.RejectProductRelease(
 		ctx,
 		releaseID,
+		ctx.Doer.ID,
 	); err != nil {
 		ctx.Flash.Error(err.Error())
 		releaseRedirect(ctx, productID, release.ProductVersionID)
