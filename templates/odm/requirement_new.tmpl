@@ -1,0 +1,34 @@
+{{template "base/head" .}}
+
+<div role="main" aria-label="登记客户需求" class="page-content odm-page">
+	<div class="ui container">
+		{{template "base/alert" .}}
+		<nav class="odm-breadcrumb" aria-label="面包屑">
+			<a href="{{AppSubUrl}}/odm">工作台</a><span class="sep">/</span><a href="{{AppSubUrl}}/odm/requirements">需求库</a><span class="sep">/</span><span>登记需求</span>
+		</nav>
+		<div class="odm-page-header">
+			<div class="odm-page-header-main"><h1 class="odm-page-title">登记客户需求</h1><div class="odm-page-desc">先记录客户原始诉求，产品范围和项目归属可以后续明确</div></div>
+		</div>
+		<form class="ui form" method="post" action="{{AppSubUrl}}/odm/requirements">
+			{{.CsrfTokenHtml}}
+			<div class="ui segment odm-panel">
+				<div class="odm-panel-header"><h3 class="odm-panel-title">基本信息</h3></div>
+				<div class="required field"><label>需求标题</label><input name="title" required maxlength="255" placeholder="简要描述客户希望解决的问题或目标"></div>
+				<div class="two fields">
+					<div class="required field"><label>客户</label><select name="customer_id" required><option value="">选择客户</option>{{range .Customers}}<option value="{{.ID}}">{{.CustomerName}}（{{.CustomerCode}}）</option>{{end}}</select></div>
+					<div class="field"><label>需求类型</label><input name="requirement_type" maxlength="100" placeholder="例如：新品开发、配方调整、包装优化"></div>
+				</div>
+				<div class="field"><label>所属销售项目</label><select name="project_id"><option value="0">暂不归属项目（独立需求）</option>{{range .Projects}}<option value="{{.ID}}">{{.ProjectCode}} · {{.ProjectName}}</option>{{end}}</select><div class="help">独立需求可先登记，之后通过明确操作加入销售项目。</div></div>
+				<div class="field"><label>需求描述</label><textarea name="description" rows="4" placeholder="记录客户原始诉求、背景和当前已知信息"></textarea></div>
+				<div class="field"><label>预期结果</label><textarea name="expected_result" rows="3"></textarea></div>
+				<div class="field"><label>验收要求</label><textarea name="acceptance_criteria" rows="3"></textarea></div>
+				<div class="field"><label>需求负责人</label><input value="{{.DefaultOwnerName}}" disabled><div class="help">当前由登记人担任负责人；负责人分配能力后续补充。</div></div>
+			</div>
+			<div class="flex-list">
+				<a class="ui button" href="{{AppSubUrl}}/odm/requirements">取消</a>
+				<button class="ui primary button" type="submit">保存需求</button>
+			</div>
+		</form>
+	</div>
+</div>
+{{template "base/footer" .}}
