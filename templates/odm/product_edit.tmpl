@@ -1,66 +1,87 @@
 {{template "base/head" .}}
-
-<div role="main" aria-label="编辑主要信息" class="page-content">
-	<div class="ui container" style="padding-top:24px;padding-bottom:40px;">
-		{{template "base/alert" .}}
-
-		<div class="tw-text-sm tw-mb-3">
-			<a href="{{AppSubUrl}}/odm">工作台</a>
-			<span class="text grey">/</span>
-			<a href="{{AppSubUrl}}/odm/products">产品库</a>
-			<span class="text grey">/</span>
-			<a href="{{AppSubUrl}}/odm/products/{{.Product.ID}}{{if .CurrentVersionID}}?version_id={{.CurrentVersionID}}{{end}}">{{.Product.ProductName}}</a>
-			<span class="text grey">/</span>
-			<span class="text grey">编辑主要信息</span>
-		</div>
-
-		<h1>编辑主要信息</h1>
-		<div class="ui segment">
-			<form class="ui form" method="post" action="{{AppSubUrl}}/odm/products/{{.Product.ID}}/edit">
-				{{.CsrfTokenHtml}}
-				{{if .CurrentVersionID}}
-					<input type="hidden" name="version_id" value="{{.CurrentVersionID}}">
-				{{end}}
-				<div class="two fields">
-					<div class="field">
-						<label>产品编号</label>
-						<input type="text" value="{{.Product.ProductCode}}" readonly>
-					</div>
-					<div class="required field">
-						<label>产品名称</label>
-						<input type="text" name="product_name" value="{{.Product.ProductName}}" maxlength="255" required>
-					</div>
-				</div>
-				<div class="two fields">
-					<div class="required field">
-						<label>产品分类</label>
-						<select name="category_id" required>
-							<option value="">请选择分类</option>
-							{{range .Categories}}
-								<option value="{{.ID}}" {{if eq $.Product.CategoryID .ID}}selected{{end}}>{{.Name}}</option>
-							{{end}}
-						</select>
-					</div>
-					<div class="required field">
-						<label>产品状态</label>
-						<select name="product_status" required>
-							<option value="development" {{if eq .Product.ProductStatus "development"}}selected{{end}}>开发中</option>
-							<option value="published" {{if eq .Product.ProductStatus "published"}}selected{{end}}>已发布</option>
-							<option value="discontinued" {{if eq .Product.ProductStatus "discontinued"}}selected{{end}}>已停用</option>
-						</select>
-					</div>
-				</div>
-				<div class="field">
-					<label>产品描述</label>
-					<textarea name="description" rows="5">{{.Product.Description}}</textarea>
-				</div>
-				<div class="tw-flex tw-justify-end tw-gap-2">
-					<a class="ui button" href="{{AppSubUrl}}/odm/products/{{.Product.ID}}{{if .CurrentVersionID}}?version_id={{.CurrentVersionID}}{{end}}">取消</a>
-					<button class="ui primary button" type="submit">保存</button>
-				</div>
-			</form>
-		</div>
-	</div>
+<style>
+.odm-product-edit {padding: 20px 0 40px; background: #f4f7fb; min-height: calc(100vh - 100px);}
+.odm-product-edit .odm-edit-wrap {max-width: 960px; margin: 0 auto;}
+.odm-product-edit .odm-edit-crumb {display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:13px;margin-bottom:16px;color:#64748b;overflow-wrap:anywhere;}
+.odm-product-edit .odm-edit-crumb a {color:#476987;}
+.odm-product-edit .odm-edit-heading {display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:16px;}
+.odm-product-edit .odm-edit-heading h1 {font-size:24px;line-height:1.35;margin:0 0 6px;overflow-wrap:anywhere;}
+.odm-product-edit .odm-edit-heading p {color:#64748b;margin:0;font-size:13px;}
+.odm-product-edit .odm-edit-card {background:#fff;border:1px solid #dce5ee;border-radius:10px;padding:22px;margin-bottom:14px;box-shadow:0 2px 8px rgba(30,55,85,.035);}
+.odm-product-edit .odm-edit-section-title {font-size:15px;font-weight:600;margin:0 0 6px;}
+.odm-product-edit .odm-edit-section-desc {font-size:12px;color:#718096;margin:0 0 18px;}
+.odm-product-edit .ui.form .field>label {font-size:13px;font-weight:600;margin-bottom:7px;}
+.odm-product-edit .ui.form input,.odm-product-edit .ui.form select,.odm-product-edit .ui.form textarea {max-width:100%;border-radius:6px;}
+.odm-product-edit .ui.form input[readonly] {background:#f5f7fa;color:#64748b;}
+.odm-product-edit .ui.form textarea {min-height:120px;resize:vertical;overflow-wrap:anywhere;}
+.odm-product-edit .odm-edit-hint {font-size:12px;color:#718096;margin-top:6px;line-height:1.5;}
+.odm-product-edit .odm-edit-actions {display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap;}
+@media(max-width:767px){.odm-product-edit{padding:14px 0 28px}.odm-product-edit .odm-edit-card{padding:16px}.odm-product-edit .odm-edit-heading h1{font-size:21px}.odm-product-edit .ui.form .two.fields{display:block}.odm-product-edit .odm-edit-actions .button{flex:1;margin:0}}
+</style>
+<div role="main" aria-label="编辑产品主要信息" class="page-content odm-product-edit">
+  <div class="ui container">
+    <div class="odm-edit-wrap">
+      {{template "base/alert" .}}
+      <nav class="odm-edit-crumb" aria-label="面包屑">
+        <a href="{{AppSubUrl}}/odm">工作台</a><span>/</span>
+        <a href="{{AppSubUrl}}/odm/products">产品库</a><span>/</span>
+        <a href="{{AppSubUrl}}/odm/products/{{.Product.ID}}{{if .CurrentVersionID}}?version_id={{.CurrentVersionID}}{{end}}">{{.Product.ProductName}}</a><span>/</span>
+        <span aria-current="page">编辑主要信息</span>
+      </nav>
+      <header class="odm-edit-heading">
+        <div><h1>{{svg "octicon-pencil"}} 编辑产品主要信息</h1>
+          <p>维护产品主档的名称、分类、状态和描述，不修改产品版本或工程资料。</p>
+        </div>
+      </header>
+      <form class="ui form" method="post" action="{{AppSubUrl}}/odm/products/{{.Product.ID}}/edit">
+        {{.CsrfTokenHtml}}
+        {{if .CurrentVersionID}}<input type="hidden" name="version_id" value="{{.CurrentVersionID}}">{{end}}
+        <section class="odm-edit-card">
+          <h2 class="odm-edit-section-title">基本信息</h2>
+          <p class="odm-edit-section-desc">产品编号创建后不可修改。带版本进入时，保存后返回原版本详情。</p>
+          <div class="two fields">
+            <div class="field">
+              <label for="odm-edit-code">产品编号</label>
+              <input id="odm-edit-code" type="text" value="{{.Product.ProductCode}}" readonly>
+            </div>
+            <div class="required field">
+              <label for="odm-edit-name">产品名称</label>
+              <input id="odm-edit-name" type="text" name="product_name" value="{{.Product.ProductName}}" maxlength="255" autocomplete="off" required>
+            </div>
+          </div>
+          <div class="two fields">
+            <div class="required field">
+              <label for="odm-edit-category">产品分类</label>
+              <select id="odm-edit-category" name="category_id" required>
+                <option value="">请选择分类</option>
+                {{range .Categories}}<option value="{{.ID}}" {{if eq $.Product.CategoryID .ID}}selected{{end}}>{{.Name}}</option>{{end}}
+              </select>
+            </div>
+            <div class="required field">
+              <label for="odm-edit-status">产品状态</label>
+              <select id="odm-edit-status" name="product_status" required>
+                <option value="development" {{if eq .Product.ProductStatus "development"}}selected{{end}}>开发中</option>
+                <option value="published" {{if eq .Product.ProductStatus "published"}}selected{{end}}>已发布</option>
+                <option value="discontinued" {{if eq .Product.ProductStatus "discontinued"}}selected{{end}}>已停用</option>
+              </select>
+              <div class="odm-edit-hint">此处沿用现有产品主档状态；正式发布仍需在产品详情的「正式发布」入口操作。</div>
+            </div>
+          </div>
+        </section>
+        <section class="odm-edit-card">
+          <h2 class="odm-edit-section-title">产品描述</h2>
+          <p class="odm-edit-section-desc">补充产品用途、特点及说明，便于团队识别。</p>
+          <div class="field">
+            <label for="odm-edit-description">描述</label>
+            <textarea id="odm-edit-description" name="description" rows="5" placeholder="请输入产品描述">{{.Product.Description}}</textarea>
+          </div>
+        </section>
+        <div class="odm-edit-actions">
+          <a class="ui button" href="{{AppSubUrl}}/odm/products/{{.Product.ID}}{{if .CurrentVersionID}}?version_id={{.CurrentVersionID}}{{end}}">取消</a>
+          <button class="ui primary button" type="submit">{{svg "octicon-check"}} 保存主要信息</button>
+        </div>
+      </form>
+    </div>
+  </div>
 </div>
-
 {{template "base/footer" .}}
