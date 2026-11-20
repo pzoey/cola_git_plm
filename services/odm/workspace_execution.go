@@ -280,6 +280,9 @@ func CommitODMWorkspace(ctx context.Context, doer *user_model.User, productID, v
 // current branch HEAD. It preserves every staged file and BOM record, and
 // changes only the baseline, content digest, and optimistic revision.
 func ReprepareODMWorkspaceBase(ctx context.Context, doer *user_model.User, productID, versionID int64, expected WorkspaceExpectation) (string, error) {
+	if expected.ID <= 0 || strings.TrimSpace(expected.UUID) == "" {
+		return "", fmt.Errorf("重新准备必须明确指定Workspace ID和UUID")
+	}
 	if db.InTransaction(ctx) {
 		return "", fmt.Errorf("重新准备基线必须从独立请求上下文启动")
 	}
@@ -340,6 +343,9 @@ func ReprepareODMWorkspaceBase(ctx context.Context, doer *user_model.User, produ
 // RecoverODMWorkspace coordinates the exact original UUID/revision. It NEVER
 // invokes ChangeRepoFiles. Broader W10 rebase/manual resolution remains separate.
 func RecoverODMWorkspace(ctx context.Context, doer *user_model.User, productID, versionID int64, expected WorkspaceExpectation) (string, error) {
+	if expected.ID <= 0 || strings.TrimSpace(expected.UUID) == "" {
+		return "", fmt.Errorf("恢复必须明确指定Workspace ID和UUID")
+	}
 	return executeFrozenWorkspace(ctx, doer, productID, versionID, expected, true)
 }
 
