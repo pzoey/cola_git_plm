@@ -548,39 +548,35 @@ func GetCommitWorkspaceForDisplay(
 	if doer == nil || doer.ID <= 0 {
 		return nil, nil, fmt.Errorf("无效的当前用户")
 	}
-
 	if err := EnsureUserCanWriteProductVersion(ctx, doer, productID, versionID); err != nil {
 		return nil, nil, err
 	}
 
-	workspace := new(odm_model.CommitWorkspace)
-
-	// 异常工作区优先展示，禁止自动创建新的工作区。
-	has, err := db.GetEngine(ctx).
-		Where(
-			"product_id = ? AND product_version_id = ? AND owner_user_id = ?",
-			productID,
-			versionID,
-			doer.ID,
-		).
-		In("status",
-			ODMWorkspaceStatusCommitting,
-			ODMWorkspaceStatusRecoveryRequired,
-			"pending_approval",
-			"approved_pending_commit",
-		).
-		Get(workspace)
+	version, err := odm_model.GetProductVersionByID(ctx, versionID)
 	if err != nil {
-		return nil, nil, fmt.Errorf("读取异常工作区失败: %w", err)
+		return nil, nil, err
+	}
+	if version.ProductID != productID {
+		return nil, nil, fmt.Errorf("产品版本不属于当前产品")
 	}
 
-	if !has {
-		workspace, err = GetOrCreateCommitWorkspace(
-			ctx,
-			doer,
-			productID,
-			versionID,
-		)
+	var workspace *odm_model.CommitWorkspace
+	if version.ActiveWorkspaceID != 0 {
+		workspace = new(odm_model.CommitWorkspace)
+		has, err := db.GetEngine(ctx).ID(version.ActiveWorkspaceID).Get(workspace)
+		if err != nil {
+			return nil, nil, fmt.Errorf("读取产品版本活动工作区失败: %w", err)
+		}
+		if !has || workspace.ProductID != productID || workspace.ProductVersionID != versionID {
+			return nil, nil, fmt.Errorf("产品版本活动工作区指针不一致，拒绝显示其他批次")
+		}
+		if workspace.OwnerUserID != doer.ID {
+			return nil, nil, fmt.Errorf("当前产品版本有其他成员正在提交或恢复工程变更")
+		}
+	} else {
+		// No active slot means historical completed rows are not recovery tasks.
+		// Return/create only this user's open draft through the version coordinator.
+		workspace, err = GetOrCreateCommitWorkspace(ctx, doer, productID, versionID)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -590,7 +586,6 @@ func GetCommitWorkspaceForDisplay(
 	if err != nil {
 		return nil, nil, err
 	}
-
 	return workspace, changes, nil
 }
 
