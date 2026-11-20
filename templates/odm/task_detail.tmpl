@@ -1,6 +1,24 @@
 {{template "base/head" .}}
 
-<div role="main" aria-label="任务详情" class="page-content odm-page">
+<div role="main" aria-label="任务详情" class="page-content odm-page odm-task-detail">
+<style>
+.odm-task-detail .odm-detail-header{display:flex;justify-content:space-between;align-items:flex-start;gap:1.25rem;flex-wrap:wrap;padding:1.25rem 1.5rem;margin:1rem 0;background:#fff;border:1px solid #dfe7f1;border-radius:10px}
+.odm-task-detail .odm-detail-title{overflow-wrap:anywhere;line-height:1.35;margin:.4rem 0}
+.odm-task-detail .odm-detail-code{color:#64748b}
+.odm-task-detail .odm-detail-meta{color:#64748b;line-height:1.7}
+.odm-task-detail .odm-page-actions{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap}
+.odm-task-detail .odm-layout{display:grid;grid-template-columns:minmax(0,3fr) minmax(245px,1fr);gap:1rem;align-items:start}
+.odm-task-detail .odm-layout-main,.odm-task-detail .odm-layout-side{min-width:0}
+.odm-task-detail .odm-panel{background:#fff;border:1px solid #dfe7f1;border-radius:8px;box-shadow:none}
+.odm-task-detail .odm-panel-title{font-weight:650}
+.odm-task-detail .odm-layout-side .tw-mb-3{padding-bottom:.8rem;border-bottom:1px solid #edf1f6;overflow-wrap:anywhere}
+.odm-task-detail .odm-tab-menu{overflow-x:auto;flex-wrap:nowrap}
+.odm-task-detail .odm-tab-menu .item{white-space:nowrap}
+.odm-task-detail .odm-table-wrap{overflow-x:auto}
+.odm-task-detail .odm-feed-item,.odm-task-detail td{overflow-wrap:anywhere}
+@media(max-width:900px){.odm-task-detail .odm-layout{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.odm-task-detail .odm-detail-header{padding:1rem}.odm-task-detail .odm-page-actions{width:100%}.odm-task-detail .odm-page-actions .button{margin:0}.odm-task-detail .odm-panel{padding:1rem}}
+</style>
 	<div class="ui container">
 		{{template "base/alert" .}}
 
@@ -26,14 +44,11 @@
 					{{end}}
 				</div>
 			</div>
-			<div class="odm-page-actions">
+			<div class="odm-page-actions">\n                <a class="ui button" href="{{AppSubUrl}}/odm/tasks">返回任务列表</a>
 				<span class="ui label">{{.TaskView.StatusLabel}}</span>
 				{{if .CanMutate}}
 					<a class="ui button" href="{{AppSubUrl}}/odm/tasks/{{.Task.ID}}/edit">编辑任务</a>
 					<a class="ui button" href="{{AppSubUrl}}/odm/tasks/{{.Task.ID}}/assign">指派任务</a>
-					{{if .CanCreateIssue}}
-						<a class="ui button" href="{{AppSubUrl}}/odm/tasks/{{.Task.ID}}?tab=issues">创建工程工单</a>
-					{{end}}
 					<form class="tw-inline" method="post" action="{{AppSubUrl}}/odm/tasks/{{.Task.ID}}/complete" onsubmit="return confirm('确定完成该任务？关闭工程工单不会自动完成任务，若仍有未关闭工单将无法完成。');">
 						{{.CsrfTokenHtml}}
 						<button class="ui primary button" type="submit">完成任务</button>
@@ -118,7 +133,7 @@
 								</tr>
 							</tbody>
 						</table>
-						<div class="text grey tw-text-sm tw-mt-3">当前任务模型还没有描述和附件字段，本页只展示已有的任务信息。</div>
+						<div class="text grey tw-text-sm tw-mt-3">当前任务尚无独立说明和附件字段，以下展示现有任务信息。</div>
 					</div>
 				{{else if eq .ActiveTab "issues"}}
 					<div class="ui bottom attached segment odm-panel odm-panel-flush">
