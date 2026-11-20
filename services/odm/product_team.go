@@ -70,10 +70,16 @@ func AddProductTeamMember(
 	username string,
 ) error {
 	team, err := odm_model.GetProductTeamByID(ctx, teamID)
-	if err != nil { return err }
+	if err != nil {
+		return err
+	}
 	actor, err := user_model.GetUserByID(ctx, actorID)
-	if err != nil { return fmt.Errorf("当前用户无效: %w", err) }
-	if err := EnsureUserCanManageProductTeam(ctx, actor, team.ProductVersionID); err != nil { return err }
+	if err != nil {
+		return fmt.Errorf("当前用户无效: %w", err)
+	}
+	if err := EnsureUserCanManageProductTeam(ctx, actor, team.ProductVersionID); err != nil {
+		return err
+	}
 	username = strings.TrimSpace(username)
 	if username == "" {
 		return fmt.Errorf("请输入用户名称")
