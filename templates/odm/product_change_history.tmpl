@@ -1,84 +1,262 @@
 {{template "base/head" .}}
 
-<div role="main" aria-label="工程变更历史" class="page-content odm-page">
+{{$productPath := printf "%s/odm/products/%d" AppSubUrl .Product.ID}}
+{{$productURL := $productPath}}
+{{with .CurrentVersion}}
+	{{$productURL = printf "%s?version_id=%d" $productPath .ID}}
+{{end}}
+
+<div role="main" aria-labelledby="odm-history-title" class="page-content odm-page odm-history-page">
 	<div class="ui container">
 		{{template "base/alert" .}}
 
 		<nav class="odm-breadcrumb" aria-label="面包屑">
 			<a href="{{AppSubUrl}}/odm">工作台</a>
-			<span class="sep">/</span>
+			<span class="sep" aria-hidden="true">/</span>
 			<a href="{{AppSubUrl}}/odm/products">产品库</a>
-			<span class="sep">/</span>
-			{{if .Product}}
-				<a href="{{.ProductURL}}">{{.Product.ProductName}}</a>
-				<span class="sep">/</span>
-			{{end}}
-			<span>工程变更历史</span>
+			<span class="sep" aria-hidden="true">/</span>
+			<a href="{{$productURL}}">{{.Product.ProductName}}</a>
+			<span class="sep" aria-hidden="true">/</span>
+			<span aria-current="page">工程变更历史</span>
 		</nav>
 
-		<div class="odm-page-header">
+		<header class="odm-page-header odm-history-card odm-history-hero">
 			<div class="odm-page-header-main">
-				<h1 class="odm-page-title">工程变更历史</h1>
-				<div class="odm-page-desc">
-					{{if .Product}}{{.Product.ProductName}}{{end}}
-					{{if .CurrentVersion}}
-						· {{if .CurrentVersion.VersionName}}{{.CurrentVersion.VersionName}}{{else}}{{.CurrentVersion.VersionCode}}{{end}}
+				<h1 class="odm-page-title" id="odm-history-title">工程变更历史</h1>
+				<div class="odm-page-desc odm-history-context">
+					<span><strong>产品</strong> {{.Product.ProductName}}</span>
+					{{with .CurrentVersion}}
+						<span>
+							<strong>版本</strong> {{or .VersionName .VersionCode "未命名版本"}}
+							{{if and .VersionName .VersionCode (ne .VersionName .VersionCode)}}
+								<span class="odm-history-badge">{{.VersionCode}}</span>
+							{{end}}
+						</span>
 					{{end}}
 				</div>
 			</div>
-			{{if .ProductURL}}
-				<div class="odm-page-actions">
-					<a class="ui button" href="{{.ProductURL}}">{{svg "octicon-arrow-left"}} 返回产品工作台</a>
-				</div>
-			{{end}}
-		</div>
+			<div class="odm-page-actions">
+				<a class="ui button" href="{{$productURL}}">{{svg "octicon-arrow-left"}} 返回产品工作台</a>
+			</div>
+		</header>
 
-		{{if .FileError}}
-			<div class="ui warning message">{{.FileError}}</div>
-		{{else if .Changes}}
-			<div class="ui segment odm-panel odm-panel-flush">
-				{{range $item := .Changes}}
-					<a class="odm-entity-row" href="{{AppSubUrl}}/odm/products/{{$.Product.ID}}/changes/{{$item.SHA}}{{if $.CurrentVersionID}}?version_id={{$.CurrentVersionID}}{{end}}">
-						<div class="odm-entity-body">
-							<div class="odm-entity-title">
-								{{$item.Title}}
-								{{if $item.ChangeType}}
-									<span class="ui mini label tw-ml-2">{{$item.ChangeType}}</span>
-								{{end}}
-							</div>
-							<div class="text grey tw-text-sm">
-								{{$item.AuthorName}}
-								{{if $item.CommittedAt}} · {{DateUtils.TimeSince $item.CommittedAt}}{{end}}
-								{{if $item.FileCount}} · {{$item.FileCount}} 个文件{{end}}
-								{{if $item.BOMCount}} · {{$item.BOMCount}} 项物料清单变更{{end}}
-								· 变更编号 {{$item.ShortSHA}}
-							</div>
-						</div>
-						<span class="odm-entity-chevron">{{svg "octicon-chevron-right"}}</span>
-					</a>
+		<section class="odm-history-card" aria-labelledby="odm-history-records">
+			<div class="odm-history-section">
+				<h2 class="odm-panel-title" id="odm-history-records">{{svg "octicon-history"}} 变更记录</h2>
+				{{if or .HasPreviousCommits .HasNextCommits}}
+					<span class="odm-history-meta">第 {{.CommitPage}} 页</span>
 				{{end}}
 			</div>
-			<div class="tw-flex tw-justify-between tw-mt-3">
-				<div>
+			{{if .FileError}}
+				<div class="odm-history-empty">
+					{{svg "octicon-info" 24}}
+					<p class="odm-empty-title">暂无可查看的工程变更</p>
+					<p class="odm-empty-desc">{{.FileError}}</p>
+				</div>
+			{{else if .Changes}}
+				<ol class="odm-history-list" role="list">
+					{{range .Changes}}
+						<li>
+							<a class="odm-history-row" href="{{$productPath}}/changes/{{.SHA}}?version_id={{$.CurrentVersion.ID}}">
+								<span class="odm-history-body">
+									<span class="odm-history-heading">
+										<span class="odm-history-name">{{or .Title "未填写变更标题"}}</span>
+										{{with .ChangeType}}<span class="odm-history-badge">{{.}}</span>{{end}}
+									</span>
+									<span class="odm-history-meta">
+										{{with .AuthorName}}<span>{{svg "octicon-person"}} {{.}}</span>{{end}}
+										{{if not .CommittedAt.IsZero}}
+											<span>{{svg "octicon-clock"}} {{DateUtils.TimeSince .CommittedAt}}</span>
+										{{end}}
+										{{with .ShortSHA}}<span>变更编号 <code>{{.}}</code></span>{{end}}
+									</span>
+									{{if or .FileCount .BOMCount}}
+										<span class="odm-history-summary">
+											{{if .FileCount}}<span class="odm-history-badge">工程资料 {{.FileCount}} 个文件</span>{{end}}
+											{{if .BOMCount}}<span class="odm-history-badge">BOM {{.BOMCount}} 项变更</span>{{end}}
+										</span>
+									{{end}}
+								</span>
+								<span class="odm-history-chevron" aria-hidden="true">{{svg "octicon-chevron-right"}}</span>
+							</a>
+						</li>
+					{{end}}
+				</ol>
+			{{else}}
+				<div class="odm-history-empty">
+					{{svg "octicon-history" 24}}
 					{{if .HasPreviousCommits}}
-						<a class="ui button" href="{{.PreviousPageURL}}">上一页</a>
+						<p class="odm-empty-title">此页没有变更记录</p>
+						<p class="odm-empty-desc">可返回上一页继续查看。</p>
+					{{else}}
+						<p class="odm-empty-title">暂无工程变更记录</p>
+						<p class="odm-empty-desc">{{if .CurrentVersion}}提交工程资料或 BOM 变更后，记录将在这里显示。{{else}}当前产品没有可查看的版本。{{end}}</p>
 					{{end}}
 				</div>
-				<div>
+			{{end}}
+			{{if or .HasPreviousCommits .HasNextCommits}}
+				<nav class="odm-history-pagination" aria-label="工程变更历史分页">
+					{{if .HasPreviousCommits}}
+						<a class="ui button" href="{{.PreviousPageURL}}" rel="prev">{{svg "octicon-chevron-left"}} 上一页</a>
+					{{end}}
 					{{if .HasNextCommits}}
-						<a class="ui button" href="{{.NextPageURL}}">下一页</a>
+						<a class="ui button odm-history-next" href="{{.NextPageURL}}" rel="next">下一页 {{svg "octicon-chevron-right"}}</a>
 					{{end}}
-				</div>
-			</div>
-		{{else}}
-			<div class="ui segment odm-panel">
-				<div class="odm-empty">
-					<div class="odm-empty-title">暂无工程变更记录</div>
-					<div class="odm-empty-desc">提交工程资料变更后，这里会显示可追溯的变更历史。</div>
-				</div>
-			</div>
-		{{end}}
+				</nav>
+			{{end}}
+		</section>
 	</div>
 </div>
+
+<style>
+.odm-history-page {
+	background: color-mix(in srgb, #5483b8 7%, var(--color-body));
+	overflow-wrap: anywhere;
+}
+
+.odm-history-card {
+	background: var(--color-box-body);
+	border: 1px solid color-mix(in srgb, var(--color-secondary) 60%, var(--color-box-body));
+	border-radius: 10px;
+	box-shadow: 0 2px 10px rgba(30, 55, 90, .035);
+}
+
+.odm-history-hero {
+	align-items: center;
+	border-top: 3px solid #5483b8;
+	padding: 16px 20px;
+	margin-bottom: 16px;
+}
+
+.odm-history-context,
+.odm-history-meta,
+.odm-history-summary,
+.odm-history-heading {
+	display: flex;
+	align-items: baseline;
+	flex-wrap: wrap;
+	gap: 4px 12px;
+}
+
+.odm-history-context strong {
+	color: var(--color-text);
+}
+
+.odm-history-section,
+.odm-history-pagination {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	flex-wrap: wrap;
+	gap: 8px;
+	padding: 12px 16px;
+}
+
+.odm-history-section {
+	border-bottom: 1px solid var(--color-secondary);
+}
+
+.odm-history-list {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+}
+
+.odm-history-list > li + li,
+.odm-history-pagination {
+	border-top: 1px solid var(--color-secondary);
+}
+
+.odm-history-row {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	padding: 12px 16px;
+	color: var(--color-text);
+}
+
+.odm-history-row:hover,
+.odm-history-row:focus-visible {
+	background: var(--color-hover);
+	color: var(--color-text);
+	text-decoration: none;
+}
+
+.odm-history-row:focus-visible {
+	outline: 2px solid var(--color-primary);
+	outline-offset: -2px;
+}
+
+.odm-history-body {
+	flex: 1;
+	min-width: 0;
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 5px;
+}
+
+.odm-history-name {
+	font-size: 15px;
+	font-weight: 650;
+}
+
+.odm-history-row:hover .odm-history-name,
+.odm-history-row:focus-visible .odm-history-name {
+	text-decoration: underline;
+}
+
+.odm-history-meta,
+.odm-history-chevron {
+	color: var(--color-text-light);
+	font-size: 13px;
+}
+
+.odm-history-chevron {
+	flex: none;
+}
+
+.odm-history-badge {
+	display: inline-block;
+	max-width: 100%;
+	padding: 1px 7px;
+	border-radius: 5px;
+	background: color-mix(in srgb, var(--color-primary) 10%, var(--color-box-body));
+	color: var(--color-text);
+	font-size: 12px;
+	line-height: 1.6;
+}
+
+.odm-history-empty {
+	padding: 24px 16px;
+	text-align: center;
+	color: var(--color-text-light);
+}
+
+.odm-history-empty .odm-empty-title {
+	margin: 8px 0 0;
+}
+
+.odm-history-pagination .odm-history-next {
+	margin-inline-start: auto;
+}
+
+.odm-history-page .odm-page-actions .ui.button,
+.odm-history-page .odm-history-pagination .ui.button {
+	margin-inline-end: 0;
+}
+
+@media (max-width: 600px) {
+	.odm-history-hero,
+	.odm-history-section,
+	.odm-history-row,
+	.odm-history-pagination {
+		padding-inline: 12px;
+	}
+
+	.odm-history-hero .odm-page-header-main {
+		flex-basis: 100%;
+	}
+}
+</style>
 
 {{template "base/footer" .}}
