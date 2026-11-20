@@ -1281,6 +1281,16 @@ func RecoverODMWorkspace(
 		return "", fmt.Errorf("没有需要恢复的工程变更")
 	}
 
+	// Legacy records without a proven workspace must never be absorbed into
+	// this recovery attempt or left behind while reporting recovery as complete.
+	unassignedCount, countErr := odm_model.CountUnassignedPendingBOMUpdateRecords(ctx, versionID)
+	if countErr != nil {
+		return "", fmt.Errorf("检查历史未归属BOM变更失败: %w", countErr)
+	}
+	if unassignedCount > 0 {
+		return "", fmt.Errorf("发现%d条历史BOM变更未绑定Workspace，无法安全判断其是否属于当前恢复批次；记录已保留，未执行自动恢复", unassignedCount)
+	}
+
 	if workspace.Status == ODMWorkspaceStatusCompleted {
 		return workspace.CommitSHA, nil
 	}
