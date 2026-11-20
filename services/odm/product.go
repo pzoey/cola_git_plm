@@ -710,6 +710,16 @@ func GetProductDetail(
 	)
 
 	for _, version := range versions {
+		// Product access is not inherited across versions: expose only versions
+		// whose ProductTeam contains the current user.
+		canReadVersion, err := CanUserReadProductVersion(ctx, doer, version.ID)
+		if err != nil {
+			return nil, fmt.Errorf("GetProductDetail: check product version access: %w", err)
+		}
+		if !canReadVersion {
+			continue
+		}
+
 		display := ProductVersionDisplay{
 			ProductVersion: *version,
 		}
