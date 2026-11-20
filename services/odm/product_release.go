@@ -94,8 +94,12 @@ func CreateProductRelease(
 	}
 
 	allowed, accessErr := odm_model.UserCanReadProductVersion(ctx, userID, versionID)
-	if accessErr != nil { return nil, accessErr }
-	if !allowed { return nil, fmt.Errorf("没有该产品版本的工程权限") }
+	if accessErr != nil {
+		return nil, accessErr
+	}
+	if !allowed {
+		return nil, fmt.Errorf("没有该产品版本的工程权限")
+	}
 
 	if version.ActiveReleaseID > 0 {
 		return nil, fmt.Errorf("已有发版任务进行中，当前不能再次创建发版")
@@ -274,8 +278,12 @@ func ApproveProductRelease(
 	}
 
 	allowed, accessErr := odm_model.UserCanReadProductVersion(ctx, approverID, release.ProductVersionID)
-	if accessErr != nil { return accessErr }
-	if !allowed { return fmt.Errorf("没有该产品版本的审批权限") }
+	if accessErr != nil {
+		return accessErr
+	}
+	if !allowed {
+		return fmt.Errorf("没有该产品版本的审批权限")
+	}
 
 	if release.ReleaseStatus != odm_model.ProductReleasePendingApproval &&
 		release.ReleaseStatus != odm_model.ProductReleaseReleased {
