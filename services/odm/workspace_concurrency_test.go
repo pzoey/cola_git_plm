@@ -253,6 +253,39 @@ func TestWorkspaceFrozenFileDigestSurvivesUploadLoss(t *testing.T) {
 	assert.Equal(t, frozen.FrozenContentHash, hash)
 }
 
+func TestCommittedBOMBatchRecoveryIsIdempotent(t *testing.T) {
+	env := setupTaskTestEnv(t)
+	workspace := insertConcurrencyWorkspace(t, env, env.Version.ID, env.Doer.ID, false)
+	bom := &odm_model.BOM{ProductVersionID: env.Version.ID, MaterialID: 1, Quantity: "1", Unit: "g"}
+	_, err := db.GetEngine(t.Context()).Insert(bom)
+	require.NoError(t, err)
+	commitSHA := strings.Repeat("c", 40)
+	record := &odm_model.BOMUpdateRecord{
+		ProductVersionID: env.Version.ID, WorkspaceUUID: workspace.WorkspaceUUID, BOMID: bom.ID,
+		Operation: odm_model.BOMOperationUpdate,
+		BeforeData: `{"material_id":1,"quantity":"1","unit":"g","remark":""}`,
+		AfterData: `{"material_id":1,"quantity":"2","unit":"g","remark":"updated"}`,
+		UpdateStatus: odm_model.BOMUpdateCommitting, CommitSHA: commitSHA, CreatedBy: env.Doer.ID,
+	}
+	_, err = db.GetEngine(t.Context()).Insert(record)
+	require.NoError(t, err)
+
+	require.NoError(t, ApplyCommittedBOMChanges(t.Context(), env.Version.ID, workspace.WorkspaceUUID, commitSHA))
+	require.NoError(t, ApplyCommittedBOMChanges(t.Context(), env.Version.ID, workspace.WorkspaceUUID, commitSHA))
+	current := new(odm_model.BOM)
+	has, err := db.GetEngine(t.Context()).ID(bom.ID).Get(current)
+	require.NoError(t, err)
+	require.True(t, has)
+	assert.Equal(t, "2", current.Quantity)
+	assert.Equal(t, "updated", current.Remark)
+	savedRecord := new(odm_model.BOMUpdateRecord)
+	has, err = db.GetEngine(t.Context()).ID(record.ID).Get(savedRecord)
+	require.NoError(t, err)
+	require.True(t, has)
+	assert.Equal(t, odm_model.BOMUpdateCommitted, savedRecord.UpdateStatus)
+	assert.Equal(t, commitSHA, savedRecord.CommitSHA)
+}
+
 func TestWorkspaceReprepareBaselinePreservesStagedContent(t *testing.T) {
 	env := setupTaskTestEnv(t)
 	workspace := insertConcurrencyWorkspace(t, env, env.Version.ID, env.Doer.ID, true)
