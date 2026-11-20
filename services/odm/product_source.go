@@ -176,16 +176,12 @@ func EnsureSourceHasNoActiveRelease(
 		return fmt.Errorf("来源产品版本正在进行发版审批")
 	}
 
-	pending, err := odm_model.ListPendingBOMUpdateRecords(
-		ctx,
-		version.ID,
-	)
+	pendingCount, err := odm_model.CountPendingBOMUpdateRecords(ctx, version.ID)
 	if err != nil {
 		return err
 	}
-
-	if len(pending) > 0 {
-		return fmt.Errorf("来源产品版本存在待提交 BOM 变更")
+	if pendingCount > 0 {
+		return fmt.Errorf("来源产品版本存在%d条未提交或正在提交的BOM变更", pendingCount)
 	}
 
 	return nil

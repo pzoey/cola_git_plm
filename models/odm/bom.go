@@ -269,6 +269,18 @@ func ListPendingBOMUpdateRecords(
 	return records, nil
 }
 
+// CountPendingBOMUpdateRecords counts every pending/committing BOM change for a version.
+// Release eligibility is version-wide and must see records from every workspace.
+func CountPendingBOMUpdateRecords(ctx context.Context, productVersionID int64) (int64, error) {
+	if productVersionID <= 0 {
+		return 0, fmt.Errorf("产品版本ID无效")
+	}
+	return db.GetEngine(ctx).
+		Where("product_version_id = ?", productVersionID).
+		And("update_status IN (?, ?)", BOMUpdatePending, BOMUpdateCommitting).
+		Count(new(BOMUpdateRecord))
+}
+
 // CountUnassignedPendingBOMUpdateRecords counts legacy pending/committing records
 // whose original workspace cannot be proven. They are retained and never auto-bound.
 func CountUnassignedPendingBOMUpdateRecords(ctx context.Context, productVersionID int64) (int64, error) {

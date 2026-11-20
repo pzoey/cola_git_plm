@@ -139,23 +139,16 @@ func CreateProductRelease(
 		}
 	}
 
-	// BOM 也必须不存在待提交记录。
-	pendingBOM, err := odm_model.ListPendingBOMUpdateRecords(
-		ctx,
-		versionID,
-	)
+	// 发版资格是产品版本级检查，必须覆盖所有Workspace及未归属的历史记录。
+	pendingBOMCount, err := odm_model.CountPendingBOMUpdateRecords(ctx, versionID)
 	if err != nil {
 		return nil, err
 	}
-
-	if len(pendingBOM) > 0 {
+	if pendingBOMCount > 0 {
 		return nil, fmt.Errorf(
-			"当前存在未提交的BOM变更，不能创建发版任务",
+			"当前存在%d条未提交或正在提交的BOM变更，不能创建发版任务",
+			pendingBOMCount,
 		)
-	}
-
-	if err := ValidatePendingBOMChanges(ctx, versionID); err != nil {
-		return nil, err
 	}
 
 	// 读取正式 BOM，生成不可变快照。
