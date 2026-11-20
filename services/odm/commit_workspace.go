@@ -40,6 +40,10 @@ func GetOrCreateCommitWorkspace(
 		return nil, fmt.Errorf("产品或产品版本参数不正确")
 	}
 
+	if err := EnsureUserCanWriteProductVersion(ctx, doer, productID, versionID); err != nil {
+		return nil, err
+	}
+
 	// 1. Load product.
 	product, err := odm_model.GetProductByID(ctx, productID)
 	if err != nil {
@@ -167,6 +171,10 @@ func GetCommitWorkspace(
 		return nil, fmt.Errorf("无效的当前用户")
 	}
 
+	if err := EnsureUserCanWriteProductVersion(ctx, doer, productID, versionID); err != nil {
+		return nil, err
+	}
+
 	workspace := new(odm_model.CommitWorkspace)
 
 	has, err := db.GetEngine(ctx).
@@ -233,6 +241,10 @@ func GetCommitWorkspaceFileChanges(
 ) ([]CommitWorkspaceChange, error) {
 	if doer == nil || doer.ID <= 0 {
 		return nil, fmt.Errorf("无效的当前用户")
+	}
+
+	if err := EnsureUserCanWriteProductVersion(ctx, doer, productID, versionID); err != nil {
+		return nil, err
 	}
 
 	workspace := new(odm_model.CommitWorkspace)
@@ -619,6 +631,10 @@ func GetCommitWorkspaceForDisplay(
 		return nil, nil, fmt.Errorf("无效的当前用户")
 	}
 
+	if err := EnsureUserCanWriteProductVersion(ctx, doer, productID, versionID); err != nil {
+		return nil, err
+	}
+
 	workspace := new(odm_model.CommitWorkspace)
 
 	// 异常工作区优先展示，禁止自动创建新的工作区。
@@ -870,6 +886,10 @@ func CommitODMWorkspace(
 	}
 	if !IsValidODMChangeType(changeType) {
 		return "", fmt.Errorf("不支持的工程变更类型：%s", changeType)
+	}
+
+	if err := EnsureUserCanWriteProductVersion(ctx, doer, productID, versionID); err != nil {
+		return "", err
 	}
 
 	// 发版审批期间禁止工程 Commit。
@@ -1230,6 +1250,10 @@ func RecoverODMWorkspace(
 ) (string, error) {
 	if doer == nil || doer.ID <= 0 {
 		return "", fmt.Errorf("无效的当前用户")
+	}
+
+	if err := EnsureUserCanWriteProductVersion(ctx, doer, productID, versionID); err != nil {
+		return "", err
 	}
 
 	workspace := new(odm_model.CommitWorkspace)
