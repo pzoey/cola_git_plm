@@ -46,6 +46,25 @@ func GetProductTeamSyncCheck(ctx context.Context, team *odm_model.ProductTeam) *
 		check.CheckError = "尚未建立 Gitea Team 映射"
 		return check
 	}
+	mappedTeam, err := organization.GetTeamByID(ctx, team.GiteaTeamID)
+	if err != nil {
+		if organization.IsErrTeamNotExist(err) {
+			for id := range wanted { check.MissingMemberIDs = append(check.MissingMemberIDs, id) }
+			check.CheckError = "映射的 Gitea Team 不存在"
+			return check
+		}
+		check.CheckError = fmt.Sprintf("读取映射的 Gitea Team 失败: %v", err)
+		return check
+	}
+	systemOrg, err := GetSystemOrg(ctx)
+	if err != nil {
+		check.CheckError = fmt.Sprintf("读取系统组织失败: %v", err)
+		return check
+	}
+	if mappedTeam.OrgID != systemOrg.ID {
+		check.CheckError = "映射的 Gitea Team 不属于系统组织"
+		return check
+	}
 	current, err := organization.GetTeamMembers(ctx, &organization.SearchMembersOptions{TeamID: team.GiteaTeamID})
 	if err != nil { check.CheckError = fmt.Sprintf("读取 Gitea Team 成员失败: %v", err); return check }
 	actual := make(map[int64]struct{}, len(current))
