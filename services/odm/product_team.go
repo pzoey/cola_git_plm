@@ -66,8 +66,14 @@ func GetProductTeamDisplay(
 func AddProductTeamMember(
 	ctx context.Context,
 	teamID int64,
+	actorID int64,
 	username string,
 ) error {
+	team, err := odm_model.GetProductTeamByID(ctx, teamID)
+	if err != nil { return err }
+	actor, err := user_model.GetUserByID(ctx, actorID)
+	if err != nil { return fmt.Errorf("当前用户无效: %w", err) }
+	if err := EnsureUserCanManageProductTeam(ctx, actor, team.ProductVersionID); err != nil { return err }
 	username = strings.TrimSpace(username)
 	if username == "" {
 		return fmt.Errorf("请输入用户名称")
@@ -94,8 +100,14 @@ func AddProductTeamMember(
 func RemoveProductTeamMember(
 	ctx context.Context,
 	teamID int64,
+	actorID int64,
 	userID int64,
 ) error {
+	team, err := odm_model.GetProductTeamByID(ctx, teamID)
+	if err != nil { return err }
+	actor, err := user_model.GetUserByID(ctx, actorID)
+	if err != nil { return fmt.Errorf("当前用户无效: %w", err) }
+	if err := EnsureUserCanManageProductTeam(ctx, actor, team.ProductVersionID); err != nil { return err }
 	if err := odm_model.RemoveProductTeamMember(ctx, teamID, userID); err != nil {
 		return err
 	}
@@ -108,8 +120,14 @@ func RemoveProductTeamMember(
 func SetProductTeamLeader(
 	ctx context.Context,
 	teamID int64,
+	actorID int64,
 	userID int64,
 ) error {
+	team, err := odm_model.GetProductTeamByID(ctx, teamID)
+	if err != nil { return err }
+	actor, err := user_model.GetUserByID(ctx, actorID)
+	if err != nil { return fmt.Errorf("当前用户无效: %w", err) }
+	if err := EnsureUserCanManageProductTeam(ctx, actor, team.ProductVersionID); err != nil { return err }
 	if err := odm_model.SetProductTeamLeader(ctx, teamID, userID); err != nil {
 		return err
 	}
