@@ -312,13 +312,14 @@ func ReprepareODMWorkspaceBase(ctx context.Context, doer *user_model.User, produ
 		// Preserve the original file operations and BOM batch. Their original
 		// blob/before values remain intact so later Git/BOM validation can detect
 		// conflicts instead of silently overwriting concurrent work.
+		oldBase := workspace.BaseCommitID
 		workspace.BaseCommitID = newBase
 		newHash, err := workspaceContentHash(txCtx, workspace)
 		if err != nil {
 			return err
 		}
 		affected, err := db.GetEngine(txCtx).
-			Where("id = ? AND workspace_revision = ? AND status = ? AND base_commit_id = ?", workspace.ID, expected.Revision, ODMWorkspaceStatusOpen, expectedBaseCommit(workspace, newBase)).
+			Where("id = ? AND workspace_revision = ? AND status = ? AND base_commit_id = ?", workspace.ID, expected.Revision, ODMWorkspaceStatusOpen, oldBase).
 			Cols("base_commit_id", "content_hash", "workspace_revision").
 			Update(&odm_model.CommitWorkspace{BaseCommitID: newBase, ContentHash: newHash, WorkspaceRevision: expected.Revision + 1})
 		if err != nil {
@@ -332,12 +333,6 @@ func ReprepareODMWorkspaceBase(ctx context.Context, doer *user_model.User, produ
 	return newBase, err
 }
 
-func expectedBaseCommit(workspace *odm_model.CommitWorkspace, newBase string) string {
-	// workspace.BaseCommitID is changed in memory before the CAS update.
-	// The caller's persisted baseline is recovered from the pre-update value
-	// supplied by the workspace snapshot.
-	return workspace.BaseCommitID
-}
 
 // RecoverODMWorkspace coordinates the exact original UUID/revision. It NEVER
 // invokes ChangeRepoFiles. Broader W10 rebase/manual resolution remains separate.
