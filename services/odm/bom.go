@@ -136,6 +136,15 @@ func ListBOMLines(
 	return result, nil
 }
 
+// ensureBOMVersionWriter enforces ProductTeam membership independently of Gitea repository rights.
+func ensureBOMVersionWriter(ctx context.Context, productVersionID, userID int64) error {
+	if userID <= 0 { return fmt.Errorf("当前用户无效") }
+	ok, err := odm_model.UserCanReadProductVersion(ctx, userID, productVersionID)
+	if err != nil { return err }
+	if !ok { return fmt.Errorf("没有该产品版本的工程权限") }
+	return nil
+}
+
 // CreateBOMLineChange stages a new BOM line.
 func CreateBOMLineChange(
 	ctx context.Context,
@@ -144,6 +153,9 @@ func CreateBOMLineChange(
 	input BOMLineInput,
 ) error {
 	if err := validateBOMProductVersion(ctx, productVersionID); err != nil {
+		return err
+	}
+	if err := ensureBOMVersionWriter(ctx, productVersionID, userID); err != nil {
 		return err
 	}
 	if err := EnsureBOMWorkspaceWritable(ctx, productVersionID); err != nil {
@@ -204,6 +216,9 @@ func UpdateBOMLineChange(
 	input BOMLineInput,
 ) error {
 	if err := validateBOMProductVersion(ctx, productVersionID); err != nil {
+		return err
+	}
+	if err := ensureBOMVersionWriter(ctx, productVersionID, userID); err != nil {
 		return err
 	}
 
@@ -269,6 +284,9 @@ func DeleteBOMLineChange(
 	userID int64,
 ) error {
 	if err := validateBOMProductVersion(ctx, productVersionID); err != nil {
+		return err
+	}
+	if err := ensureBOMVersionWriter(ctx, productVersionID, userID); err != nil {
 		return err
 	}
 
@@ -357,6 +375,10 @@ func CancelBOMLineChange(
 		ctx,
 		record.ProductVersionID,
 	); err != nil {
+		return err
+	}
+
+	if err := ensureBOMVersionWriter(ctx, record.ProductVersionID, userID); err != nil {
 		return err
 	}
 
