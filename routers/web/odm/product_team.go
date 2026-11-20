@@ -5,9 +5,6 @@ import (
 	"net/http"
 
 	odm_model "gitea.dev/models/odm"
-	access_model "gitea.dev/models/perm/access"
-	repo_model "gitea.dev/models/repo"
-	unit_model "gitea.dev/models/unit"
 	"gitea.dev/modules/setting"
 	"gitea.dev/services/context"
 	odm_service "gitea.dev/services/odm"
@@ -21,45 +18,16 @@ func getWritableProductTeam(
 		return nil, 0, fmt.Errorf("产品ID无效")
 	}
 
-	product, err := odm_service.GetProduct(ctx, ctx.Doer, productID)
-	if err != nil {
-		return nil, 0, err
-	}
-
-	repo, err := repo_model.GetRepositoryByID(ctx, product.RepoID)
-	if err != nil {
-		return nil, 0, err
-	}
-
-	permission, err := access_model.GetIndividualUserRepoPermission(
-		ctx, repo, ctx.Doer,
-	)
-	if err != nil {
-		return nil, 0, err
-	}
-	if !permission.CanWrite(unit_model.TypeCode) {
-		return nil, 0, fmt.Errorf("没有管理产品团队的权限")
-	}
-
 	versionID := ctx.FormInt64("version_id")
 	if versionID <= 0 {
 		return nil, 0, fmt.Errorf("产品版本ID无效")
 	}
-
-	versions, err := odm_model.ListProductVersions(ctx, productID)
-	if err != nil {
-		return nil, 0, err
-	}
-
-	found := false
-	for _, version := range versions {
-		if version.ID == versionID {
-			found = true
-			break
-		}
-	}
-	if !found {
+	version, err := odm_model.GetProductVersionByID(ctx, versionID)
+	if err != nil || version.ProductID != productID {
 		return nil, 0, fmt.Errorf("产品版本不属于当前产品")
+	}
+	if err := odm_service.EnsureUserCanManageProductTeam(ctx, ctx.Doer, versionID); err != nil {
+		return nil, 0, err
 	}
 
 	team, err := odm_model.GetProductTeamByVersionID(ctx, versionID)
@@ -84,6 +52,7 @@ func ProductTeamMemberAdd(ctx *context.Context) {
 	err = odm_service.AddProductTeamMember(
 		ctx,
 		team.ID,
+		ctx.Doer.ID,
 		ctx.FormString("username"),
 	)
 	if err != nil {
@@ -112,6 +81,7 @@ func ProductTeamMemberRemove(ctx *context.Context) {
 	err = odm_service.RemoveProductTeamMember(
 		ctx,
 		team.ID,
+		ctx.Doer.ID,
 		ctx.PathParamInt64("user_id"),
 	)
 	if err != nil {
@@ -140,6 +110,7 @@ func ProductTeamLeaderChange(ctx *context.Context) {
 	err = odm_service.SetProductTeamLeader(
 		ctx,
 		team.ID,
+		ctx.Doer.ID,
 		ctx.FormInt64("user_id"),
 	)
 	if err != nil {
