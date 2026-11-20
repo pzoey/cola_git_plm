@@ -253,6 +253,25 @@ func TestWorkspaceFrozenFileDigestSurvivesUploadLoss(t *testing.T) {
 	assert.Equal(t, frozen.FrozenContentHash, hash)
 }
 
+func TestWorkspaceDisplayReleasesOnlyCompletedActivityPointer(t *testing.T) {
+	env := setupTaskTestEnv(t)
+	completed := insertConcurrencyWorkspace(t, env, env.Version.ID, env.Doer.ID, false)
+	completed.Status = ODMWorkspaceStatusCompleted
+	completed.CommitSHA = strings.Repeat("e", 40)
+	_, err := db.GetEngine(t.Context()).ID(completed.ID).Cols("status", "commit_sha").Update(completed)
+	require.NoError(t, err)
+	require.NoError(t, odm_model.WithProductVersionCoordination(t.Context(), env.Version.ID, func(txCtx context.Context, _ *odm_model.ProductVersion) error {
+		return odm_model.AcquireWorkspaceActivity(txCtx, env.Version.ID, completed.ID)
+	}))
+	shown, _, err := GetCommitWorkspaceForDisplay(t.Context(), env.Doer, env.Product.ID, env.Version.ID)
+	require.NoError(t, err)
+	assert.NotEqual(t, completed.ID, shown.ID)
+	assert.Equal(t, ODMWorkspaceStatusOpen, shown.Status)
+	version, err := odm_model.GetProductVersionByID(t.Context(), env.Version.ID)
+	require.NoError(t, err)
+	assert.Zero(t, version.ActiveWorkspaceID)
+}
+
 func TestWorkspaceExpectationRejectsMismatchedRowID(t *testing.T) {
 	env := setupTaskTestEnv(t)
 	workspace := insertConcurrencyWorkspace(t, env, env.Version.ID, env.Doer.ID, false)
