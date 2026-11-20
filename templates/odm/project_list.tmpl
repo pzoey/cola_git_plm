@@ -102,7 +102,7 @@
 									<td>
 										<span class="odm-project-status {{if eq $item.ProjectStatus "pending_followup"}}is-pending{{else if eq $item.ProjectStatus "in_progress"}}is-progress{{else if eq $item.ProjectStatus "completed"}}is-completed{{else if eq $item.ProjectStatus "cancelled"}}is-cancelled{{else}}is-neutral{{end}}">{{$item.StatusLabel}}</span>
 									</td>
-									<td class="right aligned odm-project-number">{{$item.TargetQuantity}}</td>
+									<td class="right aligned odm-project-number">{{if $item.HasQuantityTarget}}{{$item.TargetQuantity}}{{else}}<span class="odm-project-unset">未设置</span>{{end}}</td>
 									<td class="right aligned odm-project-number">{{if $item.HasAmountTarget}}￥{{$item.TargetAmountText}}{{else}}<span class="odm-project-unset">未设置</span>{{end}}</td>
 									<td class="right aligned odm-project-number">{{$item.OrderCount}}</td>
 									<td class="right aligned odm-project-number">￥{{$item.OrderAmountText}}</td>
