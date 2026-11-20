@@ -335,3 +335,14 @@ func UpdateProductTeamSyncState(ctx context.Context, teamID, giteaTeamID int64, 
 	}
 	return nil
 }
+
+// UserIsProductTeamLeader reports whether the user is the explicitly assigned leader of this version team.
+func UserIsProductTeamLeader(ctx context.Context, userID, versionID int64) (bool, error) {
+	if userID <= 0 || versionID <= 0 {
+		return false, nil
+	}
+	return db.GetEngine(ctx).
+		Table("product_team").
+		Where("product_version_id = ? AND team_leader_id = ?", versionID, userID).
+		Exist()
+}
