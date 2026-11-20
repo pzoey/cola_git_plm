@@ -593,6 +593,14 @@ func getRelatedProductDisplays(
 	)
 
 	for _, version := range versions {
+		canReadVersion, err := CanUserReadProductVersion(ctx, doer, version.ID)
+		if err != nil {
+			return nil, fmt.Errorf("filter related product versions: %w", err)
+		}
+		if !canReadVersion {
+			continue
+		}
+
 		branchesByProduct[version.ProductID] = append(
 			branchesByProduct[version.ProductID],
 			RelatedBranchDisplay{
