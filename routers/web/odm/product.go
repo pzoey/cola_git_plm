@@ -146,6 +146,16 @@ func ProductDetail(ctx *context.Context) {
 		return
 	}
 
+	// An explicitly requested version must be in the caller's ProductTeam whitelist.
+	requestedVersionID := ctx.FormInt64("version_id")
+	if requestedVersionID > 0 {
+		found := false
+		for i := range detail.Versions {
+			if detail.Versions[i].ID == requestedVersionID { found = true; break }
+		}
+		if !found { ctx.NotFound(); return }
+	}
+
 	// Repository permission check.
 	permission, err := access_model.GetIndividualUserRepoPermission(
 		ctx, detail.Repository, ctx.Doer,
