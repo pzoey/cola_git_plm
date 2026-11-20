@@ -1,6 +1,6 @@
 {{template "base/head" .}}
 
-<div role="main" aria-label="项目工作台" class="page-content odm-page">
+<div role="main" aria-label="销售项目详情" class="page-content odm-page odm-project-detail-page">
 	<div class="ui container">
 		{{template "base/alert" .}}
 
@@ -12,9 +12,9 @@
 			<span>{{.Project.ProjectName}}</span>
 		</nav>
 
-		<div class="odm-detail-header">
+		<div class="odm-detail-header odm-project-detail-heading">
 			<div class="odm-page-header-main">
-				<div class="odm-detail-code"><code>{{.Project.ProjectCode}}</code></div>
+				<div class="odm-detail-code"><span class="odm-project-code-label">项目编号</span><code>{{.Project.ProjectCode}}</code></div>
 				<h1 class="odm-detail-title">{{.Project.ProjectName}}</h1>
 				<div class="odm-detail-meta">
 					客户 {{.Project.CustomerName}}
@@ -25,8 +25,11 @@
 					{{end}}
 				</div>
 			</div>
-			<div class="odm-page-actions">
-				<span class="ui label">{{.Project.StatusLabel}}</span>
+			<div class="odm-page-actions odm-project-detail-actions">
+				<a class="odm-project-back-link" href="{{AppSubUrl}}/odm/projects">{{svg "octicon-arrow-left"}} 项目列表</a>
+				<span class="odm-project-status is-execution">{{.Project.StatusLabel}}</span>
+				<span class="odm-project-status is-stage">{{.Project.StageLabel}}</span>
+				<span class="odm-project-status is-state">{{.Project.StateLabel}}</span>
 				<form method="post" action="{{AppSubUrl}}/odm/projects/{{.Project.ID}}/ai-review" class="tw-inline-block">
                     {{.CsrfTokenHtml}}
                     <button class="ui button" type="submit">AI 评审</button>
@@ -35,7 +38,7 @@
 			</div>
 		</div>
 
-		<div class="ui segment odm-panel">
+		<div class="ui segment odm-panel odm-project-lifecycle-panel">
 			<div class="odm-panel-header">
 				<h3 class="odm-panel-title">项目生命周期</h3>
 				<span class="ui label">{{.Project.StageLabel}}</span>
@@ -50,7 +53,7 @@
 				<span class="ui mini {{if eq .Project.ProjectStage "delivery"}}primary{{end}} label">6 完工出货</span>
 				<span class="ui mini {{if eq .Project.ProjectStage "collection"}}primary{{end}} label">7 财务收款</span>
 			</div>
-			<form class="ui form" method="post" action="{{AppSubUrl}}/odm/projects/{{.Project.ID}}/lifecycle">
+			<details class="odm-project-maintenance"><summary>调整生命周期</summary><form class="ui form" method="post" action="{{AppSubUrl}}/odm/projects/{{.Project.ID}}/lifecycle">
 				{{.CsrfTokenHtml}}
 				<div class="three fields">
 					<div class="field">
@@ -82,7 +85,7 @@
 					</div>
 				</div>
 				<button class="ui primary button" type="submit">保存生命周期</button>
-			</form>
+			</form></details>
 			{{if .LifecycleLogs}}
 				<div class="ui relaxed divided list tw-mt-3">
 					{{range $log := .LifecycleLogs}}
@@ -104,7 +107,7 @@
 			</div>
 		{{end}}
 
-		<div class="odm-stat-grid">
+		<section class="odm-project-target-overview" aria-label="销售目标与订单概况"><div class="odm-project-section-kicker">销售目标与实际订单</div><div class="odm-stat-grid">
 			<div class="ui segment odm-stat-card">
 				<div class="odm-stat-label">销售数量目标</div>
 				<div class="odm-stat-value">{{.Project.TargetQuantity}}</div>
@@ -129,13 +132,13 @@
 					<div class="tw-text-sm tw-mt-2">数量 {{.Project.QuantityProgress}}%</div>
 				{{end}}
 			</div>
-		</div>
+		</div></section>
 
 		<div class="odm-layout">
 			<div class="odm-layout-main">
-				<div class="ui segment odm-panel">
+				<div class="ui segment odm-panel" id="project-orders">
 					<div class="odm-panel-header">
-						<h3 class="odm-panel-title">关联订单</h3>
+						<div><h3 class="odm-panel-title">订单、交付与收款</h3><div class="odm-project-panel-hint">按订单查看履约进度和资金回收</div></div>
 					</div>
 					{{if .Orders}}
 						<div class="odm-table-wrap">
@@ -168,7 +171,7 @@
 											{{if $order.Deliveries}}<div class="tw-text-sm tw-mb-2">交付记录：{{range $delivery := $order.Deliveries}}<span class="ui mini label">{{$delivery.DeliveryNo}} · {{$delivery.Quantity}} 件 · {{if eq $delivery.DeliveryStatus "accepted"}}客户已验收{{else}}已发货{{end}}</span>{{end}}</div>{{end}}
 											{{if $order.Payments}}<div class="tw-text-sm tw-mb-2">收款记录：{{range $payment := $order.Payments}}<span class="ui mini label">{{$payment.AmountText}} · {{if $payment.PaidAt.IsZero}}—{{else}}{{$payment.PaidAt.Format "2006-01-02"}}{{end}}</span>{{end}}</div>{{end}}
 											<div class="tw-flex tw-flex-wrap tw-gap-3">
-												<form class="ui mini form" method="post" action="{{AppSubUrl}}/odm/projects/{{$.Project.ID}}/orders/{{$order.ID}}/deliveries">
+												<details class="odm-project-maintenance odm-project-inline-maintenance"><summary>登记交付</summary><form class="ui mini form" method="post" action="{{AppSubUrl}}/odm/projects/{{$.Project.ID}}/orders/{{$order.ID}}/deliveries">
 													{{$.CsrfTokenHtml}}<strong>登记交付</strong>
 													<input class="tw-mt-1" type="text" name="delivery_no" placeholder="出货单号">
 													<input class="tw-mt-1" type="number" name="quantity" min="1" required placeholder="出货数量">
@@ -176,8 +179,8 @@
 													<select class="tw-mt-1" name="delivery_status"><option value="shipped">已发货</option><option value="accepted">客户已验收</option></select>
 													<input class="tw-mt-1" type="text" name="remark" placeholder="备注">
 													<button class="ui mini button tw-mt-1" type="submit">保存交付</button>
-												</form>
-												<form class="ui mini form" method="post" action="{{AppSubUrl}}/odm/projects/{{$.Project.ID}}/orders/{{$order.ID}}/payments">
+												</form></details>
+												<details class="odm-project-maintenance odm-project-inline-maintenance"><summary>登记收款</summary><form class="ui mini form" method="post" action="{{AppSubUrl}}/odm/projects/{{$.Project.ID}}/orders/{{$order.ID}}/payments">
 													{{$.CsrfTokenHtml}}<strong>登记收款</strong>
 													<input class="tw-mt-1" type="text" name="amount" required placeholder="收款金额（元）">
 													<input class="tw-mt-1" type="date" name="paid_at">
@@ -185,7 +188,7 @@
 													<input class="tw-mt-1" type="text" name="reference_no" placeholder="流水/凭证号">
 													<input class="tw-mt-1" type="text" name="remark" placeholder="备注">
 													<button class="ui mini button tw-mt-1" type="submit">保存收款</button>
-												</form>
+												</form></details>
 											</div>
 										</td></tr>
 									{{end}}
@@ -196,7 +199,7 @@
 						<div class="text grey tw-mb-3">还没有关联订单。</div>
 					{{end}}
 
-					<form class="ui form" method="post" action="{{AppSubUrl}}/odm/projects/{{.Project.ID}}/orders">
+					<details class="odm-project-maintenance odm-project-create-maintenance"><summary>新增订单</summary><form class="ui form" method="post" action="{{AppSubUrl}}/odm/projects/{{.Project.ID}}/orders">
 						{{.CsrfTokenHtml}}
 						<h4>新增订单</h4>
 						<div class="three fields">
@@ -237,11 +240,11 @@
 							<input type="text" name="remark">
 						</div>
 						<button class="ui primary button" type="submit">添加订单</button>
-					</form>
+					</form></details>
 				</div>
 
 
-				<div class="ui segment odm-panel">
+				<div class="ui segment odm-panel" id="project-tasks">
 					<div class="odm-panel-header">
 						<h3 class="odm-panel-title">项目任务{{if .ProjectTaskTotal}}（{{.ProjectTaskTotal}}）{{end}}</h3>
 						<a class="ui primary button" href="{{AppSubUrl}}/odm/tasks/new?project_id={{.Project.ID}}">{{svg "octicon-plus"}} 新增任务</a>
@@ -295,9 +298,9 @@
 
 				{{template "odm/message_panel" .}}
 
-				<div class="ui segment odm-panel">
+				<div class="ui segment odm-panel" id="project-logs">
 					<div class="odm-panel-header">
-						<h3 class="odm-panel-title">项目跟进记录</h3>
+						<div><h3 class="odm-panel-title">项目跟进记录</h3><div class="odm-project-panel-hint">持续记录客户沟通、项目判断与执行结果</div></div>
 					</div>
 					{{if .Logs}}
 						{{range $log := .Logs}}
@@ -319,7 +322,7 @@
 						<div class="text grey tw-mb-3">还没有跟进记录。</div>
 					{{end}}
 
-					<form class="ui form tw-mt-4" method="post" action="{{AppSubUrl}}/odm/projects/{{.Project.ID}}/logs" enctype="multipart/form-data">
+					<details class="odm-project-maintenance odm-project-create-maintenance tw-mt-3"><summary>新增跟进记录</summary><form class="ui form tw-mt-3" method="post" action="{{AppSubUrl}}/odm/projects/{{.Project.ID}}/logs" enctype="multipart/form-data">
 						{{.CsrfTokenHtml}}
 						<div class="required field">
 							<label>新增跟进</label>
@@ -331,7 +334,7 @@
 							<div class="help">单个文件不超过 20MB</div>
 						</div>
 						<button class="ui primary button" type="submit">记录跟进</button>
-					</form>
+					</form></details>
 				</div>
 			</div>
 
@@ -366,7 +369,7 @@
 					{{end}}
 
 					{{if .AvailableProducts}}
-						<form class="ui form tw-mt-3" method="post" action="{{AppSubUrl}}/odm/projects/{{.Project.ID}}/products">
+						<details class="odm-project-maintenance odm-project-side-maintenance"><summary>关联产品</summary><form class="ui form tw-mt-3" method="post" action="{{AppSubUrl}}/odm/projects/{{.Project.ID}}/products">
 							{{.CsrfTokenHtml}}
 							<div class="field">
 								<label>添加产品</label>
@@ -377,8 +380,8 @@
 									{{end}}
 								</select>
 							</div>
-							<button class="ui primary button" type="submit">关联产品</button>
-						</form>
+							<button class="ui primary button" type="submit">确认关联</button>
+						</form></details>
 					{{else}}
 						<div class="text grey tw-text-xs tw-mt-2">没有可继续关联的产品。可先到产品库创建或申请权限。</div>
 					{{end}}
@@ -410,7 +413,7 @@
 					{{else}}
 						<div class="text grey tw-mb-3">还没有项目里程碑。</div>
 					{{end}}
-					<form class="ui form tw-mt-3" method="post" action="{{AppSubUrl}}/odm/projects/{{.Project.ID}}/milestones">
+					<details class="odm-project-maintenance odm-project-side-maintenance"><summary>新增里程碑</summary><form class="ui form tw-mt-3" method="post" action="{{AppSubUrl}}/odm/projects/{{.Project.ID}}/milestones">
 						{{.CsrfTokenHtml}}
 						<div class="field">
 							<label>里程碑名称</label>
@@ -421,7 +424,7 @@
 							<input type="date" name="due_at">
 						</div>
 						<button class="ui button" type="submit">添加里程碑</button>
-					</form>
+					</form></details>
 				</div>
 			</aside>
 		</div>

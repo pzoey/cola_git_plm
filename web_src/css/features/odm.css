@@ -1867,3 +1867,64 @@ a.odm-stat-card.ui.segment:hover {
   background: #eaf6f0;
   color: #398568;
 }
+
+/* Sales project detail: page-scoped presentation layer. */
+.odm-project-detail-page{min-height:calc(100vh - 64px);padding-bottom:48px;background:#f4f6fb;color-scheme:light;--color-text:#334155;--color-text-light:#64748b;--color-text-light-1:#64748b;--color-primary:#4f46e5;--color-secondary:#e2e8f0;--color-secondary-alpha-40:#e2e8f0;--color-box-body:#fff;--color-box-header:#f1f5f9}
+.odm-project-detail-page>.ui.container{max-width:1440px;padding-top:24px}
+.odm-project-detail-page .odm-breadcrumb{margin-bottom:14px}
+.odm-project-detail-page .odm-detail-header{padding:24px 26px;margin-bottom:18px;border:1px solid #e2e8f0;border-radius:14px;background:linear-gradient(112deg,#fff 38%,#eef2ff 100%);box-shadow:0 3px 14px rgb(38 53 87 / 4%)}
+.odm-project-detail-page .odm-detail-title{max-width:900px;overflow-wrap:anywhere;color:#1e293b;font-size:27px;letter-spacing:-.025em}
+.odm-project-detail-page .odm-detail-code{display:flex;align-items:center;gap:9px}
+.odm-project-detail-page .odm-project-code-label,.odm-project-detail-page .odm-project-panel-hint,.odm-project-detail-page .odm-project-section-kicker{color:#8793a7;font-size:11px;letter-spacing:.02em}
+.odm-project-detail-page .odm-detail-code code{padding:3px 7px;border:1px solid #e5eaf3;border-radius:5px;background:#f8faff;color:#64748b}
+.odm-project-detail-page .odm-detail-meta{display:flex;flex-wrap:wrap;gap:4px 14px;color:#64748b;font-size:13px}
+.odm-project-detail-page .odm-project-detail-actions{justify-content:flex-end;gap:7px}
+.odm-project-detail-page .odm-project-back-link{display:inline-flex;align-items:center;gap:5px;padding:8px 10px;border:1px solid #dce2ee;border-radius:7px;color:#58657a;font-size:12px}
+.odm-project-detail-page .odm-project-status{display:inline-flex;align-items:center;padding:5px 9px;border-radius:6px;font-size:11px;font-weight:600;white-space:nowrap}
+.odm-project-detail-page .odm-project-status.is-execution{background:#edf4ff;color:#4776b7}
+.odm-project-detail-page .odm-project-status.is-stage{background:#f0edff;color:#725bc3}
+.odm-project-detail-page .odm-project-status.is-state{background:#e9f7f3;color:#27856f}
+.odm-project-detail-page .odm-project-detail-actions .ui.button{margin:0;border-radius:7px;font-size:12px}
+.odm-project-detail-page .odm-project-lifecycle-panel,.odm-project-detail-page .odm-panel.ui.segment{border:1px solid #e5e9f2;border-radius:11px;box-shadow:0 2px 9px rgb(38 53 87 / 3%)}
+.odm-project-detail-page .odm-project-lifecycle-panel{padding:16px 18px;margin-bottom:18px}
+.odm-project-detail-page .odm-project-lifecycle-panel .odm-panel-header{margin-bottom:10px}
+.odm-project-detail-page .odm-project-lifecycle-panel .ui.label{border-radius:5px}
+.odm-project-detail-page .odm-project-target-overview{margin-bottom:20px}
+.odm-project-detail-page .odm-project-section-kicker{margin:0 0 8px 2px;font-weight:650;color:#64748b}
+.odm-project-detail-page .odm-stat-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:0}
+.odm-project-detail-page .odm-stat-card.ui.segment{min-width:0;padding:15px 17px;border:1px solid #e5e9f2;border-radius:10px;background:#fff;box-shadow:0 2px 8px rgb(38 53 87 / 3%)}
+.odm-project-detail-page .odm-stat-label{font-size:11px;letter-spacing:.02em}
+.odm-project-detail-page .odm-stat-value{font-size:21px;overflow-wrap:anywhere}
+.odm-project-detail-page .odm-layout{grid-template-columns:minmax(0,3fr) minmax(270px,1fr);gap:18px}
+.odm-project-detail-page .odm-panel.ui.segment{padding:18px;margin-bottom:16px}
+.odm-project-detail-page .odm-panel-header{padding-bottom:10px;border-bottom:1px solid #f0f2f7}
+.odm-project-detail-page .odm-panel-title{color:#27364d;font-size:15px;font-weight:650}
+.odm-project-detail-page .odm-project-panel-hint{margin-top:4px;letter-spacing:0}
+.odm-project-detail-page .odm-table-wrap{max-width:100%;overflow-x:auto}
+.odm-project-detail-page .odm-table-wrap .ui.table{min-width:680px;font-size:12px}
+.odm-project-detail-page .odm-table-wrap .ui.table th{color:#738096;font-size:11px;white-space:nowrap}
+.odm-project-detail-page .odm-table-wrap .ui.table td{vertical-align:top}
+.odm-project-detail-page .odm-table-wrap .ui.table td.right.aligned{font-variant-numeric:tabular-nums}
+.odm-project-detail-page .odm-feed-item{padding:16px 0}
+.odm-project-detail-page .odm-feed-item .markup{overflow-wrap:anywhere;line-height:1.7}
+.odm-project-detail-page .odm-feed-item .markup img{max-width:100%;height:auto}
+.odm-project-detail-page .odm-side-item{padding:13px 0}
+.odm-project-detail-page .odm-side-item strong{overflow-wrap:anywhere}
+.odm-project-detail-page .odm-project-maintenance{margin-top:10px;border:1px solid #e7ebf3;border-radius:8px;background:#fafbfe}
+.odm-project-detail-page .odm-project-maintenance>summary{display:flex;align-items:center;gap:8px;padding:10px 12px;color:#5865a6;cursor:pointer;font-size:12px;font-weight:600;list-style:none}
+.odm-project-detail-page .odm-project-maintenance>summary::-webkit-details-marker{display:none}
+.odm-project-detail-page .odm-project-maintenance>summary::before{content:"＋";font-size:14px;line-height:1}
+.odm-project-detail-page .odm-project-maintenance[open]>summary{border-bottom:1px solid #e7ebf3}
+.odm-project-detail-page .odm-project-maintenance[open]>summary::before{content:"−"}
+.odm-project-detail-page .odm-project-maintenance>form{padding:12px}
+.odm-project-detail-page .odm-project-inline-maintenance{flex:1 1 220px;min-width:200px;margin-top:0}
+.odm-project-detail-page .odm-project-inline-maintenance>summary{padding:8px 10px}
+.odm-project-detail-page .odm-project-inline-maintenance>form{padding:10px}
+.odm-project-detail-page .odm-project-create-maintenance{margin-top:14px}
+.odm-project-detail-page .odm-project-side-maintenance{margin-top:12px}
+.odm-project-detail-page .odm-project-maintenance summary:focus-visible,.odm-project-detail-page .odm-project-back-link:focus-visible{outline:2px solid #6366f1;outline-offset:2px}
+.odm-project-detail-page .odm-empty,.odm-project-detail-page .text.grey{color:#8793a7}
+.odm-project-detail-page #customer-messages,.odm-project-detail-page #project-orders,.odm-project-detail-page #project-tasks,.odm-project-detail-page #project-logs{scroll-margin-top:20px}
+@media(max-width:992px){.odm-project-detail-page .odm-layout{grid-template-columns:1fr}.odm-project-detail-page .odm-layout-side{order:2}.odm-project-detail-page .odm-layout-main{order:1}}
+@media(max-width:767px){.odm-project-detail-page{padding-left:10px;padding-right:10px}.odm-project-detail-page .odm-detail-header{padding:18px}.odm-project-detail-page .odm-detail-title{font-size:22px}.odm-project-detail-page .odm-project-detail-actions{justify-content:flex-start}.odm-project-detail-page .odm-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.odm-project-detail-page .odm-panel.ui.segment{padding:14px}}
+@media(max-width:420px){.odm-project-detail-page .odm-stat-grid{grid-template-columns:1fr 1fr;gap:8px}.odm-project-detail-page .odm-stat-card.ui.segment{padding:12px}.odm-project-detail-page .odm-stat-value{font-size:18px}}
