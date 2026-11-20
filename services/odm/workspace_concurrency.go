@@ -25,6 +25,7 @@ import (
 // WorkspaceExpectation is supplied by the page that read the workspace. Never
 // infer it from the current user's newest/open workspace during a write request.
 type WorkspaceExpectation struct {
+	ID       int64
 	UUID     string
 	Revision int64
 }
@@ -34,7 +35,11 @@ func getExpectedWorkspace(ctx context.Context, doer *user_model.User, productID,
 		return nil, fmt.Errorf("缺少有效工作区UUID或预期修订号，请刷新页面")
 	}
 	workspace := new(odm_model.CommitWorkspace)
-	has, err := db.GetEngine(ctx).Where("workspace_uuid = ? AND product_id = ? AND product_version_id = ? AND owner_user_id = ?", expected.UUID, productID, versionID, doer.ID).Get(workspace)
+	query := db.GetEngine(ctx).Where("workspace_uuid = ? AND product_id = ? AND product_version_id = ? AND owner_user_id = ?", expected.UUID, productID, versionID, doer.ID)
+	if expected.ID > 0 {
+		query = query.And("id = ?", expected.ID)
+	}
+	has, err := query.Get(workspace)
 	if err != nil {
 		return nil, err
 	}
