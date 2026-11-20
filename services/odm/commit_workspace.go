@@ -83,32 +83,34 @@ func getOrCreateCommitWorkspace(
 		return nil, fmt.Errorf("当前研发分支尚无有效 Commit")
 	}
 
-	// 异常工作区必须优先恢复，不能再创建新的open工作区。
-	recoveryWorkspace := new(odm_model.CommitWorkspace)
-
-	hasRecovery, err := db.GetEngine(ctx).
-		Where(
-			"product_id = ? AND product_version_id = ? AND owner_user_id = ?",
-			productID,
-			versionID,
-			doer.ID,
-		).
-		In("status",
-			ODMWorkspaceStatusCommitting,
-			ODMWorkspaceStatusRecoveryRequired,
-			"pending_approval",
-			"approved_pending_commit",
-		).
-		Get(recoveryWorkspace)
-	if err != nil {
-		return nil, fmt.Errorf("检查异常工作区失败: %w", err)
+	// The version activity pointer is authoritative. Never select an arbitrary
+	// historical row by status: completed rows remain in history indefinitely.
+	if version.ActiveWorkspaceID != 0 {
+		active := new(odm_model.CommitWorkspace)
+		has, err := db.GetEngine(ctx).ID(version.ActiveWorkspaceID).Get(active)
+		if err != nil {
+			return nil, fmt.Errorf("读取产品版本活动工作区失败: %w", err)
+		}
+		if !has || active.ProductVersionID != versionID || active.ProductID != productID {
+			return nil, fmt.Errorf("产品版本活动工作区指针不一致，拒绝自动创建工作区")
+		}
+		if active.OwnerUserID != doer.ID {
+			return nil, fmt.Errorf("当前产品版本有其他成员正在提交或恢复工程变更")
+		}
+		return nil, fmt.Errorf("当前存在活动工程变更工作区（状态：%s），请先完成恢复或审批", active.Status)
 	}
 
-	if hasRecovery {
-		return nil, fmt.Errorf(
-			"当前存在异常工程变更工作区（状态：%s），请先执行恢复",
-			recoveryWorkspace.Status,
-		)
+	// A legacy active state without the durable pointer is ambiguous. Fail
+	// closed rather than picking the newest/first row or clearing its history.
+	legacyActive := make([]*odm_model.CommitWorkspace, 0)
+	if err := db.GetEngine(ctx).
+		Where("product_id = ? AND product_version_id = ?", productID, versionID).
+		In("status", ODMWorkspaceStatusCommitting, ODMWorkspaceStatusRecoveryRequired, "pending_approval", "approved_pending_commit").
+		Asc("id").Find(&legacyActive); err != nil {
+		return nil, fmt.Errorf("检查历史活动工作区失败: %w", err)
+	}
+	if len(legacyActive) > 0 {
+		return nil, fmt.Errorf("发现%d条未绑定活动指针的历史工作区，请逐条核查后恢复；系统不会猜测归属", len(legacyActive))
 	}
 
 	// 5. Find the existing active workspace.
