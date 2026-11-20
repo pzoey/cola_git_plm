@@ -1,1 +1,204 @@
-{{template "odm/demo/shell" .}}
+{{define "odm/demo/dashboard"}}
+<section class="odm-demo-dashboard" data-dashboard>
+  <header class="odm-demo-dashboard-heading">
+    <div>
+      <div class="odm-demo-eyebrow">WORKSPACE / TODAY</div>
+      <h1 class="odm-demo-title">业务工作台</h1>
+      <p class="odm-demo-subtitle">今天需要处理的任务、审批和项目关注事项。</p>
+    </div>
+    <a class="odm-demo-btn odm-demo-btn-primary" href="{{AppSubUrl}}/odm/demo/products">查看产品库</a>
+  </header>
+
+  <div class="odm-demo-dashboard-metrics" aria-label="工作摘要">
+    <button type="button" class="odm-demo-card odm-demo-dashboard-metric" data-dashboard-jump="tasks">
+      <span class="odm-demo-metric-label">我的待处理任务</span><strong class="odm-demo-metric-value" data-metric="tasks">—</strong><span class="odm-demo-dashboard-hint">待处理与处理中</span>
+    </button>
+    <button type="button" class="odm-demo-card odm-demo-dashboard-metric" data-dashboard-jump="approvals">
+      <span class="odm-demo-metric-label">待我审批</span><strong class="odm-demo-metric-value" data-metric="approvals">—</strong><span class="odm-demo-dashboard-hint">任务结果与工程变更</span>
+    </button>
+    <button type="button" class="odm-demo-card odm-demo-dashboard-metric" data-dashboard-jump="projects">
+      <span class="odm-demo-metric-label">需要关注的项目</span><strong class="odm-demo-metric-value" data-metric="projects">—</strong><span class="odm-demo-dashboard-hint">存在明确待处理原因</span>
+    </button>
+    <button type="button" class="odm-demo-card odm-demo-dashboard-metric" data-dashboard-jump="milestones">
+      <span class="odm-demo-metric-label">近期里程碑</span><strong class="odm-demo-metric-value" data-metric="milestones">—</strong><span class="odm-demo-dashboard-hint">未来 7 天及逾期未完成</span>
+    </button>
+  </div>
+
+  <div class="odm-demo-dashboard-grid">
+    <section class="odm-demo-card odm-demo-dashboard-work">
+      <div class="odm-demo-section-heading">
+        <div><h2 class="odm-demo-card-title tw-mb-1">我的待办</h2><p class="tw-text-xs tw-text-gray-500">任务执行与审批事项分别呈现</p></div>
+        <button type="button" class="odm-demo-text-link" data-dashboard-view-all>查看全部</button>
+      </div>
+      <div class="odm-demo-dashboard-toolbar">
+        <div class="odm-demo-dashboard-tabs" role="tablist" aria-label="待办分类">
+          <button type="button" role="tab" aria-selected="true" class="is-active" data-dashboard-tab="tasks">我的任务</button>
+          <button type="button" role="tab" aria-selected="false" data-dashboard-tab="approvals">待我审批</button>
+        </div>
+        <label class="odm-demo-dashboard-search"><span class="tw-sr-only">筛选待办</span><input type="search" placeholder="筛选编号、标题或关联对象" data-dashboard-search></label>
+      </div>
+      <div class="odm-demo-dashboard-list" data-dashboard-list aria-live="polite"></div>
+      <div class="odm-demo-empty tw-hidden" data-dashboard-empty>没有符合条件的事项。调整筛选条件或切换分类。</div>
+    </section>
+
+    <section class="odm-demo-card odm-demo-dashboard-projects" id="dashboard-projects">
+      <div class="odm-demo-section-heading"><div><h2 class="odm-demo-card-title tw-mb-1">项目关注</h2><p class="tw-text-xs tw-text-gray-500">列出需要采取行动的具体原因</p></div><span class="odm-demo-badge" data-project-count>0 项</span></div>
+      <div class="odm-demo-project-list" data-dashboard-projects></div>
+    </section>
+
+    <section class="odm-demo-card odm-demo-dashboard-milestones" id="dashboard-milestones">
+      <div class="odm-demo-section-heading"><div><h2 class="odm-demo-card-title tw-mb-1">近期里程碑</h2><p class="tw-text-xs tw-text-gray-500">逾期未完成与未来 7 天到期</p></div><span class="odm-demo-badge" data-milestone-count>0 项</span></div>
+      <div class="odm-demo-milestone-list" data-dashboard-milestones></div>
+    </section>
+
+    <section class="odm-demo-card odm-demo-dashboard-activity">
+      <div class="odm-demo-section-heading"><div><h2 class="odm-demo-card-title tw-mb-1">业务动态</h2><p class="tw-text-xs tw-text-gray-500">与当前项目及产品版本关联</p></div></div>
+      <div class="odm-demo-timeline" data-dashboard-activity></div>
+    </section>
+  </div>
+</section>
+
+<div class="odm-demo-modal-backdrop tw-hidden" data-dashboard-modal-backdrop>
+  <section class="odm-demo-modal" role="dialog" aria-modal="true" aria-labelledby="dashboard-modal-title" tabindex="-1" data-dashboard-modal>
+    <div class="odm-demo-modal-heading"><div><div class="odm-demo-eyebrow">事项摘要</div><h2 id="dashboard-modal-title">事项详情</h2></div><button type="button" class="odm-demo-modal-close" aria-label="关闭" data-dashboard-modal-close>×</button></div>
+    <div class="odm-demo-modal-content" data-dashboard-modal-content></div>
+    <div class="odm-demo-modal-actions"><button type="button" class="odm-demo-btn" data-dashboard-modal-close>关闭</button><a class="odm-demo-btn odm-demo-btn-primary tw-hidden" data-dashboard-modal-link href="#">进入关联页面</a></div>
+  </section>
+</div>
+
+<script>
+(function () {
+  const root = document.querySelector('[data-dashboard]');
+  if (!root) return;
+  const storagePrefix = 'colaGitPLMDemo.dashboard.';
+  const today = '2026-11-20';
+  const tasks = [
+    {id:'TASK-26042',title:'确认唇釉包装结构样',source:'销售项目直接任务',related:'MY-ODM-26018 · 丝绒唇釉新品开发',due:'2026-11-20',status:'处理中',target:'task',url:'{{AppSubUrl}}/odm/demo/task-followup',summary:'跟进包装结构样确认结果，并补充样品反馈与下一步安排。'},
+    {id:'TASK-26051',title:'复核产品版本 BOM 损耗',source:'客户需求 · REQ-26008',related:'PRD-LP-1024 · V1.2-DEV',due:'2026-11-21',status:'待处理',target:'product',url:'{{AppSubUrl}}/odm/demo/product',summary:'核对唇釉产品版本的物料用量与损耗数据。'},
+    {id:'TASK-26057',title:'确认眼影盘试产排期',source:'销售项目 · MY-ODM-26011',related:'秋季眼影盘升级',due:'2026-11-24',status:'待处理',target:'project',url:'{{AppSubUrl}}/odm/demo/project',summary:'与项目团队确认试产窗口及关键物料准备情况。'}
+  ];
+  const approvals = [
+    {id:'APR-26018',kind:'任务结果审批',title:'确认包装结构样任务结果',source:'任务 TASK-26042',related:'MY-ODM-26018 · 丝绒唇釉新品开发',due:'2026-11-20',status:'待我审批',target:'summary',summary:'任务处理人已提交结构样确认结果，等待当前审批节点确认。该审批只确认任务结果，不代表工程变更已获准提交。'},
+    {id:'APR-26021',kind:'工程变更审批',title:'唇釉配方与 BOM 变更',source:'任务 TASK-26051 · Workspace WS-26009',related:'PRD-LP-1024 · V1.2-DEV',due:'2026-11-21',status:'待我审批',target:'change',url:'{{AppSubUrl}}/odm/demo/change-preparation',summary:'本轮审批针对关联任务下的工程变更内容。审批通过仅授权本轮 Workspace 提交，不自动完成任务。'}
+  ];
+  const projects = [
+    {id:'MY-ODM-26018',name:'丝绒唇釉新品开发',owner:'王经理',stage:'样品确认',state:'正常推进',reason:'结构样确认任务今日到期，等待结果提交。',url:'{{AppSubUrl}}/odm/demo/project'},
+    {id:'MY-ODM-26011',name:'秋季眼影盘升级',owner:'陈经理',stage:'工程验证',state:'需协调',reason:'试产排期尚未确认，影响后续验证安排。',url:'{{AppSubUrl}}/odm/demo/project'},
+    {id:'MY-ODM-26023',name:'气垫粉底翻单',owner:'林经理',stage:'报价复核',state:'待反馈',reason:'报价复核任务尚未收到供应侧反馈。',url:'{{AppSubUrl}}/odm/demo/project'}
+  ];
+  const milestones = [
+    {id:'MS-26018-03',title:'包装结构样确认',date:'2026-11-20',owner:'MY-ODM-26018 · 丝绒唇釉新品开发',status:'进行中',url:'{{AppSubUrl}}/odm/demo/project'},
+    {id:'MS-26011-04',title:'试产排期确认',date:'2026-11-21',owner:'MY-ODM-26011 · 秋季眼影盘升级',status:'未完成',url:'{{AppSubUrl}}/odm/demo/project'},
+    {id:'MS-PRD-1024-02',title:'BOM 评审',date:'2026-11-24',owner:'PRD-LP-1024 · V1.2-DEV',status:'计划中',url:'{{AppSubUrl}}/odm/demo/product'}
+  ];
+  const activity = [
+    {text:'产品配方资料更新',time:'今天 09:15',object:'PRD-LP-1024 · V1.2-DEV',url:'{{AppSubUrl}}/odm/demo/product'},
+    {text:'包装结构样跟进记录更新',time:'昨天 17:30',object:'TASK-26042 · MY-ODM-26018',url:'{{AppSubUrl}}/odm/demo/task-followup'},
+    {text:'工程变更进入审批',time:'昨天 14:10',object:'WS-26009 · PRD-LP-1024',url:'{{AppSubUrl}}/odm/demo/change-preparation'}
+  ];
+  const $ = (selector) => root.querySelector(selector);
+  const saved = (key, fallback) => { try { return sessionStorage.getItem(storagePrefix + key) ?? fallback; } catch (_) { return fallback; } };
+  let activeTab = saved('tab','tasks');
+  if (!['tasks','approvals'].includes(activeTab)) activeTab='tasks';
+  let showAll = saved('all','false') === 'true';
+  let query = saved('query','');
+  const list = $('[data-dashboard-list]');
+  const empty = $('[data-dashboard-empty]');
+  const modalBackdrop = document.querySelector('[data-dashboard-modal-backdrop]');
+  const modal = $('[data-dashboard-modal]');
+  const modalContent = $('[data-dashboard-modal-content]');
+  let lastFocus = null;
+  const save = (key,value) => { try { sessionStorage.setItem(storagePrefix + key, String(value)); } catch (_) {} };
+  const make = (tag, cls, value) => { const el=document.createElement(tag); if(cls)el.className=cls; if(value!==undefined)el.textContent=value; return el; };
+  const openModal = (item, linkLabel) => {
+    lastFocus=document.activeElement;
+    modalContent.replaceChildren();
+    [['编号',item.id],['事项',item.title],['类型',item.kind||'工作任务'],['来源',item.source],['关联对象',item.related],['截止日期',item.due||'未设置'],['状态',item.status],['说明',item.summary]].forEach(([label,value])=>{
+      const row=make('div','odm-demo-modal-row'); row.append(make('span','odm-demo-field-label',label),make('div','odm-demo-field-value',value)); modalContent.append(row);
+    });
+    const link=modal.querySelector('[data-dashboard-modal-link]');
+    if(item.url){link.href=item.url;link.textContent=linkLabel||'进入关联页面';link.classList.remove('tw-hidden');}else link.classList.add('tw-hidden');
+    modalBackdrop.classList.remove('tw-hidden'); modal.focus();
+  };
+  const closeModal = () => { modalBackdrop.classList.add('tw-hidden'); if(lastFocus && typeof lastFocus.focus==='function')lastFocus.focus(); };
+  const visibleItems = () => (activeTab==='tasks'?tasks:approvals).filter(item => [item.id,item.title,item.source,item.related].join(' ').toLowerCase().includes(query.toLowerCase()));
+  const renderList = () => {
+    list.replaceChildren();
+    const items=visibleItems(), shown=showAll?items:items.slice(0,3);
+    shown.forEach(item=>{
+      const card=make('article','odm-demo-dashboard-item');
+      const main=make('div','odm-demo-dashboard-item-main');
+      const top=make('div','odm-demo-dashboard-item-top');
+      top.append(make('code','odm-demo-dashboard-id',item.id));
+      if(item.kind)top.append(make('span','odm-demo-badge '+(item.kind==='工程变更审批'?'odm-demo-badge-purple':'odm-demo-badge-amber'),item.kind));
+      top.append(make('span','odm-demo-badge',item.status));
+      main.append(top,make('h3','odm-demo-dashboard-item-title',item.title),make('p','odm-demo-dashboard-meta','来源：'+item.source),make('p','odm-demo-dashboard-meta','关联：'+item.related));
+      const foot=make('div','odm-demo-dashboard-item-foot');
+      foot.append(make('span','odm-demo-dashboard-due','截止 '+item.due));
+      const action=make('button','odm-demo-btn odm-demo-btn-small',item.target==='summary'?'查看摘要':'查看事项');
+      action.type='button'; action.addEventListener('click',()=>item.target==='summary'?openModal(item):window.location.assign(item.url));
+      foot.append(action); card.append(main,foot); list.append(card);
+    });
+    empty.classList.toggle('tw-hidden',items.length!==0);
+    $('[data-dashboard-view-all]').textContent=showAll?'收起':'查看全部';
+    $('[data-dashboard-view-all]').disabled=items.length<=3;
+  };
+  const setTab = (tab) => {
+    activeTab=tab; showAll=false; save('tab',tab); save('all',false);
+    root.querySelectorAll('[data-dashboard-tab]').forEach(button=>{const active=button.dataset.dashboardTab===tab;button.classList.toggle('is-active',active);button.setAttribute('aria-selected',String(active));});
+    renderList();
+  };
+  root.querySelectorAll('[data-dashboard-tab]').forEach(button=>button.addEventListener('click',()=>setTab(button.dataset.dashboardTab)));
+  $('[data-dashboard-search]').value=query;
+  $('[data-dashboard-search]').addEventListener('input',event=>{query=event.target.value;save('query',query);renderList();});
+  $('[data-dashboard-view-all]').addEventListener('click',()=>{showAll=!showAll;save('all',showAll);renderList();});
+  root.querySelectorAll('[data-dashboard-jump]').forEach(button=>button.addEventListener('click',()=>{
+    const target=button.dataset.dashboardJump;
+    if(target==='tasks'||target==='approvals'){setTab(target);$('[data-dashboard-list]').scrollIntoView({behavior:'smooth',block:'start'});}
+    else document.getElementById(target==='projects'?'dashboard-projects':'dashboard-milestones').scrollIntoView({behavior:'smooth',block:'start'});
+  }));
+  const days=(date)=>Math.round((new Date(date+'T00:00:00')-new Date(today+'T00:00:00'))/86400000);
+  const dueLabel=(date)=>{const diff=days(date);return diff<0?'逾期 '+Math.abs(diff)+' 天':diff===0?'今天到期':diff===1?'明天到期':diff+' 天后';};
+  $('[data-metric="tasks"]').textContent=tasks.length;
+  $('[data-metric="approvals"]').textContent=approvals.length;
+  $('[data-metric="projects"]').textContent=projects.length;
+  $('[data-metric="milestones"]').textContent=milestones.filter(m=>m.status!=='已完成'&&days(m.date)<=7).length;
+  $('[data-project-count]').textContent=projects.length+' 项';
+  projects.forEach(project=>{
+    const card=make('article','odm-demo-project-item');
+    const head=make('div','odm-demo-project-head');head.append(make('code','odm-demo-dashboard-id',project.id),make('span','odm-demo-badge',project.state));
+    const title=make('a','odm-demo-project-title',project.name);title.href=project.url;
+    card.append(head,title,make('p','odm-demo-dashboard-meta','负责人：'+project.owner+' · 阶段：'+project.stage),make('p','odm-demo-project-reason','关注原因：'+project.reason));
+    $('[data-dashboard-projects]').append(card);
+  });
+  const upcoming=milestones.filter(m=>m.status!=='已完成'&&days(m.date)<=7);
+  $('[data-milestone-count]').textContent=upcoming.length+' 项';
+  upcoming.forEach(m=>{
+    const item=make('article','odm-demo-milestone-item');
+    const title=make('a','odm-demo-milestone-title',m.title);title.href=m.url;
+    const meta=make('p','odm-demo-dashboard-meta',m.id+' · '+m.owner);
+    const due=make('span','odm-demo-badge '+(days(m.date)<=0?'odm-demo-badge-amber':'odm-demo-badge-blue'),m.date+' · '+dueLabel(m.date));
+    item.append(title,meta,due); $('[data-dashboard-milestones]').append(item);
+  });
+  activity.forEach(event=>{
+    const item=make('div','odm-demo-timeline-item');
+    const title=make('a','odm-demo-activity-link',event.text);title.href=event.url;
+    item.append(title,make('p','tw-mt-1 tw-text-xs tw-text-gray-400',event.time+' · '+event.object));$('[data-dashboard-activity]').append(item);
+  });
+  modalBackdrop.addEventListener('click',event=>{if(event.target===modalBackdrop)closeModal();});
+  modal.querySelectorAll('[data-dashboard-modal-close]').forEach(button=>button.addEventListener('click',closeModal));
+  document.addEventListener('keydown',event=>{
+    if(modalBackdrop.classList.contains('tw-hidden'))return;
+    if(event.key==='Escape'){closeModal();return;}
+    if(event.key==='Tab'){
+      const focusable=Array.from(modal.querySelectorAll('button:not([disabled]),a[href]:not(.tw-hidden)')).filter(el=>el.offsetParent!==null);
+      if(!focusable.length){event.preventDefault();modal.focus();return;}
+      const first=focusable[0],last=focusable[focusable.length-1];
+      if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}
+      else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}
+    }
+  });
+  setTab(activeTab); renderList();
+})();
+</script>
+{{end}}
