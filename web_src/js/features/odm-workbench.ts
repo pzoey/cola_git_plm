@@ -5,24 +5,6 @@ export function initODMWorkbench(): void {
   const root = document.querySelector<HTMLElement>('[data-odm-workbench]');
   if (!root) return;
 
-  const navigation = root.querySelector<HTMLElement>('#odm-workbench-navigation');
-  const navigationToggle = root.querySelector<HTMLButtonElement>('[data-workbench-nav-toggle]');
-  if (navigation && navigationToggle) {
-    root.classList.add('is-enhanced');
-    showElem(navigationToggle);
-    navigationToggle.addEventListener('click', () => {
-      const expanded = navigationToggle.getAttribute('aria-expanded') !== 'true';
-      navigationToggle.setAttribute('aria-expanded', String(expanded));
-      navigation.classList.toggle('is-open', expanded);
-    });
-    root.addEventListener('keydown', (event) => {
-      if (event.key !== 'Escape' || navigationToggle.getAttribute('aria-expanded') !== 'true') return;
-      navigationToggle.setAttribute('aria-expanded', 'false');
-      navigation.classList.remove('is-open');
-      navigationToggle.focus();
-    });
-  }
-
   const filters = root.querySelector<HTMLElement>('[data-workbench-filters]');
   const search = root.querySelector<HTMLInputElement>('[data-workbench-search]');
   const noResults = root.querySelector<HTMLElement>('[data-workbench-no-results]');
