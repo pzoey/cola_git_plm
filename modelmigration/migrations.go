@@ -460,6 +460,7 @@ func prepareMigrationTasks() []*migration {
 		newMigration(381, "Bind ODM BOM change records to commit workspaces", v29.AddODMBOMWorkspaceBinding),
 		newMigration(382, "Add ODM workspace revisions and version coordination", v29.AddODMWorkspaceConcurrency),
 		newMigration(383, "Add ODM product team sync revisions and durable targets", v29.AddODMProductTeamSyncTargets),
+		newMigration(384, "Add internal ODM requirement library", v29.AddODMRequirementLibrary),
 	}
 	return preparedMigrations
 }
