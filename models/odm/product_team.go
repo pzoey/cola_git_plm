@@ -2,7 +2,11 @@ package odm
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"fmt"
+	"sort"
 	"time"
 
 	"gitea.dev/models/db"
@@ -19,6 +23,11 @@ type ProductTeam struct {
 	SyncStatus    string    `xorm:"VARCHAR(30) NOT NULL DEFAULT ''"`
 	LastSyncAt    time.Time `xorm:"DATETIME"`
 	LastSyncError string    `xorm:"TEXT"`
+	SyncRevision       int64  `xorm:"NOT NULL DEFAULT 0"`
+	SyncedRevision     int64  `xorm:"NOT NULL DEFAULT 0"`
+	SyncTargetMembers  string `xorm:"TEXT"`
+	SyncTargetHash     string `xorm:"VARCHAR(64)"`
+	SyncTargetLeaderID int64  `xorm:"NOT NULL DEFAULT 0"`
 
 	CreatedAt time.Time `xorm:"created"`
 	UpdatedAt time.Time `xorm:"updated"`
@@ -89,6 +98,9 @@ func CreateProductTeam(
 		return fmt.Errorf("添加产品分支负责人失败: %w", err)
 	}
 
+	if err := refreshProductTeamSyncTarget(ctx, team.ID); err != nil {
+		return fmt.Errorf("初始化产品团队同步目标失败: %w", err)
+	}
 	return nil
 }
 
@@ -137,47 +149,92 @@ func ListProductTeamMembers(
 	return members, nil
 }
 
-// AddProductTeamMember adds one member to a product team.
-func AddProductTeamMember(
-	ctx context.Context,
-	teamID int64,
-	userID int64,
-) error {
-	if teamID <= 0 || userID <= 0 {
-		return fmt.Errorf("团队成员参数无效")
-	}
 
+func buildProductTeamSyncTarget(userIDs []int64, leaderID int64) (string, string, error) {
+	ids := append([]int64(nil), userIDs...)
+	sort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })
+	encoded, err := json.Marshal(ids)
+	if err != nil { return "", "", fmt.Errorf("编码产品团队同步目标失败: %w", err) }
+	sum := sha256.Sum256([]byte(fmt.Sprintf("%d:%s", leaderID, encoded)))
+	return string(encoded), hex.EncodeToString(sum[:]), nil
+}
+
+func refreshProductTeamSyncTarget(ctx context.Context, teamID int64) error {
 	team := new(ProductTeam)
 	has, err := db.GetEngine(ctx).ID(teamID).Get(team)
-	if err != nil {
-		return err
-	}
-	if !has {
-		return fmt.Errorf("产品团队不存在")
-	}
-
-	exists, err := db.GetEngine(ctx).
-		Where("product_team_id = ? AND user_id = ?", teamID, userID).
-		Exist(new(ProductTeamMember))
-	if err != nil {
-		return err
-	}
-	if exists {
-		return fmt.Errorf("该用户已经是团队成员")
-	}
-
-	member := &ProductTeamMember{
-		ProductTeamID: teamID,
-		UserID:        userID,
-		TeamRole:      ProductTeamRoleMember,
-		JoinedAt:      time.Now(),
-	}
-
-	if _, err := db.GetEngine(ctx).Insert(member); err != nil {
-		return fmt.Errorf("添加团队成员失败: %w", err)
-	}
-
+	if err != nil { return err }
+	if !has { return fmt.Errorf("产品团队不存在") }
+	members, err := ListProductTeamMembers(ctx, teamID)
+	if err != nil { return err }
+	ids := make([]int64, 0, len(members))
+	for _, member := range members { ids = append(ids, member.UserID) }
+	encoded, hash, err := buildProductTeamSyncTarget(ids, team.TeamLeaderID)
+	if err != nil { return err }
+	_, err = db.GetEngine(ctx).ID(teamID).
+		Cols("sync_revision", "sync_target_members", "sync_target_hash", "sync_target_leader_id", "sync_status", "last_sync_error").
+		Update(&ProductTeam{SyncRevision: team.SyncRevision + 1, SyncTargetMembers: encoded,
+			SyncTargetHash: hash, SyncTargetLeaderID: team.TeamLeaderID,
+			SyncStatus: ProductTeamSyncStatusPending, LastSyncError: ""})
+	if err != nil { return fmt.Errorf("保存产品团队同步目标失败: %w", err) }
 	return nil
+}
+
+func RefreshProductTeamSyncTarget(ctx context.Context, teamID int64) error {
+	return refreshProductTeamSyncTarget(ctx, teamID)
+}
+
+func GetProductTeamSyncTargetMembers(ctx context.Context, teamID int64) ([]int64, error) {
+	team, err := GetProductTeamByID(ctx, teamID)
+	if err != nil { return nil, err }
+	if team.SyncTargetMembers == "" { return nil, fmt.Errorf("产品团队同步目标尚未初始化") }
+	var ids []int64
+	if err := json.Unmarshal([]byte(team.SyncTargetMembers), &ids); err != nil {
+		return nil, fmt.Errorf("产品团队同步目标数据损坏: %w", err)
+	}
+	if team.TeamLeaderID != team.SyncTargetLeaderID {
+		return nil, fmt.Errorf("产品团队当前负责人与同步目标不一致")
+	}
+	_, hash, err := buildProductTeamSyncTarget(ids, team.SyncTargetLeaderID)
+	if err != nil { return nil, err }
+	if hash != team.SyncTargetHash {
+		return nil, fmt.Errorf("产品团队同步目标哈希校验失败")
+	}
+	return ids, nil
+}
+
+func MarkProductTeamSyncSucceeded(ctx context.Context, teamID, revision, giteaTeamID int64) error {
+	affected, err := db.GetEngine(ctx).Where("id = ? AND sync_revision = ?", teamID, revision).
+		Cols("gitea_team_id", "sync_status", "synced_revision", "last_sync_at", "last_sync_error").
+		Update(&ProductTeam{GiteaTeamID: giteaTeamID, SyncStatus: ProductTeamSyncStatusSynced,
+			SyncedRevision: revision, LastSyncAt: time.Now(), LastSyncError: ""})
+	if err != nil { return fmt.Errorf("保存产品团队同步成功状态失败: %w", err) }
+	if affected != 1 { return fmt.Errorf("产品团队同步目标已变化，拒绝确认旧修订号 %d", revision) }
+	return nil
+}
+
+func MarkProductTeamSyncFailed(ctx context.Context, teamID, revision int64, cause string) error {
+	_, err := db.GetEngine(ctx).Where("id = ? AND sync_revision = ?", teamID, revision).
+		Cols("sync_status", "last_sync_at", "last_sync_error").
+		Update(&ProductTeam{SyncStatus: ProductTeamSyncStatusError, LastSyncAt: time.Now(), LastSyncError: cause})
+	if err != nil { return fmt.Errorf("保存产品团队同步失败状态失败: %w", err) }
+	return nil
+}
+
+// AddProductTeamMember adds one member to a product team.
+func AddProductTeamMember(ctx context.Context, teamID, userID int64) error {
+	if teamID <= 0 || userID <= 0 { return fmt.Errorf("团队成员参数无效") }
+	return db.WithTx(ctx, func(txCtx context.Context) error {
+		team := new(ProductTeam)
+		has, err := db.GetEngine(txCtx).ID(teamID).ForUpdate().Get(team)
+		if err != nil { return err }
+		if !has { return fmt.Errorf("产品团队不存在") }
+		exists, err := db.GetEngine(txCtx).Where("product_team_id = ? AND user_id = ?", teamID, userID).Exist(new(ProductTeamMember))
+		if err != nil { return err }
+		if exists { return fmt.Errorf("该用户已经是团队成员") }
+		member := &ProductTeamMember{ProductTeamID: teamID, UserID: userID, TeamRole: ProductTeamRoleMember, JoinedAt: time.Now()}
+		if _, err := db.GetEngine(txCtx).Insert(member); err != nil { return fmt.Errorf("添加团队成员失败: %w", err) }
+		return refreshProductTeamSyncTarget(txCtx, teamID)
+	})
 }
 
 // RemoveProductTeamMember removes a non-leader member.
@@ -192,7 +249,7 @@ func RemoveProductTeamMember(
 
 	return db.WithTx(ctx, func(txCtx context.Context) error {
 		team := new(ProductTeam)
-		has, err := db.GetEngine(txCtx).ID(teamID).Get(team)
+		has, err := db.GetEngine(txCtx).ID(teamID).ForUpdate().Get(team)
 		if err != nil {
 			return err
 		}
@@ -214,7 +271,7 @@ func RemoveProductTeamMember(
 			return fmt.Errorf("团队成员不存在")
 		}
 
-		return nil
+		return refreshProductTeamSyncTarget(txCtx, teamID)
 	})
 }
 
@@ -231,7 +288,7 @@ func SetProductTeamLeader(
 
 	return db.WithTx(ctx, func(txCtx context.Context) error {
 		team := new(ProductTeam)
-		has, err := db.GetEngine(txCtx).ID(teamID).Get(team)
+		has, err := db.GetEngine(txCtx).ID(teamID).ForUpdate().Get(team)
 		if err != nil {
 			return err
 		}
@@ -284,7 +341,7 @@ func SetProductTeamLeader(
 			return err
 		}
 
-		return nil
+		return refreshProductTeamSyncTarget(txCtx, teamID)
 	})
 }
 

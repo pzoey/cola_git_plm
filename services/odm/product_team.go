@@ -7,6 +7,7 @@ import (
 
 	"time"
 
+	"gitea.dev/models/organization"
 	odm_model "gitea.dev/models/odm"
 	user_model "gitea.dev/models/user"
 )
@@ -20,9 +21,50 @@ type ProductTeamMemberDisplay struct {
 	JoinedAt time.Time
 }
 
+
+type ProductTeamSyncCheck struct {
+	ExpectedCount    int
+	ActualCount      int
+	MissingMemberIDs []int64
+	ExtraMemberIDs   []int64
+	CheckError       string
+	InSync           bool
+}
+
+// GetProductTeamSyncCheck is read-only. It compares current business members
+// with the mapped Gitea Team and never repairs or changes ProductTeam.
+func GetProductTeamSyncCheck(ctx context.Context, team *odm_model.ProductTeam) *ProductTeamSyncCheck {
+	check := &ProductTeamSyncCheck{MissingMemberIDs: []int64{}, ExtraMemberIDs: []int64{}}
+	if team == nil { check.CheckError = "产品团队不存在"; return check }
+	expected, err := odm_model.ListProductTeamMembers(ctx, team.ID)
+	if err != nil { check.CheckError = err.Error(); return check }
+	wanted := make(map[int64]struct{}, len(expected))
+	for _, member := range expected { wanted[member.UserID] = struct{}{} }
+	check.ExpectedCount = len(wanted)
+	if team.GiteaTeamID <= 0 {
+		for id := range wanted { check.MissingMemberIDs = append(check.MissingMemberIDs, id) }
+		check.CheckError = "尚未建立 Gitea Team 映射"
+		return check
+	}
+	current, err := organization.GetTeamMembers(ctx, &organization.SearchMembersOptions{TeamID: team.GiteaTeamID})
+	if err != nil { check.CheckError = fmt.Sprintf("读取 Gitea Team 成员失败: %v", err); return check }
+	actual := make(map[int64]struct{}, len(current))
+	for _, user := range current {
+		actual[user.ID] = struct{}{}
+		if _, ok := wanted[user.ID]; !ok { check.ExtraMemberIDs = append(check.ExtraMemberIDs, user.ID) }
+	}
+	for id := range wanted {
+		if _, ok := actual[id]; !ok { check.MissingMemberIDs = append(check.MissingMemberIDs, id) }
+	}
+	check.ActualCount = len(actual)
+	check.InSync = len(check.MissingMemberIDs) == 0 && len(check.ExtraMemberIDs) == 0 && check.CheckError == ""
+	return check
+}
+
 type ProductTeamDisplay struct {
-	Team    *odm_model.ProductTeam
-	Members []ProductTeamMemberDisplay
+	Team      *odm_model.ProductTeam
+	Members   []ProductTeamMemberDisplay
+	SyncCheck *ProductTeamSyncCheck
 }
 
 func GetProductTeamDisplay(
@@ -60,6 +102,7 @@ func GetProductTeamDisplay(
 		})
 	}
 
+	result.SyncCheck = GetProductTeamSyncCheck(ctx, team)
 	return result, nil
 }
 

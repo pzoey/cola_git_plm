@@ -323,6 +323,49 @@
                     </span>
                 </div>
 
+                {{if .ProductTeam}}
+                    <div class="ui segment">
+                        <div class="tw-flex tw-items-center tw-justify-between tw-flex-wrap tw-gap-2">
+                            <strong>Gitea 权限同步</strong>
+                            {{if and (eq .ProductTeam.SyncStatus "synced") (eq .ProductTeam.SyncedRevision .ProductTeam.SyncRevision)}}
+                                <span class="ui green label">已同步</span>
+                            {{else if eq .ProductTeam.SyncStatus "error"}}
+                                <span class="ui red label">同步失败</span>
+                            {{else}}
+                                <span class="ui orange label">待同步</span>
+                            {{end}}
+                        </div>
+                        <div class="text grey tw-text-sm tw-mt-2">
+                            目标修订：{{.ProductTeam.SyncRevision}} · 已同步修订：{{.ProductTeam.SyncedRevision}}
+                            {{if .ProductTeamSyncCheck}} · 业务成员：{{.ProductTeamSyncCheck.ExpectedCount}} · Gitea成员：{{.ProductTeamSyncCheck.ActualCount}}{{end}}
+                        </div>
+                        {{if .ProductTeam.LastSyncError}}
+                            <div class="ui negative message tw-mt-2">
+                                同步错误：{{.ProductTeam.LastSyncError}}
+                                <p>底层仓库权限可能仍包含已撤销成员。同步成功前，请按存在权限风险处理。</p>
+                            </div>
+                        {{end}}
+                        {{if .ProductTeamSyncCheck}}
+                            {{if .ProductTeamSyncCheck.CheckError}}
+                                <div class="ui warning message">{{.ProductTeamSyncCheck.CheckError}}</div>
+                            {{else if not .ProductTeamSyncCheck.InSync}}
+                                <div class="ui warning message">
+                                    权限成员不一致：底层缺少 {{len .ProductTeamSyncCheck.MissingMemberIDs}} 人，多余 {{len .ProductTeamSyncCheck.ExtraMemberIDs}} 人。多余成员仍可能拥有仓库权限。
+                                </div>
+                            {{else}}
+                                <div class="text green tw-text-sm">Gitea Team 成员与当前产品团队一致。</div>
+                            {{end}}
+                        {{end}}
+                        {{if .CanManageProductTeam}}
+                            <form method="post" action="{{AppSubUrl}}/odm/products/{{.Product.ID}}/teams/sync/retry" class="tw-mt-3">
+                                <input type="hidden" name="_csrf" value="{{.CsrfToken}}">
+                                <input type="hidden" name="version_id" value="{{.CurrentVersionID}}">
+                                <button class="ui small button" type="submit">重新同步并核对权限</button>
+                            </form>
+                        {{end}}
+                    </div>
+                {{end}}
+
                 <div class="ui divider"></div>
 
                 {{if .CanWriteCode}}

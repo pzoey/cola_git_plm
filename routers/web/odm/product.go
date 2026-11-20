@@ -246,6 +246,8 @@ func ProductDetail(ctx *context.Context) {
 
 		ctx.Data["ProductTeam"] = team.Team
 		ctx.Data["ProductTeamMembers"] = team.Members
+		ctx.Data["ProductTeamSyncCheck"] = team.SyncCheck
+		ctx.Data["CanManageProductTeam"] = odm_service.EnsureUserCanManageProductTeam(ctx, ctx.Doer, currentVersion.ID) == nil
 	}
 
 	if activeTab == "bom" && currentVersion != nil {

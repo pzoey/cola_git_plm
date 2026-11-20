@@ -125,6 +125,21 @@ func ProductTeamLeaderChange(ctx *context.Context) {
 	))
 }
 
+func ProductTeamSyncRetry(ctx *context.Context) {
+	versionID := ctx.FormInt64("version_id")
+	team, resolvedVersionID, err := getWritableProductTeam(ctx)
+	if err == nil {
+		versionID = resolvedVersionID
+		err = odm_service.SyncProductTeam(ctx, team.ID)
+	}
+	if err != nil {
+		ctx.Flash.Error("产品团队同步未完成：" + err.Error())
+	} else {
+		ctx.Flash.Success("产品团队权限已与最新业务成员集合核对并同步。")
+	}
+	ctx.Redirect(setting.AppSubURL + fmt.Sprintf("/odm/products/%d?tab=members&version_id=%d", ctx.PathParamInt64("id"), versionID))
+}
+
 func ProductTeamMemberList(ctx *context.Context) {
 	// 当前采用产品详情页内嵌展示，不单独提供列表接口。
 	ctx.Status(http.StatusNotImplemented)
