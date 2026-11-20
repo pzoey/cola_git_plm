@@ -114,13 +114,13 @@ func CommitWorkspace(ctx *context.Context) {
 	ctx.Data["HasActiveRelease"] = hasActiveRelease
 
 	// BOM 正式数据及待提交变更
-	bomLines, err := odm_service.ListBOMLines(ctx, versionID)
+	bomLines, err := odm_service.ListBOMLines(ctx, versionID, workspace.WorkspaceUUID)
 	if err != nil {
 		ctx.ServerErrorAuto(err)
 		return
 	}
 
-	bomPreview, err := odm_service.PreviewBOMChanges(ctx, versionID)
+	bomPreview, err := odm_service.PreviewBOMChanges(ctx, versionID, workspace.WorkspaceUUID)
 	if err != nil {
 		ctx.ServerErrorAuto(err)
 		return

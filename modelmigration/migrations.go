@@ -457,6 +457,7 @@ func prepareMigrationTasks() []*migration {
 		newMigration(378, "Add ODM project portal messaging", v29.AddODMProjectMessaging),
 		newMigration(379, "Add ODM project lifecycle stages", v29.AddODMProjectLifecycle),
 		newMigration(380, "Add ODM project order delivery and payment records", v29.AddODMProjectOrderSettlement),
+		newMigration(381, "Bind ODM BOM change records to commit workspaces", v29.AddODMBOMWorkspaceBinding),
 	}
 	return preparedMigrations
 }

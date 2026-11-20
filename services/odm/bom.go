@@ -10,6 +10,7 @@ import (
 
 	"gitea.dev/models/db"
 	odm_model "gitea.dev/models/odm"
+	user_model "gitea.dev/models/user"
 )
 
 type BOMLineInput struct {
@@ -41,9 +42,14 @@ type BOMChangePreview struct {
 func ListBOMLines(
 	ctx context.Context,
 	productVersionID int64,
+	workspaceUUID string,
 ) ([]BOMLineView, error) {
 	if err := validateBOMProductVersion(ctx, productVersionID); err != nil {
 		return nil, err
+	}
+	workspaceUUID = strings.TrimSpace(workspaceUUID)
+	if workspaceUUID == "" {
+		return nil, fmt.Errorf("工程工作区UUID不能为空")
 	}
 
 	formal, err := odm_model.ListBOM(ctx, productVersionID)
@@ -51,7 +57,7 @@ func ListBOMLines(
 		return nil, err
 	}
 
-	pending, err := odm_model.ListPendingBOMUpdateRecords(ctx, productVersionID)
+	pending, err := odm_model.ListPendingBOMUpdateRecords(ctx, productVersionID, workspaceUUID)
 	if err != nil {
 		return nil, err
 	}
@@ -151,6 +157,26 @@ func ensureBOMVersionWriter(ctx context.Context, productVersionID, userID int64)
 	return nil
 }
 
+// getBOMWorkspace resolves the current user's active workspace for a product version.
+func getBOMWorkspace(ctx context.Context, productVersionID, userID int64) (*odm_model.CommitWorkspace, error) {
+	if productVersionID <= 0 || userID <= 0 {
+		return nil, fmt.Errorf("产品版本或用户参数无效")
+	}
+	version := new(odm_model.ProductVersion)
+	has, err := db.GetEngine(ctx).ID(productVersionID).Get(version)
+	if err != nil {
+		return nil, fmt.Errorf("读取产品版本失败: %w", err)
+	}
+	if !has {
+		return nil, fmt.Errorf("产品版本不存在")
+	}
+	doer, err := user_model.GetUserByID(ctx, userID)
+	if err != nil {
+		return nil, fmt.Errorf("读取当前用户失败: %w", err)
+	}
+	return GetOrCreateCommitWorkspace(ctx, doer, version.ProductID, productVersionID)
+}
+
 // CreateBOMLineChange stages a new BOM line.
 func CreateBOMLineChange(
 	ctx context.Context,
@@ -171,7 +197,10 @@ func CreateBOMLineChange(
 	if userID <= 0 {
 		return fmt.Errorf("创建人无效")
 	}
-
+	workspace, err := getBOMWorkspace(ctx, productVersionID, userID)
+	if err != nil {
+		return err
+	}
 	if err := normalizeBOMLineInput(&input); err != nil {
 		return err
 	}
@@ -188,7 +217,7 @@ func CreateBOMLineChange(
 	// 新增时使用物料主数据中的计量单位。
 	input.Unit = material.Unit
 
-	lines, err := ListBOMLines(ctx, productVersionID)
+	lines, err := ListBOMLines(ctx, productVersionID, workspace.WorkspaceUUID)
 	if err != nil {
 		return err
 	}
@@ -206,6 +235,7 @@ func CreateBOMLineChange(
 
 	return odm_model.CreateBOMUpdateRecord(ctx, &odm_model.BOMUpdateRecord{
 		ProductVersionID: productVersionID,
+		WorkspaceUUID:    workspace.WorkspaceUUID,
 		Operation:        odm_model.BOMOperationCreate,
 		AfterData:        string(after),
 		UpdateStatus:     odm_model.BOMUpdatePending,
@@ -235,7 +265,10 @@ func UpdateBOMLineChange(
 	if userID <= 0 || bomID <= 0 {
 		return fmt.Errorf("参数无效")
 	}
-
+	workspace, err := getBOMWorkspace(ctx, productVersionID, userID)
+	if err != nil {
+		return err
+	}
 	formal, err := odm_model.GetBOMByID(ctx, bomID)
 	if err != nil {
 		return err
@@ -245,7 +278,7 @@ func UpdateBOMLineChange(
 		return fmt.Errorf("BOM明细不属于当前产品版本")
 	}
 
-	if err := ensureNoPendingBOMChange(ctx, productVersionID, bomID); err != nil {
+	if err := ensureNoPendingBOMChange(ctx, productVersionID, workspace.WorkspaceUUID, bomID); err != nil {
 		return err
 	}
 
@@ -273,6 +306,7 @@ func UpdateBOMLineChange(
 
 	return odm_model.CreateBOMUpdateRecord(ctx, &odm_model.BOMUpdateRecord{
 		ProductVersionID: productVersionID,
+		WorkspaceUUID:    workspace.WorkspaceUUID,
 		BOMID:            bomID,
 		Operation:        odm_model.BOMOperationUpdate,
 		BeforeData:       string(before),
@@ -341,8 +375,12 @@ func DeleteBOMLineChange(
 func PreviewBOMChanges(
 	ctx context.Context,
 	productVersionID int64,
+	workspaceUUID string,
 ) (*BOMChangePreview, error) {
-	lines, err := ListBOMLines(ctx, productVersionID)
+	if err := ensureNoUnassignedPendingBOMChanges(ctx, productVersionID); err != nil {
+		return nil, err
+	}
+	lines, err := ListBOMLines(ctx, productVersionID, workspaceUUID)
 	if err != nil {
 		return nil, err
 	}
@@ -350,6 +388,7 @@ func PreviewBOMChanges(
 	changes, err := odm_model.ListPendingBOMUpdateRecords(
 		ctx,
 		productVersionID,
+		workspaceUUID,
 	)
 	if err != nil {
 		return nil, err
@@ -455,11 +494,13 @@ func validateBOMProductVersion(
 func ensureNoPendingBOMChange(
 	ctx context.Context,
 	productVersionID int64,
+	workspaceUUID string,
 	bomID int64,
 ) error {
 	records, err := odm_model.ListPendingBOMUpdateRecords(
 		ctx,
 		productVersionID,
+		workspaceUUID,
 	)
 	if err != nil {
 		return err
@@ -507,17 +548,33 @@ func normalizeBOMLineInput(input *BOMLineInput) error {
 
 // ValidatePendingBOMChanges verifies that every staged BOM change
 // still matches the current formal BOM data.
+func ensureNoUnassignedPendingBOMChanges(ctx context.Context, productVersionID int64) error {
+	count, err := odm_model.CountUnassignedPendingBOMUpdateRecords(ctx, productVersionID)
+	if err != nil {
+		return fmt.Errorf("检查历史未归属BOM变更失败: %w", err)
+	}
+	if count > 0 {
+		return fmt.Errorf("发现%d条历史待变更BOM记录没有Workspace归属。系统未自动分配这些记录；请先人工核对处理，避免历史变更丢失或串批", count)
+	}
+	return nil
+}
+
 func ValidatePendingBOMChanges(
 	ctx context.Context,
 	productVersionID int64,
+	workspaceUUID string,
 ) error {
-	if productVersionID <= 0 {
+	if err := ensureNoUnassignedPendingBOMChanges(ctx, productVersionID); err != nil {
+		return err
+	}
+	if productVersionID <= 0 || strings.TrimSpace(workspaceUUID) == "" {
 		return fmt.Errorf("产品版本ID无效")
 	}
 
 	records, err := odm_model.ListPendingBOMUpdateRecords(
 		ctx,
 		productVersionID,
+		workspaceUUID,
 	)
 	if err != nil {
 		return err
@@ -624,8 +681,9 @@ func ValidatePendingBOMChanges(
 func LockPendingBOMChanges(
 	ctx context.Context,
 	productVersionID int64,
+	workspaceUUID string,
 ) ([]*odm_model.BOMUpdateRecord, error) {
-	if productVersionID <= 0 {
+	if productVersionID <= 0 || strings.TrimSpace(workspaceUUID) == "" {
 		return nil, fmt.Errorf("产品版本ID无效")
 	}
 
@@ -637,6 +695,7 @@ func LockPendingBOMChanges(
 
 		err := db.GetEngine(txCtx).
 			Where("product_version_id = ?", productVersionID).
+			And("workspace_uuid = ?", workspaceUUID).
 			And("update_status = ?", odm_model.BOMUpdatePending).
 			Asc("id").
 			Find(&records)
@@ -709,11 +768,13 @@ func ResetCommittingBOMChanges(
 func ApplyCommittedBOMChanges(
 	ctx context.Context,
 	productVersionID int64,
+	workspaceUUID string,
 	commitSHA string,
 ) error {
+	workspaceUUID = strings.TrimSpace(workspaceUUID)
 	commitSHA = strings.TrimSpace(commitSHA)
 
-	if productVersionID <= 0 || commitSHA == "" {
+	if productVersionID <= 0 || workspaceUUID == "" || commitSHA == "" {
 		return fmt.Errorf("产品版本或Commit SHA无效")
 	}
 
@@ -722,6 +783,7 @@ func ApplyCommittedBOMChanges(
 
 		err := db.GetEngine(txCtx).
 			Where("product_version_id = ?", productVersionID).
+			And("workspace_uuid = ?", workspaceUUID).
 			And("update_status = ?", odm_model.BOMUpdateCommitting).
 			Asc("id").
 			Find(&records)
@@ -735,6 +797,7 @@ func ApplyCommittedBOMChanges(
 
 			err := db.GetEngine(txCtx).
 				Where("product_version_id = ?", productVersionID).
+				And("workspace_uuid = ?", workspaceUUID).
 				And("update_status = ?", odm_model.BOMUpdateCommitted).
 				And("commit_sha = ?", commitSHA).
 				Find(&committed)

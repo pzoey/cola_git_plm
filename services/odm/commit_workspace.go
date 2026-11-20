@@ -822,6 +822,7 @@ func persistWorkspaceCommitSHA(
 		if err := odm_model.PersistCommittingBOMCommitSHA(
 			txCtx,
 			workspace.ProductVersionID,
+			workspace.WorkspaceUUID,
 			commitSHA,
 		); err != nil {
 			return err
@@ -922,16 +923,21 @@ func CommitODMWorkspace(
 		return "", err
 	}
 
-	bomPending, err := odm_model.ListPendingBOMUpdateRecords(ctx, versionID)
+	bomPending, err := odm_model.ListPendingBOMUpdateRecords(ctx, versionID, workspace.WorkspaceUUID)
 	if err != nil {
 		return "", err
+	}
+	if count, countErr := odm_model.CountUnassignedPendingBOMUpdateRecords(ctx, versionID); countErr != nil {
+		return "", fmt.Errorf("检查历史未归属BOM变更失败: %w", countErr)
+	} else if count > 0 {
+		return "", fmt.Errorf("发现%d条历史待变更BOM记录没有Workspace归属，系统不会猜测归属或将其纳入本次提交", count)
 	}
 	if len(changes) == 0 && len(bomPending) == 0 {
 		return "", fmt.Errorf("当前没有待提交的工程变更")
 	}
 
 	// 2. 校验 BOM before_data。
-	if err := ValidatePendingBOMChanges(ctx, versionID); err != nil {
+	if err := ValidatePendingBOMChanges(ctx, versionID, workspace.WorkspaceUUID); err != nil {
 		return "", fmt.Errorf("BOM一致性校验失败: %w", err)
 	}
 
@@ -1072,7 +1078,7 @@ func CommitODMWorkspace(
 	workspace.CommitMessage = message
 
 	// 9. 锁定BOM变更。
-	bomChanges, err := LockPendingBOMChanges(ctx, versionID)
+	bomChanges, err := LockPendingBOMChanges(ctx, versionID, workspace.WorkspaceUUID)
 	if err != nil {
 		_, resetErr := db.GetEngine(ctx).
 			Where(
@@ -1198,6 +1204,7 @@ func CommitODMWorkspace(
 	if err := ApplyCommittedBOMChanges(
 		ctx,
 		versionID,
+		workspace.WorkspaceUUID,
 		commitSHA,
 	); err != nil {
 		return commitSHA, fmt.Errorf(

@@ -56,6 +56,8 @@ type BOMUpdateRecord struct {
 	ID int64 `xorm:"pk autoincr"`
 
 	ProductVersionID int64 `xorm:"NOT NULL INDEX"`
+	// Nullable only for historical records that cannot be safely attributed.
+	WorkspaceUUID string `xorm:"VARCHAR(36) INDEX"`
 	BOMID            int64 `xorm:"NOT NULL DEFAULT 0 INDEX"`
 
 	Operation string `xorm:"VARCHAR(20) NOT NULL INDEX"`
@@ -148,6 +150,9 @@ func CreateBOMUpdateRecord(
 		return fmt.Errorf("产品版本不能为空")
 	}
 
+	if strings.TrimSpace(record.WorkspaceUUID) == "" {
+		return fmt.Errorf("BOM变更必须归属明确的工程工作区")
+	}
 	if record.CreatedBy <= 0 {
 		return fmt.Errorf("创建人不能为空")
 	}
@@ -246,12 +251,35 @@ func ListBOMUpdateRecords(
 func ListPendingBOMUpdateRecords(
 	ctx context.Context,
 	productVersionID int64,
+	workspaceUUID string,
 ) ([]*BOMUpdateRecord, error) {
-	return ListBOMUpdateRecords(
-		ctx,
-		productVersionID,
-		BOMUpdatePending,
-	)
+	workspaceUUID = strings.TrimSpace(workspaceUUID)
+	if productVersionID <= 0 || workspaceUUID == "" {
+		return nil, fmt.Errorf("产品版本或工作区UUID无效")
+	}
+	records := make([]*BOMUpdateRecord, 0)
+	err := db.GetEngine(ctx).
+		Where("product_version_id = ?", productVersionID).
+		And("workspace_uuid = ?", workspaceUUID).
+		And("update_status = ?", BOMUpdatePending).
+		Desc("created_at").Desc("id").Find(&records)
+	if err != nil {
+		return nil, fmt.Errorf("ListPendingBOMUpdateRecords: %w", err)
+	}
+	return records, nil
+}
+
+// CountUnassignedPendingBOMUpdateRecords counts legacy pending/committing records
+// whose original workspace cannot be proven. They are retained and never auto-bound.
+func CountUnassignedPendingBOMUpdateRecords(ctx context.Context, productVersionID int64) (int64, error) {
+	if productVersionID <= 0 {
+		return 0, fmt.Errorf("产品版本ID无效")
+	}
+	return db.GetEngine(ctx).
+		Where("product_version_id = ?", productVersionID).
+		And("update_status IN (?, ?)", BOMUpdatePending, BOMUpdateCommitting).
+		And("(workspace_uuid IS NULL OR workspace_uuid = '')").
+		Count(new(BOMUpdateRecord))
 }
 
 // ListBOMUpdateRecordsByCommitSHA returns BOM changes persisted for one Git commit.
@@ -391,9 +419,11 @@ func UpdateBOMUpdateRecordStatus(
 func PersistCommittingBOMCommitSHA(
 	ctx context.Context,
 	productVersionID int64,
+	workspaceUUID string,
 	commitSHA string,
 ) error {
-	if productVersionID <= 0 || strings.TrimSpace(commitSHA) == "" {
+	workspaceUUID = strings.TrimSpace(workspaceUUID)
+	if productVersionID <= 0 || workspaceUUID == "" || strings.TrimSpace(commitSHA) == "" {
 		return fmt.Errorf("产品版本或Commit SHA无效")
 	}
 
@@ -404,6 +434,7 @@ func PersistCommittingBOMCommitSHA(
 
 		err := db.GetEngine(txCtx).
 			Where("product_version_id = ?", productVersionID).
+			And("workspace_uuid = ?", workspaceUUID).
 			And("update_status = ?", BOMUpdateCommitting).
 			Asc("id").
 			Find(&records)
