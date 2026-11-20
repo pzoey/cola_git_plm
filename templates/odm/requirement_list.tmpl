@@ -1,0 +1,65 @@
+{{template "base/head" .}}
+
+<div role="main" aria-label="需求库" class="page-content odm-page">
+	<div class="ui container">
+		{{template "base/alert" .}}
+		<nav class="odm-breadcrumb" aria-label="面包屑">
+			<a href="{{AppSubUrl}}/odm">工作台</a><span class="sep">/</span><span>需求库</span>
+		</nav>
+		<div class="odm-page-header">
+			<div class="odm-page-header-main">
+				<h1 class="odm-page-title">需求库</h1>
+				<div class="odm-page-desc">统一登记客户诉求，持续记录需求澄清、跟进与业务状态</div>
+			</div>
+			<div class="odm-page-actions">
+				<a class="ui primary button" href="{{AppSubUrl}}/odm/requirements/new">{{svg "octicon-plus"}} 登记需求</a>
+			</div>
+		</div>
+		<form method="get" action="{{AppSubUrl}}/odm/requirements" class="ui form">
+			<div class="odm-toolbar">
+				<div class="odm-search">
+					<input type="text" name="q" value="{{.Keyword}}" placeholder="搜索需求编号、标题或描述">
+					<button class="ui button" type="submit">{{svg "octicon-search"}}</button>
+				</div>
+				<div class="field">
+					<select name="status" onchange="this.form.submit()">
+						<option value="">全部状态</option>
+						<option value="open" {{if eq .Status "open"}}selected{{end}}>待跟进</option>
+						<option value="in_progress" {{if eq .Status "in_progress"}}selected{{end}}>处理中</option>
+						<option value="closed" {{if eq .Status "closed"}}selected{{end}}>已关闭</option>
+					</select>
+				</div>
+			</div>
+		</form>
+		<div class="odm-section-meta">
+			<strong>客户需求</strong><span class="text grey tw-text-sm">共 {{.Total}} 条</span>
+		</div>
+		{{if .Requirements}}
+			<div class="odm-table-wrap">
+				<table class="ui very basic table">
+					<thead><tr><th>需求编号 / 标题</th><th>客户</th><th>类型</th><th>归属</th><th>状态</th><th>更新时间</th></tr></thead>
+					<tbody>
+						{{range $item := .Requirements}}
+							<tr>
+								<td><a href="{{AppSubUrl}}/odm/requirements/{{$item.ID}}"><code>{{$item.RequirementCode}}</code><br><strong>{{$item.Title}}</strong></a></td>
+								<td>{{$item.CustomerID}}</td>
+								<td>{{if $item.RequirementType}}{{$item.RequirementType}}{{else}}—{{end}}</td>
+								<td>{{if gt $item.ProjectID 0}}项目 #{{$item.ProjectID}}{{else}}独立需求{{end}}</td>
+								<td>{{if eq $item.Status "closed"}}<span class="ui grey label">已关闭</span>{{else if eq $item.Status "in_progress"}}<span class="ui blue label">处理中</span>{{else}}<span class="ui yellow label">待跟进</span>{{end}}</td>
+								<td>{{DateUtils.TimeSince $item.UpdatedAt}}</td>
+							</tr>
+						{{end}}
+					</tbody>
+				</table>
+			</div>
+			{{template "base/paginate" .}}
+		{{else}}
+			<div class="ui segment odm-empty">
+				<div class="odm-empty-title">暂无需求记录</div>
+				<div class="odm-empty-desc">可以先登记独立客户需求，后续再归属销售项目。</div>
+				<a class="ui primary button" href="{{AppSubUrl}}/odm/requirements/new">登记第一条需求</a>
+			</div>
+		{{end}}
+	</div>
+</div>
+{{template "base/footer" .}}
