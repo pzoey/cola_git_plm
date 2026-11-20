@@ -1,8 +1,39 @@
 -- READ ONLY: candidate field names from SDD / follow-up design, not claimed as implemented.
 -- READY_FOR_REVIEW means fields exist, not correctness. Approvals, board and delivery need final design adapters.
 -- When final migration uses different names, update this script under that migration task. Never create columns here.
+-- W08 requires workspace_id + a Workspace/status lookup index; W09 requires revision/hash for CAS.
+-- W10 currently reuses commit_message/commit_sha/status; column presence does not prove recovery behavior.
 SELECT 'TARGET-REQ' AS check_id, CASE WHEN (SELECT COUNT(DISTINCT column_name) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='odm_project_requirement' AND column_name IN ('id','project_id','product_version_id','owner_id'))=4 THEN 'READY_FOR_REVIEW' ELSE 'BLOCKED_SCHEMA' END AS result;
 SELECT 'TARGET-TASK-SOURCE' AS check_id, CASE WHEN (SELECT COUNT(DISTINCT column_name) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='odm_project_task' AND column_name IN ('source_type','source_id'))=2 THEN 'READY_FOR_REVIEW' ELSE 'BLOCKED_SCHEMA' END AS result;
 SELECT 'TARGET-WORKSPACE-SNAPSHOT' AS check_id, CASE WHEN (SELECT COUNT(DISTINCT column_name) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='odm_commit_workspace' AND column_name IN ('task_id','task_code_snapshot','task_title_snapshot','task_source_type_snapshot','task_source_id_snapshot','task_linked_by','task_linked_at'))=7 THEN 'READY_FOR_REVIEW' ELSE 'BLOCKED_SCHEMA' END AS result;
 SELECT 'TARGET-BOM-BATCH' AS check_id, CASE WHEN (SELECT COUNT(DISTINCT column_name) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='odm_bom_update_record' AND column_name IN ('workspace_id'))=1 THEN 'READY_FOR_REVIEW' ELSE 'BLOCKED_SCHEMA' END AS result;
 SELECT 'TARGET-APPROVAL-DELIVERY-BOARD' AS check_id, 'NEEDS_FINAL_SCHEMA_ADAPTER' AS result;
+
+-- W08: field and index readiness. Legacy rows may remain NULL; new writes must be bound by Service.
+SELECT 'TARGET-W08-BOM-BATCH-INDEX' AS check_id,
+CASE WHEN EXISTS (
+  SELECT INDEX_NAME
+  FROM information_schema.STATISTICS
+  WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='odm_bom_update_record'
+  GROUP BY INDEX_NAME
+  HAVING COUNT(DISTINCT CASE WHEN COLUMN_NAME IN ('workspace_id','update_status') THEN COLUMN_NAME END)=2
+) THEN 'READY_FOR_REVIEW' ELSE 'BLOCKED_SCHEMA' END AS result;
+
+-- W09: optimistic concurrency fields; presence is not proof that CAS is correctly implemented.
+SELECT 'TARGET-W09-WORKSPACE-CAS' AS check_id,
+CASE WHEN (SELECT COUNT(DISTINCT column_name) FROM information_schema.columns
+  WHERE table_schema=DATABASE() AND table_name='odm_commit_workspace'
+  AND column_name IN ('workspace_revision','content_hash'))=2
+THEN 'READY_FOR_REVIEW' ELSE 'BLOCKED_SCHEMA' END AS result;
+
+-- W10: current recovery credentials are reused; this only checks the required columns exist.
+SELECT 'TARGET-W10-WORKSPACE-RECOVERY' AS check_id,
+CASE WHEN
+  (SELECT COUNT(DISTINCT column_name) FROM information_schema.columns
+   WHERE table_schema=DATABASE() AND table_name='odm_commit_workspace'
+   AND column_name IN ('commit_message','commit_sha','status'))=3
+  AND
+  (SELECT COUNT(DISTINCT column_name) FROM information_schema.columns
+   WHERE table_schema=DATABASE() AND table_name='odm_bom_update_record'
+   AND column_name IN ('commit_sha','update_status'))=2
+THEN 'READY_FOR_REVIEW' ELSE 'BLOCKED_SCHEMA' END AS result;
