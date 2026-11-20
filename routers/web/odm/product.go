@@ -249,7 +249,22 @@ func ProductDetail(ctx *context.Context) {
 	}
 
 	if activeTab == "bom" && currentVersion != nil {
-		bomLines, err := odm_service.ListBOMLines(ctx, currentVersion.ID)
+		workspace, _, err := odm_service.GetCommitWorkspaceChanges(
+			ctx,
+			ctx.Doer,
+			productID,
+			currentVersion.ID,
+		)
+		if err != nil {
+			ctx.ServerErrorAuto(err)
+			return
+		}
+
+		bomLines, err := odm_service.ListBOMLines(
+			ctx,
+			currentVersion.ID,
+			workspace.WorkspaceUUID,
+		)
 		if err != nil {
 			ctx.ServerErrorAuto(err)
 			return
