@@ -1,0 +1,76 @@
+{{template "base/head" .}}
+
+<div role="main" aria-label="需求详情" class="page-content odm-page">
+	<div class="ui container">
+		{{template "base/alert" .}}
+		<nav class="odm-breadcrumb" aria-label="面包屑">
+			<a href="{{AppSubUrl}}/odm">工作台</a><span class="sep">/</span><a href="{{AppSubUrl}}/odm/requirements">需求库</a><span class="sep">/</span><span>{{.Requirement.RequirementCode}}</span>
+		</nav>
+		<div class="odm-detail-header">
+			<div class="odm-page-header-main">
+				<div class="odm-detail-code"><code>{{.Requirement.RequirementCode}}</code></div>
+				<h1 class="odm-detail-title">{{.Requirement.Title}}</h1>
+				<div class="odm-detail-meta">{{.Customer.CustomerName}} · {{if .Project}}<a href="{{AppSubUrl}}/odm/projects/{{.Project.ID}}">{{.Project.ProjectName}}</a>{{else}}独立需求{{end}}</div>
+			</div>
+			<div class="odm-page-actions">
+				<a class="ui button" href="{{AppSubUrl}}/odm/requirements">返回需求库</a>
+				{{if ne .Requirement.Status "closed"}}
+					<form method="post" action="{{AppSubUrl}}/odm/requirements/{{.Requirement.ID}}/status">{{.CsrfTokenHtml}}<input type="hidden" name="status" value="closed"><button class="ui button" type="submit">关闭需求</button></form>
+				{{end}}
+			</div>
+		</div>
+		<div class="odm-layout">
+			<div class="odm-layout-main">
+				<div class="ui segment odm-panel">
+					<div class="odm-panel-header"><h3 class="odm-panel-title">需求内容</h3></div>
+					<div class="odm-side-meta-item"><div class="odm-side-meta-label">需求描述</div><div class="odm-pre">{{if .Requirement.Description}}{{.Requirement.Description}}{{else}}尚未补充{{end}}</div></div>
+					<div class="odm-side-meta-item"><div class="odm-side-meta-label">预期结果</div><div class="odm-pre">{{if .Requirement.ExpectedResult}}{{.Requirement.ExpectedResult}}{{else}}尚未补充{{end}}</div></div>
+					<div class="odm-side-meta-item"><div class="odm-side-meta-label">验收要求</div><div class="odm-pre">{{if .Requirement.AcceptanceCriteria}}{{.Requirement.AcceptanceCriteria}}{{else}}尚未补充{{end}}</div></div>
+				</div>
+				<div class="ui segment odm-panel">
+					<div class="odm-panel-header"><h3 class="odm-panel-title">沟通跟进</h3></div>
+					<form class="ui form" method="post" action="{{AppSubUrl}}/odm/requirements/{{.Requirement.ID}}/followups">
+						{{.CsrfTokenHtml}}
+						<div class="two fields">
+							<div class="field"><label>沟通时间</label><input type="datetime-local" name="contacted_at"></div>
+							<div class="field"><label>沟通对象</label><input name="contact_person" placeholder="客户联系人"></div>
+						</div>
+						<div class="required field"><label>沟通内容</label><textarea name="content" rows="3" required></textarea></div>
+						<div class="field"><label>下一步计划</label><textarea name="next_step" rows="2"></textarea></div>
+						<button class="ui primary button" type="submit">记录跟进</button>
+					</form>
+					<div class="ui divider"></div>
+					{{range .Followups}}
+						<div class="odm-side-meta-item">
+							<div class="odm-side-meta-label">{{DateUtils.TimeSince .ContactedAt}} · {{.ContactPerson}}</div>
+							<div class="odm-pre">{{.Content}}</div>
+							{{if .NextStep}}<div class="text grey">下一步：{{.NextStep}}</div>{{end}}
+						</div>
+					{{else}}
+						<div class="text grey">暂无跟进记录</div>
+					{{end}}
+				</div>
+				<div class="ui segment odm-panel">
+					<div class="odm-panel-header"><h3 class="odm-panel-title">需求确认记录</h3></div>
+					{{range .Confirmations}}
+						<div class="odm-side-meta-item"><strong>{{.ConfirmationType}} · {{.Conclusion}}</strong><div class="odm-pre">{{.Remark}}</div>{{if .Evidence}}<div class="text grey">依据：{{.Evidence}}</div>{{end}}</div>
+					{{else}}
+						<div class="text grey">尚无确认记录；内部评审与客户确认应分别留痕。</div>
+					{{end}}
+				</div>
+			</div>
+			<aside class="odm-layout-side">
+				<div class="ui segment odm-panel odm-side-meta">
+					<div class="odm-panel-header"><h3 class="odm-panel-title">需求属性</h3></div>
+					<div class="odm-side-meta-item"><div class="odm-side-meta-label">需求状态</div><strong>{{if eq .Requirement.Status "closed"}}已关闭{{else if eq .Requirement.Status "in_progress"}}处理中{{else}}待跟进{{end}}</strong></div>
+					<div class="odm-side-meta-item"><div class="odm-side-meta-label">需求类型</div><strong>{{if .Requirement.RequirementType}}{{.Requirement.RequirementType}}{{else}}未分类{{end}}</strong></div>
+					<div class="odm-side-meta-item"><div class="odm-side-meta-label">内部评审</div><strong>{{.Requirement.InternalReviewStatus}}</strong></div>
+					<div class="odm-side-meta-item"><div class="odm-side-meta-label">客户确认</div><strong>{{.Requirement.CustomerConfirmStatus}}</strong></div>
+					<div class="odm-side-meta-item"><div class="odm-side-meta-label">负责人</div><strong>用户 #{{.Requirement.OwnerID}}</strong></div>
+					<div class="odm-side-meta-item"><div class="odm-side-meta-label">创建时间</div><strong>{{DateUtils.TimeSince .Requirement.CreatedAt}}</strong></div>
+				</div>
+			</aside>
+		</div>
+	</div>
+</div>
+{{template "base/footer" .}}
