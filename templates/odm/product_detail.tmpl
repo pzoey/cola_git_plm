@@ -754,30 +754,40 @@
 	</div>
 </div>
 {{if and .CurrentVersion .CanWriteCode (not .HasPendingRelease)}}
-<dialog id="product-release-modal" class="modal-dialog">
-	<div class="header">
-		发布正式版本
-		<button class="close-modal" type="button" aria-label="关闭"></button>
-	</div>
-	<form class="ui form" method="post" action="{{AppSubUrl}}/odm/products/{{.Product.ID}}/releases">
-		<div class="content">
-			<div class="ui info message">
-				创建发版任务前，系统会检查所有用户的待提交文件和物料清单变更，并冻结当前变更编号与物料清单快照。
-			</div>
-			<input type="hidden" name="_csrf" value="{{.CsrfToken}}">
-			<input type="hidden" name="version_id" value="{{.CurrentVersionID}}">
-			<div class="field">
-				<label>发版 Tag</label>
-				<input type="text" name="tag_name" placeholder="例如 v1.0.0" required>
-			</div>
-		</div>
-		<div class="actions">
-			<button class="ui cancel button" type="button">取消</button>
-			<button class="ui primary button" type="submit">
-				{{svg "octicon-tag"}} 创建发版任务
-			</button>
-		</div>
-	</form>
+<dialog id="product-release-modal" class="modal-dialog odm-release-dialog" aria-labelledby="odm-release-dialog-title">
+    <div class="header">
+        <span id="odm-release-dialog-title">{{svg "octicon-tag"}} 发布正式版本</span>
+        <button class="close-modal" type="button" aria-label="关闭发布窗口"></button>
+    </div>
+    <form class="ui form" method="post" action="{{AppSubUrl}}/odm/products/{{.Product.ID}}/releases">
+        <div class="content">
+            <div class="odm-release-context">
+                <div class="odm-release-context-label">本次发布对象</div>
+                <div class="odm-release-product">{{.Product.ProductName}} <code>{{.Product.ProductCode}}</code></div>
+                <div class="odm-release-version">{{svg "octicon-versions"}} {{if .CurrentVersion.VersionName}}{{.CurrentVersion.VersionName}}{{else}}{{.CurrentVersion.VersionCode}}{{end}} <span class="ui small blue label">{{.CurrentVersion.VersionCode}}</span></div>
+            </div>
+            <div class="ui info message">
+                {{svg "octicon-info"}} 提交后将创建发版审批任务，审批通过后才会创建正式发布标签。
+                系统将在提交时检查所有用户的待提交工程资料及 BOM 变更，并校验发布条件。
+            </div>
+            <input type="hidden" name="_csrf" value="{{.CsrfToken}}">
+            <input type="hidden" name="version_id" value="{{.CurrentVersionID}}">
+            <div class="required field">
+                <label for="odm-release-tag">发版 Tag</label>
+                <input id="odm-release-tag" type="text" name="tag_name" placeholder="例如 v1.0.0" autocomplete="off" required>
+                <div class="odm-release-help">用于标识本次正式发布，请确认名称后提交。</div>
+            </div>
+            <div class="odm-release-check">
+                <strong>发布前确认</strong>
+                <p>当前版本的工程资料与物料清单变更应已全部提交。若仍有待提交变更，请先前往
+                    <a href="{{AppSubUrl}}/odm/products/{{.Product.ID}}/workspace?version_id={{.CurrentVersionID}}">工程变更工作区</a>处理。</p>
+            </div>
+        </div>
+        <div class="actions">
+            <button class="ui cancel button" type="button">取消</button>
+            <button class="ui primary button" type="submit">{{svg "octicon-tag"}} 创建发版任务</button>
+        </div>
+    </form>
 </dialog>
 {{end}}
 
@@ -805,5 +815,23 @@
 .odm-product-detail-page .odm-product-side-version{font-size:18px;font-weight:650;overflow-wrap:anywhere;margin:10px 0 5px}
 .odm-product-detail-page .odm-layout-side .odm-panel{padding:17px}
 @media(max-width:900px){.odm-product-detail-page .odm-product-detail-layout{grid-template-columns:minmax(0,1fr)}.odm-product-detail-page .odm-product-version-hero{padding:16px}.odm-product-detail-page .ui.bottom.attached.segment{padding:14px}.odm-product-detail-page .odm-tab-menu .item{padding:10px!important}}
+
+.odm-release-dialog{width:min(560px,calc(100vw - 24px));max-width:100%;border:1px solid #dfe8f2;border-radius:12px;box-shadow:0 18px 50px rgba(28,50,80,.18);overflow:hidden}
+.odm-release-dialog .header{color:#20344e;font-weight:650}
+.odm-release-dialog .content{padding:18px 22px}
+.odm-release-context{background:#f3f6fb;border:1px solid #e3eaf3;border-radius:9px;padding:14px 16px;margin-bottom:16px}
+.odm-release-context-label{font-size:12px;color:#657890;margin-bottom:7px}
+.odm-release-product{font-size:15px;font-weight:650;color:#20344e;overflow-wrap:anywhere}
+.odm-release-product code{font-size:12px;font-weight:400;color:#61758b;margin-left:6px}
+.odm-release-version{margin-top:9px;color:#355d88;display:flex;align-items:center;flex-wrap:wrap;gap:7px;overflow-wrap:anywhere}
+.odm-release-dialog .ui.info.message{font-size:13px;line-height:1.6}
+.odm-release-dialog .field label{font-weight:600}
+.odm-release-help{font-size:12px;color:#6a7d92;margin-top:6px}
+.odm-release-check{margin-top:16px;border-top:1px solid #e5ebf2;padding-top:13px;color:#53657b;font-size:13px;line-height:1.6}
+.odm-release-check strong{color:#29425f}
+.odm-release-check p{margin:6px 0 0}
+.odm-release-dialog .actions{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px;padding:14px 22px;border-top:1px solid #e5ebf2}
+.odm-release-dialog .actions .ui.button{margin:0}
+@media(max-width:600px){.odm-release-dialog .content{padding:14px}.odm-release-dialog .actions{padding:12px 14px}.odm-release-context{padding:12px}}
 </style>
 {{template "base/footer" .}}
