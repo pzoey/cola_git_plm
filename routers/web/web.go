@@ -658,6 +658,11 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 		odm.RecoverWorkspacePost,
 	)
 
+	m.Post("/odm/products/{id}/workspace/reprepare",
+		reqSignIn,
+		odm.ReprepareWorkspacePost,
+	)
+
 	m.Post("/odm/products/{id}/workspace/upload",
 		reqSignIn,
 		odm.UploadWorkspaceFile,
