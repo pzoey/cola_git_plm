@@ -1928,3 +1928,12 @@ a.odm-stat-card.ui.segment:hover {
 @media(max-width:992px){.odm-project-detail-page .odm-layout{grid-template-columns:1fr}.odm-project-detail-page .odm-layout-side{order:2}.odm-project-detail-page .odm-layout-main{order:1}}
 @media(max-width:767px){.odm-project-detail-page{padding-left:10px;padding-right:10px}.odm-project-detail-page .odm-detail-header{padding:18px}.odm-project-detail-page .odm-detail-title{font-size:22px}.odm-project-detail-page .odm-project-detail-actions{justify-content:flex-start}.odm-project-detail-page .odm-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.odm-project-detail-page .odm-panel.ui.segment{padding:14px}}
 @media(max-width:420px){.odm-project-detail-page .odm-stat-grid{grid-template-columns:1fr 1fr;gap:8px}.odm-project-detail-page .odm-stat-card.ui.segment{padding:12px}.odm-project-detail-page .odm-stat-value{font-size:18px}}
+
+/* Keep project identity and lifecycle controls in the local context rail. */
+.odm-project-detail-page .odm-project-basic-panel .odm-project-basic-row{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:9px 0;border-bottom:1px solid #f0f2f7;font-size:12px}
+.odm-project-detail-page .odm-project-basic-panel .odm-project-basic-row:last-child{border-bottom:0}
+.odm-project-detail-page .odm-project-basic-panel .odm-project-basic-row>span{flex:0 0 auto;color:#8793a7}
+.odm-project-detail-page .odm-project-basic-panel .odm-project-basic-row>strong{min-width:0;text-align:right;color:#475569;overflow-wrap:anywhere}
+.odm-project-detail-page .odm-layout-side .odm-project-lifecycle-panel{padding:16px}
+.odm-project-detail-page .odm-layout-side .odm-project-lifecycle-panel .three.fields{display:grid;grid-template-columns:1fr;gap:8px;margin:0 0 10px}
+.odm-project-detail-page .odm-layout-side .odm-project-lifecycle-panel .three.fields>.field{width:100%;padding:0}
