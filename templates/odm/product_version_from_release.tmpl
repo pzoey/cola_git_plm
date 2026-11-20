@@ -1,25 +1,52 @@
 {{template "base/head" .}}
-<div class="page-content odm-page">
-	<div class="ui container">
-		{{template "base/alert" .}}
-		{{template "odm/product_wizard_header" .}}
-		{{template "odm/product_wizard_baseline" .}}
-		{{if .WizardReady}}
-			<form class="ui form odm-product-wizard-form" method="post" action="{{AppSubUrl}}/odm/products/{{.Product.ID}}/versions">
-				{{.CsrfTokenHtml}}
-				<input type="hidden" name="source_version_id" value="{{.SourceVersionID}}">
-				<input type="hidden" name="release_id" value="{{.Form.ReleaseID}}">
-				{{template "odm/product_wizard_version_fields" .}}
-				<div class="ui info message">产品档案保持不变；新研发版本从所选正式发布基线建立，并继承该次发布的 BOM。</div>
-				<div class="odm-wizard-actions">
-					<a class="ui button" href="{{.WizardReturnURL}}">取消</a>
-					<a class="ui button" href="{{AppSubUrl}}/odm/products/new?mode=upgrade">返回选择产品</a>
-					<button class="ui primary button" type="submit">创建升级版本</button>
-				</div>
-			</form>
-		{{else}}
-			<div class="odm-wizard-actions"><a class="ui button" href="{{.WizardReturnURL}}">取消</a><a class="ui button" href="{{AppSubUrl}}/odm/products/new?mode=upgrade">返回选择产品</a></div>
-		{{end}}
-	</div>
-</div>
+<main class="page-content odm-page odm-upgrade-page">
+ <div class="ui container odm-upgrade-container">
+  {{template "odm/product_wizard_header" .}}
+  {{template "base/alert" .}}
+  <div class="odm-upgrade-intro"><strong>在原产品下创建新研发版本</strong><span>产品主档及工程仓库保持不变；新版本以选定的正式发布为基线，继承该次发布的 BOM。</span></div>
+  <div class="odm-upgrade-baseline">{{template "odm/product_wizard_baseline" .}}</div>
+  {{if .WizardReady}}
+   <form class="ui form odm-product-wizard-form odm-upgrade-form" method="post" action="{{AppSubUrl}}/odm/products/{{.Product.ID}}/versions">
+    {{.CsrfTokenHtml}}
+    <input type="hidden" name="source_version_id" value="{{.SourceVersionID}}">
+    <input type="hidden" name="release_id" value="{{.Form.ReleaseID}}">
+    <div class="odm-upgrade-version">{{template "odm/product_wizard_version_fields" .}}</div>
+    <div class="odm-upgrade-note">{{svg "octicon-info" 16}} 创建后将进入新研发版本详情。版本编号为必填项；正式发布基线创建后不可在此表单中修改。</div>
+    <div class="odm-upgrade-actions">
+     <a class="ui button" href="{{.WizardReturnURL}}">取消并返回产品</a>
+     <a class="ui button" href="{{AppSubUrl}}/odm/products/new?mode=upgrade">重新选择产品</a>
+     <button class="ui primary button" type="submit">{{svg "octicon-git-branch" 16}} 创建升级版本</button>
+    </div>
+   </form>
+  {{else}}
+   <div class="odm-upgrade-empty"><strong>{{if .Releases}}尚未选定正式发布基线{{else}}没有可用的正式发布基线{{end}}</strong><p>{{if .Releases}}请在上方选择发布记录并点击“使用此发布基线”，然后填写新版本信息。{{else}}请先为来源产品完成正式发布，或返回选择其他来源产品。{{end}}</p></div>
+   <div class="odm-upgrade-actions"><a class="ui button" href="{{.WizardReturnURL}}">取消并返回产品</a><a class="ui button" href="{{AppSubUrl}}/odm/products/new?mode=upgrade">重新选择产品</a></div>
+  {{end}}
+ </div>
+</main>
+<style>
+.odm-upgrade-page{background:#f3f6fb;min-height:calc(100vh - 110px);padding-bottom:44px}
+.odm-upgrade-container{max-width:1080px!important}
+.odm-upgrade-intro{display:flex;flex-direction:column;gap:5px;background:#edf4fc;border:1px solid #d5e4f5;border-radius:10px;padding:15px 20px;margin:16px 0;color:#304b67}
+.odm-upgrade-intro strong{font-size:15px}.odm-upgrade-intro span{font-size:13px;line-height:1.6}
+.odm-upgrade-baseline>.ui.segment,.odm-upgrade-baseline>form>.ui.segment,.odm-upgrade-version>.ui.segment{background:#fff;border:1px solid #dce5f0;border-radius:12px;box-shadow:0 2px 8px #203b5810;padding:20px 24px;margin:0 0 16px}
+.odm-upgrade-page h2.ui.dividing.header{font-size:17px;color:#24384e;padding-bottom:12px;margin-bottom:18px}
+.odm-upgrade-page h3.ui.dividing.header{font-size:15px;color:#35485e;margin-top:22px}
+.odm-upgrade-page .odm-kv-row{display:flex;gap:16px;align-items:baseline;min-width:0;padding:5px 0;overflow-wrap:anywhere}
+.odm-upgrade-page .odm-kv-label{flex:0 0 90px;color:#75869a}
+.odm-upgrade-page .odm-kv-row strong,.odm-upgrade-page .ui.message,.odm-upgrade-page code{overflow-wrap:anywhere;word-break:break-word}
+.odm-upgrade-page .ui.form .field>label{font-weight:600;color:#35485e;margin-bottom:7px}
+.odm-upgrade-page .ui.form input,.odm-upgrade-page .ui.form select,.odm-upgrade-page .ui.form textarea{max-width:100%;border-color:#d6e0eb;border-radius:7px}
+.odm-upgrade-page .ui.form select{width:100%;text-overflow:ellipsis}
+.odm-upgrade-version .two.fields,#version-attributes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px 20px}
+.odm-upgrade-version .two.fields>.field,#version-attributes>.field{width:auto!important;min-width:0;margin:0!important;padding:0!important}
+.odm-upgrade-version #version-attributes>.muted{grid-column:1/-1}
+.odm-upgrade-note{display:flex;gap:8px;align-items:flex-start;font-size:13px;line-height:1.6;color:#637b93;margin:10px 0 16px}
+.odm-upgrade-note svg{flex:none;margin-top:2px}
+.odm-upgrade-empty{background:#fff;border:1px dashed #cbd9e8;border-radius:10px;padding:20px 24px;margin-bottom:16px;color:#35485e}
+.odm-upgrade-empty p{margin:7px 0 0;color:#75869a}
+.odm-upgrade-actions{display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap;padding:8px 0}
+.odm-upgrade-actions .button{margin:0}
+@media(max-width:700px){.odm-upgrade-baseline>.ui.segment,.odm-upgrade-baseline>form>.ui.segment,.odm-upgrade-version>.ui.segment{padding:17px 15px}.odm-upgrade-version .two.fields,#version-attributes{grid-template-columns:minmax(0,1fr)}.odm-upgrade-page .odm-kv-row{flex-direction:column;gap:2px}.odm-upgrade-page .odm-kv-label{flex-basis:auto}.odm-upgrade-actions .button{flex:1 1 100%;text-align:center}}
+</style>
 {{template "base/footer" .}}
