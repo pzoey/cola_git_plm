@@ -716,44 +716,45 @@ func ApplyCommittedBOMChanges(
 	}
 
 	return db.WithTx(ctx, func(txCtx context.Context) error {
-		records := make([]*odm_model.BOMUpdateRecord, 0)
-
-		err := db.GetEngine(txCtx).
+		batch := make([]*odm_model.BOMUpdateRecord, 0)
+		if err := db.GetEngine(txCtx).
 			Where("product_version_id = ?", productVersionID).
 			And("workspace_uuid = ?", workspaceUUID).
-			And("update_status = ?", odm_model.BOMUpdateCommitting).
 			Asc("id").
-			Find(&records)
-		if err != nil {
-			return fmt.Errorf("读取待生效BOM变更失败: %w", err)
+			Find(&batch); err != nil {
+			return fmt.Errorf("读取原Workspace BOM批次失败: %w", err)
 		}
-
-		// 没有 committing 记录时，检查是否已经完成过本次应用。
-		if len(records) == 0 {
-			committed := make([]*odm_model.BOMUpdateRecord, 0)
-
-			err := db.GetEngine(txCtx).
-				Where("product_version_id = ?", productVersionID).
-				And("workspace_uuid = ?", workspaceUUID).
-				And("update_status = ?", odm_model.BOMUpdateCommitted).
-				And("commit_sha = ?", commitSHA).
-				Find(&committed)
-			if err != nil {
-				return fmt.Errorf("检查BOM应用状态失败: %w", err)
-			}
-
-			// 已经应用成功，重复恢复直接返回。
+		// A file-only Workspace legitimately has no BOM records. A non-empty
+		// batch, however, must be wholly committing or wholly committed for this
+		// exact SHA. Never interpret a missing/partial result as successful apply.
+		if len(batch) == 0 {
 			return nil
 		}
 
-		// 所有记录必须属于同一个 Git Commit。
-		for _, record := range records {
-			if record.CommitSHA != commitSHA {
-				return fmt.Errorf(
-					"BOM记录%d的Commit SHA不匹配，不能应用",
-					record.ID,
-				)
+		records := make([]*odm_model.BOMUpdateRecord, 0, len(batch))
+		allCommitted := true
+		for _, record := range batch {
+			switch record.UpdateStatus {
+			case odm_model.BOMUpdateCommitting:
+				allCommitted = false
+				if record.CommitSHA != commitSHA {
+					return fmt.Errorf("BOM记录%d的Commit SHA不匹配，不能应用", record.ID)
+				}
+				records = append(records, record)
+			case odm_model.BOMUpdateCommitted:
+				if record.CommitSHA != commitSHA {
+					return fmt.Errorf("已应用BOM记录%d的Commit SHA不匹配，拒绝幂等确认", record.ID)
+				}
+			default:
+				return fmt.Errorf("BOM记录%d处于%s状态，不属于可恢复的原始提交批次", record.ID, record.UpdateStatus)
 			}
+		}
+		if allCommitted {
+			// Every record in this UUID batch is already applied to this SHA.
+			return nil
+		}
+		if len(records) != len(batch) {
+			return fmt.Errorf("原Workspace BOM批次存在部分已应用状态，拒绝猜测性恢复")
 		}
 
 		for _, record := range records {
