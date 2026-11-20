@@ -138,10 +138,16 @@ func ListBOMLines(
 
 // ensureBOMVersionWriter enforces ProductTeam membership independently of Gitea repository rights.
 func ensureBOMVersionWriter(ctx context.Context, productVersionID, userID int64) error {
-	if userID <= 0 { return fmt.Errorf("当前用户无效") }
+	if userID <= 0 {
+		return fmt.Errorf("当前用户无效")
+	}
 	ok, err := odm_model.UserCanReadProductVersion(ctx, userID, productVersionID)
-	if err != nil { return err }
-	if !ok { return fmt.Errorf("没有该产品版本的工程权限") }
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return fmt.Errorf("没有该产品版本的工程权限")
+	}
 	return nil
 }
 
