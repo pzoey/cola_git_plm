@@ -535,86 +535,86 @@
             </div>
         {{end}}
                 {{if eq .ActiveTab "releases"}}
-            <div class="ui bottom attached segment">
-                <h3 class="ui header">
-                    {{svg "octicon-tag"}} 正式发布管理
-                    <div class="sub header">
-                        {{if .CurrentVersion.VersionName}}{{.CurrentVersion.VersionName}} · {{end}}{{.CurrentVersion.VersionCode}}
-                    </div>
-                </h3>
-                {{if and .CurrentVersion .CanWriteCode .HasPendingRelease}}
-                    <div class="ui warning message">
-                        <strong>已有发版任务进行中</strong>
-                        <p>
-                            当前产品版本正在审批。
-                            新产生的工程变更不属于本次发版，
-                            暂时不能提交。
-                        </p>
+                    <div class="ui bottom attached segment">
+                        <div class="tw-flex tw-items-start tw-justify-between tw-flex-wrap tw-gap-3 tw-mb-4">
+                            <div>
+                                <h3 class="ui header tw-mb-1">
+                                    {{svg "octicon-tag"}} 正式发布历史
+                                </h3>
+                                <div class="text grey tw-text-sm">
+                                    当前产品版本：
+                                    <strong>{{if .CurrentVersion.VersionName}}{{.CurrentVersion.VersionName}}{{else}}{{.CurrentVersion.VersionCode}}{{end}}</strong>
+                                    <code class="tw-ml-1">{{.CurrentVersion.VersionCode}}</code>
+                                </div>
+                            </div>
+                            <span class="ui small basic label">{{len .ProductReleases}} 条记录</span>
+                        </div>
+                        {{if and .CurrentVersion .CanWriteCode .HasPendingRelease}}
+                            <div class="ui warning message">
+                                <strong>已有发版任务进行中</strong>
+                                <p>当前产品版本正在审批。新产生的工程变更不属于本次发版，暂时不能提交。</p>
+                            </div>
+                        {{end}}
+                        <div class="tw-flex tw-flex-col tw-gap-3">
+                            {{range .ProductReleases}}
+                                <article class="ui segment tw-m-0">
+                                    <div class="tw-flex tw-items-start tw-justify-between tw-flex-wrap tw-gap-3">
+                                        <div class="tw-min-w-0 tw-flex-1">
+                                            <div class="tw-flex tw-items-center tw-flex-wrap tw-gap-2">
+                                                <strong class="tw-break-words">{{.ReleaseVersion}}</strong>
+                                                {{if eq .ReleaseStatus "pending_approval"}}
+                                                    <span class="ui yellow label">审批中</span>
+                                                {{else if eq .ReleaseStatus "released"}}
+                                                    <span class="ui green label">已发布</span>
+                                                {{else if eq .ReleaseStatus "rejected"}}
+                                                    <span class="ui red label">已拒绝</span>
+                                                {{else}}
+                                                    <span class="ui label">{{.ReleaseStatus}}</span>
+                                                {{end}}
+                                            </div>
+                                            <div class="text grey tw-text-sm tw-mt-2">
+                                                {{if eq .ReleaseStatus "released"}}
+                                                    发布时间：{{DateUtils.TimeSince .ReleasedAt}}
+                                                {{else}}
+                                                    发起时间：{{DateUtils.TimeSince .CreatedAt}}
+                                                {{end}}
+                                            </div>
+                                        </div>
+                                        {{if and (eq .ReleaseStatus "pending_approval") $.CanWriteCode}}
+                                            <div class="tw-flex tw-gap-2 tw-flex-wrap">
+                                                <form method="post" action="{{AppSubUrl}}/odm/products/{{$.Product.ID}}/releases/{{.ID}}/approve">
+                                                    <input type="hidden" name="_csrf" value="{{$.CsrfToken}}">
+                                                    <button class="ui mini primary button" type="submit" onclick="return confirm('确认审批通过并创建正式发布标签？');">通过</button>
+                                                </form>
+                                                <form method="post" action="{{AppSubUrl}}/odm/products/{{$.Product.ID}}/releases/{{.ID}}/reject">
+                                                    <input type="hidden" name="_csrf" value="{{$.CsrfToken}}">
+                                                    <button class="ui mini button" type="submit" onclick="return confirm('确认拒绝本次发版？');">拒绝</button>
+                                                </form>
+                                            </div>
+                                        {{end}}
+                                    </div>
+                                    <div class="tw-grid tw-grid-cols-1 md:tw-grid-cols-2 tw-gap-3 tw-mt-3">
+                                        <div class="tw-min-w-0">
+                                            <div class="text grey tw-text-sm tw-mb-1">发布标签</div>
+                                            <code class="tw-break-all">{{.GitTag}}</code>
+                                        </div>
+                                        <div class="tw-min-w-0">
+                                            <div class="text grey tw-text-sm tw-mb-1">Commit</div>
+                                            <code class="tw-break-all">{{.CommitSHA}}</code>
+                                        </div>
+                                    </div>
+                                </article>
+                            {{else}}
+                                <div class="ui placeholder segment tw-m-0">
+                                    <div class="text grey">
+                                        {{svg "octicon-tag" 24}}
+                                        <div class="tw-mt-2">当前产品版本暂无正式发布记录</div>
+                                    </div>
+                                </div>
+                            {{end}}
+                        </div>
                     </div>
                 {{end}}
-                <h4>发版历史</h4>
-                <table class="ui very basic table">
-                    <thead>
-                        <tr>
-                            <th>发版版本</th>
-                            <th>发布标签</th>
-                            <th>变更编号</th>
-                            <th>状态</th>
-                            <th>创建时间</th>
-                            <th>操作</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {{range .ProductReleases}}
-                            <tr>
-                                <td><strong>{{.ReleaseVersion}}</strong></td>
-                                <td><code>{{.GitTag}}</code></td>
-                                <td><code>{{.CommitSHA}}</code></td>
-                                <td>
-                                    {{if eq .ReleaseStatus "pending_approval"}}
-                                        <span class="ui yellow label">审批中</span>
-                                    {{else if eq .ReleaseStatus "released"}}
-                                        <span class="ui green label">已发布</span>
-                                    {{else if eq .ReleaseStatus "rejected"}}
-                                        <span class="ui red label">已拒绝</span>
-                                    {{else}}
-                                        <span class="ui label">{{.ReleaseStatus}}</span>
-                                    {{end}}
-                                </td>
-                                <td>{{DateUtils.TimeSince .CreatedAt}}</td>
-                                <td>
-                                    {{if and
-                                        (eq .ReleaseStatus "pending_approval")
-                                        $.CanWriteCode
-                                    }}
-                                        <div class="tw-flex tw-gap-2">
-                                            <form method="post"
-                                                action="{{AppSubUrl}}/odm/products/{{$.Product.ID}}/releases/{{.ID}}/approve">
-                                                <input type="hidden" name="_csrf" value="{{$.CsrfToken}}">
-                                                <button class="ui mini primary button"
-                                                    type="submit"
-                                                    onclick="return confirm('确认审批通过并创建正式发布标签？');">
-                                                    通过
-                                                </button>
-                                            </form>
-                                            <form method="post"
-                                                action="{{AppSubUrl}}/odm/products/{{$.Product.ID}}/releases/{{.ID}}/reject">
-                                                <input type="hidden" name="_csrf" value="{{$.CsrfToken}}">
-                                                <button class="ui mini button"
-                                                    type="submit"
-                                                    onclick="return confirm('确认拒绝本次发版？');">
-                                                    拒绝
-                                                </button>
-                                            </form>
-                                        </div>
-                                    {{end}}
-                                </td>
-                            </tr>
-                        {{else}}
-                            <tr>
-                                <td colspan="6" class="center aligned text grey">暂无发版记录</td>
-                            </tr>
-                        {{end}}
                     </tbody>
                 </table>
             </div>
