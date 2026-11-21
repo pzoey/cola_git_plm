@@ -1,29 +1,44 @@
 {{template "base/head" .}}
 
-<div role="main" aria-label="需求库" class="page-content odm-page">
-	<div class="ui container">
+<main role="main" aria-label="需求库" class="page-content odm-page odm-project-list-page odm-product-list-page odm-requirement-list-page">
+	<div class="ui container odm-project-list-container">
 		{{template "base/alert" .}}
+
 		<nav class="odm-breadcrumb" aria-label="面包屑">
-			<a href="{{AppSubUrl}}/odm">工作台</a><span class="sep">/</span><span>需求库</span>
+			<a href="{{AppSubUrl}}/odm">工作台</a>
+			<span class="sep" aria-hidden="true">/</span>
+			<span aria-current="page">需求库</span>
 		</nav>
-		<div class="odm-page-header">
-			<div class="odm-page-header-main">
+
+		<header class="odm-project-list-heading">
+			<div class="odm-project-list-heading-main">
+				<div class="odm-project-list-eyebrow"><span aria-hidden="true"></span> 业务资料 · 客户需求</div>
 				<h1 class="odm-page-title">需求库</h1>
-				<div class="odm-page-desc">统一登记客户诉求，持续记录需求澄清、跟进与业务状态</div>
+				<p class="odm-page-desc">集中查看客户需求及其当前跟进状态。</p>
 			</div>
 			<div class="odm-page-actions">
-				<a class="ui primary button" href="{{AppSubUrl}}/odm/requirements/new">{{svg "octicon-plus"}} 登记需求</a>
+				<a class="odm-project-primary-button" href="{{AppSubUrl}}/odm/requirements/new">{{svg "octicon-plus"}} 登记需求</a>
 			</div>
-		</div>
-		<form method="get" action="{{AppSubUrl}}/odm/requirements" class="ui form">
-			<div class="odm-toolbar">
-				<div class="odm-search">
-					<input type="text" name="q" value="{{.Keyword}}" placeholder="搜索需求编号、标题或描述">
-					<button class="ui button" type="submit">{{svg "octicon-search"}}</button>
+		</header>
+
+		<form method="get" action="{{AppSubUrl}}/odm/requirements" class="odm-project-filter-panel" role="search" aria-label="筛选需求">
+			<div class="odm-project-filter-heading">
+				<div class="odm-project-filter-title">{{svg "octicon-filter"}} 筛选需求</div>
+				{{if or .Keyword .Status}}
+					<a class="odm-project-clear-link" href="{{AppSubUrl}}/odm/requirements">{{svg "octicon-x-circle"}} 清除筛选</a>
+				{{end}}
+			</div>
+			<div class="odm-project-filter-controls">
+				<div class="odm-project-search">
+					<label class="tw-sr-only" for="odm-requirement-keyword">搜索需求编号、标题或描述</label>
+					{{svg "octicon-search"}}
+					<input id="odm-requirement-keyword" type="search" name="q" value="{{.Keyword}}" placeholder="搜索需求编号、标题或描述">
+					<button type="submit" class="odm-project-search-button">搜索</button>
 				</div>
-				<div class="field">
-					<select name="status" onchange="this.form.submit()">
-						<option value="">全部状态</option>
+				<div class="odm-project-filter-select">
+					<label class="tw-sr-only" for="odm-requirement-status">需求状态</label>
+					<select id="odm-requirement-status" name="status" onchange="this.form.submit()">
+						<option value="" {{if eq .Status ""}}selected{{end}}>全部状态</option>
 						<option value="open" {{if eq .Status "open"}}selected{{end}}>待跟进</option>
 						<option value="in_progress" {{if eq .Status "in_progress"}}selected{{end}}>处理中</option>
 						<option value="closed" {{if eq .Status "closed"}}selected{{end}}>已关闭</option>
@@ -31,35 +46,91 @@
 				</div>
 			</div>
 		</form>
-		<div class="odm-section-meta">
-			<strong>客户需求</strong><span class="text grey tw-text-sm">共 {{.Total}} 条</span>
-		</div>
-		{{if .Requirements}}
-			<div class="odm-table-wrap">
-				<table class="ui very basic table">
-					<thead><tr><th>需求编号 / 标题</th><th>客户</th><th>类型</th><th>归属</th><th>状态</th><th>更新时间</th></tr></thead>
-					<tbody>
-						{{range $item := .Requirements}}
+
+		<section class="odm-project-table-card" aria-label="需求清单">
+			<div class="odm-project-table-heading">
+				<div>
+					<h2>{{if or .Keyword .Status}}筛选结果{{else}}需求清单{{end}}</h2>
+					<p>仅展示当前账号有权查看的需求记录</p>
+				</div>
+				<div class="odm-project-total"><strong>{{.Total}}</strong><span>条需求</span></div>
+			</div>
+
+			{{if .Requirements}}
+				<div class="odm-project-table-scroll odm-requirement-table-scroll" role="region" tabindex="0" aria-label="需求表格，可横向滚动查看完整字段">
+					<table class="ui table odm-project-table odm-requirement-table" aria-label="需求清单">
+						<thead>
 							<tr>
-								<td><a href="{{AppSubUrl}}/odm/requirements/{{$item.ID}}"><code>{{$item.RequirementCode}}</code><br><strong>{{$item.Title}}</strong></a></td>
-								<td>{{$item.CustomerID}}</td>
-								<td>{{if $item.RequirementType}}{{$item.RequirementType}}{{else}}—{{end}}</td>
-								<td>{{if gt $item.ProjectID 0}}项目 #{{$item.ProjectID}}{{else}}独立需求{{end}}</td>
-								<td>{{if eq $item.Status "closed"}}<span class="ui grey label">已关闭</span>{{else if eq $item.Status "in_progress"}}<span class="ui blue label">处理中</span>{{else}}<span class="ui yellow label">待跟进</span>{{end}}</td>
-								<td>{{DateUtils.TimeSince $item.UpdatedAt}}</td>
+								<th scope="col">需求标题 / 编号</th>
+								<th scope="col">客户</th>
+								<th scope="col">需求类型</th>
+								<th scope="col">归属</th>
+								<th scope="col">需求状态</th>
+								<th scope="col">最近更新</th>
 							</tr>
-						{{end}}
-					</tbody>
-				</table>
-			</div>
-			{{template "base/paginate" .}}
-		{{else}}
-			<div class="ui segment odm-empty">
-				<div class="odm-empty-title">暂无需求记录</div>
-				<div class="odm-empty-desc">可以先登记独立客户需求，后续再归属销售项目。</div>
-				<a class="ui primary button" href="{{AppSubUrl}}/odm/requirements/new">登记第一条需求</a>
-			</div>
-		{{end}}
+						</thead>
+						<tbody>
+							{{range $item := .Requirements}}
+								<tr>
+									<td class="odm-requirement-title-cell">
+										<a class="odm-project-name" title="{{$item.Title}}" href="{{AppSubUrl}}/odm/requirements/{{$item.ID}}">{{$item.Title}}</a>
+										<code class="odm-project-code">{{$item.RequirementCode}}</code>
+									</td>
+									<td class="odm-project-secondary">客户 #{{$item.CustomerID}}</td>
+									<td>{{if $item.RequirementType}}{{$item.RequirementType}}{{else}}<span class="odm-project-unset">未分类</span>{{end}}</td>
+									<td>
+										{{if gt $item.ProjectID 0}}
+											<span class="odm-requirement-association">项目 #{{$item.ProjectID}}</span>
+										{{else}}
+											<span class="odm-requirement-independent">独立需求</span>
+										{{end}}
+									</td>
+									<td>
+										<span class="odm-project-status {{if eq $item.Status "open"}}is-pending{{else if eq $item.Status "in_progress"}}is-progress{{else if eq $item.Status "closed"}}is-cancelled{{else}}is-neutral{{end}}">
+											{{if eq $item.Status "closed"}}已关闭{{else if eq $item.Status "in_progress"}}处理中{{else}}待跟进{{end}}
+										</span>
+									</td>
+									<td class="odm-project-secondary">{{DateUtils.AbsoluteShort $item.UpdatedAt}}</td>
+								</tr>
+							{{end}}
+						</tbody>
+					</table>
+				</div>
+				{{if gt .Page.Paginator.TotalPages 1}}
+					<nav class="odm-project-pagination" aria-label="需求列表分页">{{template "base/paginate" .}}</nav>
+				{{end}}
+			{{else}}
+				<div class="odm-project-empty">
+					<div class="odm-project-empty-icon" aria-hidden="true">{{svg "octicon-inbox" 24}}</div>
+					{{if gt .Page.Paginator.TotalPages 0}}
+						<h3>当前页没有需求</h3>
+						<p>列表数据可能已更新，请返回第一页继续查看。</p>
+						<a class="odm-project-secondary-button" href="{{AppSubUrl}}/odm/requirements{{if .Keyword}}?q={{urlquery .Keyword}}{{if .Status}}&amp;status={{.Status}}{{end}}{{else if .Status}}?status={{.Status}}{{end}}">返回第一页</a>
+					{{else if or .Keyword .Status}}
+						<h3>没有找到匹配的需求</h3>
+						<p>请调整关键词或状态筛选，也可以清除筛选查看全部可见需求。</p>
+						<a class="odm-project-secondary-button" href="{{AppSubUrl}}/odm/requirements">清除筛选</a>
+					{{else}}
+						<h3>暂无需求</h3>
+						<p>当前账号暂无可查看的需求记录，可以登记一条客户需求。</p>
+						<a class="odm-project-primary-button" href="{{AppSubUrl}}/odm/requirements/new">{{svg "octicon-plus"}} 登记需求</a>
+					{{end}}
+				</div>
+			{{end}}
+		</section>
 	</div>
-</div>
+</main>
+
+<style>
+.odm-requirement-list-page .odm-requirement-table-scroll{overflow-x:auto}
+.odm-requirement-list-page .odm-requirement-table{min-width:900px}
+.odm-requirement-list-page .odm-requirement-title-cell{min-width:240px;max-width:360px}
+.odm-requirement-list-page .odm-requirement-title-cell .odm-project-name{font-size:13px}
+.odm-requirement-list-page .odm-requirement-title-cell .odm-project-code{margin-top:3px}
+.odm-requirement-list-page .odm-requirement-table td{vertical-align:middle}
+.odm-requirement-list-page .odm-requirement-association,.odm-requirement-list-page .odm-requirement-independent{display:inline-flex;align-items:center;padding:4px 8px;border-radius:5px;background:#f1f3f7;color:#59677d;font-size:11px;white-space:nowrap}
+.odm-requirement-list-page .odm-requirement-independent{background:#f0efff;color:#6255a5}
+@media(max-width:767px){.odm-requirement-list-page .odm-project-filter-controls{gap:12px}.odm-requirement-list-page .odm-requirement-table{min-width:820px}}
+</style>
+
 {{template "base/footer" .}}
