@@ -535,7 +535,6 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 	m.Get("/odm/requirements/{id}/edit", reqSignIn, odm.RequirementEdit)
 	m.Post("/odm/requirements/{id}/edit", reqSignIn, odm.RequirementUpdate)
 	m.Post("/odm/requirements/{id}/followups", reqSignIn, odm.RequirementFollowupCreate)
-	m.Post("/odm/requirements/{id}/status", reqSignIn, odm.RequirementStatusUpdate)
 	m.Get("/odm/projects/{id}/messages", reqSignIn, odm.ProjectMessages)
 	m.Get("/odm/messages/new", reqSignIn, odm.MessageNew)
 	m.Post("/odm/messages", reqSignIn, odm.MessageCreate)
@@ -984,6 +983,8 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 	m.Group("/-/admin/odm", func() {
 		m.Get("/requirement-types", odm.RequirementTypes)
 		m.Post("/requirement-types", odm.RequirementTypeSave)
+		m.Get("/requirement-followup-types", odm.RequirementFollowupTypes)
+		m.Post("/requirement-followup-types", odm.RequirementFollowupTypeSave)
 		m.Get("/project-types", odm.ProjectTypes)
 		m.Post("/project-types", odm.ProjectTypeSave)
 		m.Get("/message-categories", odm.MessageCategories)
