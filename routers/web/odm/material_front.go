@@ -61,6 +61,11 @@ func FrontMaterialDetail(ctx *context.Context) {
 		ctx.NotFound()
 		return
 	}
+	attributes, err := odm_service.MaterialAttributeDisplays(ctx, material)
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
 	participations, err := odm_service.ListMaterialProductParticipations(ctx, ctx.Doer, material.ID)
 	if err != nil {
 		ctx.ServerErrorAuto(err)
@@ -69,5 +74,6 @@ func FrontMaterialDetail(ctx *context.Context) {
 	ctx.Data["Title"] = material.MaterialName
 	ctx.Data["Material"] = material
 	ctx.Data["Participations"] = participations
+	ctx.Data["MaterialAttributes"] = attributes
 	ctx.HTML(http.StatusOK, tplFrontMaterialDetail)
 }
