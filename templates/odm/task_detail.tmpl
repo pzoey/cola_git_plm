@@ -133,7 +133,7 @@
 								</tr>
 							</tbody>
 						</table>
-						<div class="text grey tw-text-sm tw-mt-3">当前任务尚无独立说明和附件字段，以下展示现有任务信息。</div>
+						<div class="text grey tw-text-sm tw-mt-3"><strong>任务说明</strong><div class="tw-whitespace-pre-wrap">{{if .Task.Description}}{{.Task.Description}}{{else}}—{{end}}</div><strong>工作目标</strong><div class="tw-whitespace-pre-wrap">{{if .Task.WorkGoal}}{{.Task.WorkGoal}}{{else}}—{{end}}</div><strong>完成标准</strong><div class="tw-whitespace-pre-wrap">{{if .Task.AcceptanceCriteria}}{{.Task.AcceptanceCriteria}}{{else}}—{{end}}</div></div>
 					</div>
 				{{else if eq .ActiveTab "issues"}}
 					<div class="ui bottom attached segment odm-panel odm-panel-flush">
