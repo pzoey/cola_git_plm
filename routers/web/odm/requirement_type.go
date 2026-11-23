@@ -35,3 +35,26 @@ func RequirementTypeSave(ctx *context.Context) {
 	}
 	ctx.Redirect(setting.AppSubURL + "/-/admin/odm/requirement-types")
 }
+
+func RequirementFollowupTypes(ctx *context.Context) {
+	types, err := odm_model.ListRequirementFollowupTypes(ctx, false)
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+	ctx.Data["Title"] = "需求跟进类型"
+	ctx.Data["PageIsAdminODMRequirementFollowupTypes"] = true
+	ctx.Data["RequirementFollowupTypes"] = types
+	ctx.HTML(http.StatusOK, templates.TplName("admin/odm/requirement_followup_types"))
+}
+
+func RequirementFollowupTypeSave(ctx *context.Context) {
+	err := odm_service.SaveRequirementFollowupType(ctx, ctx.FormInt64("id"), ctx.FormTrim("name"),
+		ctx.FormTrim("description"), ctx.FormTrim("status"), ctx.FormInt("sort_order"))
+	if err != nil {
+		ctx.Flash.Error(err.Error())
+	} else {
+		ctx.Flash.Success("需求跟进类型已保存")
+	}
+	ctx.Redirect(setting.AppSubURL + "/-/admin/odm/requirement-followup-types")
+}
