@@ -516,3 +516,89 @@ func (input MaterialInput) Validate(requireCode bool) error {
 	}
 	return nil
 }
+
+ // MaterialAttributeDisplays returns material-scoped visible attributes and
+ // their persisted values for the business-facing material detail page.
+ func MaterialAttributeDisplays(ctx context.Context, material *odm_model.Material) ([]ProductAttributeDisplay, error) {
+ 	if material == nil || material.CategoryID <= 0 {
+ 		return []ProductAttributeDisplay{}, nil
+ 	}
+ 	configs, err := odm_model.ListCategoryAttributes(ctx, material.CategoryID)
+ 	if err != nil {
+ 		return nil, fmt.Errorf("读取物料分类属性失败: %w", err)
+ 	}
+ 	values, err := odm_model.ListMaterialAttributeValues(ctx, material.ID)
+ 	if err != nil {
+ 		return nil, fmt.Errorf("读取物料属性值失败: %w", err)
+ 	}
+ 	valueMap := make(map[int64]string, len(values))
+ 	for _, value := range values {
+ 		valueMap[value.AttributeID] = value.ValueJSON
+ 	}
+ 	result := make([]ProductAttributeDisplay, 0, len(configs))
+ 	for _, config := range configs {
+ 		if config.ValueScope != "material" || !config.Visible {
+ 			continue
+ 		}
+ 		attribute, err := odm_model.GetAttributeByID(ctx, config.AttributeID)
+ 		if err != nil {
+ 			return nil, fmt.Errorf("读取物料属性定义失败: %w", err)
+ 		}
+ 		raw, exists := valueMap[attribute.ID]
+ 		item := ProductAttributeDisplay{
+ 			AttributeID: attribute.ID,
+ 			AttributeCode: attribute.AttributeCode,
+ 			AttributeName: attribute.AttributeName,
+ 			DataType: attribute.DataType,
+ 			Unit: attribute.Unit,
+ 			SortOrder: config.SortOrder,
+ 			HasValue: exists && strings.TrimSpace(raw) != "",
+ 		}
+ 		if item.HasValue {
+ 			item.DisplayValue = formatMaterialAttributeValue(attribute, raw)
+ 			item.HasValue = strings.TrimSpace(item.DisplayValue) != ""
+ 		}
+ 		result = append(result, item)
+ 	}
+ 	return result, nil
+ }
+
+ // The admin material form stores an array of strings even for single values;
+ // older records may instead contain typed JSON values.
+ func formatMaterialAttributeValue(attribute *odm_model.Attribute, raw string) string {
+ 	var value any
+ 	if err := json.Unmarshal([]byte(raw), &value); err != nil {
+ 		return raw
+ 	}
+ 	items, ok := value.([]any)
+ 	if !ok {
+ 		return formatProductAttributeValue(attribute, raw)
+ 	}
+ 	labels := make(map[string]string)
+ 	if attribute.OptionsJSON != "" {
+ 		var options []AttributeOption
+ 		if json.Unmarshal([]byte(attribute.OptionsJSON), &options) == nil {
+ 			for _, option := range options {
+ 				labels[option.Value] = option.Label
+ 			}
+ 		}
+ 	}
+ 	display := make([]string, 0, len(items))
+ 	for _, v := range items {
+ 		part := strings.TrimSpace(fmt.Sprint(v))
+ 		if part == "" {
+ 			continue
+ 		}
+ 		if label, exists := labels[part]; exists {
+ 			part = label
+ 		}
+ 		if attribute.DataType == "boolean" {
+ 			switch part {
+ 			case "true": part = "是"
+ 			case "false": part = "否"
+ 			}
+ 		}
+ 		display = append(display, part)
+ 	}
+ 	return strings.Join(display, "、")
+ }
