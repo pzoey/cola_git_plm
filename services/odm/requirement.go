@@ -120,8 +120,12 @@ func AddRequirementFollowup(ctx context.Context, requirementID, actorID, followu
 			return fmt.Errorf("保存需求跟进失败：%w", err)
 		}
 		if item.Status != statusAfter {
-			if _, err := db.GetEngine(ctx).ID(requirementID).Cols("status").Update(&odm_model.ProjectRequirement{Status: statusAfter}); err != nil {
+			affected, err := db.GetEngine(ctx).ID(requirementID).Where("status = ?", item.Status).Cols("status").Update(&odm_model.ProjectRequirement{Status: statusAfter})
+			if err != nil {
 				return fmt.Errorf("更新需求状态失败：%w", err)
+			}
+			if affected != 1 {
+				return fmt.Errorf("需求状态已被其他跟进更新，请刷新页面后重试")
 			}
 		}
 		return nil
