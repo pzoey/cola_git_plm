@@ -1,0 +1,139 @@
+<div class="odm-requirement-editor" data-requirement-editor>
+ <input type="hidden" name="description_format" value="{{.Form.DescriptionFormat}}" data-description-format>
+ <div class="odm-requirement-toolbar" role="toolbar" aria-label="需求描述格式" hidden>
+  <button type="button" data-command="formatBlock" data-value="p" title="段落">正文</button>
+  <button type="button" data-command="formatBlock" data-value="h2" title="二级标题">标题</button>
+  <button type="button" data-command="formatBlock" data-value="h3" title="三级标题">小标题</button>
+  <button type="button" data-command="bold" title="加粗"><strong>加粗</strong></button>
+  <button type="button" data-command="italic" title="斜体"><em>斜体</em></button>
+  <button type="button" data-command="insertUnorderedList">无序列表</button>
+  <button type="button" data-command="insertOrderedList">有序列表</button>
+  <button type="button" data-add-link>超链接</button>
+  <button type="button" data-clear-format>清除格式</button>
+ </div>
+ <div class="odm-requirement-link" hidden>
+  <label>链接地址 <input type="url" data-link-url placeholder="https://example.com"></label>
+  <button type="button" data-insert-link>插入链接</button>
+  <button type="button" data-cancel-link>取消</button>
+  <span data-link-error role="status"></span>
+ </div>
+ <div id="odm-requirement-rich-editor" class="odm-rich-content" contenteditable="true" role="textbox" aria-multiline="true" aria-label="需求描述" hidden>{{.RequirementEditorHTML}}</div>
+ <textarea id="odm-requirement-description" name="description" rows="8" placeholder="记录客户原始诉求、业务背景、使用场景和当前已知信息">{{.Form.Description}}</textarea>
+ <p class="odm-project-new-help">支持标题、段落、加粗、斜体、列表和链接。粘贴资料时保留文字，可重新设置格式。</p>
+</div>
+<style>
+.odm-requirement-editor{border:1px solid #d8e0ea;border-radius:6px;overflow:hidden;background:#fff}
+.odm-requirement-toolbar{display:flex;flex-wrap:wrap;gap:4px;padding:8px;background:#f7f9fc;border-bottom:1px solid #e5eaf1}
+.odm-requirement-toolbar[hidden],.odm-requirement-link[hidden],#odm-requirement-rich-editor[hidden]{display:none}
+.odm-requirement-toolbar button,.odm-requirement-link button{border:1px solid #d8e0ea;border-radius:4px;background:#fff;color:#344054;padding:5px 9px;cursor:pointer;font:inherit}
+.odm-requirement-toolbar button:hover{background:#eaf1fb}
+.odm-requirement-toolbar button:focus-visible{outline:2px solid #2563eb}
+.odm-requirement-link{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px;border-bottom:1px solid #e5eaf1}
+.odm-requirement-link label{flex:1;min-width:180px}
+#odm-requirement-rich-editor{min-height:220px;max-height:620px;overflow:auto;padding:14px;outline:none;white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;line-height:1.7}
+#odm-requirement-rich-editor:focus{box-shadow:inset 0 0 0 2px #93b4f8}
+.odm-rich-content p,.odm-rich-content div{margin:0 0 .7em}
+.odm-rich-content h1,.odm-rich-content h2,.odm-rich-content h3{margin:1em 0 .5em;line-height:1.4}
+.odm-rich-content ul{list-style:disc;padding-left:1.8em}.odm-rich-content ol{list-style:decimal;padding-left:1.8em}
+.odm-requirement-editor>.odm-project-new-help{padding:0 12px 8px}
+.odm-requirement-file-list{list-style:none;padding:0;margin:8px 0}
+.odm-requirement-file-list li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid #edf0f5;overflow-wrap:anywhere}
+.odm-requirement-file-list li>span{min-width:0}
+.odm-requirement-file-list button{flex-shrink:0}
+</style>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+ const root = document.querySelector('[data-requirement-editor]');
+ if (!root) return;
+ const editor = root.querySelector('[contenteditable]');
+ const source = root.querySelector('textarea');
+ const toolbar = root.querySelector('[role="toolbar"]');
+ const linkPanel = root.querySelector('.odm-requirement-link');
+ const linkInput = root.querySelector('[data-link-url]');
+ const linkError = root.querySelector('[data-link-error]');
+ let savedRange;
+ function rememberRange() {
+  const selection = window.getSelection();
+  if (selection.rangeCount && editor.contains(selection.anchorNode) && editor.contains(selection.focusNode)) savedRange = selection.getRangeAt(0).cloneRange();
+ }
+ function restoreRange() {
+  editor.focus();
+  const selection = window.getSelection();
+  if (!savedRange) {
+   savedRange = document.createRange(); savedRange.selectNodeContents(editor); savedRange.collapse(false);
+  }
+  selection.removeAllRanges(); selection.addRange(savedRange);
+ }
+ function syncEditor() {
+  source.value = editor.innerHTML;
+  source.dispatchEvent(new Event('input', {bubbles: true}));
+ }
+ function command(name, value) {
+  restoreRange(); document.execCommand(name, false, value); rememberRange(); syncEditor();
+ }
+ document.addEventListener('selectionchange', rememberRange);
+ toolbar.addEventListener('mousedown', event => { if (event.target.closest('button')) event.preventDefault(); });
+ toolbar.addEventListener('click', event => {
+  const button = event.target.closest('button');
+  if (!button) return;
+  if (button.dataset.command) command(button.dataset.command, button.dataset.value);
+  if (button.hasAttribute('data-clear-format')) {
+   restoreRange();
+   if (document.queryCommandState('insertUnorderedList')) document.execCommand('insertUnorderedList');
+   if (document.queryCommandState('insertOrderedList')) document.execCommand('insertOrderedList');
+   document.execCommand('removeFormat'); document.execCommand('unlink'); document.execCommand('formatBlock', false, 'p'); rememberRange(); syncEditor();
+  }
+  if (button.hasAttribute('data-add-link')) { rememberRange(); linkPanel.hidden = false; linkInput.value = ''; linkError.textContent = ''; linkInput.focus(); }
+ });
+ root.querySelector('[data-cancel-link]').addEventListener('click', () => { linkPanel.hidden = true; restoreRange(); });
+ root.querySelector('[data-insert-link]').addEventListener('click', () => {
+  const value = linkInput.value.trim();
+  let url;
+  try { url = new URL(value, window.location.href); } catch { /* show a field error below */ }
+  if (!value || !url || !['http:', 'https:', 'mailto:'].includes(url.protocol)) { linkError.textContent = '请填写 http、https 或 mailto 链接'; return; }
+  restoreRange();
+  if (window.getSelection().isCollapsed) {
+   const anchor = document.createElement('a'); anchor.href = url.href; anchor.textContent = value;
+   const range = window.getSelection().getRangeAt(0); range.insertNode(anchor); range.setStartAfter(anchor); range.collapse(true); savedRange = range;
+  } else { command('createLink', url.href); }
+  linkPanel.hidden = true; rememberRange(); syncEditor();
+ });
+ // Browser editing APIs operate only on this editor. Plain-text paste/drop
+ // prevents active clipboard HTML from entering the live DOM before sanitizing.
+ editor.addEventListener('paste', event => { event.preventDefault(); document.execCommand('insertText', false, event.clipboardData.getData('text/plain')); });
+ editor.addEventListener('drop', event => { event.preventDefault(); });
+ editor.hidden = false; toolbar.hidden = false; source.hidden = true;
+ root.querySelector('[data-description-format]').value = 'html';
+ editor.addEventListener('input', syncEditor);
+ source.form.addEventListener('submit', syncEditor);
+ const picker = document.querySelector('[data-requirement-files]');
+ if (!picker || typeof DataTransfer === 'undefined') return;
+ const list = document.querySelector('[data-pending-requirement-files]');
+ const status = document.querySelector('[data-requirement-file-status]');
+ let pending = [];
+ const describeSize = size => size < 1024 ? `${size} B` : size < 1048576 ? `${(size / 1024).toFixed(1)} KB` : `${(size / 1048576).toFixed(1)} MB`;
+ function validateFiles() {
+  const retained = [...source.form.querySelectorAll('[name="remove_attachment_ids"]')].filter(input => !input.checked).length;
+  const maxFiles = Number(picker.dataset.maxFiles);
+  const maxBytes = Number(picker.dataset.maxSizeMb) * 1048576;
+  let error = '';
+  if (pending.length && retained + pending.length > maxFiles) error = `附件总数超过 ${maxFiles} 个，请移除部分附件。`;
+  if (maxBytes >= 0 && pending.some(file => file.size > maxBytes)) error = '所选附件超过单个文件大小限制，请移除超限文件。';
+  picker.setCustomValidity(error);
+  status.textContent = error || (pending.length ? `待提交 ${pending.length} 个附件，保存需求后上传。` : '尚未选择新附件。');
+ }
+ function refresh() {
+  const transfer = new DataTransfer(); pending.forEach(file => transfer.items.add(file)); picker.files = transfer.files;
+  list.replaceChildren();
+  pending.forEach((file, index) => {
+   const row = document.createElement('li'); const name = document.createElement('span'); name.textContent = `${file.name} · ${describeSize(file.size)}`;
+   const remove = document.createElement('button'); remove.type = 'button'; remove.className = 'ui mini button'; remove.textContent = '移除'; remove.setAttribute('aria-label', `移除 ${file.name}`);
+   remove.addEventListener('click', () => { pending.splice(index, 1); refresh(); }); row.append(name, remove); list.append(row);
+  });
+  validateFiles();
+ }
+ picker.addEventListener('change', () => { pending.push(...picker.files); refresh(); });
+ source.form.querySelectorAll('[name="remove_attachment_ids"]').forEach(input => input.addEventListener('change', validateFiles));
+ refresh();
+});
+</script>

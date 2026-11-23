@@ -4,6 +4,7 @@
 package odm
 
 import (
+	"html/template"
 	"net/http"
 	"strconv"
 
@@ -51,6 +52,10 @@ func RequirementNew(ctx *context.Context) {
 }
 
 func RequirementCreate(ctx *context.Context) {
+	files, removeIDs, ok := readRequirementUploads(ctx)
+	if !ok {
+		return
+	}
 	input := readRequirementFields(ctx)
 	if input.ProjectID > 0 {
 		if !requireProjectMembership(ctx, input.ProjectID) {
@@ -65,7 +70,7 @@ func RequirementCreate(ctx *context.Context) {
 	}
 	if err == nil {
 		input.OwnerID = ownerID
-		item, err = odm_service.CreateRequirement(ctx, input)
+		item, err = odm_service.SaveRequirementContent(ctx, ctx.Doer, 0, input, files, removeIDs)
 	}
 	if err != nil {
 		ctx.Data["ErrorMsg"] = err.Error()
@@ -142,6 +147,13 @@ func RequirementDetail(ctx *context.Context) {
 			}
 		}
 	}
+	attachments, err := odm_service.RequirementAttachmentsForDisplay(ctx, item.ID)
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+	ctx.Data["RequirementAttachments"] = attachments
+	ctx.Data["RequirementDescriptionHTML"] = template.HTML(odm_service.RequirementDescriptionForDisplay(item.Description, item.DescriptionFormat))
 	ctx.Data["RequirementOwnerName"] = ownerName
 	ctx.Data["Title"] = item.Title
 	ctx.Data["PageIsODMRequirements"] = true

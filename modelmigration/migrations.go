@@ -465,6 +465,7 @@ func prepareMigrationTasks() []*migration {
 		newMigration(386, "Complete ODM task fields and project classification", v29.AddODMCoreBusinessFields),
 		newMigration(387, "Add configurable ODM requirement types", v29.AddODMRequirementTypes),
 		newMigration(388, "Add ODM customer owners and business team members", v29.AddODMCustomerTeam),
+		newMigration(389, "Add ODM requirement rich text and attachments", v29.AddODMRequirementContent),
 	}
 	return preparedMigrations
 }
@@ -598,4 +599,5 @@ Please try upgrading to a lower version first (suggested v1.6.4), then upgrade t
 	}
 	return nil
 }
+
 

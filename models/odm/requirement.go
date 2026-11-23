@@ -27,6 +27,7 @@ type ProjectRequirement struct {
 	ProductVersionID      int64     `xorm:"NOT NULL DEFAULT 0 INDEX"`
 	Title                 string    `xorm:"VARCHAR(255) NOT NULL"`
 	Description           string    `xorm:"TEXT"`
+	DescriptionFormat     string    `xorm:"VARCHAR(16) NOT NULL DEFAULT 'plain'"`
 	ExpectedResult        string    `xorm:"TEXT"`
 	AcceptanceCriteria    string    `xorm:"TEXT"`
 	RequirementType       string    `xorm:"VARCHAR(100) INDEX"`
@@ -42,14 +43,14 @@ type ProjectRequirement struct {
 func (ProjectRequirement) TableName() string { return "odm_project_requirement" }
 
 type RequirementFollowup struct {
-	ID             int64     `xorm:"pk autoincr"`
-	RequirementID  int64     `xorm:"NOT NULL INDEX"`
-	ContactedAt    time.Time `xorm:"DATETIME"`
-	ContactPerson  string    `xorm:"VARCHAR(255)"`
-	Content        string    `xorm:"TEXT NOT NULL"`
-	NextStep       string    `xorm:"TEXT"`
-	CreatedBy      int64     `xorm:"NOT NULL INDEX"`
-	CreatedAt      time.Time `xorm:"created"`
+	ID            int64     `xorm:"pk autoincr"`
+	RequirementID int64     `xorm:"NOT NULL INDEX"`
+	ContactedAt   time.Time `xorm:"DATETIME"`
+	ContactPerson string    `xorm:"VARCHAR(255)"`
+	Content       string    `xorm:"TEXT NOT NULL"`
+	NextStep      string    `xorm:"TEXT"`
+	CreatedBy     int64     `xorm:"NOT NULL INDEX"`
+	CreatedAt     time.Time `xorm:"created"`
 }
 
 func (RequirementFollowup) TableName() string { return "odm_requirement_followup" }
@@ -76,19 +77,23 @@ func init() {
 }
 
 type RequirementListOptions struct {
-	Keyword string
-	Status string
+	Keyword    string
+	Status     string
 	CustomerID int64
-	ProjectID int64
-	OwnerID int64
-	UserID int64
-	Page int
-	PageSize int
+	ProjectID  int64
+	OwnerID    int64
+	UserID     int64
+	Page       int
+	PageSize   int
 }
 
 func ListProjectRequirements(ctx context.Context, opts RequirementListOptions) ([]*ProjectRequirement, int64, error) {
-	if opts.Page <= 0 { opts.Page = 1 }
-	if opts.PageSize <= 0 { opts.PageSize = 20 }
+	if opts.Page <= 0 {
+		opts.Page = 1
+	}
+	if opts.PageSize <= 0 {
+		opts.PageSize = 20
+	}
 	countQuery := db.GetEngine(ctx).Table("odm_project_requirement")
 	listQuery := db.GetEngine(ctx).Table("odm_project_requirement")
 	if keyword := strings.TrimSpace(opts.Keyword); keyword != "" {
@@ -119,32 +124,46 @@ func ListProjectRequirements(ctx context.Context, opts RequirementListOptions) (
 		listQuery = listQuery.And(visibility, opts.UserID, opts.UserID, opts.UserID, opts.UserID, opts.UserID)
 	}
 	total, err := countQuery.Count(new(ProjectRequirement))
-	if err != nil { return nil, 0, fmt.Errorf("统计需求失败: %w", err) }
+	if err != nil {
+		return nil, 0, fmt.Errorf("统计需求失败: %w", err)
+	}
 	items := make([]*ProjectRequirement, 0)
 	err = listQuery.Desc("updated_at").Desc("id").Limit(opts.PageSize, (opts.Page-1)*opts.PageSize).Find(&items)
-	if err != nil { return nil, 0, fmt.Errorf("查询需求失败: %w", err) }
+	if err != nil {
+		return nil, 0, fmt.Errorf("查询需求失败: %w", err)
+	}
 	return items, total, nil
 }
 
 func GetProjectRequirementByID(ctx context.Context, id int64) (*ProjectRequirement, error) {
-	if id <= 0 { return nil, fmt.Errorf("需求ID无效") }
+	if id <= 0 {
+		return nil, fmt.Errorf("需求ID无效")
+	}
 	item := new(ProjectRequirement)
 	has, err := db.GetEngine(ctx).ID(id).Get(item)
-	if err != nil { return nil, fmt.Errorf("读取需求失败: %w", err) }
-	if !has { return nil, fmt.Errorf("需求不存在") }
+	if err != nil {
+		return nil, fmt.Errorf("读取需求失败: %w", err)
+	}
+	if !has {
+		return nil, fmt.Errorf("需求不存在")
+	}
 	return item, nil
 }
 
 func ListRequirementFollowups(ctx context.Context, requirementID int64) ([]*RequirementFollowup, error) {
 	items := make([]*RequirementFollowup, 0)
 	err := db.GetEngine(ctx).Where("requirement_id = ?", requirementID).Desc("contacted_at").Desc("id").Find(&items)
-	if err != nil { return nil, fmt.Errorf("查询需求跟进失败: %w", err) }
+	if err != nil {
+		return nil, fmt.Errorf("查询需求跟进失败: %w", err)
+	}
 	return items, nil
 }
 
 func ListRequirementConfirmations(ctx context.Context, requirementID int64) ([]*RequirementConfirmation, error) {
 	items := make([]*RequirementConfirmation, 0)
 	err := db.GetEngine(ctx).Where("requirement_id = ?", requirementID).Desc("confirmed_at").Desc("id").Find(&items)
-	if err != nil { return nil, fmt.Errorf("查询需求确认记录失败: %w", err) }
+	if err != nil {
+		return nil, fmt.Errorf("查询需求确认记录失败: %w", err)
+	}
 	return items, nil
 }

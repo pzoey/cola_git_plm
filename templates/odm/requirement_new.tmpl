@@ -20,7 +20,7 @@
 			<a class="odm-project-secondary-button" href="{{AppSubUrl}}/odm/requirements">{{svg "octicon-arrow-left"}} 返回需求库</a>
 		</header>
 
-		<form class="ui form odm-project-new-form odm-requirement-new-form" method="post" action="{{AppSubUrl}}/odm/requirements{{if .IsEdit}}/{{.Requirement.ID}}/edit{{end}}">
+		<form class="ui form odm-project-new-form odm-requirement-new-form" method="post" enctype="multipart/form-data" action="{{AppSubUrl}}/odm/requirements{{if .IsEdit}}/{{.Requirement.ID}}/edit{{end}}">
 			{{.CsrfTokenHtml}}
 
 			<section class="odm-project-new-card" aria-labelledby="odm-requirement-new-association">
@@ -81,7 +81,7 @@
 				</div>
 				<div class="field">
 					<label for="odm-requirement-description">需求描述</label>
-					<textarea id="odm-requirement-description" name="description" rows="5" placeholder="记录客户原始诉求、业务背景、使用场景和当前已知信息">{{.Form.Description}}</textarea>
+					{{template "odm/requirement_editor" .}}
 				</div>
 			</section>
 
@@ -96,6 +96,27 @@
 					<textarea id="odm-requirement-acceptance-criteria" name="acceptance_criteria" rows="3" placeholder="描述可观察、可确认的验收条件">{{.Form.AcceptanceCriteria}}</textarea>
 				</div>
 			</section>
+
+            <section class="odm-project-new-card" aria-labelledby="odm-requirement-attachments-title">
+                <h2 id="odm-requirement-attachments-title">需求附件</h2>
+                {{if .RequirementAttachments}}
+                <ul class="odm-requirement-file-list">
+                    {{range .RequirementAttachments}}
+                    <li><span><a href="{{AppSubUrl}}/odm/requirements/{{$.Requirement.ID}}/attachments/{{.ID}}">{{.Name}}</a> · {{FormatByteSize .Size}}<br><small>{{.UploaderName}} · {{DateUtils.AbsoluteShort .CreatedAt}}</small></span><label><input type="checkbox" name="remove_attachment_ids" value="{{.ID}}"> 保存时移除</label></li>
+                    {{end}}
+                </ul>
+                {{end}}
+                {{if .RequirementAttachmentEnabled}}
+                <div class="field">
+                    <label for="odm-requirement-files">添加附件（可多选）</label>
+                    <input id="odm-requirement-files" type="file" name="attachments" multiple accept="{{.RequirementAttachmentTypes}}" data-requirement-files data-max-files="{{.RequirementAttachmentMaxFiles}}" data-max-size-mb="{{.RequirementAttachmentMaxSize}}">
+                    <div class="odm-project-new-help">每条需求最多 {{.RequirementAttachmentMaxFiles}} 个附件；{{if lt .RequirementAttachmentMaxSize 0}}单个文件大小不限。{{else}}单个文件大小限制 {{.RequirementAttachmentMaxSize}} MB。{{end}}允许类型：{{.RequirementAttachmentTypes}}</div>
+                    <p data-requirement-file-status role="status">选择附件后保存需求。</p>
+                    <ul class="odm-requirement-file-list" data-pending-requirement-files></ul>
+                </div>
+                {{else}}<p class="odm-project-new-help">系统已关闭新附件上传，已保存附件仍可下载。</p>{{end}}
+                {{if .ReselectRequirementFiles}}<p class="ui warning message" role="alert">本次保存未成功，新选附件尚未保存。请重新选择附件；已保存附件保持不变。</p>{{end}}
+            </section>
 
 			<div class="odm-project-new-actions">
 				<a class="odm-project-secondary-button" href="{{AppSubUrl}}/odm/requirements{{if .IsEdit}}/{{.Requirement.ID}}{{end}}">取消</a>
@@ -120,4 +141,5 @@
 </style>
 
 {{template "base/footer" .}}
+
 

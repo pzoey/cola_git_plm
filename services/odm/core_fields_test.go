@@ -104,6 +104,9 @@ func TestCoreAttributeValidation(t *testing.T) {
 func TestCoreRequirementRoundTripAndAccess(t *testing.T) {
 	env := setupTaskTestEnv(t)
 	ctx := t.Context()
+	// Requirement types became configured options in task 004.
+	require.NoError(t, SaveRequirementType(ctx, 0, "原类型", "", "enabled", 0))
+	require.NoError(t, SaveRequirementType(ctx, 0, "新类型", "", "enabled", 0))
 	customer := &odm_model.Customer{CustomerCode: "CORE-REQ-C", CustomerName: "需求字段客户", Status: "enabled"}
 	require.NoError(t, odm_model.CreateCustomer(ctx, customer))
 	item, err := CreateRequirement(ctx, RequirementInput{CustomerID: customer.ID, OwnerID: env.Doer.ID, CreatedBy: env.Doer.ID,

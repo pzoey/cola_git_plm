@@ -19,6 +19,7 @@ type RequirementInput struct {
 	ProductVersionID   int64
 	Title              string
 	Description        string
+	DescriptionFormat  string
 	ExpectedResult     string
 	AcceptanceCriteria string
 	RequirementType    string
@@ -27,6 +28,9 @@ type RequirementInput struct {
 }
 
 func CreateRequirement(ctx context.Context, input RequirementInput) (*odm_model.ProjectRequirement, error) {
+	if err := normalizeRequirementDescription(&input); err != nil {
+		return nil, err
+	}
 	if err := ValidateRequirementType(ctx, input.RequirementType, ""); err != nil {
 		return nil, err
 	}
@@ -61,7 +65,7 @@ func CreateRequirement(ctx context.Context, input RequirementInput) (*odm_model.
 	item := &odm_model.ProjectRequirement{
 		RequirementCode: fmt.Sprintf("REQ-%d", time.Now().UnixNano()),
 		CustomerID:      input.CustomerID, ProjectID: input.ProjectID, ProductVersionID: input.ProductVersionID,
-		Title: input.Title, Description: input.Description, ExpectedResult: input.ExpectedResult,
+		Title: input.Title, Description: input.Description, DescriptionFormat: input.DescriptionFormat, ExpectedResult: input.ExpectedResult,
 		AcceptanceCriteria: input.AcceptanceCriteria, RequirementType: input.RequirementType,
 		OwnerID: input.OwnerID, Status: odm_model.RequirementStatusOpen,
 		InternalReviewStatus: "not_started", CustomerConfirmStatus: "unconfirmed", CreatedBy: input.CreatedBy,

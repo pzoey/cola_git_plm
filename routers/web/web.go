@@ -531,6 +531,7 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 	m.Get("/odm/requirements/new", reqSignIn, odm.RequirementNew)
 	m.Post("/odm/requirements", reqSignIn, odm.RequirementCreate)
 	m.Get("/odm/requirements/{id}", reqSignIn, odm.RequirementDetail)
+	m.Get("/odm/requirements/{id}/attachments/{attachmentID}", reqSignIn, odm.RequirementAttachmentDownload)
 	m.Get("/odm/requirements/{id}/edit", reqSignIn, odm.RequirementEdit)
 	m.Post("/odm/requirements/{id}/edit", reqSignIn, odm.RequirementUpdate)
 	m.Post("/odm/requirements/{id}/followups", reqSignIn, odm.RequirementFollowupCreate)
@@ -2102,4 +2103,5 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 		ctx.NotFound()
 	})
 }
+
 

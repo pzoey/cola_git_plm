@@ -21,7 +21,7 @@ func readRequirementFields(ctx *context.Context) odm_service.RequirementInput {
 	return odm_service.RequirementInput{
 		CustomerID: ctx.FormInt64("customer_id"), ProjectID: ctx.FormInt64("project_id"),
 		ProductVersionID: ctx.FormInt64("product_version_id"), Title: ctx.FormTrim("title"),
-		Description: ctx.FormTrim("description"), ExpectedResult: ctx.FormTrim("expected_result"),
+		Description: ctx.FormTrim("description"), DescriptionFormat: ctx.FormTrim("description_format"), ExpectedResult: ctx.FormTrim("expected_result"),
 		AcceptanceCriteria: ctx.FormTrim("acceptance_criteria"), RequirementType: ctx.FormTrim("requirement_type"),
 		CreatedBy: ctx.Doer.ID,
 	}
@@ -108,6 +108,9 @@ func renderRequirementFields(ctx *context.Context, item *odm_model.ProjectRequir
 	if item != nil && input.RequirementType != "" && !hasCurrentType {
 		types = append(types, &odm_model.RequirementType{Name: input.RequirementType, Status: "legacy"})
 	}
+	if !addRequirementContentFields(ctx, item, input) {
+		return
+	}
 	ctx.Data["RequirementTypes"] = types
 	ctx.Data["NoActiveRequirementTypes"] = activeTypeCount == 0
 	ctx.Data["HasRequirementVersionOption"] = hasCurrentVersion
@@ -147,12 +150,16 @@ func RequirementEdit(ctx *context.Context) {
 	ctx.Data["OwnerUnavailable"] = ownerName == ""
 	renderRequirementFields(ctx, item, odm_service.RequirementInput{
 		CustomerID: item.CustomerID, ProjectID: item.ProjectID, ProductVersionID: item.ProductVersionID,
-		Title: item.Title, Description: item.Description, ExpectedResult: item.ExpectedResult,
+		Title: item.Title, Description: item.Description, DescriptionFormat: item.DescriptionFormat, ExpectedResult: item.ExpectedResult,
 		AcceptanceCriteria: item.AcceptanceCriteria, RequirementType: item.RequirementType, OwnerID: item.OwnerID,
 	}, ownerName)
 }
 
 func RequirementUpdate(ctx *context.Context) {
+	files, removeIDs, ok := readRequirementUploads(ctx)
+	if !ok {
+		return
+	}
 	item := loadRequirementForEdit(ctx)
 	if item == nil {
 		return
@@ -163,7 +170,7 @@ func RequirementUpdate(ctx *context.Context) {
 	ownerID, err := odm_service.ResolveBusinessOwner(ctx, ownerName, item.OwnerID, item.OwnerID)
 	if err == nil {
 		input.OwnerID = ownerID
-		err = odm_service.UpdateRequirement(ctx, ctx.Doer, item.ID, input)
+		_, err = odm_service.SaveRequirementContent(ctx, ctx.Doer, item.ID, input, files, removeIDs)
 	}
 	if err != nil {
 		ctx.Data["ErrorMsg"] = err.Error()

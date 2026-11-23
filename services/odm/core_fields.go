@@ -57,6 +57,9 @@ func UpdateRequirement(ctx context.Context, doer *user_model.User, id int64, inp
 	if err := EnsureCanReadRequirement(ctx, doer, item); err != nil {
 		return err
 	}
+	if err := normalizeRequirementDescription(&input); err != nil {
+		return err
+	}
 	input.CustomerID, input.ProjectID = item.CustomerID, item.ProjectID
 	if err := ValidateRequirementType(ctx, input.RequirementType, item.RequirementType); err != nil {
 		return err
@@ -71,11 +74,12 @@ func UpdateRequirement(ctx context.Context, doer *user_model.User, id int64, inp
 	}
 	item.Title = strings.TrimSpace(input.Title)
 	item.Description = strings.TrimSpace(input.Description)
+	item.DescriptionFormat = input.DescriptionFormat
 	item.ExpectedResult = strings.TrimSpace(input.ExpectedResult)
 	item.AcceptanceCriteria = strings.TrimSpace(input.AcceptanceCriteria)
 	item.RequirementType = strings.TrimSpace(input.RequirementType)
 	item.OwnerID, item.ProductVersionID = input.OwnerID, input.ProductVersionID
-	_, err = db.GetEngine(ctx).ID(id).Cols("title", "description", "expected_result", "acceptance_criteria", "requirement_type", "owner_id", "product_version_id").Update(item)
+	_, err = db.GetEngine(ctx).ID(id).Cols("title", "description", "description_format", "expected_result", "acceptance_criteria", "requirement_type", "owner_id", "product_version_id").Update(item)
 	return err
 }
 

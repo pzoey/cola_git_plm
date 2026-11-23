@@ -31,6 +31,9 @@
  .odm-requirement-detail-page .odm-requirement-status-form{width:100%}
  .odm-requirement-detail-page .odm-requirement-status-form select{flex:1;min-width:0}
 }
+.odm-requirement-detail-page .odm-rich-content{overflow-wrap:anywhere;white-space:pre-wrap;line-height:1.7}
+.odm-rich-content p,.odm-rich-content div{margin:0 0 .7em}.odm-rich-content ul{list-style:disc;padding-left:1.8em}.odm-rich-content ol{list-style:decimal;padding-left:1.8em}
+.odm-requirement-attachment-list{list-style:none;margin:0;padding:0}.odm-requirement-attachment-list li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid #edf0f5;overflow-wrap:anywhere}.odm-requirement-attachment-list li>div{min-width:0}.odm-requirement-attachment-list .button{flex-shrink:0}
 </style>
 	<div class="ui container">
 		{{template "base/alert" .}}
@@ -83,7 +86,7 @@
 					<div class="odm-panel-header"><h2 class="odm-panel-title" id="odm-requirement-content-title">需求内容</h2></div>
 					<div class="odm-requirement-content-block">
 						<div class="odm-requirement-content-label">需求描述</div>
-						<div class="odm-pre">{{if .Requirement.Description}}{{.Requirement.Description}}{{else}}<span class="odm-requirement-empty">尚未补充需求描述</span>{{end}}</div>
+						<div class="odm-rich-content">{{if .Requirement.Description}}{{.RequirementDescriptionHTML}}{{else}}<span class="odm-requirement-empty">尚未补充需求描述</span>{{end}}</div>
 					</div>
 					<div class="odm-requirement-content-block">
 						<div class="odm-requirement-content-label">预期结果</div>
@@ -94,6 +97,17 @@
 						<div class="odm-pre">{{if .Requirement.AcceptanceCriteria}}{{.Requirement.AcceptanceCriteria}}{{else}}<span class="odm-requirement-empty">尚未补充验收标准</span>{{end}}</div>
 					</div>
 				</section>
+
+                <section class="ui segment odm-panel odm-requirement-panel" aria-labelledby="odm-requirement-attachments-title">
+                    <div class="odm-panel-header"><h2 class="odm-panel-title" id="odm-requirement-attachments-title">需求附件</h2><a href="{{AppSubUrl}}/odm/requirements/{{.Requirement.ID}}/edit">管理附件</a></div>
+                    {{if .RequirementAttachments}}
+                    <ul class="odm-requirement-attachment-list">
+                        {{range .RequirementAttachments}}
+                        <li><div><a href="{{AppSubUrl}}/odm/requirements/{{$.Requirement.ID}}/attachments/{{.ID}}">{{.Name}}</a><div class="text grey">{{FormatByteSize .Size}} · {{.UploaderName}} · {{DateUtils.AbsoluteShort .CreatedAt}}</div></div><a class="ui small button" href="{{AppSubUrl}}/odm/requirements/{{$.Requirement.ID}}/attachments/{{.ID}}">下载</a></li>
+                        {{end}}
+                    </ul>
+                    {{else}}<p class="odm-requirement-empty">暂无需求附件，可通过编辑需求添加。</p>{{end}}
+                </section>
 
 				<section class="ui segment odm-panel odm-requirement-panel" aria-labelledby="odm-requirement-followups-title">
 					<div class="odm-panel-header">
@@ -213,4 +227,5 @@
 </div>
 
 {{template "base/footer" .}}
+
 
