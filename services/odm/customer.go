@@ -20,6 +20,7 @@ type CustomerInput struct {
 	ContactPhone string
 	ContactEmail string
 	Address      string
+	OwnerID      int64
 	Status       string
 	Remark       string
 }
@@ -35,6 +36,9 @@ func GetCustomer(ctx context.Context, id int64) (*odm_model.Customer, error) {
 func CreateCustomer(ctx context.Context, input CustomerInput) error {
 	input.normalize()
 	if err := input.Validate(true); err != nil {
+		return err
+	}
+	if err := validateCustomerOwner(ctx, input.OwnerID); err != nil {
 		return err
 	}
 
@@ -59,6 +63,9 @@ func UpdateCustomer(ctx context.Context, id int64, input CustomerInput) error {
 	if err := input.Validate(false); err != nil {
 		return err
 	}
+	if err := validateCustomerOwner(ctx, input.OwnerID); err != nil {
+		return err
+	}
 
 	updated := input.toModel(customer.ID)
 	return odm_model.UpdateCustomer(ctx, updated)
@@ -72,19 +79,28 @@ func SetCustomerStatus(ctx context.Context, id int64, status string) error {
 }
 
 func RemoveCustomer(ctx context.Context, id int64) error {
-	customer, err := odm_model.GetCustomerByID(ctx, id)
-	if err != nil {
-		return err
-	}
+	return db.WithTx(ctx, func(ctx context.Context) error {
+		customer, err := odm_model.GetCustomerByID(ctx, id)
+		if err != nil {
+			return err
+		}
 
-	count, err := odm_model.CountProjectsByCustomer(ctx, customer.ID, customer.CustomerName)
-	if err != nil {
-		return err
-	}
-	if count > 0 {
-		return fmt.Errorf("该客户已经关联项目，不能删除，请停用客户")
-	}
-	return odm_model.DeleteCustomer(ctx, id)
+		count, err := odm_model.CountProjectsByCustomer(ctx, customer.ID, customer.CustomerName)
+		if err != nil {
+			return err
+		}
+		if count > 0 {
+			return fmt.Errorf("该客户已经关联项目，不能删除，请停用客户")
+		}
+		count, err = db.GetEngine(ctx).Where("customer_id = ?", id).Count(new(odm_model.ProjectRequirement))
+		if err != nil {
+			return err
+		}
+		if count > 0 {
+			return fmt.Errorf("该客户已经关联需求，不能删除，请停用客户")
+		}
+		return odm_model.DeleteCustomer(ctx, id)
+	})
 }
 
 func ListCustomerProjects(ctx context.Context, customer *odm_model.Customer) ([]*odm_model.Project, error) {
@@ -124,6 +140,9 @@ func (input CustomerInput) Validate(requireCode bool) error {
 	if input.CustomerName == "" {
 		return fmt.Errorf("客户名称不能为空")
 	}
+	if input.OwnerID < 0 {
+		return fmt.Errorf("客户负责人不正确")
+	}
 	if input.Status != "enabled" && input.Status != "disabled" {
 		return fmt.Errorf("客户状态不正确")
 	}
@@ -140,6 +159,7 @@ func (input CustomerInput) toModel(id int64) *odm_model.Customer {
 		ContactPhone: input.ContactPhone,
 		ContactEmail: input.ContactEmail,
 		Address:      input.Address,
+		OwnerID:      input.OwnerID,
 		Status:       input.Status,
 		Remark:       input.Remark,
 	}

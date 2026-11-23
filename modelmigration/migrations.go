@@ -464,6 +464,7 @@ func prepareMigrationTasks() []*migration {
 		newMigration(385, "Fix ODM requirement audit timestamp types", v29.FixODMRequirementAuditTimestamps),
 		newMigration(386, "Complete ODM task fields and project classification", v29.AddODMCoreBusinessFields),
 		newMigration(387, "Add configurable ODM requirement types", v29.AddODMRequirementTypes),
+		newMigration(388, "Add ODM customer owners and business team members", v29.AddODMCustomerTeam),
 	}
 	return preparedMigrations
 }
@@ -597,3 +598,4 @@ Please try upgrading to a lower version first (suggested v1.6.4), then upgrade t
 	}
 	return nil
 }
+

@@ -22,6 +22,7 @@ type Customer struct {
 	ContactPhone string `xorm:"VARCHAR(50)"`
 	ContactEmail string `xorm:"VARCHAR(255)"`
 	Address      string `xorm:"VARCHAR(500)"`
+	OwnerID      int64  `xorm:"NOT NULL DEFAULT 0 INDEX"`
 
 	Status string `xorm:"VARCHAR(20) NOT NULL"`
 	Remark string `xorm:"TEXT"`
@@ -100,6 +101,20 @@ func GetCustomerByID(ctx context.Context, id int64) (*Customer, error) {
 	return customer, nil
 }
 
+// GetCustomerByIDForUpdate coordinates relationship writes with deletion. A
+// no-op write locks the row in MySQL/PostgreSQL and acquires SQLite's write lock,
+// without changing business fields or the customer's update timestamp.
+func GetCustomerByIDForUpdate(ctx context.Context, id int64) (*Customer, error) {
+	if !db.InTransaction(ctx) || id <= 0 {
+		return nil, fmt.Errorf("客户关系修改必须在有效事务内执行")
+	}
+	_, err := db.GetEngine(ctx).ID(id).SetExpr("id", "id").NoAutoTime().Update(new(Customer))
+	if err != nil {
+		return nil, fmt.Errorf("锁定客户关系失败: %w", err)
+	}
+	return GetCustomerByID(ctx, id)
+}
+
 func CreateCustomer(ctx context.Context, customer *Customer) error {
 	if customer == nil {
 		return fmt.Errorf("客户信息不能为空")
@@ -124,6 +139,7 @@ func UpdateCustomer(ctx context.Context, customer *Customer) error {
 			"contact_phone",
 			"contact_email",
 			"address",
+			"owner_id",
 			"status",
 			"remark",
 		).
@@ -132,7 +148,9 @@ func UpdateCustomer(ctx context.Context, customer *Customer) error {
 		return fmt.Errorf("UpdateCustomer: %w", err)
 	}
 	if affected == 0 {
-		return fmt.Errorf("客户不存在")
+		// MySQL can report zero changed rows for an unchanged form submission.
+		_, err = GetCustomerByID(ctx, customer.ID)
+		return err
 	}
 	return nil
 }
@@ -158,14 +176,17 @@ func DeleteCustomer(ctx context.Context, id int64) error {
 	if id <= 0 {
 		return fmt.Errorf("客户ID不正确")
 	}
-	affected, err := db.GetEngine(ctx).ID(id).Delete(new(Customer))
-	if err != nil {
-		return fmt.Errorf("DeleteCustomer: %w", err)
-	}
-	if affected == 0 {
-		return fmt.Errorf("客户不存在")
-	}
-	return nil
+	return db.WithTx(ctx, func(ctx context.Context) error {
+		affected, err := db.GetEngine(ctx).ID(id).Delete(new(Customer))
+		if err != nil {
+			return fmt.Errorf("DeleteCustomer: %w", err)
+		}
+		if affected == 0 {
+			return fmt.Errorf("客户不存在")
+		}
+		_, err = db.GetEngine(ctx).Where("customer_id = ?", id).Delete(new(CustomerTeamMember))
+		return err
+	})
 }
 
 func CountProjectsByCustomer(ctx context.Context, customerID int64, customerName string) (int64, error) {

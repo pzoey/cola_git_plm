@@ -4,9 +4,15 @@
 package odm
 
 import (
+	"errors"
+	"fmt"
 	"net/http"
+	"strconv"
 
+	"gitea.dev/models/db"
 	odm_model "gitea.dev/models/odm"
+	user_model "gitea.dev/models/user"
+	"gitea.dev/modules/optional"
 	"gitea.dev/modules/setting"
 	"gitea.dev/modules/templates"
 	"gitea.dev/services/context"
@@ -62,6 +68,9 @@ func CustomerList(ctx *context.Context) {
 }
 
 func CustomerNew(ctx *context.Context) {
+	if !loadCustomerUsers(ctx, 0) {
+		return
+	}
 	ctx.Data["CustomerForm"] = odm_service.CustomerInput{Status: "enabled"}
 	ctx.Data["Title"] = "新增客户"
 	ctx.Data["PageIsAdminODMCustomers"] = true
@@ -82,6 +91,9 @@ func CustomerEdit(ctx *context.Context) {
 	ctx.Data["Title"] = "编辑客户"
 	ctx.Data["Customer"] = customer
 	ctx.Data["CustomerForm"] = customer
+	if !loadCustomerUsers(ctx, customer.OwnerID) {
+		return
+	}
 	ctx.Data["PageIsAdminODMCustomers"] = true
 	ctx.HTML(http.StatusOK, tplAdminCustomerEdit)
 }
@@ -147,6 +159,14 @@ func CustomerDelete(ctx *context.Context) {
 }
 
 func readCustomerInput(ctx *context.Context) odm_service.CustomerInput {
+	ownerID := int64(0)
+	if raw := ctx.FormTrim("owner_id"); raw != "" {
+		var err error
+		ownerID, err = strconv.ParseInt(raw, 10, 64)
+		if err != nil {
+			ownerID = -1 // Reject malformed IDs instead of silently clearing assignment.
+		}
+	}
 	return odm_service.CustomerInput{
 		CustomerCode: ctx.FormTrim("customer_code"),
 		CustomerName: ctx.FormTrim("customer_name"),
@@ -155,6 +175,7 @@ func readCustomerInput(ctx *context.Context) odm_service.CustomerInput {
 		ContactPhone: ctx.FormTrim("contact_phone"),
 		ContactEmail: ctx.FormTrim("contact_email"),
 		Address:      ctx.FormTrim("address"),
+		OwnerID:      ownerID,
 		Status:       ctx.FormTrim("status"),
 		Remark:       ctx.FormTrim("remark"),
 	}
@@ -214,7 +235,67 @@ func FrontCustomerDetail(ctx *context.Context) {
 	ctx.Data["Title"] = customer.CustomerName
 	ctx.Data["Customer"] = customer
 	ctx.Data["Projects"] = projects
+	team, err := odm_service.GetCustomerTeamDisplay(ctx, customer)
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+	ctx.Data["CustomerTeam"] = team
+	canManage := odm_service.CanManageCustomerTeam(ctx.Doer)
+	ctx.Data["CanManageCustomerTeam"] = canManage
+	if canManage {
+		if !loadCustomerUsers(ctx, customer.OwnerID) {
+			return
+		}
+		members := make(map[int64]bool, len(team.Members))
+		for _, member := range team.Members {
+			members[member.UserID] = true
+		}
+		candidates := make([]*user_model.User, 0)
+		for _, user := range ctx.Data["CustomerUsers"].([]*user_model.User) {
+			if !members[user.ID] {
+				candidates = append(candidates, user)
+			}
+		}
+		ctx.Data["CustomerMemberCandidates"] = candidates
+	}
 	ctx.HTML(http.StatusOK, tplCustomerDetail)
+}
+
+func CustomerOwnerUpdate(ctx *context.Context) {
+	ownerID, err := strconv.ParseInt(ctx.FormTrim("owner_id"), 10, 64)
+	if err != nil {
+		ownerID = -1
+	}
+	err = odm_service.SetCustomerOwner(ctx, ctx.Doer, ctx.PathParamInt64("id"), ownerID)
+	finishCustomerTeamAction(ctx, err, "客户负责人已更新")
+}
+
+func CustomerTeamMemberAdd(ctx *context.Context) {
+	userID, err := strconv.ParseInt(ctx.FormTrim("user_id"), 10, 64)
+	if err != nil {
+		userID = 0
+	}
+	err = odm_service.AddCustomerTeamMember(ctx, ctx.Doer, ctx.PathParamInt64("id"), userID)
+	finishCustomerTeamAction(ctx, err, "客户团队成员已添加")
+}
+
+func CustomerTeamMemberRemove(ctx *context.Context) {
+	err := odm_service.RemoveCustomerTeamMember(ctx, ctx.Doer, ctx.PathParamInt64("id"), ctx.PathParamInt64("user_id"))
+	finishCustomerTeamAction(ctx, err, "已从客户团队移除该成员")
+}
+
+func finishCustomerTeamAction(ctx *context.Context, err error, success string) {
+	if errors.Is(err, odm_service.ErrCustomerTeamPermission) {
+		ctx.Status(http.StatusForbidden)
+		return
+	}
+	if err != nil {
+		ctx.Flash.Error(err.Error())
+	} else {
+		ctx.Flash.Success(success)
+	}
+	ctx.Redirect(setting.AppSubURL + fmt.Sprintf("/odm/customers/%d", ctx.PathParamInt64("id")))
 }
 
 // CustomerSearchCandidates returns enabled customers for the project-create search box.
@@ -250,5 +331,31 @@ func renderCustomerInputError(ctx *context.Context, original *odm_model.Customer
 		ctx.Data["CustomerForm"] = input
 	}
 	ctx.Data["ErrorMsg"] = inputErr.Error()
+	if !loadCustomerUsers(ctx, input.OwnerID) {
+		return
+	}
 	ctx.HTML(http.StatusOK, tplAdminCustomerEdit)
+}
+
+// Reuse the system user search and standard searchable dropdown. Inactive,
+// prohibited and non-person accounts are not assignable; services revalidate.
+func loadCustomerUsers(ctx *context.Context, selectedOwnerID int64) bool {
+	users, _, err := user_model.SearchUsers(ctx, user_model.SearchUserOptions{
+		ListOptions:     db.ListOptions{Page: 0},
+		Types:           []user_model.UserType{user_model.UserTypeIndividual},
+		Actor:           ctx.Doer,
+		IsActive:        optional.Some(true),
+		IsProhibitLogin: optional.Some(false),
+	})
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return false
+	}
+	ctx.Data["CustomerUsers"] = users
+	available := selectedOwnerID == 0
+	for _, user := range users {
+		available = available || user.ID == selectedOwnerID
+	}
+	ctx.Data["CustomerOwnerUnavailable"] = !available
+	return true
 }

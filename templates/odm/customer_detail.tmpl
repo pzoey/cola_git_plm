@@ -20,6 +20,13 @@
 .odm-customer-detail .odm-customer-table a{overflow-wrap:anywhere}
 .odm-customer-detail .odm-customer-empty{padding:28px 12px;text-align:center;color:var(--color-text-light)}
 .odm-customer-detail .odm-customer-empty strong{display:block;color:var(--color-text);margin-bottom:6px}
+.odm-customer-detail .odm-customer-team-heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:16px}
+.odm-customer-detail .odm-customer-team-heading h2{margin:0}
+.odm-customer-detail .odm-customer-team-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.odm-customer-detail .odm-customer-team-note{font-size:12px;color:var(--color-text-light);margin-top:12px}
+.odm-customer-dialog{width:min(520px,calc(100vw - 32px))}
+.odm-customer-dialog .content{overflow:visible}
+.odm-customer-dialog .odm-customer-dialog-context{overflow-wrap:anywhere;margin-bottom:16px;color:var(--color-text-light)}
 @media(max-width:767px){.odm-customer-detail .odm-customer-heading{flex-direction:column;gap:12px}.odm-customer-detail .odm-customer-title{font-size:21px}.odm-customer-detail .odm-customer-card{padding:16px}.odm-customer-detail .odm-customer-fields{grid-template-columns:1fr}}
 </style>
 
@@ -46,6 +53,38 @@
 
     <div class="odm-layout">
       <div class="odm-layout-main">
+		<section class="odm-customer-card" aria-labelledby="odm-customer-team-title">
+			<div class="odm-customer-team-heading">
+				<h2 id="odm-customer-team-title">{{svg "octicon-people"}} 客户人员 <span class="ui mini label">团队成员 {{len .CustomerTeam.Members}}</span></h2>
+				{{if .CanManageCustomerTeam}}<div class="odm-customer-team-actions">
+					<button type="button" class="ui tiny button show-modal" data-modal="#odm-customer-owner-modal">调整负责人</button>
+					<button type="button" class="ui tiny primary button show-modal" data-modal="#odm-customer-member-modal">{{svg "octicon-person-add"}} 添加成员</button>
+				</div>{{end}}
+			</div>
+			<div class="odm-customer-field-label">客户负责人</div>
+			{{with .CustomerTeam.Owner}}
+				<div class="odm-customer-field-value">{{if .Missing}}原负责人账号已删除（#{{.UserID}}）{{else}}{{if .FullName}}{{.FullName}} · {{end}}{{.Name}}{{if not .Available}} <span class="ui mini grey label">账号不可用</span>{{end}}{{end}}</div>
+			{{else}}<div class="odm-customer-muted">暂未分配负责人</div>{{end}}
+			<div class="ui divider"></div>
+			{{if .CustomerTeam.Members}}
+				<div class="odm-customer-table-scroll">
+					<table class="ui very basic unstackable table odm-customer-table">
+						<thead><tr><th scope="col">成员姓名 / 账号</th><th scope="col">人员状态</th>{{if .CanManageCustomerTeam}}<th scope="col" class="right aligned">操作</th>{{end}}</tr></thead>
+						<tbody>{{range .CustomerTeam.Members}}<tr>
+							<td>{{if .Missing}}原成员账号已删除（#{{.UserID}}）{{else}}<strong>{{if .FullName}}{{.FullName}}{{else}}{{.Name}}{{end}}</strong><div class="odm-customer-muted">{{.Name}}</div>{{end}}</td>
+							<td>{{if .Available}}正常{{else}}<span class="ui mini grey label">账号不可用</span>{{end}}</td>
+							{{if $.CanManageCustomerTeam}}<td class="right aligned">
+								<form method="post" action="{{AppSubUrl}}/odm/customers/{{$.Customer.ID}}/team/members/{{.UserID}}/remove">
+									{{$.CsrfTokenHtml}}
+									<button type="submit" class="ui tiny basic red button" aria-label="从客户团队移除{{if .FullName}}{{.FullName}}{{else}}{{.Name}}{{end}}">移除</button>
+								</form>
+							</td>{{end}}
+						</tr>{{end}}</tbody>
+					</table>
+				</div>
+			{{else}}<div class="odm-customer-empty"><strong>暂无团队成员</strong>{{if .CanManageCustomerTeam}}点击「添加成员」选择参与客户协作的人员。{{else}}客户团队成员将在此展示。{{end}}</div>{{end}}
+			{{if .CanManageCustomerTeam}}<p class="odm-customer-team-note">负责人单独分配。移除团队成员不会调整客户负责人或其已有关联业务。</p>{{end}}
+		</section>
         <section class="odm-customer-card" aria-labelledby="odm-customer-projects">
           <h2 id="odm-customer-projects">{{svg "octicon-project"}} 参与项目</h2>
           {{if .Projects}}
@@ -94,4 +133,44 @@
     </div>
   </div>
 </main>
+{{if .CanManageCustomerTeam}}
+<dialog id="odm-customer-member-modal" class="modal-dialog odm-customer-dialog" aria-labelledby="odm-customer-member-modal-title">
+	<div class="header"><span id="odm-customer-member-modal-title">添加客户团队成员</span><button type="button" class="close-modal" aria-label="关闭"></button></div>
+	<form class="ui form" method="post" action="{{AppSubUrl}}/odm/customers/{{.Customer.ID}}/team/members">
+		{{.CsrfTokenHtml}}
+		<div class="content">
+			<div class="odm-customer-dialog-context">{{.Customer.CustomerName}} · {{.Customer.CustomerCode}}</div>
+			{{if .CustomerMemberCandidates}}
+				<div class="required field">
+					<label>团队成员</label>
+					<select name="user_id" class="ui fluid search dropdown" required>
+						<option value="">请选择系统人员</option>
+						{{range .CustomerMemberCandidates}}<option value="{{.ID}}">{{if .FullName}}{{.FullName}} · {{end}}{{.Name}}</option>{{end}}
+					</select>
+				</div>
+			{{else}}<div class="ui info message">暂无可添加的有效人员，现有可用人员均已加入，或系统尚无可用人员。</div>{{end}}
+		</div>
+		<div class="actions"><button type="button" class="ui cancel button">取消</button><button type="submit" class="ui primary button" {{if not .CustomerMemberCandidates}}disabled{{end}}>添加成员</button></div>
+	</form>
+</dialog>
+<dialog id="odm-customer-owner-modal" class="modal-dialog odm-customer-dialog" aria-labelledby="odm-customer-owner-modal-title">
+	<div class="header"><span id="odm-customer-owner-modal-title">调整客户负责人</span><button type="button" class="close-modal" aria-label="关闭"></button></div>
+	<form class="ui form" method="post" action="{{AppSubUrl}}/odm/customers/{{.Customer.ID}}/owner">
+		{{.CsrfTokenHtml}}
+		<div class="content">
+			<div class="odm-customer-dialog-context">{{.Customer.CustomerName}} · {{.Customer.CustomerCode}}</div>
+			<div class="field">
+				<label>客户负责人</label>
+				<select name="owner_id" class="ui fluid search dropdown">
+					<option value="0" {{if eq .Customer.OwnerID 0}}selected{{end}}>暂未分配</option>
+					{{if .CustomerOwnerUnavailable}}<option value="{{.Customer.OwnerID}}" selected>原负责人账号不可用，请重新分配</option>{{end}}
+					{{range .CustomerUsers}}<option value="{{.ID}}" {{if eq $.Customer.OwnerID .ID}}selected{{end}}>{{if .FullName}}{{.FullName}} · {{end}}{{.Name}}</option>{{end}}
+				</select>
+			</div>
+		</div>
+		<div class="actions"><button type="button" class="ui cancel button">取消</button><button type="submit" class="ui primary button">保存负责人</button></div>
+	</form>
+</dialog>
+{{end}}
 {{template "base/footer" .}}
+

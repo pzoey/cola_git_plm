@@ -563,6 +563,9 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 	m.Get("/odm/customers", reqSignIn, odm.FrontCustomerList)
 	m.Get("/odm/customers/search", reqSignIn, odm.CustomerSearchCandidates)
 	m.Get("/odm/customers/{id}", reqSignIn, odm.FrontCustomerDetail)
+	m.Post("/odm/customers/{id}/owner", reqSignIn, odm.CustomerOwnerUpdate)
+	m.Post("/odm/customers/{id}/team/members", reqSignIn, odm.CustomerTeamMemberAdd)
+	m.Post("/odm/customers/{id}/team/members/{user_id}/remove", reqSignIn, odm.CustomerTeamMemberRemove)
 	m.Get("/odm/tasks", reqSignIn, odm.FrontTaskList)
 	m.Get("/odm/tasks/new", reqSignIn, odm.TaskNew)
 	m.Post("/odm/tasks", reqSignIn, odm.TaskCreate)
@@ -2099,3 +2102,4 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 		ctx.NotFound()
 	})
 }
+
