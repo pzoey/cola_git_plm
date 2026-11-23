@@ -30,6 +30,9 @@ func CreateProjectTask(
 	task.TaskTitle = strings.TrimSpace(task.TaskTitle)
 	task.TaskType = strings.TrimSpace(task.TaskType)
 	task.BranchName = strings.TrimSpace(task.BranchName)
+	task.Description = strings.TrimSpace(task.Description)
+	task.WorkGoal = strings.TrimSpace(task.WorkGoal)
+	task.AcceptanceCriteria = strings.TrimSpace(task.AcceptanceCriteria)
 
 	if task.TaskTitle == "" {
 		return fmt.Errorf("任务标题不能为空")
@@ -218,6 +221,9 @@ type UpdateProjectTaskInput struct {
 	BranchName       string
 	DueAt            time.Time
 	ClearDueAt       bool
+	Description string
+	WorkGoal string
+	AcceptanceCriteria string
 }
 
 // UpdateProjectTask updates task fields except project ownership.
@@ -272,6 +278,9 @@ func UpdateProjectTask(
 	}
 
 	task.TaskTitle = title
+	task.Description = strings.TrimSpace(input.Description)
+	task.WorkGoal = strings.TrimSpace(input.WorkGoal)
+	task.AcceptanceCriteria = strings.TrimSpace(input.AcceptanceCriteria)
 	task.TaskType = taskType
 	task.ProductID = productID
 	task.ProductVersionID = versionID
@@ -287,6 +296,9 @@ func UpdateProjectTask(
 		ID(task.ID).
 		Cols(
 			"task_title",
+			"description",
+			"work_goal",
+			"acceptance_criteria",
 			"task_type",
 			"product_id",
 			"product_version_id",
