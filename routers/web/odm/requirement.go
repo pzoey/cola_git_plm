@@ -8,6 +8,7 @@ import (
 	"strconv"
 
 	odm_model "gitea.dev/models/odm"
+	user_model "gitea.dev/models/user"
 	"gitea.dev/modules/setting"
 	"gitea.dev/modules/templates"
 	"gitea.dev/services/context"
@@ -97,6 +98,17 @@ func RequirementDetail(ctx *context.Context) {
 		project, err = odm_model.GetProjectByID(ctx, item.ProjectID)
 		if err != nil { ctx.ServerErrorAuto(err); return }
 	}
+	ownerName := ""
+	if item.OwnerID > 0 {
+		owner, ownerErr := user_model.GetUserByID(ctx, item.OwnerID)
+		if ownerErr == nil {
+			ownerName = owner.Name
+			if owner.FullName != "" {
+				ownerName = owner.FullName
+			}
+		}
+	}
+	ctx.Data["RequirementOwnerName"] = ownerName
 	ctx.Data["Title"] = item.Title
 	ctx.Data["PageIsODMRequirements"] = true
 	ctx.Data["Requirement"] = item
