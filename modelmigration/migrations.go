@@ -461,6 +461,7 @@ func prepareMigrationTasks() []*migration {
 		newMigration(382, "Add ODM workspace revisions and version coordination", v29.AddODMWorkspaceConcurrency),
 		newMigration(383, "Add ODM product team sync revisions and durable targets", v29.AddODMProductTeamSyncTargets),
 		newMigration(384, "Add internal ODM requirement library", v29.AddODMRequirementLibrary),
+		newMigration(385, "Fix ODM requirement audit timestamp types", v29.FixODMRequirementAuditTimestamps),
 	}
 	return preparedMigrations
 }
