@@ -36,7 +36,27 @@ func (requirementFollowupTypeV390) TableName() string { return "odm_requirement_
 // AddODMRequirementFollowupFlow extends existing followups without rewriting
 // historical rows. Empty snapshots explicitly mean "not captured historically".
 func AddODMRequirementFollowupFlow(_ context.Context, x base.EngineMigration) error {
-	_, err := x.SyncWithOptions(xorm.SyncOptions{IgnoreDropIndices: true},
-		new(requirementFollowupV390), new(requirementFollowupTypeV390))
-	return err
+	if _, err := x.SyncWithOptions(xorm.SyncOptions{IgnoreDropIndices: true},
+		new(requirementFollowupV390), new(requirementFollowupTypeV390)); err != nil {
+		return err
+	}
+
+	// Seed the PRD's suggested starter types. Name checks make this safe to retry
+	// if the migration is interrupted after the table has been created.
+	for _, name := range []string{"内部跟进", "需求澄清", "方案反馈", "资料往来", "客户确认", "其他沟通"} {
+		existing := new(requirementFollowupTypeV390)
+		has, err := x.Where("name = ?", name).Get(existing)
+		if err != nil {
+			return err
+		}
+		if has {
+			continue
+		}
+		if _, err := x.Insert(&requirementFollowupTypeV390{
+			Name: name, Description: "需求跟进分类", Status: "enabled",
+		}); err != nil {
+			return err
+		}
+	}
+	return nil
 }
