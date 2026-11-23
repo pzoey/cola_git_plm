@@ -21,6 +21,11 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// workspaceUploadReader supplies the multipart.File Close method for in-memory uploads.
+type workspaceUploadReader struct{ *bytes.Reader }
+
+func (workspaceUploadReader) Close() error { return nil }
+
 func insertConcurrencyWorkspace(t *testing.T, env *taskTestEnv, versionID, ownerID int64, files bool) *odm_model.CommitWorkspace {
 	t.Helper()
 	changes := "[]"
@@ -229,7 +234,7 @@ func TestWorkspaceCompletedRetryKeepsOriginalSHA(t *testing.T) {
 func TestWorkspaceFrozenFileDigestSurvivesUploadLoss(t *testing.T) {
 	env := setupTaskTestEnv(t)
 	workspace := insertConcurrencyWorkspace(t, env, env.Version.ID, env.Doer.ID, false)
-	upload, err := repo_model.NewUpload(t.Context(), "new.md", nil, bytes.NewReader([]byte("original content")))
+	upload, err := repo_model.NewUpload(t.Context(), "new.md", nil, workspaceUploadReader{bytes.NewReader([]byte("original content"))})
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = repo_model.DeleteUploadByUUID(context.Background(), upload.UUID) })
 	require.NoError(t, RegisterWorkspaceUploads(t.Context(), env.Doer, env.Product.ID, env.Version.ID,
@@ -288,8 +293,8 @@ func TestCommittedBOMBatchRejectsPartialStatus(t *testing.T) {
 	for _, status := range []string{odm_model.BOMUpdateCommitting, odm_model.BOMUpdateCommitted} {
 		_, err := db.GetEngine(t.Context()).Insert(&odm_model.BOMUpdateRecord{
 			ProductVersionID: env.Version.ID, WorkspaceUUID: workspace.WorkspaceUUID,
-			Operation: odm_model.BOMOperationCreate,
-			AfterData: `{"material_id":1,"quantity":"1","unit":"g"}`,
+			Operation:    odm_model.BOMOperationCreate,
+			AfterData:    `{"material_id":1,"quantity":"1","unit":"g"}`,
 			UpdateStatus: status, CommitSHA: commitSHA, CreatedBy: env.Doer.ID,
 		})
 		require.NoError(t, err)
@@ -307,9 +312,9 @@ func TestCommittedBOMBatchRecoveryIsIdempotent(t *testing.T) {
 	commitSHA := strings.Repeat("c", 40)
 	record := &odm_model.BOMUpdateRecord{
 		ProductVersionID: env.Version.ID, WorkspaceUUID: workspace.WorkspaceUUID, BOMID: bom.ID,
-		Operation: odm_model.BOMOperationUpdate,
-		BeforeData: `{"material_id":1,"quantity":"1","unit":"g","remark":""}`,
-		AfterData: `{"material_id":1,"quantity":"2","unit":"g","remark":"updated"}`,
+		Operation:    odm_model.BOMOperationUpdate,
+		BeforeData:   `{"material_id":1,"quantity":"1","unit":"g","remark":""}`,
+		AfterData:    `{"material_id":1,"quantity":"2","unit":"g","remark":"updated"}`,
 		UpdateStatus: odm_model.BOMUpdateCommitting, CommitSHA: commitSHA, CreatedBy: env.Doer.ID,
 	}
 	_, err = db.GetEngine(t.Context()).Insert(record)

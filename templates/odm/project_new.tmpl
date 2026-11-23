@@ -7,12 +7,12 @@
 			<span class="sep" aria-hidden="true">/</span>
 			<a href="{{AppSubUrl}}/odm/projects">销售项目</a>
 			<span class="sep" aria-hidden="true">/</span>
-			<span aria-current="page">新增项目</span>
+			<span aria-current="page">{{if .IsEdit}}编辑项目资料{{else}}新增项目{{end}}</span>
 		</nav>
 
 		<header class="odm-project-new-heading">
 			<div>
-				<h1 class="odm-page-title" id="odm-project-new-title">新增项目</h1>
+				<h1 class="odm-page-title" id="odm-project-new-title">{{if .IsEdit}}编辑项目资料{{else}}新增项目{{end}}</h1>
 				<p>填写客户、负责人和销售目标，建立销售项目。</p>
 			</div>
 			<a class="odm-project-secondary-button" href="{{AppSubUrl}}/odm/projects">{{svg "octicon-arrow-left"}} 返回项目列表</a>
@@ -20,7 +20,7 @@
 
 		{{template "base/alert" .}}
 
-		<form class="ui form odm-project-new-form ignore-dirty" method="post" action="{{AppSubUrl}}/odm/projects">
+		<form class="ui form odm-project-new-form ignore-dirty" method="post" action="{{AppSubUrl}}/odm/projects{{if .IsEdit}}/{{.Project.ID}}/edit{{end}}">
 			{{.CsrfTokenHtml}}
 
 			<section class="odm-project-new-card" aria-labelledby="odm-project-new-basics">
@@ -28,40 +28,26 @@
 				<div class="odm-project-new-grid">
 					<div class="field">
 						<label for="odm-new-project-name">项目名称 <span class="odm-project-new-required" aria-hidden="true">*</span></label>
-						<input id="odm-new-project-name" type="text" name="project_name" required>
+						<input id="odm-new-project-name" type="text" name="project_name" value="{{.Form.ProjectName}}" maxlength="255" required>
 					</div>
 					<div class="field">
 						<label for="odm-new-project-code">项目编号</label>
-						<input id="odm-new-project-code" type="text" name="project_code" placeholder="留空时由系统自动生成">
+						<input id="odm-new-project-code" type="text" name="project_code" value="{{if .IsEdit}}{{.Project.ProjectCode}}{{else}}{{.Form.ProjectCode}}{{end}}" {{if .IsEdit}}readonly{{end}} maxlength="64" placeholder="留空时由系统自动生成">
 					</div>
-					<div class="field">
-						{{if .Customers}}
-							<label for="odm-new-project-customer">客户 <span class="odm-project-new-required" aria-hidden="true">*</span></label>
-							<div id="search-customer-box" class="ui fluid search">
-								<input type="hidden" name="customer_id" value="">
-								<div class="ui fluid icon input">
-									<input id="odm-new-project-customer" class="prompt" name="customer_name" placeholder="搜索客户名称或编码" autocomplete="off" aria-describedby="odm-new-project-customer-hint" required>
-									{{svg "octicon-search"}}
-								</div>
-							</div>
-							<div id="odm-new-project-customer-hint" class="odm-project-new-help js-customer-search-hint" aria-live="polite">输入至少 2 个字符，再从结果中选择客户。</div>
-						{{else}}
-							<label>客户 <span class="odm-project-new-required" aria-hidden="true">*</span></label>
-							<div class="odm-project-new-notice" id="odm-new-project-no-customer">
-								{{svg "octicon-alert" 16}} <span>暂无可用客户，请先联系有权限的人员在客户库中维护客户。</span>
-							</div>
-						{{end}}
-					</div>
-					<div class="field">
-						<label for="odm-new-project-owner">项目负责人 <span class="odm-project-new-required" aria-hidden="true">*</span></label>
-						<div id="search-user-box" class="ui fluid search">
-							<div class="ui fluid icon input">
-								<input id="odm-new-project-owner" class="prompt" name="owner_name" value="{{.DefaultOwner}}" placeholder="搜索用户名或姓名" autocomplete="off" aria-describedby="odm-new-project-owner-hint" required>
-								{{svg "octicon-search"}}
-							</div>
-						</div>
-						<div id="odm-new-project-owner-hint" class="odm-project-new-help">默认是当前用户。更换时输入至少 2 个字符搜索。</div>
-					</div>
+<div class="field">
+ <label>客户{{if not .IsEdit}} *{{end}}</label>
+ {{if .IsEdit}}<input value="{{.Project.CustomerName}}" readonly>{{else}}
+ <select name="customer_id" required><option value="0">请选择客户</option>{{range .Customers}}<option value="{{.ID}}" {{if eq $.Form.CustomerID .ID}}selected{{end}}>{{.CustomerName}}（{{.CustomerCode}}）</option>{{end}}</select>
+ {{end}}
+ </div>
+ <div class="field"><label>项目负责人{{if not .IsEdit}} *{{end}}</label>
+ <input name="owner_name" value="{{.Form.OwnerName}}" required><div class="odm-project-new-help">{{if .IsEdit}}填写系统用户名，负责人同步加入项目团队。{{else}}填写系统用户名，默认当前用户。{{end}}</div>
+ </div>
+ <div class="field"><label>项目类型</label><select name="project_type_id">
+ <option value="0">未分类</option>
+ {{range .ProjectTypes}}{{if or (eq .Status "enabled") (eq $.Form.ProjectTypeID .ID)}}<option value="{{.ID}}" {{if eq $.Form.ProjectTypeID .ID}}selected{{end}}>{{.Name}}{{if ne .Status "enabled"}}（已停用）{{end}}</option>{{end}}{{end}}
+ </select><div class="odm-project-new-help">可在后台基础配置维护类型。</div></div>
+
 				</div>
 			</section>
 
@@ -71,30 +57,30 @@
 					<div class="field odm-project-new-wide">
 						<label for="odm-new-project-status">项目状态</label>
 						<select id="odm-new-project-status" name="project_status">
-							<option value="pending_followup">待跟进</option>
-							<option value="not_started">未开始</option>
-							<option value="in_progress" selected>进行中</option>
-							<option value="completed">已完成</option>
-							<option value="cancelled">已取消</option>
+							<option value="pending_followup" {{if eq .Form.ProjectStatus "pending_followup"}}selected{{end}}>待跟进</option>
+							<option value="not_started" {{if eq .Form.ProjectStatus "not_started"}}selected{{end}}>未开始</option>
+							<option value="in_progress" {{if eq .Form.ProjectStatus "in_progress"}}selected{{end}}>进行中</option>
+							<option value="completed" {{if eq .Form.ProjectStatus "completed"}}selected{{end}}>已完成</option>
+							<option value="cancelled" {{if eq .Form.ProjectStatus "cancelled"}}selected{{end}}>已取消</option>
 						</select>
 					</div>
 					<div class="field">
 						<label for="odm-new-project-start">计划开始日期</label>
-						<input id="odm-new-project-start" type="date" name="plan_start_at">
+						<input id="odm-new-project-start" type="date" name="plan_start_at" value="{{.Form.PlanStartDate}}">
 					</div>
 					<div class="field">
 						<label for="odm-new-project-end">计划结束日期</label>
-						<input id="odm-new-project-end" type="date" name="plan_end_at" aria-describedby="odm-new-project-date-hint">
+						<input id="odm-new-project-end" type="date" name="plan_end_at" value="{{.Form.PlanEndDate}}" aria-describedby="odm-new-project-date-hint">
 						<div id="odm-new-project-date-hint" class="odm-project-new-help">日期可留空。两项都填时，结束日期不得早于开始日期。</div>
 					</div>
 					<div class="field">
 						<label for="odm-new-project-quantity">销售数量目标</label>
-						<input id="odm-new-project-quantity" type="number" name="target_quantity" min="0" step="1" value="0" aria-describedby="odm-new-project-quantity-hint">
+						<input id="odm-new-project-quantity" type="number" name="target_quantity" min="0" step="1" value="{{.Form.TargetQuantity}}" aria-describedby="odm-new-project-quantity-hint">
 						<div id="odm-new-project-quantity-hint" class="odm-project-new-help">按整数填写，未设目标可保留 0。</div>
 					</div>
 					<div class="field">
 						<label for="odm-new-project-amount">销售金额目标（元）</label>
-						<input id="odm-new-project-amount" type="text" name="target_amount" inputmode="decimal" placeholder="例如 120000.00" aria-describedby="odm-new-project-amount-hint">
+						<input id="odm-new-project-amount" type="text" name="target_amount" value="{{.Form.TargetAmount}}" inputmode="decimal" placeholder="例如 120000.00" aria-describedby="odm-new-project-amount-hint">
 						<div id="odm-new-project-amount-hint" class="odm-project-new-help">以元为单位，未设目标可留空。</div>
 					</div>
 				</div>
@@ -104,16 +90,17 @@
 				<h2 id="odm-project-new-notes">{{svg "octicon-note" 16}} 项目说明</h2>
 				<div class="field">
 					<label for="odm-new-project-description">项目描述</label>
-					<textarea id="odm-new-project-description" name="description" rows="4" placeholder="说明项目背景、范围和交付要求"></textarea>
+					<textarea id="odm-new-project-description" name="description" rows="4" placeholder="说明项目背景、范围和交付要求">{{.Form.Description}}</textarea>
 				</div>
 			</section>
 
 			<div class="odm-project-new-actions">
-				<a class="odm-project-secondary-button" href="{{AppSubUrl}}/odm/projects">取消</a>
-				<button class="odm-project-primary-button" type="submit" {{if not .Customers}}disabled aria-describedby="odm-new-project-no-customer"{{end}}>{{svg "octicon-plus"}} 创建项目</button>
+				<a class="odm-project-secondary-button" href="{{AppSubUrl}}/odm/projects{{if .IsEdit}}/{{.Project.ID}}{{end}}">取消</a>
+				<button class="odm-project-primary-button" type="submit" {{if and (not .IsEdit) (not .Customers)}}disabled aria-describedby="odm-new-project-no-customer"{{end}}>{{if .IsEdit}}保存项目资料{{else}}{{svg "octicon-plus"}} 创建项目{{end}}</button>
 			</div>
 		</form>
 	</div>
 </main>
 
 {{template "base/footer" .}}
+

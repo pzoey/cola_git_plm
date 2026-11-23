@@ -26,8 +26,13 @@ func taskDetailPath(taskID int64) string {
 func loadTaskDetail(ctx *context.Context) *odm_service.ProjectTaskDetailData {
 	taskID := ctx.PathParamInt64("id")
 	task, err := odm_service.GetProjectTaskByID(ctx, taskID)
-	if err != nil { ctx.NotFound(); return nil }
-	if !requireProjectMembership(ctx, task.ProjectID) { return nil }
+	if err != nil {
+		ctx.NotFound()
+		return nil
+	}
+	if !requireProjectMembership(ctx, task.ProjectID) {
+		return nil
+	}
 	detail, err := odm_service.GetProjectTaskDetail(ctx, taskID)
 	if err != nil {
 		if strings.Contains(err.Error(), "不存在") || strings.Contains(err.Error(), "无效") {
@@ -103,9 +108,25 @@ func TaskEdit(ctx *context.Context) {
 		ctx.ServerErrorAuto(err)
 		return
 	}
-	if ctx.Data["FormDescription"] == nil { ctx.Data["FormDescription"] = detail.Task.Description }
-	if ctx.Data["FormWorkGoal"] == nil { ctx.Data["FormWorkGoal"] = detail.Task.WorkGoal }
-	if ctx.Data["FormAcceptanceCriteria"] == nil { ctx.Data["FormAcceptanceCriteria"] = detail.Task.AcceptanceCriteria }
+	if ctx.Data["FormDescription"] == nil {
+		ctx.Data["FormDescription"] = detail.Task.Description
+	}
+	if ctx.Data["FormWorkGoal"] == nil {
+		ctx.Data["FormWorkGoal"] = detail.Task.WorkGoal
+	}
+	if ctx.Data["FormAcceptanceCriteria"] == nil {
+		ctx.Data["FormAcceptanceCriteria"] = detail.Task.AcceptanceCriteria
+	}
+	if ctx.Data["FormStartedAt"] == nil {
+		started := ""
+		if !detail.Task.StartedAt.IsZero() {
+			started = detail.Task.StartedAt.Format("2006-01-02T15:04")
+		}
+		ctx.Data["FormStartedAt"] = started
+	}
+	if ctx.Data["FormResultText"] == nil {
+		ctx.Data["FormResultText"] = detail.Task.ResultText
+	}
 	if ctx.Data["FormTitle"] == nil {
 		ctx.Data["FormTitle"] = detail.Task.TaskTitle
 	}
@@ -156,14 +177,27 @@ func TaskUpdate(ctx *context.Context) {
 	versionID := ctx.FormInt64("product_version_id")
 
 	input := odm_service.UpdateProjectTaskInput{
-		TaskTitle:        title,
-		Description: ctx.FormTrim("description"),
-		WorkGoal: ctx.FormTrim("work_goal"),
+		TaskTitle:          title,
+		Description:        ctx.FormTrim("description"),
+		WorkGoal:           ctx.FormTrim("work_goal"),
 		AcceptanceCriteria: ctx.FormTrim("acceptance_criteria"),
-		TaskType:         taskType,
-		ProductID:        productID,
-		ProductVersionID: versionID,
+		ResultText:         ctx.FormTrim("result_text"),
+		TaskType:           taskType,
+		ProductID:          productID,
+		ProductVersionID:   versionID,
 	}
+	ctx.Data["FormStartedAt"] = ctx.FormTrim("started_at")
+	started, startedErr := odm_service.ParseTaskStartedAt(ctx.FormTrim("started_at"))
+	if startedErr != nil {
+		ctx.Data["ErrorMsg"] = startedErr.Error()
+		ctx.Data["FormTitle"], ctx.Data["FormType"] = title, taskType
+		ctx.Data["FormDescription"], ctx.Data["FormWorkGoal"] = input.Description, input.WorkGoal
+		ctx.Data["FormAcceptanceCriteria"], ctx.Data["FormResultText"] = input.AcceptanceCriteria, input.ResultText
+		ctx.Data["FormDueAt"], ctx.Data["FormProductID"], ctx.Data["FormVersionID"] = dueAt, productID, versionID
+		TaskEdit(ctx)
+		return
+	}
+	input.StartedAt = &started
 	if dueAt == "" {
 		input.ClearDueAt = true
 	} else {
@@ -174,6 +208,7 @@ func TaskUpdate(ctx *context.Context) {
 			ctx.Data["FormDescription"] = input.Description
 			ctx.Data["FormWorkGoal"] = input.WorkGoal
 			ctx.Data["FormAcceptanceCriteria"] = input.AcceptanceCriteria
+			ctx.Data["FormResultText"] = input.ResultText
 			ctx.Data["FormType"] = taskType
 			ctx.Data["FormDueAt"] = dueAt
 			ctx.Data["FormProjectID"] = detail.Task.ProjectID
@@ -191,6 +226,7 @@ func TaskUpdate(ctx *context.Context) {
 		ctx.Data["FormDescription"] = input.Description
 		ctx.Data["FormWorkGoal"] = input.WorkGoal
 		ctx.Data["FormAcceptanceCriteria"] = input.AcceptanceCriteria
+		ctx.Data["FormResultText"] = input.ResultText
 		ctx.Data["FormType"] = taskType
 		ctx.Data["FormDueAt"] = dueAt
 		ctx.Data["FormProjectID"] = detail.Task.ProjectID

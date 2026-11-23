@@ -1,0 +1,265 @@
+// Copyright 2026 The Gitea Authors. All rights reserved.
+// SPDX-License-Identifier: MIT
+
+package odm
+
+import (
+	"fmt"
+	"net/http"
+	"strconv"
+	"strings"
+
+	odm_model "gitea.dev/models/odm"
+	user_model "gitea.dev/models/user"
+	"gitea.dev/modules/setting"
+	"gitea.dev/modules/templates"
+	"gitea.dev/services/context"
+	odm_service "gitea.dev/services/odm"
+)
+
+func readRequirementFields(ctx *context.Context) odm_service.RequirementInput {
+	return odm_service.RequirementInput{
+		CustomerID: ctx.FormInt64("customer_id"), ProjectID: ctx.FormInt64("project_id"),
+		ProductVersionID: ctx.FormInt64("product_version_id"), Title: ctx.FormTrim("title"),
+		Description: ctx.FormTrim("description"), ExpectedResult: ctx.FormTrim("expected_result"),
+		AcceptanceCriteria: ctx.FormTrim("acceptance_criteria"), RequirementType: ctx.FormTrim("requirement_type"),
+		CreatedBy: ctx.Doer.ID,
+	}
+}
+
+func renderRequirementFields(ctx *context.Context, item *odm_model.ProjectRequirement, input odm_service.RequirementInput, ownerName string) {
+	customers, _, err := odm_service.ListCustomers(ctx, odm_model.CustomerListOptions{Status: "enabled", Page: 1, PageSize: 1000})
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+	if item != nil {
+		found := false
+		for _, c := range customers {
+			found = found || c.ID == item.CustomerID
+		}
+		if !found {
+			if c, err := odm_service.GetCustomer(ctx, item.CustomerID); err == nil {
+				customers = append(customers, c)
+			}
+		}
+	}
+	projects, _, err := odm_model.ListProjectsForUser(ctx, ctx.Doer.ID, "", "", "", 1, 1000)
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+	// Match the same membership boundary used by requirement writes.
+	visibleProjects := make([]*odm_model.Project, 0)
+	for _, project := range projects {
+		allowed, err := odm_service.CanReadProject(ctx, ctx.Doer, project.ID)
+		if err != nil {
+			ctx.ServerErrorAuto(err)
+			return
+		}
+		if allowed {
+			visibleProjects = append(visibleProjects, project)
+		}
+	}
+	versions := make([]*odm_model.ProductVersion, 0)
+	if input.ProjectID == 0 {
+		products, _, err := odm_service.ListProducts(ctx, ctx.Doer, "", 1, 1000, "alphabetically")
+		if err != nil {
+			ctx.ServerErrorAuto(err)
+			return
+		}
+		for _, product := range products {
+			items, err := odm_model.ListProductVersions(ctx, product.ID)
+			if err != nil {
+				ctx.ServerErrorAuto(err)
+				return
+			}
+			for _, version := range items {
+				allowed, err := odm_service.CanUserReadProductVersion(ctx, ctx.Doer, version.ID)
+				if err != nil {
+					ctx.ServerErrorAuto(err)
+					return
+				}
+				if allowed {
+					version.ProductName = product.ProductName
+					versions = append(versions, version)
+				}
+			}
+		}
+	}
+	hasCurrentVersion := input.ProductVersionID == 0
+	for _, version := range versions {
+		hasCurrentVersion = hasCurrentVersion || version.ID == input.ProductVersionID
+	}
+	ctx.Data["HasRequirementVersionOption"] = hasCurrentVersion
+	ctx.Data["Title"] = "登记客户需求"
+	if item != nil {
+		ctx.Data["Title"] = "编辑客户需求"
+	}
+	ctx.Data["PageIsODMRequirements"] = true
+	ctx.Data["Requirement"], ctx.Data["IsEdit"] = item, item != nil
+	ctx.Data["Form"], ctx.Data["FormOwnerName"] = input, ownerName
+	ctx.Data["Customers"], ctx.Data["Projects"], ctx.Data["ProductVersions"] = customers, visibleProjects, versions
+	ctx.HTML(http.StatusOK, tplRequirementNew)
+}
+
+func loadRequirementForEdit(ctx *context.Context) *odm_model.ProjectRequirement {
+	item, err := odm_model.GetProjectRequirementByID(ctx, ctx.PathParamInt64("id"))
+	if err != nil {
+		ctx.NotFound()
+		return nil
+	}
+	if err := odm_service.EnsureCanReadRequirement(ctx, ctx.Doer, item); err != nil {
+		ctx.NotFound()
+		return nil
+	}
+	return item
+}
+
+func RequirementEdit(ctx *context.Context) {
+	item := loadRequirementForEdit(ctx)
+	if item == nil {
+		return
+	}
+	ownerName := ""
+	if owner, err := user_model.GetUserByID(ctx, item.OwnerID); err == nil {
+		ownerName = owner.Name
+	}
+	ctx.Data["OwnerUnavailable"] = ownerName == ""
+	renderRequirementFields(ctx, item, odm_service.RequirementInput{
+		CustomerID: item.CustomerID, ProjectID: item.ProjectID, ProductVersionID: item.ProductVersionID,
+		Title: item.Title, Description: item.Description, ExpectedResult: item.ExpectedResult,
+		AcceptanceCriteria: item.AcceptanceCriteria, RequirementType: item.RequirementType, OwnerID: item.OwnerID,
+	}, ownerName)
+}
+
+func RequirementUpdate(ctx *context.Context) {
+	item := loadRequirementForEdit(ctx)
+	if item == nil {
+		return
+	}
+	input := readRequirementFields(ctx)
+	input.CustomerID, input.ProjectID = item.CustomerID, item.ProjectID
+	ownerName := ctx.FormTrim("owner_name")
+	ownerID, err := odm_service.ResolveBusinessOwner(ctx, ownerName, item.OwnerID, item.OwnerID)
+	if err == nil {
+		input.OwnerID = ownerID
+		err = odm_service.UpdateRequirement(ctx, ctx.Doer, item.ID, input)
+	}
+	if err != nil {
+		ctx.Data["ErrorMsg"] = err.Error()
+		renderRequirementFields(ctx, item, input, ownerName)
+		return
+	}
+	ctx.Flash.Success("客户需求已更新")
+	ctx.Redirect(fmt.Sprintf("%s/odm/requirements/%d", setting.AppSubURL, item.ID))
+}
+
+func readProjectFields(ctx *context.Context) odm_service.CreateProjectInput {
+	return odm_service.CreateProjectInput{
+		ProjectCode: ctx.FormTrim("project_code"), ProjectName: ctx.FormTrim("project_name"),
+		CustomerID: ctx.FormInt64("customer_id"), CustomerName: ctx.FormTrim("customer_name"),
+		OwnerName: ctx.FormTrim("owner_name"), ProjectTypeID: ctx.FormInt64("project_type_id"),
+		ProjectStatus: ctx.FormTrim("project_status"), Description: ctx.FormTrim("description"),
+		TargetQuantity: ctx.FormInt64("target_quantity"), TargetAmount: ctx.FormTrim("target_amount"),
+		PlanStartDate: ctx.FormTrim("plan_start_at"), PlanEndDate: ctx.FormTrim("plan_end_at"), CreatedBy: ctx.Doer.ID,
+	}
+}
+
+func renderProjectFields(ctx *context.Context, item *odm_model.Project, input odm_service.CreateProjectInput) {
+	customers, _, err := odm_service.ListCustomers(ctx, odm_model.CustomerListOptions{Status: "enabled", Page: 1, PageSize: 1000})
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+	types, err := odm_model.ListProjectTypes(ctx)
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+	if item != nil {
+		ctx.Data["ProjectOwnerName"] = fmt.Sprintf("用户 #%d", item.OwnerID)
+		if owner, err := user_model.GetUserByID(ctx, item.OwnerID); err == nil {
+			ctx.Data["ProjectOwnerName"] = owner.Name
+		}
+	}
+	ctx.Data["Title"] = "新增销售项目"
+	if item != nil {
+		ctx.Data["Title"] = "编辑销售项目"
+	}
+	ctx.Data["Project"], ctx.Data["IsEdit"] = item, item != nil
+	ctx.Data["Form"], ctx.Data["Customers"], ctx.Data["ProjectTypes"] = input, customers, types
+	ctx.HTML(http.StatusOK, tplProjectNew)
+}
+
+func ProjectEdit(ctx *context.Context) {
+	id := ctx.PathParamInt64("id")
+	if !requireProjectMembership(ctx, id) {
+		return
+	}
+	item, err := odm_model.GetProjectByID(ctx, id)
+	if err != nil {
+		ctx.NotFound()
+		return
+	}
+	start, end := "", ""
+	if !item.PlanStartAt.IsZero() {
+		start = item.PlanStartAt.Format("2006-01-02")
+	}
+	if !item.PlanEndAt.IsZero() {
+		end = item.PlanEndAt.Format("2006-01-02")
+	}
+	ownerName := ""
+	if owner, err := user_model.GetUserByID(ctx, item.OwnerID); err == nil {
+		ownerName = owner.Name
+	}
+	renderProjectFields(ctx, item, odm_service.CreateProjectInput{
+		OwnerName:   ownerName,
+		ProjectCode: item.ProjectCode, ProjectName: item.ProjectName, ProjectTypeID: item.ProjectTypeID,
+		ProjectStatus: item.ProjectStatus, Description: item.Description, TargetQuantity: item.TargetQuantity,
+		TargetAmount: strings.ReplaceAll(odm_service.FormatFen(item.TargetAmountFen), ",", ""), PlanStartDate: start, PlanEndDate: end,
+	})
+}
+
+func ProjectUpdate(ctx *context.Context) {
+	id := ctx.PathParamInt64("id")
+	if !requireProjectMembership(ctx, id) {
+		return
+	}
+	item, err := odm_model.GetProjectByID(ctx, id)
+	if err != nil {
+		ctx.NotFound()
+		return
+	}
+	input := readProjectFields(ctx)
+	if err := odm_service.UpdateProjectMainInfo(ctx, ctx.Doer, id, input); err != nil {
+		ctx.Data["ErrorMsg"] = err.Error()
+		renderProjectFields(ctx, item, input)
+		return
+	}
+	ctx.Flash.Success("项目资料已更新")
+	projectRedirect(ctx, id)
+}
+
+func ProjectTypes(ctx *context.Context) {
+	types, err := odm_model.ListProjectTypes(ctx)
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+	ctx.Data["Title"], ctx.Data["PageIsAdminODMProjectTypes"] = "项目类型", true
+	ctx.Data["ProjectTypes"] = types
+	ctx.HTML(http.StatusOK, templates.TplName("admin/odm/project_types"))
+}
+
+func ProjectTypeSave(ctx *context.Context) {
+	id, err := strconv.ParseInt(ctx.FormString("id"), 10, 64)
+	if err != nil || id < 0 {
+		ctx.Flash.Error("项目类型 ID 无效")
+	} else if err := odm_service.SaveProjectType(ctx, id, ctx.FormTrim("name"), ctx.FormTrim("status"), ctx.FormInt("sort_order")); err != nil {
+		ctx.Flash.Error(err.Error())
+	} else {
+		ctx.Flash.Success("项目类型已保存")
+	}
+	ctx.Redirect(setting.AppSubURL + "/-/admin/odm/project-types")
+}

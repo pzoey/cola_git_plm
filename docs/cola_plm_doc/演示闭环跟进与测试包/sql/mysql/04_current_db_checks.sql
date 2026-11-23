@@ -50,3 +50,9 @@ SELECT 'DB-W09-BOM-BATCH-SHA' AS check_id,
  THEN 'FAIL' ELSE 'PASS_DB' END AS result;
 SELECT id,workspace_uuid,product_version_id,workspace_revision,frozen_revision,status,commit_sha
  FROM odm_commit_workspace WHERE status IN ('pending_approval','approved_pending_commit','committing','recovery_required');
+
+
+-- Migration 386: readonly field and relationship evidence. Empty result sets do not prove UI acceptance.
+SELECT id, task_code, task_title, description, work_goal, acceptance_criteria, result_text, started_at FROM odm_project_task ORDER BY id;
+SELECT p.id, p.project_code, p.project_name, p.project_type_id, t.name AS project_type_name, t.status AS project_type_status FROM odm_project p LEFT JOIN odm_project_type t ON t.id=p.project_type_id ORDER BY p.id;
+SELECT 'DB-CORE-PROJECT-TYPE' AS check_id, CASE WHEN EXISTS(SELECT 1 FROM odm_project p LEFT JOIN odm_project_type t ON t.id=p.project_type_id WHERE p.project_type_id<>0 AND t.id IS NULL) THEN 'FAIL' ELSE 'PASS_DB' END AS result;

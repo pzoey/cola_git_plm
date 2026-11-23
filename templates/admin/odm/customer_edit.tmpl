@@ -19,7 +19,7 @@
 				<div class="required field">
 					<label>客户编码</label>
 					<input type="text" name="customer_code"
-						value="{{if .Customer}}{{.Customer.CustomerCode}}{{end}}"
+						value="{{.CustomerForm.CustomerCode}}"
 						placeholder="例如：CUS-001"
 						maxlength="100"
 						{{if .Customer}}readonly{{end}}
@@ -29,7 +29,7 @@
 				<div class="required field">
 					<label>客户名称</label>
 					<input type="text" name="customer_name"
-						value="{{if .Customer}}{{.Customer.CustomerName}}{{end}}"
+						value="{{.CustomerForm.CustomerName}}"
 						maxlength="255" required>
 				</div>
 			</div>
@@ -38,13 +38,13 @@
 				<div class="field">
 					<label>国家/地区</label>
 					<input type="text" name="country"
-						value="{{if .Customer}}{{.Customer.Country}}{{end}}"
+						value="{{.CustomerForm.Country}}"
 						maxlength="100">
 				</div>
 				<div class="field">
 					<label>联系人</label>
 					<input type="text" name="contact_name"
-						value="{{if .Customer}}{{.Customer.ContactName}}{{end}}"
+						value="{{.CustomerForm.ContactName}}"
 						maxlength="100">
 				</div>
 			</div>
@@ -53,13 +53,13 @@
 				<div class="field">
 					<label>联系电话</label>
 					<input type="text" name="contact_phone"
-						value="{{if .Customer}}{{.Customer.ContactPhone}}{{end}}"
+						value="{{.CustomerForm.ContactPhone}}"
 						maxlength="50">
 				</div>
 				<div class="field">
 					<label>联系邮箱</label>
 					<input type="text" name="contact_email"
-						value="{{if .Customer}}{{.Customer.ContactEmail}}{{end}}"
+						value="{{.CustomerForm.ContactEmail}}"
 						maxlength="255">
 				</div>
 			</div>
@@ -67,22 +67,22 @@
 			<div class="field">
 				<label>地址</label>
 				<input type="text" name="address"
-					value="{{if .Customer}}{{.Customer.Address}}{{end}}"
+					value="{{.CustomerForm.Address}}"
 					maxlength="500">
 			</div>
 
 			<div class="field">
 				<label>备注</label>
-				<textarea name="remark" rows="4">{{if .Customer}}{{.Customer.Remark}}{{end}}</textarea>
+				<textarea name="remark" rows="4">{{.CustomerForm.Remark}}</textarea>
 			</div>
 
 			<div class="field">
 				<label>状态</label>
 				<select name="status" class="ui dropdown">
 					<option value="enabled"
-						{{if or (not .Customer) (eq .Customer.Status "enabled")}}selected{{end}}>启用</option>
+						{{if or (eq .CustomerForm.Status "") (eq .CustomerForm.Status "enabled")}}selected{{end}}>启用</option>
 					<option value="disabled"
-						{{if and .Customer (eq .Customer.Status "disabled")}}selected{{end}}>停用</option>
+						{{if eq .CustomerForm.Status "disabled"}}selected{{end}}>停用</option>
 				</select>
 			</div>
 
@@ -98,3 +98,4 @@
 </div>
 
 {{template "admin/layout_footer" .}}
+

@@ -5,6 +5,7 @@ package odm
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
@@ -167,6 +168,7 @@ func loadMaterialEditData(
 	ctx *context.Context,
 	material *odm_model.Material,
 	selectedCategoryID int64,
+	submitted ...map[int64]string,
 ) error {
 	// 1. 加载物料分类
 	categories, _, err := odm_service.ListCategories(
@@ -236,88 +238,33 @@ func loadMaterialEditData(
 	ctx.Data["Categories"] = categories
 	ctx.Data["Suppliers"] = suppliers
 
-	// 5. 根据选中的分类加载动态属性
-	// 注意：新增物料时 material == nil，也必须执行这里。
-	if selectedCategoryID > 0 {
-		configurations, err := odm_service.ListCategoryAttributeConfigs(
-			ctx,
-			selectedCategoryID,
-		)
+	if selectedCategoryID <= 0 {
+		ctx.Data["MaterialAttributeFields"] = []odm_service.WizardAttribute{}
+		ctx.Data["PageIsAdminODMMaterials"] = true
+		return nil
+	}
+
+	var values []*odm_model.AttributeValue
+	if material != nil && material.ID > 0 {
+		values, err = odm_model.ListMaterialAttributeValues(ctx, material.ID)
 		if err != nil {
 			return err
 		}
-
-		log.Info(
-			"ODM Material: selectedCategoryID=%d, configurations=%d",
-			selectedCategoryID,
-			len(configurations),
-		)
-
-		for _, config := range configurations {
-			log.Info(
-				"ODM Material Attribute: ID=%d, Name=%s, Scope=%s, Visible=%v, Required=%v",
-				config.AttributeID,
-				config.AttributeName,
-				config.ValueScope,
-				config.Visible,
-				config.Required,
-			)
-		}
-
-		attributes := make([]odm_service.CategoryAttributeConfig, 0)
-
-		for _, config := range configurations {
-			if config.ValueScope != "material" || !config.Visible {
-				continue
-			}
-
-			attribute, err := odm_service.GetAttribute(ctx, config.AttributeID)
-			if err != nil {
-				return err
-			}
-
-			if attribute.Status != "enabled" {
-				continue
-			}
-
-			attributes = append(attributes, config)
-		}
-
-		ctx.Data["MaterialAttributes"] = attributes
-
-		log.Info(
-			"ODM Material: rendered attributes count=%d",
-			len(attributes),
-		)
 	}
-
-	// 6. 只有编辑已有物料时，才加载历史属性值
-	if material != nil {
-		values, err := odm_model.ListMaterialAttributeValues(
-			ctx,
-			material.ID,
-		)
-		if err != nil {
-			return err
-		}
-
-		attributeValues := make(map[int64]string)
-
-		for _, value := range values {
-			var items []string
-
-			if err := json.Unmarshal(
-				[]byte(value.ValueJSON),
-				&items,
-			); err == nil {
-				attributeValues[value.AttributeID] = strings.Join(items, ",")
-			} else {
-				attributeValues[value.AttributeID] = value.ValueJSON
-			}
-		}
-
-		ctx.Data["MaterialAttributeValues"] = attributeValues
+	var input map[int64]string
+	if len(submitted) > 0 {
+		input = submitted[0]
 	}
+	var fields []odm_service.WizardAttribute
+	if material != nil && material.ID > 0 {
+		fields, err = odm_service.EditableAttributeFields(ctx, selectedCategoryID, "material", values, input)
+	} else {
+		fields, err = odm_service.ProductWizardAttributes(ctx, selectedCategoryID, "material", nil, input)
+	}
+	if err != nil {
+		return err
+	}
+	ctx.Data["MaterialAttributeFields"] = fields
 
 	ctx.Data["PageIsAdminODMMaterials"] = true
 
@@ -327,45 +274,57 @@ func loadMaterialEditData(
 // MaterialCreate handles material creation.
 func MaterialCreate(ctx *context.Context) {
 	input, err := readMaterialInput(ctx)
+	if err == nil {
+		err = odm_service.CreateMaterial(ctx, input)
+	}
 	if err != nil {
-		ctx.Flash.Error(err.Error(), true)
-		ctx.Redirect(setting.AppSubURL + "/-/admin/odm/materials/new")
+		renderMaterialInputError(ctx, nil, input, err)
 		return
 	}
-
-	if err := odm_service.CreateMaterial(ctx, input); err != nil {
-		ctx.Flash.Error(err.Error(), true)
-		ctx.Redirect(setting.AppSubURL + "/-/admin/odm/materials/new")
-		return
-	}
-
 	ctx.Flash.Success("物料创建成功")
 	ctx.Redirect(setting.AppSubURL + "/-/admin/odm/materials")
 }
 
-// MaterialUpdate handles material updates.
 func MaterialUpdate(ctx *context.Context) {
 	id := ctx.PathParamInt64("id")
-	if id <= 0 {
+	material, err := odm_service.GetMaterial(ctx, id)
+	if err != nil {
 		ctx.NotFound()
 		return
 	}
-
 	input, err := readMaterialInput(ctx)
+	if err == nil {
+		err = odm_service.UpdateMaterial(ctx, id, input)
+	}
 	if err != nil {
-		ctx.Flash.Error(err.Error(), true)
-		ctx.Redirect(setting.AppSubURL + "/-/admin/odm/materials/" + ctx.PathParam("id") + "/edit")
+		renderMaterialInputError(ctx, material, input, err)
 		return
 	}
-
-	if err := odm_service.UpdateMaterial(ctx, id, input); err != nil {
-		ctx.Flash.Error(err.Error(), true)
-		ctx.Redirect(setting.AppSubURL + "/-/admin/odm/materials/" + ctx.PathParam("id") + "/edit")
-		return
-	}
-
 	ctx.Flash.Success("物料更新成功")
 	ctx.Redirect(setting.AppSubURL + "/-/admin/odm/materials")
+}
+
+func renderMaterialInputError(ctx *context.Context, original *odm_model.Material, input odm_service.MaterialInput, inputErr error) {
+	material := &odm_model.Material{
+		MaterialCode: input.MaterialCode, MaterialName: input.MaterialName, CategoryID: input.CategoryID,
+		Specification: input.Specification, Unit: input.Unit, SupplierID: input.SupplierID,
+		SupplierMaterialCode: input.SupplierMaterialCode, Brand: input.Brand, ShelfLifeDays: input.ShelfLifeDays,
+		PurchasePrice: input.PurchasePrice, Currency: input.Currency, MinPurchaseQty: input.MinPurchaseQty,
+		StorageCondition: input.StorageCondition, Status: input.Status, Remark: input.Remark,
+	}
+	if original != nil {
+		material.ID = original.ID
+		material.MaterialCode = original.MaterialCode
+	}
+	ctx.Data["ErrorMsg"] = inputErr.Error()
+	if err := loadMaterialEditData(ctx, material, input.CategoryID, input.Attributes); err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+	ctx.Data["Material"] = material
+	ctx.Data["SelectedCategoryID"] = input.CategoryID
+	ctx.Data["Title"] = "维护物料"
+	ctx.HTML(http.StatusOK, tplMaterialEdit)
 }
 
 // MaterialUpdateStatus handles material status changes.
@@ -445,7 +404,7 @@ func readMaterialInput(ctx *context.Context) (odm_service.MaterialInput, error) 
 
 	// Dynamic attribute form field:
 	// attributes[ATTRIBUTE_ID]
-	for key, values := range ctx.Req.Form {
+	for key, values := range ctx.Req.PostForm {
 		if !strings.HasPrefix(key, "attributes[") ||
 			!strings.HasSuffix(key, "]") {
 			continue
@@ -458,7 +417,7 @@ func readMaterialInput(ctx *context.Context) (odm_service.MaterialInput, error) 
 
 		attributeID, err := strconv.ParseInt(idText, 10, 64)
 		if err != nil || attributeID <= 0 {
-			return input, err
+			return input, fmt.Errorf("物料属性参数无效")
 		}
 
 		encoded, err := json.Marshal(values)

@@ -19,6 +19,7 @@
 				<div class="odm-detail-meta">
 					客户 {{.Project.CustomerName}}
 					· 负责人 {{.Project.OwnerName}}
+ · 项目类型 {{if .ProjectTypeName}}{{.ProjectTypeName}}{{else}}未分类{{end}}
 					{{if not .Project.PlanStartAt.IsZero}}
 						· 计划 {{.Project.PlanStartAt.Format "2006-01-02"}}
 						{{if not .Project.PlanEndAt.IsZero}}至 {{.Project.PlanEndAt.Format "2006-01-02"}}{{end}}
@@ -26,6 +27,7 @@
 				</div>
 			</div>
 			<div class="odm-page-actions odm-project-detail-actions">
+<a class="ui button" href="{{AppSubUrl}}/odm/projects/{{.Project.ID}}/edit">编辑项目资料</a>
 				<a class="odm-project-back-link" href="{{AppSubUrl}}/odm/projects">{{svg "octicon-arrow-left"}} 项目列表</a>
 				<span class="odm-project-status is-execution">{{.Project.StatusLabel}}</span>
 				<span class="odm-project-status is-stage">{{.Project.StageLabel}}</span>
@@ -438,3 +440,4 @@
 </div>
 
 {{template "base/footer" .}}
+

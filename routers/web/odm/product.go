@@ -151,9 +151,15 @@ func ProductDetail(ctx *context.Context) {
 	if requestedVersionID > 0 {
 		found := false
 		for i := range detail.Versions {
-			if detail.Versions[i].ID == requestedVersionID { found = true; break }
+			if detail.Versions[i].ID == requestedVersionID {
+				found = true
+				break
+			}
 		}
-		if !found { ctx.NotFound(); return }
+		if !found {
+			ctx.NotFound()
+			return
+		}
 	}
 
 	// Repository permission check.
@@ -224,6 +230,14 @@ func ProductDetail(ctx *context.Context) {
 
 	ctx.Data["BranchTasks"] = branchTasks
 
+	if currentVersion != nil {
+		versionAttributes, err := odm_service.VersionAttributeDisplays(ctx, detail.Product.CategoryID, currentVersion.ID)
+		if err != nil {
+			ctx.ServerErrorAuto(err)
+			return
+		}
+		ctx.Data["VersionAttributeDisplays"] = versionAttributes
+	}
 	ctx.Data["CurrentVersion"] = currentVersion
 	ctx.Data["CurrentVersionID"] = int64(0)
 	if currentVersion != nil {
@@ -483,8 +497,16 @@ func ProductFileDownload(ctx *context.Context) {
 	requestedVersionID := ctx.FormInt64("version_id")
 	if requestedVersionID > 0 {
 		found := false
-		for i := range detail.Versions { if detail.Versions[i].ID == requestedVersionID { found = true; break } }
-		if !found { ctx.NotFound(); return }
+		for i := range detail.Versions {
+			if detail.Versions[i].ID == requestedVersionID {
+				found = true
+				break
+			}
+		}
+		if !found {
+			ctx.NotFound()
+			return
+		}
 	}
 	version := selectCurrentProductVersion(
 		detail.Versions,
@@ -802,21 +824,15 @@ func ProductEdit(ctx *context.Context) {
 	if detail == nil {
 		return
 	}
-	categories, _, err := odm_service.ListCategories(ctx, odm_model.CategoryListOptions{
-		Status:       "enabled",
-		CategoryType: odm_model.CategoryTypeProduct,
-		Page:         1,
-		PageSize:     1000,
-	})
-	if err != nil {
-		ctx.ServerErrorAuto(err)
+	versionID := ctx.FormInt64("version_id")
+	if !productVersionContextAllowed(ctx, detail.Product.ID, versionID) {
 		return
 	}
-	ctx.Data["Title"] = "编辑主要信息"
-	ctx.Data["Product"] = detail.Product
-	ctx.Data["Categories"] = categories
-	ctx.Data["CurrentVersionID"] = ctx.FormInt64("version_id")
-	ctx.HTML(http.StatusOK, tplProductEdit)
+	product := *detail.Product
+	if categoryID := ctx.FormInt64("category_id"); categoryID > 0 {
+		product.CategoryID = categoryID
+	}
+	renderProductFields(ctx, &product, versionID, nil)
 }
 
 // ProductUpdate saves the main product information.
@@ -826,28 +842,21 @@ func ProductUpdate(ctx *context.Context) {
 		return
 	}
 	versionID := ctx.FormInt64("version_id")
-	redirectURL := setting.AppSubURL + fmt.Sprintf("/odm/products/%d", detail.Product.ID)
-	if versionID > 0 {
-		redirectURL += fmt.Sprintf("?version_id=%d", versionID)
+	if !productVersionContextAllowed(ctx, detail.Product.ID, versionID) {
+		return
 	}
-	err := odm_service.UpdateProductMainInfo(
-		ctx,
-		ctx.Doer,
-		detail.Product.ID,
-		ctx.FormTrim("product_name"),
-		ctx.FormInt64("category_id"),
-		ctx.FormTrim("description"),
-		ctx.FormTrim("product_status"),
-	)
+	attributes, err := readWizardAttributes(ctx, "attributes")
+	product := *detail.Product
+	product.ProductName, product.Description = ctx.FormTrim("product_name"), ctx.FormTrim("description")
+	product.CategoryID, product.ProductStatus = ctx.FormInt64("category_id"), ctx.FormTrim("product_status")
+	if err == nil {
+		err = odm_service.UpdateProductMainInfo(ctx, ctx.Doer, product.ID, product.ProductName, product.CategoryID, product.Description, product.ProductStatus, attributes)
+	}
 	if err != nil {
-		ctx.Flash.Error(err.Error())
-		editURL := setting.AppSubURL + fmt.Sprintf("/odm/products/%d/edit", detail.Product.ID)
-		if versionID > 0 {
-			editURL += fmt.Sprintf("?version_id=%d", versionID)
-		}
-		ctx.Redirect(editURL)
+		ctx.Data["ErrorMsg"] = err.Error()
+		renderProductFields(ctx, &product, versionID, attributes)
 		return
 	}
 	ctx.Flash.Success("产品主要信息已更新")
-	ctx.Redirect(redirectURL)
+	ctx.Redirect(fmt.Sprintf("%s/odm/products/%d?version_id=%d&tab=info", setting.AppSubURL, product.ID, versionID))
 }

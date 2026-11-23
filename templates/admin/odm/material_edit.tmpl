@@ -4,7 +4,7 @@
 <div class="admin-setting-content">
 
 	<h4 class="ui top attached header">
-		{{if .Material}}编辑物料{{else}}新增物料{{end}}
+		{{if and .Material .Material.ID}}编辑物料{{else}}新增物料{{end}}
 		<div class="ui right">
 			<a class="ui tiny button"
 				href="{{AppSubUrl}}/-/admin/odm/materials">
@@ -18,7 +18,7 @@
 		
         <!-- 分类选择：GET重新加载对应动态属性 -->
         <form class="ui form" method="get"
-            action="{{if .Material}}{{AppSubUrl}}/-/admin/odm/materials/{{.Material.ID}}/edit{{else}}{{AppSubUrl}}/-/admin/odm/materials/new{{end}}">
+            action="{{if and .Material .Material.ID}}{{AppSubUrl}}/-/admin/odm/materials/{{.Material.ID}}/edit{{else}}{{AppSubUrl}}/-/admin/odm/materials/new{{end}}">
 
             <div class="required field">
                 <label>物料分类</label>
@@ -42,7 +42,7 @@
 		<div class="ui divider"></div>
 
 		<form class="ui form" method="post"
-			action="{{if .Material}}{{AppSubUrl}}/-/admin/odm/materials/{{.Material.ID}}/edit{{else}}{{AppSubUrl}}/-/admin/odm/materials/new{{end}}">
+			action="{{if and .Material .Material.ID}}{{AppSubUrl}}/-/admin/odm/materials/{{.Material.ID}}/edit{{else}}{{AppSubUrl}}/-/admin/odm/materials/new{{end}}">
 
 			{{.CsrfTokenHtml}}
 
@@ -58,7 +58,7 @@
 						value="{{if .Material}}{{.Material.MaterialCode}}{{end}}"
 						maxlength="100"
 						placeholder="例如 MAT-001"
-						{{if .Material}}readonly{{end}}
+						{{if and .Material .Material.ID}}readonly{{end}}
 						required>
 				</div>
 
@@ -151,61 +151,8 @@
 					value="{{if .Material}}{{.Material.StorageCondition}}{{end}}">
 			</div>
 
-			<!-- 动态属性 -->
-			{{if .MaterialAttributes}}
-			<h4 class="ui dividing header">扩展属性</h4>
-
-			{{range .MaterialAttributes}}
-			<div class="{{if .Required}}required {{end}}field">
-				<label>
-                    {{.AttributeName}}
-                    {{if .Unit}}（{{.Unit}}）{{end}}
-                    {{if not .Editable}}
-                        <span class="ui grey label">只读</span>
-                    {{end}}
-                </label>
-
-				{{if eq .DataType "textarea"}}
-					<textarea name="attributes[{{.AttributeID}}]" {{if not .Editable}}readonly{{end}}
-						rows="3">{{if $.MaterialAttributeValues}}{{index $.MaterialAttributeValues .AttributeID}}{{else}}{{.DefaultValue}}{{end}}</textarea>
-
-				{{else if or (eq .DataType "select") (eq .DataType "multi_select")}}
-					<select name="attributes[{{.AttributeID}}]"
-						class="ui dropdown material-dynamic-select"
-						data-current="{{if $.MaterialAttributeValues}}{{index $.MaterialAttributeValues .AttributeID}}{{else}}{{.DefaultValue}}{{end}}"
-						{{if eq .DataType "multi_select"}}multiple{{end}}
-						{{if .Required}}required{{end}}
-                        {{if not .Editable}}disabled{{end}}>
-						{{if eq .DataType "select"}}
-						<option value="">请选择</option>
-						{{end}}
-						{{range .Options}}
-						<option value="{{.Value}}">{{.Label}}</option>
-						{{end}}
-					</select>
-
-				{{else if eq .DataType "boolean"}}
-					<div class="ui checkbox">
-						<input type="checkbox"
-							name="attributes[{{.AttributeID}}]"
-							value="true"
-                            {{if not .Editable}}disabled{{end}}
-							{{if and $.MaterialAttributeValues (eq (index $.MaterialAttributeValues .AttributeID) "true")}}checked{{end}}>
-						<label>是</label>
-					</div>
-
-				{{else}}
-					<input
-						type="{{if eq .DataType "number"}}number{{else if eq .DataType "date"}}date{{else if eq .DataType "datetime"}}datetime-local{{else if eq .DataType "url"}}url{{else}}text{{end}}"
-						name="attributes[{{.AttributeID}}]"
-						value="{{if $.MaterialAttributeValues}}{{index $.MaterialAttributeValues .AttributeID}}{{else}}{{.DefaultValue}}{{end}}"
-						{{if .Required}}required{{end}}
-                        {{if not .Editable}}readonly{{end}}>
-				{{end}}
-
-			</div>
-			{{end}}
-			{{end}}
+<h4 class="ui dividing header">扩展属性</h4>
+ {{template "odm/product_wizard_attributes" (dict "Fields" .MaterialAttributeFields "Prefix" "attributes")}}
 
 			<h4 class="ui dividing header">其他信息</h4>
 
@@ -213,7 +160,7 @@
 				<label>状态</label>
 				<select name="status" class="ui dropdown">
 					<option value="enabled"
-						{{if or (not .Material) (eq .Material.Status "enabled")}}selected{{end}}>
+						{{if or (not .Material) (eq .Material.Status "") (eq .Material.Status "enabled")}}selected{{end}}>
 						启用
 					</option>
 					<option value="disabled"
@@ -236,7 +183,7 @@
 					取消
 				</a>
 				<button type="submit" class="ui primary button">
-					{{if .Material}}保存修改{{else}}创建物料{{end}}
+					{{if and .Material .Material.ID}}保存修改{{else}}创建物料{{end}}
 				</button>
 			</div>
 
@@ -244,15 +191,7 @@
 	</div>
 </div>
 
-<script>
-document.addEventListener('DOMContentLoaded', function () {
-	document.querySelectorAll('.material-dynamic-select').forEach(function (select) {
-		const current = (select.dataset.current || '').split(',');
-		Array.from(select.options).forEach(function (option) {
-			option.selected = current.includes(option.value);
-		});
-	});
-});
-</script>
+
 
 {{template "admin/layout_footer" .}}
+

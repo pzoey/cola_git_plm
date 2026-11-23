@@ -212,12 +212,16 @@ def check_sql(p,dialect):
     lines.append('-- Inspect real identifiers for manual/Git evidence. No credentials or full customer data are selected.')
     lines.append('SELECT p.product_code,v.id AS product_version_id,v.version_code,v.branch_name,p.repo_id FROM odm_product p JOIN odm_product_version v ON v.product_id=p.id WHERE p.product_code IN ('+pc+','+lit(p['derived_product_code'])+');')
     lines.append('SELECT r.id AS release_id,r.git_tag,r.commit_sha,r.release_status FROM odm_product_release r JOIN odm_product_version v ON v.id=r.product_version_id JOIN odm_product p ON p.id=v.product_id WHERE p.product_code='+pc+';')
+    lines.extend(["SELECT id, task_code, task_title, description, work_goal, acceptance_criteria, result_text, started_at FROM odm_project_task ORDER BY id;", "SELECT p.id, p.project_code, p.project_type_id, t.name AS project_type_name FROM odm_project p LEFT JOIN odm_project_type t ON t.id=p.project_type_id ORDER BY p.id;", "SELECT 'DB-CORE-PROJECT-TYPE' AS check_id, CASE WHEN EXISTS(SELECT 1 FROM odm_project p LEFT JOIN odm_project_type t ON t.id=p.project_type_id WHERE p.project_type_id<>0 AND t.id IS NULL) THEN 'FAIL' ELSE 'PASS_DB' END AS result;"])
     return '\n'.join(lines)+'\n'
 
 
 def target_readiness_sql(p,dialect):
     # Candidate names explicitly follow SDD. No DDL or invented inserts for future models.
     targets={
+        'TARGET-CORE-TASK-FIELDS':('odm_project_task',['description','work_goal','acceptance_criteria','result_text','started_at']),
+        'TARGET-CORE-PROJECT-TYPE-ID':('odm_project',['project_type_id']),
+        'TARGET-CORE-PROJECT-TYPE':('odm_project_type',['id','name','status','sort_order']),
         'TARGET-REQ':('odm_project_requirement',['id','project_id','product_version_id','owner_id']),
         'TARGET-TASK-SOURCE':('odm_project_task',['source_type','source_id']),
         'TARGET-WORKSPACE-SNAPSHOT':('odm_commit_workspace',['task_id','task_code_snapshot','task_title_snapshot','task_source_type_snapshot','task_source_id_snapshot','task_linked_by','task_linked_at']),
@@ -306,3 +310,4 @@ def main():
 
 if __name__=='__main__':
     main()
+

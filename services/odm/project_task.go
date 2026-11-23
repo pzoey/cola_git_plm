@@ -33,6 +33,7 @@ func CreateProjectTask(
 	task.Description = strings.TrimSpace(task.Description)
 	task.WorkGoal = strings.TrimSpace(task.WorkGoal)
 	task.AcceptanceCriteria = strings.TrimSpace(task.AcceptanceCriteria)
+	task.ResultText = strings.TrimSpace(task.ResultText)
 
 	if task.TaskTitle == "" {
 		return fmt.Errorf("任务标题不能为空")
@@ -190,6 +191,9 @@ func UpdateProjectTaskStatus(
 
 	task.TaskStatus = status
 	task.UpdatedAt = time.Now()
+	if status == odm_model.ProjectTaskStatusInProgress && task.StartedAt.IsZero() {
+		task.StartedAt = task.UpdatedAt
+	}
 
 	if status == odm_model.ProjectTaskStatusRejected ||
 		status == odm_model.ProjectTaskStatusCancelled {
@@ -200,7 +204,7 @@ func UpdateProjectTaskStatus(
 
 	affected, err := db.GetEngine(ctx).
 		ID(task.ID).
-		Cols("task_status", "completed_at", "updated_at").
+		Cols("task_status", "started_at", "completed_at", "updated_at").
 		Update(task)
 	if err != nil {
 		return fmt.Errorf("更新ODM任务状态失败: %w", err)
@@ -214,15 +218,17 @@ func UpdateProjectTaskStatus(
 // UpdateProjectTaskInput describes editable task fields.
 // Project ownership cannot be changed here.
 type UpdateProjectTaskInput struct {
-	TaskTitle        string
-	TaskType         string
-	ProductID        int64
-	ProductVersionID int64
-	BranchName       string
-	DueAt            time.Time
-	ClearDueAt       bool
-	Description string
-	WorkGoal string
+	StartedAt          *time.Time
+	TaskTitle          string
+	TaskType           string
+	ProductID          int64
+	ProductVersionID   int64
+	BranchName         string
+	DueAt              time.Time
+	ClearDueAt         bool
+	Description        string
+	WorkGoal           string
+	ResultText         string
 	AcceptanceCriteria string
 }
 
@@ -281,11 +287,15 @@ func UpdateProjectTask(
 	task.Description = strings.TrimSpace(input.Description)
 	task.WorkGoal = strings.TrimSpace(input.WorkGoal)
 	task.AcceptanceCriteria = strings.TrimSpace(input.AcceptanceCriteria)
+	task.ResultText = strings.TrimSpace(input.ResultText)
 	task.TaskType = taskType
 	task.ProductID = productID
 	task.ProductVersionID = versionID
 	task.BranchName = branchName
 	task.UpdatedAt = time.Now()
+	if input.StartedAt != nil {
+		task.StartedAt = *input.StartedAt
+	}
 	if input.ClearDueAt {
 		task.DueAt = time.Time{}
 	} else if !input.DueAt.IsZero() {
@@ -299,6 +309,8 @@ func UpdateProjectTask(
 			"description",
 			"work_goal",
 			"acceptance_criteria",
+			"result_text",
+			"started_at",
 			"task_type",
 			"product_id",
 			"product_version_id",
@@ -796,7 +808,9 @@ func validateProjectTaskRelations(
 	if _, err := odm_model.GetProjectByID(ctx, projectID); err != nil {
 		return err
 	}
-	if err := EnsureCanReadProject(ctx, doer, projectID); err != nil { return err }
+	if err := EnsureCanReadProject(ctx, doer, projectID); err != nil {
+		return err
+	}
 	if productID < 0 || productVersionID < 0 {
 		return fmt.Errorf("产品关联参数无效")
 	}
@@ -825,4 +839,16 @@ func validateProjectTaskRelations(
 		}
 	}
 	return nil
+}
+
+// ParseTaskStartedAt uses the same local-time convention as other ODM forms.
+func ParseTaskStartedAt(value string) (time.Time, error) {
+	if strings.TrimSpace(value) == "" {
+		return time.Time{}, nil
+	}
+	at, err := time.ParseInLocation("2006-01-02T15:04", value, time.Local)
+	if err != nil {
+		return time.Time{}, fmt.Errorf("开始时间格式不正确")
+	}
+	return at, nil
 }

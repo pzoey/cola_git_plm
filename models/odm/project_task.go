@@ -21,12 +21,13 @@ const (
 type ProjectTask struct {
 	ID int64 `xorm:"pk autoincr"`
 
-	TaskCode  string `xorm:"VARCHAR(64) UNIQUE NOT NULL"`
-	TaskTitle string `xorm:"VARCHAR(255) NOT NULL"`
-	Description string `xorm:"TEXT"`
-	WorkGoal string `xorm:"TEXT"`
+	TaskCode           string `xorm:"VARCHAR(64) UNIQUE NOT NULL"`
+	TaskTitle          string `xorm:"VARCHAR(255) NOT NULL"`
+	Description        string `xorm:"TEXT"`
+	WorkGoal           string `xorm:"TEXT"`
 	AcceptanceCriteria string `xorm:"TEXT"`
-	TaskType  string `xorm:"VARCHAR(30) NOT NULL INDEX"`
+	ResultText         string `xorm:"TEXT"`
+	TaskType           string `xorm:"VARCHAR(30) NOT NULL INDEX"`
 
 	// Business context
 	// ProjectID is the owning sales project. 0 means not yet mapped.
@@ -48,6 +49,7 @@ type ProjectTask struct {
 	// Optional external OA workflow instance reference.
 	WorkflowInstanceID string `xorm:"VARCHAR(100)"`
 
+	StartedAt   time.Time `xorm:"DATETIME"`
 	DueAt       time.Time `xorm:"DATETIME"`
 	CompletedAt time.Time `xorm:"DATETIME"`
 

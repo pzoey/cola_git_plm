@@ -55,10 +55,12 @@
 						<span>所属项目 <a href="{{AppSubUrl}}/odm/projects/{{.Project.ID}}">{{.Project.ProjectName}}</a></span>
 					{{else}}
 						<span>独立需求</span>
+ {{if .RequirementVersion}}<a href="{{AppSubUrl}}/odm/products/{{.RequirementVersion.ProductID}}?version_id={{.RequirementVersion.ID}}">{{.RequirementVersion.VersionCode}}{{if .RequirementVersion.VersionName}} · {{.RequirementVersion.VersionName}}{{end}}</a>{{else if .Requirement.ProductVersionID}}<span>关联产品版本当前不可用</span>{{end}}
 					{{end}}
 				</div>
 			</div>
 			<div class="odm-page-actions">
+<a class="ui button" href="{{AppSubUrl}}/odm/requirements/{{.Requirement.ID}}/edit">编辑需求</a>
 				<a class="ui button" href="{{AppSubUrl}}/odm/requirements">{{svg "octicon-arrow-left"}} 返回需求库</a>
 				{{if ne .Requirement.Status "closed"}}
 					<form class="odm-requirement-status-form" method="post" action="{{AppSubUrl}}/odm/requirements/{{.Requirement.ID}}/status">
@@ -211,3 +213,4 @@
 </div>
 
 {{template "base/footer" .}}
+

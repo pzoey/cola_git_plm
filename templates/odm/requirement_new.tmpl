@@ -1,6 +1,6 @@
 {{template "base/head" .}}
 
-<main role="main" aria-label="登记客户需求" class="page-content odm-page odm-project-new-page odm-requirement-new-page">
+<main role="main" aria-label="{{if .IsEdit}}编辑客户需求{{else}}登记客户需求{{end}}" class="page-content odm-page odm-project-new-page odm-requirement-new-page">
 	<div class="ui container odm-requirement-new-container">
 		{{template "base/alert" .}}
 
@@ -9,18 +9,18 @@
 			<span class="sep" aria-hidden="true">/</span>
 			<a href="{{AppSubUrl}}/odm/requirements">需求库</a>
 			<span class="sep" aria-hidden="true">/</span>
-			<span aria-current="page">登记需求</span>
+			<span aria-current="page">{{if .IsEdit}}编辑需求{{else}}登记需求{{end}}</span>
 		</nav>
 
 		<header class="odm-project-new-heading">
 			<div>
-				<h1 class="odm-page-title">登记客户需求</h1>
-				<p>记录客户诉求、预期结果与验收标准。项目归属可以暂不确定，后续再补充。</p>
+				<h1 class="odm-page-title">{{if .IsEdit}}编辑客户需求{{else}}登记客户需求{{end}}</h1>
+				<p>记录客户诉求、预期结果与验收标准。项目可选；编辑时保留原客户与项目归属。</p>
 			</div>
 			<a class="odm-project-secondary-button" href="{{AppSubUrl}}/odm/requirements">{{svg "octicon-arrow-left"}} 返回需求库</a>
 		</header>
 
-		<form class="ui form odm-project-new-form odm-requirement-new-form" method="post" action="{{AppSubUrl}}/odm/requirements">
+		<form class="ui form odm-project-new-form odm-requirement-new-form" method="post" action="{{AppSubUrl}}/odm/requirements{{if .IsEdit}}/{{.Requirement.ID}}/edit{{end}}">
 			{{.CsrfTokenHtml}}
 
 			<section class="odm-project-new-card" aria-labelledby="odm-requirement-new-association">
@@ -28,31 +28,39 @@
 				<div class="odm-project-new-grid">
 					<div class="required field">
 						<label for="odm-requirement-customer">客户 <span class="odm-project-new-required" aria-hidden="true">*</span></label>
-						<select id="odm-requirement-customer" name="customer_id" required>
+						<select id="odm-requirement-customer" name="customer_id" required {{if .IsEdit}}disabled{{end}}>
 							<option value="">选择客户</option>
 							{{range .Customers}}
-								<option value="{{.ID}}">{{.CustomerName}}（{{.CustomerCode}}）</option>
+								<option value="{{.ID}}" {{if eq $.Form.CustomerID .ID}}selected{{end}}>{{.CustomerName}}（{{.CustomerCode}}）</option>
 							{{end}}
 						</select>
 					</div>
 					<div class="field">
 						<label for="odm-requirement-project">所属销售项目</label>
-						<select id="odm-requirement-project" name="project_id" aria-describedby="odm-requirement-project-help">
+						<select id="odm-requirement-project" name="project_id" {{if .IsEdit}}disabled{{end}} aria-describedby="odm-requirement-project-help">
 							<option value="0">暂不归属项目（独立需求）</option>
 							{{range .Projects}}
-								<option value="{{.ID}}">{{.ProjectCode}} · {{.ProjectName}}</option>
+								<option value="{{.ID}}" {{if eq $.Form.ProjectID .ID}}selected{{end}}>{{.ProjectCode}} · {{.ProjectName}}</option>
 							{{end}}
 						</select>
 						<div class="odm-project-new-help" id="odm-requirement-project-help">销售项目为可选项。未选择项目时，将登记为独立需求。</div>
 					</div>
 					<div class="field">
+ <label>独立需求的产品版本（可选）</label>
+ <select name="product_version_id">
+ <option value="0">暂不选择</option>
+ {{range .ProductVersions}}<option value="{{.ID}}" {{if eq $.Form.ProductVersionID .ID}}selected{{end}}>{{.ProductName}} · {{.VersionCode}}{{if .VersionName}} · {{.VersionName}}{{end}}</option>{{end}}
+ {{if and .IsEdit .Requirement.ProductVersionID (not .HasRequirementVersionOption)}}<option value="{{.Requirement.ProductVersionID}}" {{if eq .Form.ProductVersionID .Requirement.ProductVersionID}}selected{{end}}>保留原产品版本 #{{.Requirement.ProductVersionID}}</option>{{end}}
+ </select><div class="odm-project-new-help">项目需求请留空，产品范围来自所属项目。</div>
+ </div>
+ <div class="field">
 						<label for="odm-requirement-type">需求类型</label>
-						<input id="odm-requirement-type" name="requirement_type" type="text" maxlength="100" placeholder="例如：新品开发、配方调整、包装优化">
+						<input id="odm-requirement-type" name="requirement_type" value="{{.Form.RequirementType}}" type="text" maxlength="100" placeholder="例如：新品开发、配方调整、包装优化">
 					</div>
 					<div class="field">
 						<label for="odm-requirement-owner">需求负责人</label>
-						<input id="odm-requirement-owner" type="text" value="{{.DefaultOwnerName}}" disabled>
-						<div class="odm-project-new-help">当前由登记人担任负责人。</div>
+						<input id="odm-requirement-owner" type="text" name="owner_name" value="{{.FormOwnerName}}" required>
+						<div class="odm-project-new-help">填写系统用户名，默认由登记人担任负责人。{{if .OwnerUnavailable}}原负责人已不可用，请重新指定。{{end}}</div>
 					</div>
 				</div>
 			</section>
@@ -61,11 +69,11 @@
 				<h2 id="odm-requirement-new-content">{{svg "octicon-note" 16}} 需求内容</h2>
 				<div class="field">
 					<label for="odm-requirement-title">需求标题 <span class="odm-project-new-required" aria-hidden="true">*</span></label>
-					<input id="odm-requirement-title" name="title" type="text" maxlength="255" required placeholder="简要描述客户希望解决的问题或目标">
+					<input id="odm-requirement-title" name="title" value="{{.Form.Title}}" type="text" maxlength="255" required placeholder="简要描述客户希望解决的问题或目标">
 				</div>
 				<div class="field">
 					<label for="odm-requirement-description">需求描述</label>
-					<textarea id="odm-requirement-description" name="description" rows="5" placeholder="记录客户原始诉求、业务背景、使用场景和当前已知信息"></textarea>
+					<textarea id="odm-requirement-description" name="description" rows="5" placeholder="记录客户原始诉求、业务背景、使用场景和当前已知信息">{{.Form.Description}}</textarea>
 				</div>
 			</section>
 
@@ -73,16 +81,16 @@
 				<h2 id="odm-requirement-new-expectation">{{svg "octicon-checklist" 16}} 预期结果与验收标准</h2>
 				<div class="field">
 					<label for="odm-requirement-expected-result">预期结果</label>
-					<textarea id="odm-requirement-expected-result" name="expected_result" rows="3" placeholder="描述需求完成后希望达到的效果"></textarea>
+					<textarea id="odm-requirement-expected-result" name="expected_result" rows="3" placeholder="描述需求完成后希望达到的效果">{{.Form.ExpectedResult}}</textarea>
 				</div>
 				<div class="field">
 					<label for="odm-requirement-acceptance-criteria">验收标准</label>
-					<textarea id="odm-requirement-acceptance-criteria" name="acceptance_criteria" rows="3" placeholder="描述可观察、可确认的验收条件"></textarea>
+					<textarea id="odm-requirement-acceptance-criteria" name="acceptance_criteria" rows="3" placeholder="描述可观察、可确认的验收条件">{{.Form.AcceptanceCriteria}}</textarea>
 				</div>
 			</section>
 
 			<div class="odm-project-new-actions">
-				<a class="odm-project-secondary-button" href="{{AppSubUrl}}/odm/requirements">取消</a>
+				<a class="odm-project-secondary-button" href="{{AppSubUrl}}/odm/requirements{{if .IsEdit}}/{{.Requirement.ID}}{{end}}">取消</a>
 				<button class="odm-project-primary-button" type="submit">{{svg "octicon-check"}} 保存需求</button>
 			</div>
 		</form>
@@ -104,3 +112,4 @@
 </style>
 
 {{template "base/footer" .}}
+

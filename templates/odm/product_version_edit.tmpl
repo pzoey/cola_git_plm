@@ -1,0 +1,19 @@
+{{template "base/head" .}}
+<main class="page-content odm-page odm-project-new-page">
+	<div class="ui container odm-project-new-container">
+		{{template "base/alert" .}}
+		<nav class="odm-breadcrumb"><a href="{{AppSubUrl}}/odm/products">产品库</a><span>/</span><a href="{{AppSubUrl}}/odm/products/{{.Product.ID}}?version_id={{.Version.ID}}">{{.Product.ProductName}} · {{.Version.VersionCode}}</a><span>/</span><span>编辑版本信息</span></nav>
+		<h1>编辑版本信息</h1>
+		<form class="ui form odm-project-new-form" method="post" action="{{AppSubUrl}}/odm/products/{{.Product.ID}}/versions/{{.Version.ID}}/edit">
+			{{.CsrfTokenHtml}}
+			<section class="odm-project-new-card">
+				<div class="field"><label>版本编码</label><input value="{{.Version.VersionCode}}" readonly></div>
+				<div class="field"><label>版本名称</label><input name="version_name" value="{{.Version.VersionName}}" maxlength="255"></div>
+				<div class="field"><label>版本说明</label><textarea name="description" rows="4">{{.Version.Description}}</textarea></div>
+			</section>
+			<section class="odm-project-new-card"><h2>版本属性</h2>{{template "odm/product_wizard_attributes" (dict "Fields" .VersionAttributeFields "Prefix" "version_attributes")}}</section>
+			<div class="odm-project-new-actions"><a class="ui button" href="{{AppSubUrl}}/odm/products/{{.Product.ID}}?version_id={{.Version.ID}}&amp;tab=info">取消</a><button class="ui primary button" type="submit">保存版本信息</button></div>
+		</form>
+	</div>
+</main>
+{{template "base/footer" .}}

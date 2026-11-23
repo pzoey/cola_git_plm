@@ -525,10 +525,14 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 	m.Get("/odm/projects/new", reqSignIn, odm.ProjectNew)
 	m.Post("/odm/projects", reqSignIn, odm.ProjectCreate)
 	m.Get("/odm/projects/{id}", reqSignIn, odm.ProjectDetail)
+	m.Get("/odm/projects/{id}/edit", reqSignIn, odm.ProjectEdit)
+	m.Post("/odm/projects/{id}/edit", reqSignIn, odm.ProjectUpdate)
 	m.Get("/odm/requirements", reqSignIn, odm.RequirementList)
 	m.Get("/odm/requirements/new", reqSignIn, odm.RequirementNew)
 	m.Post("/odm/requirements", reqSignIn, odm.RequirementCreate)
 	m.Get("/odm/requirements/{id}", reqSignIn, odm.RequirementDetail)
+	m.Get("/odm/requirements/{id}/edit", reqSignIn, odm.RequirementEdit)
+	m.Post("/odm/requirements/{id}/edit", reqSignIn, odm.RequirementUpdate)
 	m.Post("/odm/requirements/{id}/followups", reqSignIn, odm.RequirementFollowupCreate)
 	m.Post("/odm/requirements/{id}/status", reqSignIn, odm.RequirementStatusUpdate)
 	m.Get("/odm/projects/{id}/messages", reqSignIn, odm.ProjectMessages)
@@ -631,6 +635,8 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 		reqSignIn,
 		odm.ProductUpdate,
 	)
+	m.Get("/odm/products/{id}/versions/{version_id}/edit", reqSignIn, odm.ProductVersionEdit)
+	m.Post("/odm/products/{id}/versions/{version_id}/edit", reqSignIn, odm.ProductVersionUpdate)
 	m.Get("/odm/products/{id}/changes", reqSignIn, odm.ProductChangeHistory)
 	m.Get("/odm/products/{id}/changes/{sha}", reqSignIn, odm.ProductChangeDetail)
 
@@ -972,6 +978,8 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 
 	// ODM management
 	m.Group("/-/admin/odm", func() {
+		m.Get("/project-types", odm.ProjectTypes)
+		m.Post("/project-types", odm.ProjectTypeSave)
 		m.Get("/message-categories", odm.MessageCategories)
 		m.Post("/message-categories", odm.MessageCategorySave)
 		m.Get("/message-mappings", odm.PortalPendingMappings)

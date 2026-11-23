@@ -16,19 +16,26 @@ import (
 )
 
 const (
-	tplRequirementList templates.TplName = "odm/requirement_list"
-	tplRequirementNew templates.TplName = "odm/requirement_new"
+	tplRequirementList   templates.TplName = "odm/requirement_list"
+	tplRequirementNew    templates.TplName = "odm/requirement_new"
 	tplRequirementDetail templates.TplName = "odm/requirement_detail"
 )
 
 func RequirementList(ctx *context.Context) {
 	page := ctx.FormInt("page")
-	if page <= 0 { page = 1 }
+	if page <= 0 {
+		page = 1
+	}
 	keyword := ctx.FormTrim("q")
 	status := ctx.FormTrim("status")
-	if status != "" && status != odm_model.RequirementStatusOpen && status != odm_model.RequirementStatusActive && status != odm_model.RequirementStatusClosed { status = "" }
+	if status != "" && status != odm_model.RequirementStatusOpen && status != odm_model.RequirementStatusActive && status != odm_model.RequirementStatusClosed {
+		status = ""
+	}
 	items, total, err := odm_model.ListProjectRequirements(ctx, odm_model.RequirementListOptions{Keyword: keyword, Status: status, UserID: ctx.Doer.ID, Page: page, PageSize: 20})
-	if err != nil { ctx.ServerErrorAuto(err); return }
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
 	ctx.Data["Title"] = "需求库"
 	ctx.Data["PageIsODMRequirements"] = true
 	ctx.Data["Requirements"] = items
@@ -40,35 +47,29 @@ func RequirementList(ctx *context.Context) {
 }
 
 func RequirementNew(ctx *context.Context) {
-	customers, _, err := odm_service.ListCustomers(ctx, odm_model.CustomerListOptions{Status: "enabled", Page: 1, PageSize: 1000})
-	if err != nil { ctx.ServerErrorAuto(err); return }
-	projects, _, err := odm_model.ListProjectsForUser(ctx, ctx.Doer.ID, "", "", "", 1, 1000)
-	if err != nil { ctx.ServerErrorAuto(err); return }
-	ctx.Data["Title"] = "登记客户需求"
-	ctx.Data["PageIsODMRequirements"] = true
-	ctx.Data["Customers"] = customers
-	ctx.Data["Projects"] = projects
-	ctx.Data["DefaultOwnerID"] = ctx.Doer.ID
-	ctx.Data["DefaultOwnerName"] = ctx.Doer.Name
-	ctx.HTML(http.StatusOK, tplRequirementNew)
+	renderRequirementFields(ctx, nil, odm_service.RequirementInput{OwnerID: ctx.Doer.ID}, ctx.Doer.Name)
 }
 
 func RequirementCreate(ctx *context.Context) {
-	projectID := ctx.FormInt64("project_id")
-	if projectID > 0 {
-		allowed, err := odm_service.CanReadProject(ctx, ctx.Doer, projectID)
-		if err != nil { ctx.ServerErrorAuto(err); return }
-		if !allowed { ctx.NotFound(); return }
+	input := readRequirementFields(ctx)
+	if input.ProjectID > 0 {
+		if !requireProjectMembership(ctx, input.ProjectID) {
+			return
+		}
 	}
-	item, err := odm_service.CreateRequirement(ctx, odm_service.RequirementInput{
-		CustomerID: ctx.FormInt64("customer_id"), ProjectID: projectID,
-		Title: ctx.FormTrim("title"), Description: ctx.FormTrim("description"),
-		ExpectedResult: ctx.FormTrim("expected_result"), AcceptanceCriteria: ctx.FormTrim("acceptance_criteria"),
-		RequirementType: ctx.FormTrim("requirement_type"), OwnerID: ctx.Doer.ID, CreatedBy: ctx.Doer.ID,
-	})
+	ownerName := ctx.FormTrim("owner_name")
+	ownerID, err := odm_service.ResolveBusinessOwner(ctx, ownerName, ctx.Doer.ID, 0)
+	var item *odm_model.ProjectRequirement
+	if err == nil && input.ProductVersionID > 0 {
+		err = odm_service.EnsureUserCanReadProductVersion(ctx, ctx.Doer, input.ProductVersionID)
+	}
+	if err == nil {
+		input.OwnerID = ownerID
+		item, err = odm_service.CreateRequirement(ctx, input)
+	}
 	if err != nil {
-		ctx.Flash.Error(err.Error(), true)
-		ctx.Redirect(setting.AppSubURL + "/odm/requirements/new")
+		ctx.Data["ErrorMsg"] = err.Error()
+		renderRequirementFields(ctx, nil, input, ownerName)
 		return
 	}
 	ctx.Flash.Success("客户需求已登记")
@@ -78,25 +79,46 @@ func RequirementCreate(ctx *context.Context) {
 func RequirementDetail(ctx *context.Context) {
 	id := ctx.PathParamInt64("id")
 	item, err := odm_model.GetProjectRequirementByID(ctx, id)
-	if err != nil { ctx.NotFound(); return }
+	if err != nil {
+		ctx.NotFound()
+		return
+	}
 	if item.ProjectID > 0 {
 		allowed, err := odm_service.CanReadProject(ctx, ctx.Doer, item.ProjectID)
-		if err != nil { ctx.ServerErrorAuto(err); return }
-		if !allowed { ctx.NotFound(); return }
+		if err != nil {
+			ctx.ServerErrorAuto(err)
+			return
+		}
+		if !allowed {
+			ctx.NotFound()
+			return
+		}
 	} else if item.OwnerID != ctx.Doer.ID && item.CreatedBy != ctx.Doer.ID {
 		ctx.NotFound()
 		return
 	}
 	customer, err := odm_service.GetCustomer(ctx, item.CustomerID)
-	if err != nil { ctx.ServerErrorAuto(err); return }
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
 	followups, err := odm_model.ListRequirementFollowups(ctx, item.ID)
-	if err != nil { ctx.ServerErrorAuto(err); return }
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
 	confirmations, err := odm_model.ListRequirementConfirmations(ctx, item.ID)
-	if err != nil { ctx.ServerErrorAuto(err); return }
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
 	var project *odm_model.Project
 	if item.ProjectID > 0 {
 		project, err = odm_model.GetProjectByID(ctx, item.ProjectID)
-		if err != nil { ctx.ServerErrorAuto(err); return }
+		if err != nil {
+			ctx.ServerErrorAuto(err)
+			return
+		}
 	}
 	ownerName := ""
 	if item.OwnerID > 0 {
@@ -105,6 +127,18 @@ func RequirementDetail(ctx *context.Context) {
 			ownerName = owner.Name
 			if owner.FullName != "" {
 				ownerName = owner.FullName
+			}
+		}
+	}
+	if item.ProductVersionID > 0 {
+		allowed, accessErr := odm_service.CanUserReadProductVersion(ctx, ctx.Doer, item.ProductVersionID)
+		if accessErr != nil {
+			ctx.ServerErrorAuto(accessErr)
+			return
+		}
+		if allowed {
+			if version, err := odm_model.GetProductVersionByID(ctx, item.ProductVersionID); err == nil {
+				ctx.Data["RequirementVersion"] = version
 			}
 		}
 	}
@@ -122,35 +156,59 @@ func RequirementDetail(ctx *context.Context) {
 func RequirementFollowupCreate(ctx *context.Context) {
 	id := ctx.PathParamInt64("id")
 	item, err := odm_model.GetProjectRequirementByID(ctx, id)
-	if err != nil { ctx.NotFound(); return }
+	if err != nil {
+		ctx.NotFound()
+		return
+	}
 	if item.ProjectID > 0 {
 		allowed, err := odm_service.CanReadProject(ctx, ctx.Doer, item.ProjectID)
-		if err != nil { ctx.ServerErrorAuto(err); return }
-		if !allowed { ctx.NotFound(); return }
+		if err != nil {
+			ctx.ServerErrorAuto(err)
+			return
+		}
+		if !allowed {
+			ctx.NotFound()
+			return
+		}
 	} else if item.OwnerID != ctx.Doer.ID && item.CreatedBy != ctx.Doer.ID {
 		ctx.NotFound()
 		return
 	}
 	err = odm_service.AddRequirementFollowup(ctx, id, ctx.Doer.ID, ctx.FormTrim("contacted_at"),
 		ctx.FormTrim("contact_person"), ctx.FormTrim("content"), ctx.FormTrim("next_step"))
-	if err != nil { ctx.Flash.Error(err.Error()) } else { ctx.Flash.Success("需求跟进已记录") }
+	if err != nil {
+		ctx.Flash.Error(err.Error())
+	} else {
+		ctx.Flash.Success("需求跟进已记录")
+	}
 	ctx.Redirect(setting.AppSubURL + "/odm/requirements/" + strconv.FormatInt(id, 10))
 }
 
 func RequirementStatusUpdate(ctx *context.Context) {
 	id := ctx.PathParamInt64("id")
 	item, err := odm_model.GetProjectRequirementByID(ctx, id)
-	if err != nil { ctx.NotFound(); return }
+	if err != nil {
+		ctx.NotFound()
+		return
+	}
 	if item.ProjectID > 0 {
 		allowed, err := odm_service.CanReadProject(ctx, ctx.Doer, item.ProjectID)
-		if err != nil { ctx.ServerErrorAuto(err); return }
-		if !allowed { ctx.NotFound(); return }
+		if err != nil {
+			ctx.ServerErrorAuto(err)
+			return
+		}
+		if !allowed {
+			ctx.NotFound()
+			return
+		}
 	} else if item.OwnerID != ctx.Doer.ID && item.CreatedBy != ctx.Doer.ID {
 		ctx.NotFound()
 		return
 	}
 	if err := odm_service.ChangeRequirementStatus(ctx, id, ctx.FormTrim("status")); err != nil {
 		ctx.Flash.Error(err.Error())
-	} else { ctx.Flash.Success("需求状态已更新") }
+	} else {
+		ctx.Flash.Success("需求状态已更新")
+	}
 	ctx.Redirect(setting.AppSubURL + "/odm/requirements/" + strconv.FormatInt(id, 10))
 }

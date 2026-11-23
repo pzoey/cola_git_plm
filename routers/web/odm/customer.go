@@ -62,6 +62,7 @@ func CustomerList(ctx *context.Context) {
 }
 
 func CustomerNew(ctx *context.Context) {
+	ctx.Data["CustomerForm"] = odm_service.CustomerInput{Status: "enabled"}
 	ctx.Data["Title"] = "新增客户"
 	ctx.Data["PageIsAdminODMCustomers"] = true
 	ctx.HTML(http.StatusOK, tplAdminCustomerEdit)
@@ -80,14 +81,15 @@ func CustomerEdit(ctx *context.Context) {
 	}
 	ctx.Data["Title"] = "编辑客户"
 	ctx.Data["Customer"] = customer
+	ctx.Data["CustomerForm"] = customer
 	ctx.Data["PageIsAdminODMCustomers"] = true
 	ctx.HTML(http.StatusOK, tplAdminCustomerEdit)
 }
 
 func CustomerCreate(ctx *context.Context) {
-	if err := odm_service.CreateCustomer(ctx, readCustomerInput(ctx)); err != nil {
-		ctx.Flash.Error(err.Error(), true)
-		ctx.Redirect(setting.AppSubURL + "/-/admin/odm/customers/new")
+	input := readCustomerInput(ctx)
+	if err := odm_service.CreateCustomer(ctx, input); err != nil {
+		renderCustomerInputError(ctx, nil, input, err)
 		return
 	}
 	ctx.Flash.Success("客户创建成功")
@@ -100,9 +102,14 @@ func CustomerUpdate(ctx *context.Context) {
 		ctx.NotFound()
 		return
 	}
-	if err := odm_service.UpdateCustomer(ctx, id, readCustomerInput(ctx)); err != nil {
-		ctx.Flash.Error(err.Error(), true)
-		ctx.Redirect(setting.AppSubURL + "/-/admin/odm/customers/" + ctx.PathParam("id") + "/edit")
+	customer, err := odm_service.GetCustomer(ctx, id)
+	if err != nil {
+		ctx.NotFound()
+		return
+	}
+	input := readCustomerInput(ctx)
+	if err := odm_service.UpdateCustomer(ctx, id, input); err != nil {
+		renderCustomerInputError(ctx, customer, input, err)
 		return
 	}
 	ctx.Flash.Success("客户更新成功")
@@ -233,4 +240,15 @@ func CustomerSearchCandidates(ctx *context.Context) {
 		})
 	}
 	ctx.JSON(http.StatusOK, map[string]any{"data": data})
+}
+
+func renderCustomerInputError(ctx *context.Context, original *odm_model.Customer, input odm_service.CustomerInput, inputErr error) {
+	ctx.Data["Title"], ctx.Data["PageIsAdminODMCustomers"] = "维护客户", true
+	ctx.Data["Customer"], ctx.Data["CustomerForm"] = original, input
+	if original != nil {
+		input.CustomerCode = original.CustomerCode
+		ctx.Data["CustomerForm"] = input
+	}
+	ctx.Data["ErrorMsg"] = inputErr.Error()
+	ctx.HTML(http.StatusOK, tplAdminCustomerEdit)
 }

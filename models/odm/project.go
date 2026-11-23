@@ -48,6 +48,7 @@ type Project struct {
 	ID int64 `xorm:"pk autoincr"`
 
 	ProjectCode     string    `xorm:"VARCHAR(64) NOT NULL UNIQUE"`
+	ProjectTypeID   int64     `xorm:"NOT NULL DEFAULT 0 INDEX"`
 	ProjectName     string    `xorm:"VARCHAR(255) NOT NULL"`
 	CustomerID      int64     `xorm:"NOT NULL DEFAULT 0 INDEX"`
 	CustomerName    string    `xorm:"VARCHAR(255) NOT NULL"`
@@ -87,32 +88,33 @@ type ProjectOrder struct {
 func (ProjectOrder) TableName() string { return "odm_project_order" }
 
 type ProjectOrderDelivery struct {
-	ID int64 `xorm:"pk autoincr"`
-	OrderID int64 `xorm:"NOT NULL INDEX"`
-	DeliveryNo string `xorm:"VARCHAR(64)"`
-	Quantity int64 `xorm:"NOT NULL DEFAULT 0"`
-	DeliveryAt time.Time `xorm:"DATETIME"`
-	AcceptedAt time.Time `xorm:"DATETIME"`
-	DeliveryStatus string `xorm:"VARCHAR(24) NOT NULL INDEX"`
-	Remark string `xorm:"TEXT"`
-	CreatedBy int64 `xorm:"NOT NULL"`
-	CreatedAt time.Time `xorm:"created"`
+	ID             int64     `xorm:"pk autoincr"`
+	OrderID        int64     `xorm:"NOT NULL INDEX"`
+	DeliveryNo     string    `xorm:"VARCHAR(64)"`
+	Quantity       int64     `xorm:"NOT NULL DEFAULT 0"`
+	DeliveryAt     time.Time `xorm:"DATETIME"`
+	AcceptedAt     time.Time `xorm:"DATETIME"`
+	DeliveryStatus string    `xorm:"VARCHAR(24) NOT NULL INDEX"`
+	Remark         string    `xorm:"TEXT"`
+	CreatedBy      int64     `xorm:"NOT NULL"`
+	CreatedAt      time.Time `xorm:"created"`
 }
+
 func (ProjectOrderDelivery) TableName() string { return "odm_project_order_delivery" }
 
 type ProjectOrderPayment struct {
-	ID int64 `xorm:"pk autoincr"`
-	OrderID int64 `xorm:"NOT NULL INDEX"`
-	AmountFen int64 `xorm:"NOT NULL DEFAULT 0"`
-	PaidAt time.Time `xorm:"DATETIME"`
-	PaymentMethod string `xorm:"VARCHAR(40)"`
-	ReferenceNo string `xorm:"VARCHAR(100)"`
-	Remark string `xorm:"TEXT"`
-	CreatedBy int64 `xorm:"NOT NULL"`
-	CreatedAt time.Time `xorm:"created"`
+	ID            int64     `xorm:"pk autoincr"`
+	OrderID       int64     `xorm:"NOT NULL INDEX"`
+	AmountFen     int64     `xorm:"NOT NULL DEFAULT 0"`
+	PaidAt        time.Time `xorm:"DATETIME"`
+	PaymentMethod string    `xorm:"VARCHAR(40)"`
+	ReferenceNo   string    `xorm:"VARCHAR(100)"`
+	Remark        string    `xorm:"TEXT"`
+	CreatedBy     int64     `xorm:"NOT NULL"`
+	CreatedAt     time.Time `xorm:"created"`
 }
-func (ProjectOrderPayment) TableName() string { return "odm_project_order_payment" }
 
+func (ProjectOrderPayment) TableName() string { return "odm_project_order_payment" }
 
 // ProjectProduct links a product to a sales project.
 type ProjectProduct struct {
@@ -178,7 +180,6 @@ type ProjectLifecycleLog struct {
 }
 
 func (ProjectLifecycleLog) TableName() string { return "odm_project_lifecycle_log" }
-
 
 func init() {
 	db.RegisterModel(new(Project))
@@ -267,48 +268,75 @@ func ListProjects(ctx context.Context, keyword, status, stage string, page, page
 
 // ListProjectsForUser applies membership filtering before pagination and counting.
 func ListProjectsForUser(ctx context.Context, userID int64, keyword, status, stage string, page, pageSize int) ([]*Project, int64, error) {
- if userID <= 0 { return []*Project{}, 0, nil }
- if page <= 0 { page = 1 }; if pageSize <= 0 { pageSize = 20 }
- condition := "id IN (SELECT pt.project_id FROM odm_project_team pt INNER JOIN odm_project_team_member pm ON pm.project_team_id = pt.id WHERE pm.user_id = ?)"
- countQuery := db.GetEngine(ctx).Table("odm_project").Where(condition, userID)
- listQuery := db.GetEngine(ctx).Table("odm_project").Where(condition, userID)
- if keyword = strings.TrimSpace(keyword); keyword != "" {
-  like := "%" + strings.ToLower(keyword) + "%"
-  filter := "(LOWER(project_name) LIKE ? OR LOWER(project_code) LIKE ? OR LOWER(customer_name) LIKE ?)"
-  countQuery = countQuery.And(filter, like, like, like)
-  listQuery = listQuery.And(filter, like, like, like)
- }
- if status = strings.TrimSpace(status); status != "" { countQuery = countQuery.And("project_status = ?", status); listQuery = listQuery.And("project_status = ?", status) }
- if stage = strings.TrimSpace(stage); stage != "" { countQuery = countQuery.And("project_stage = ?", stage); listQuery = listQuery.And("project_stage = ?", stage) }
- total, err := countQuery.Count(new(Project)); if err != nil { return nil, 0, err }
- projects := make([]*Project, 0)
- err = listQuery.Desc("updated_at").Desc("id").Limit(pageSize, (page-1)*pageSize).Find(&projects)
- return projects, total, err
+	if userID <= 0 {
+		return []*Project{}, 0, nil
+	}
+	if page <= 0 {
+		page = 1
+	}
+	if pageSize <= 0 {
+		pageSize = 20
+	}
+	condition := "id IN (SELECT pt.project_id FROM odm_project_team pt INNER JOIN odm_project_team_member pm ON pm.project_team_id = pt.id WHERE pm.user_id = ?)"
+	countQuery := db.GetEngine(ctx).Table("odm_project").Where(condition, userID)
+	listQuery := db.GetEngine(ctx).Table("odm_project").Where(condition, userID)
+	if keyword = strings.TrimSpace(keyword); keyword != "" {
+		like := "%" + strings.ToLower(keyword) + "%"
+		filter := "(LOWER(project_name) LIKE ? OR LOWER(project_code) LIKE ? OR LOWER(customer_name) LIKE ?)"
+		countQuery = countQuery.And(filter, like, like, like)
+		listQuery = listQuery.And(filter, like, like, like)
+	}
+	if status = strings.TrimSpace(status); status != "" {
+		countQuery = countQuery.And("project_status = ?", status)
+		listQuery = listQuery.And("project_status = ?", status)
+	}
+	if stage = strings.TrimSpace(stage); stage != "" {
+		countQuery = countQuery.And("project_stage = ?", stage)
+		listQuery = listQuery.And("project_stage = ?", stage)
+	}
+	total, err := countQuery.Count(new(Project))
+	if err != nil {
+		return nil, 0, err
+	}
+	projects := make([]*Project, 0)
+	err = listQuery.Desc("updated_at").Desc("id").Limit(pageSize, (page-1)*pageSize).Find(&projects)
+	return projects, total, err
 }
 
 // CountProjectsForUser counts only current team-visible projects.
 func CountProjectsForUser(ctx context.Context, userID int64, status string) (int64, error) {
- if userID <= 0 { return 0, nil }
- q := db.GetEngine(ctx).Table("odm_project").Where("id IN (SELECT pt.project_id FROM odm_project_team pt INNER JOIN odm_project_team_member pm ON pm.project_team_id = pt.id WHERE pm.user_id = ?)", userID)
- if status != "" { q = q.And("project_status = ?", status) }
- return q.Count(new(Project))
+	if userID <= 0 {
+		return 0, nil
+	}
+	q := db.GetEngine(ctx).Table("odm_project").Where("id IN (SELECT pt.project_id FROM odm_project_team pt INNER JOIN odm_project_team_member pm ON pm.project_team_id = pt.id WHERE pm.user_id = ?)", userID)
+	if status != "" {
+		q = q.And("project_status = ?", status)
+	}
+	return q.Count(new(Project))
 }
 
 // SumOrdersForUser excludes orders from projects outside the current team.
 func SumOrdersForUser(ctx context.Context, userID int64) (int64, int64, error) {
- if userID <= 0 { return 0, 0, nil }
- type totals struct { Count int64 `xorm:"cnt"`; Amount int64 `xorm:"amount"` }
- t := new(totals)
- _, err := db.GetEngine(ctx).Table("odm_project_order").Select("COUNT(*) AS cnt, COALESCE(SUM(amount_fen), 0) AS amount").Where("order_status <> ? AND project_id IN (SELECT pt.project_id FROM odm_project_team pt INNER JOIN odm_project_team_member pm ON pm.project_team_id = pt.id WHERE pm.user_id = ?)", ProjectOrderStatusCancelled, userID).Get(t)
- return t.Count, t.Amount, err
+	if userID <= 0 {
+		return 0, 0, nil
+	}
+	type totals struct {
+		Count  int64 `xorm:"cnt"`
+		Amount int64 `xorm:"amount"`
+	}
+	t := new(totals)
+	_, err := db.GetEngine(ctx).Table("odm_project_order").Select("COUNT(*) AS cnt, COALESCE(SUM(amount_fen), 0) AS amount").Where("order_status <> ? AND project_id IN (SELECT pt.project_id FROM odm_project_team pt INNER JOIN odm_project_team_member pm ON pm.project_team_id = pt.id WHERE pm.user_id = ?)", ProjectOrderStatusCancelled, userID).Get(t)
+	return t.Count, t.Amount, err
 }
 
 // ListRecentProjectLogsForUser prevents dashboard log disclosure.
 func ListRecentProjectLogsForUser(ctx context.Context, userID int64, limit int) ([]*ProjectLog, error) {
- logs := make([]*ProjectLog, 0)
- if userID <= 0 { return logs, nil }
- err := db.GetEngine(ctx).Where("project_id IN (SELECT pt.project_id FROM odm_project_team pt INNER JOIN odm_project_team_member pm ON pm.project_team_id = pt.id WHERE pm.user_id = ?)", userID).Desc("created_at").Desc("id").Limit(limit).Find(&logs)
- return logs, err
+	logs := make([]*ProjectLog, 0)
+	if userID <= 0 {
+		return logs, nil
+	}
+	err := db.GetEngine(ctx).Where("project_id IN (SELECT pt.project_id FROM odm_project_team pt INNER JOIN odm_project_team_member pm ON pm.project_team_id = pt.id WHERE pm.user_id = ?)", userID).Desc("created_at").Desc("id").Limit(limit).Find(&logs)
+	return logs, err
 }
 
 func CountProjects(ctx context.Context, status string) (int64, error) {
@@ -349,14 +377,20 @@ func UpdateProjectLifecycle(ctx context.Context, project *Project) error {
 }
 
 func InsertProject(ctx context.Context, project *Project) error {
- return db.WithTx(ctx, func(ctx context.Context) error {
-  if _, err := db.GetEngine(ctx).Insert(project); err != nil { return fmt.Errorf("创建项目失败: %w", err) }
-  team := &ProjectTeam{ProjectID: project.ID, TeamLeaderID: project.OwnerID}
-  if _, err := db.GetEngine(ctx).Insert(team); err != nil { return fmt.Errorf("创建项目团队失败: %w", err) }
-  member := &ProjectTeamMember{ProjectTeamID: team.ID, UserID: project.OwnerID, TeamRole: "leader", JoinedAt: time.Now()}
-  if _, err := db.GetEngine(ctx).Insert(member); err != nil { return fmt.Errorf("创建项目负责人成员失败: %w", err) }
-  return nil
- })
+	return db.WithTx(ctx, func(ctx context.Context) error {
+		if _, err := db.GetEngine(ctx).Insert(project); err != nil {
+			return fmt.Errorf("创建项目失败: %w", err)
+		}
+		team := &ProjectTeam{ProjectID: project.ID, TeamLeaderID: project.OwnerID}
+		if _, err := db.GetEngine(ctx).Insert(team); err != nil {
+			return fmt.Errorf("创建项目团队失败: %w", err)
+		}
+		member := &ProjectTeamMember{ProjectTeamID: team.ID, UserID: project.OwnerID, TeamRole: "leader", JoinedAt: time.Now()}
+		if _, err := db.GetEngine(ctx).Insert(member); err != nil {
+			return fmt.Errorf("创建项目负责人成员失败: %w", err)
+		}
+		return nil
+	})
 }
 
 func SumProjectOrders(ctx context.Context, projectIDs []int64) (map[int64]struct {
@@ -422,39 +456,60 @@ func ListProjectOrders(ctx context.Context, projectID int64) ([]*ProjectOrder, e
 	return orders, nil
 }
 
-
 func GetProjectOrderByID(ctx context.Context, id int64) (*ProjectOrder, error) {
-	if id <= 0 { return nil, fmt.Errorf("订单ID无效") }
+	if id <= 0 {
+		return nil, fmt.Errorf("订单ID无效")
+	}
 	item := new(ProjectOrder)
 	has, err := db.GetEngine(ctx).ID(id).Get(item)
-	if err != nil { return nil, fmt.Errorf("读取订单失败: %w", err) }
-	if !has { return nil, fmt.Errorf("订单不存在") }
+	if err != nil {
+		return nil, fmt.Errorf("读取订单失败: %w", err)
+	}
+	if !has {
+		return nil, fmt.Errorf("订单不存在")
+	}
 	return item, nil
 }
 func ListOrderDeliveries(ctx context.Context, orderIDs []int64) (map[int64][]*ProjectOrderDelivery, error) {
 	result := make(map[int64][]*ProjectOrderDelivery)
-	if len(orderIDs) == 0 { return result, nil }
+	if len(orderIDs) == 0 {
+		return result, nil
+	}
 	items := make([]*ProjectOrderDelivery, 0)
-	if err := db.GetEngine(ctx).In("order_id", orderIDs).Desc("delivery_at").Desc("id").Find(&items); err != nil { return nil, fmt.Errorf("查询订单交付记录失败: %w", err) }
-	for _, item := range items { result[item.OrderID] = append(result[item.OrderID], item) }
+	if err := db.GetEngine(ctx).In("order_id", orderIDs).Desc("delivery_at").Desc("id").Find(&items); err != nil {
+		return nil, fmt.Errorf("查询订单交付记录失败: %w", err)
+	}
+	for _, item := range items {
+		result[item.OrderID] = append(result[item.OrderID], item)
+	}
 	return result, nil
 }
 func InsertOrderDelivery(ctx context.Context, item *ProjectOrderDelivery) error {
 	_, err := db.GetEngine(ctx).Insert(item)
-	if err != nil { return fmt.Errorf("保存订单交付记录失败: %w", err) }
+	if err != nil {
+		return fmt.Errorf("保存订单交付记录失败: %w", err)
+	}
 	return nil
 }
 func ListOrderPayments(ctx context.Context, orderIDs []int64) (map[int64][]*ProjectOrderPayment, error) {
 	result := make(map[int64][]*ProjectOrderPayment)
-	if len(orderIDs) == 0 { return result, nil }
+	if len(orderIDs) == 0 {
+		return result, nil
+	}
 	items := make([]*ProjectOrderPayment, 0)
-	if err := db.GetEngine(ctx).In("order_id", orderIDs).Desc("paid_at").Desc("id").Find(&items); err != nil { return nil, fmt.Errorf("查询订单收款记录失败: %w", err) }
-	for _, item := range items { result[item.OrderID] = append(result[item.OrderID], item) }
+	if err := db.GetEngine(ctx).In("order_id", orderIDs).Desc("paid_at").Desc("id").Find(&items); err != nil {
+		return nil, fmt.Errorf("查询订单收款记录失败: %w", err)
+	}
+	for _, item := range items {
+		result[item.OrderID] = append(result[item.OrderID], item)
+	}
 	return result, nil
 }
 func InsertOrderPayment(ctx context.Context, item *ProjectOrderPayment) error {
 	_, err := db.GetEngine(ctx).Insert(item)
-	if err != nil { return fmt.Errorf("保存订单收款记录失败: %w", err) }
+	if err != nil {
+		return fmt.Errorf("保存订单收款记录失败: %w", err)
+	}
 	return nil
 }
 

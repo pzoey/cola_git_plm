@@ -16,3 +16,8 @@ SELECT 'TARGET-W09-VERSION-COORDINATION' AS check_id,
 CASE WHEN (SELECT COUNT(DISTINCT name) FROM pragma_table_info('odm_product_version')
  WHERE name IN ('active_workspace_id','active_release_id','coordination_revision'))=3
 THEN 'READY_FOR_REVIEW' ELSE 'BLOCKED_SCHEMA' END AS result;
+
+
+-- Migration 386: core business field storage (schema evidence only).
+SELECT 'TARGET-CORE-TASK-FIELDS' AS check_id, CASE WHEN (SELECT COUNT(DISTINCT name) FROM pragma_table_info('odm_project_task') WHERE name IN ('description','work_goal','acceptance_criteria','result_text','started_at'))=5 THEN 'READY_FOR_REVIEW' ELSE 'BLOCKED_SCHEMA' END AS result;
+SELECT 'TARGET-CORE-PROJECT-TYPE' AS check_id, CASE WHEN (SELECT COUNT(DISTINCT name) FROM pragma_table_info('odm_project') WHERE name = 'project_type_id')=1 AND (SELECT COUNT(DISTINCT name) FROM pragma_table_info('odm_project_type') WHERE name IN ('id','name','status','sort_order'))=4 THEN 'READY_FOR_REVIEW' ELSE 'BLOCKED_SCHEMA' END AS result;

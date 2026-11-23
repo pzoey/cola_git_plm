@@ -83,8 +83,10 @@ func TaskNew(ctx *context.Context) {
 		return
 	}
 
-	for _, field := range []struct{ key, form string }{{"FormDescription", "description"}, {"FormWorkGoal", "work_goal"}, {"FormAcceptanceCriteria", "acceptance_criteria"}} {
-		if ctx.Data[field.key] == nil { ctx.Data[field.key] = ctx.FormTrim(field.form) }
+	for _, field := range []struct{ key, form string }{{"FormDescription", "description"}, {"FormWorkGoal", "work_goal"}, {"FormAcceptanceCriteria", "acceptance_criteria"}, {"FormResultText", "result_text"}, {"FormStartedAt", "started_at"}} {
+		if ctx.Data[field.key] == nil {
+			ctx.Data[field.key] = ctx.FormTrim(field.form)
+		}
 	}
 	if ctx.Data["FormTitle"] == nil {
 		ctx.Data["FormTitle"] = ""
@@ -132,6 +134,8 @@ func TaskCreate(ctx *context.Context) {
 		ctx.Data["FormDescription"] = ctx.FormTrim("description")
 		ctx.Data["FormWorkGoal"] = ctx.FormTrim("work_goal")
 		ctx.Data["FormAcceptanceCriteria"] = ctx.FormTrim("acceptance_criteria")
+		ctx.Data["FormResultText"] = ctx.FormTrim("result_text")
+		ctx.Data["FormStartedAt"] = ctx.FormTrim("started_at")
 		ctx.Data["FormType"] = taskType
 		ctx.Data["FormDueAt"] = dueAt
 		ctx.Data["FormProjectID"] = projectID
@@ -222,17 +226,18 @@ func createManualProjectTask(
 	}
 
 	task := &odm_model.ProjectTask{
-		TaskTitle:        title,
-		Description: ctx.FormTrim("description"),
-		WorkGoal: ctx.FormTrim("work_goal"),
+		TaskTitle:          title,
+		Description:        ctx.FormTrim("description"),
+		WorkGoal:           ctx.FormTrim("work_goal"),
 		AcceptanceCriteria: ctx.FormTrim("acceptance_criteria"),
-		TaskType:         taskType,
-		ProjectID:        projectID,
-		ProductID:        productID,
-		ProductVersionID: versionID,
-		InitiatorID:      ctx.Doer.ID,
-		AssigneeID:       assignee.ID,
-		TaskStatus:       odm_model.ProjectTaskStatusPending,
+		ResultText:         ctx.FormTrim("result_text"),
+		TaskType:           taskType,
+		ProjectID:          projectID,
+		ProductID:          productID,
+		ProductVersionID:   versionID,
+		InitiatorID:        ctx.Doer.ID,
+		AssigneeID:         assignee.ID,
+		TaskStatus:         odm_model.ProjectTaskStatusPending,
 	}
 
 	if dueAt != "" {
@@ -243,6 +248,11 @@ func createManualProjectTask(
 		task.DueAt = parsed
 	}
 
+	startedAt, err := odm_service.ParseTaskStartedAt(ctx.FormTrim("started_at"))
+	if err != nil {
+		return nil, err
+	}
+	task.StartedAt = startedAt
 	if err := odm_service.CreateProjectTask(ctx, ctx.Doer, task); err != nil {
 		return nil, err
 	}

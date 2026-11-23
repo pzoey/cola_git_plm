@@ -16,22 +16,22 @@ import (
 )
 
 var projectStageLabels = map[string]string{
-	odm_model.ProjectStageDemand: "客户需求",
-	odm_model.ProjectStageAssessment: "评估评审",
-	odm_model.ProjectStageIntention: "确定意向",
+	odm_model.ProjectStageDemand:      "客户需求",
+	odm_model.ProjectStageAssessment:  "评估评审",
+	odm_model.ProjectStageIntention:   "确定意向",
 	odm_model.ProjectStagePrototyping: "设计打样",
-	odm_model.ProjectStageOrdering: "正式下单",
-	odm_model.ProjectStageDelivery: "完工出货",
-	odm_model.ProjectStageCollection: "财务收款",
-	odm_model.ProjectStageClosed: "业务结束",
+	odm_model.ProjectStageOrdering:    "正式下单",
+	odm_model.ProjectStageDelivery:    "完工出货",
+	odm_model.ProjectStageCollection:  "财务收款",
+	odm_model.ProjectStageClosed:      "业务结束",
 }
 
 var projectStateLabels = map[string]string{
-	odm_model.ProjectStateActive: "正常推进",
-	odm_model.ProjectStatePaused: "已暂停",
+	odm_model.ProjectStateActive:     "正常推进",
+	odm_model.ProjectStatePaused:     "已暂停",
 	odm_model.ProjectStateTerminated: "已终止",
-	odm_model.ProjectStateLost: "未成交",
-	odm_model.ProjectStateCompleted: "已完成",
+	odm_model.ProjectStateLost:       "未成交",
+	odm_model.ProjectStateCompleted:  "已完成",
 }
 
 var projectStatusLabels = map[string]string{
@@ -80,12 +80,12 @@ type ProjectOrderPaymentView struct {
 
 type ProjectOrderView struct {
 	*odm_model.ProjectOrder
-	StatusLabel string
-	AmountText string
-	ReceivedAmountText string
+	StatusLabel           string
+	AmountText            string
+	ReceivedAmountText    string
 	OutstandingAmountText string
-	Deliveries []*odm_model.ProjectOrderDelivery
-	Payments []*ProjectOrderPaymentView
+	Deliveries            []*odm_model.ProjectOrderDelivery
+	Payments              []*ProjectOrderPaymentView
 }
 
 // ProjectProductView is a product linked to a project.
@@ -115,13 +115,13 @@ type ProjectMilestoneView struct {
 
 // ProjectDetailData is the project workbench payload.
 type ProjectDetailData struct {
-	Project    *ProjectSummary
-	Orders     []*ProjectOrderView
-	Products   []*ProjectProductView
-	Tasks      []*ProjectTaskItem
-	TaskTotal  int64
-	Logs       []*ProjectLogView
-	Milestones []*ProjectMilestoneView
+	Project       *ProjectSummary
+	Orders        []*ProjectOrderView
+	Products      []*ProjectProductView
+	Tasks         []*ProjectTaskItem
+	TaskTotal     int64
+	Logs          []*ProjectLogView
+	Milestones    []*ProjectMilestoneView
 	LifecycleLogs []*odm_model.ProjectLifecycleLog
 }
 
@@ -142,20 +142,30 @@ func ProjectStageLabel(stage string) string { return projectStageLabels[stage] }
 func ProjectStateLabel(state string) string { return projectStateLabels[state] }
 
 func ensureProjectMemberID(ctx context.Context, projectID, userID int64) error {
- if userID <= 0 { return fmt.Errorf("用户无效") }
- doer := &user_model.User{ID: userID}
- return EnsureCanReadProject(ctx, doer, projectID)
+	if userID <= 0 {
+		return fmt.Errorf("用户无效")
+	}
+	doer := &user_model.User{ID: userID}
+	return EnsureCanReadProject(ctx, doer, projectID)
 }
 
 func ChangeProjectLifecycle(ctx context.Context, projectID, actorID int64, stage, state, note string) error {
-	if err := ensureProjectMemberID(ctx, projectID, actorID); err != nil { return err }
+	if err := ensureProjectMemberID(ctx, projectID, actorID); err != nil {
+		return err
+	}
 	project, err := odm_model.GetProjectByID(ctx, projectID)
-	if err != nil { return err }
+	if err != nil {
+		return err
+	}
 	stage = strings.TrimSpace(stage)
 	state = strings.TrimSpace(state)
 	note = strings.TrimSpace(note)
-	if _, ok := projectStageLabels[stage]; !ok { return fmt.Errorf("项目阶段无效") }
-	if _, ok := projectStateLabels[state]; !ok { return fmt.Errorf("项目状态无效") }
+	if _, ok := projectStageLabels[stage]; !ok {
+		return fmt.Errorf("项目阶段无效")
+	}
+	if _, ok := projectStateLabels[state]; !ok {
+		return fmt.Errorf("项目状态无效")
+	}
 	if project.ProjectState == odm_model.ProjectStateTerminated && state == odm_model.ProjectStateActive && note == "" {
 		return fmt.Errorf("终止项目重新启动时必须填写原因")
 	}
@@ -169,7 +179,9 @@ func ChangeProjectLifecycle(ctx context.Context, projectID, actorID int64, stage
 	project.ProjectStage = stage
 	project.ProjectState = state
 	project.StageUpdatedAt = time.Now()
-	if err := odm_model.UpdateProjectLifecycle(ctx, project); err != nil { return err }
+	if err := odm_model.UpdateProjectLifecycle(ctx, project); err != nil {
+		return err
+	}
 	return odm_model.InsertProjectLifecycleLog(ctx, log)
 }
 
@@ -311,6 +323,7 @@ func nextSerialCode(ctx context.Context, prefix string) (string, error) {
 
 // CreateProjectInput is the form payload for a new sales project.
 type CreateProjectInput struct {
+	ProjectTypeID  int64
 	ProjectCode    string
 	ProjectName    string
 	CustomerID     int64
@@ -326,6 +339,9 @@ type CreateProjectInput struct {
 }
 
 func CreateProject(ctx context.Context, input CreateProjectInput) (*odm_model.Project, error) {
+	if err := ValidateProjectType(ctx, input.ProjectTypeID, 0); err != nil {
+		return nil, err
+	}
 	input.ProjectName = strings.TrimSpace(input.ProjectName)
 	input.CustomerName = strings.TrimSpace(input.CustomerName)
 	input.ProjectCode = strings.ToUpper(strings.TrimSpace(input.ProjectCode))
@@ -405,6 +421,7 @@ func CreateProject(ctx context.Context, input CreateProjectInput) (*odm_model.Pr
 	}
 
 	project := &odm_model.Project{
+		ProjectTypeID:   input.ProjectTypeID,
 		ProjectCode:     input.ProjectCode,
 		ProjectName:     input.ProjectName,
 		CustomerID:      input.CustomerID,
@@ -445,11 +462,15 @@ func ListProjectSummaries(
 
 // ListVisibleProjectSummaries enforces team membership at the query boundary.
 func ListVisibleProjectSummaries(ctx context.Context, doer *user_model.User, keyword, status, stage string, page, pageSize int) ([]*ProjectSummary, int64, error) {
- if doer == nil { return []*ProjectSummary{}, 0, nil }
- projects, total, err := odm_model.ListProjectsForUser(ctx, doer.ID, keyword, status, stage, page, pageSize)
- if err != nil { return nil, 0, err }
- items, err := attachOrderTotals(ctx, projects)
- return items, total, err
+	if doer == nil {
+		return []*ProjectSummary{}, 0, nil
+	}
+	projects, total, err := odm_model.ListProjectsForUser(ctx, doer.ID, keyword, status, stage, page, pageSize)
+	if err != nil {
+		return nil, 0, err
+	}
+	items, err := attachOrderTotals(ctx, projects)
+	return items, total, err
 }
 
 func GetProjectSummary(ctx context.Context, projectID int64) (*ProjectSummary, error) {
@@ -465,7 +486,9 @@ func GetProjectSummary(ctx context.Context, projectID int64) (*ProjectSummary, e
 }
 
 func GetProjectDetail(ctx context.Context, doer *user_model.User, projectID int64) (*ProjectDetailData, error) {
-	if err := EnsureCanReadProject(ctx, doer, projectID); err != nil { return nil, err }
+	if err := EnsureCanReadProject(ctx, doer, projectID); err != nil {
+		return nil, err
+	}
 	summary, err := GetProjectSummary(ctx, projectID)
 	if err != nil {
 		return nil, err
@@ -476,11 +499,17 @@ func GetProjectDetail(ctx context.Context, doer *user_model.User, projectID int6
 		return nil, err
 	}
 	orderIDs := make([]int64, 0, len(orders))
-	for _, order := range orders { orderIDs = append(orderIDs, order.ID) }
+	for _, order := range orders {
+		orderIDs = append(orderIDs, order.ID)
+	}
 	deliveries, err := odm_model.ListOrderDeliveries(ctx, orderIDs)
-	if err != nil { return nil, err }
+	if err != nil {
+		return nil, err
+	}
 	payments, err := odm_model.ListOrderPayments(ctx, orderIDs)
-	if err != nil { return nil, err }
+	if err != nil {
+		return nil, err
+	}
 	orderViews := make([]*ProjectOrderView, 0, len(orders))
 	for _, order := range orders {
 		view := &ProjectOrderView{ProjectOrder: order, StatusLabel: projectOrderStatusLabels[order.OrderStatus], AmountText: FormatFen(order.AmountFen), Deliveries: deliveries[order.ID]}
@@ -488,7 +517,9 @@ func GetProjectDetail(ctx context.Context, doer *user_model.User, projectID int6
 			view.Payments = append(view.Payments, &ProjectOrderPaymentView{ProjectOrderPayment: payment, AmountText: FormatFen(payment.AmountFen)})
 		}
 		var received int64
-		for _, payment := range view.Payments { received += payment.AmountFen }
+		for _, payment := range view.Payments {
+			received += payment.AmountFen
+		}
 		view.ReceivedAmountText = FormatFen(received)
 		view.OutstandingAmountText = FormatFen(max(int64(0), order.AmountFen-received))
 		orderViews = append(orderViews, view)
@@ -566,13 +597,13 @@ func GetProjectDetail(ctx context.Context, doer *user_model.User, projectID int6
 	}
 
 	return &ProjectDetailData{
-		Project:    summary,
-		Orders:     orderViews,
-		Products:   products,
-		Tasks:      tasks,
-		TaskTotal:  taskTotal,
-		Logs:       logViews,
-		Milestones: milestoneViews,
+		Project:       summary,
+		Orders:        orderViews,
+		Products:      products,
+		Tasks:         tasks,
+		TaskTotal:     taskTotal,
+		Logs:          logViews,
+		Milestones:    milestoneViews,
 		LifecycleLogs: lifecycleLogs,
 	}, nil
 }
@@ -635,7 +666,9 @@ type CreateOrderInput struct {
 }
 
 func CreateProjectOrder(ctx context.Context, input CreateOrderInput) error {
-	if err := ensureProjectMemberID(ctx, input.ProjectID, input.CreatedBy); err != nil { return err }
+	if err := ensureProjectMemberID(ctx, input.ProjectID, input.CreatedBy); err != nil {
+		return err
+	}
 	if _, err := odm_model.GetProjectByID(ctx, input.ProjectID); err != nil {
 		return err
 	}
@@ -686,40 +719,77 @@ func CreateProjectOrder(ctx context.Context, input CreateOrderInput) error {
 	})
 }
 
-
 type CreateOrderDeliveryInput struct {
 	ProjectID, OrderID, Quantity, CreatedBy int64
-	DeliveryNo, DeliveryAt, Status, Remark string
+	DeliveryNo, DeliveryAt, Status, Remark  string
 }
+
 func CreateProjectOrderDelivery(ctx context.Context, input CreateOrderDeliveryInput) error {
-	if err := ensureProjectMemberID(ctx, input.ProjectID, input.CreatedBy); err != nil { return err }
+	if err := ensureProjectMemberID(ctx, input.ProjectID, input.CreatedBy); err != nil {
+		return err
+	}
 	order, err := odm_model.GetProjectOrderByID(ctx, input.OrderID)
-	if err != nil { return err }
-	if order.ProjectID != input.ProjectID { return fmt.Errorf("订单不属于当前项目") }
-	if input.Quantity <= 0 { return fmt.Errorf("本次出货数量必须大于零") }
+	if err != nil {
+		return err
+	}
+	if order.ProjectID != input.ProjectID {
+		return fmt.Errorf("订单不属于当前项目")
+	}
+	if input.Quantity <= 0 {
+		return fmt.Errorf("本次出货数量必须大于零")
+	}
 	at, err := ParseDate(input.DeliveryAt)
-	if err != nil { return err }; if at.IsZero() { at = time.Now() }
+	if err != nil {
+		return err
+	}
+	if at.IsZero() {
+		at = time.Now()
+	}
 	status := strings.TrimSpace(input.Status)
-	if status == "" { status = "shipped" }
-	if status != "shipped" && status != "accepted" { return fmt.Errorf("交付状态无效") }
-	item := &odm_model.ProjectOrderDelivery{OrderID:order.ID, DeliveryNo:strings.TrimSpace(input.DeliveryNo), Quantity:input.Quantity, DeliveryAt:at, DeliveryStatus:status, Remark:strings.TrimSpace(input.Remark), CreatedBy:input.CreatedBy}
-	if status == "accepted" { item.AcceptedAt = at }
+	if status == "" {
+		status = "shipped"
+	}
+	if status != "shipped" && status != "accepted" {
+		return fmt.Errorf("交付状态无效")
+	}
+	item := &odm_model.ProjectOrderDelivery{OrderID: order.ID, DeliveryNo: strings.TrimSpace(input.DeliveryNo), Quantity: input.Quantity, DeliveryAt: at, DeliveryStatus: status, Remark: strings.TrimSpace(input.Remark), CreatedBy: input.CreatedBy}
+	if status == "accepted" {
+		item.AcceptedAt = at
+	}
 	return odm_model.InsertOrderDelivery(ctx, item)
 }
+
 type CreateOrderPaymentInput struct {
-	ProjectID, OrderID, CreatedBy int64
+	ProjectID, OrderID, CreatedBy               int64
 	Amount, PaidAt, Method, ReferenceNo, Remark string
 }
+
 func CreateProjectOrderPayment(ctx context.Context, input CreateOrderPaymentInput) error {
-	if err := ensureProjectMemberID(ctx, input.ProjectID, input.CreatedBy); err != nil { return err }
+	if err := ensureProjectMemberID(ctx, input.ProjectID, input.CreatedBy); err != nil {
+		return err
+	}
 	order, err := odm_model.GetProjectOrderByID(ctx, input.OrderID)
-	if err != nil { return err }
-	if order.ProjectID != input.ProjectID { return fmt.Errorf("订单不属于当前项目") }
+	if err != nil {
+		return err
+	}
+	if order.ProjectID != input.ProjectID {
+		return fmt.Errorf("订单不属于当前项目")
+	}
 	amount, err := ParseYuanToFen(input.Amount)
-	if err != nil { return err }; if amount <= 0 { return fmt.Errorf("收款金额必须大于零") }
+	if err != nil {
+		return err
+	}
+	if amount <= 0 {
+		return fmt.Errorf("收款金额必须大于零")
+	}
 	at, err := ParseDate(input.PaidAt)
-	if err != nil { return err }; if at.IsZero() { at = time.Now() }
-	return odm_model.InsertOrderPayment(ctx, &odm_model.ProjectOrderPayment{OrderID:order.ID, AmountFen:amount, PaidAt:at, PaymentMethod:strings.TrimSpace(input.Method), ReferenceNo:strings.TrimSpace(input.ReferenceNo), Remark:strings.TrimSpace(input.Remark), CreatedBy:input.CreatedBy})
+	if err != nil {
+		return err
+	}
+	if at.IsZero() {
+		at = time.Now()
+	}
+	return odm_model.InsertOrderPayment(ctx, &odm_model.ProjectOrderPayment{OrderID: order.ID, AmountFen: amount, PaidAt: at, PaymentMethod: strings.TrimSpace(input.Method), ReferenceNo: strings.TrimSpace(input.ReferenceNo), Remark: strings.TrimSpace(input.Remark), CreatedBy: input.CreatedBy})
 }
 
 func AddProjectProduct(ctx context.Context, doer *user_model.User, projectID, productID int64) error {
@@ -755,7 +825,9 @@ func RemoveProjectProduct(ctx context.Context, projectID, productID int64) error
 }
 
 func CreateProjectLog(ctx context.Context, projectID, authorID int64, content string) (*odm_model.ProjectLog, error) {
-	if err := ensureProjectMemberID(ctx, projectID, authorID); err != nil { return nil, err }
+	if err := ensureProjectMemberID(ctx, projectID, authorID); err != nil {
+		return nil, err
+	}
 	if _, err := odm_model.GetProjectByID(ctx, projectID); err != nil {
 		return nil, err
 	}
@@ -784,7 +856,9 @@ func AddProjectLogAttachment(ctx context.Context, logID int64, fileName, storage
 }
 
 func CreateProjectMilestone(ctx context.Context, projectID, createdBy int64, title, dueDate string) error {
-	if err := ensureProjectMemberID(ctx, projectID, createdBy); err != nil { return err }
+	if err := ensureProjectMemberID(ctx, projectID, createdBy); err != nil {
+		return err
+	}
 	if _, err := odm_model.GetProjectByID(ctx, projectID); err != nil {
 		return err
 	}
@@ -861,8 +935,12 @@ func GetWorkbenchData(ctx context.Context, doer *user_model.User) (*WorkbenchDat
 	visibleTodos := make([]*odm_model.ProjectTask, 0, len(todoRows))
 	for _, task := range todoRows {
 		allowed, err := CanReadProject(ctx, doer, task.ProjectID)
-		if err != nil { return nil, err }
-		if allowed { visibleTodos = append(visibleTodos, task) }
+		if err != nil {
+			return nil, err
+		}
+		if allowed {
+			visibleTodos = append(visibleTodos, task)
+		}
 	}
 	todos, err := decorateProjectTasks(ctx, visibleTodos)
 	if err != nil {

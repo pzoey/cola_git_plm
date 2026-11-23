@@ -33,6 +33,11 @@
           <p>维护产品主档的名称、分类、状态和描述，不修改产品版本或工程资料。</p>
         </div>
       </header>
+      <form class="ui form odm-edit-card" method="get" action="{{AppSubUrl}}/odm/products/{{.Product.ID}}/edit">
+ {{if .CurrentVersionID}}<input type="hidden" name="version_id" value="{{.CurrentVersionID}}">{{end}}
+ <div class="field"><label>选择分类并加载属性</label><select name="category_id">{{range .Categories}}<option value="{{.ID}}" {{if eq $.Product.CategoryID .ID}}selected{{end}}>{{.Name}}</option>{{end}}</select></div>
+ <button class="ui button" type="submit">加载分类属性</button><p class="odm-edit-hint">切换分类会重新加载表单，请先加载分类，再填写其他资料。</p>
+ </form>
       <form class="ui form" method="post" action="{{AppSubUrl}}/odm/products/{{.Product.ID}}/edit">
         {{.CsrfTokenHtml}}
         {{if .CurrentVersionID}}<input type="hidden" name="version_id" value="{{.CurrentVersionID}}">{{end}}
@@ -52,10 +57,7 @@
           <div class="two fields">
             <div class="required field">
               <label for="odm-edit-category">产品分类</label>
-              <select id="odm-edit-category" name="category_id" required>
-                <option value="">请选择分类</option>
-                {{range .Categories}}<option value="{{.ID}}" {{if eq $.Product.CategoryID .ID}}selected{{end}}>{{.Name}}</option>{{end}}
-              </select>
+<input type="hidden" name="category_id" value="{{.Product.CategoryID}}"><input value="{{range .Categories}}{{if eq $.Product.CategoryID .ID}}{{.Name}}{{end}}{{end}}" readonly>
             </div>
             <div class="required field">
               <label for="odm-edit-status">产品状态</label>
@@ -76,6 +78,9 @@
             <textarea id="odm-edit-description" name="description" rows="5" placeholder="请输入产品描述">{{.Product.Description}}</textarea>
           </div>
         </section>
+        <section class="odm-edit-card"><h2 class="odm-edit-section-title">产品属性</h2>
+ {{template "odm/product_wizard_attributes" (dict "Fields" .ProductAttributeFields "Prefix" "attributes")}}
+ </section>
         <div class="odm-edit-actions">
           <a class="ui button" href="{{AppSubUrl}}/odm/products/{{.Product.ID}}{{if .CurrentVersionID}}?version_id={{.CurrentVersionID}}{{end}}">取消</a>
           <button class="ui primary button" type="submit">{{svg "octicon-check"}} 保存主要信息</button>
@@ -85,3 +90,4 @@
   </div>
 </div>
 {{template "base/footer" .}}
+

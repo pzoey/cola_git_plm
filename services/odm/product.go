@@ -346,7 +346,7 @@ func buildProductAttributeValues(
 }
 
 // normalizeProductAttribute converts and validates one submitted value.
-func normalizeProductAttribute(
+func normalizeProductAttributeValue(
 	attribute *odm_model.Attribute,
 	raw string,
 ) (any, bool, error) {
@@ -982,7 +982,7 @@ func formatProductAttributeValue(
 }
 
 // UpdateProductMainInfo updates a product's name, category, description and status.
-func UpdateProductMainInfo(ctx context.Context, doer *user_model.User, productID int64, name string, categoryID int64, description, status string) error {
+func UpdateProductMainInfo(ctx context.Context, doer *user_model.User, productID int64, name string, categoryID int64, description, status string, attributeInputs ...map[int64]string) error {
 	if doer == nil {
 		return fmt.Errorf("未登录")
 	}
@@ -1021,5 +1021,12 @@ func UpdateProductMainInfo(ctx context.Context, doer *user_model.User, productID
 	product.CategoryID = categoryID
 	product.Description = description
 	product.ProductStatus = status
-	return odm_model.UpdateProduct(ctx, product)
+	return db.WithTx(ctx, func(ctx context.Context) error {
+		if len(attributeInputs) > 0 {
+			if err := saveEditableAttributes(ctx, categoryID, "product", productID, attributeInputs[0]); err != nil {
+				return err
+			}
+		}
+		return odm_model.UpdateProduct(ctx, product)
+	})
 }

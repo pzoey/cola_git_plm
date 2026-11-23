@@ -69,3 +69,8 @@
 <div class="field"><label>任务说明</label><textarea name="description" rows="4">{{.FormDescription}}</textarea></div>
 <div class="field"><label>工作目标</label><textarea name="work_goal" rows="3">{{.FormWorkGoal}}</textarea></div>
 <div class="field"><label>完成标准</label><textarea name="acceptance_criteria" rows="3">{{.FormAcceptanceCriteria}}</textarea></div>
+
+
+<div class="field"><label>结果说明</label><textarea name="result_text" rows="3">{{.FormResultText}}</textarea><div class="text grey tw-text-sm">记录工作结果与交付说明，选填。</div></div>
+
+<div class="field"><label>开始时间</label><input type="datetime-local" name="started_at" value="{{.FormStartedAt}}"></div>

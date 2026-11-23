@@ -133,7 +133,9 @@
 								</tr>
 							</tbody>
 						</table>
-						<div class="text grey tw-text-sm tw-mt-3"><strong>任务说明</strong><div class="tw-whitespace-pre-wrap">{{if .Task.Description}}{{.Task.Description}}{{else}}—{{end}}</div><strong>工作目标</strong><div class="tw-whitespace-pre-wrap">{{if .Task.WorkGoal}}{{.Task.WorkGoal}}{{else}}—{{end}}</div><strong>完成标准</strong><div class="tw-whitespace-pre-wrap">{{if .Task.AcceptanceCriteria}}{{.Task.AcceptanceCriteria}}{{else}}—{{end}}</div></div>
+						<div class="text grey tw-text-sm tw-mt-3"><strong>任务说明</strong><div class="tw-whitespace-pre-wrap">{{if .Task.Description}}{{.Task.Description}}{{else}}—{{end}}</div><strong>工作目标</strong><div class="tw-whitespace-pre-wrap">{{if .Task.WorkGoal}}{{.Task.WorkGoal}}{{else}}—{{end}}</div><strong>完成标准</strong><div class="tw-whitespace-pre-wrap">{{if .Task.AcceptanceCriteria}}{{.Task.AcceptanceCriteria}}{{else}}—{{end}}</div>
+<div class="tw-mt-3"><div class="text grey tw-text-sm">结果说明</div><div class="odm-pre">{{if .Task.ResultText}}{{.Task.ResultText}}{{else}}尚未填写结果说明{{end}}</div></div>
+</div>
 					</div>
 				{{else if eq .ActiveTab "issues"}}
 					<div class="ui bottom attached segment odm-panel odm-panel-flush">
@@ -345,7 +347,8 @@
 						</div>
 					</div>
 					<div>
-						<div class="text grey tw-text-sm">完成时间</div>
+						<div class="text grey tw-text-sm">开始时间</div><div>{{if .Task.StartedAt.IsZero}}未记录{{else}}{{DateUtils.AbsoluteShort .Task.StartedAt}}{{end}}</div>
+<div class="text grey tw-text-sm">完成时间</div>
 						<div>
 							{{if .Task.CompletedAt.IsZero}}<span class="text grey">—</span>{{else}}{{DateUtils.AbsoluteShort .Task.CompletedAt}}{{end}}
 						</div>
@@ -357,3 +360,4 @@
 </div>
 
 {{template "base/footer" .}}
+

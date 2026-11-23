@@ -58,8 +58,9 @@
                                     {{svg "octicon-history"}} 变更历史
                                 </a>
                                 {{if .CanWriteCode}}
-                                    <a class="ui button" href="{{AppSubUrl}}/odm/products/{{.Product.ID}}/edit?version_id={{.CurrentVersionID}}">
-                                        {{svg "octicon-pencil"}} 编辑信息
+                                    <a class="ui button" href="{{AppSubUrl}}/odm/products/{{.Product.ID}}/versions/{{.CurrentVersionID}}/edit">编辑版本信息</a>
+ <a class="ui button" href="{{AppSubUrl}}/odm/products/{{.Product.ID}}/edit?version_id={{.CurrentVersionID}}">
+                                        {{svg "octicon-pencil"}} 编辑产品信息
                                     </a>
                                     {{if .HasPendingRelease}}
                                         <a class="ui button" href="{{AppSubUrl}}/odm/products/{{.Product.ID}}?tab=releases&amp;version_id={{.CurrentVersionID}}">
@@ -94,7 +95,12 @@
                        href="{{AppSubUrl}}/odm/products/{{.Product.ID}}?tab=files{{if .CurrentVersionID}}&amp;version_id={{.CurrentVersionID}}{{end}}">
                         {{svg "octicon-file-directory"}} 工程资料
                     </a>
-                    <a class="{{if eq .ActiveTab "info"}}active {{end}}item"
+                    <a class="{{if eq .ActiveTab "info"}}
+ {{if .CurrentVersion}}<section class="ui segment odm-panel"><h3>当前版本信息</h3>
+ <div>{{.CurrentVersion.VersionCode}}{{if .CurrentVersion.VersionName}} · {{.CurrentVersion.VersionName}}{{end}}</div>
+ <div class="odm-pre">{{if .CurrentVersion.Description}}{{.CurrentVersion.Description}}{{else}}尚未填写版本说明{{end}}</div>
+ <dl>{{range .VersionAttributeDisplays}}<dt>{{.AttributeName}}{{if .Unit}}（{{.Unit}}）{{end}}</dt><dd>{{if .HasValue}}{{.DisplayValue}}{{else}}未填写{{end}}</dd>{{else}}<dd>当前分类未配置可见版本属性。</dd>{{end}}</dl></section>{{end}}
+active {{end}}item"
                        href="{{AppSubUrl}}/odm/products/{{.Product.ID}}?tab=info{{if .CurrentVersionID}}&amp;version_id={{.CurrentVersionID}}{{end}}">
                         {{svg "octicon-info"}} 产品信息
                     </a>
