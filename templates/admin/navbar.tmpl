@@ -33,7 +33,7 @@
 				</a>
 			</div>
 		</details>
-		<details class="item" {{if or .PageIsAdminConfig .PageIsAdminAIService .PageIsAdminODMAttributes .PageIsAdminODMProjectTypes .PageIsAdminODMRequirementTypes .PageIsAdminODMMaterials .PageIsAdminODMSuppliers .PageIsAdminODMCustomers .PageIsAdminODMCategories .PageIsAdminPortalCategories .PageIsAdminPortalMappings}}open{{end}}>
+		<details class="item" {{if or .PageIsAdminConfig .PageIsAdminAIService .PageIsAdminODMAttributes .PageIsAdminODMProjectTypes .PageIsAdminODMRequirementTypes .PageIsAdminODMRequirementFollowupTypes .PageIsAdminODMMaterials .PageIsAdminODMSuppliers .PageIsAdminODMCustomers .PageIsAdminODMCategories .PageIsAdminPortalCategories .PageIsAdminPortalMappings}}open{{end}}>
 			<summary>{{ctx.Locale.Tr "admin.config"}}</summary>
 			<div class="menu">
 				<a class="{{if .PageIsAdminAIService}}active {{end}}item" href="{{AppSubUrl}}/-/admin/config/ai">AI 服务设置</a>
@@ -44,6 +44,7 @@
 					{{ctx.Locale.Tr "admin.config_settings"}}
 				</a>
 				<a class="{{if .PageIsAdminODMRequirementTypes}}active {{end}}item" href="{{AppSubUrl}}/-/admin/odm/requirement-types">需求类型</a>
+				<a class="{{if .PageIsAdminODMRequirementFollowupTypes}}active {{end}}item" href="{{AppSubUrl}}/-/admin/odm/requirement-followup-types">需求跟进类型</a>
 				<a class="{{if .PageIsAdminODMProjectTypes}}active {{end}}item" href="{{AppSubUrl}}/-/admin/odm/project-types">项目类型</a>
 				<a class="{{if .PageIsAdminODMAttributes}}active {{end}}item"
 				href="{{AppSubUrl}}/-/admin/odm/attributes">
