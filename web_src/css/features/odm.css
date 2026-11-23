@@ -2227,3 +2227,142 @@ a.odm-stat-card.ui.segment:hover {
     white-space: nowrap;
   }
 }
+/* DEMO-20261123-001: compact headers for formal ODM business lists only.
+ * Keep detail pages, forms, navigation and existing filter behavior untouched.
+ */
+.odm-project-list-page {
+  padding-top: 16px;
+}
+
+.odm-project-list-page.odm-page > .odm-project-list-container {
+  padding-top: 0;
+}
+
+.odm-project-list-page .odm-breadcrumb {
+  margin-bottom: 7px;
+  font-size: 12px;
+}
+
+.odm-project-list-page .odm-project-list-heading {
+  align-items: center;
+  gap: 8px 16px;
+  margin-bottom: 12px;
+}
+
+.odm-project-list-page .odm-project-list-heading-main {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+
+.odm-project-list-page .odm-project-list-eyebrow {
+  gap: 6px;
+  margin-bottom: 3px;
+  font-size: 11px;
+}
+
+.odm-project-list-page .odm-page-title {
+  margin: 0 0 2px;
+  font-size: 22px;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.odm-project-list-page .odm-page-desc {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.odm-project-list-page .odm-project-list-heading .odm-page-actions {
+  align-self: center;
+  gap: 7px;
+}
+
+.odm-project-list-page .odm-project-list-heading .odm-project-primary-button {
+  min-height: 34px;
+  padding: 6px 12px;
+  border-radius: 7px;
+}
+
+.odm-project-list-page .odm-project-filter-panel {
+  padding: 10px 13px;
+  margin-bottom: 10px;
+}
+
+.odm-project-list-page .odm-project-filter-heading {
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.odm-project-list-page .odm-project-filter-title {
+  font-size: 12px;
+}
+
+.odm-project-list-page .odm-project-filter-controls {
+  gap: 8px;
+}
+
+.odm-project-list-page .odm-project-search input,
+.odm-project-list-page .odm-project-filter-select select {
+  height: 34px;
+}
+
+.odm-project-list-page .odm-project-search input {
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
+
+.odm-project-list-page .odm-project-search-button {
+  height: 26px;
+}
+
+.odm-project-list-page .odm-project-table-heading {
+  gap: 10px;
+  padding: 11px 15px;
+}
+
+.odm-project-list-page .odm-project-table-heading p {
+  margin-top: 2px;
+}
+
+/* Task scope links are a separate row; keep them readable without
+ * increasing the shared filter card's vertical whitespace.
+ */
+.odm-task-list-page .odm-task-scopes {
+  margin-bottom: 8px;
+}
+
+@media (max-width: 600px) {
+  .odm-project-list-page {
+    padding: 12px 12px 30px;
+  }
+
+  .odm-project-list-page .odm-project-list-heading {
+    align-items: flex-start;
+    gap: 9px;
+  }
+
+  .odm-project-list-page .odm-project-list-heading-main {
+    flex-basis: 100%;
+  }
+
+  .odm-project-list-page .odm-project-list-heading .odm-page-actions {
+    width: 100%;
+  }
+
+  .odm-project-list-page .odm-page-title {
+    font-size: 21px;
+  }
+
+  .odm-project-list-page .odm-project-filter-panel {
+    padding: 10px;
+  }
+
+  .odm-project-list-page .odm-project-filter-controls {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .odm-project-list-page .odm-project-search {
+    grid-column: auto;
+  }
+}
