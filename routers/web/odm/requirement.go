@@ -112,6 +112,19 @@ func RequirementDetail(ctx *context.Context) {
 		ctx.ServerErrorAuto(err)
 		return
 	}
+	followupTypes, err := odm_model.ListRequirementFollowupTypes(ctx, true)
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+	for _, followup := range followups {
+		if user, userErr := user_model.GetUserByID(ctx, followup.CreatedBy); userErr == nil {
+			followup.CreatedByName = user.Name
+			if user.FullName != "" {
+				followup.CreatedByName = user.FullName
+			}
+		}
+	}
 	confirmations, err := odm_model.ListRequirementConfirmations(ctx, item.ID)
 	if err != nil {
 		ctx.ServerErrorAuto(err)
@@ -161,6 +174,7 @@ func RequirementDetail(ctx *context.Context) {
 	ctx.Data["Customer"] = customer
 	ctx.Data["Project"] = project
 	ctx.Data["Followups"] = followups
+	ctx.Data["RequirementFollowupTypes"] = followupTypes
 	ctx.Data["Confirmations"] = confirmations
 	ctx.HTML(http.StatusOK, tplRequirementDetail)
 }
@@ -186,8 +200,9 @@ func RequirementFollowupCreate(ctx *context.Context) {
 		ctx.NotFound()
 		return
 	}
-	err = odm_service.AddRequirementFollowup(ctx, id, ctx.Doer.ID, ctx.FormTrim("contacted_at"),
-		ctx.FormTrim("contact_person"), ctx.FormTrim("content"), ctx.FormTrim("next_step"))
+	err = odm_service.AddRequirementFollowup(ctx, id, ctx.Doer.ID, ctx.FormInt64("followup_type_id"),
+		ctx.FormTrim("contacted_at"), ctx.FormTrim("contact_person"), ctx.FormTrim("content"),
+		ctx.FormTrim("next_step"), ctx.FormTrim("status_after"))
 	if err != nil {
 		ctx.Flash.Error(err.Error())
 	} else {
@@ -196,31 +211,3 @@ func RequirementFollowupCreate(ctx *context.Context) {
 	ctx.Redirect(setting.AppSubURL + "/odm/requirements/" + strconv.FormatInt(id, 10))
 }
 
-func RequirementStatusUpdate(ctx *context.Context) {
-	id := ctx.PathParamInt64("id")
-	item, err := odm_model.GetProjectRequirementByID(ctx, id)
-	if err != nil {
-		ctx.NotFound()
-		return
-	}
-	if item.ProjectID > 0 {
-		allowed, err := odm_service.CanReadProject(ctx, ctx.Doer, item.ProjectID)
-		if err != nil {
-			ctx.ServerErrorAuto(err)
-			return
-		}
-		if !allowed {
-			ctx.NotFound()
-			return
-		}
-	} else if item.OwnerID != ctx.Doer.ID && item.CreatedBy != ctx.Doer.ID {
-		ctx.NotFound()
-		return
-	}
-	if err := odm_service.ChangeRequirementStatus(ctx, id, ctx.FormTrim("status")); err != nil {
-		ctx.Flash.Error(err.Error())
-	} else {
-		ctx.Flash.Success("需求状态已更新")
-	}
-	ctx.Redirect(setting.AppSubURL + "/odm/requirements/" + strconv.FormatInt(id, 10))
-}
