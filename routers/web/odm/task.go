@@ -83,6 +83,9 @@ func TaskNew(ctx *context.Context) {
 		return
 	}
 
+	for _, field := range []struct{ key, form string }{{"FormDescription", "description"}, {"FormWorkGoal", "work_goal"}, {"FormAcceptanceCriteria", "acceptance_criteria"}} {
+		if ctx.Data[field.key] == nil { ctx.Data[field.key] = ctx.FormTrim(field.form) }
+	}
 	if ctx.Data["FormTitle"] == nil {
 		ctx.Data["FormTitle"] = ""
 	}
@@ -126,6 +129,9 @@ func TaskCreate(ctx *context.Context) {
 	if err != nil {
 		ctx.Data["ErrorMsg"] = err.Error()
 		ctx.Data["FormTitle"] = title
+		ctx.Data["FormDescription"] = ctx.FormTrim("description")
+		ctx.Data["FormWorkGoal"] = ctx.FormTrim("work_goal")
+		ctx.Data["FormAcceptanceCriteria"] = ctx.FormTrim("acceptance_criteria")
 		ctx.Data["FormType"] = taskType
 		ctx.Data["FormDueAt"] = dueAt
 		ctx.Data["FormProjectID"] = projectID
@@ -217,6 +223,9 @@ func createManualProjectTask(
 
 	task := &odm_model.ProjectTask{
 		TaskTitle:        title,
+		Description: ctx.FormTrim("description"),
+		WorkGoal: ctx.FormTrim("work_goal"),
+		AcceptanceCriteria: ctx.FormTrim("acceptance_criteria"),
 		TaskType:         taskType,
 		ProjectID:        projectID,
 		ProductID:        productID,
