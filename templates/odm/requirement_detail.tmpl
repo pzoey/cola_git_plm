@@ -65,18 +65,6 @@
 			<div class="odm-page-actions">
 <a class="ui button" href="{{AppSubUrl}}/odm/requirements/{{.Requirement.ID}}/edit">编辑需求</a>
 				<a class="ui button" href="{{AppSubUrl}}/odm/requirements">{{svg "octicon-arrow-left"}} 返回需求库</a>
-				{{if ne .Requirement.Status "closed"}}
-					<form class="odm-requirement-status-form" method="post" action="{{AppSubUrl}}/odm/requirements/{{.Requirement.ID}}/status">
-						{{.CsrfTokenHtml}}
-						<label class="tw-sr-only" for="odm-requirement-status">更新需求状态</label>
-						<select id="odm-requirement-status" name="status" aria-label="需求状态">
-							<option value="open" {{if eq .Requirement.Status "open"}}selected{{end}}>待跟进</option>
-							<option value="in_progress" {{if eq .Requirement.Status "in_progress"}}selected{{end}}>处理中</option>
-							<option value="closed">已关闭</option>
-						</select>
-						<button class="ui button" type="submit">更新状态</button>
-					</form>
-				{{end}}
 			</div>
 		</header>
 
@@ -119,13 +107,34 @@
 					<form class="ui form odm-requirement-followup-form" method="post" action="{{AppSubUrl}}/odm/requirements/{{.Requirement.ID}}/followups">
 						{{.CsrfTokenHtml}}
 						<div class="two fields">
-							<div class="field">
-								<label>沟通时间</label>
-								<input type="datetime-local" name="contacted_at">
+							<div class="required field">
+								<label>跟进类型</label>
+								<select name="followup_type_id" required>
+									<option value="">请选择跟进类型</option>
+									{{range .RequirementFollowupTypes}}<option value="{{.ID}}">{{.Name}}</option>{{end}}
+								</select>
 							</div>
 							<div class="field">
-								<label>沟通对象</label>
+								<label>跟进时间</label>
+								<input type="datetime-local" name="contacted_at">
+							</div>
+						</div>
+						<div class="two fields">
+							<div class="field">
+								<label>联系人</label>
 								<input name="contact_person" placeholder="客户联系人（选填）">
+							</div>
+							<div class="required field">
+								<label>跟进后状态</label>
+								<select name="status_after" required>
+									{{if eq .Requirement.Status "closed"}}
+										<option value="closed" selected>已关闭（当前状态）</option>
+									{{else}}
+										<option value="open" {{if eq .Requirement.Status "open"}}selected{{end}}>待跟进</option>
+										<option value="in_progress" {{if eq .Requirement.Status "in_progress"}}selected{{end}}>处理中</option>
+										<option value="closed">已关闭</option>
+									{{end}}
+								</select>
 							</div>
 						</div>
 						<div class="required field">
@@ -144,8 +153,15 @@
 							<article class="odm-requirement-feed">
 								<div class="odm-requirement-feed-meta">
 									<span>{{DateUtils.AbsoluteShort .ContactedAt}}</span>
-									{{if .ContactPerson}}<span>沟通对象：{{.ContactPerson}}</span>{{end}}
+									<span>{{if .CreatedByName}}{{.CreatedByName}}{{else}}用户 #{{.CreatedBy}}{{end}}</span>
+									<span>{{if .FollowupTypeName}}{{.FollowupTypeName}}{{else}}历史跟进（未分类）{{end}}</span>
+									{{if .ContactPerson}}<span>联系人：{{.ContactPerson}}</span>{{end}}
 								</div>
+								{{if .StatusBefore}}
+									<div class="text grey tw-text-xs tw-mb-2">状态：{{if eq .StatusBefore "open"}}待跟进{{else if eq .StatusBefore "in_progress"}}处理中{{else if eq .StatusBefore "closed"}}已关闭{{else}}{{.StatusBefore}}{{end}} → {{if eq .StatusAfter "open"}}待跟进{{else if eq .StatusAfter "in_progress"}}处理中{{else if eq .StatusAfter "closed"}}已关闭{{else}}{{.StatusAfter}}{{end}}</div>
+								{{else}}
+									<div class="text grey tw-text-xs tw-mb-2">历史记录未保存状态快照</div>
+								{{end}}
 								<div class="odm-pre">{{.Content}}</div>
 								{{if .NextStep}}
 									<div class="tw-mt-2 tw-text-sm"><span class="text grey">下一步计划：</span>{{.NextStep}}</div>
