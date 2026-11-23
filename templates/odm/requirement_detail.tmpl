@@ -172,18 +172,6 @@
 					</div>
 				</section>
 
-				<section class="ui segment odm-panel odm-requirement-panel" aria-labelledby="odm-requirement-confirmations-title">
-					<div class="odm-panel-header"><h2 class="odm-panel-title" id="odm-requirement-confirmations-title">需求确认记录</h2></div>
-					{{range .Confirmations}}
-						<article class="odm-requirement-feed">
-							<div class="tw-font-semibold">{{.ConfirmationType}} · {{.Conclusion}}</div>
-							{{if .Remark}}<div class="odm-pre tw-mt-2">{{.Remark}}</div>{{end}}
-							{{if .Evidence}}<div class="text grey tw-text-sm tw-mt-2">确认依据：{{.Evidence}}</div>{{end}}
-						</article>
-					{{else}}
-						<div class="odm-requirement-empty">暂无需求确认记录。</div>
-					{{end}}
-				</section>
 			</div>
 
 			<aside class="odm-layout-side">
@@ -219,18 +207,10 @@
 				</section>
 
 				<section class="ui segment odm-panel odm-requirement-panel" aria-labelledby="odm-requirement-status-title">
-					<div class="odm-panel-header"><h2 class="odm-panel-title" id="odm-requirement-status-title">需求状态与评审</h2></div>
+					<div class="odm-panel-header"><h2 class="odm-panel-title" id="odm-requirement-status-title">需求信息</h2></div>
 					<div class="odm-requirement-side-row">
 						<div class="odm-requirement-side-label">需求类型</div>
 						<div class="odm-requirement-side-value">{{if .Requirement.RequirementType}}{{.Requirement.RequirementType}}{{else}}<span class="text grey">未分类</span>{{end}}</div>
-					</div>
-					<div class="odm-requirement-side-row">
-						<div class="odm-requirement-side-label">内部评审状态</div>
-						<div class="odm-requirement-side-value">{{.Requirement.InternalReviewStatus}}</div>
-					</div>
-					<div class="odm-requirement-side-row">
-						<div class="odm-requirement-side-label">客户确认状态</div>
-						<div class="odm-requirement-side-value">{{.Requirement.CustomerConfirmStatus}}</div>
 					</div>
 				</section>
 			</aside>
