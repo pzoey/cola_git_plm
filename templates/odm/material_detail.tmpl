@@ -106,6 +106,18 @@
 						<div class="odm-kv-label">储存条件</div>
 						<div class="odm-kv-value"><strong>{{if .Material.StorageCondition}}{{.Material.StorageCondition}}{{else}}未填写{{end}}</strong></div>
 					</div>
+					<div class="ui divider"></div>
+					<h4 class="ui header">分类扩展属性</h4>
+					{{range .MaterialAttributes}}
+						<div class="odm-kv-row">
+							<div class="odm-kv-label">{{.AttributeName}}</div>
+							<div class="odm-kv-value">
+								{{if .HasValue}}<strong>{{.DisplayValue}}</strong>{{if .Unit}} <span class="text grey">{{.Unit}}</span>{{end}}{{else}}<span class="text grey">未填写</span>{{end}}
+							</div>
+						</div>
+					{{else}}
+						<div class="text grey">当前物料分类暂无可显示的扩展属性</div>
+					{{end}}
 					{{if .Material.Remark}}
 						<div class="odm-kv-row">
 							<div class="odm-kv-label">备注</div>
