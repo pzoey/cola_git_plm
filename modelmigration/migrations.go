@@ -466,6 +466,7 @@ func prepareMigrationTasks() []*migration {
 		newMigration(387, "Add configurable ODM requirement types", v29.AddODMRequirementTypes),
 		newMigration(388, "Add ODM customer owners and business team members", v29.AddODMCustomerTeam),
 		newMigration(389, "Add ODM requirement rich text and attachments", v29.AddODMRequirementContent),
+		newMigration(390, "Add ODM requirement followup types and status snapshots", v29.AddODMRequirementFollowupFlow),
 	}
 	return preparedMigrations
 }
