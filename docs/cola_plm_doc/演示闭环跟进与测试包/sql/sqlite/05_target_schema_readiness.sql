@@ -21,3 +21,6 @@ THEN 'READY_FOR_REVIEW' ELSE 'BLOCKED_SCHEMA' END AS result;
 -- Migration 386: core business field storage (schema evidence only).
 SELECT 'TARGET-CORE-TASK-FIELDS' AS check_id, CASE WHEN (SELECT COUNT(DISTINCT name) FROM pragma_table_info('odm_project_task') WHERE name IN ('description','work_goal','acceptance_criteria','result_text','started_at'))=5 THEN 'READY_FOR_REVIEW' ELSE 'BLOCKED_SCHEMA' END AS result;
 SELECT 'TARGET-CORE-PROJECT-TYPE' AS check_id, CASE WHEN (SELECT COUNT(DISTINCT name) FROM pragma_table_info('odm_project') WHERE name = 'project_type_id')=1 AND (SELECT COUNT(DISTINCT name) FROM pragma_table_info('odm_project_type') WHERE name IN ('id','name','status','sort_order'))=4 THEN 'READY_FOR_REVIEW' ELSE 'BLOCKED_SCHEMA' END AS result;
+
+-- Migration 387: requirement type configuration exists; historical requirement_type column is retained.
+SELECT 'TARGET-REQ-TYPE-CONFIG' AS check_id, CASE WHEN (SELECT COUNT(DISTINCT name) FROM pragma_table_info('odm_requirement_type') WHERE name IN ('id','name','description','status','sort_order','created_at','updated_at'))=7 AND (SELECT COUNT(DISTINCT name) FROM pragma_table_info('odm_project_requirement') WHERE name='requirement_type')=1 THEN 'READY_FOR_REVIEW' ELSE 'BLOCKED_SCHEMA' END AS result;

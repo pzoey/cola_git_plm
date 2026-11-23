@@ -213,6 +213,8 @@ def check_sql(p,dialect):
     lines.append('SELECT p.product_code,v.id AS product_version_id,v.version_code,v.branch_name,p.repo_id FROM odm_product p JOIN odm_product_version v ON v.product_id=p.id WHERE p.product_code IN ('+pc+','+lit(p['derived_product_code'])+');')
     lines.append('SELECT r.id AS release_id,r.git_tag,r.commit_sha,r.release_status FROM odm_product_release r JOIN odm_product_version v ON v.id=r.product_version_id JOIN odm_product p ON p.id=v.product_id WHERE p.product_code='+pc+';')
     lines.extend(["SELECT id, task_code, task_title, description, work_goal, acceptance_criteria, result_text, started_at FROM odm_project_task ORDER BY id;", "SELECT p.id, p.project_code, p.project_type_id, t.name AS project_type_name FROM odm_project p LEFT JOIN odm_project_type t ON t.id=p.project_type_id ORDER BY p.id;", "SELECT 'DB-CORE-PROJECT-TYPE' AS check_id, CASE WHEN EXISTS(SELECT 1 FROM odm_project p LEFT JOIN odm_project_type t ON t.id=p.project_type_id WHERE p.project_type_id<>0 AND t.id IS NULL) THEN 'FAIL' ELSE 'PASS_DB' END AS result;"])
+    lines.append("-- Migration 387: classification configuration; unconfigured historical strings remain valid history.")
+    lines.append("SELECT 'DB-REQ-TYPE-STATUS' AS check_id, CASE WHEN EXISTS(SELECT 1 FROM odm_requirement_type WHERE status NOT IN ('enabled','disabled')) THEN 'FAIL' ELSE 'PASS_DB' END AS result;")
     return '\n'.join(lines)+'\n'
 
 
@@ -223,6 +225,7 @@ def target_readiness_sql(p,dialect):
         'TARGET-CORE-PROJECT-TYPE-ID':('odm_project',['project_type_id']),
         'TARGET-CORE-PROJECT-TYPE':('odm_project_type',['id','name','status','sort_order']),
         'TARGET-REQ':('odm_project_requirement',['id','project_id','product_version_id','owner_id']),
+        'TARGET-REQ-TYPE-CONFIG':('odm_requirement_type',['id','name','description','status','sort_order','created_at','updated_at']),
         'TARGET-TASK-SOURCE':('odm_project_task',['source_type','source_id']),
         'TARGET-WORKSPACE-SNAPSHOT':('odm_commit_workspace',['task_id','task_code_snapshot','task_title_snapshot','task_source_type_snapshot','task_source_id_snapshot','task_linked_by','task_linked_at']),
         'TARGET-BOM-BATCH':('odm_bom_update_record',['workspace_id'])}
@@ -232,6 +235,7 @@ def target_readiness_sql(p,dialect):
     for cid,(table,cols) in targets.items():
         out.append('SELECT '+lit(cid)+' AS check_id, CASE WHEN '+schema_pred(dialect,table,cols)+" THEN 'READY_FOR_REVIEW' ELSE 'BLOCKED_SCHEMA' END AS result;")
     out.append("SELECT 'TARGET-APPROVAL-DELIVERY-BOARD' AS check_id, 'NEEDS_FINAL_SCHEMA_ADAPTER' AS result;")
+    out.append("SELECT 'TARGET-REQ-TYPE-LEGACY-COLUMN' AS check_id, CASE WHEN "+schema_pred(dialect,'odm_project_requirement',['requirement_type'])+" THEN 'READY_FOR_REVIEW' ELSE 'BLOCKED_SCHEMA' END AS result;")
     return '\n'.join(out)+'\n'
 
 
