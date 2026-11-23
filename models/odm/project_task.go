@@ -23,6 +23,9 @@ type ProjectTask struct {
 
 	TaskCode  string `xorm:"VARCHAR(64) UNIQUE NOT NULL"`
 	TaskTitle string `xorm:"VARCHAR(255) NOT NULL"`
+	Description string `xorm:"TEXT"`
+	WorkGoal string `xorm:"TEXT"`
+	AcceptanceCriteria string `xorm:"TEXT"`
 	TaskType  string `xorm:"VARCHAR(30) NOT NULL INDEX"`
 
 	// Business context
