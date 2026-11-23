@@ -103,6 +103,9 @@ func TaskEdit(ctx *context.Context) {
 		ctx.ServerErrorAuto(err)
 		return
 	}
+	if ctx.Data["FormDescription"] == nil { ctx.Data["FormDescription"] = detail.Task.Description }
+	if ctx.Data["FormWorkGoal"] == nil { ctx.Data["FormWorkGoal"] = detail.Task.WorkGoal }
+	if ctx.Data["FormAcceptanceCriteria"] == nil { ctx.Data["FormAcceptanceCriteria"] = detail.Task.AcceptanceCriteria }
 	if ctx.Data["FormTitle"] == nil {
 		ctx.Data["FormTitle"] = detail.Task.TaskTitle
 	}
@@ -154,6 +157,9 @@ func TaskUpdate(ctx *context.Context) {
 
 	input := odm_service.UpdateProjectTaskInput{
 		TaskTitle:        title,
+		Description: ctx.FormTrim("description"),
+		WorkGoal: ctx.FormTrim("work_goal"),
+		AcceptanceCriteria: ctx.FormTrim("acceptance_criteria"),
 		TaskType:         taskType,
 		ProductID:        productID,
 		ProductVersionID: versionID,
@@ -165,6 +171,9 @@ func TaskUpdate(ctx *context.Context) {
 		if err != nil {
 			ctx.Flash.Error("截止日期格式不正确")
 			ctx.Data["FormTitle"] = title
+			ctx.Data["FormDescription"] = input.Description
+			ctx.Data["FormWorkGoal"] = input.WorkGoal
+			ctx.Data["FormAcceptanceCriteria"] = input.AcceptanceCriteria
 			ctx.Data["FormType"] = taskType
 			ctx.Data["FormDueAt"] = dueAt
 			ctx.Data["FormProjectID"] = detail.Task.ProjectID
@@ -179,6 +188,9 @@ func TaskUpdate(ctx *context.Context) {
 	if err := odm_service.UpdateProjectTask(ctx, ctx.Doer, detail.Task.ID, input); err != nil {
 		ctx.Data["ErrorMsg"] = err.Error()
 		ctx.Data["FormTitle"] = title
+		ctx.Data["FormDescription"] = input.Description
+		ctx.Data["FormWorkGoal"] = input.WorkGoal
+		ctx.Data["FormAcceptanceCriteria"] = input.AcceptanceCriteria
 		ctx.Data["FormType"] = taskType
 		ctx.Data["FormDueAt"] = dueAt
 		ctx.Data["FormProjectID"] = detail.Task.ProjectID
