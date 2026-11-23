@@ -1,0 +1,37 @@
+{{template "admin/layout_head" (dict "pageClass" "admin odm")}}
+<div class="admin-setting-content">
+	<h4 class="ui top attached header">需求跟进类型</h4>
+	<div class="ui attached segment">
+		{{template "base/alert" .}}
+		<p>维护需求跟进记录使用的分类。停用后不可用于新跟进，历史跟进仍保留原类型名称。</p>
+		<p><a href="{{AppSubUrl}}/-/admin/odm/requirement-types">管理需求类型</a></p>
+		<form class="ui form" method="post" action="{{AppSubUrl}}/-/admin/odm/requirement-followup-types">
+			{{.CsrfTokenHtml}}
+			<input type="hidden" name="id" value="0">
+			<div class="fields">
+				<div class="six wide required field"><label>类型名称</label><input name="name" maxlength="100" required></div>
+				<div class="six wide field"><label>说明</label><input name="description" maxlength="1000"></div>
+				<div class="two wide field"><label>排序</label><input type="number" name="sort_order" value="0"></div>
+				<div class="two wide field"><label>状态</label><select name="status"><option value="enabled">启用</option><option value="disabled">停用</option></select></div>
+			</div>
+			<button class="ui primary button" type="submit">新增类型</button>
+		</form>
+		<div class="ui divider"></div>
+		{{range .RequirementFollowupTypes}}
+			<form class="ui form tw-mb-4" method="post" action="{{AppSubUrl}}/-/admin/odm/requirement-followup-types">
+				{{$.CsrfTokenHtml}}
+				<input type="hidden" name="id" value="{{.ID}}">
+				<div class="fields">
+					<div class="six wide required field"><label>类型名称</label><input name="name" maxlength="100" value="{{.Name}}" required></div>
+					<div class="six wide field"><label>说明</label><input name="description" maxlength="1000" value="{{.Description}}"></div>
+					<div class="two wide field"><label>排序</label><input type="number" name="sort_order" value="{{.SortOrder}}"></div>
+					<div class="two wide field"><label>状态</label><select name="status"><option value="enabled" {{if eq .Status "enabled"}}selected{{end}}>启用</option><option value="disabled" {{if eq .Status "disabled"}}selected{{end}}>停用</option></select></div>
+				</div>
+				<button class="ui button" type="submit">保存</button>
+			</form>
+		{{else}}
+			<p class="muted">尚未配置跟进类型，请先新增。</p>
+		{{end}}
+	</div>
+</div>
+{{template "admin/layout_footer" .}}
