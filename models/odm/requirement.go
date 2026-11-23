@@ -48,9 +48,14 @@ type RequirementFollowup struct {
 	ContactedAt   time.Time `xorm:"DATETIME"`
 	ContactPerson string    `xorm:"VARCHAR(255)"`
 	Content       string    `xorm:"TEXT NOT NULL"`
-	NextStep      string    `xorm:"TEXT"`
-	CreatedBy     int64     `xorm:"NOT NULL INDEX"`
-	CreatedAt     time.Time `xorm:"created"`
+	NextStep          string    `xorm:"TEXT"`
+	FollowupTypeID    int64     `xorm:"NOT NULL DEFAULT 0 INDEX"`
+	FollowupTypeName  string    `xorm:"VARCHAR(100) NOT NULL DEFAULT ''"`
+	StatusBefore      string    `xorm:"VARCHAR(30) NOT NULL DEFAULT ''"`
+	StatusAfter       string    `xorm:"VARCHAR(30) NOT NULL DEFAULT ''"`
+	CreatedBy         int64     `xorm:"NOT NULL INDEX"`
+	CreatedByName     string    `xorm:"-"`
+	CreatedAt         time.Time `xorm:"created"`
 }
 
 func (RequirementFollowup) TableName() string { return "odm_requirement_followup" }
