@@ -76,13 +76,16 @@ func CreateRequirement(ctx context.Context, input RequirementInput) (*odm_model.
 	return item, nil
 }
 
-func AddRequirementFollowup(ctx context.Context, requirementID, actorID int64, contactedAt, contactPerson, content, nextStep string) error {
-	if _, err := odm_model.GetProjectRequirementByID(ctx, requirementID); err != nil {
-		return err
-	}
+func AddRequirementFollowup(ctx context.Context, requirementID, actorID, followupTypeID int64, contactedAt, contactPerson, content, nextStep, statusAfter string) error {
 	content = strings.TrimSpace(content)
 	if content == "" {
 		return fmt.Errorf("跟进内容不能为空")
+	}
+	if actorID <= 0 {
+		return fmt.Errorf("当前用户无效")
+	}
+	if statusAfter != odm_model.RequirementStatusOpen && statusAfter != odm_model.RequirementStatusActive && statusAfter != odm_model.RequirementStatusClosed {
+		return fmt.Errorf("跟进后状态不正确")
 	}
 	at := time.Now()
 	if strings.TrimSpace(contactedAt) != "" {
@@ -92,30 +95,35 @@ func AddRequirementFollowup(ctx context.Context, requirementID, actorID int64, c
 		}
 		at = parsed
 	}
-	_, err := db.GetEngine(ctx).Insert(&odm_model.RequirementFollowup{
-		RequirementID: requirementID, ContactedAt: at, ContactPerson: strings.TrimSpace(contactPerson),
-		Content: content, NextStep: strings.TrimSpace(nextStep), CreatedBy: actorID,
-	})
-	if err != nil {
-		return fmt.Errorf("保存需求跟进失败：%w", err)
-	}
-	return nil
-}
 
-func ChangeRequirementStatus(ctx context.Context, id int64, status string) error {
-	if status != odm_model.RequirementStatusOpen && status != odm_model.RequirementStatusActive && status != odm_model.RequirementStatusClosed {
-		return fmt.Errorf("需求状态不正确")
-	}
-	item, err := odm_model.GetProjectRequirementByID(ctx, id)
-	if err != nil {
-		return err
-	}
-	if item.Status == odm_model.RequirementStatusClosed && status != odm_model.RequirementStatusClosed {
-		return fmt.Errorf("已关闭需求不提供常规重新打开操作")
-	}
-	_, err = db.GetEngine(ctx).ID(id).Cols("status").Update(&odm_model.ProjectRequirement{Status: status})
-	if err != nil {
-		return fmt.Errorf("更新需求状态失败：%w", err)
-	}
-	return nil
+	return db.WithTx(ctx, func(ctx context.Context) error {
+		item, err := odm_model.GetProjectRequirementByID(ctx, requirementID)
+		if err != nil {
+			return err
+		}
+		if item.Status == odm_model.RequirementStatusClosed && statusAfter != odm_model.RequirementStatusClosed {
+			return fmt.Errorf("已关闭需求不提供常规重新打开操作")
+		}
+		followupType, err := odm_model.GetRequirementFollowupTypeByID(ctx, followupTypeID)
+		if err != nil {
+			return err
+		}
+		if followupType.Status != "enabled" {
+			return fmt.Errorf("该需求跟进类型已停用，请选择启用的类型")
+		}
+		record := &odm_model.RequirementFollowup{
+			RequirementID: requirementID, ContactedAt: at, ContactPerson: strings.TrimSpace(contactPerson),
+			Content: content, NextStep: strings.TrimSpace(nextStep), FollowupTypeID: followupType.ID,
+			FollowupTypeName: followupType.Name, StatusBefore: item.Status, StatusAfter: statusAfter, CreatedBy: actorID,
+		}
+		if _, err := db.GetEngine(ctx).Insert(record); err != nil {
+			return fmt.Errorf("保存需求跟进失败：%w", err)
+		}
+		if item.Status != statusAfter {
+			if _, err := db.GetEngine(ctx).ID(requirementID).Cols("status").Update(&odm_model.ProjectRequirement{Status: statusAfter}); err != nil {
+				return fmt.Errorf("更新需求状态失败：%w", err)
+			}
+		}
+		return nil
+	})
 }
