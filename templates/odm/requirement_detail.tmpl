@@ -178,7 +178,7 @@
 					</div>
 					<div class="odm-requirement-side-row">
 						<div class="odm-requirement-side-label">需求负责人</div>
-						<div class="odm-requirement-side-value">用户 #{{.Requirement.OwnerID}}</div>
+						<div class="odm-requirement-side-value">{{if .RequirementOwnerName}}{{.RequirementOwnerName}}{{else}}用户 #{{.Requirement.OwnerID}}{{end}}</div>
 					</div>
 					<div class="odm-requirement-side-row">
 						<div class="odm-requirement-side-label">创建时间</div>
