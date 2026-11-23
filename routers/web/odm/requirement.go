@@ -125,11 +125,6 @@ func RequirementDetail(ctx *context.Context) {
 			}
 		}
 	}
-	confirmations, err := odm_model.ListRequirementConfirmations(ctx, item.ID)
-	if err != nil {
-		ctx.ServerErrorAuto(err)
-		return
-	}
 	var project *odm_model.Project
 	if item.ProjectID > 0 {
 		project, err = odm_model.GetProjectByID(ctx, item.ProjectID)
@@ -175,7 +170,6 @@ func RequirementDetail(ctx *context.Context) {
 	ctx.Data["Project"] = project
 	ctx.Data["Followups"] = followups
 	ctx.Data["RequirementFollowupTypes"] = followupTypes
-	ctx.Data["Confirmations"] = confirmations
 	ctx.HTML(http.StatusOK, tplRequirementDetail)
 }
 
