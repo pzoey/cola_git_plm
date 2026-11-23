@@ -91,6 +91,25 @@ func renderRequirementFields(ctx *context.Context, item *odm_model.ProjectRequir
 	for _, version := range versions {
 		hasCurrentVersion = hasCurrentVersion || version.ID == input.ProductVersionID
 	}
+	types, err := odm_model.ListRequirementTypes(ctx)
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+	activeTypeCount, hasCurrentType := 0, input.RequirementType == ""
+	for _, typ := range types {
+		if typ.Status == "enabled" {
+			activeTypeCount++
+		}
+		if typ.Name == input.RequirementType {
+			hasCurrentType = true
+		}
+	}
+	if item != nil && input.RequirementType != "" && !hasCurrentType {
+		types = append(types, &odm_model.RequirementType{Name: input.RequirementType, Status: "legacy"})
+	}
+	ctx.Data["RequirementTypes"] = types
+	ctx.Data["NoActiveRequirementTypes"] = activeTypeCount == 0
 	ctx.Data["HasRequirementVersionOption"] = hasCurrentVersion
 	ctx.Data["Title"] = "登记客户需求"
 	if item != nil {

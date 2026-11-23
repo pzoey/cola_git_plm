@@ -978,6 +978,8 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 
 	// ODM management
 	m.Group("/-/admin/odm", func() {
+		m.Get("/requirement-types", odm.RequirementTypes)
+		m.Post("/requirement-types", odm.RequirementTypeSave)
 		m.Get("/project-types", odm.ProjectTypes)
 		m.Post("/project-types", odm.ProjectTypeSave)
 		m.Get("/message-categories", odm.MessageCategories)

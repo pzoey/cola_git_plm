@@ -463,6 +463,7 @@ func prepareMigrationTasks() []*migration {
 		newMigration(384, "Add internal ODM requirement library", v29.AddODMRequirementLibrary),
 		newMigration(385, "Fix ODM requirement audit timestamp types", v29.FixODMRequirementAuditTimestamps),
 		newMigration(386, "Complete ODM task fields and project classification", v29.AddODMCoreBusinessFields),
+		newMigration(387, "Add configurable ODM requirement types", v29.AddODMRequirementTypes),
 	}
 	return preparedMigrations
 }

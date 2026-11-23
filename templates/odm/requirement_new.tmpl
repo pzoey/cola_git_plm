@@ -53,9 +53,17 @@
  {{if and .IsEdit .Requirement.ProductVersionID (not .HasRequirementVersionOption)}}<option value="{{.Requirement.ProductVersionID}}" {{if eq .Form.ProductVersionID .Requirement.ProductVersionID}}selected{{end}}>保留原产品版本 #{{.Requirement.ProductVersionID}}</option>{{end}}
  </select><div class="odm-project-new-help">项目需求请留空，产品范围来自所属项目。</div>
  </div>
- <div class="field">
-						<label for="odm-requirement-type">需求类型</label>
-						<input id="odm-requirement-type" name="requirement_type" value="{{.Form.RequirementType}}" type="text" maxlength="100" placeholder="例如：新品开发、配方调整、包装优化">
+ <div class="required field">
+						<label for="odm-requirement-type">需求类型 <span class="odm-project-new-required" aria-hidden="true">*</span></label>
+						<select id="odm-requirement-type" name="requirement_type" required>
+							<option value="">请选择需求类型</option>
+							{{range .RequirementTypes}}
+								{{if or (eq .Status "enabled") (eq .Name $.Form.RequirementType)}}
+									<option value="{{.Name}}" {{if eq .Name $.Form.RequirementType}}selected{{end}}>{{.Name}}{{if eq .Status "disabled"}}（已停用，仅保留历史）{{else if eq .Status "legacy"}}（历史类型，未配置）{{end}}</option>
+								{{end}}
+							{{end}}
+						</select>
+						{{if .NoActiveRequirementTypes}}<div class="odm-project-new-help">当前没有启用的需求类型，请联系管理员在后台基础配置中维护。{{if .IsEdit}}原有类型可保留不变。{{end}}</div>{{end}}
 					</div>
 					<div class="field">
 						<label for="odm-requirement-owner">需求负责人</label>

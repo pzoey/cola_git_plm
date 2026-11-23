@@ -27,6 +27,9 @@ type RequirementInput struct {
 }
 
 func CreateRequirement(ctx context.Context, input RequirementInput) (*odm_model.ProjectRequirement, error) {
+	if err := ValidateRequirementType(ctx, input.RequirementType, ""); err != nil {
+		return nil, err
+	}
 	if err := validateRequirementInput(ctx, input, 0, 0); err != nil {
 		return nil, err
 	}

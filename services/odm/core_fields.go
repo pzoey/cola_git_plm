@@ -58,6 +58,9 @@ func UpdateRequirement(ctx context.Context, doer *user_model.User, id int64, inp
 		return err
 	}
 	input.CustomerID, input.ProjectID = item.CustomerID, item.ProjectID
+	if err := ValidateRequirementType(ctx, input.RequirementType, item.RequirementType); err != nil {
+		return err
+	}
 	if err := validateRequirementInput(ctx, input, item.OwnerID, item.ProductVersionID); err != nil {
 		return err
 	}
