@@ -106,6 +106,14 @@
 						<div class="odm-kv-label">储存条件</div>
 						<div class="odm-kv-value"><strong>{{if .Material.StorageCondition}}{{.Material.StorageCondition}}{{else}}未填写{{end}}</strong></div>
 					</div>
+					<div class="odm-kv-row">
+						<div class="odm-kv-label">保质期</div>
+						<div class="odm-kv-value">{{if gt .Material.ShelfLifeDays 0}}<strong>{{.Material.ShelfLifeDays}} 天</strong>{{else}}<span class="text grey">未填写</span>{{end}}</div>
+					</div>
+					<div class="odm-kv-row">
+						<div class="odm-kv-label">最小采购量</div>
+						<div class="odm-kv-value">{{if gt .Material.MinPurchaseQty 0.0}}<strong>{{.Material.MinPurchaseQty}}{{if .Material.Unit}} {{.Material.Unit}}{{end}}</strong>{{else}}<span class="text grey">未填写</span>{{end}}</div>
+					</div>
 					<div class="ui divider"></div>
 					<h4 class="ui header">分类扩展属性</h4>
 					{{range .MaterialAttributes}}
