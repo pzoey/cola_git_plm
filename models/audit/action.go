@@ -199,6 +199,9 @@ var (
 
 	// Do not change the startup message anymore. We guarantee the stability of this message for
 	// users wanting to parse the log themselves to be able to trace back events across gitea versions.
+	ODMDepartmentChange = define("odm:department:change", "Changed ODM department {department_id} ({operation}).")
+	ODMUserOrganizationChange = define("odm:user-organization:change", "Changed ODM organization assignment for user {user_id}.")
+
 	SystemStartup                    = define("system:startup", "System started [Gitea {version}]")
 	SystemShutdown                   = define("system:shutdown", "System shutdown")
 	SystemWebhookAdd                 = define("system:webhook:add", "Added instance-wide webhook {webhook}.")

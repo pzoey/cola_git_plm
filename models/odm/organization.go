@@ -1,0 +1,49 @@
+// Copyright 2026 The Gitea Authors. All rights reserved.
+// SPDX-License-Identifier: MIT
+
+package odm
+
+import (
+	"time"
+
+	"gitea.dev/models/db"
+)
+
+type Department struct {
+	ID                   int64     `json:"id" xorm:"pk autoincr"`
+	Code                 string    `json:"code" xorm:"VARCHAR(100) NOT NULL UNIQUE"`
+	Name                 string    `json:"name" xorm:"VARCHAR(255) NOT NULL"`
+	ParentID             int64     `json:"parent_id" xorm:"NOT NULL DEFAULT 0 INDEX"`
+	LeaderUserID         int64     `json:"leader_user_id" xorm:"NOT NULL DEFAULT 0 INDEX"`
+	SortOrder            int       `json:"sort_order"`
+	Status               string    `json:"status" xorm:"VARCHAR(20) NOT NULL DEFAULT 'active'"`
+	Description          string    `json:"description" xorm:"TEXT"`
+	SourceType           string    `json:"-" xorm:"VARCHAR(20) NOT NULL DEFAULT 'local' UNIQUE(org_external_department)"`
+	ExternalDepartmentID *string   `json:"-" xorm:"VARCHAR(128) UNIQUE(org_external_department)"`
+	Archived             bool      `json:"-" xorm:"NOT NULL DEFAULT false"`
+	CreatedAt            time.Time `json:"created_at" xorm:"created"`
+	UpdatedAt            time.Time `json:"updated_at" xorm:"updated"`
+}
+
+func (Department) TableName() string { return "odm_department" }
+
+type UserOrg struct {
+	ID               int64     `xorm:"pk autoincr"`
+	UserID           int64     `xorm:"NOT NULL UNIQUE"`
+	DepartmentID     int64     `xorm:"NOT NULL DEFAULT 0 INDEX"`
+	SupervisorUserID int64     `xorm:"NOT NULL DEFAULT 0 INDEX"`
+	EmploymentStatus string    `xorm:"VARCHAR(20) NOT NULL DEFAULT 'active'"`
+	SourceType       string    `xorm:"VARCHAR(20) NOT NULL DEFAULT 'local'"`
+	DingTalkUserID    *string   `xorm:"'dingtalk_user_id' VARCHAR(128) UNIQUE"`
+	DingTalkUnionID   *string   `xorm:"'dingtalk_union_id' VARCHAR(128) UNIQUE"`
+	LastSyncedAt     *time.Time
+	CreatedAt        time.Time `xorm:"created"`
+	UpdatedAt        time.Time `xorm:"updated"`
+}
+
+func (UserOrg) TableName() string { return "odm_user_org" }
+
+func init() {
+	db.RegisterModel(new(Department))
+	db.RegisterModel(new(UserOrg))
+}

@@ -472,6 +472,7 @@ func prepareMigrationTasks() []*migration {
 		newMigration(393, "Add Cola MCP request receipts", v29.AddMCPRequestReceipts),
 		newMigration(394, "Add material inquiries and workspace material drafting", v29.AddMaterialInquiryWorkbench),
 		newMigration(395, "Retire ODM project messaging and portal tables", v29.RemoveODMProjectMessaging),
+		newMigration(396, "Add ODM enterprise organization tables", v29.AddEnterpriseOrganization),
 	}
 	return preparedMigrations
 }

@@ -96,6 +96,7 @@ import (
 	"gitea.dev/routers/api/v1/token"
 	"gitea.dev/routers/api/v1/user"
 	"gitea.dev/routers/common"
+	org_routes "gitea.dev/routers/common/organization"
 	"gitea.dev/services/actions"
 	"gitea.dev/services/audit"
 	"gitea.dev/services/auth"
@@ -1098,6 +1099,16 @@ func Routes() *web.Router {
 		// Users (requires user scope)
 		contextRealDoerUser := authenticatedUserAsContextUser(false)
 		contextRealOrSystemUser := authenticatedUserAsContextUser(true)
+		m.Group("/odm", func() {
+			org_routes.Register(m, func(handler func(*context.Base)) any {
+				return func(ctx *context.APIContext) { handler(ctx.Base) }
+			}, false)
+		}, reqToken(), reqSiteAdmin(), rejectPublicOnly(), func(ctx *context.APIContext) {
+			if _, scoped := user_model.GetDoerTokenScope(ctx.Doer); !scoped {
+				ctx.APIError(http.StatusUnauthorized, "an Admin-scoped API token is required")
+			}
+		}, tokenRequiresScopes(auth_model.AccessTokenScopeCategoryAdmin))
+
 		m.Group("/cola-plm", func() {
 			m.Get("/mail/pending", colaPendingMail)
 			m.Get("/mail/{id}", colaMailDetail)

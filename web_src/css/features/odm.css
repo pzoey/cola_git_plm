@@ -2366,3 +2366,80 @@ a.odm-stat-card.ui.segment:hover {
     grid-column: auto;
   }
 }
+
+.odm-organization-layout {
+  display: grid;
+  grid-template-columns: minmax(12rem, 1fr) minmax(0, 3fr);
+  align-items: start;
+  gap: 1rem;
+}
+
+.odm-organization-layout > .ui.segment {
+  min-width: 0;
+  margin: 0;
+}
+
+.odm-organization [hidden] {
+  display: none !important;
+}
+
+.odm-organization-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem;
+  margin-block: .75rem;
+}
+
+.odm-organization .odm-organization-toolbar > input:not([type=checkbox]),
+.odm-organization .odm-organization-toolbar > select {
+  width: auto;
+  max-width: 100%;
+}
+
+.odm-organization-tree {
+  overflow-wrap: anywhere;
+}
+
+.odm-organization-tree details {
+  padding-inline-start: .75rem;
+  margin-block: .4rem;
+}
+
+.odm-organization-tree button[aria-current=true] {
+  font-weight: 700;
+  color: var(--color-primary);
+}
+
+.odm-organization-tree summary {
+  cursor: pointer;
+}
+
+.odm-organization-tree summary > button {
+  text-align: start;
+}
+
+.odm-organization-table {
+  overflow-x: auto;
+}
+
+.odm-organization dialog {
+  width: min(36rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+  padding: 1.25rem;
+  border: 1px solid var(--color-secondary);
+  border-radius: .5rem;
+  color: var(--color-text);
+  background: var(--color-body);
+}
+
+.odm-organization dialog::backdrop {
+  background: rgb(0 0 0 / 45%);
+}
+
+@media (width <= 900px) {
+  .odm-organization-layout {
+    grid-template-columns: 1fr;
+  }
+}

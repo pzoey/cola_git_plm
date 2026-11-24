@@ -29,6 +29,7 @@ import (
 	"gitea.dev/modules/web/types"
 	tfmodule "gitea.dev/routers/api/packages/terraform_module"
 	"gitea.dev/routers/common"
+	org_routes "gitea.dev/routers/common/organization"
 	"gitea.dev/routers/web/admin"
 	"gitea.dev/routers/web/auth"
 	"gitea.dev/routers/web/devtest"
@@ -1002,6 +1003,12 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 
 	// ODM management
 	m.Group("/-/admin/odm", func() {
+		m.Get("/organization", admin.ODMOrganization)
+		m.Group("/organization/data", func() {
+			org_routes.Register(m, func(handler func(*context.Base)) any {
+				return func(ctx *context.Context) { handler(ctx.Base) }
+			}, true)
+		})
 		m.Get("/requirement-types", odm.RequirementTypes)
 		m.Post("/requirement-types", odm.RequirementTypeSave)
 		m.Get("/requirement-followup-types", odm.RequirementFollowupTypes)
