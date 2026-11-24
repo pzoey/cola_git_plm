@@ -10,7 +10,6 @@ import (
 	"strings"
 
 	"gitea.dev/models/git"
-	odm_model "gitea.dev/models/odm"
 	"gitea.dev/models/packages"
 	"gitea.dev/models/repo"
 	"gitea.dev/models/user"
@@ -102,10 +101,6 @@ func checkStorage(opts *checkStorageOptions) func(ctx context.Context, logger lo
 				&commonStorageCheckOptions{
 					storer: storage.Attachments,
 					isOrphaned: func(path string, obj storage.Object, stat fs.FileInfo) (bool, error) {
-						if strings.HasPrefix(path, odm_model.ProjectMessageStoragePrefix) {
-							exists, err := odm_model.MessageAttachmentStorageExists(ctx, path, stat.ModTime())
-							return !exists, err
-						}
 						exists, err := repo.ExistAttachmentsByUUID(ctx, stat.Name())
 						return !exists, err
 					},
