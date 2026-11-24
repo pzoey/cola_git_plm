@@ -1,0 +1,22 @@
+<section class="ui segment odm-panel odm-task-panel{{if .Compact}} is-compact{{end}}" aria-label="当前产品工作任务">
+	<div class="odm-panel-header">
+		<h3 class="odm-panel-title">{{svg "octicon-checklist"}} 工作任务</h3>
+		<a class="odm-more-link" href="{{AppSubUrl}}/odm/tasks?scope=assigned">更多 {{svg "octicon-arrow-right"}}</a>
+	</div>
+	<ul class="odm-work-task-list">
+		{{range .Tasks}}
+		<li class="odm-work-task-item">
+			<div class="odm-work-task-heading">
+				<a class="odm-work-task-title" href="{{AppSubUrl}}/odm/tasks/{{.ID}}">{{.TaskTitle}}</a>
+				<span class="odm-status-badge{{if eq .TaskStatus "pending"}} is-pending{{else}} is-processing{{end}}">{{if eq .TaskStatus "pending"}}待处理{{else}}处理中{{end}}</span>
+			</div>
+			<div class="odm-work-task-meta">
+				<span>负责人：{{.AssigneeName}}</span>
+				<span>计划完成：{{if .DueAt.IsZero}}未设置{{else}}<time datetime="{{.DueAt.Format "2006-01-02"}}">{{.DueAt.Format "2006-01-02"}}</time>{{end}}</span>
+			</div>
+		</li>
+		{{else}}
+		<li class="odm-work-task-empty">当前版本暂无待办任务</li>
+		{{end}}
+	</ul>
+</section>

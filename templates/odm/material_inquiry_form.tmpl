@@ -1,5 +1,5 @@
 {{template "base/head" .}}
-<main class="page-content odm-page"><div class="ui container">{{template "base/alert" .}}
+<main class="page-content odm-page odm-engineering-page"><div class="ui container">{{template "base/alert" .}}
  <div class="odm-page-header"><h1 class="odm-page-title">{{if .ProductID}}批量发起物料询价{{else}}发起询价{{end}}</h1><a class="ui button" href="{{.ReturnURL}}">返回</a></div>
  <section class="ui segment odm-panel"><form class="ui form" method="post" enctype="multipart/form-data" action="{{.FormAction}}">{{.CsrfTokenHtml}}
  {{if .ProductID}}<input type="hidden" name="version_id" value="{{.CurrentVersionID}}">{{end}}

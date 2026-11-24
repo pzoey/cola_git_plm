@@ -5,6 +5,7 @@ import (
 	"html/template"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -18,7 +19,7 @@ func TestMaterialInquiryTemplates(t *testing.T) {
 	for _, page := range pages {
 		t.Run(page, func(t *testing.T) {
 			tmpl := template.New("page").Funcs(newFuncMapWebPage())
-			names := append([]string{page}, "material_inquiry_history", "product_workspace_history", "workspace_expectation", "product_wizard_attributes", "commit_workspace_files", "commit_workspace_bom")
+			names := append([]string{page}, "material_inquiry_history", "product_workspace_history", "product_work_tasks", "workspace_expectation", "product_wizard_attributes", "commit_workspace_files", "commit_workspace_bom")
 			for i, name := range names {
 				b, err := os.ReadFile(filepath.Join("../../templates/odm", name+".tmpl"))
 				require.NoError(t, err)
@@ -58,6 +59,18 @@ func TestMaterialInquiryTemplates(t *testing.T) {
 				var out bytes.Buffer
 				require.NoError(t, tmpl.ExecuteTemplate(&out, "page", data))
 				require.NotContains(t, out.String(), "<script>")
+				require.Contains(t, out.String(), "odm-engineering-page")
+				if page == "product_detail" {
+					require.Contains(t, out.String(), `href="/odm/products/2?tab=tasks&amp;version_id=3"`)
+					require.Equal(t, 1, strings.Count(out.String(), `aria-label="当前产品工作任务"`))
+					data["ActiveTab"] = "tasks"
+					out.Reset()
+					require.NoError(t, tmpl.ExecuteTemplate(&out, "page", data))
+					require.Contains(t, out.String(), `class="active item" href="/odm/products/2?tab=tasks&amp;version_id=3"`)
+					require.Equal(t, 1, strings.Count(out.String(), `aria-label="当前产品工作任务"`))
+					require.Contains(t, out.String(), `href="/odm/tasks?scope=assigned"`)
+				}
+
 				if page == "material_form" {
 					require.Contains(t, out.String(), `name="workspace_uuid"`)
 					require.Contains(t, out.String(), `value="proof"`)

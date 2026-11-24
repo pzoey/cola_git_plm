@@ -1,5 +1,5 @@
 {{template "base/head" .}}
-<main class="page-content odm-page"><div class="ui container">{{template "base/alert" .}}
+<main class="page-content odm-page odm-engineering-page"><div class="ui container">{{template "base/alert" .}}
  <div class="odm-page-header"><div><h1 class="odm-page-title">{{if .Workspace}}添加物料{{else if .Material}}维护物料{{else}}物料录入{{end}}</h1>{{if .Workspace}}<p class="odm-page-desc">建档操作先进入当前工程变更待提交清单，提交成功后生成独立物料档案。</p>{{end}}</div><a class="ui button" href="{{if .Workspace}}{{AppSubUrl}}/odm/products/{{.ProductID}}?version_id={{.CurrentVersionID}}{{else}}{{AppSubUrl}}/odm/materials{{end}}">返回</a></div>
  <section class="ui segment odm-panel">
  <form class="ui form" method="get" action="{{.FormAction}}">

@@ -202,6 +202,8 @@ func ProductDetail(ctx *context.Context) {
 	activeTab := ctx.FormString("tab")
 
 	switch activeTab {
+	case "milestones":
+		activeTab = "tasks"
 	case "", "versions":
 		activeTab = "files"
 	}
@@ -240,18 +242,6 @@ func ProductDetail(ctx *context.Context) {
 		}
 		ctx.Data["WorkspaceHistory"] = history
 		ctx.Data["CanWriteVersion"] = odm_service.EnsureUserCanWriteProductVersion(ctx, ctx.Doer, productID, currentVersion.ID) == nil
-	}
-
-	if currentVersion != nil {
-		history, historyErr := odm_service.ProductWorkspaceHistory(ctx, ctx.Doer, currentVersion.ID)
-		if historyErr != nil {
-			ctx.ServerErrorAuto(historyErr)
-			return
-		}
-		if len(history) > 10 {
-			history = history[:10]
-		}
-		ctx.Data["WorkspaceHistory"] = history
 	}
 
 	if currentVersion != nil {

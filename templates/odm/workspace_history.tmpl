@@ -1,5 +1,5 @@
 {{template "base/head" .}}
-<main class="page-content odm-page"><div class="ui container">{{template "base/alert" .}}
+<main class="page-content odm-page odm-engineering-page"><div class="ui container">{{template "base/alert" .}}
  <div class="odm-page-header"><h1 class="odm-page-title">工程变更历史</h1><a class="ui button" href="{{AppSubUrl}}/odm/products/{{.ProductID}}?version_id={{.CurrentVersionID}}">返回产品</a></div>
  {{template "odm/product_workspace_history" .}}
  {{template "base/paginate" .}}

@@ -1,5 +1,5 @@
 {{template "base/head" .}}
-<main class="page-content odm-page"><div class="ui container">{{template "base/alert" .}}
+<main class="page-content odm-page odm-engineering-page"><div class="ui container">{{template "base/alert" .}}
  <div class="odm-page-header"><div><h1 class="odm-page-title">{{.Change.Code}} · {{.Change.StatusLabel}}</h1><p>{{.Change.Description}}</p><p>{{.Change.Author}} · {{.Change.CreatedAt.Format "2006-01-02 15:04"}}</p></div><div class="odm-page-actions"><a class="ui button" href="{{AppSubUrl}}/odm/products/{{.Workspace.ProductID}}?version_id={{.Workspace.ProductVersionID}}">返回产品</a>{{if .CanEditWorkspace}}<a class="ui primary button" href="{{AppSubUrl}}/odm/products/{{.Workspace.ProductID}}/workspace?version_id={{.Workspace.ProductVersionID}}">进入工作区</a>{{end}}</div></div>
  <div class="ui segment odm-panel"><strong>关联工作任务：</strong>{{if .Change.TaskID}}<a href="{{AppSubUrl}}/odm/tasks/{{.Change.TaskID}}">{{.Change.TaskTitle}}</a>{{else}}{{if .Change.TaskTitle}}{{.Change.TaskTitle}}{{else}}未关联{{end}}{{end}}
  {{if .Workspace.CommitSHA}}<p><a href="{{AppSubUrl}}/odm/products/{{.Workspace.ProductID}}/changes/{{.Workspace.CommitSHA}}?version_id={{.Workspace.ProductVersionID}}">查看已提交变更</a></p>{{end}}<div class="odm-pre">{{.Workspace.CommitMessage}}</div></div>
