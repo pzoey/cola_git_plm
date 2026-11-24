@@ -838,6 +838,19 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 	}, oauth2Enabled)
 
 	m.Group("/user/settings", func() {
+		m.Group("/mail", func() {
+			m.Get("", user_setting.MailList)
+			m.Get("/accounts", user_setting.MailAccounts)
+			m.Post("/accounts", user_setting.MailAccountSave)
+			m.Post("/accounts/{id}/test", user_setting.MailAccountTest)
+			m.Post("/receive", user_setting.MailReceive)
+			m.Get("/compose", user_setting.MailCompose)
+			m.Post("/send", user_setting.MailSend)
+			m.Get("/messages/{id}", user_setting.MailDetail)
+			m.Post("/messages/{id}/read", user_setting.MailRead)
+			m.Get("/messages/{id}/html", user_setting.MailHTML)
+			m.Get("/messages/{id}/attachments/{attachment_id}", user_setting.MailDownload)
+		})
 		m.Get("", user_setting.Profile)
 		m.Post("", user_setting.ProfilePost)
 		m.Post("/update_preferences", user_setting.UpdatePreferences)

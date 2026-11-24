@@ -1,0 +1,18 @@
+{{template "base/head" .}}
+<main class="page-content odm-page"><div class="ui container odm-mail">
+{{template "user/settings/mail_styles" .}}{{template "base/alert" .}}
+<header class="odm-mail-head"><h1>撰写邮件</h1></header>{{template "user/settings/mail_nav" .}}
+{{if .MailError}}<div class="ui negative message" role="alert">{{.MailError}}</div>{{end}}
+{{$m := .MailCompose}}
+<form data-global-init="initPersonalMailSend" class="ui form odm-mail-card" method="post" enctype="multipart/form-data" action="{{AppSubUrl}}/user/settings/mail/send">
+<input type="hidden" name="token" value="{{$m.Token}}"><input type="hidden" name="in_reply_to" value="{{$m.InReplyTo}}"><input type="hidden" name="forward_message_id" value="{{$m.ForwardMessageID}}">
+<div class="required field"><label for="mail-from">发件邮箱</label><select name="account_id" id="mail-from" required>{{range .MailAccounts}}{{if .SMTPEnabled}}<option value="{{.ID}}" {{if eq $m.AccountID .ID}}selected{{end}}>{{.Name}} · {{.Address}}</option>{{end}}{{end}}</select><p class="help">需要先在邮箱设置中启用 SMTP，并保存发件授权码。</p></div>
+<div class="required field"><label for="mail-to">收件人</label><input id="mail-to" name="to" value="{{$m.To}}" required placeholder="name@example.com，多个地址用英文逗号分隔"></div>
+<div class="field"><label for="mail-cc">抄送</label><input id="mail-cc" name="cc" value="{{$m.Cc}}"></div>
+<div class="required field"><label for="mail-subject">主题</label><input id="mail-subject" name="subject" value="{{$m.Subject}}" required maxlength="998"></div>
+<div class="field"><label for="mail-body">正文</label><textarea id="mail-body" name="body" rows="14">{{$m.Body}}</textarea></div>
+<div class="field"><label for="mail-files">附件</label><input id="mail-files" type="file" name="attachments" multiple><p class="help">正文使用纯文本。每封最多 20 个收件及抄送地址、{{.MailUploadMaxFiles}} 个新上传附件；{{if ge .MailUploadMaxSize 0}}单附件受系统 {{.MailUploadMaxSize}} MiB 限制，{{end}}邮件编码后总大小不超过 25 MiB。</p></div>
+{{if .ForwardAttachments}}<p class="help">以下原邮件附件将一并转发：{{range .ForwardAttachments}} {{.Name}}（{{.Size}} 字节）{{end}}</p>{{end}}
+<div class="odm-mail-actions"><button class="ui primary button" type="submit">发送邮件</button><a class="ui button" href="{{AppSubUrl}}/user/settings/mail">取消</a></div>
+<p class="help">点击后请等待发送结果；重复提交同一表单不会重复发送。“已发送”表示 SMTP 服务器已接收，不代表收件方已阅读。</p>
+</form></div></main>{{template "base/footer" .}}

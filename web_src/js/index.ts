@@ -27,6 +27,7 @@ import {initODMCategoryAttribute} from './features/admin/odm-category-attribute.
 import {initRepoCodeView} from './features/repo-code.ts';
 import {initSshKeyFormParser} from './features/sshkey-helper.ts';
 import {initUserSettings} from './features/user-settings.ts';
+import {initPersonalMail} from './features/personal-mail.ts';
 import {initRepoActivityTopAuthorsChart, initRepoArchiveLinks} from './features/repo-common.ts';
 import {initRepoMigrationStatusChecker} from './features/repo-migrate.ts';
 import {initRepoDiffView} from './features/repo-diff.ts';
@@ -167,6 +168,7 @@ const initPerformanceTracer = callInitFunctions([
   initUserAuthWebAuthn,
   initUserAuthWebAuthnRegister,
   initUserSettings,
+  initPersonalMail,
   initRepoDiffView,
   initColorPickers,
 

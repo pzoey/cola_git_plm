@@ -133,6 +133,16 @@
       "path": "tools/selfcheck_sql.py",
       "sha256": "5ca88018400ceba1624a7fe980f84645771b6156117d580365c8b418353b6f82",
       "bytes": 11288
+    },
+    {
+      "path": "sql/mysql/10_personal_mail_checks.sql",
+      "sha256": "53334e32f1948bd638bc023ecab9d1d9db240ea4ed7295853e6321486fbb8317",
+      "bytes": 1163
+    },
+    {
+      "path": "sql/sqlite/10_personal_mail_checks.sql",
+      "sha256": "c43e6b05cc0120c19a5dd2b25fe9c547c9b7e60b1463af2fea9e87d747618b2e",
+      "bytes": 1057
     }
   ],
   "documentation_layout": "Six formal documents in parent; this directory contains implementation attachments only.",

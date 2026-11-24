@@ -1,0 +1,1 @@
+{{if eq . "sent"}}<span class="ui green label">已发送</span>{{else if eq . "failed"}}<span class="ui red label">发送失败</span>{{else if eq . "unknown"}}<span class="ui orange label">结果待核实</span>{{else if eq . "sending"}}<span class="ui blue label">发送中</span>{{else if eq . "queued"}}<span class="ui label">尚未发送</span>{{else}}<span class="ui label">已收取</span>{{end}}
