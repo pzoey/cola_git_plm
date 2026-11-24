@@ -56,6 +56,7 @@ func ProductWorkbenchTasks(ctx context.Context, doer *user_model.User, versionID
 type WorkspaceHistoryItem struct {
 	Workspace                                         *odm_model.CommitWorkspace
 	Code, Description, Author, StatusLabel, TaskTitle string
+	VersionLabel                                      string
 	TaskID                                            int64
 	CreatedAt                                         time.Time
 }
@@ -96,29 +97,80 @@ func ProductWorkspaceHistory(ctx context.Context, doer *user_model.User, version
 	}
 	items := make([]WorkspaceHistoryItem, 0, len(rows))
 	for _, w := range rows {
-		item := WorkspaceHistoryItem{Workspace: w, Code: fmt.Sprintf("EC-%06d", w.ID), Description: strings.TrimSpace(strings.Split(w.CommitMessage, "\n")[0]), CreatedAt: w.CreatedAt, StatusLabel: WorkspaceStatusLabel(w.Status), Author: fmt.Sprintf("用户 #%d", w.OwnerUserID)}
-		if item.Description == "" {
-			item.Description = "工程变更准备中"
+		item, err := decorateWorkspaceHistory(ctx, doer, w)
+		if err != nil {
+			return nil, err
 		}
-		if u, err := user_model.GetUserByID(ctx, w.OwnerUserID); err == nil {
-			item.Author = u.DisplayName()
-		}
-		if w.TaskID > 0 {
-			if task, err := GetProjectTaskByID(ctx, w.TaskID); err == nil {
-				ok, err := CanReadProject(ctx, doer, task.ProjectID)
-				if err != nil {
-					return nil, err
-				}
-				if ok {
-					item.TaskID = task.ID
-					item.TaskTitle = w.TaskTitle
-					if item.TaskTitle == "" {
-						item.TaskTitle = task.TaskTitle
-					}
-				} else {
-					item.TaskTitle = "关联任务（无访问权限）"
-				}
+		items = append(items, item)
+	}
+	return items, nil
+}
+
+func decorateWorkspaceHistory(ctx context.Context, doer *user_model.User, w *odm_model.CommitWorkspace) (WorkspaceHistoryItem, error) {
+	item := WorkspaceHistoryItem{Workspace: w, Code: fmt.Sprintf("EC-%06d", w.ID), Description: strings.TrimSpace(strings.Split(w.CommitMessage, "\n")[0]), CreatedAt: w.CreatedAt, StatusLabel: WorkspaceStatusLabel(w.Status), Author: fmt.Sprintf("用户 #%d", w.OwnerUserID)}
+	if item.Description == "" {
+		item.Description = "工程变更准备中"
+	}
+	if u, err := user_model.GetUserByID(ctx, w.OwnerUserID); err == nil {
+		item.Author = u.DisplayName()
+	}
+	if w.TaskID > 0 {
+		if task, err := GetProjectTaskByID(ctx, w.TaskID); err == nil {
+			ok, err := CanReadProject(ctx, doer, task.ProjectID)
+			if err != nil {
+				return WorkspaceHistoryItem{}, err
 			}
+			if ok {
+				item.TaskID = task.ID
+				item.TaskTitle = w.TaskTitle
+				if item.TaskTitle == "" {
+					item.TaskTitle = task.TaskTitle
+				}
+			} else {
+				item.TaskTitle = "关联任务（无访问权限）"
+			}
+		}
+	}
+	return item, nil
+}
+
+// TaskWorkspaceHistory includes in-progress workspaces, across all target versions.
+// A project membership does not grant access to the associated engineering data.
+func TaskWorkspaceHistory(ctx context.Context, doer *user_model.User, taskID int64) ([]WorkspaceHistoryItem, error) {
+	task, err := GetProjectTaskByID(ctx, taskID)
+	if err != nil {
+		return nil, err
+	}
+	if err := EnsureCanReadProject(ctx, doer, task.ProjectID); err != nil {
+		return nil, err
+	}
+	rows := make([]*odm_model.CommitWorkspace, 0)
+	if err := db.GetEngine(ctx).Where("task_id = ?", taskID).Desc("created_at", "id").Find(&rows); err != nil {
+		return nil, err
+	}
+	items := make([]WorkspaceHistoryItem, 0, len(rows))
+	for _, w := range rows {
+		ok, err := CanUserReadProductVersion(ctx, doer, w.ProductVersionID)
+		if err != nil {
+			return nil, err
+		}
+		if !ok {
+			continue
+		}
+		version, err := odm_model.GetProductVersionByID(ctx, w.ProductVersionID)
+		if err != nil {
+			return nil, err
+		}
+		if version.ProductID != w.ProductID {
+			continue
+		}
+		item, err := decorateWorkspaceHistory(ctx, doer, w)
+		if err != nil {
+			return nil, err
+		}
+		item.VersionLabel = version.VersionName
+		if item.VersionLabel == "" {
+			item.VersionLabel = version.VersionCode
 		}
 		items = append(items, item)
 	}

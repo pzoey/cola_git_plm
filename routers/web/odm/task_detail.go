@@ -47,7 +47,9 @@ func loadTaskDetail(ctx *context.Context) *odm_service.ProjectTaskDetailData {
 
 func assignTaskPageData(ctx *context.Context, detail *odm_service.ProjectTaskDetailData) {
 	tab := ctx.FormTrim("tab")
-	if tab == "" {
+	switch tab {
+	case "info", "workspaces", "records":
+	default:
 		tab = "info"
 	}
 	ctx.Data["Title"] = detail.Task.TaskTitle
@@ -60,6 +62,7 @@ func assignTaskPageData(ctx *context.Context, detail *odm_service.ProjectTaskDet
 	ctx.Data["CanMutate"] = detail.CanMutate
 	ctx.Data["CanCreateIssue"] = detail.CanCreateIssue
 	ctx.Data["ActiveTab"] = tab
+	ctx.Data["WorkspaceHistory"] = []odm_service.WorkspaceHistoryItem{}
 	if ctx.Data["IssueTitle"] == nil {
 		ctx.Data["IssueTitle"] = ""
 	}
@@ -78,18 +81,12 @@ func TaskDetail(ctx *context.Context) {
 		return
 	}
 	assignTaskPageData(ctx, detail)
-	if ok, err := odm_service.CanAccessProjectMessages(ctx, ctx.Doer, detail.Task.ProjectID); err != nil {
+	history, err := odm_service.TaskWorkspaceHistory(ctx, ctx.Doer, detail.Task.ID)
+	if err != nil {
 		ctx.ServerErrorAuto(err)
 		return
-	} else if ok {
-		if err := loadPortalPanel(ctx, detail.Task.ProjectID, detail.Task.ID); err != nil {
-			portalUIError(ctx, err)
-			return
-		}
-	} else if ctx.FormTrim("tab") == "messages" {
-		ctx.NotFound()
-		return
 	}
+	ctx.Data["WorkspaceHistory"] = history
 	ctx.HTML(http.StatusOK, tplTaskDetail)
 }
 

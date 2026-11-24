@@ -296,3 +296,243 @@
     gap: 5px;
   }
 }
+
+/* Task detail shares the product workbench palette, with a quiet tab strip. */
+.odm-task-detail .odm-detail-header {
+  padding: 20px 24px;
+  background: var(--color-box-body);
+  border: 1px solid var(--color-secondary);
+  border-radius: 12px;
+}
+
+.odm-task-detail .odm-task-heading {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+
+.odm-task-detail .odm-detail-code {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.odm-task-detail .odm-detail-title {
+  margin: 10px 0 6px;
+  font-size: 24px;
+  font-weight: var(--font-weight-semibold);
+  overflow-wrap: anywhere;
+}
+
+.odm-task-detail .odm-detail-code code {
+  padding: 0;
+  color: var(--color-text-light);
+  background: none;
+  overflow-wrap: anywhere;
+}
+
+.odm-task-detail .odm-page-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.odm-task-detail .odm-page-actions :is(.button, form) {
+  margin: 0;
+}
+
+.odm-task-detail .odm-task-content,
+.odm-task-detail .odm-task-aside.ui.segment {
+  margin: 0;
+}
+
+.odm-task-detail .odm-task-content {
+  min-width: 0;
+  background: var(--color-box-body);
+  border: 1px solid var(--color-secondary);
+  border-radius: 12px;
+}
+
+.odm-task-detail .odm-task-tabs {
+  display: flex;
+  gap: 24px;
+  padding: 0 24px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--color-secondary);
+}
+
+.odm-task-detail .odm-task-tabs > a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 16px 0 13px;
+  color: var(--color-text-light);
+  border-bottom: 2px solid transparent;
+  font-size: 14px;
+  font-weight: var(--font-weight-medium);
+  white-space: nowrap;
+}
+
+.odm-task-detail .odm-task-tabs > a:is(.is-active, :hover) {
+  color: var(--color-primary);
+  border-bottom-color: var(--color-primary);
+  text-decoration: none;
+}
+
+.odm-task-detail .odm-task-count {
+  padding: 1px 6px;
+  color: var(--color-text-light);
+  background: var(--color-label-bg);
+  border-radius: 5px;
+  font-size: 12px;
+}
+
+.odm-task-detail .odm-task-body,
+.odm-task-detail .odm-task-aside.ui.segment {
+  padding: 20px 24px;
+}
+
+.odm-task-detail .odm-task-section + .odm-task-section {
+  padding-top: 20px;
+  margin-top: 20px;
+  border-top: 1px solid var(--color-label-bg);
+}
+
+.odm-task-detail .odm-task-section h2 {
+  margin: 0 0 10px;
+  font-size: 15px;
+  font-weight: var(--font-weight-semibold);
+}
+
+.odm-task-detail .odm-pre {
+  line-height: 1.8;
+}
+
+.odm-task-detail .odm-task-empty,
+.odm-task-detail .odm-task-note,
+.odm-task-detail .odm-task-cell-detail {
+  color: var(--color-text-light);
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.odm-task-detail .odm-task-note {
+  margin: 16px 0 0;
+}
+
+.odm-task-detail .odm-task-cell-detail {
+  margin-top: 4px;
+  overflow-wrap: anywhere;
+}
+
+.odm-task-detail .odm-task-summary {
+  margin: 0;
+}
+
+.odm-task-detail .odm-task-summary > div {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--color-label-bg);
+  overflow-wrap: anywhere;
+}
+
+.odm-task-detail .odm-task-summary > div:first-child {
+  padding-top: 0;
+}
+
+.odm-task-detail .odm-task-summary > div:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.odm-task-detail .odm-task-summary dt {
+  margin-bottom: 5px;
+  color: var(--color-text-light);
+  font-size: 12px;
+}
+
+.odm-task-detail .odm-task-summary dd {
+  margin: 0;
+  color: var(--color-text);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.odm-task-detail .odm-task-records {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.odm-task-detail .odm-task-records > div {
+  padding: 0;
+  border: 0;
+}
+
+.odm-task-detail .odm-task-changes {
+  min-width: 640px;
+}
+
+.odm-task-detail .odm-task-changes td {
+  vertical-align: top;
+}
+
+.odm-task-detail .odm-task-changes td:first-child {
+  max-width: 300px;
+}
+
+.odm-task-detail .odm-status-badge.is-completed {
+  color: var(--odm-green-text);
+  background: var(--odm-green-bg);
+}
+
+.odm-task-detail .odm-status-badge.is-rejected {
+  color: var(--odm-red-text);
+  background: var(--odm-red-bg);
+}
+
+@media (max-width: 900px) {
+  .odm-task-detail .odm-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 600px) {
+  .odm-task-detail .odm-detail-header,
+  .odm-task-detail .odm-task-body,
+  .odm-task-detail .odm-task-aside.ui.segment {
+    padding: 16px;
+  }
+
+  .odm-task-detail .odm-task-tabs {
+    gap: 20px;
+    padding: 0 16px;
+  }
+
+  .odm-task-detail .odm-detail-title {
+    font-size: 21px;
+  }
+
+  .odm-task-detail .odm-page-actions {
+    width: 100%;
+  }
+}
+
+.odm-task-detail .odm-detail-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+  font-size: 13px;
+}
+
+.odm-task-detail .odm-task-empty-state {
+  padding: 24px 0;
+  color: var(--color-text-light);
+  font-size: 14px;
+}
+
+.odm-task-detail .odm-task-empty-state p {
+  margin: 8px 0 0;
+  font-size: 13px;
+  line-height: 1.7;
+}
