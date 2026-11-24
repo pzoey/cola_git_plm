@@ -9,10 +9,10 @@
 | 文件/目录 | 用途 |
 |---|---|
 | ../01_演示闭环跟进事项清单.md | 7阶段、30个明确事项；映射评估F01—F29和测试ID |
-| ../02_快速测试与实施说明.md | 执行顺序、角色/数据、全部60条用例和客户实施复用方法 |
+| ../02_快速测试与实施说明.md | 执行顺序、角色/数据、全部59条用例和客户实施复用方法 |
 | sql/sqlite/ | SQLite结构预检、基础数据、现状只读检查、目标结构阻塞检查 |
 | sql/mysql/ | MySQL 8.0.16+对应脚本；未在MySQL实例运行验证 |
-| sql/03_test_case_catalog.sql | 60条可查询的测试用例SQL；放在独立QA库，不能当应用迁移 |
+| sql/03_test_case_catalog.sql | 59条可查询的测试用例SQL；放在独立QA库，不能当应用迁移 |
 | sql/06_qa_run_registration.sql.example | 每次构建的验收记录模板；未替换SHA时主动失败 |
 | sql/07_qa_result_summary.sql | 快测、完整演示、客户交付三种结果汇总；缺用例不会假通过 |
 | profiles/demo.json | 编码前缀、角色用户名、客户演示名称和逻辑对象编码 |
@@ -21,7 +21,6 @@
 | tools/build_sql.py | 离线生成SQL；不连接数据库；修改profile后运行 |
 | tools/define_cases.py、render_case_guide.py | 维护用例JSON，并从JSON刷新说明书用例附录；变更后再运行build_sql.py |
 | tools/selfcheck_sql.py | 临时SQLite结构样本中的SQL逻辑验证，不是应用验收 |
-| contracts/message-event.schema.json | 门户消息信封的机器可读契约；操作说明见上级实施说明附录A |
 | SCRIPT_VALIDATION.md | 本次脚本验证范围、结果和限制 |
 
 ## 直接开始

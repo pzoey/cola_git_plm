@@ -11,7 +11,6 @@ var ODM = struct {
 }{}
 
 func loadODMFrom(rootCfg ConfigProvider) {
-	loadODMPortalFrom(rootCfg)
 	sec := rootCfg.Section("odm")
 	ODM.SystemOrgID = sec.Key("SYSTEM_ORG_ID").MustInt64(0)
 	ODM.SystemOrgName = sec.Key("SYSTEM_ORG_NAME").MustString("")

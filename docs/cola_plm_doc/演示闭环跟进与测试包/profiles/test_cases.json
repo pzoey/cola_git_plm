@@ -798,20 +798,6 @@
     "baseline_status": "BLOCKED_CODE:F24"
   },
   {
-    "case_id": "PORTAL-01",
-    "tier": "EXTENDED",
-    "scenario": "客户门户",
-    "title": "已有消息协同边界回归",
-    "actor": "项目负责人",
-    "dependencies": "B-01",
-    "prerequisites": "仅在配置隔离的Website测试端时执行；example.invalid不能实际投递",
-    "steps": "用测试客户映射发送一条项目消息并接收回复；错误客户映射访问被拒绝；重试不产生重复消息。",
-    "expected_result": "消息不冒充内部Requirement；项目权限不因客户映射扩大；外部需求ID与内部需求可清晰区分。",
-    "db_checks": "MANUAL:测试门户及脱敏消息记录",
-    "finding_ids": "F11,F03",
-    "baseline_status": "AVAILABLE_UNVERIFIED"
-  },
-  {
     "case_id": "PERF-01",
     "tier": "EXTENDED",
     "scenario": "性能",

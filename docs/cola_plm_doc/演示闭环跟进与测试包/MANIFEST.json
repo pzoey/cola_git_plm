@@ -1,18 +1,18 @@
 {
   "package_version": "1.1",
-  "date": "2026-11-20",
+  "date": "2026-11-25",
   "repository": "pzoey/cola_git_plm",
   "branch": "main",
   "source_commit": "e3ca4e514dcacf6aaa1d6e1746dad11e3e2dc45d",
-  "prd": "V1.4",
-  "detailed_design": "V1.4",
-  "case_count": 60,
+  "prd": "V1.8",
+  "detailed_design": "V1.7",
+  "case_count": 59,
   "application_tests_executed": false,
   "files": [
     {
       "path": "README.md",
-      "sha256": "04bfa7b1319a38540a0447bc40b8bc8aa1a3621273f86f9b09f2d2640a16f06c",
-      "bytes": 2876
+      "sha256": null,
+      "bytes": null
     },
     {
       "path": "SCRIPT_VALIDATION.json",
@@ -25,19 +25,14 @@
       "bytes": 2927
     },
     {
-      "path": "contracts/message-event.schema.json",
-      "sha256": "f4734d914d09130c5ae2c8459796cb8ce632ef17e578abbcb0a0b4e4767c6fde",
-      "bytes": 5345
-    },
-    {
       "path": "profiles/demo.json",
       "sha256": "7e6ab4a6a17dff2440e060439bba882d8ce4cb369802d0d86da6060533484661",
       "bytes": 911
     },
     {
       "path": "profiles/test_cases.json",
-      "sha256": "a401ec01e8681bdda3e2d6cfa21005cf02eafb61f3d2bab740cc5f47ee56c529",
-      "bytes": 42878
+      "sha256": null,
+      "bytes": null
     },
     {
       "path": "sample_files/v1/packaging.md",
@@ -61,8 +56,8 @@
     },
     {
       "path": "sql/03_test_case_catalog.sql",
-      "sha256": "e338e183849190d9a6c2ca6e5b58cc97d7e0315b62de7331626ed45988c08e8e",
-      "bytes": 45349
+      "sha256": null,
+      "bytes": null
     },
     {
       "path": "sql/06_qa_run_registration.sql.example",
@@ -158,7 +153,7 @@
     },
     {
       "path": "../系统详细设计说明书.md",
-      "sha256": "d77774792d41a4c324be8d578b387743c31a220f150e368c06b0e3eff86e1a6a"
+      "sha256": null
     },
     {
       "path": "../ColaGitPLM_系统架构与业务一致性评估报告.md",
@@ -170,7 +165,8 @@
     },
     {
       "path": "../02_快速测试与实施说明.md",
-      "sha256": "4ebf9d9575f69dc0714a28c1e07bbcab55ef0414e872ddb21ee0b2c26c8ce130"
+      "sha256": null
     }
-  ]
+  ],
+  "integrity_note": "SHA-256 and byte counts are intentionally null for files revised during the 2026-11-25 retirement cleanup; regenerate the manifest hashes when rebuilding the implementation package."
 }

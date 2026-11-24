@@ -1,7 +1,0 @@
-{{template "base/head" .}}
-<div role="main" class="page-content odm-page"><div class="ui container">
- {{template "base/alert" .}}
- <nav class="odm-breadcrumb"><a href="{{AppSubUrl}}/odm/projects/{{.Project.ID}}">{{.Project.ProjectName}}</a><span class="sep">/</span><span>客户往来消息</span></nav>
- {{template "odm/message_panel" .}}
-</div></div>
-{{template "base/footer" .}}

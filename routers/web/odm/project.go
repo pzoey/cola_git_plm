@@ -142,15 +142,6 @@ func ProjectDetail(ctx *context.Context) {
 	ctx.Data["Milestones"] = detail.Milestones
 	ctx.Data["LifecycleLogs"] = detail.LifecycleLogs
 	ctx.Data["AvailableProducts"] = available
-	if ok, err := odm_service.CanAccessProjectMessages(ctx, ctx.Doer, projectID); err != nil {
-		ctx.ServerErrorAuto(err)
-		return
-	} else if ok {
-		if err := loadPortalPanel(ctx, projectID, 0); err != nil {
-			portalUIError(ctx, err)
-			return
-		}
-	}
 	ctx.HTML(http.StatusOK, tplProjectDetail)
 }
 
