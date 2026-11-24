@@ -6,8 +6,9 @@
 package mail
 
 import (
-	"gitea.dev/models/db"
 	"time"
+
+	"gitea.dev/models/db"
 )
 
 type Account struct {
@@ -56,27 +57,29 @@ type Message struct {
 	UserID    int64 `xorm:"NOT NULL INDEX"`
 	AccountID int64 `xorm:"NOT NULL UNIQUE(mail_identity) INDEX"`
 	// Incoming: in:<sync-key>:<UIDVALIDITY>:<UID>; outgoing: out:<form-token>.
-	UniqueKey      string `xorm:"VARCHAR(120) NOT NULL UNIQUE(mail_identity)"`
-	UIDValidity    int64
-	UID            int64
-	MessageID      string `xorm:"TEXT"`
-	InReplyTo      string `xorm:"TEXT"`
-	FromAddress    string `xorm:"TEXT"`
-	ToAddresses    string `xorm:"TEXT"`
-	CcAddresses    string `xorm:"TEXT"`
-	Subject        string `xorm:"TEXT"`
-	TextBody       string `xorm:"LONGTEXT"`
-	HTMLBody       string `xorm:"LONGTEXT"`
-	SentAt         time.Time
-	ReceivedAt     time.Time
-	Direction      string `xorm:"VARCHAR(8) NOT NULL INDEX"`
-	IsRead         bool
-	HasAttachments bool
-	Status         string    `xorm:"VARCHAR(24) NOT NULL INDEX"`
-	ErrorMessage   string    `xorm:"VARCHAR(500)"`
-	RawUUID        string    `xorm:"VARCHAR(36)"`
-	CreatedAt      time.Time `xorm:"created"`
-	UpdatedAt      time.Time `xorm:"updated"`
+	UniqueKey        string `xorm:"VARCHAR(120) NOT NULL UNIQUE(mail_identity)"`
+	UIDValidity      int64
+	UID              int64
+	MessageID        string `xorm:"TEXT"`
+	InReplyTo        string `xorm:"TEXT"`
+	FromAddress      string `xorm:"TEXT"`
+	ToAddresses      string `xorm:"TEXT"`
+	CcAddresses      string `xorm:"TEXT"`
+	Subject          string `xorm:"TEXT"`
+	TextBody         string `xorm:"LONGTEXT"`
+	HTMLBody         string `xorm:"LONGTEXT"`
+	SentAt           time.Time
+	ReceivedAt       time.Time
+	Direction        string `xorm:"VARCHAR(8) NOT NULL INDEX"`
+	IsRead           bool
+	HasAttachments   bool
+	Status           string `xorm:"VARCHAR(24) NOT NULL INDEX"`
+	ProcessStatus    string `xorm:"VARCHAR(24) NOT NULL DEFAULT 'pending' INDEX"`
+	ProcessUpdatedAt time.Time
+	ErrorMessage     string    `xorm:"VARCHAR(500)"`
+	RawUUID          string    `xorm:"VARCHAR(36)"`
+	CreatedAt        time.Time `xorm:"created"`
+	UpdatedAt        time.Time `xorm:"updated"`
 }
 
 func (Message) TableName() string { return "odm_mail_message" }

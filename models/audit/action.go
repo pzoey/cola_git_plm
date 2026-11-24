@@ -63,6 +63,7 @@ func IsActionFilter(action Action) bool {
 
 var (
 	UserImpersonation               = define("user:impersonation:start", "User {actor} started impersonating user {scope}.")
+	UserMailProcessStatus           = define("user:mail:process_status", "Changed mail {message_id} processing status for user {scope} from {from_status} to {to_status}.")
 	UserImpersonationExit           = define("user:impersonation:exit", "User {actor} stopped impersonating user {scope}.")
 	UserCreate                      = define("user:create", "Created user {scope}.")
 	UserDelete                      = define("user:delete", "Deleted user {scope}.")

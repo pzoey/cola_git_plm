@@ -189,6 +189,7 @@ func TestSendIdempotencyFailuresAndRecovery(t *testing.T) {
 	sent, err := send(ctx, 42, in, delivery)
 	require.NoError(t, err)
 	require.Equal(t, "sent", sent.Status)
+	require.Equal(t, mail_model.ProcessPending, sent.ProcessStatus)
 	require.False(t, sent.SentAt.IsZero())
 	repeated, err := send(ctx, 42, in, delivery)
 	require.NoError(t, err)
@@ -278,6 +279,7 @@ func TestIMAPReceiveAndPersistedSchedule(t *testing.T) {
 	require.NoError(t, err)
 	require.EqualValues(t, 1, total)
 	require.Equal(t, "中文", rows[0].Subject)
+	require.Equal(t, mail_model.ProcessPending, rows[0].ProcessStatus)
 	require.Contains(t, rows[0].TextBody, "客户需求")
 	// Resetting the persisted cursor simulates interruption before checkpointing.
 	_, err = db.GetEngine(ctx).ID(a.ID).Cols("last_uid").Update(&mail_model.Account{LastUID: 0})

@@ -10,10 +10,12 @@ import (
 	"strings"
 	"time"
 
+	audit_model "gitea.dev/models/audit"
 	"gitea.dev/models/db"
 	mail_model "gitea.dev/models/mail"
 	repo_model "gitea.dev/models/repo"
 	"gitea.dev/modules/storage"
+	"gitea.dev/services/audit"
 	"github.com/google/uuid"
 	"xorm.io/builder"
 )
@@ -62,9 +64,49 @@ func MarkRead(ctx context.Context, userID, id int64, read bool) error {
 	return err
 }
 
+var (
+	ErrInvalidProcessStatus    = errors.New("邮件处理状态无效")
+	ErrProcessStatusTransition = errors.New("当前邮件处理状态不支持此操作")
+	ErrProcessStatusConflict   = errors.New("邮件处理状态已更新，请刷新后重试")
+)
+
+// ChangeProcessStatus is an explicit business operation, independent of reading,
+// receiving and sending. Ownership is always derived from the authenticated user.
+func ChangeProcessStatus(ctx context.Context, userID, id int64, status string) error {
+	m, err := Message(ctx, userID, id)
+	if err != nil {
+		return err
+	}
+	if !mail_model.IsValidProcessStatus(status) {
+		return ErrInvalidProcessStatus
+	}
+	if m.ProcessStatus == status {
+		return nil
+	}
+	if !mail_model.CanChangeProcessStatus(m.ProcessStatus, status) {
+		return ErrProcessStatusTransition
+	}
+	// Do not reset updated_at: interrupted SMTP detection uses that clock.
+	// A conditional update prevents racing state changes from overwriting each other.
+	affected, err := db.GetEngine(ctx).Where("id = ? AND user_id = ? AND process_status = ?", id, userID, m.ProcessStatus).
+		NoAutoTime().Cols("process_status", "process_updated_at").
+		Update(&mail_model.Message{ProcessStatus: status, ProcessUpdatedAt: time.Now()})
+	if err != nil {
+		return err
+	}
+	if affected == 0 {
+		return ErrProcessStatusConflict
+	}
+	// Reuse the optional audit log; never copy message content or addresses to it.
+	audit.Record(ctx, audit_model.UserMailProcessStatus, audit.ScopeFromUserID(ctx, userID),
+		"message_id", id, "from_status", m.ProcessStatus, "to_status", status)
+	return nil
+}
+
 type ListOptions struct {
 	AccountID        int64
 	Direction, Query string
+	ProcessStatus    string
 	Unread           bool
 	Page             int
 }
@@ -77,6 +119,9 @@ func Messages(ctx context.Context, userID int64, opts ListOptions) ([]MessageRow
 	if userID <= 0 {
 		return nil, 0, ErrNotFound
 	}
+	if opts.ProcessStatus != "" && !mail_model.IsValidProcessStatus(opts.ProcessStatus) {
+		return nil, 0, ErrInvalidProcessStatus
+	}
 	if opts.Direction != "out" {
 		opts.Direction = "in"
 	}
@@ -88,6 +133,9 @@ func Messages(ctx context.Context, userID int64, opts ListOptions) ([]MessageRow
 	}
 	cond := builder.Eq{"user_id": userID, "direction": opts.Direction}
 	var where builder.Cond = cond
+	if opts.ProcessStatus != "" {
+		where = where.And(builder.Eq{"process_status": opts.ProcessStatus})
+	}
 	if opts.AccountID > 0 {
 		where = where.And(builder.Eq{"account_id": opts.AccountID})
 	}
@@ -135,6 +183,9 @@ func storeObject(data []byte, ids *[]string) (string, error) {
 // Store the message and every attachment association in one transaction. Objects
 // written before a rolled-back transaction are removed, including raw MIME.
 func persistMessage(ctx context.Context, m *mail_model.Message, files []File, raw []byte) error {
+	if m.ProcessStatus == "" {
+		m.ProcessStatus = mail_model.ProcessPending
+	}
 	var objects []string
 	err := db.WithTx(ctx, func(tx context.Context) error {
 		if len(raw) > 0 {

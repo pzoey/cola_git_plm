@@ -31,7 +31,7 @@ func TestPersonalMailHTTPIsolation(t *testing.T) {
 	a := &mail_model.Account{UserID: 1, Name: "private", Address: "user1@example.test", Provider: "custom", SyncKey: uuid.NewString(), IntervalMinutes: 5}
 	_, err = db.GetEngine(t.Context()).Insert(a)
 	require.NoError(t, err)
-	m := &mail_model.Message{UserID: 1, AccountID: a.ID, UniqueKey: "private", Direction: "in", Status: "received", Subject: "private subject", HTMLBody: `<script>steal()</script><img src="https://tracker.test/p"><p>安全内容</p>`}
+	m := &mail_model.Message{UserID: 1, AccountID: a.ID, UniqueKey: "private", Direction: "in", Status: "received", ProcessStatus: "pending", Subject: "private subject", HTMLBody: `<script>steal()</script><img src="https://tracker.test/p"><p>安全内容</p>`}
 	_, err = db.GetEngine(t.Context()).Insert(m)
 	require.NoError(t, err)
 	file := &mail_model.Attachment{MessageID: m.ID, UUID: uuid.NewString(), Name: "private.txt", MIMEType: "text/plain", Size: 7}
@@ -42,7 +42,7 @@ func TestPersonalMailHTTPIsolation(t *testing.T) {
 	for _, handler := range []struct {
 		name string
 		fn   func(*context.Context)
-	}{{"detail", MailDetail}, {"html", MailHTML}, {"download", MailDownload}, {"read", MailRead}} {
+	}{{"detail", MailDetail}, {"html", MailHTML}, {"download", MailDownload}, {"read", MailRead}, {"process-status", MailProcessStatus}} {
 		for _, userID := range []int64{1, 2} {
 			t.Run(handler.name+map[int64]string{1: "/owner", 2: "/other"}[userID], func(t *testing.T) {
 				ctx, resp := contexttest.MockContext(t, "/user/settings/mail/messages/1")
@@ -51,6 +51,7 @@ func TestPersonalMailHTTPIsolation(t *testing.T) {
 				route.URLParams.Add("id", mailTestID(m.ID))
 				route.URLParams.Add("attachment_id", mailTestID(file.ID))
 				ctx.Req.Form.Set("read", "true")
+				ctx.Req.Form.Set("process_status", "processing")
 				handler.fn(ctx)
 				if userID == 2 {
 					require.Equal(t, http.StatusNotFound, resp.Code)

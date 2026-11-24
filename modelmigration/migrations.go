@@ -468,6 +468,7 @@ func prepareMigrationTasks() []*migration {
 		newMigration(389, "Add ODM requirement rich text and attachments", v29.AddODMRequirementContent),
 		newMigration(390, "Add ODM requirement followup types and status snapshots", v29.AddODMRequirementFollowupFlow),
 		newMigration(391, "Add personal mailbox accounts, credentials, messages and attachments", v29.AddPersonalMail),
+		newMigration(392, "Add personal mail business processing status", v29.AddMailProcessStatus),
 	}
 	return preparedMigrations
 }

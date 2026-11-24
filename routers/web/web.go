@@ -848,6 +848,7 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 			m.Post("/send", user_setting.MailSend)
 			m.Get("/messages/{id}", user_setting.MailDetail)
 			m.Post("/messages/{id}/read", user_setting.MailRead)
+			m.Post("/messages/{id}/process-status", user_setting.MailProcessStatus)
 			m.Get("/messages/{id}/html", user_setting.MailHTML)
 			m.Get("/messages/{id}/attachments/{attachment_id}", user_setting.MailDownload)
 		})

@@ -1,0 +1,1 @@
+<span class="ui small {{if eq .ProcessStatus "pending"}}orange{{else if eq .ProcessStatus "processing"}}blue{{else if eq .ProcessStatus "processed"}}green{{else if eq .ProcessStatus "failed"}}red{{else}}grey{{end}} label">{{.ProcessStatusLabel}}</span>

@@ -19,7 +19,7 @@ func TestPersonalMailTemplates(t *testing.T) {
 	for _, page := range []string{"mail_accounts", "mail_list", "mail_detail", "mail_compose"} {
 		t.Run(page, func(t *testing.T) {
 			tmpl := template.New("page").Funcs(newFuncMapWebPage())
-			for _, name := range []string{page, "mail_styles", "mail_nav", "mail_status"} {
+			for _, name := range []string{page, "mail_styles", "mail_nav", "mail_status", "mail_process_status"} {
 				b, err := os.ReadFile(filepath.Join("../../templates/user/settings", name+".tmpl"))
 				require.NoError(t, err)
 				n := "user/settings/" + name

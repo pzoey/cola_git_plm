@@ -28,6 +28,7 @@ func mailData(ctx *context.Context, title string) {
 	ctx.Data["PageIsSettingsMail"] = true
 	ctx.Data["MailIntervals"] = []int{1, 5, 10, 15, 30, 60}
 	ctx.Data["MailProtocols"] = []string{"imap", "smtp"}
+	ctx.Data["MailProcessStatuses"] = mail_model.ProcessStatuses()
 	ctx.Data["MailUploadMaxFiles"] = min(mail_service.MaxAttachmentCount, setting.Attachment.MaxFiles)
 	ctx.Data["MailUploadMaxSize"] = setting.Attachment.MaxSize
 	ctx.Resp.Header().Set("Cache-Control", "no-store")
@@ -135,7 +136,11 @@ func MailList(ctx *context.Context) {
 		ctx.HTTPError(http.StatusInternalServerError, "读取邮箱失败")
 		return
 	}
-	opts := mail_service.ListOptions{AccountID: ctx.FormInt64("account_id"), Direction: ctx.FormTrim("folder"), Query: ctx.FormTrim("q"), Unread: ctx.FormBool("unread"), Page: ctx.FormInt("page")}
+	opts := mail_service.ListOptions{AccountID: ctx.FormInt64("account_id"), Direction: ctx.FormTrim("folder"), Query: ctx.FormTrim("q"), Unread: ctx.FormBool("unread"), Page: ctx.FormInt("page"), ProcessStatus: ctx.FormTrim("process_status")}
+	if opts.ProcessStatus != "" && !mail_model.IsValidProcessStatus(opts.ProcessStatus) {
+		ctx.HTTPError(http.StatusBadRequest, "邮件处理状态无效")
+		return
+	}
 	if opts.Page < 1 {
 		opts.Page = 1
 	}
@@ -194,6 +199,27 @@ func MailRead(ctx *context.Context) {
 		ctx.NotFound()
 		return
 	}
+	ctx.Redirect(mailURL("/messages/" + strconv.FormatInt(id, 10)))
+}
+
+func MailProcessStatus(ctx *context.Context) {
+	id := ctx.PathParamInt64("id")
+	err := mail_service.ChangeProcessStatus(ctx, ctx.Doer.ID, id, ctx.FormTrim("process_status"))
+	switch {
+	case errors.Is(err, mail_service.ErrNotFound):
+		ctx.NotFound()
+		return
+	case errors.Is(err, mail_service.ErrInvalidProcessStatus), errors.Is(err, mail_service.ErrProcessStatusTransition):
+		ctx.HTTPError(http.StatusBadRequest, err.Error())
+		return
+	case errors.Is(err, mail_service.ErrProcessStatusConflict):
+		ctx.HTTPError(http.StatusConflict, err.Error())
+		return
+	case err != nil:
+		ctx.HTTPError(http.StatusInternalServerError, "更新邮件处理状态失败")
+		return
+	}
+	ctx.Flash.Success("邮件处理状态已更新")
 	ctx.Redirect(mailURL("/messages/" + strconv.FormatInt(id, 10)))
 }
 func MailHTML(ctx *context.Context) {

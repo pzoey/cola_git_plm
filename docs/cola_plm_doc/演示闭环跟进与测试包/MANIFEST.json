@@ -136,13 +136,13 @@
     },
     {
       "path": "sql/mysql/10_personal_mail_checks.sql",
-      "sha256": "53334e32f1948bd638bc023ecab9d1d9db240ea4ed7295853e6321486fbb8317",
-      "bytes": 1163
+      "sha256": "020534e6f29777ed473f482a4751d3d20292ba65ff1c60fb1221961f46504f7c",
+      "bytes": 1804
     },
     {
       "path": "sql/sqlite/10_personal_mail_checks.sql",
-      "sha256": "c43e6b05cc0120c19a5dd2b25fe9c547c9b7e60b1463af2fea9e87d747618b2e",
-      "bytes": 1057
+      "sha256": "d9b77aa686a46a9799401152f77d82f8734d92140a7c48696a7c0ac4186cea36",
+      "bytes": 1514
     }
   ],
   "documentation_layout": "Six formal documents in parent; this directory contains implementation attachments only.",
@@ -154,11 +154,11 @@
     },
     {
       "path": "../ColaGitPLM_产品需求规格书_PRD.md",
-      "sha256": "99971ee0fc6ee6608e9a7beae84a5558774325fba36ca9efe8512b8605fcbd03"
+      "sha256": "1c53ba2352abe4a87933836506f1778d3615578d4dd2767f8ac78e3b7d6c3f0e"
     },
     {
       "path": "../系统详细设计说明书.md",
-      "sha256": "0f78dba3614060a2bc0c194a70d0c0df08fff5d16db266e192ff59ebb9265260"
+      "sha256": "d77774792d41a4c324be8d578b387743c31a220f150e368c06b0e3eff86e1a6a"
     },
     {
       "path": "../ColaGitPLM_系统架构与业务一致性评估报告.md",
@@ -166,11 +166,11 @@
     },
     {
       "path": "../01_演示闭环跟进事项清单.md",
-      "sha256": "f643648e72fb33497b5cd8e21f7199a3442f9d52c622c6ebcf36f1a13756525f"
+      "sha256": "eae89b51254506b9c87756bfb97d0a17d008b6e1df742743570f7d1967ab11fa"
     },
     {
       "path": "../02_快速测试与实施说明.md",
-      "sha256": "4680de5f1c6135dd964416ce941da32576b75745b751b4a3aa046c5e8d3b29ce"
+      "sha256": "4ebf9d9575f69dc0714a28c1e07bbcab55ef0414e872ddb21ee0b2c26c8ce130"
     }
   ]
 }
