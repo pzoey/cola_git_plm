@@ -13,6 +13,8 @@ import (
 )
 
 type MaterialInput struct {
+	Model                string
+	Manufacturer         string
 	MaterialCode         string
 	MaterialName         string
 	CategoryID           int64
@@ -44,11 +46,13 @@ func ListMaterials(ctx context.Context, opts odm_model.MaterialListOptions) ([]*
 		}
 		material.CategoryName = category.Name
 
-		supplier, err := odm_model.GetSupplierByID(ctx, material.SupplierID)
-		if err != nil {
-			return nil, 0, err
+		if material.SupplierID > 0 {
+			supplier, err := odm_model.GetSupplierByID(ctx, material.SupplierID)
+			if err != nil {
+				return nil, 0, err
+			}
+			material.SupplierName = supplier.SupplierName
 		}
-		material.SupplierName = supplier.SupplierName
 	}
 
 	return materials, total, nil
@@ -150,33 +154,40 @@ func ListMaterialProductParticipations(ctx context.Context, doer *user_model.Use
 }
 
 func CreateMaterial(ctx context.Context, input MaterialInput) error {
+	_, err := createMaterialRecord(ctx, input, nil)
+	return err
+}
+
+func createMaterialRecord(ctx context.Context, input MaterialInput, draftKey *string) (*odm_model.Material, error) {
+	var result *odm_model.Material
 	input.normalize()
 
 	if err := input.Validate(true); err != nil {
-		return err
+		return nil, err
 	}
 
 	exists, err := db.GetEngine(ctx).
 		Where("material_code = ?", input.MaterialCode).
 		Exist(new(odm_model.Material))
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if exists {
-		return fmt.Errorf("物料编码已经存在")
+		return nil, fmt.Errorf("物料编码已经存在")
 	}
 
 	if err := validateMaterialReferences(ctx, input, 0, 0); err != nil {
-		return err
+		return nil, err
 	}
 
 	attributeValues, err := buildWizardAttributeValues(ctx, input.CategoryID, "material", nil, input.Attributes)
 	if err != nil {
-		return err
+		return nil, err
 	}
 
-	return db.WithTx(ctx, func(txCtx context.Context) error {
+	err = db.WithTx(ctx, func(txCtx context.Context) error {
 		material := &odm_model.Material{
+			Model: input.Model, Manufacturer: input.Manufacturer, SourceDraftUUID: draftKey, InquiryStatus: odm_model.MaterialInquiryPending,
 			MaterialCode:         input.MaterialCode,
 			MaterialName:         input.MaterialName,
 			CategoryID:           input.CategoryID,
@@ -201,8 +212,10 @@ func CreateMaterial(ctx context.Context, input MaterialInput) error {
 		for _, value := range attributeValues {
 			value.MaterialID = material.ID
 		}
+		result = material
 		return odm_model.CreateAttributeValues(txCtx, attributeValues)
 	})
+	return result, err
 }
 
 func UpdateMaterial(ctx context.Context, id int64, input MaterialInput) error {
@@ -227,6 +240,8 @@ func UpdateMaterial(ctx context.Context, id int64, input MaterialInput) error {
 		}
 
 		// 更新物料主数据。
+		material.Model = input.Model
+		material.Manufacturer = input.Manufacturer
 		material.MaterialName = input.MaterialName
 		material.CategoryID = input.CategoryID
 		material.Specification = input.Specification
@@ -263,10 +278,16 @@ func RemoveMaterial(ctx context.Context, id int64) error {
 	}
 
 	return db.WithTx(ctx, func(txCtx context.Context) error {
-		if _, err := odm_model.GetMaterialByID(txCtx, id); err != nil {
-			return fmt.Errorf("RemoveMaterial: %w", err)
+		if err := lockInquiryMaterial(txCtx, id); err != nil {
+			return err
 		}
-
+		material, err := odm_model.GetMaterialByID(txCtx, id)
+		if err != nil {
+			return err
+		}
+		if material.SourceDraftUUID != nil && *material.SourceDraftUUID != "" {
+			return fmt.Errorf("物料已有工程变更建档凭证，请停用物料")
+		}
 		// 已被 BOM 引用的物料禁止物理删除。
 		hasBOMTable, err := db.GetEngine(txCtx).IsTableExist("odm_bom")
 		if err != nil {
@@ -286,6 +307,21 @@ func RemoveMaterial(ctx context.Context, id int64) error {
 			}
 		}
 
+		for _, table := range []string{"odm_material_inquiry", "odm_material_attachment"} {
+			exists, err := db.GetEngine(txCtx).IsTableExist(table)
+			if err != nil {
+				return err
+			}
+			if exists {
+				used, err := db.GetEngine(txCtx).Table(table).Where("material_id = ?", id).Exist()
+				if err != nil {
+					return err
+				}
+				if used {
+					return fmt.Errorf("物料已有询价或附件记录，请停用物料")
+				}
+			}
+		}
 		// 同步清理物料扩展属性值。
 		_, err = db.GetEngine(txCtx).
 			Where("material_id = ?", id).
@@ -315,6 +351,9 @@ func validateMaterialReferences(
 		return fmt.Errorf("物料分类已停用")
 	}
 
+	if input.SupplierID == 0 {
+		return nil
+	}
 	supplier, err := odm_model.GetSupplierByID(ctx, input.SupplierID)
 	if err != nil {
 		return fmt.Errorf("供应商不存在")
@@ -328,6 +367,8 @@ func validateMaterialReferences(
 }
 
 func (input *MaterialInput) normalize() {
+	input.Model = strings.TrimSpace(input.Model)
+	input.Manufacturer = strings.TrimSpace(input.Manufacturer)
 	input.MaterialCode = strings.TrimSpace(input.MaterialCode)
 	input.MaterialName = strings.TrimSpace(input.MaterialName)
 	input.Specification = strings.TrimSpace(input.Specification)
@@ -348,6 +389,18 @@ func (input *MaterialInput) normalize() {
 }
 
 func (input MaterialInput) Validate(requireCode bool) error {
+	for name, item := range map[string]struct {
+		value string
+		max   int
+	}{"物料编码": {input.MaterialCode, 100}, "物料名称": {input.MaterialName, 255}, "规格": {input.Specification, 500}, "型号": {input.Model, 255}, "制造商": {input.Manufacturer, 255}, "品牌": {input.Brand, 255}, "单位": {input.Unit, 30}, "供应商物料编码": {input.SupplierMaterialCode, 100}} {
+		if len([]rune(item.value)) > item.max {
+			return fmt.Errorf("%s长度超过限制", name)
+		}
+	}
+
+	if len([]rune(input.MaterialCode)) > 100 || len([]rune(input.MaterialName)) > 255 || len([]rune(input.Model)) > 255 || len([]rune(input.Manufacturer)) > 255 || len([]rune(input.Specification)) > 500 || len([]rune(input.Unit)) > 30 || len([]rune(input.Brand)) > 255 {
+		return fmt.Errorf("物料字段长度超过限制")
+	}
 	if requireCode && input.MaterialCode == "" {
 		return fmt.Errorf("物料编码不能为空")
 	}
@@ -360,8 +413,8 @@ func (input MaterialInput) Validate(requireCode bool) error {
 	if input.Unit == "" {
 		return fmt.Errorf("计量单位不能为空")
 	}
-	if input.SupplierID <= 0 {
-		return fmt.Errorf("请选择供应商")
+	if input.SupplierID < 0 {
+		return fmt.Errorf("供应商不正确")
 	}
 	if math.IsNaN(input.PurchasePrice) || math.IsInf(input.PurchasePrice, 0) || math.IsNaN(input.MinPurchaseQty) || math.IsInf(input.MinPurchaseQty, 0) || input.ShelfLifeDays < 0 || input.PurchasePrice < 0 || input.MinPurchaseQty < 0 {
 		return fmt.Errorf("保质期、采购价和最小采购量不能为负数")

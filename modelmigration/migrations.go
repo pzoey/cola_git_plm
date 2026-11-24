@@ -470,6 +470,7 @@ func prepareMigrationTasks() []*migration {
 		newMigration(391, "Add personal mailbox accounts, credentials, messages and attachments", v29.AddPersonalMail),
 		newMigration(392, "Add personal mail business processing status", v29.AddMailProcessStatus),
 		newMigration(393, "Add Cola MCP request receipts", v29.AddMCPRequestReceipts),
+		newMigration(394, "Add material inquiries and workspace material drafting", v29.AddMaterialInquiryWorkbench),
 	}
 	return preparedMigrations
 }
@@ -603,5 +604,3 @@ Please try upgrading to a lower version first (suggested v1.6.4), then upgrade t
 	}
 	return nil
 }
-
-

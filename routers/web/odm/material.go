@@ -370,6 +370,7 @@ func MaterialDelete(ctx *context.Context) {
 // readMaterialInput reads the material form.
 func readMaterialInput(ctx *context.Context) (odm_service.MaterialInput, error) {
 	input := odm_service.MaterialInput{
+		Model: ctx.FormTrim("model"), Manufacturer: ctx.FormTrim("manufacturer"),
 		MaterialCode:         ctx.FormTrim("material_code"),
 		MaterialName:         ctx.FormTrim("material_name"),
 		CategoryID:           ctx.FormInt64("category_id"),

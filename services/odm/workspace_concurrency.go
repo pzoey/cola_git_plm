@@ -123,7 +123,10 @@ func workspaceContentHash(ctx context.Context, workspace *odm_model.CommitWorksp
 		Branch, Base                 string
 		Files                        []fileContent
 		BOM                          []workspaceBOMContent
-	}{workspace.WorkspaceUUID, workspace.ProductID, workspace.ProductVersionID, workspace.RepoID, workspace.BranchName, workspace.BaseCommitID, files, bom})
+		Materials                    string `json:",omitempty"`
+		TaskID                       int64  `json:",omitempty"`
+		TaskTitle                    string `json:",omitempty"`
+	}{workspace.WorkspaceUUID, workspace.ProductID, workspace.ProductVersionID, workspace.RepoID, workspace.BranchName, workspace.BaseCommitID, files, bom, workspaceMaterialHashContent(workspace), workspace.TaskID, workspace.TaskTitle})
 	if err != nil {
 		return "", err
 	}
@@ -254,9 +257,10 @@ func RemoveWorkspaceChange(ctx context.Context, doer *user_model.User, productID
 	})
 }
 
-// Discard retains the workspace identity/history, and cancels only its BOM batch.
+// Discard retains workspace identity/history and cancels its file, BOM and material drafts.
 func DiscardCommitWorkspace(ctx context.Context, doer *user_model.User, productID, versionID int64, expected WorkspaceExpectation) error {
-	return withWorkspaceEdit(ctx, doer, productID, versionID, expected, func(txCtx context.Context, workspace *odm_model.CommitWorkspace) error {
+	var removed []*odm_model.MaterialAttachment
+	err := withWorkspaceEdit(ctx, doer, productID, versionID, expected, func(txCtx context.Context, workspace *odm_model.CommitWorkspace) error {
 		records, err := odm_model.ListPendingBOMUpdateRecords(txCtx, versionID, workspace.WorkspaceUUID)
 		if err != nil {
 			return err
@@ -269,9 +273,26 @@ func DiscardCommitWorkspace(ctx context.Context, doer *user_model.User, productI
 		if err := saveWorkspaceChanges(txCtx, workspace, []CommitWorkspaceChange{}); err != nil {
 			return err
 		}
+		drafts, err := WorkspaceMaterialDrafts(workspace)
+		if err != nil {
+			return err
+		}
+		for _, draft := range drafts {
+			removed = append(removed, draft.Files...)
+		}
+		if _, err = db.GetEngine(txCtx).Where("workspace_id = ? AND material_id = 0", workspace.ID).Delete(new(odm_model.MaterialAttachment)); err != nil {
+			return err
+		}
+		if err = saveWorkspaceMaterialDrafts(txCtx, workspace, []WorkspaceMaterialDraft{}); err != nil {
+			return err
+		}
 		workspace.Status = "discarded"
 		return nil
 	})
+	if err == nil {
+		cleanupMaterialFiles(removed)
+	}
+	return err
 }
 
 // Digests persist in the frozen file manifest, so recovery after Git success

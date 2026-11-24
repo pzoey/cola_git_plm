@@ -50,11 +50,12 @@
                                     <a class="ui button" href="{{AppSubUrl}}/odm/products/new?mode=upgrade&amp;product_id={{.Product.ID}}&amp;source_version_id={{.CurrentVersionID}}">
                                         {{svg "octicon-plus"}} 版本升级
                                     </a>
+                                    {{if .CanWriteVersion}}<a class="ui button" href="{{AppSubUrl}}/odm/products/{{.Product.ID}}/materials/new?version_id={{.CurrentVersionID}}">添加物料</a><a class="ui button" href="{{AppSubUrl}}/odm/products/{{.Product.ID}}/inquiries/new?version_id={{.CurrentVersionID}}">发起询价</a>{{end}}
                                     <a class="ui primary button" href="{{AppSubUrl}}/odm/products/{{.Product.ID}}/workspace?version_id={{.CurrentVersionID}}">
                                         {{svg "octicon-git-commit"}} 工程变更
                                     </a>
                                 {{end}}
-                                <a class="ui button" href="{{AppSubUrl}}/odm/products/{{.Product.ID}}/changes?version_id={{.CurrentVersionID}}">
+                                <a class="ui button" href="{{AppSubUrl}}/odm/products/{{.Product.ID}}/workspaces?version_id={{.CurrentVersionID}}">
                                     {{svg "octicon-history"}} 变更历史
                                 </a>
                                 {{if .CanWriteCode}}
@@ -103,10 +104,7 @@
                        href="{{AppSubUrl}}/odm/products/{{.Product.ID}}?tab=bom{{if .CurrentVersionID}}&amp;version_id={{.CurrentVersionID}}{{end}}">
                         {{svg "octicon-list-unordered"}} 物料清单
                     </a>
-                    <a class="{{if eq .ActiveTab "milestones"}}active {{end}}item"
-                       href="{{AppSubUrl}}/odm/products/{{.Product.ID}}?tab=milestones{{if .CurrentVersionID}}&amp;version_id={{.CurrentVersionID}}{{end}}">
-                        {{svg "octicon-milestone"}} 里程碑
-                    </a>
+                    <a class="item" href="{{AppSubUrl}}/odm/tasks?scope=assigned">{{svg "octicon-checklist"}} 工作任务</a>
                     <a class="{{if eq .ActiveTab "releases"}}active {{end}}item"
                        href="{{AppSubUrl}}/odm/products/{{.Product.ID}}?tab=releases{{if .CurrentVersionID}}&amp;version_id={{.CurrentVersionID}}{{end}}">
                         {{svg "octicon-tag"}} 正式发布
@@ -642,17 +640,18 @@
                         </div>
                     </div>
                 {{end}}
-                    </div><!-- /left main -->
+                    {{template "odm/product_workspace_history" .}}
+</div><!-- /left main -->
 
 			<aside class="odm-layout-side odm-product-version-side">
                 {{if .CurrentVersion}}<div class="ui segment odm-panel odm-product-side-current"><h4 class="ui header">{{svg "octicon-versions"}} 当前版本</h4><div class="odm-product-side-version">{{if .CurrentVersion.VersionName}}{{.CurrentVersion.VersionName}}{{else}}{{.CurrentVersion.VersionCode}}{{end}}</div><code>{{.CurrentVersion.VersionCode}}</code><div class="tw-mt-2"><span class="ui small label">{{.CurrentVersion.VersionStatus}}</span>{{if .HasPendingRelease}} <span class="ui small yellow label">发版审批中</span>{{end}}</div><div class="text grey tw-text-sm tw-mt-2">当前版本的业务信息与关联事项</div></div>{{end}}
 				<div class="ui segment odm-panel">
                     <div class="tw-flex tw-items-center tw-justify-between">
                         <h4 class="ui header">
-                            {{svg "octicon-inbox"}} 待办事项
+                            {{svg "octicon-inbox"}} 工作任务
                         </h4>
                         <span class="ui mini label">
-                            {{len .BranchTasks}}
+                            <a href="{{AppSubUrl}}/odm/tasks?scope=assigned">更多</a>
                         </span>
                     </div>
 
@@ -679,7 +678,7 @@
                                 </div>
 
                                 <div class="text grey tw-text-sm tw-mt-1">
-                                    {{DateUtils.TimeSince $task.CreatedAt}}
+                                    计划完成：{{if $task.DueAt.IsZero}}未设置{{else}}{{$task.DueAt.Format "2006-01-02"}}{{end}}
                                 </div>
                             </div>
                         {{else}}

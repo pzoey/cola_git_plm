@@ -72,7 +72,7 @@
 
 			<div class="two fields">
 				<div class="field">
-					<label>规格型号</label>
+					<label>规格</label>
 					<input type="text" name="specification"
 						value="{{if .Material}}{{.Material.Specification}}{{end}}">
 				</div>
@@ -121,7 +121,8 @@
 				</div>
 			</div>
 
-			<h4 class="ui dividing header">采购信息</h4>
+			<div class="two fields"><div class="field"><label>型号</label><input name="model" maxlength="255" value="{{if .Material}}{{.Material.Model}}{{end}}"></div><div class="field"><label>制造商</label><input name="manufacturer" maxlength="255" value="{{if .Material}}{{.Material.Manufacturer}}{{end}}"></div></div>
+<h4 class="ui dividing header">采购信息</h4>
 
 			<div class="three fields">
 				<div class="field">

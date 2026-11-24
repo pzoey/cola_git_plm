@@ -1,0 +1,335 @@
+package odm
+
+import (
+	"fmt"
+	"mime/multipart"
+	"net/http"
+	"strconv"
+
+	"gitea.dev/models/db"
+	odm_model "gitea.dev/models/odm"
+	"gitea.dev/modules/httplib"
+	"gitea.dev/modules/setting"
+	"gitea.dev/modules/storage"
+	"gitea.dev/services/context"
+	odm_service "gitea.dev/services/odm"
+)
+
+func materialUploads(ctx *context.Context) ([]*multipart.FileHeader, []*multipart.FileHeader, []int64, bool) {
+	files, remove, ok := readRequirementUploads(ctx)
+	if !ok {
+		return nil, nil, nil, false
+	}
+	var images []*multipart.FileHeader
+	if ctx.Req.MultipartForm != nil {
+		images = ctx.Req.MultipartForm.File["images"]
+	}
+	return images, files, remove, true
+}
+func materialURL(id int64) string { return fmt.Sprintf("%s/odm/materials/%d", setting.AppSubURL, id) }
+func workspaceURL(productID, versionID int64) string {
+	return fmt.Sprintf("%s/odm/products/%d/workspace?version_id=%d", setting.AppSubURL, productID, versionID)
+}
+
+func FrontMaterialForm(ctx *context.Context) {
+	id := ctx.PathParamInt64("id")
+	productID := ctx.PathParamInt64("productID")
+	versionID := ctx.FormInt64("version_id")
+	var material *odm_model.Material
+	if id > 0 {
+		var err error
+		material, err = odm_service.EnsureMaterialAccess(ctx, ctx.Doer, id)
+		if err != nil {
+			ctx.NotFound()
+			return
+		}
+	}
+	categoryID := ctx.FormInt64("category_id")
+	if categoryID == 0 && material != nil {
+		categoryID = material.CategoryID
+	}
+	if err := loadMaterialEditData(ctx, material, categoryID); err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+	ctx.Data["Material"] = material
+	ctx.Data["SelectedCategoryID"] = categoryID
+	ctx.Data["Title"] = "物料录入"
+	action := setting.AppSubURL + "/odm/materials/new"
+	if id > 0 {
+		action = materialURL(id) + "/edit"
+		files, err := odm_service.ListMaterialFiles(ctx, id, 0, 0)
+		if err != nil {
+			ctx.ServerErrorAuto(err)
+			return
+		}
+		ctx.Data["MaterialFiles"] = files
+	}
+	if productID > 0 {
+		w, err := odm_service.GetOrCreateCommitWorkspace(ctx, ctx.Doer, productID, versionID)
+		if err != nil {
+			ctx.HTTPError(http.StatusConflict, err.Error())
+			return
+		}
+		ctx.Data["Workspace"] = w
+		ctx.Data["ProductID"] = productID
+		ctx.Data["CurrentVersionID"] = versionID
+		action = fmt.Sprintf("%s/odm/products/%d/materials/new", setting.AppSubURL, productID)
+	}
+	ctx.Data["FormAction"] = action
+	ctx.HTML(http.StatusOK, "odm/material_form")
+}
+func FrontMaterialSave(ctx *context.Context) {
+	images, files, remove, ok := materialUploads(ctx)
+	if !ok {
+		return
+	}
+	input, err := readMaterialInput(ctx)
+	input.Model = ctx.FormTrim("model")
+	input.Manufacturer = ctx.FormTrim("manufacturer")
+	// Front-office maintenance cannot enable/disable master data.
+	input.Status = "enabled"
+	id := ctx.PathParamInt64("id")
+	productID := ctx.PathParamInt64("productID")
+	versionID := ctx.FormInt64("version_id")
+	if err != nil {
+		ctx.HTTPError(http.StatusBadRequest, err.Error())
+		return
+	}
+	if productID > 0 {
+		expected, err := readWorkspaceExpectation(ctx)
+		if err == nil {
+			err = odm_service.StageWorkspaceMaterial(ctx, ctx.Doer, productID, versionID, expected, input, images, files)
+		}
+		if err != nil {
+			ctx.HTTPError(http.StatusConflict, err.Error())
+			return
+		}
+		ctx.Flash.Success("物料建档已加入待提交清单，提交成功后生成物料档案")
+		ctx.Redirect(workspaceURL(productID, versionID))
+		return
+	}
+	material, err := odm_service.SaveMaterialRecord(ctx, ctx.Doer, id, input, images, files, remove)
+	if err != nil {
+		ctx.HTTPError(http.StatusBadRequest, err.Error())
+		return
+	}
+	ctx.Flash.Success("物料已保存")
+	ctx.Redirect(materialURL(material.ID))
+}
+func MaterialFileDownload(ctx *context.Context) {
+	a, err := odm_service.GetReadableMaterialFile(ctx, ctx.Doer, ctx.PathParamInt64("attachmentID"))
+	if err != nil {
+		ctx.NotFound()
+		return
+	}
+	file, err := storage.Attachments.Open(a.RelativePath())
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+	defer file.Close()
+	disposition := httplib.ContentDispositionAttachment
+	if a.Kind == "image" && ctx.FormBool("preview") {
+		disposition = httplib.ContentDispositionInline
+	}
+	httplib.ServeUserContentByFile(ctx.Req, ctx.Resp, file, httplib.ServeHeaderOptions{Filename: a.Name, ContentDisposition: disposition, ContentType: a.MIME})
+}
+func MaterialInquiryStatus(ctx *context.Context) {
+	id := ctx.PathParamInt64("id")
+	if err := odm_service.SetMaterialInquiryStatus(ctx, ctx.Doer, id, ctx.FormTrim("inquiry_status")); err != nil {
+		ctx.HTTPError(http.StatusBadRequest, err.Error())
+		return
+	}
+	ctx.Redirect(materialURL(id))
+}
+
+func parseMaterialIDs(values []string) ([]int64, error) {
+	ids := make([]int64, 0, len(values))
+	for _, value := range values {
+		id, err := strconv.ParseInt(value, 10, 64)
+		if err != nil || id <= 0 {
+			return nil, fmt.Errorf("物料或供应商编号无效")
+		}
+		ids = append(ids, id)
+	}
+	return ids, nil
+}
+func MaterialInquiryCreate(ctx *context.Context) {
+	_, files, _, ok := materialUploads(ctx)
+	if !ok {
+		return
+	}
+	ids, err := parseMaterialIDs(ctx.Req.PostForm["material_ids"])
+	if err != nil {
+		ctx.HTTPError(http.StatusBadRequest, err.Error())
+		return
+	}
+	productID := ctx.PathParamInt64("productID")
+	versionID := ctx.FormInt64("version_id")
+	if productID == 0 && (len(ids) != 1 || ids[0] != ctx.PathParamInt64("id")) {
+		ctx.HTTPError(http.StatusBadRequest, "询价物料与入口不一致")
+		return
+	}
+	inputs := make([]odm_service.MaterialInquiryInput, 0, len(ids))
+	for _, id := range ids {
+		suppliers, err := parseMaterialIDs(ctx.Req.PostForm[fmt.Sprintf("supplier_ids_%d", id)])
+		if err != nil {
+			ctx.HTTPError(http.StatusBadRequest, err.Error())
+			return
+		}
+		inputs = append(inputs, odm_service.MaterialInquiryInput{MaterialID: id, Subject: ctx.FormTrim("subject"), Description: ctx.FormString("description"), ExpectedQuoteDate: ctx.FormTrim("expected_quote_date"), Remark: ctx.FormString("remark"), SupplierIDs: suppliers, AcknowledgeOngoing: ctx.FormBool(fmt.Sprintf("acknowledge_%d", id))})
+	}
+	var inquiries []*odm_model.MaterialInquiry
+	if productID > 0 {
+		inquiries, err = odm_service.CreateProductMaterialInquiries(ctx, ctx.Doer, productID, versionID, inputs, files)
+	} else {
+		inquiries, err = odm_service.CreateMaterialInquiries(ctx, ctx.Doer, inputs, files)
+	}
+	if err != nil {
+		ctx.HTTPError(http.StatusBadRequest, err.Error())
+		return
+	}
+	if len(inquiries) == 1 {
+		ctx.Redirect(fmt.Sprintf("%s/odm/inquiries/%d", setting.AppSubURL, inquiries[0].ID))
+		return
+	}
+	ctx.Flash.Success(fmt.Sprintf("已创建 %d 张独立询价单，可从各物料询价历史继续跟进", len(inquiries)))
+	ctx.Redirect(fmt.Sprintf("%s/odm/products/%d?version_id=%d&tab=bom", setting.AppSubURL, productID, versionID))
+}
+func MaterialInquiryDetail(ctx *context.Context) {
+	inquiry, err := odm_service.GetMaterialInquiry(ctx, ctx.Doer, ctx.PathParamInt64("inquiryID"))
+	if err != nil {
+		ctx.NotFound()
+		return
+	}
+	material, err := odm_service.EnsureMaterialAccess(ctx, ctx.Doer, inquiry.MaterialID)
+	if err != nil {
+		ctx.NotFound()
+		return
+	}
+	ctx.Data["Title"] = inquiry.Subject
+	ctx.Data["Inquiry"] = inquiry
+	ctx.Data["Inquiries"] = []*odm_model.MaterialInquiry{inquiry}
+	ctx.Data["Material"] = material
+	ctx.HTML(http.StatusOK, "odm/material_inquiry_detail")
+}
+func MaterialQuoteCreate(ctx *context.Context) {
+	_, files, _, ok := materialUploads(ctx)
+	if !ok {
+		return
+	}
+	id := ctx.PathParamInt64("inquiryID")
+	err := odm_service.RecordMaterialQuote(ctx, ctx.Doer, id, ctx.PathParamInt64("supplierID"), odm_service.MaterialQuoteInput{Price: ctx.FormTrim("price"), Currency: ctx.FormTrim("currency"), QuoteDate: ctx.FormTrim("quote_date"), ValidUntil: ctx.FormTrim("valid_until"), Remark: ctx.FormString("remark")}, files)
+	if err != nil {
+		ctx.HTTPError(http.StatusBadRequest, err.Error())
+		return
+	}
+	ctx.Redirect(fmt.Sprintf("%s/odm/inquiries/%d", setting.AppSubURL, id))
+}
+func MaterialInquiryUpdate(ctx *context.Context) {
+	id := ctx.PathParamInt64("inquiryID")
+	status := ctx.FormTrim("status")
+	if status != "processing" && status != "completed" {
+		ctx.HTTPError(http.StatusBadRequest, "询价状态无效")
+		return
+	}
+	if err := odm_service.ChangeInquiryStatus(ctx, ctx.Doer, id, status); err != nil {
+		ctx.HTTPError(http.StatusBadRequest, err.Error())
+		return
+	}
+	ctx.Redirect(fmt.Sprintf("%s/odm/inquiries/%d", setting.AppSubURL, id))
+}
+func WorkspaceMaterialCancel(ctx *context.Context) {
+	expected, err := readWorkspaceExpectation(ctx)
+	productID := ctx.PathParamInt64("id")
+	versionID := ctx.FormInt64("version_id")
+	if err == nil {
+		err = odm_service.CancelWorkspaceMaterial(ctx, ctx.Doer, productID, versionID, expected, ctx.FormTrim("draft_uuid"))
+	}
+	if err != nil {
+		ctx.HTTPError(http.StatusConflict, err.Error())
+		return
+	}
+	ctx.Redirect(workspaceURL(productID, versionID))
+}
+func WorkspaceTaskLink(ctx *context.Context) {
+	expected, err := readWorkspaceExpectation(ctx)
+	productID := ctx.PathParamInt64("id")
+	versionID := ctx.FormInt64("version_id")
+	if err == nil {
+		err = odm_service.LinkWorkspaceTask(ctx, ctx.Doer, productID, versionID, expected, ctx.FormInt64("task_id"))
+	}
+	if err != nil {
+		ctx.HTTPError(http.StatusConflict, err.Error())
+		return
+	}
+	ctx.Redirect(workspaceURL(productID, versionID))
+}
+
+type inquiryMaterialOption struct {
+	Material *odm_model.Material
+	Ongoing  bool
+}
+
+func MaterialInquiryNew(ctx *context.Context) {
+	productID := ctx.PathParamInt64("productID")
+	versionID := ctx.FormInt64("version_id")
+	materialID := ctx.PathParamInt64("id")
+	materials := make([]*odm_model.Material, 0)
+	if productID > 0 {
+		if err := odm_service.EnsureUserCanWriteProductVersion(ctx, ctx.Doer, productID, versionID); err != nil {
+			ctx.NotFound()
+			return
+		}
+		lines, err := odm_model.ListBOM(ctx, versionID)
+		if err != nil {
+			ctx.ServerErrorAuto(err)
+			return
+		}
+		seen := make(map[int64]bool)
+		for _, line := range lines {
+			if seen[line.MaterialID] {
+				continue
+			}
+			seen[line.MaterialID] = true
+			material, err := odm_service.EnsureMaterialAccess(ctx, ctx.Doer, line.MaterialID)
+			if err != nil {
+				continue
+			}
+			materials = append(materials, material)
+		}
+		ctx.Data["FormAction"] = fmt.Sprintf("%s/odm/products/%d/inquiries/new", setting.AppSubURL, productID)
+		ctx.Data["ReturnURL"] = fmt.Sprintf("%s/odm/products/%d?version_id=%d", setting.AppSubURL, productID, versionID)
+	} else {
+		material, err := odm_service.EnsureMaterialAccess(ctx, ctx.Doer, materialID)
+		if err != nil {
+			ctx.NotFound()
+			return
+		}
+		materials = append(materials, material)
+		ctx.Data["FormAction"] = materialURL(materialID) + "/inquiries/new"
+		ctx.Data["ReturnURL"] = materialURL(materialID)
+		ctx.Data["Subject"] = material.MaterialName + " 询价"
+	}
+	options := make([]inquiryMaterialOption, 0, len(materials))
+	for _, material := range materials {
+		ongoing, err := db.GetEngine(ctx).Where("material_id = ? AND status = ?", material.ID, "processing").Exist(new(odm_model.MaterialInquiry))
+		if err != nil {
+			ctx.ServerErrorAuto(err)
+			return
+		}
+		options = append(options, inquiryMaterialOption{Material: material, Ongoing: ongoing})
+	}
+	suppliers, _, err := odm_service.ListSuppliers(ctx, odm_model.SupplierListOptions{Status: "enabled", Page: 1, PageSize: 10000})
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+	ctx.Data["Title"] = "发起物料询价"
+	ctx.Data["ProductID"] = productID
+	ctx.Data["CurrentVersionID"] = versionID
+	ctx.Data["InquiryMaterials"] = options
+	ctx.Data["Suppliers"] = suppliers
+	ctx.HTML(http.StatusOK, "odm/material_inquiry_form")
+}

@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"gitea.dev/models/db"
+	git_model "gitea.dev/models/git"
 	odm_model "gitea.dev/models/odm"
 	repo_model "gitea.dev/models/repo"
 
@@ -34,7 +35,7 @@ func insertConcurrencyWorkspace(t *testing.T, env *taskTestEnv, versionID, owner
 	}
 	workspace := &odm_model.CommitWorkspace{
 		WorkspaceUUID: uuid.NewString(), ProductID: env.Product.ID, ProductVersionID: versionID,
-		RepoID: env.Product.RepoID, OwnerUserID: ownerID, BranchName: "main",
+		RepoID: env.Product.RepoID, OwnerUserID: ownerID, BranchName: env.Version.BranchName,
 		BaseCommitID: strings.Repeat("a", 40), ChangesJSON: changes, Status: ODMWorkspaceStatusOpen,
 	}
 	_, err := db.GetEngine(t.Context()).Insert(workspace)
@@ -260,6 +261,7 @@ func TestWorkspaceFrozenFileDigestSurvivesUploadLoss(t *testing.T) {
 
 func TestWorkspaceDisplayReleasesOnlyCompletedActivityPointer(t *testing.T) {
 	env := setupTaskTestEnv(t)
+	useFixtureBranchForWorkspace(t, env)
 	completed := insertConcurrencyWorkspace(t, env, env.Version.ID, env.Doer.ID, false)
 	completed.Status = ODMWorkspaceStatusCompleted
 	completed.CommitSHA = strings.Repeat("e", 40)
@@ -338,6 +340,7 @@ func TestCommittedBOMBatchRecoveryIsIdempotent(t *testing.T) {
 
 func TestWorkspaceReprepareBaselinePreservesStagedContent(t *testing.T) {
 	env := setupTaskTestEnv(t)
+	useFixtureBranchForWorkspace(t, env)
 	workspace := insertConcurrencyWorkspace(t, env, env.Version.ID, env.Doer.ID, true)
 	workspace.BaseCommitID = strings.Repeat("a", 40)
 	workspace.ContentHash = ""
@@ -386,4 +389,18 @@ func TestWorkspaceCoordinationRollsBackActivity(t *testing.T) {
 		}
 		return odm_model.ReleaseWorkspaceActivity(txCtx, env.Version.ID, workspace.ID)
 	}))
+}
+
+// These two tests read real Git/branch metadata. The repository fixture uses
+// master, while synthetic concurrency-only workspaces may use any branch name.
+func useFixtureBranchForWorkspace(t *testing.T, env *taskTestEnv) {
+	t.Helper()
+	repo, err := repo_model.GetRepositoryByID(t.Context(), env.Product.RepoID)
+	require.NoError(t, err)
+	branch, err := git_model.GetBranchExisting(t.Context(), repo.ID, repo.DefaultBranch)
+	require.NoError(t, err)
+	env.Version.BranchName = branch.Name
+	env.Version.BranchID = branch.ID
+	_, err = db.GetEngine(t.Context()).ID(env.Version.ID).Cols("branch_name", "branch_id").Update(env.Version)
+	require.NoError(t, err)
 }

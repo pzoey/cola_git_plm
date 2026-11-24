@@ -25,6 +25,10 @@ type CommitWorkspace struct {
 	BranchName   string `xorm:"VARCHAR(255) NOT NULL"`
 	BaseCommitID string `xorm:"VARCHAR(64) NOT NULL"`
 
+	TaskID              int64  `xorm:"NOT NULL DEFAULT 0 INDEX"`
+	TaskTitle           string `xorm:"VARCHAR(255)"`
+	MaterialChangesJSON string `xorm:"LONGTEXT"`
+
 	ChangesJSON string `xorm:"TEXT"`
 
 	// WorkspaceRevision covers both the file list and this UUID's BOM batch.

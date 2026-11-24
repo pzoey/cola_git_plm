@@ -30,6 +30,7 @@ const tplCommitWorkspace templates.TplName = "odm/commit_workspace"
 const tplCommitForm templates.TplName = "odm/commit_form"
 
 type WorkspaceChangeItem struct {
+	DraftUUID   string
 	Category    string
 	Target      string
 	Operation   string
@@ -153,6 +154,22 @@ func CommitWorkspace(ctx *context.Context) {
 	ctx.Data["BOMLines"] = bomLines
 	ctx.Data["BOMMaterials"] = materials
 
+	drafts, err := odm_service.WorkspaceMaterialDrafts(workspace)
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+	for _, draft := range drafts {
+		workspaceItems = append(workspaceItems, WorkspaceChangeItem{Category: "material", Target: draft.Input.MaterialCode, Operation: "create", Description: draft.Input.MaterialName, CreatedAt: draft.CreatedAt, DraftUUID: draft.UUID})
+	}
+	ctx.Data["MaterialDrafts"] = drafts
+	tasks, err := odm_service.ProductWorkbenchTasks(ctx, ctx.Doer, versionID)
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+	ctx.Data["LinkableTasks"] = tasks
+	ctx.Data["MaterialChangeCount"] = len(drafts)
 	ctx.Data["WorkspaceItems"] = workspaceItems
 	ctx.Data["FileChangeCount"] = len(changes)
 	ctx.Data["BOMChangeCount"] = len(bomPreview.Changes)

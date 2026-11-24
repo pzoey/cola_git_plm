@@ -16,6 +16,11 @@ type Material struct {
 	MaterialName string `xorm:"VARCHAR(255) NOT NULL"`
 	CategoryID   int64  `xorm:"NOT NULL INDEX"`
 
+	Model           string  `xorm:"VARCHAR(255)"`
+	Manufacturer    string  `xorm:"VARCHAR(255)"`
+	InquiryStatus   string  `xorm:"VARCHAR(20) NOT NULL DEFAULT 'pending' INDEX(material_rfq_state)"`
+	SourceDraftUUID *string `xorm:"VARCHAR(36) UNIQUE"`
+
 	Specification string `xorm:"VARCHAR(500)"`
 	Unit          string `xorm:"VARCHAR(30) NOT NULL"`
 
@@ -48,12 +53,13 @@ func init() {
 }
 
 type MaterialListOptions struct {
-	Keyword    string
-	Status     string
-	CategoryID int64
-	SupplierID int64
-	Page       int
-	PageSize   int
+	InquiryStatus string
+	Keyword       string
+	Status        string
+	CategoryID    int64
+	SupplierID    int64
+	Page          int
+	PageSize      int
 }
 
 func ListMaterials(ctx context.Context, opts MaterialListOptions) ([]*Material, int64, error) {
@@ -75,6 +81,10 @@ func ListMaterials(ctx context.Context, opts MaterialListOptions) ([]*Material, 
 		listQuery = listQuery.Where(condition, args...)
 	}
 
+	if opts.InquiryStatus != "" {
+		countQuery = countQuery.And("inquiry_status = ?", opts.InquiryStatus)
+		listQuery = listQuery.And("inquiry_status = ?", opts.InquiryStatus)
+	}
 	if opts.Status != "" {
 		countQuery = countQuery.And("status = ?", opts.Status)
 		listQuery = listQuery.And("status = ?", opts.Status)
@@ -130,6 +140,9 @@ func CreateMaterial(ctx context.Context, material *Material) error {
 		return fmt.Errorf("CreateMaterial: material cannot be nil")
 	}
 
+	if material.InquiryStatus == "" {
+		material.InquiryStatus = MaterialInquiryPending
+	}
 	_, err := db.GetEngine(ctx).Insert(material)
 	if err != nil {
 		return fmt.Errorf("CreateMaterial: %w", err)
@@ -145,7 +158,7 @@ func UpdateMaterial(ctx context.Context, material *Material) error {
 	affected, err := db.GetEngine(ctx).
 		ID(material.ID).
 		Cols(
-			"material_name",
+			"material_name", "model", "manufacturer",
 			"category_id",
 			"specification",
 			"unit",

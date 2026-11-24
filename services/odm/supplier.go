@@ -101,6 +101,19 @@ func RemoveSupplier(ctx context.Context, id int64) error {
 		}
 	}
 
+	hasInquiryTable, err := db.GetEngine(ctx).IsTableExist("odm_material_inquiry_supplier")
+	if err != nil {
+		return err
+	}
+	if hasInquiryTable {
+		used, err := db.GetEngine(ctx).Where("supplier_id = ?", id).Exist(new(odm_model.MaterialInquirySupplier))
+		if err != nil {
+			return err
+		}
+		if used {
+			return fmt.Errorf("该供应商已有询价或历史报价，不能删除，请停用供应商")
+		}
+	}
 	return odm_model.DeleteSupplier(ctx, id)
 }
 

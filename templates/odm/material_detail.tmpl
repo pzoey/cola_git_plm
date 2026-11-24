@@ -19,12 +19,16 @@
 				<div class="odm-detail-meta">{{if .Material.CategoryName}}{{.Material.CategoryName}}{{else}}未分类{{end}}</div>
 			</div>
 			<div class="odm-page-actions">
-				<a class="ui button" href="{{AppSubUrl}}/odm/materials">返回物料库</a>
+				<a class="ui primary button" href="{{AppSubUrl}}/odm/materials/{{.Material.ID}}/inquiries/new">发起询价</a><a class="ui button" href="{{AppSubUrl}}/odm/materials/{{.Material.ID}}/edit">维护物料</a>
+<a class="ui button" href="{{AppSubUrl}}/odm/materials">返回物料库</a>
 			</div>
 		</div>
 
 		<div class="odm-layout">
 			<div class="odm-layout-main">
+ <div class="ui segment odm-panel"><div class="odm-panel-header"><h3 class="odm-panel-title">图片及附件</h3></div><div class="tw-flex tw-flex-wrap tw-gap-3">{{range .MaterialFiles}}<div>{{if eq .Kind "image"}}<a href="{{AppSubUrl}}/odm/material-files/{{.ID}}?preview=true"><img src="{{AppSubUrl}}/odm/material-files/{{.ID}}?preview=true" alt="{{.Name}}" style="max-width:160px;max-height:160px;object-fit:contain"></a>{{end}}<div><a href="{{AppSubUrl}}/odm/material-files/{{.ID}}">{{.Name}}</a> · {{.Size}} 字节</div></div>{{else}}<span class="text grey">暂无图片及附件</span>{{end}}</div></div>
+ {{template "odm/material_inquiry_history" .}}
+
 				<div class="ui segment odm-panel">
 					<div class="odm-panel-header">
 						<h3 class="odm-panel-title">参与产品</h3>
@@ -80,9 +84,11 @@
 			<aside class="odm-layout-side">
 				<div class="ui segment odm-panel">
 					<div class="odm-panel-header">
-						<h3 class="odm-panel-title">物料属性</h3>
+						<h3 class="odm-panel-title">物料属性</h3><span>{{.Material.InquiryStatusLabel}}</span>
 					</div>
-					<div class="odm-kv-row">
+					<div class="odm-kv-row"><div class="odm-kv-label">型号</div><div class="odm-kv-value">{{.Material.Model}}</div></div><div class="odm-kv-row"><div class="odm-kv-label">制造商</div><div class="odm-kv-value">{{.Material.Manufacturer}}</div></div>
+ <form class="ui form" method="post" action="{{AppSubUrl}}/odm/materials/{{.Material.ID}}/inquiry-status">{{.CsrfTokenHtml}}<label>物料询价状态</label><select name="inquiry_status"><option value="pending" {{if eq .Material.InquiryStatus "pending"}}selected{{end}}>未询价</option><option value="processing" {{if eq .Material.InquiryStatus "processing"}}selected{{end}}>询价中</option><option value="completed" {{if eq .Material.InquiryStatus "completed"}}selected{{end}}>已完成</option></select><button class="ui tiny button" type="submit">保存状态</button></form>
+<div class="odm-kv-row">
 						<div class="odm-kv-label">规格</div>
 						<div class="odm-kv-value"><strong>{{if .Material.Specification}}{{.Material.Specification}}{{else}}未填写{{end}}</strong></div>
 					</div>

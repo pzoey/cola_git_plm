@@ -25,9 +25,15 @@ func FrontMaterialList(ctx *context.Context) {
 	}
 	pageSize := 20
 	keyword := ctx.FormTrim("q")
+	inquiryStatus := ctx.FormTrim("inquiry_status")
+	if inquiryStatus != "" && !odm_model.ValidMaterialInquiryStatus(inquiryStatus) {
+		ctx.HTTPError(http.StatusBadRequest, "询价状态无效")
+		return
+	}
+	ctx.Data["InquiryStatus"] = inquiryStatus
 
 	materials, total, err := odm_service.ListMaterials(ctx, odm_model.MaterialListOptions{
-		Keyword:  keyword,
+		Keyword: keyword, InquiryStatus: inquiryStatus,
 		Status:   "enabled",
 		Page:     page,
 		PageSize: pageSize,
@@ -56,7 +62,7 @@ func FrontMaterialDetail(ctx *context.Context) {
 		ctx.NotFound()
 		return
 	}
-	material, err := odm_service.GetMaterial(ctx, id)
+	material, err := odm_service.EnsureMaterialAccess(ctx, ctx.Doer, id)
 	if err != nil {
 		ctx.NotFound()
 		return
@@ -75,5 +81,17 @@ func FrontMaterialDetail(ctx *context.Context) {
 	ctx.Data["Material"] = material
 	ctx.Data["Participations"] = participations
 	ctx.Data["MaterialAttributes"] = attributes
+	files, err := odm_service.ListMaterialFiles(ctx, id, 0, 0)
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+	ctx.Data["MaterialFiles"] = files
+	inquiries, err := odm_service.ListMaterialInquiries(ctx, ctx.Doer, id)
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+	ctx.Data["Inquiries"] = inquiries
 	ctx.HTML(http.StatusOK, tplFrontMaterialDetail)
 }

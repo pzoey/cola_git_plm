@@ -1,0 +1,14 @@
+{{template "base/head" .}}
+<main class="page-content odm-page"><div class="ui container">{{template "base/alert" .}}
+ <div class="odm-page-header"><div><code>{{.Inquiry.InquiryCode}}</code><h1 class="odm-page-title">{{.Inquiry.Subject}}</h1><p><a href="{{AppSubUrl}}/odm/materials/{{.Material.ID}}">{{.Material.MaterialName}} · {{.Material.MaterialCode}}</a> · {{.Inquiry.StatusLabel}}</p></div><a class="ui button" href="{{AppSubUrl}}/odm/materials/{{.Material.ID}}">返回物料</a></div>
+ <section class="ui segment odm-panel"><p>询价日期：{{.Inquiry.CreatedAt.Format "2006-01-02"}} · 期望报价日期：{{.Inquiry.ExpectedQuoteDate}}</p><p class="odm-pre">{{.Inquiry.Description}}</p><p class="odm-pre">{{.Inquiry.Remark}}</p>{{range .Inquiry.Attachments}}<a href="{{AppSubUrl}}/odm/material-files/{{.ID}}">{{.Name}}</a> {{end}}
+ <form method="post" class="ui form" action="{{AppSubUrl}}/odm/inquiries/{{.Inquiry.ID}}/status">{{.CsrfTokenHtml}}<div class="inline fields"><div class="field"><label>询价单状态</label><select name="status"><option value="processing" {{if eq .Inquiry.Status "processing"}}selected{{end}}>询价中</option><option value="completed" {{if eq .Inquiry.Status "completed"}}selected{{end}}>已完成</option></select></div><button class="ui button" type="submit">保存状态</button></div></form></section>
+ {{template "odm/material_inquiry_history" .}}
+ {{if eq .Inquiry.Status "processing"}}
+ <section class="ui segment odm-panel"><h3 class="odm-panel-title">录入供应商报价</h3>
+ {{range .Inquiry.Quotes}}{{if eq .Revision 0}}
+ <form class="ui form" method="post" enctype="multipart/form-data" action="{{AppSubUrl}}/odm/inquiries/{{$.Inquiry.ID}}/suppliers/{{.SupplierID}}/quotes">{{$.CsrfTokenHtml}}<h4>{{.SupplierName}}</h4>
+ <div class="four fields"><div class="required field"><label>报价金额</label><input type="number" name="price" min="0" step="0.000001" required></div><div class="required field"><label>币种</label><input name="currency" value="CNY" maxlength="10" required></div><div class="required field"><label>报价日期</label><input type="date" name="quote_date" required></div><div class="field"><label>有效期至</label><input type="date" name="valid_until"></div></div>
+ <div class="two fields"><div class="field"><label>报价附件</label><input type="file" name="attachments" multiple></div><div class="field"><label>报价备注</label><textarea name="remark" rows="2"></textarea></div></div><button class="ui primary button" type="submit">保存本次报价</button><div class="ui divider"></div></form>
+ {{end}}{{end}}</section>{{end}}
+</div></main>{{template "base/footer" .}}

@@ -1,0 +1,9 @@
+{{if .CurrentVersionID}}
+<div class="ui segment odm-panel">
+ <div class="odm-panel-header"><h3 class="odm-panel-title">变更历史</h3><a href="{{AppSubUrl}}/odm/products/{{.Product.ID}}/workspaces?version_id={{.CurrentVersionID}}">更多</a></div>
+ <div class="odm-table-wrap"><table class="ui very basic table"><thead><tr><th>变更编号 / 说明</th><th>发起人</th><th>工作任务</th><th>创建时间</th><th>状态</th></tr></thead><tbody>
+ {{range .WorkspaceHistory}}<tr><td><a href="{{AppSubUrl}}/odm/products/{{.Workspace.ProductID}}/workspaces/{{.Workspace.ID}}">{{.Code}}</a><div>{{.Description}}</div></td><td>{{.Author}}</td><td>{{if .TaskID}}<a href="{{AppSubUrl}}/odm/tasks/{{.TaskID}}">{{.TaskTitle}}</a>{{else}}{{if .TaskTitle}}{{.TaskTitle}}{{else}}未关联{{end}}{{end}}</td><td>{{.CreatedAt.Format "2006-01-02 15:04"}}</td><td><span class="ui basic label">{{.StatusLabel}}</span></td></tr>{{else}}<tr><td colspan="5" class="text grey">当前版本暂无工程变更工作区记录</td></tr>{{end}}
+ </tbody></table></div>
+ <a href="{{AppSubUrl}}/odm/products/{{.Product.ID}}/changes?version_id={{.CurrentVersionID}}">查看历史提交记录</a>
+</div>
+{{end}}

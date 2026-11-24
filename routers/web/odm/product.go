@@ -218,8 +218,8 @@ func ProductDetail(ctx *context.Context) {
 	branchTasks := make([]*odm_model.ProjectTask, 0)
 
 	if currentVersion != nil {
-		branchTasks, err = odm_service.ListOpenProjectTasksByProductVersion(
-			ctx,
+		branchTasks, err = odm_service.ProductWorkbenchTasks(
+			ctx, ctx.Doer,
 			currentVersion.ID,
 		)
 		if err != nil {
@@ -229,6 +229,30 @@ func ProductDetail(ctx *context.Context) {
 	}
 
 	ctx.Data["BranchTasks"] = branchTasks
+	if currentVersion != nil {
+		history, err := odm_service.ProductWorkspaceHistory(ctx, ctx.Doer, currentVersion.ID)
+		if err != nil {
+			ctx.ServerErrorAuto(err)
+			return
+		}
+		if len(history) > 5 {
+			history = history[:5]
+		}
+		ctx.Data["WorkspaceHistory"] = history
+		ctx.Data["CanWriteVersion"] = odm_service.EnsureUserCanWriteProductVersion(ctx, ctx.Doer, productID, currentVersion.ID) == nil
+	}
+
+	if currentVersion != nil {
+		history, historyErr := odm_service.ProductWorkspaceHistory(ctx, ctx.Doer, currentVersion.ID)
+		if historyErr != nil {
+			ctx.ServerErrorAuto(historyErr)
+			return
+		}
+		if len(history) > 10 {
+			history = history[:10]
+		}
+		ctx.Data["WorkspaceHistory"] = history
+	}
 
 	if currentVersion != nil {
 		versionAttributes, err := odm_service.VersionAttributeDisplays(ctx, detail.Product.CategoryID, currentVersion.ID)

@@ -52,7 +52,14 @@ func freezeWorkspace(ctx context.Context, doer *user_model.User, productID, vers
 		if err != nil {
 			return err
 		}
-		if len(changes) == 0 && len(bom) == 0 {
+		drafts, err := WorkspaceMaterialDrafts(workspace)
+		if err != nil {
+			return err
+		}
+		if err := validateWorkspaceMaterials(txCtx, workspace); err != nil {
+			return err
+		}
+		if len(changes) == 0 && len(bom) == 0 && len(drafts) == 0 {
 			return fmt.Errorf("当前没有待提交的工程变更")
 		}
 		if err = ValidatePendingBOMChanges(txCtx, versionID, workspace.WorkspaceUUID); err != nil {
@@ -339,7 +346,6 @@ func ReprepareODMWorkspaceBase(ctx context.Context, doer *user_model.User, produ
 	return newBase, err
 }
 
-
 // RecoverODMWorkspace coordinates the exact original UUID/revision. It NEVER
 // invokes ChangeRepoFiles. Broader W10 rebase/manual resolution remains separate.
 func RecoverODMWorkspace(ctx context.Context, doer *user_model.User, productID, versionID int64, expected WorkspaceExpectation) (string, error) {
@@ -509,6 +515,9 @@ func executeFrozenWorkspace(ctx context.Context, doer *user_model.User, productI
 		}
 		if err = persistWorkspaceCommitSHA(workCtx, workspace, commitSHA); err != nil {
 			return fmt.Errorf("Git已成功，保存原SHA失败，请恢复: %w", err)
+		}
+		if err = applyWorkspaceMaterials(workCtx, workspace); err != nil {
+			return fmt.Errorf("Git已成功，物料建档应用失败，请恢复原工作区: %w", err)
 		}
 		if err = ApplyCommittedBOMChanges(workCtx, versionID, workspace.WorkspaceUUID, commitSHA); err != nil {
 			return fmt.Errorf("Git已成功，原BOM批次应用失败，请恢复: %w", err)

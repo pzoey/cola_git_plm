@@ -319,6 +319,7 @@ func TestProjectTaskIssueLinkAndComplete(t *testing.T) {
 
 func TestCreateProjectTaskIssue(t *testing.T) {
 	env := setupTaskTestEnv(t)
+	addTaskAssigneeToProjectFixture(t, env)
 	ctx := t.Context()
 
 	noProduct := newWorkTask(env, "无产品不能建工单")
@@ -360,6 +361,7 @@ func TestCreateProjectTaskIssue(t *testing.T) {
 
 func TestListProjectTasksIncludesProjectAndIssueCount(t *testing.T) {
 	env := setupTaskTestEnv(t)
+	addTaskAssigneeToProjectFixture(t, env)
 	ctx := t.Context()
 
 	task := newWorkTask(env, "列表展示任务")
@@ -424,4 +426,14 @@ func TestListProjectTasksByProjectIDAndIssueLookup(t *testing.T) {
 	missing, err := GetProjectTaskByIssueID(ctx, 5)
 	require.NoError(t, err)
 	assert.Nil(t, missing)
+}
+
+func addTaskAssigneeToProjectFixture(t *testing.T, env *taskTestEnv) {
+	t.Helper()
+	team := new(odm_model.ProjectTeam)
+	ok, err := db.GetEngine(t.Context()).Where("project_id = ?", env.Project.ID).Get(team)
+	require.NoError(t, err)
+	require.True(t, ok)
+	_, err = db.GetEngine(t.Context()).Insert(&odm_model.ProjectTeamMember{ProjectTeamID: team.ID, UserID: env.User2.ID, TeamRole: "member"})
+	require.NoError(t, err)
 }

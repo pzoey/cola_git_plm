@@ -61,3 +61,17 @@ SELECT 'TARGET-CORE-PROJECT-TYPE' AS check_id, CASE WHEN (SELECT COUNT(DISTINCT 
 
 -- Migration 387: requirement type configuration exists; historical requirement_type column is retained.
 SELECT 'TARGET-REQ-TYPE-CONFIG' AS check_id, CASE WHEN (SELECT COUNT(DISTINCT COLUMN_NAME) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='odm_requirement_type' AND COLUMN_NAME IN ('id','name','description','status','sort_order','created_at','updated_at'))=7 AND (SELECT COUNT(DISTINCT COLUMN_NAME) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='odm_project_requirement' AND COLUMN_NAME='requirement_type')=1 THEN 'READY_FOR_REVIEW' ELSE 'BLOCKED_SCHEMA' END AS result;
+
+-- Material inquiry and product workbench, migration 394.
+SELECT 'TARGET-MATERIAL-INQUIRY' AS check_id,
+ CASE WHEN COUNT(*)=3 THEN 'READY_FOR_REVIEW' ELSE 'NOT_READY' END AS result
+ FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ('odm_material_inquiry','odm_material_inquiry_supplier','odm_material_attachment');
+SELECT 'TARGET-WORKSPACE-MATERIAL' AS check_id,
+ CASE WHEN COUNT(*)=3 THEN 'READY_FOR_REVIEW' ELSE 'NOT_READY' END AS result
+ FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='odm_commit_workspace' AND column_name IN ('material_changes_json','task_id','task_title');
+SELECT 'TARGET-MATERIAL-FIELDS' AS check_id,
+ CASE WHEN COUNT(*)=4 THEN 'READY_FOR_REVIEW' ELSE 'NOT_READY' END AS result
+ FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='odm_material' AND column_name IN ('inquiry_status','model','manufacturer','source_draft_uuid');
+
+SELECT 'TARGET-MATERIAL-DRAFT-KEY' AS check_id, CASE WHEN COUNT(*)=1 THEN 'READY_FOR_REVIEW' ELSE 'NOT_READY' END AS result FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='odm_material' AND non_unique=0 AND column_name='source_draft_uuid';
+SELECT 'TARGET-QUOTE-KEY' AS check_id, CASE WHEN COUNT(*)=3 THEN 'READY_FOR_REVIEW' ELSE 'NOT_READY' END AS result FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='odm_material_inquiry_supplier' AND non_unique=0 AND column_name IN ('inquiry_id','supplier_id','revision');

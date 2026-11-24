@@ -24,3 +24,11 @@ SELECT 'TARGET-CORE-PROJECT-TYPE' AS check_id, CASE WHEN (SELECT COUNT(DISTINCT 
 
 -- Migration 387: requirement type configuration exists; historical requirement_type column is retained.
 SELECT 'TARGET-REQ-TYPE-CONFIG' AS check_id, CASE WHEN (SELECT COUNT(DISTINCT name) FROM pragma_table_info('odm_requirement_type') WHERE name IN ('id','name','description','status','sort_order','created_at','updated_at'))=7 AND (SELECT COUNT(DISTINCT name) FROM pragma_table_info('odm_project_requirement') WHERE name='requirement_type')=1 THEN 'READY_FOR_REVIEW' ELSE 'BLOCKED_SCHEMA' END AS result;
+
+-- Material inquiry and product workbench, migration 394.
+SELECT 'TARGET-MATERIAL-INQUIRY' AS check_id, CASE WHEN COUNT(*)=3 THEN 'READY_FOR_REVIEW' ELSE 'NOT_READY' END AS result FROM sqlite_master WHERE type='table' AND name IN ('odm_material_inquiry','odm_material_inquiry_supplier','odm_material_attachment');
+SELECT 'TARGET-WORKSPACE-MATERIAL' AS check_id, CASE WHEN COUNT(*)=3 THEN 'READY_FOR_REVIEW' ELSE 'NOT_READY' END AS result FROM pragma_table_info('odm_commit_workspace') WHERE name IN ('material_changes_json','task_id','task_title');
+SELECT 'TARGET-MATERIAL-FIELDS' AS check_id, CASE WHEN COUNT(*)=4 THEN 'READY_FOR_REVIEW' ELSE 'NOT_READY' END AS result FROM pragma_table_info('odm_material') WHERE name IN ('inquiry_status','model','manufacturer','source_draft_uuid');
+
+SELECT 'TARGET-MATERIAL-DRAFT-KEY' AS check_id, CASE WHEN COUNT(*)=1 THEN 'READY_FOR_REVIEW' ELSE 'NOT_READY' END AS result FROM pragma_index_list('odm_material') l JOIN pragma_index_info(l.name) c WHERE l.[unique]=1 AND c.name='source_draft_uuid';
+SELECT 'TARGET-QUOTE-KEY' AS check_id, CASE WHEN COUNT(*)=3 THEN 'READY_FOR_REVIEW' ELSE 'NOT_READY' END AS result FROM pragma_index_list('odm_material_inquiry_supplier') l JOIN pragma_index_info(l.name) c WHERE l.[unique]=1 AND c.name IN ('inquiry_id','supplier_id','revision');

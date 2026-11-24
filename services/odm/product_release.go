@@ -134,7 +134,11 @@ func createProductRelease(
 			return nil, err
 		}
 
-		if len(changes) > 0 {
+		drafts, err := WorkspaceMaterialDrafts(workspace)
+		if err != nil {
+			return nil, err
+		}
+		if len(changes) > 0 || len(drafts) > 0 {
 			return nil, fmt.Errorf(
 				"当前存在未提交的工程资料变更，不能创建发版任务",
 			)

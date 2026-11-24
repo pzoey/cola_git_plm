@@ -45,7 +45,7 @@
 			</div>
 		</div>
 
-		<div class="odm-workspace-status ui segment"><div><strong>工作区状态</strong> <span class="ui basic label">{{.Workspace.Status}}</span> <span class="text grey">修订 {{.Workspace.WorkspaceRevision}}</span></div><div class="text grey">工程资料 {{.FileChangeCount}} 项 · BOM {{.BOMChangeCount}} 项</div></div>
+		<div class="odm-workspace-status ui segment"><div><strong>工作区状态</strong> <span class="ui basic label">{{.Workspace.Status}}</span> <span class="text grey">修订 {{.Workspace.WorkspaceRevision}}</span></div><div class="text grey">工程资料 {{.FileChangeCount}} 项 · BOM {{.BOMChangeCount}} 项 · 物料建档 {{.MaterialChangeCount}} 项</div></div>
 
 		{{if .HasActiveRelease}}
 			<div class="ui warning message">
@@ -65,6 +65,11 @@
 		{{end}}
 
 		{{if eq .Workspace.Status "open"}}
+ <div class="ui segment odm-panel"><div class="odm-panel-header"><h3 class="odm-panel-title">物料建档与任务</h3><a class="ui button" href="{{AppSubUrl}}/odm/products/{{.Product.ID}}/materials/new?version_id={{.CurrentVersion.ID}}">添加物料</a></div>
+ {{if .Workspace.TaskID}}<p>关联任务：{{.Workspace.TaskTitle}}</p>{{else}}<form class="ui form" method="post" action="{{AppSubUrl}}/odm/products/{{.Product.ID}}/workspace/task">{{.CsrfTokenHtml}}{{template "odm/workspace_expectation" .}}<input type="hidden" name="version_id" value="{{.CurrentVersion.ID}}"><div class="inline fields"><div class="field"><label>关联工作任务</label><select name="task_id" required><option value="">请选择</option>{{range .LinkableTasks}}<option value="{{.ID}}">{{.TaskTitle}}</option>{{end}}</select></div><button class="ui button" type="submit">关联任务</button></div></form>{{end}}
+ {{range .MaterialDrafts}}<p><strong>{{.Input.MaterialCode}} · {{.Input.MaterialName}}</strong> · {{.Input.Specification}} {{.Input.Model}} · {{.Input.Brand}} {{.Input.Manufacturer}}</p>{{range .Files}}<a href="{{AppSubUrl}}/odm/material-files/{{.ID}}">{{.Name}}</a> {{end}}{{end}}
+ </div>
+
 
 		<div class="odm-workspace-section-heading"><span class="ui circular label">1</span><strong>准备工程变更</strong><span class="text grey">选择工程资料或 BOM，操作将暂存到当前版本</span></div>
 		<div class="ui top attached tabular menu odm-tab-menu">
@@ -115,7 +120,7 @@
 							<td>
 								{{if eq $item.Category "file"}}
 									<span class="ui blue basic label">工程资料</span>
-								{{else}}
+								{{else if eq $item.Category "material"}}<span class="ui teal basic label">物料建档</span>{{else}}
 									<span class="ui purple basic label">BOM</span>
 								{{end}}
 							</td>
@@ -152,7 +157,9 @@
 											{{svg "octicon-undo"}} 撤销
 										</button>
 									</form>
-								{{else}}
+								{{else if eq $item.Category "material"}}
+ <form method="post" action="{{AppSubUrl}}/odm/products/{{$.Product.ID}}/workspace/materials/cancel">{{$.CsrfTokenHtml}}{{template "odm/workspace_expectation" $}}<input type="hidden" name="version_id" value="{{$.CurrentVersion.ID}}"><input type="hidden" name="draft_uuid" value="{{$item.DraftUUID}}"><button class="ui tiny basic button" type="submit">撤销建档</button></form>
+ {{else}}
 									<form method="post"
 										action="{{AppSubUrl}}/odm/products/{{$.Product.ID}}/bom/changes/{{$item.RecordID}}/cancel"
 										data-confirm="确定撤销该 BOM 变更吗？">
