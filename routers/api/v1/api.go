@@ -1098,6 +1098,19 @@ func Routes() *web.Router {
 		// Users (requires user scope)
 		contextRealDoerUser := authenticatedUserAsContextUser(false)
 		contextRealOrSystemUser := authenticatedUserAsContextUser(true)
+		m.Group("/cola-plm", func() {
+			m.Get("/mail/pending", colaPendingMail)
+			m.Get("/mail/{id}", colaMailDetail)
+			m.Get("/mail/{id}/attachments", colaMailAttachments)
+			m.Patch("/mail/{id}/status", bind(colaMailStatusInput{}), colaMailStatus)
+			m.Get("/customers/{id}/projects", colaCustomerProjects)
+			m.Get("/customers/{id}/requirements", colaCustomerRequirements)
+			m.Get("/requirements/{id}", colaRequirementDetail)
+			m.Post("/requirements", bind(colaRequirementInput{}), colaCreateRequirement)
+			m.Post("/requirements/{id}/followups", bind(colaFollowupInput{}), colaCreateFollowup)
+			m.Get("/people", colaBusinessPeople)
+		}, reqToken(), contextRealDoerUser, rejectPublicOnly(), tokenRequiresScopes(auth_model.AccessTokenScopeCategoryUser))
+
 		m.Get("/user", tokenRequiresScopes(auth_model.AccessTokenScopeCategoryUser), reqToken(), contextRealOrSystemUser, user.GetAuthenticatedUser)
 		m.Group("/user", func() {
 			m.Get("/orgs", reqToken(), tokenRequiresScopes(auth_model.AccessTokenScopeCategoryOrganization), org.ListMyOrgs)
