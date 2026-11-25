@@ -48,7 +48,21 @@ func RequirementList(ctx *context.Context) {
 }
 
 func RequirementNew(ctx *context.Context) {
-	renderRequirementFields(ctx, nil, odm_service.RequirementInput{OwnerID: ctx.Doer.ID}, ctx.Doer.Name)
+	input := odm_service.RequirementInput{OwnerID: ctx.Doer.ID}
+	if projectID := ctx.FormInt64("project_id"); projectID > 0 {
+		if !requireProjectMembership(ctx, projectID) {
+			return
+		}
+		project, err := odm_model.GetProjectByID(ctx, projectID)
+		if err != nil {
+			ctx.NotFound()
+			return
+		}
+		input.ProjectID = project.ID
+		input.CustomerID = project.CustomerID
+		ctx.Data["ProjectLocked"] = true
+	}
+	renderRequirementFields(ctx, nil, input, ctx.Doer.Name)
 }
 
 func RequirementCreate(ctx *context.Context) {
@@ -74,6 +88,9 @@ func RequirementCreate(ctx *context.Context) {
 	}
 	if err != nil {
 		ctx.Data["ErrorMsg"] = err.Error()
+		if ctx.FormString("project_locked") == "1" {
+			ctx.Data["ProjectLocked"] = true
+		}
 		renderRequirementFields(ctx, nil, input, ownerName)
 		return
 	}
@@ -204,4 +221,3 @@ func RequirementFollowupCreate(ctx *context.Context) {
 	}
 	ctx.Redirect(setting.AppSubURL + "/odm/requirements/" + strconv.FormatInt(id, 10))
 }
-

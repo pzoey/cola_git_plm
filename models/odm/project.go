@@ -47,24 +47,25 @@ const (
 type Project struct {
 	ID int64 `xorm:"pk autoincr"`
 
-	ProjectCode     string    `xorm:"VARCHAR(64) NOT NULL UNIQUE"`
-	ProjectTypeID   int64     `xorm:"NOT NULL DEFAULT 0 INDEX"`
-	ProjectName     string    `xorm:"VARCHAR(255) NOT NULL"`
-	CustomerID      int64     `xorm:"NOT NULL DEFAULT 0 INDEX"`
-	CustomerName    string    `xorm:"VARCHAR(255) NOT NULL"`
-	OwnerID         int64     `xorm:"NOT NULL INDEX"`
-	ProjectStatus   string    `xorm:"VARCHAR(30) NOT NULL INDEX"`
-	ProjectStage    string    `xorm:"VARCHAR(30) NOT NULL DEFAULT 'demand' INDEX"`
-	ProjectState    string    `xorm:"VARCHAR(30) NOT NULL DEFAULT 'active' INDEX"`
-	StageUpdatedAt  time.Time `xorm:"DATETIME"`
-	Description     string    `xorm:"TEXT"`
-	TargetQuantity  int64     `xorm:"NOT NULL DEFAULT 0"`
-	TargetAmountFen int64     `xorm:"NOT NULL DEFAULT 0"`
-	PlanStartAt     time.Time `xorm:"DATETIME"`
-	PlanEndAt       time.Time `xorm:"DATETIME"`
-	CreatedBy       int64     `xorm:"NOT NULL"`
-	CreatedAt       time.Time `xorm:"created"`
-	UpdatedAt       time.Time `xorm:"updated"`
+	ProjectCode       string    `xorm:"VARCHAR(64) NOT NULL UNIQUE"`
+	ProjectTypeID     int64     `xorm:"NOT NULL DEFAULT 0 INDEX"`
+	ProjectName       string    `xorm:"VARCHAR(255) NOT NULL"`
+	CustomerID        int64     `xorm:"NOT NULL DEFAULT 0 INDEX"`
+	CustomerName      string    `xorm:"VARCHAR(255) NOT NULL"`
+	OwnerID           int64     `xorm:"NOT NULL INDEX"`
+	ProjectStatus     string    `xorm:"VARCHAR(30) NOT NULL INDEX"`
+	ProjectStage      string    `xorm:"VARCHAR(30) NOT NULL DEFAULT 'demand' INDEX"`
+	ProjectState      string    `xorm:"VARCHAR(30) NOT NULL DEFAULT 'active' INDEX"`
+	StageUpdatedAt    time.Time `xorm:"DATETIME"`
+	Description       string    `xorm:"TEXT"`
+	TargetQuantity    int64     `xorm:"NOT NULL DEFAULT 0"`
+	TargetAmountFen   int64     `xorm:"NOT NULL DEFAULT 0"`
+	CustomerConfirmed bool      `xorm:"NOT NULL DEFAULT false"`
+	PlanStartAt       time.Time `xorm:"DATETIME"`
+	PlanEndAt         time.Time `xorm:"DATETIME"`
+	CreatedBy         int64     `xorm:"NOT NULL"`
+	CreatedAt         time.Time `xorm:"created"`
+	UpdatedAt         time.Time `xorm:"updated"`
 }
 
 func (Project) TableName() string { return "odm_project" }
@@ -675,6 +676,22 @@ func UpdateProjectMilestone(ctx context.Context, item *ProjectMilestone) error {
 		Update(item)
 	if err != nil {
 		return fmt.Errorf("更新项目里程碑失败: %w", err)
+	}
+	return nil
+}
+
+func UpdateProjectStageOnly(ctx context.Context, project *Project) error {
+	_, err := db.GetEngine(ctx).ID(project.ID).Cols("project_stage", "stage_updated_at", "updated_at").Update(project)
+	if err != nil {
+		return fmt.Errorf("更新项目阶段失败: %w", err)
+	}
+	return nil
+}
+
+func UpdateProjectAdvanceFields(ctx context.Context, project *Project) error {
+	_, err := db.GetEngine(ctx).ID(project.ID).Cols("target_quantity", "target_amount_fen", "customer_confirmed", "updated_at").Update(project)
+	if err != nil {
+		return fmt.Errorf("更新项目字段失败: %w", err)
 	}
 	return nil
 }

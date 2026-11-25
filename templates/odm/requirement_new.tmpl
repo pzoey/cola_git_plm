@@ -28,7 +28,7 @@
 				<div class="odm-project-new-grid">
 					<div class="required field">
 						<label for="odm-requirement-customer">客户 <span class="odm-project-new-required" aria-hidden="true">*</span></label>
-						<select id="odm-requirement-customer" name="customer_id" required {{if .IsEdit}}disabled{{end}}>
+						<select id="odm-requirement-customer" name="customer_id" required {{if or .IsEdit .ProjectLocked}}disabled{{end}}>
 							<option value="">选择客户</option>
 							{{range .Customers}}
 								<option value="{{.ID}}" {{if eq $.Form.CustomerID .ID}}selected{{end}}>{{.CustomerName}}（{{.CustomerCode}}）</option>
@@ -37,13 +37,15 @@
 					</div>
 					<div class="field">
 						<label for="odm-requirement-project">所属销售项目</label>
-						<select id="odm-requirement-project" name="project_id" {{if .IsEdit}}disabled{{end}} aria-describedby="odm-requirement-project-help">
+						<select id="odm-requirement-project" name="project_id" {{if or .IsEdit .ProjectLocked}}disabled{{end}} aria-describedby="odm-requirement-project-help">
 							<option value="0">暂不归属项目（独立需求）</option>
 							{{range .Projects}}
 								<option value="{{.ID}}" {{if eq $.Form.ProjectID .ID}}selected{{end}}>{{.ProjectCode}} · {{.ProjectName}}</option>
 							{{end}}
 						</select>
-						<div class="odm-project-new-help" id="odm-requirement-project-help">销售项目为可选项。未选择项目时，将登记为独立需求。</div>
+						{{if or .IsEdit .ProjectLocked}}<input type="hidden" name="project_id" value="{{.Form.ProjectID}}">{{end}}
+						{{if .ProjectLocked}}<input type="hidden" name="project_locked" value="1"><input type="hidden" name="customer_id" value="{{.Form.CustomerID}}">{{end}}
+						<div class="odm-project-new-help" id="odm-requirement-project-help">{{if .ProjectLocked}}已从当前销售项目带入，所属项目不可更改。{{else}}销售项目为可选项。未选择项目时，将登记为独立需求。{{end}}</div>
 					</div>
 					<div class="field">
  <label>独立需求的产品版本（可选）</label>
@@ -141,5 +143,3 @@
 </style>
 
 {{template "base/footer" .}}
-
-

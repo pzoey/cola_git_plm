@@ -6,9 +6,11 @@ package odm
 import (
 	"fmt"
 	"io"
+	"mime/multipart"
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 
 	odm_model "gitea.dev/models/odm"
 	"gitea.dev/modules/setting"
@@ -141,22 +143,64 @@ func ProjectDetail(ctx *context.Context) {
 	ctx.Data["Logs"] = detail.Logs
 	ctx.Data["Milestones"] = detail.Milestones
 	ctx.Data["LifecycleLogs"] = detail.LifecycleLogs
+	ctx.Data["Requirements"] = detail.Requirements
+	ctx.Data["ProjectAttachments"] = detail.Attachments
+	ctx.Data["StageTrack"] = detail.StageTrack
+	ctx.Data["Advance"] = detail.Advance
 	ctx.Data["AvailableProducts"] = available
+	ctx.Data["AttachmentEnabled"] = setting.Attachment.Enabled
+	ctx.Data["StageLabels"] = odm_service.ProjectStageLabelMap(ctx)
+	ctx.Data["StateLabels"] = map[string]string{"active": "正常推进", "paused": "已暂停", "terminated": "已终止", "lost": "未成交", "completed": "已完成"}
 	ctx.HTML(http.StatusOK, tplProjectDetail)
 }
 
-// ProjectLifecycleUpdate changes the project's business stage and lifecycle state.
-func ProjectLifecycleUpdate(ctx *context.Context) {
+// ProjectAdvance moves the project forward by one configured stage after field updates and AND checks.
+func ProjectAdvance(ctx *context.Context) {
 	projectID := ctx.PathParamInt64("id")
 	if !requireProjectMembership(ctx, projectID) {
 		return
 	}
-	err := odm_service.ChangeProjectLifecycle(ctx, projectID, ctx.Doer.ID,
-		ctx.FormTrim("project_stage"), ctx.FormTrim("project_state"), ctx.FormTrim("note"))
+	values := map[string]string{}
+	for _, field := range odm_service.ProjectStageFieldCatalog() {
+		if field.Writable {
+			values[field.Key] = ctx.FormString("field_" + field.Key)
+		}
+	}
+	err := odm_service.AdvanceProjectStage(ctx, odm_service.AdvanceProjectInput{
+		ProjectID: projectID,
+		ActorID:   ctx.Doer.ID,
+		Note:      ctx.FormTrim("note"),
+		Values:    values,
+	})
 	if err != nil {
 		ctx.Flash.Error(err.Error())
 	} else {
-		ctx.Flash.Success("项目生命周期已更新")
+		ctx.Flash.Success("项目已推进到下一阶段")
+	}
+	projectRedirect(ctx, projectID)
+}
+
+// ProjectAttachmentCreate uploads project-level attachments through the permission gate.
+func ProjectAttachmentCreate(ctx *context.Context) {
+	projectID := ctx.PathParamInt64("id")
+	if !requireProjectMembership(ctx, projectID) {
+		return
+	}
+	var files []*multipart.FileHeader
+	if strings.HasPrefix(ctx.Req.Header.Get("Content-Type"), "multipart/form-data") {
+		if err := ctx.Req.ParseMultipartForm(8 << 20); err != nil {
+			ctx.Flash.Error("无法读取上传文件，请检查请求大小限制后重新选择附件")
+			projectRedirect(ctx, projectID)
+			return
+		}
+		if ctx.Req.MultipartForm != nil {
+			files = ctx.Req.MultipartForm.File["attachments"]
+		}
+	}
+	if err := odm_service.SaveProjectAttachments(ctx, ctx.Doer, projectID, files); err != nil {
+		ctx.Flash.Error(err.Error())
+	} else {
+		ctx.Flash.Success("项目附件已上传")
 	}
 	projectRedirect(ctx, projectID)
 }
@@ -376,27 +420,4 @@ func ProjectMilestoneComplete(ctx *context.Context) {
 		ctx.Flash.Success("里程碑已完成")
 	}
 	projectRedirect(ctx, projectID)
-}
-
-// ProjectAIReview provides advisory analysis only; it never approves a project.
-func ProjectAIReview(ctx *context.Context) {
-	projectID := ctx.PathParamInt64("id")
-	if !requireProjectMembership(ctx, projectID) {
-		return
-	}
-	project, err := odm_model.GetProjectByID(ctx, projectID)
-	if err != nil {
-		ctx.NotFound()
-		return
-	}
-	opinion, err := odm_service.ReviewProjectWithAI(ctx, projectID, ctx.Doer.ID)
-	if err != nil {
-		ctx.Flash.Error("AI评审失败：" + err.Error())
-		projectRedirect(ctx, projectID)
-		return
-	}
-	ctx.Data["Title"] = "AI项目评审"
-	ctx.Data["Project"] = project
-	ctx.Data["AIReviewOpinion"] = opinion
-	ctx.HTML(http.StatusOK, templates.TplName("odm/project_ai_review"))
 }

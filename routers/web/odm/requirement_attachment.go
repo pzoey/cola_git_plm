@@ -82,6 +82,10 @@ func RequirementAttachmentDownload(ctx *context.Context) {
 		return
 	}
 	defer file.Close()
-	httplib.ServeUserContentByFile(ctx.Req, ctx.Resp, file, httplib.ServeHeaderOptions{Filename: attachment.Name, ContentDisposition: httplib.ContentDispositionAttachment})
+	disposition := httplib.ContentDispositionAttachment
+	if ctx.FormBool("preview") {
+		disposition = httplib.ContentDispositionInline
+	}
+	httplib.ServeUserContentByFile(ctx.Req, ctx.Resp, file, httplib.ServeHeaderOptions{Filename: attachment.Name, ContentDisposition: disposition})
 	// The native serving helper requires private cache revalidation (max-age=0).
 }

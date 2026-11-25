@@ -1,0 +1,220 @@
+{{template "admin/layout_head" (dict "pageClass" "admin odm")}}
+<div class="admin-setting-content">
+	<h4 class="ui top attached header">项目阶段配置</h4>
+	<div class="ui attached segment">
+		{{template "base/alert" .}}
+		<p>维护销售项目业务阶段、达标条件与推进填写项。条件之间为 AND。被项目占用的阶段不能删除，可以停用；停用或缺失时，历史项目仍保留原阶段标识并按标识显示名称。</p>
+		<p>数字条件支持等于、不等于、大于、大于等于、小于、小于等于。布尔条件支持是、否。销售金额类条件与填写按「元」输入，系统按分存储和比较。订单数量、订单金额为只读汇总，不能作为推进填写项，推进时也不能把汇总值手填成订单。</p>
+
+		<form class="ui form" method="post" action="{{AppSubUrl}}/-/admin/odm/project-stages">
+			{{.CsrfTokenHtml}}
+			<input type="hidden" name="id" value="0">
+			<div class="fields">
+				<div class="required four wide field"><label>阶段标识</label><input name="code" maxlength="30" required placeholder="例如 ordering"></div>
+				<div class="required four wide field"><label>阶段名称</label><input name="name" maxlength="100" required></div>
+				<div class="four wide field"><label>排序</label><input type="number" name="sort_order" value="0"></div>
+				<div class="four wide field"><label>状态</label><select name="status"><option value="enabled">启用</option><option value="disabled">停用</option></select></div>
+			</div>
+			<div class="field"><label>阶段描述</label><textarea name="description" rows="2" maxlength="2000"></textarea></div>
+			<button class="ui primary button" type="submit">新增阶段</button>
+		</form>
+
+		<div class="ui divider"></div>
+
+		{{range $stage := .ProjectStages}}
+		<div class="ui segment">
+			<form class="ui form" method="post" action="{{AppSubUrl}}/-/admin/odm/project-stages">
+				{{$.CsrfTokenHtml}}
+				<input type="hidden" name="id" value="{{$stage.ID}}">
+				<div class="fields">
+					<div class="four wide field"><label>阶段标识</label><input value="{{$stage.Code}}" disabled></div>
+					<div class="required four wide field"><label>阶段名称</label><input name="name" maxlength="100" value="{{$stage.Name}}" required></div>
+					<div class="four wide field"><label>排序</label><input type="number" name="sort_order" value="{{$stage.SortOrder}}"></div>
+					<div class="four wide field"><label>状态</label>
+						<select name="status">
+							<option value="enabled" {{if $stage.Enabled}}selected{{end}}>启用</option>
+							<option value="disabled" {{if not $stage.Enabled}}selected{{end}}>停用</option>
+						</select>
+					</div>
+				</div>
+				<div class="field"><label>阶段描述</label><textarea name="description" rows="2" maxlength="2000">{{$stage.Description}}</textarea></div>
+				<p class="muted">占用项目 {{$stage.InUseCount}} 个。{{if not $stage.CanDelete}}已被项目使用，不能删除。{{end}}</p>
+				<button class="ui button" type="submit">保存阶段</button>
+			</form>
+			{{if $stage.CanDelete}}
+			<form class="ui form tw-mt-2" method="post" action="{{AppSubUrl}}/-/admin/odm/project-stages/{{$stage.ID}}/delete" onsubmit="return confirm('确定删除该阶段？');">
+				{{$.CsrfTokenHtml}}
+				<button class="ui red button" type="submit">删除阶段</button>
+			</form>
+			{{end}}
+
+			<h5 class="tw-mt-4">达标条件（全部满足才允许进入本阶段）</h5>
+			{{if $stage.Conditions}}
+			<div class="odm-table-wrap">
+				<table class="ui very basic compact table">
+					<thead><tr><th>字段</th><th>运算符</th><th>值</th><th>操作</th></tr></thead>
+					<tbody>
+					{{range $cond := $stage.Conditions}}
+						<tr>
+							<td>{{$cond.FieldLabel}}</td>
+							<td>{{$cond.OperatorLabel}}</td>
+							<td>{{$cond.ValueLabel}}</td>
+							<td>
+								<form method="post" action="{{AppSubUrl}}/-/admin/odm/project-stages/{{$stage.ID}}/conditions/{{$cond.ID}}/delete">
+									{{$.CsrfTokenHtml}}
+									<button class="ui mini button" type="submit">删除</button>
+								</form>
+							</td>
+						</tr>
+					{{end}}
+					</tbody>
+				</table>
+			</div>
+			{{else}}
+			<p class="muted">尚未配置达标条件。没有条件时，填写项校验通过后即可进入本阶段。</p>
+			{{end}}
+			<form class="ui form tw-mt-2" method="post" action="{{AppSubUrl}}/-/admin/odm/project-stages/{{$stage.ID}}/conditions" data-stage-condition="true">
+				{{$.CsrfTokenHtml}}
+				<div class="fields">
+					<div class="required six wide field">
+						<label>字段</label>
+						<select name="field_key" required>
+							<option value="">选择字段</option>
+							{{range $field := $.StageFields}}
+								<option value="{{$field.Key}}" data-type="{{$field.ValueType}}" data-unit="{{$field.NumberUnit}}">{{$field.Label}}{{if not $field.Writable}}（只读汇总）{{end}}</option>
+							{{end}}
+						</select>
+					</div>
+					<div class="required four wide field">
+						<label>运算符</label>
+						<select name="operator" required>
+							<option value="">先选择字段</option>
+						</select>
+					</div>
+					<div class="required six wide field">
+						<label>条件值</label>
+						<input name="value" required>
+						<div class="muted tw-text-xs tw-mt-1" data-value-hint></div>
+					</div>
+				</div>
+				<button class="ui button" type="submit">添加条件</button>
+			</form>
+
+			<h5 class="tw-mt-4">推进填写项（进入本阶段时填写，与达标条件分开配置）</h5>
+			{{if $stage.Fields}}
+			<div class="odm-table-wrap">
+				<table class="ui very basic compact table">
+					<thead><tr><th>字段</th><th>必填</th><th>说明</th><th>操作</th></tr></thead>
+					<tbody>
+					{{range $field := $stage.Fields}}
+						<tr>
+							<td>{{$field.FieldLabel}}</td>
+							<td>{{if $field.Required}}必填{{else}}选填{{end}}</td>
+							<td>{{if $field.HelpText}}{{$field.HelpText}}{{else}}—{{end}}</td>
+							<td>
+								<form method="post" action="{{AppSubUrl}}/-/admin/odm/project-stages/{{$stage.ID}}/fields/{{$field.ID}}/delete">
+									{{$.CsrfTokenHtml}}
+									<button class="ui mini button" type="submit">删除</button>
+								</form>
+							</td>
+						</tr>
+					{{end}}
+					</tbody>
+				</table>
+			</div>
+			{{else}}
+			<p class="muted">尚未配置推进填写项。推进时可以不填写新字段，但仍会按更新后的项目数据检查达标条件。</p>
+			{{end}}
+			<form class="ui form tw-mt-2" method="post" action="{{AppSubUrl}}/-/admin/odm/project-stages/{{$stage.ID}}/fields">
+				{{$.CsrfTokenHtml}}
+				<div class="fields">
+					<div class="required six wide field">
+						<label>项目字段</label>
+						<select name="field_key" required>
+							<option value="">选择可填写字段</option>
+							{{range $field := $.StageFields}}
+								{{if $field.Writable}}
+									<option value="{{$field.Key}}">{{$field.Label}}</option>
+								{{end}}
+							{{end}}
+						</select>
+					</div>
+					<div class="four wide field">
+						<label>是否必填</label>
+						<select name="required">
+							<option value="">选填</option>
+							<option value="true">必填</option>
+						</select>
+					</div>
+					<div class="three wide field"><label>排序</label><input type="number" name="sort_order" value="0"></div>
+					<div class="sixteen wide field"><label>填写说明</label><input name="help_text" maxlength="500" placeholder="显示在推进弹窗中"></div>
+				</div>
+				<button class="ui button" type="submit">添加填写项</button>
+			</form>
+		</div>
+		{{else}}
+		<p class="muted">尚未配置项目阶段。迁移运行后会写入默认的 8 个历史阶段。</p>
+		{{end}}
+	</div>
+</div>
+<script>
+(function () {
+	var numberOps = [
+		{value: 'eq', label: '等于'},
+		{value: 'ne', label: '不等于'},
+		{value: 'gt', label: '大于'},
+		{value: 'gte', label: '大于等于'},
+		{value: 'lt', label: '小于'},
+		{value: 'lte', label: '小于等于'}
+	];
+	var boolOps = [
+		{value: 'is|true', label: '是'},
+		{value: 'is|false', label: '否'}
+	];
+	function fill(select, ops) {
+		select.innerHTML = '';
+		ops.forEach(function (op) {
+			var option = document.createElement('option');
+			option.value = op.value;
+			option.textContent = op.label;
+			select.appendChild(option);
+		});
+	}
+	document.querySelectorAll('form[data-stage-condition]').forEach(function (form) {
+		var field = form.querySelector('[name="field_key"]');
+		var operator = form.querySelector('[name="operator"]');
+		var value = form.querySelector('[name="value"]');
+		var hint = form.querySelector('[data-value-hint]');
+		function sync() {
+			var option = field.selectedOptions[0];
+			var type = option && option.getAttribute('data-type');
+			var unit = option && option.getAttribute('data-unit');
+			if (type === 'boolean') {
+				fill(operator, boolOps);
+				value.required = false;
+				value.value = '';
+				value.setAttribute('disabled', 'disabled');
+				if (hint) hint.textContent = '布尔条件请选择「是」或「否」。';
+			} else {
+				fill(operator, numberOps);
+				value.removeAttribute('disabled');
+				value.required = true;
+				if (hint) hint.textContent = unit === 'yuan' ? '请按元填写，系统按分比较。' : '请填写数字。';
+			}
+		}
+		field.addEventListener('change', sync);
+		form.addEventListener('submit', function () {
+			var option = field.selectedOptions[0];
+			if (option && option.getAttribute('data-type') === 'boolean') {
+				var packed = (operator.value || 'is|true').split('|');
+				operator.name = 'operator';
+				operator.value = packed[0];
+				value.removeAttribute('disabled');
+				value.value = packed[1] || 'true';
+			}
+		});
+		sync();
+	});
+})();
+</script>
+{{template "admin/layout_footer" .}}

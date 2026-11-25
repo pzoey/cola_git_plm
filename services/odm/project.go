@@ -84,6 +84,8 @@ type ProjectOrderView struct {
 	AmountText            string
 	ReceivedAmountText    string
 	OutstandingAmountText string
+	DeliveryStatusLabel   string
+	PaymentStatusLabel    string
 	Deliveries            []*odm_model.ProjectOrderDelivery
 	Payments              []*ProjectOrderPaymentView
 }
@@ -97,6 +99,7 @@ type ProjectProductView struct {
 	StatusLabel   string
 	VersionName   string
 	VersionCode   string
+	OwnerName     string
 	CanRead       bool
 }
 
@@ -114,12 +117,23 @@ type ProjectMilestoneView struct {
 }
 
 // ProjectDetailData is the project workbench payload.
+type ProjectRequirementView struct {
+	*odm_model.ProjectRequirement
+	TypeLabel   string
+	StatusLabel string
+	OwnerName   string
+}
+
 type ProjectDetailData struct {
 	Project       *ProjectSummary
 	Orders        []*ProjectOrderView
 	Products      []*ProjectProductView
 	Tasks         []*ProjectTaskItem
 	TaskTotal     int64
+	Requirements  []*ProjectRequirementView
+	Attachments   []*ProjectAttachmentView
+	StageTrack    []*ProjectStageView
+	Advance       *ProjectAdvanceContext
 	Logs          []*ProjectLogView
 	Milestones    []*ProjectMilestoneView
 	LifecycleLogs []*odm_model.ProjectLifecycleLog
@@ -268,7 +282,7 @@ func fillProjectSummary(
 	item := &ProjectSummary{
 		Project:           project,
 		StatusLabel:       ProjectStatusLabel(project.ProjectStatus),
-		StageLabel:        projectStageLabels[project.ProjectStage],
+		StageLabel:        ResolveProjectStageLabel(ctx, project.ProjectStage),
 		StateLabel:        projectStateLabels[project.ProjectState],
 		OrderCount:        orderCount,
 		OrderQuantity:     orderQuantity,
@@ -522,6 +536,8 @@ func GetProjectDetail(ctx context.Context, doer *user_model.User, projectID int6
 		}
 		view.ReceivedAmountText = FormatFen(received)
 		view.OutstandingAmountText = FormatFen(max(int64(0), order.AmountFen-received))
+		view.DeliveryStatusLabel = deriveOrderDeliveryStatus(order, view.Deliveries)
+		view.PaymentStatusLabel = deriveOrderPaymentStatus(order, received)
 		orderViews = append(orderViews, view)
 	}
 
@@ -531,7 +547,7 @@ func GetProjectDetail(ctx context.Context, doer *user_model.User, projectID int6
 	}
 	products := make([]*ProjectProductView, 0, len(productIDs))
 	for _, productID := range productIDs {
-		view := &ProjectProductView{ProductID: productID, CanRead: false}
+		view := &ProjectProductView{ProductID: productID, CanRead: false, OwnerName: "—"}
 		canRead, err := CanUserReadProduct(ctx, doer, productID)
 		if err != nil {
 			return nil, err
@@ -561,6 +577,11 @@ func GetProjectDetail(ctx context.Context, doer *user_model.User, projectID int6
 			}
 			view.VersionName = current.VersionName
 			view.VersionCode = current.VersionCode
+			if team, err := odm_model.GetProductTeamByVersionID(ctx, current.ID); err == nil && team.TeamLeaderID > 0 {
+				view.OwnerName = displayUserName(ctx, team.TeamLeaderID)
+			} else {
+				view.OwnerName = "—"
+			}
 		}
 		products = append(products, view)
 	}
@@ -596,16 +617,114 @@ func GetProjectDetail(ctx context.Context, doer *user_model.User, projectID int6
 		return nil, err
 	}
 
+	requirements, err := listProjectRequirementViews(ctx, projectID)
+	if err != nil {
+		return nil, err
+	}
+	attachments, err := ListProjectAttachmentViews(ctx, doer, projectID)
+	if err != nil {
+		return nil, err
+	}
+	stageTrack, err := BuildProjectStageTrack(ctx, summary.ProjectStage)
+	if err != nil {
+		return nil, err
+	}
+	advance, err := GetProjectAdvanceContext(ctx, summary.Project)
+	if err != nil {
+		return nil, err
+	}
+
 	return &ProjectDetailData{
 		Project:       summary,
 		Orders:        orderViews,
 		Products:      products,
 		Tasks:         tasks,
 		TaskTotal:     taskTotal,
+		Requirements:  requirements,
+		Attachments:   attachments,
+		StageTrack:    stageTrack,
+		Advance:       advance,
 		Logs:          logViews,
 		Milestones:    milestoneViews,
 		LifecycleLogs: lifecycleLogs,
 	}, nil
+}
+
+func requirementStatusLabel(status string) string {
+	switch status {
+	case odm_model.RequirementStatusOpen:
+		return "待处理"
+	case odm_model.RequirementStatusActive:
+		return "进行中"
+	case odm_model.RequirementStatusClosed:
+		return "已关闭"
+	default:
+		if status == "" {
+			return "—"
+		}
+		return status
+	}
+}
+
+func listProjectRequirementViews(ctx context.Context, projectID int64) ([]*ProjectRequirementView, error) {
+	items, _, err := odm_model.ListProjectRequirements(ctx, odm_model.RequirementListOptions{ProjectID: projectID, Page: 1, PageSize: 500})
+	if err != nil {
+		return nil, err
+	}
+	views := make([]*ProjectRequirementView, 0, len(items))
+	for _, item := range items {
+		view := &ProjectRequirementView{
+			ProjectRequirement: item,
+			TypeLabel:          item.RequirementType,
+			StatusLabel:        requirementStatusLabel(item.Status),
+			OwnerName:          displayUserName(ctx, item.OwnerID),
+		}
+		if view.TypeLabel == "" {
+			view.TypeLabel = "—"
+		}
+		views = append(views, view)
+	}
+	return views, nil
+}
+
+// deriveOrderDeliveryStatus summarizes delivery records and the order status.
+// Cancelled orders show 已取消. Otherwise: no delivery record and the order is not
+// delivered -> 未交付; some delivery records but the order is not fully delivered -> 部分交付;
+// order status is delivered, or delivered quantity covers the order quantity -> 已交付.
+func deriveOrderDeliveryStatus(order *odm_model.ProjectOrder, deliveries []*odm_model.ProjectOrderDelivery) string {
+	if order.OrderStatus == odm_model.ProjectOrderStatusCancelled {
+		return "已取消"
+	}
+	if order.OrderStatus == odm_model.ProjectOrderStatusDelivered {
+		return "已交付"
+	}
+	var shipped int64
+	for _, item := range deliveries {
+		shipped += item.Quantity
+	}
+	if len(deliveries) == 0 && shipped == 0 {
+		return "未交付"
+	}
+	if order.Quantity > 0 && shipped >= order.Quantity {
+		return "已交付"
+	}
+	return "部分交付"
+}
+
+// deriveOrderPaymentStatus compares accumulated receipts (fen) with the order amount (fen).
+// Cancelled orders show 已取消. 0 received -> 未回款; received >= amount (and amount > 0, or
+// amount is 0 but something was received) -> 已回款; otherwise 部分回款.
+func deriveOrderPaymentStatus(order *odm_model.ProjectOrder, received int64) string {
+	if order.OrderStatus == odm_model.ProjectOrderStatusCancelled {
+		return "已取消"
+	}
+	if received <= 0 {
+		return "未回款"
+	}
+	if order.AmountFen <= 0 || received >= order.AmountFen {
+		return "已回款"
+	}
+	return "部分回款"
 }
 
 func productStatusLabel(status string) string {

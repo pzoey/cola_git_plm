@@ -19,7 +19,7 @@
 				<div class="odm-detail-meta">
 					客户 {{.Project.CustomerName}}
 					· 负责人 {{.Project.OwnerName}}
- · 项目类型 {{if .ProjectTypeName}}{{.ProjectTypeName}}{{else}}未分类{{end}}
+					· 项目类型 {{if .ProjectTypeName}}{{.ProjectTypeName}}{{else}}未分类{{end}}
 					{{if not .Project.PlanStartAt.IsZero}}
 						· 计划 {{.Project.PlanStartAt.Format "2006-01-02"}}
 						{{if not .Project.PlanEndAt.IsZero}}至 {{.Project.PlanEndAt.Format "2006-01-02"}}{{end}}
@@ -27,16 +27,12 @@
 				</div>
 			</div>
 			<div class="odm-page-actions odm-project-detail-actions">
-<a class="ui button" href="{{AppSubUrl}}/odm/projects/{{.Project.ID}}/edit">编辑项目资料</a>
+				<a class="ui button" href="{{AppSubUrl}}/odm/projects/{{.Project.ID}}/edit">编辑项目资料</a>
 				<a class="odm-project-back-link" href="{{AppSubUrl}}/odm/projects">{{svg "octicon-arrow-left"}} 项目列表</a>
 				<span class="odm-project-status is-execution">{{.Project.StatusLabel}}</span>
 				<span class="odm-project-status is-stage">{{.Project.StageLabel}}</span>
 				<span class="odm-project-status is-state">{{.Project.StateLabel}}</span>
-				<form method="post" action="{{AppSubUrl}}/odm/projects/{{.Project.ID}}/ai-review" class="tw-inline-block">
-                    {{.CsrfTokenHtml}}
-                    <button class="ui button" type="submit">AI 评审</button>
-                </form>
-                <a class="ui primary button" href="{{AppSubUrl}}/odm/tasks/new?project_id={{.Project.ID}}">{{svg "octicon-plus"}} 新增任务</a>
+				<a class="ui primary button" href="{{AppSubUrl}}/odm/tasks/new?project_id={{.Project.ID}}">{{svg "octicon-plus"}} 新增任务</a>
 			</div>
 		</div>
 
@@ -76,151 +72,295 @@
 
 		<div class="odm-layout">
 			<div class="odm-layout-main">
-				<div class="ui segment odm-panel" id="project-orders">
-					<div class="odm-panel-header">
-						<div><h3 class="odm-panel-title">订单、交付与收款</h3><div class="odm-project-panel-hint">按订单查看履约进度和资金回收</div></div>
-					</div>
-					{{if .Orders}}
-						<div class="odm-table-wrap">
-							<table class="ui very basic table">
-								<thead>
-									<tr>
-										<th>订单编号</th>
-										<th>订单名称</th>
-										<th class="right aligned">数量</th>
-										<th class="right aligned">金额</th>
-										<th>状态</th>
-										<th>下单日期</th>
-									</tr>
-								</thead>
-								<tbody>
-									{{range $order := .Orders}}
+				<div class="odm-project-card-grid">
+					<div class="ui segment odm-panel" id="project-requirements">
+						<div class="odm-panel-header">
+							<div><h3 class="odm-panel-title">需求清单{{if .Requirements}}（{{len .Requirements}}）{{end}}</h3><div class="odm-project-panel-hint">当前销售项目关联的客户需求</div></div>
+							<a class="ui primary button" href="{{AppSubUrl}}/odm/requirements/new?project_id={{.Project.ID}}">{{svg "octicon-plus"}} 新增需求</a>
+						</div>
+						{{if .Requirements}}
+							<div class="odm-table-wrap">
+								<table class="ui very basic table">
+									<thead>
 										<tr>
-											<td><code>{{$order.OrderCode}}</code></td>
-											<td>{{if $order.OrderName}}{{$order.OrderName}}{{else}}—{{end}}</td>
-											<td class="right aligned">{{$order.Quantity}}</td>
-											<td class="right aligned">{{$order.AmountText}}</td>
-											<td><span class="ui mini label">{{$order.StatusLabel}}</span></td>
-											<td>{{if $order.OrderedAt.IsZero}}—{{else}}{{$order.OrderedAt.Format "2006-01-02"}}{{end}}</td>
+											<th>需求编号</th>
+											<th>需求名称</th>
+											<th>需求类型</th>
+											<th>当前状态</th>
+											<th>负责人</th>
+											<th>创建时间</th>
 										</tr>
-										<tr><td colspan="6">
-											<div class="tw-flex tw-flex-wrap tw-gap-4 tw-text-sm tw-mb-2">
-												<strong>累计收款：{{$order.ReceivedAmountText}}</strong>
-												<span>待收金额：{{$order.OutstandingAmountText}}</span>
-											</div>
-											{{if $order.Deliveries}}<div class="tw-text-sm tw-mb-2">交付记录：{{range $delivery := $order.Deliveries}}<span class="ui mini label">{{$delivery.DeliveryNo}} · {{$delivery.Quantity}} 件 · {{if eq $delivery.DeliveryStatus "accepted"}}客户已验收{{else}}已发货{{end}}</span>{{end}}</div>{{end}}
-											{{if $order.Payments}}<div class="tw-text-sm tw-mb-2">收款记录：{{range $payment := $order.Payments}}<span class="ui mini label">{{$payment.AmountText}} · {{if $payment.PaidAt.IsZero}}—{{else}}{{$payment.PaidAt.Format "2006-01-02"}}{{end}}</span>{{end}}</div>{{end}}
-											<div class="tw-flex tw-flex-wrap tw-gap-3">
-												<details class="odm-project-maintenance odm-project-inline-maintenance"><summary>登记交付</summary><form class="ui mini form" method="post" action="{{AppSubUrl}}/odm/projects/{{$.Project.ID}}/orders/{{$order.ID}}/deliveries">
-													{{$.CsrfTokenHtml}}<strong>登记交付</strong>
-													<input class="tw-mt-1" type="text" name="delivery_no" placeholder="出货单号">
-													<input class="tw-mt-1" type="number" name="quantity" min="1" required placeholder="出货数量">
-													<input class="tw-mt-1" type="date" name="delivery_at">
-													<select class="tw-mt-1" name="delivery_status"><option value="shipped">已发货</option><option value="accepted">客户已验收</option></select>
-													<input class="tw-mt-1" type="text" name="remark" placeholder="备注">
-													<button class="ui mini button tw-mt-1" type="submit">保存交付</button>
-												</form></details>
-												<details class="odm-project-maintenance odm-project-inline-maintenance"><summary>登记收款</summary><form class="ui mini form" method="post" action="{{AppSubUrl}}/odm/projects/{{$.Project.ID}}/orders/{{$order.ID}}/payments">
-													{{$.CsrfTokenHtml}}<strong>登记收款</strong>
-													<input class="tw-mt-1" type="text" name="amount" required placeholder="收款金额（元）">
-													<input class="tw-mt-1" type="date" name="paid_at">
-													<input class="tw-mt-1" type="text" name="payment_method" placeholder="收款方式">
-													<input class="tw-mt-1" type="text" name="reference_no" placeholder="流水/凭证号">
-													<input class="tw-mt-1" type="text" name="remark" placeholder="备注">
-													<button class="ui mini button tw-mt-1" type="submit">保存收款</button>
-												</form></details>
-											</div>
-										</td></tr>
-									{{end}}
-								</tbody>
-							</table>
-						</div>
-					{{else}}
-						<div class="text grey tw-mb-3">还没有关联订单。</div>
-					{{end}}
+									</thead>
+									<tbody>
+										{{range $item := .Requirements}}
+											<tr>
+												<td><code>{{$item.RequirementCode}}</code></td>
+												<td><a href="{{AppSubUrl}}/odm/requirements/{{$item.ID}}">{{$item.Title}}</a></td>
+												<td>{{$item.TypeLabel}}</td>
+												<td><span class="ui mini label">{{$item.StatusLabel}}</span></td>
+												<td>{{$item.OwnerName}}</td>
+												<td>{{DateUtils.AbsoluteShort $item.CreatedAt}}</td>
+											</tr>
+										{{end}}
+									</tbody>
+								</table>
+							</div>
+						{{else}}
+							<div class="text grey tw-mb-3">这个项目还没有关联需求。</div>
+						{{end}}
+					</div>
 
-					<details class="odm-project-maintenance odm-project-create-maintenance"><summary>新增订单</summary><form class="ui form" method="post" action="{{AppSubUrl}}/odm/projects/{{.Project.ID}}/orders">
-						{{.CsrfTokenHtml}}
-						<h4>新增订单</h4>
-						<div class="three fields">
-							<div class="field">
-								<label>订单编号</label>
-								<input type="text" name="order_code" placeholder="可留空，系统自动生成">
-							</div>
-							<div class="field">
-								<label>订单名称</label>
-								<input type="text" name="order_name">
-							</div>
-							<div class="field">
-								<label>状态</label>
-								<select name="order_status">
-									<option value="draft">草稿</option>
-									<option value="confirmed" selected>已确认</option>
-									<option value="delivered">已交付</option>
-									<option value="cancelled">已取消</option>
-								</select>
-							</div>
+					<div class="ui segment odm-panel" id="project-tasks">
+						<div class="odm-panel-header">
+							<div><h3 class="odm-panel-title">任务清单{{if .ProjectTaskTotal}}（{{.ProjectTaskTotal}}）{{end}}</h3><div class="odm-project-panel-hint">当前销售项目下的工作任务</div></div>
+							<a class="ui primary button" href="{{AppSubUrl}}/odm/tasks/new?project_id={{.Project.ID}}">{{svg "octicon-plus"}} 新增任务</a>
 						</div>
-						<div class="three fields">
-							<div class="field">
-								<label>数量</label>
-								<input type="number" name="quantity" min="0" step="1" value="0">
+						{{if .ProjectTasks}}
+							<div class="odm-table-wrap">
+								<table class="ui very basic table">
+									<thead>
+										<tr>
+											<th>任务编号</th>
+											<th>任务名称</th>
+											<th>任务类型</th>
+											<th>当前状态</th>
+											<th>处理人</th>
+											<th>关联产品</th>
+											<th>截止时间</th>
+										</tr>
+									</thead>
+									<tbody>
+										{{range $item := .ProjectTasks}}
+											<tr>
+												<td><code>{{$item.TaskCode}}</code></td>
+												<td><a href="{{AppSubUrl}}/odm/tasks/{{$item.ID}}">{{$item.TaskTitle}}</a></td>
+												<td>{{$item.TypeLabel}}</td>
+												<td><span class="ui mini label">{{$item.StatusLabel}}</span></td>
+												<td>{{if $item.AssigneeName}}{{$item.AssigneeName}}{{else}}—{{end}}</td>
+												<td>{{if $item.ProductName}}{{$item.ProductName}}{{if $item.ProductCode}}（{{$item.ProductCode}}）{{end}}{{else}}—{{end}}</td>
+												<td>{{if $item.DueAt.IsZero}}<span class="text grey">—</span>{{else}}{{$item.DueAt.Format "2006-01-02"}}{{end}}</td>
+											</tr>
+										{{end}}
+									</tbody>
+								</table>
 							</div>
-							<div class="field">
-								<label>金额（元）</label>
-								<input type="text" name="amount" placeholder="例如 36000.00">
-							</div>
-							<div class="field">
-								<label>下单日期</label>
-								<input type="date" name="ordered_at">
-							</div>
-						</div>
-						<div class="field">
-							<label>备注</label>
-							<input type="text" name="remark">
-						</div>
-						<button class="ui primary button" type="submit">添加订单</button>
-					</form></details>
+							{{if .HasMoreProjectTasks}}
+								<div class="text grey tw-text-sm tw-mt-2">这里显示最近 {{len .ProjectTasks}} 条，项目共有 {{.ProjectTaskTotal}} 个任务。</div>
+							{{end}}
+						{{else}}
+							<div class="text grey tw-mb-3">这个项目还没有任务。可以从这里创建，所属项目会自动带入。</div>
+						{{end}}
+					</div>
 				</div>
 
-
-				<div class="ui segment odm-panel" id="project-tasks">
-					<div class="odm-panel-header">
-						<h3 class="odm-panel-title">项目任务{{if .ProjectTaskTotal}}（{{.ProjectTaskTotal}}）{{end}}</h3>
-						<a class="ui primary button" href="{{AppSubUrl}}/odm/tasks/new?project_id={{.Project.ID}}">{{svg "octicon-plus"}} 新增任务</a>
+				<div class="odm-project-card-grid">
+					<div class="ui segment odm-panel" id="project-products">
+						<div class="odm-panel-header">
+							<div><h3 class="odm-panel-title">产品清单{{if .Products}}（{{len .Products}}）{{end}}</h3><div class="odm-project-panel-hint">当前项目关联的产品</div></div>
+						</div>
+						{{if .Products}}
+							<div class="odm-table-wrap">
+								<table class="ui very basic table">
+									<thead>
+										<tr>
+											<th>产品编号</th>
+											<th>产品名称</th>
+											<th>当前版本</th>
+											<th>产品状态</th>
+											<th>产品负责人</th>
+											<th>操作</th>
+										</tr>
+									</thead>
+									<tbody>
+										{{range $item := .Products}}
+											<tr>
+												{{if $item.CanRead}}
+													<td><code>{{$item.ProductCode}}</code></td>
+													<td><a href="{{AppSubUrl}}/odm/products/{{$item.ProductID}}">{{$item.ProductName}}</a></td>
+													<td>{{if $item.VersionName}}{{$item.VersionName}}{{if $item.VersionCode}}（{{$item.VersionCode}}）{{end}}{{else}}—{{end}}</td>
+													<td>{{if $item.StatusLabel}}<span class="ui mini label">{{$item.StatusLabel}}</span>{{else}}—{{end}}</td>
+													<td>{{$item.OwnerName}}</td>
+													<td>
+														<form method="post" action="{{AppSubUrl}}/odm/projects/{{$.Project.ID}}/products/{{$item.ProductID}}/remove">
+															{{$.CsrfTokenHtml}}
+															<button class="ui mini button" type="submit">取消关联</button>
+														</form>
+													</td>
+												{{else}}
+													<td colspan="6" class="text grey">暂无权限查看该产品</td>
+												{{end}}
+											</tr>
+										{{end}}
+									</tbody>
+								</table>
+							</div>
+						{{else}}
+							<div class="text grey tw-mb-3">还没有关联产品。</div>
+						{{end}}
+						{{if .AvailableProducts}}
+							<details class="odm-project-maintenance odm-project-create-maintenance tw-mt-3"><summary>关联产品</summary><form class="ui form tw-mt-3" method="post" action="{{AppSubUrl}}/odm/projects/{{.Project.ID}}/products">
+								{{.CsrfTokenHtml}}
+								<div class="field">
+									<label>添加产品</label>
+									<select name="product_id" required>
+										<option value="">选择产品</option>
+										{{range $product := .AvailableProducts}}
+											<option value="{{$product.ID}}">{{$product.ProductName}}（{{$product.ProductCode}}）</option>
+										{{end}}
+									</select>
+								</div>
+								<button class="ui primary button" type="submit">确认关联</button>
+							</form></details>
+						{{else}}
+							<div class="text grey tw-text-xs tw-mt-2">没有可继续关联的产品。可先到产品库创建或申请权限。</div>
+						{{end}}
 					</div>
-					{{if .ProjectTasks}}
+
+					<div class="ui segment odm-panel" id="project-orders">
+						<div class="odm-panel-header">
+							<div><h3 class="odm-panel-title">订单清单{{if .Orders}}（{{len .Orders}}）{{end}}</h3><div class="odm-project-panel-hint">当前项目关联的销售订单，含交付与回款归纳</div></div>
+						</div>
+						{{if .Orders}}
+							<div class="odm-table-wrap">
+								<table class="ui very basic table">
+									<thead>
+										<tr>
+											<th>订单编号</th>
+											<th>订单名称</th>
+											<th class="right aligned">数量</th>
+											<th class="right aligned">金额</th>
+											<th>交付状态</th>
+											<th>回款状态</th>
+										</tr>
+									</thead>
+									<tbody>
+										{{range $order := .Orders}}
+											<tr>
+												<td><code>{{$order.OrderCode}}</code></td>
+												<td>{{if $order.OrderName}}{{$order.OrderName}}{{else}}—{{end}}</td>
+												<td class="right aligned">{{$order.Quantity}}</td>
+												<td class="right aligned">{{$order.AmountText}}</td>
+												<td><span class="ui mini label">{{$order.DeliveryStatusLabel}}</span></td>
+												<td><span class="ui mini label">{{$order.PaymentStatusLabel}}</span></td>
+											</tr>
+											<tr><td colspan="6">
+												<div class="tw-flex tw-flex-wrap tw-gap-4 tw-text-sm tw-mb-2">
+													<span>订单状态：{{$order.StatusLabel}}</span>
+													<strong>累计收款：{{$order.ReceivedAmountText}}</strong>
+													<span>待收金额：{{$order.OutstandingAmountText}}</span>
+												</div>
+												{{if $order.Deliveries}}<div class="tw-text-sm tw-mb-2">交付记录：{{range $delivery := $order.Deliveries}}<span class="ui mini label">{{$delivery.DeliveryNo}} · {{$delivery.Quantity}} 件 · {{if eq $delivery.DeliveryStatus "accepted"}}客户已验收{{else}}已发货{{end}}</span>{{end}}</div>{{end}}
+												{{if $order.Payments}}<div class="tw-text-sm tw-mb-2">收款记录：{{range $payment := $order.Payments}}<span class="ui mini label">{{$payment.AmountText}} · {{if $payment.PaidAt.IsZero}}—{{else}}{{$payment.PaidAt.Format "2006-01-02"}}{{end}}</span>{{end}}</div>{{end}}
+												{{if ne $order.OrderStatus "cancelled"}}
+												<div class="tw-flex tw-flex-wrap tw-gap-3">
+													<details class="odm-project-maintenance odm-project-inline-maintenance"><summary>登记交付</summary><form class="ui mini form" method="post" action="{{AppSubUrl}}/odm/projects/{{$.Project.ID}}/orders/{{$order.ID}}/deliveries">
+														{{$.CsrfTokenHtml}}<strong>登记交付</strong>
+														<input class="tw-mt-1" type="text" name="delivery_no" placeholder="出货单号">
+														<input class="tw-mt-1" type="number" name="quantity" min="1" required placeholder="出货数量">
+														<input class="tw-mt-1" type="date" name="delivery_at">
+														<select class="tw-mt-1" name="delivery_status"><option value="shipped">已发货</option><option value="accepted">客户已验收</option></select>
+														<input class="tw-mt-1" type="text" name="remark" placeholder="备注">
+														<button class="ui mini button tw-mt-1" type="submit">保存交付</button>
+													</form></details>
+													<details class="odm-project-maintenance odm-project-inline-maintenance"><summary>登记收款</summary><form class="ui mini form" method="post" action="{{AppSubUrl}}/odm/projects/{{$.Project.ID}}/orders/{{$order.ID}}/payments">
+														{{$.CsrfTokenHtml}}<strong>登记收款</strong>
+														<input class="tw-mt-1" type="text" name="amount" required placeholder="收款金额（元）">
+														<input class="tw-mt-1" type="date" name="paid_at">
+														<input class="tw-mt-1" type="text" name="payment_method" placeholder="收款方式">
+														<input class="tw-mt-1" type="text" name="reference_no" placeholder="流水号">
+														<input class="tw-mt-1" type="text" name="remark" placeholder="备注">
+														<button class="ui mini button tw-mt-1" type="submit">保存收款</button>
+													</form></details>
+												</div>
+												{{end}}
+											</td></tr>
+										{{end}}
+									</tbody>
+								</table>
+							</div>
+						{{else}}
+							<div class="text grey tw-mb-3">还没有关联订单。</div>
+						{{end}}
+						<details class="odm-project-maintenance odm-project-create-maintenance"><summary>新增订单</summary><form class="ui form" method="post" action="{{AppSubUrl}}/odm/projects/{{.Project.ID}}/orders">
+							{{.CsrfTokenHtml}}
+							<h4>新增订单</h4>
+							<div class="fields">
+								<div class="required eight wide field">
+									<label>订单编号</label>
+									<input type="text" name="order_code" required>
+								</div>
+								<div class="eight wide field">
+									<label>订单名称</label>
+									<input type="text" name="order_name">
+								</div>
+							</div>
+							<div class="fields">
+								<div class="required eight wide field">
+									<label>数量</label>
+									<input type="number" name="quantity" min="0" required>
+								</div>
+								<div class="required eight wide field">
+									<label>金额（元）</label>
+									<input type="text" name="amount" required>
+								</div>
+							</div>
+							<div class="fields">
+								<div class="eight wide field">
+									<label>订单状态</label>
+									<select name="order_status">
+										<option value="draft">草稿</option>
+										<option value="confirmed">已确认</option>
+										<option value="delivered">已交付</option>
+									</select>
+								</div>
+								<div class="eight wide field">
+									<label>下单日期</label>
+									<input type="date" name="ordered_at">
+								</div>
+							</div>
+							<div class="field">
+								<label>备注</label>
+								<input type="text" name="remark">
+							</div>
+							<button class="ui primary button" type="submit">添加订单</button>
+						</form></details>
+					</div>
+				</div>
+
+				<div class="ui segment odm-panel" id="project-attachments">
+					<div class="odm-panel-header">
+						<div><h3 class="odm-panel-title">附件清单{{if .ProjectAttachments}}（{{len .ProjectAttachments}}）{{end}}</h3><div class="odm-project-panel-hint">汇总本项目附件及关联需求附件，不包含工程资料和跟进记录附件</div></div>
+					</div>
+					{{if .ProjectAttachments}}
 						<div class="odm-table-wrap">
 							<table class="ui very basic table">
 								<thead>
 									<tr>
-										<th>任务编号</th>
-										<th>任务名称</th>
-										<th>任务类型</th>
-										<th>状态</th>
-										<th>处理人</th>
-										<th>工程工单</th>
-										<th>创建时间</th>
-										<th>截止时间</th>
+										<th>文件名称</th>
+										<th>文件类型</th>
+										<th>所属来源</th>
+										<th>所属需求</th>
+										<th>上传人</th>
+										<th>上传时间</th>
+										<th>操作</th>
 									</tr>
 								</thead>
 								<tbody>
-									{{range $item := .ProjectTasks}}
+									{{range $item := .ProjectAttachments}}
 										<tr>
-											<td><code>{{$item.TaskCode}}</code></td>
+											<td>{{$item.Name}}</td>
+											<td>{{$item.FileType}}</td>
+											<td>{{$item.SourceLabel}}</td>
+											<td>{{if eq $item.Source "requirement"}}<a href="{{AppSubUrl}}/odm/requirements/{{$item.RequirementID}}">{{$item.RequirementTitle}}</a>{{else}}—{{end}}</td>
+											<td>{{$item.UploaderName}}</td>
+											<td>{{$item.CreatedAtText}}</td>
 											<td>
-												<a href="{{AppSubUrl}}/odm/tasks/{{$item.ID}}">{{$item.TaskTitle}}</a>
-											</td>
-											<td>{{$item.TypeLabel}}</td>
-											<td><span class="ui mini label">{{$item.StatusLabel}}</span></td>
-											<td>{{$item.AssigneeName}}</td>
-											<td>{{$item.IssueCount}}</td>
-											<td>{{DateUtils.AbsoluteShort $item.CreatedAt}}</td>
-											<td>
-												{{if $item.DueAt.IsZero}}
-													<span class="text grey">—</span>
+												{{if eq $item.Source "requirement"}}
+													<a href="{{AppSubUrl}}/odm/requirements/{{$item.RequirementID}}/attachments/{{$item.ID}}?preview=1" target="_blank" rel="noopener">预览</a>
+													· <a href="{{AppSubUrl}}/odm/requirements/{{$item.RequirementID}}/attachments/{{$item.ID}}">下载</a>
 												{{else}}
-													{{$item.DueAt.Format "2006-01-02"}}
+													<a href="{{AppSubUrl}}/odm/projects/{{$.Project.ID}}/attachments/{{$item.ID}}?preview=1" target="_blank" rel="noopener">预览</a>
+													· <a href="{{AppSubUrl}}/odm/projects/{{$.Project.ID}}/attachments/{{$item.ID}}">下载</a>
 												{{end}}
 											</td>
 										</tr>
@@ -228,18 +368,26 @@
 								</tbody>
 							</table>
 						</div>
-						{{if .HasMoreProjectTasks}}
-							<div class="text grey tw-text-sm tw-mt-2">这里显示最近 {{len .ProjectTasks}} 条，项目共有 {{.ProjectTaskTotal}} 个任务。</div>
-						{{end}}
 					{{else}}
-						<div class="text grey tw-mb-3">这个项目还没有任务。可以从这里创建，所属项目会自动带入。</div>
+						<div class="text grey tw-mb-3">还没有项目附件或关联需求附件。</div>
+					{{end}}
+					{{if .AttachmentEnabled}}
+					<details class="odm-project-maintenance odm-project-create-maintenance tw-mt-3"><summary>上传项目附件</summary><form class="ui form tw-mt-3" method="post" action="{{AppSubUrl}}/odm/projects/{{.Project.ID}}/attachments" enctype="multipart/form-data">
+						{{.CsrfTokenHtml}}
+						<div class="required field">
+							<label>选择文件</label>
+							<input type="file" name="attachments" multiple required>
+						</div>
+						<button class="ui primary button" type="submit">上传到本项目</button>
+					</form></details>
+					{{else}}
+						<div class="text grey tw-text-xs">系统已关闭附件上传。</div>
 					{{end}}
 				</div>
 
-
 				<div class="ui segment odm-panel" id="project-logs">
 					<div class="odm-panel-header">
-						<div><h3 class="odm-panel-title">项目跟进记录</h3><div class="odm-project-panel-hint">持续记录客户沟通、项目判断与执行结果</div></div>
+						<div><h3 class="odm-panel-title">项目跟进记录</h3><div class="odm-project-panel-hint">持续记录客户沟通、项目判断与执行结果。跟进附件不计入上方附件清单。</div></div>
 					</div>
 					{{if .Logs}}
 						{{range $log := .Logs}}
@@ -260,7 +408,6 @@
 					{{else}}
 						<div class="text grey tw-mb-3">还没有跟进记录。</div>
 					{{end}}
-
 					<details class="odm-project-maintenance odm-project-create-maintenance tw-mt-3"><summary>新增跟进记录</summary><form class="ui form tw-mt-3" method="post" action="{{AppSubUrl}}/odm/projects/{{.Project.ID}}/logs" enctype="multipart/form-data">
 						{{.CsrfTokenHtml}}
 						<div class="required field">
@@ -270,7 +417,7 @@
 						<div class="field">
 							<label>附件</label>
 							<input type="file" name="attachments" multiple>
-							<div class="help">单个文件不超过 20MB</div>
+							<div class="help">单个文件不超过 20MB。跟进附件仅在本记录中展示。</div>
 						</div>
 						<button class="ui primary button" type="submit">记录跟进</button>
 					</form></details>
@@ -283,116 +430,88 @@
 					<div class="odm-project-basic-row"><span>客户</span><strong>{{.Project.CustomerName}}</strong></div>
 					<div class="odm-project-basic-row"><span>项目负责人</span><strong>{{.Project.OwnerName}}</strong></div>
 					<div class="odm-project-basic-row"><span>执行状态</span><strong>{{.Project.StatusLabel}}</strong></div>
+					<div class="odm-project-basic-row"><span>管理状态</span><strong>{{.Project.StateLabel}}</strong></div>
+					<div class="odm-project-basic-row"><span>客户确认</span><strong>{{if .Project.CustomerConfirmed}}是{{else}}否{{end}}</strong></div>
 					<div class="odm-project-basic-row"><span>计划周期</span><strong>{{if not .Project.PlanStartAt.IsZero}}{{.Project.PlanStartAt.Format "2006-01-02"}}{{else}}未设置{{end}}{{if not .Project.PlanEndAt.IsZero}} 至 {{.Project.PlanEndAt.Format "2006-01-02"}}{{end}}</strong></div>
 				</div>
+
 				<div class="ui segment odm-panel odm-project-lifecycle-panel">
-			<div class="odm-panel-header">
-				<h3 class="odm-panel-title">项目生命周期</h3>
-				<span class="ui label">{{.Project.StageLabel}}</span>
-				<span class="ui label">{{.Project.StateLabel}}</span>
-			</div>
-			<div class="tw-flex tw-flex-wrap tw-gap-2 tw-items-center tw-mb-3">
-				<span class="ui mini {{if eq .Project.ProjectStage "demand"}}primary{{end}} label">1 客户需求</span>
-				<span class="ui mini {{if eq .Project.ProjectStage "assessment"}}primary{{end}} label">2 评估评审</span>
-				<span class="ui mini {{if eq .Project.ProjectStage "intention"}}primary{{end}} label">3 确定意向</span>
-				<span class="ui mini {{if eq .Project.ProjectStage "prototyping"}}primary{{end}} label">4 设计打样</span>
-				<span class="ui mini {{if eq .Project.ProjectStage "ordering"}}primary{{end}} label">5 正式下单</span>
-				<span class="ui mini {{if eq .Project.ProjectStage "delivery"}}primary{{end}} label">6 完工出货</span>
-				<span class="ui mini {{if eq .Project.ProjectStage "collection"}}primary{{end}} label">7 财务收款</span>
-			</div>
-			<details class="odm-project-maintenance"><summary>调整生命周期</summary><form class="ui form" method="post" action="{{AppSubUrl}}/odm/projects/{{.Project.ID}}/lifecycle">
-				{{.CsrfTokenHtml}}
-				<div class="three fields">
-					<div class="field">
-						<label>业务阶段</label>
-						<select name="project_stage">
-							<option value="demand" {{if eq .Project.ProjectStage "demand"}}selected{{end}}>客户需求</option>
-							<option value="assessment" {{if eq .Project.ProjectStage "assessment"}}selected{{end}}>评估评审</option>
-							<option value="intention" {{if eq .Project.ProjectStage "intention"}}selected{{end}}>确定意向</option>
-							<option value="prototyping" {{if eq .Project.ProjectStage "prototyping"}}selected{{end}}>设计打样</option>
-							<option value="ordering" {{if eq .Project.ProjectStage "ordering"}}selected{{end}}>正式下单</option>
-							<option value="delivery" {{if eq .Project.ProjectStage "delivery"}}selected{{end}}>完工出货</option>
-							<option value="collection" {{if eq .Project.ProjectStage "collection"}}selected{{end}}>财务收款</option>
-							<option value="closed" {{if eq .Project.ProjectStage "closed"}}selected{{end}}>业务结束</option>
-						</select>
+					<div class="odm-panel-header">
+						<h3 class="odm-panel-title">项目生命周期</h3>
+						<span class="ui label">{{.Project.StageLabel}}</span>
 					</div>
-					<div class="field">
-						<label>项目状态</label>
-						<select name="project_state">
-							<option value="active" {{if eq .Project.ProjectState "active"}}selected{{end}}>正常推进</option>
-							<option value="paused" {{if eq .Project.ProjectState "paused"}}selected{{end}}>已暂停</option>
-							<option value="terminated" {{if eq .Project.ProjectState "terminated"}}selected{{end}}>已终止</option>
-							<option value="lost" {{if eq .Project.ProjectState "lost"}}selected{{end}}>未成交</option>
-							<option value="completed" {{if eq .Project.ProjectState "completed"}}selected{{end}}>已完成</option>
-						</select>
-					</div>
-					<div class="field">
-						<label>变更说明</label>
-						<input type="text" name="note" placeholder="阶段推进、回退或状态调整原因">
-					</div>
-				</div>
-				<button class="ui primary button" type="submit">保存生命周期</button>
-			</form></details>
-			{{if .LifecycleLogs}}
-				<div class="ui relaxed divided list tw-mt-3">
-					{{range $log := .LifecycleLogs}}
-						<div class="item">
-							<div class="content">
-								<div class="header">{{if $log.FromStage}}{{$log.FromStage}}{{else}}新建{{end}} → {{$log.ToStage}} · {{$log.FromState}} → {{$log.ToState}}</div>
-								<div class="description">{{$log.Note}} · {{DateUtils.AbsoluteShort $log.CreatedAt}}</div>
+					<div class="odm-project-stage-track tw-mb-3">
+						{{range $stage := .StageTrack}}
+							<div class="odm-project-stage-item is-{{$stage.Status}} {{if not $stage.Enabled}}is-disabled{{end}}">
+								<div class="odm-project-stage-name">
+									{{$stage.Name}}
+									{{if eq $stage.Status "current"}}<span class="ui mini primary label">当前</span>{{end}}
+									{{if eq $stage.Status "done"}}<span class="ui mini label">已完成</span>{{end}}
+									{{if not $stage.Enabled}}<span class="ui mini label">已停用</span>{{end}}
+								</div>
+								{{if $stage.Description}}<div class="text grey tw-text-xs tw-mt-1">{{$stage.Description}}</div>{{end}}
 							</div>
+						{{end}}
+					</div>
+					{{if and .Advance .Advance.CanAdvance}}
+						<button class="ui primary button" type="button" data-open-advance>推进项目</button>
+					{{else}}
+						<div class="text grey tw-text-sm">{{if .Advance}}{{.Advance.BlockedReason}}{{else}}无法推进。{{end}}</div>
+					{{end}}
+					{{if .LifecycleLogs}}
+						<div class="ui relaxed divided list tw-mt-3">
+							{{range $log := .LifecycleLogs}}
+								<div class="item">
+									<div class="content">
+										<div class="header">{{if $log.FromStage}}{{or (index $.StageLabels $log.FromStage) $log.FromStage}}{{else}}新建{{end}} → {{or (index $.StageLabels $log.ToStage) $log.ToStage}}</div>
+										<div class="description">{{if $log.Note}}{{$log.Note}} · {{end}}{{DateUtils.AbsoluteShort $log.CreatedAt}}</div>
+									</div>
+								</div>
+							{{end}}
 						</div>
 					{{end}}
 				</div>
-			{{end}}
-		</div>
-				<div class="ui segment odm-panel">
-					<div class="odm-panel-header">
-						<h3 class="odm-panel-title">关联产品</h3>
-					</div>
-					{{if .Products}}
-						{{range $item := .Products}}
-							<div class="odm-side-item">
-								{{if $item.CanRead}}
-									<div>
-										<a href="{{AppSubUrl}}/odm/products/{{$item.ProductID}}"><strong>{{$item.ProductName}}</strong></a>
-										<div class="text grey tw-text-xs tw-mt-1">
-											<code>{{$item.ProductCode}}</code>
-											{{if $item.VersionName}} · {{$item.VersionName}}{{end}}
-											{{if $item.StatusLabel}} · {{$item.StatusLabel}}{{end}}
-										</div>
-									</div>
-									<form method="post" action="{{AppSubUrl}}/odm/projects/{{$.Project.ID}}/products/{{$item.ProductID}}/remove" class="tw-mt-2">
-										{{$.CsrfTokenHtml}}
-										<button class="ui mini button" type="submit">取消关联</button>
-									</form>
+
+				{{if and .Advance .Advance.CanAdvance}}
+				<dialog class="odm-advance-dialog" id="odm-project-advance-dialog">
+					<form class="ui form" method="post" action="{{AppSubUrl}}/odm/projects/{{.Project.ID}}/advance">
+						{{.CsrfTokenHtml}}
+						<h3>推进项目</h3>
+						<div class="tw-mb-3">
+							<div class="text grey tw-text-sm">当前阶段</div>
+							<div><strong>{{if .Advance.Current}}{{.Advance.Current.Name}}{{else}}{{.Project.StageLabel}}{{end}}</strong></div>
+							{{if and .Advance.Current .Advance.Current.Description}}<div class="text grey tw-text-xs tw-mt-1">{{.Advance.Current.Description}}</div>{{end}}
+						</div>
+						<div class="tw-mb-3">
+							<div class="text grey tw-text-sm">下一阶段</div>
+							<div><strong>{{.Advance.Next.Name}}</strong></div>
+							{{if .Advance.Next.Description}}<div class="text grey tw-text-xs tw-mt-1">{{.Advance.Next.Description}}</div>{{end}}
+						</div>
+						{{range $field := .Advance.Fields}}
+							<div class="{{if $field.Required}}required {{end}}field">
+								<label>{{$field.Label}}{{if $field.Required}} <span class="odm-project-new-required" aria-hidden="true">*</span>{{end}}</label>
+								{{if eq $field.ValueType "boolean"}}
+									<select name="field_{{$field.Key}}" {{if $field.Required}}required{{end}}>
+										<option value="false" {{if eq $field.CurrentText "否"}}selected{{end}}>否</option>
+										<option value="true" {{if eq $field.CurrentText "是"}}selected{{end}}>是</option>
+									</select>
 								{{else}}
-									<div class="text grey">暂无权限查看该产品</div>
+									<input type="text" name="field_{{$field.Key}}" value="{{$field.CurrentText}}" {{if $field.Required}}required{{end}} {{if eq $field.NumberUnit "yuan"}}placeholder="请按元填写"{{end}}>
 								{{end}}
+								{{if $field.HelpText}}<div class="help">{{$field.HelpText}}{{if $field.CurrentText}} 当前值：{{$field.CurrentText}}{{end}}</div>{{end}}
 							</div>
 						{{end}}
-					{{else}}
-						<div class="text grey tw-mb-3">还没有关联产品。</div>
-					{{end}}
-
-					{{if .AvailableProducts}}
-						<details class="odm-project-maintenance odm-project-side-maintenance"><summary>关联产品</summary><form class="ui form tw-mt-3" method="post" action="{{AppSubUrl}}/odm/projects/{{.Project.ID}}/products">
-							{{.CsrfTokenHtml}}
-							<div class="field">
-								<label>添加产品</label>
-								<select name="product_id" required>
-									<option value="">选择产品</option>
-									{{range $product := .AvailableProducts}}
-										<option value="{{$product.ID}}">{{$product.ProductName}}（{{$product.ProductCode}}）</option>
-									{{end}}
-								</select>
-							</div>
-							<button class="ui primary button" type="submit">确认关联</button>
-						</form></details>
-					{{else}}
-						<div class="text grey tw-text-xs tw-mt-2">没有可继续关联的产品。可先到产品库创建或申请权限。</div>
-					{{end}}
-				</div>
+						<div class="field">
+							<label>推进说明</label>
+							<input type="text" name="note" maxlength="500" placeholder="可选">
+						</div>
+						<div class="tw-flex tw-gap-2 tw-mt-3">
+							<button class="ui primary button" type="submit">确认推进</button>
+							<button class="ui button" type="button" data-close-advance>取消</button>
+						</div>
+					</form>
+				</dialog>
+				{{end}}
 
 				<div class="ui segment odm-panel">
 					<div class="odm-panel-header">
@@ -438,5 +557,30 @@
 	</div>
 </div>
 
-{{template "base/footer" .}}
+<style>
+.odm-project-card-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+.odm-project-card-grid > .odm-panel { margin: 0; min-width: 0; }
+.odm-project-stage-track { display: flex; flex-direction: column; gap: 8px; }
+.odm-project-stage-item { padding: 8px 10px; border: 1px solid var(--color-secondary, #d0d7de); border-radius: 6px; }
+.odm-project-stage-item.is-done { opacity: 0.78; }
+.odm-project-stage-item.is-current { border-color: var(--color-primary, #0969da); background: var(--color-primary-bg, #ddf4ff); }
+.odm-project-stage-item.is-upcoming { opacity: 0.7; }
+.odm-project-stage-name { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-weight: 600; }
+.odm-advance-dialog { width: min(520px, 92vw); border: 1px solid var(--color-secondary, #d0d7de); border-radius: 8px; padding: 20px; }
+.odm-advance-dialog::backdrop { background: rgb(0 0 0 / 45%); }
+@media (max-width: 1100px) { .odm-project-card-grid { grid-template-columns: 1fr; } }
+</style>
+<script>
+(function () {
+	var dialog = document.getElementById('odm-project-advance-dialog');
+	if (!dialog) return;
+	document.querySelectorAll('[data-open-advance]').forEach(function (btn) {
+		btn.addEventListener('click', function () { if (dialog.showModal) { dialog.showModal(); } });
+	});
+	document.querySelectorAll('[data-close-advance]').forEach(function (btn) {
+		btn.addEventListener('click', function () { dialog.close(); });
+	});
+})();
+</script>
 
+{{template "base/footer" .}}
