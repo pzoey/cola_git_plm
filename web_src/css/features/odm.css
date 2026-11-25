@@ -2434,6 +2434,12 @@ a.odm-stat-card.ui.segment:hover {
   background: var(--color-body);
 }
 
+.odm-organization img[data-person-avatar] {
+  width: 32px;
+  height: 32px;
+  object-fit: cover;
+}
+
 .odm-organization dialog::backdrop {
   background: rgb(0 0 0 / 45%);
 }
