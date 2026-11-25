@@ -503,6 +503,9 @@ type ProjectTaskListOptions struct {
 	Keyword  string
 	Page     int
 	PageSize int
+	// DataScope is the unified data permission condition of the caller. When it
+	// is nil the legacy team-visible condition is used.
+	DataScope builder.Cond
 }
 
 // ProjectTaskItem is a work item with display fields for the list page.
@@ -579,7 +582,11 @@ func ListProjectTasks(
 		))
 	}
 
-	cond = cond.And(builder.Expr("project_id IN (SELECT pt.project_id FROM odm_project_team pt INNER JOIN odm_project_team_member pm ON pm.project_team_id = pt.id WHERE pm.user_id = ?)", opts.UserID))
+	if opts.DataScope != nil {
+		cond = cond.And(opts.DataScope)
+	} else {
+		cond = cond.And(odm_model.ProjectTeamScopeCond(opts.UserID))
+	}
 	engine := db.GetEngine(ctx)
 	total, err := engine.Where(cond).Count(new(odm_model.ProjectTask))
 	if err != nil {

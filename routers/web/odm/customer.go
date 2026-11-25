@@ -42,7 +42,7 @@ func CustomerList(ctx *context.Context) {
 		status = ""
 	}
 
-	customers, total, err := odm_service.ListCustomers(ctx, odm_model.CustomerListOptions{
+	customers, total, err := odm_service.ListCustomersForUser(ctx, ctx.Doer, odm_model.CustomerListOptions{
 		Keyword:  keyword,
 		Status:   status,
 		Page:     page,
@@ -85,7 +85,7 @@ func CustomerEdit(ctx *context.Context) {
 		ctx.NotFound()
 		return
 	}
-	customer, err := odm_service.GetCustomer(ctx, id)
+	customer, err := odm_service.GetCustomerForUser(ctx, ctx.Doer, id)
 	if err != nil {
 		ctx.NotFound()
 		return
@@ -117,7 +117,7 @@ func CustomerUpdate(ctx *context.Context) {
 		ctx.NotFound()
 		return
 	}
-	customer, err := odm_service.GetCustomer(ctx, id)
+	customer, err := odm_service.GetCustomerForUser(ctx, ctx.Doer, id)
 	if err != nil {
 		ctx.NotFound()
 		return
@@ -193,7 +193,7 @@ func FrontCustomerList(ctx *context.Context) {
 	pageSize := 20
 	keyword := ctx.FormTrim("q")
 
-	customers, total, err := odm_service.ListCustomers(ctx, odm_model.CustomerListOptions{
+	customers, total, err := odm_service.ListCustomersForUser(ctx, ctx.Doer, odm_model.CustomerListOptions{
 		Keyword:  keyword,
 		Status:   "enabled",
 		Page:     page,
@@ -224,7 +224,7 @@ func FrontCustomerDetail(ctx *context.Context) {
 		ctx.NotFound()
 		return
 	}
-	customer, err := odm_service.GetCustomer(ctx, id)
+	customer, err := odm_service.GetCustomerForUser(ctx, ctx.Doer, id)
 	if err != nil {
 		ctx.NotFound()
 		return
@@ -235,12 +235,12 @@ func FrontCustomerDetail(ctx *context.Context) {
 		ctx.ServerErrorAuto(err)
 		return
 	}
-	requirements, _, err := odm_model.ListProjectRequirements(ctx, odm_model.RequirementListOptions{CustomerID: customer.ID, UserID: ctx.Doer.ID, Page: 1, PageSize: 20})
+	requirements, _, err := odm_service.ListProjectRequirementsForUser(ctx, ctx.Doer, odm_model.RequirementListOptions{CustomerID: customer.ID, Page: 1, PageSize: 20})
 	if err != nil {
 		ctx.ServerErrorAuto(err)
 		return
 	}
-	leads, _, err := odm_model.ListLeads(ctx, odm_model.LeadListOptions{CustomerID: customer.ID, UserID: ctx.Doer.ID, Page: 1, PageSize: 20})
+	leads, _, err := odm_service.ListLeadsForUser(ctx, ctx.Doer, odm_model.LeadListOptions{CustomerID: customer.ID, Page: 1, PageSize: 20})
 	if err != nil {
 		ctx.ServerErrorAuto(err)
 		return
@@ -326,7 +326,7 @@ func finishCustomerTeamAction(ctx *context.Context, err error, success string) {
 // CustomerSearchCandidates returns enabled customers for the project-create search box.
 func CustomerSearchCandidates(ctx *context.Context) {
 	keyword := ctx.FormTrim("q")
-	customers, _, err := odm_service.ListCustomers(ctx, odm_model.CustomerListOptions{
+	customers, _, err := odm_service.ListCustomersForUser(ctx, ctx.Doer, odm_model.CustomerListOptions{
 		Keyword:  keyword,
 		Status:   "enabled",
 		Page:     1,

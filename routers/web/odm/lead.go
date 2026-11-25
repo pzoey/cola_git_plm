@@ -36,7 +36,7 @@ func LeadList(ctx *context.Context) {
 	if status != "" && !odm_model.IsValidLeadStatus(status) {
 		status = ""
 	}
-	items, total, err := odm_model.ListLeads(ctx, odm_model.LeadListOptions{Keyword: keyword, Status: status, UserID: ctx.Doer.ID, Page: page, PageSize: 20})
+	items, total, err := odm_service.ListLeadsForUser(ctx, ctx.Doer, odm_model.LeadListOptions{Keyword: keyword, Status: status, Page: page, PageSize: 20})
 	if err != nil {
 		ctx.ServerErrorAuto(err)
 		return
@@ -67,7 +67,7 @@ func readLeadFields(ctx *context.Context) odm_service.LeadInput {
 }
 
 func renderLeadFields(ctx *context.Context, item *odm_model.Lead, input odm_service.LeadInput, ownerName string) {
-	customers, _, err := odm_service.ListCustomers(ctx, odm_model.CustomerListOptions{Status: "enabled", Page: 1, PageSize: 1000})
+	customers, _, err := odm_service.ListCustomersForUser(ctx, ctx.Doer, odm_model.CustomerListOptions{Status: "enabled", Page: 1, PageSize: 1000})
 	if err != nil {
 		ctx.ServerErrorAuto(err)
 		return
@@ -78,17 +78,17 @@ func renderLeadFields(ctx *context.Context, item *odm_model.Lead, input odm_serv
 			found = found || customer.ID == item.CustomerID
 		}
 		if !found {
-			if customer, err := odm_service.GetCustomer(ctx, item.CustomerID); err == nil {
+			if customer, err := odm_service.GetCustomerForUser(ctx, ctx.Doer, item.CustomerID); err == nil {
 				customers = append(customers, customer)
 			}
 		}
 	}
-	projects, _, err := odm_model.ListProjectsForUser(ctx, ctx.Doer.ID, "", "", "", 1, 1000)
+	projects, _, err := odm_service.ListVisibleProjects(ctx, ctx.Doer, "", "", "", 1, 1000)
 	if err != nil {
 		ctx.ServerErrorAuto(err)
 		return
 	}
-	requirements, _, err := odm_model.ListProjectRequirements(ctx, odm_model.RequirementListOptions{UserID: ctx.Doer.ID, Page: 1, PageSize: 1000})
+	requirements, _, err := odm_service.ListProjectRequirementsForUser(ctx, ctx.Doer, odm_model.RequirementListOptions{Page: 1, PageSize: 1000})
 	if err != nil {
 		ctx.ServerErrorAuto(err)
 		return
@@ -124,13 +124,13 @@ func loadLeadProductOptions(ctx *context.Context, currentVersionID int64) bool {
 	}
 	versions := make([]*odm_model.ProductVersion, 0)
 	for _, product := range products {
-		items, err := odm_model.ListProductVersions(ctx, product.ID)
+		items, err := odm_service.ListReadableProductVersions(ctx, ctx.Doer, product.ID)
 		if err != nil {
 			ctx.ServerErrorAuto(err)
 			return false
 		}
 		for _, version := range items {
-			allowed, err := odm_service.CanUserReadProductVersion(ctx, ctx.Doer, version.ID)
+			allowed, err := odm_service.CanReadProductVersionData(ctx, ctx.Doer, version.ID)
 			if err != nil {
 				ctx.ServerErrorAuto(err)
 				return false
@@ -154,7 +154,7 @@ func loadLeadProductOptions(ctx *context.Context, currentVersionID int64) bool {
 func LeadNew(ctx *context.Context) {
 	input := odm_service.LeadInput{OwnerID: ctx.Doer.ID}
 	if customerID := ctx.FormInt64("customer_id"); customerID > 0 {
-		if _, err := odm_service.GetCustomer(ctx, customerID); err == nil {
+		if _, err := odm_service.GetCustomerForUser(ctx, ctx.Doer, customerID); err == nil {
 			input.CustomerID = customerID
 		}
 	}

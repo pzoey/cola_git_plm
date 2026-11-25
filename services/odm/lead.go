@@ -47,17 +47,14 @@ type LeadView struct {
 	ExpectedCloseAtText string
 }
 
+// CanReadLead delegates to the unified data scope of the lead object, so the
+// configured visibility (management / team / department / all) always wins over
+// the legacy owner-and-project shortcut.
 func CanReadLead(ctx context.Context, doer *user_model.User, lead *odm_model.Lead) (bool, error) {
 	if doer == nil || lead == nil {
 		return false, nil
 	}
-	if lead.OwnerID == doer.ID || lead.CreatedBy == doer.ID {
-		return true, nil
-	}
-	if lead.ProjectID > 0 {
-		return CanReadProject(ctx, doer, lead.ProjectID)
-	}
-	return false, nil
+	return CanReadData(ctx, doer, "lead", lead.ID)
 }
 
 func EnsureCanReadLead(ctx context.Context, doer *user_model.User, lead *odm_model.Lead) error {
@@ -66,7 +63,7 @@ func EnsureCanReadLead(ctx context.Context, doer *user_model.User, lead *odm_mod
 		return err
 	}
 	if !allowed {
-		return fmt.Errorf("无权访问该线索")
+		return ErrDataScopeDenied
 	}
 	return nil
 }

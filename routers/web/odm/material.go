@@ -45,8 +45,9 @@ func MaterialList(ctx *context.Context) {
 		status = ""
 	}
 
-	materials, total, err := odm_service.ListMaterials(
+	materials, total, err := odm_service.ListMaterialsForUser(
 		ctx,
+		ctx.Doer,
 		odm_model.MaterialListOptions{
 			Keyword:    keyword,
 			Status:     status,
@@ -75,8 +76,9 @@ func MaterialList(ctx *context.Context) {
 		return
 	}
 
-	suppliers, _, err := odm_service.ListSuppliers(
+	suppliers, _, err := odm_service.ListSuppliersForUser(
 		ctx,
+		ctx.Doer,
 		odm_model.SupplierListOptions{
 			Status:   "enabled",
 			Page:     1,
@@ -138,7 +140,7 @@ func MaterialEdit(ctx *context.Context) {
 		return
 	}
 
-	material, err := odm_service.GetMaterial(ctx, id)
+	material, err := odm_service.GetMaterialForUser(ctx, ctx.Doer, id)
 	if err != nil {
 		ctx.NotFound()
 		return
@@ -185,8 +187,9 @@ func loadMaterialEditData(
 	}
 
 	// 2. 加载供应商
-	suppliers, _, err := odm_service.ListSuppliers(
+	suppliers, _, err := odm_service.ListSuppliersForUser(
 		ctx,
+		ctx.Doer,
 		odm_model.SupplierListOptions{
 			Status:   "enabled",
 			Page:     1,
@@ -227,7 +230,7 @@ func loadMaterialEditData(
 		}
 
 		if !found {
-			supplier, err := odm_service.GetSupplier(ctx, material.SupplierID)
+			supplier, err := odm_service.GetSupplierForUser(ctx, ctx.Doer, material.SupplierID)
 			if err != nil {
 				return err
 			}
@@ -287,7 +290,7 @@ func MaterialCreate(ctx *context.Context) {
 
 func MaterialUpdate(ctx *context.Context) {
 	id := ctx.PathParamInt64("id")
-	material, err := odm_service.GetMaterial(ctx, id)
+	material, err := odm_service.GetMaterialForUser(ctx, ctx.Doer, id)
 	if err != nil {
 		ctx.NotFound()
 		return

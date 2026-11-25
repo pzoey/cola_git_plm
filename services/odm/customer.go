@@ -10,6 +10,7 @@ import (
 
 	"gitea.dev/models/db"
 	odm_model "gitea.dev/models/odm"
+	user_model "gitea.dev/models/user"
 )
 
 type CustomerInput struct {
@@ -29,8 +30,31 @@ func ListCustomers(ctx context.Context, opts odm_model.CustomerListOptions) ([]*
 	return odm_model.ListCustomers(ctx, opts)
 }
 
+// ListCustomersForUser lists customers inside the caller's data scope.
+func ListCustomersForUser(ctx context.Context, doer *user_model.User, opts odm_model.CustomerListOptions) ([]*odm_model.Customer, int64, error) {
+	scope, err := DataScopeCond(ctx, doer, "customer")
+	if err != nil {
+		return nil, 0, err
+	}
+	opts.Scope = scope
+	return odm_model.ListCustomers(ctx, opts)
+}
+
 func GetCustomer(ctx context.Context, id int64) (*odm_model.Customer, error) {
 	return odm_model.GetCustomerByID(ctx, id)
+}
+
+// GetCustomerForUser loads a customer and enforces the caller's data scope.
+// Every page and API entry must use this variant.
+func GetCustomerForUser(ctx context.Context, doer *user_model.User, id int64) (*odm_model.Customer, error) {
+	customer, err := odm_model.GetCustomerByID(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if err := EnsureCanReadData(ctx, doer, "customer", id); err != nil {
+		return nil, err
+	}
+	return customer, nil
 }
 
 func CreateCustomer(ctx context.Context, input CustomerInput) error {

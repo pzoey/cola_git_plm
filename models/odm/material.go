@@ -7,6 +7,8 @@ import (
 	"time"
 
 	"gitea.dev/models/db"
+
+	"xorm.io/builder"
 )
 
 type Material struct {
@@ -60,6 +62,9 @@ type MaterialListOptions struct {
 	SupplierID    int64
 	Page          int
 	PageSize      int
+	// Scope is the unified data permission condition built by
+	// services/odm.DataScopeCond.
+	Scope builder.Cond
 }
 
 func ListMaterials(ctx context.Context, opts MaterialListOptions) ([]*Material, int64, error) {
@@ -98,6 +103,10 @@ func ListMaterials(ctx context.Context, opts MaterialListOptions) ([]*Material, 
 	if opts.SupplierID > 0 {
 		countQuery = countQuery.And("supplier_id = ?", opts.SupplierID)
 		listQuery = listQuery.And("supplier_id = ?", opts.SupplierID)
+	}
+	if opts.Scope != nil {
+		countQuery = countQuery.Where(opts.Scope)
+		listQuery = listQuery.Where(opts.Scope)
 	}
 
 	total, err := countQuery.Count(new(Material))

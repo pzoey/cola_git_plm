@@ -26,7 +26,7 @@ func prepareMailConvert(ctx *context.Context, title string) bool {
 		mailFailure(ctx, err)
 		return false
 	}
-	allCustomers, _, err := odm_service.ListCustomers(ctx, odm_model.CustomerListOptions{Status: "enabled", Page: 1, PageSize: 1000})
+	allCustomers, _, err := odm_service.ListCustomersForUser(ctx, ctx.Doer, odm_model.CustomerListOptions{Status: "enabled", Page: 1, PageSize: 1000})
 	if err != nil {
 		ctx.ServerErrorAuto(err)
 		return false
@@ -120,7 +120,7 @@ func MailToRequirementPost(ctx *context.Context) {
 }
 
 func prepareFollowupOptions(ctx *context.Context) bool {
-	requirements, _, err := odm_model.ListProjectRequirements(ctx, odm_model.RequirementListOptions{UserID: ctx.Doer.ID, Page: 1, PageSize: 1000})
+	requirements, _, err := odm_service.ListProjectRequirementsForUser(ctx, ctx.Doer, odm_model.RequirementListOptions{Page: 1, PageSize: 1000})
 	if err != nil {
 		ctx.ServerErrorAuto(err)
 		return false

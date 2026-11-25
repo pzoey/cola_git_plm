@@ -128,8 +128,9 @@ func CommitWorkspace(ctx *context.Context) {
 		return
 	}
 
-	materials, _, err := odm_service.ListMaterials(
+	materials, _, err := odm_service.ListMaterialsForUser(
 		ctx,
+		ctx.Doer,
 		odm_model.MaterialListOptions{
 			Status:   "enabled",
 			Page:     1,

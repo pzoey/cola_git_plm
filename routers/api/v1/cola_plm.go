@@ -120,7 +120,7 @@ func colaMailStatus(ctx *webctx.APIContext) {
 }
 
 func colaCustomerProjects(ctx *webctx.APIContext) {
-	customer, err := odm_service.GetCustomer(ctx, ctx.PathParamInt64("id"))
+	customer, err := odm_service.GetCustomerForUser(ctx, ctx.Doer, ctx.PathParamInt64("id"))
 	if err != nil {
 		ctx.APIErrorNotFound()
 		return
@@ -162,7 +162,7 @@ func colaCustomerRequirements(ctx *webctx.APIContext) {
 		return
 	}
 	page := colaPage(ctx)
-	rows, total, err := odm_model.ListProjectRequirements(ctx, odm_model.RequirementListOptions{
+	rows, total, err := odm_service.ListProjectRequirementsForUser(ctx, ctx.Doer, odm_model.RequirementListOptions{
 		CustomerID: id, UserID: ctx.Doer.ID, Page: page, PageSize: colaPageSize(ctx),
 	})
 	if err != nil {

@@ -34,6 +34,22 @@ type MaterialInput struct {
 }
 
 func ListMaterials(ctx context.Context, opts odm_model.MaterialListOptions) ([]*odm_model.Material, int64, error) {
+	return listMaterialsWithScope(ctx, opts)
+}
+
+// ListMaterialsForUser lists materials inside the caller's data scope.
+func ListMaterialsForUser(ctx context.Context, doer *user_model.User, opts odm_model.MaterialListOptions) ([]*odm_model.Material, int64, error) {
+	scope, err := DataScopeCond(ctx, doer, "material")
+	if err != nil {
+		return nil, 0, err
+	}
+	opts.Scope = scope
+	return listMaterialsWithScope(ctx, opts)
+}
+
+// listMaterialsWithScope runs the material list query with whatever scope the
+// caller already put into opts and decorates category and supplier names.
+func listMaterialsWithScope(ctx context.Context, opts odm_model.MaterialListOptions) ([]*odm_model.Material, int64, error) {
 	materials, total, err := odm_model.ListMaterials(ctx, opts)
 	if err != nil {
 		return nil, 0, err
@@ -59,9 +75,23 @@ func ListMaterials(ctx context.Context, opts odm_model.MaterialListOptions) ([]*
 }
 
 func GetMaterial(ctx context.Context, id int64) (*odm_model.Material, error) {
+	return getMaterialWithScope(ctx, nil, id)
+}
+
+// GetMaterialForUser loads a material and enforces the caller's data scope.
+func GetMaterialForUser(ctx context.Context, doer *user_model.User, id int64) (*odm_model.Material, error) {
+	return getMaterialWithScope(ctx, doer, id)
+}
+
+func getMaterialWithScope(ctx context.Context, doer *user_model.User, id int64) (*odm_model.Material, error) {
 	material, err := odm_model.GetMaterialByID(ctx, id)
 	if err != nil {
 		return nil, err
+	}
+	if doer != nil {
+		if err := EnsureCanReadData(ctx, doer, "material", id); err != nil {
+			return nil, err
+		}
 	}
 	if err := enrichMaterial(ctx, material); err != nil {
 		return nil, err
@@ -115,7 +145,7 @@ func ListMaterialProductParticipations(ctx context.Context, doer *user_model.Use
 		if err != nil {
 			continue
 		}
-		canRead, err := CanUserReadProduct(ctx, doer, product.ID)
+		canRead, err := CanReadProductData(ctx, doer, product.ID)
 		if err != nil {
 			return nil, err
 		}

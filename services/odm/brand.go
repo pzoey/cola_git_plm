@@ -104,8 +104,33 @@ func ListBrands(ctx context.Context, opts odm_model.BrandListOptions) ([]*odm_mo
 	return odm_model.ListBrands(ctx, opts)
 }
 
+// ListBrandsForUser lists brands inside the caller's data scope.
+func ListBrandsForUser(ctx context.Context, doer *user_model.User, opts odm_model.BrandListOptions) ([]*odm_model.Brand, int64, error) {
+	if opts.Status != "" && !odm_model.IsValidBrandStatus(opts.Status) {
+		opts.Status = ""
+	}
+	scope, err := DataScopeCond(ctx, doer, "brand")
+	if err != nil {
+		return nil, 0, err
+	}
+	opts.Scope = scope
+	return odm_model.ListBrands(ctx, opts)
+}
+
 func GetBrand(ctx context.Context, id int64) (*odm_model.Brand, error) {
 	return odm_model.GetBrandByID(ctx, id)
+}
+
+// GetBrandForUser loads a brand and enforces the caller's data scope.
+func GetBrandForUser(ctx context.Context, doer *user_model.User, id int64) (*odm_model.Brand, error) {
+	brand, err := odm_model.GetBrandByID(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if err := EnsureCanReadData(ctx, doer, "brand", id); err != nil {
+		return nil, err
+	}
+	return brand, nil
 }
 
 func ListCustomerBrands(ctx context.Context, customerID int64) ([]*odm_model.Brand, error) {

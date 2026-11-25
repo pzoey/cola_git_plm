@@ -203,7 +203,11 @@ func ListProjectAttachmentViews(ctx context.Context, doer *user_model.User, proj
 	if err != nil {
 		return nil, err
 	}
-	requirements, _, err := odm_model.ListProjectRequirements(ctx, odm_model.RequirementListOptions{ProjectID: projectID, Page: 1, PageSize: 1000})
+	requirementScope, err := DataScopeCond(ctx, doer, "requirement")
+	if err != nil {
+		return nil, err
+	}
+	requirements, _, err := odm_model.ListProjectRequirements(ctx, odm_model.RequirementListOptions{ProjectID: projectID, Scope: requirementScope, Page: 1, PageSize: 1000})
 	if err != nil {
 		return nil, err
 	}

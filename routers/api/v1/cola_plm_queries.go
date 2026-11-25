@@ -39,7 +39,7 @@ func colaSearchCustomers(ctx *webctx.APIContext) {
 		return
 	}
 	page, size := colaPage(ctx), colaPageSize(ctx)
-	rows, total, err := odm_service.ListCustomers(ctx, odm_model.CustomerListOptions{
+	rows, total, err := odm_service.ListCustomersForUser(ctx, ctx.Doer, odm_model.CustomerListOptions{
 		Keyword:ctx.FormString("q"), Code:ctx.FormString("code"), Name:ctx.FormString("name"),
 		ContactName:ctx.FormString("contact_name"), ContactEmail:colaContactEmail(ctx),
 		Status:ctx.FormString("status"), Page:page, PageSize:size,
@@ -51,7 +51,7 @@ func colaSearchCustomers(ctx *webctx.APIContext) {
 }
 
 func colaCustomerDetail(ctx *webctx.APIContext) {
-	row, err := odm_service.GetCustomer(ctx, ctx.PathParamInt64("id"))
+	row, err := odm_service.GetCustomerForUser(ctx, ctx.Doer, ctx.PathParamInt64("id"))
 	if err != nil { ctx.APIErrorNotFound(); return }
 	ctx.JSON(http.StatusOK, colaCustomerSummary(row))
 }
@@ -64,7 +64,7 @@ func colaProjectSummary(row *odm_model.Project) map[string]any {
 
 func colaSearchProjects(ctx *webctx.APIContext) {
 	page, size := colaPage(ctx), colaPageSize(ctx)
-	rows, total, err := odm_model.ListProjectsForUser(ctx,ctx.Doer.ID,ctx.FormString("q"),ctx.FormString("status"),"",page,size,ctx.FormInt64("customer_id"))
+	rows, total, err := odm_service.ListVisibleProjects(ctx, ctx.Doer, ctx.FormString("q"), ctx.FormString("status"), "", page, size, ctx.FormInt64("customer_id"))
 	if err != nil { ctx.APIErrorInternal(err); return }
 	items := make([]map[string]any,0,len(rows))
 	for _, row := range rows { items = append(items,colaProjectSummary(row)) }
@@ -85,7 +85,7 @@ func colaProjectDetail(ctx *webctx.APIContext) {
 
 func colaSearchRequirements(ctx *webctx.APIContext) {
 	page, size := colaPage(ctx),colaPageSize(ctx)
-	rows,total,err := odm_model.ListProjectRequirements(ctx,odm_model.RequirementListOptions{
+	rows,total,err := odm_service.ListProjectRequirementsForUser(ctx, ctx.Doer, odm_model.RequirementListOptions{
 		Keyword:ctx.FormString("q"),CustomerID:ctx.FormInt64("customer_id"),Status:strings.TrimSpace(ctx.FormString("status")),
 		ProjectID:ctx.FormInt64("project_id"),UserID:ctx.Doer.ID,Page:page,PageSize:size,
 	})

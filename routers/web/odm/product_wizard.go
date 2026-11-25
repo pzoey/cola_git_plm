@@ -233,7 +233,7 @@ func renderProductEvolution(ctx *context.Context, productID int64, mode string, 
 		return
 	}
 	product.CategoryName = category.Name
-	versions, err := odm_model.ListProductVersions(ctx, productID)
+	versions, err := odm_service.ListReadableProductVersions(ctx, ctx.Doer, productID)
 	if err != nil {
 		ctx.ServerErrorAuto(err)
 		return

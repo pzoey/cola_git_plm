@@ -39,13 +39,9 @@ func EnsureCanReadRequirement(ctx context.Context, doer *user_model.User, item *
 	if doer == nil || item == nil {
 		return fmt.Errorf("无权访问该需求")
 	}
-	if item.ProjectID > 0 {
-		return EnsureCanReadProject(ctx, doer, item.ProjectID)
-	}
-	if item.OwnerID != doer.ID && item.CreatedBy != doer.ID {
-		return fmt.Errorf("无权访问该需求")
-	}
-	return nil
+	// 需求对象已在统一数据权限服务里注册了解析器（关联机会点时按机会点团队，
+	// 否则按负责人/创建人），这里直接复用，避免两处规则逐渐分叉。
+	return EnsureCanReadData(ctx, doer, "requirement", item.ID)
 }
 
 // UpdateRequirement edits content and responsibility without rewriting its source.

@@ -13,7 +13,7 @@ import (
 func ProductWorkspaceHistory(ctx *context.Context) {
 	productID := ctx.PathParamInt64("id")
 	versionID := ctx.FormInt64("version_id")
-	if err := odm_service.EnsureUserCanReadProductVersion(ctx, ctx.Doer, versionID); err != nil {
+	if err := odm_service.EnsureCanReadProductVersionData(ctx, ctx.Doer, versionID); err != nil {
 		ctx.NotFound()
 		return
 	}
@@ -29,6 +29,10 @@ func ProductWorkspaceHistory(ctx *context.Context) {
 	}
 	product, err := odm_model.GetProductByID(ctx, productID)
 	if err != nil {
+		ctx.NotFound()
+		return
+	}
+	if err := odm_service.EnsureUserCanReadProduct(ctx, ctx.Doer, product.ID); err != nil {
 		ctx.NotFound()
 		return
 	}
@@ -54,7 +58,7 @@ func ProductWorkspaceDetail(ctx *context.Context) {
 		ctx.NotFound()
 		return
 	}
-	if err := odm_service.EnsureUserCanReadProductVersion(ctx, ctx.Doer, w.ProductVersionID); err != nil {
+	if err := odm_service.EnsureCanReadProductVersionData(ctx, ctx.Doer, w.ProductVersionID); err != nil {
 		ctx.NotFound()
 		return
 	}

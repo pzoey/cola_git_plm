@@ -531,7 +531,7 @@ func ListVisibleProjectSummaries(ctx context.Context, doer *user_model.User, key
 	if doer == nil {
 		return []*ProjectSummary{}, 0, nil
 	}
-	projects, total, err := odm_model.ListProjectsForUser(ctx, doer.ID, keyword, status, stage, page, pageSize)
+	projects, total, err := ListVisibleProjects(ctx, doer, keyword, status, stage, page, pageSize)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -679,7 +679,11 @@ func countProjectRequirements(ctx context.Context, projectID int64) (int64, erro
 }
 
 func listProjectLeadViews(ctx context.Context, doer *user_model.User, projectID int64, page, pageSize int) ([]*LeadView, int64, error) {
-	items, total, err := odm_model.ListLeads(ctx, odm_model.LeadListOptions{ProjectID: projectID, Page: page, PageSize: pageSize})
+	leadScope, err := DataScopeCond(ctx, doer, "lead")
+	if err != nil {
+		return nil, 0, err
+	}
+	items, total, err := odm_model.ListLeads(ctx, odm_model.LeadListOptions{ProjectID: projectID, Scope: leadScope, Page: page, PageSize: pageSize})
 	if err != nil {
 		return nil, 0, err
 	}
@@ -730,7 +734,7 @@ func listProjectProductViewsPaged(ctx context.Context, doer *user_model.User, pr
 	products := make([]*ProjectProductView, 0, len(productIDs))
 	for _, productID := range productIDs {
 		view := &ProjectProductView{ProductID: productID, CanRead: false, OwnerName: "—"}
-		canRead, err := CanUserReadProduct(ctx, doer, productID)
+		canRead, err := CanReadProductData(ctx, doer, productID)
 		if err != nil {
 			return nil, 0, err
 		}
@@ -1153,23 +1157,27 @@ func GetWorkbenchData(ctx context.Context, doer *user_model.User) (*WorkbenchDat
 		userID = doer.ID
 	}
 
-	projectCount, err := odm_model.CountProjectsForUser(ctx, userID, "")
+	projectCount, err := CountVisibleProjects(ctx, doer, "")
 	if err != nil {
 		return nil, err
 	}
-	activeCount, err := odm_model.CountProjectsForUser(ctx, userID, odm_model.ProjectStatusInProgress)
+	activeCount, err := CountVisibleProjects(ctx, doer, odm_model.ProjectStatusInProgress)
 	if err != nil {
 		return nil, err
 	}
-	productCount, err := odm_model.CountReadableProducts(ctx, userID, "")
+	productScope, err := DataScopeCond(ctx, doer, "product")
 	if err != nil {
 		return nil, err
 	}
-	developingCount, err := odm_model.CountReadableProducts(ctx, userID, "development")
+	productCount, err := odm_model.CountProductsScoped(ctx, productScope, "")
 	if err != nil {
 		return nil, err
 	}
-	orderCount, orderAmountFen, err := odm_model.SumOrdersForUser(ctx, userID)
+	developingCount, err := odm_model.CountProductsScoped(ctx, productScope, "development")
+	if err != nil {
+		return nil, err
+	}
+	orderCount, orderAmountFen, err := SumVisibleOrders(ctx, doer)
 	if err != nil {
 		return nil, err
 	}
@@ -1185,7 +1193,7 @@ func GetWorkbenchData(ctx context.Context, doer *user_model.User) (*WorkbenchDat
 	}
 	visibleTodos := make([]*odm_model.ProjectTask, 0, len(todoRows))
 	for _, task := range todoRows {
-		allowed, err := CanReadProject(ctx, doer, task.ProjectID)
+		allowed, err := CanReadData(ctx, doer, "project_task", task.ID)
 		if err != nil {
 			return nil, err
 		}
@@ -1198,7 +1206,7 @@ func GetWorkbenchData(ctx context.Context, doer *user_model.User) (*WorkbenchDat
 		return nil, err
 	}
 
-	logs, err := odm_model.ListRecentProjectLogsForUser(ctx, userID, 8)
+	logs, err := ListRecentVisibleProjectLogs(ctx, doer, 8)
 	if err != nil {
 		return nil, err
 	}

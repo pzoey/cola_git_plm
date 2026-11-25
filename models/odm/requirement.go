@@ -10,6 +10,8 @@ import (
 	"time"
 
 	"gitea.dev/models/db"
+
+	"xorm.io/builder"
 )
 
 // RequirementStatus is independent from review and customer-confirmation states.
@@ -99,6 +101,10 @@ type RequirementListOptions struct {
 	ProjectID  int64
 	OwnerID    int64
 	UserID     int64
+	// Scope is the unified data permission condition built by
+	// services/odm.DataScopeCond. When it is set, UserID no longer restricts
+	// the query.
+	Scope      builder.Cond
 	Page       int
 	PageSize   int
 }
@@ -138,6 +144,10 @@ func ListProjectRequirements(ctx context.Context, opts RequirementListOptions) (
 		visibility := "((project_id = 0 AND (owner_id = ? OR created_by = ?)) OR project_id IN (SELECT pt.project_id FROM odm_project_team pt INNER JOIN odm_project_team_member pm ON pm.project_team_id = pt.id WHERE pm.user_id = ?))"
 		countQuery = countQuery.And(visibility, opts.UserID, opts.UserID, opts.UserID)
 		listQuery = listQuery.And(visibility, opts.UserID, opts.UserID, opts.UserID)
+	}
+	if opts.Scope != nil {
+		countQuery = countQuery.Where(opts.Scope)
+		listQuery = listQuery.Where(opts.Scope)
 	}
 	total, err := countQuery.Count(new(ProjectRequirement))
 	if err != nil {

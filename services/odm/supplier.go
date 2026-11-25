@@ -10,6 +10,7 @@ import (
 
 	"gitea.dev/models/db"
 	odm_model "gitea.dev/models/odm"
+	user_model "gitea.dev/models/user"
 )
 
 type SupplierInput struct {
@@ -26,8 +27,30 @@ func ListSuppliers(
 	return odm_model.ListSuppliers(ctx, opts)
 }
 
+// ListSuppliersForUser lists suppliers inside the caller's data scope.
+func ListSuppliersForUser(ctx context.Context, doer *user_model.User, opts odm_model.SupplierListOptions) ([]*odm_model.Supplier, int64, error) {
+	scope, err := DataScopeCond(ctx, doer, "supplier")
+	if err != nil {
+		return nil, 0, err
+	}
+	opts.Scope = scope
+	return odm_model.ListSuppliers(ctx, opts)
+}
+
 func GetSupplier(ctx context.Context, id int64) (*odm_model.Supplier, error) {
 	return odm_model.GetSupplierByID(ctx, id)
+}
+
+// GetSupplierForUser loads a supplier and enforces the caller's data scope.
+func GetSupplierForUser(ctx context.Context, doer *user_model.User, id int64) (*odm_model.Supplier, error) {
+	supplier, err := odm_model.GetSupplierByID(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if err := EnsureCanReadData(ctx, doer, "supplier", id); err != nil {
+		return nil, err
+	}
+	return supplier, nil
 }
 
 func CreateSupplier(ctx context.Context, input SupplierInput) error {

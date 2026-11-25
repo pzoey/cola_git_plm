@@ -10,6 +10,8 @@ import (
 	"time"
 
 	"gitea.dev/models/db"
+
+	"xorm.io/builder"
 )
 
 type Customer struct {
@@ -48,6 +50,9 @@ type CustomerListOptions struct {
 	Status   string
 	Page     int
 	PageSize int
+	// Scope is the unified data permission condition of the caller. It is built
+	// by services/odm.DataScopeCond and must be applied before counting.
+	Scope builder.Cond
 }
 
 func ListCustomers(ctx context.Context, opts CustomerListOptions) ([]*Customer, int64, error) {
@@ -83,6 +88,10 @@ func ListCustomers(ctx context.Context, opts CustomerListOptions) ([]*Customer, 
 			countQuery = countQuery.And(condition,value)
 			listQuery = listQuery.And(condition,value)
 		}
+	}
+	if opts.Scope != nil {
+		countQuery = countQuery.Where(opts.Scope)
+		listQuery = listQuery.Where(opts.Scope)
 	}
 	total, err := countQuery.Count(new(Customer))
 	if err != nil {

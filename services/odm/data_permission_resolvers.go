@@ -20,7 +20,7 @@ func registerDataPermissionResolvers() {
 		Key:         "project_team",
 		Name:        "机会点团队",
 		Description: "按机会点团队成员判断可见性",
-		CanRead:     CanReadProject,
+		CanRead:     projectTeamCanRead,
 	})
 	RegisterDataPermissionResolver(DataPermissionResolver{
 		Key:         "product_team",
@@ -59,7 +59,7 @@ func canReadRequirementByID(ctx context.Context, doer *user_model.User, requirem
 		return false, err
 	}
 	if requirement.ProjectID > 0 {
-		return CanReadProject(ctx, doer, requirement.ProjectID)
+		return projectTeamCanRead(ctx, doer, requirement.ProjectID)
 	}
 	return requirement.OwnerID == doer.ID || requirement.CreatedBy == doer.ID, nil
 }
@@ -72,7 +72,13 @@ func canReadLeadByID(ctx context.Context, doer *user_model.User, leadID int64) (
 	if err != nil {
 		return false, err
 	}
-	return CanReadLead(ctx, doer, lead)
+	if lead.OwnerID == doer.ID || lead.CreatedBy == doer.ID {
+		return true, nil
+	}
+	if lead.ProjectID > 0 {
+		return projectTeamCanRead(ctx, doer, lead.ProjectID)
+	}
+	return false, nil
 }
 
 func canReadProductByID(ctx context.Context, doer *user_model.User, productID int64) (bool, error) {

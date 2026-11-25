@@ -31,7 +31,7 @@ func EnsureMaterialAccess(ctx context.Context, doer *user_model.User, id int64) 
 	if doer == nil || doer.ID <= 0 {
 		return nil, fmt.Errorf("请先登录")
 	}
-	material, err := GetMaterial(ctx, id)
+	material, err := GetMaterialForUser(ctx, doer, id)
 	if err != nil {
 		return nil, err
 	}

@@ -28,7 +28,7 @@ func readRequirementFields(ctx *context.Context) odm_service.RequirementInput {
 }
 
 func renderRequirementFields(ctx *context.Context, item *odm_model.ProjectRequirement, input odm_service.RequirementInput, ownerName string) {
-	customers, _, err := odm_service.ListCustomers(ctx, odm_model.CustomerListOptions{Status: "enabled", Page: 1, PageSize: 1000})
+	customers, _, err := odm_service.ListCustomersForUser(ctx, ctx.Doer, odm_model.CustomerListOptions{Status: "enabled", Page: 1, PageSize: 1000})
 	if err != nil {
 		ctx.ServerErrorAuto(err)
 		return
@@ -39,12 +39,12 @@ func renderRequirementFields(ctx *context.Context, item *odm_model.ProjectRequir
 			found = found || c.ID == item.CustomerID
 		}
 		if !found {
-			if c, err := odm_service.GetCustomer(ctx, item.CustomerID); err == nil {
+			if c, err := odm_service.GetCustomerForUser(ctx, ctx.Doer, item.CustomerID); err == nil {
 				customers = append(customers, c)
 			}
 		}
 	}
-	projects, _, err := odm_model.ListProjectsForUser(ctx, ctx.Doer.ID, "", "", "", 1, 1000)
+	projects, _, err := odm_service.ListVisibleProjects(ctx, ctx.Doer, "", "", "", 1, 1000)
 	if err != nil {
 		ctx.ServerErrorAuto(err)
 		return
@@ -69,13 +69,13 @@ func renderRequirementFields(ctx *context.Context, item *odm_model.ProjectRequir
 			return
 		}
 		for _, product := range products {
-			items, err := odm_model.ListProductVersions(ctx, product.ID)
+			items, err := odm_service.ListReadableProductVersions(ctx, ctx.Doer, product.ID)
 			if err != nil {
 				ctx.ServerErrorAuto(err)
 				return
 			}
 			for _, version := range items {
-				allowed, err := odm_service.CanUserReadProductVersion(ctx, ctx.Doer, version.ID)
+				allowed, err := odm_service.CanReadProductVersionData(ctx, ctx.Doer, version.ID)
 				if err != nil {
 					ctx.ServerErrorAuto(err)
 					return
@@ -195,7 +195,7 @@ func readProjectFields(ctx *context.Context) odm_service.CreateProjectInput {
 }
 
 func renderProjectFields(ctx *context.Context, item *odm_model.Project, input odm_service.CreateProjectInput) {
-	customers, _, err := odm_service.ListCustomers(ctx, odm_model.CustomerListOptions{Status: "enabled", Page: 1, PageSize: 1000})
+	customers, _, err := odm_service.ListCustomersForUser(ctx, ctx.Doer, odm_model.CustomerListOptions{Status: "enabled", Page: 1, PageSize: 1000})
 	if err != nil {
 		ctx.ServerErrorAuto(err)
 		return

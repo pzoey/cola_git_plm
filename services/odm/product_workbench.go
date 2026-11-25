@@ -150,7 +150,7 @@ func TaskWorkspaceHistory(ctx context.Context, doer *user_model.User, taskID int
 	}
 	items := make([]WorkspaceHistoryItem, 0, len(rows))
 	for _, w := range rows {
-		ok, err := CanUserReadProductVersion(ctx, doer, w.ProductVersionID)
+		ok, err := CanReadProductVersionData(ctx, doer, w.ProductVersionID)
 		if err != nil {
 			return nil, err
 		}

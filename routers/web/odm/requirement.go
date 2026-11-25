@@ -32,7 +32,7 @@ func RequirementList(ctx *context.Context) {
 	if status != "" && status != odm_model.RequirementStatusOpen && status != odm_model.RequirementStatusActive && status != odm_model.RequirementStatusClosed {
 		status = ""
 	}
-	items, total, err := odm_model.ListProjectRequirements(ctx, odm_model.RequirementListOptions{Keyword: keyword, Status: status, UserID: ctx.Doer.ID, Page: page, PageSize: 20})
+	items, total, err := odm_service.ListProjectRequirementsForUser(ctx, ctx.Doer, odm_model.RequirementListOptions{Keyword: keyword, Status: status, Page: page, PageSize: 20})
 	if err != nil {
 		ctx.ServerErrorAuto(err)
 		return
@@ -105,6 +105,10 @@ func RequirementDetail(ctx *context.Context) {
 		ctx.NotFound()
 		return
 	}
+	if err := odm_service.EnsureCanReadRequirement(ctx, ctx.Doer, item); err != nil {
+		ctx.NotFound()
+		return
+	}
 	if item.ProjectID > 0 {
 		allowed, err := odm_service.CanReadProject(ctx, ctx.Doer, item.ProjectID)
 		if err != nil {
@@ -119,7 +123,7 @@ func RequirementDetail(ctx *context.Context) {
 		ctx.NotFound()
 		return
 	}
-	customer, err := odm_service.GetCustomer(ctx, item.CustomerID)
+	customer, err := odm_service.GetCustomerForUser(ctx, ctx.Doer, item.CustomerID)
 	if err != nil {
 		ctx.ServerErrorAuto(err)
 		return
@@ -161,7 +165,7 @@ func RequirementDetail(ctx *context.Context) {
 		}
 	}
 	if item.ProductVersionID > 0 {
-		allowed, accessErr := odm_service.CanUserReadProductVersion(ctx, ctx.Doer, item.ProductVersionID)
+		allowed, accessErr := odm_service.CanReadProductVersionData(ctx, ctx.Doer, item.ProductVersionID)
 		if accessErr != nil {
 			ctx.ServerErrorAuto(accessErr)
 			return
@@ -177,7 +181,7 @@ func RequirementDetail(ctx *context.Context) {
 		ctx.ServerErrorAuto(err)
 		return
 	}
-	leads, _, err := odm_model.ListLeads(ctx, odm_model.LeadListOptions{RequirementID: item.ID, UserID: ctx.Doer.ID, Page: 1, PageSize: 50})
+	leads, _, err := odm_service.ListLeadsForUser(ctx, ctx.Doer, odm_model.LeadListOptions{RequirementID: item.ID, Page: 1, PageSize: 50})
 	if err != nil {
 		ctx.ServerErrorAuto(err)
 		return
@@ -201,6 +205,10 @@ func RequirementFollowupCreate(ctx *context.Context) {
 	id := ctx.PathParamInt64("id")
 	item, err := odm_model.GetProjectRequirementByID(ctx, id)
 	if err != nil {
+		ctx.NotFound()
+		return
+	}
+	if err := odm_service.EnsureCanReadRequirement(ctx, ctx.Doer, item); err != nil {
 		ctx.NotFound()
 		return
 	}

@@ -62,7 +62,7 @@ func CreateProductVersionFromRelease(
 		return nil, fmt.Errorf("版本编号不能为空")
 	}
 
-	if err := EnsureUserCanReadProduct(ctx, doer, input.ProductID); err != nil {
+	if err := EnsureUserInProductTeam(ctx, doer, input.ProductID); err != nil {
 		return nil, err
 	}
 	releaseLock, err := globallock.Lock(ctx, fmt.Sprintf("odm-product-upgrade-%d", input.ProductID))

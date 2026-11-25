@@ -11,6 +11,8 @@ import (
 	"time"
 
 	"gitea.dev/models/db"
+
+	"xorm.io/builder"
 )
 
 const (
@@ -53,6 +55,9 @@ type BrandListOptions struct {
 	Status     string
 	Page       int
 	PageSize   int
+	// Scope is the unified data permission condition built by
+	// services/odm.DataScopeCond.
+	Scope builder.Cond
 }
 
 func ListBrands(ctx context.Context, opts BrandListOptions) ([]*Brand, int64, error) {
@@ -79,6 +84,10 @@ func ListBrands(ctx context.Context, opts BrandListOptions) ([]*Brand, int64, er
 	if opts.Status != "" {
 		countQuery = countQuery.And("status = ?", opts.Status)
 		listQuery = listQuery.And("status = ?", opts.Status)
+	}
+	if opts.Scope != nil {
+		countQuery = countQuery.Where(opts.Scope)
+		listQuery = listQuery.Where(opts.Scope)
 	}
 
 	total, err := countQuery.Count(new(Brand))

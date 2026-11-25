@@ -36,9 +36,51 @@ func CanUserReadProduct(ctx context.Context, doer *user_model.User, productID in
 	return odm_model.UserCanReadProduct(ctx, doer.ID, productID)
 }
 
+// CanReadProductData resolves the configured data scope of a product.
+func CanReadProductData(ctx context.Context, doer *user_model.User, productID int64) (bool, error) {
+	if doer == nil || doer.ID <= 0 || productID <= 0 {
+		return false, nil
+	}
+	return CanReadData(ctx, doer, "product", productID)
+}
+
 // EnsureUserCanReadProduct returns ErrProductNotExist when the user cannot read the product.
 func EnsureUserCanReadProduct(ctx context.Context, doer *user_model.User, productID int64) error {
+	ok, err := CanReadProductData(ctx, doer, productID)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return ErrProductNotExist
+	}
+	return nil
+}
+
+// EnsureUserInProductTeam keeps the product-team write boundary unchanged:
+// data visibility must not widen who may modify a product.
+func EnsureUserInProductTeam(ctx context.Context, doer *user_model.User, productID int64) error {
 	ok, err := CanUserReadProduct(ctx, doer, productID)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return ErrProductNotExist
+	}
+	return nil
+}
+
+// CanReadProductVersionData resolves the configured data scope of a version.
+func CanReadProductVersionData(ctx context.Context, doer *user_model.User, versionID int64) (bool, error) {
+	if doer == nil || doer.ID <= 0 || versionID <= 0 {
+		return false, nil
+	}
+	return CanReadData(ctx, doer, "product_version", versionID)
+}
+
+// EnsureCanReadProductVersionData enforces the configured data scope of a
+// version on read paths (history, workspace detail).
+func EnsureCanReadProductVersionData(ctx context.Context, doer *user_model.User, versionID int64) error {
+	ok, err := CanReadProductVersionData(ctx, doer, versionID)
 	if err != nil {
 		return err
 	}

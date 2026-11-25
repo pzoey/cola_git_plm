@@ -10,6 +10,8 @@ import (
 	"time"
 
 	"gitea.dev/models/db"
+
+	"xorm.io/builder"
 )
 
 const (
@@ -99,6 +101,10 @@ type LeadListOptions struct {
 	ProjectID     int64
 	OwnerID       int64
 	UserID        int64
+	// Scope is the unified data permission condition built by
+	// services/odm.DataScopeCond. When it is set, UserID no longer restricts
+	// the query: the scope already contains the caller's identity.
+	Scope         builder.Cond
 	Page          int
 	PageSize      int
 }
@@ -138,6 +144,10 @@ func applyLeadListFilters(countQuery, listQuery db.Engine, opts LeadListOptions)
 		visibility := leadVisibilitySQL()
 		countQuery = countQuery.Where(visibility, opts.UserID, opts.UserID, opts.UserID)
 		listQuery = listQuery.Where(visibility, opts.UserID, opts.UserID, opts.UserID)
+	}
+	if opts.Scope != nil {
+		countQuery = countQuery.Where(opts.Scope)
+		listQuery = listQuery.Where(opts.Scope)
 	}
 	return countQuery, listQuery
 }

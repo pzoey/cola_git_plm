@@ -46,7 +46,7 @@ func readBrandInput(ctx *context.Context) odm_service.BrandInput {
 
 // loadBrandCustomers provides the customer selector of brand forms and filters.
 func loadBrandCustomers(ctx *context.Context, customerID int64) bool {
-	customers, _, err := odm_service.ListCustomers(ctx, odm_model.CustomerListOptions{
+	customers, _, err := odm_service.ListCustomersForUser(ctx, ctx.Doer, odm_model.CustomerListOptions{
 		Page: 1, PageSize: 1000,
 	})
 	if err != nil {
@@ -69,7 +69,7 @@ func renderBrandListPage(ctx *context.Context, admin bool) {
 		status = ""
 	}
 
-	brands, total, err := odm_service.ListBrands(ctx, odm_model.BrandListOptions{
+	brands, total, err := odm_service.ListBrandsForUser(ctx, ctx.Doer, odm_model.BrandListOptions{
 		Keyword:    keyword,
 		CustomerID: customerID,
 		Status:     status,
@@ -128,7 +128,7 @@ func BrandDetail(ctx *context.Context) {
 	if !ok {
 		return
 	}
-	customer, err := odm_service.GetCustomer(ctx, brand.CustomerID)
+	customer, err := odm_service.GetCustomerForUser(ctx, ctx.Doer, brand.CustomerID)
 	if err != nil {
 		ctx.NotFound()
 		return
@@ -152,7 +152,7 @@ func loadBrandForView(ctx *context.Context) (*odm_model.Brand, bool) {
 		ctx.NotFound()
 		return nil, false
 	}
-	brand, err := odm_service.GetBrand(ctx, id)
+	brand, err := odm_service.GetBrandForUser(ctx, ctx.Doer, id)
 	if err != nil {
 		ctx.NotFound()
 		return nil, false
@@ -272,7 +272,7 @@ func AdminBrandEdit(ctx *context.Context) {
 		ctx.NotFound()
 		return
 	}
-	brand, err := odm_service.GetBrand(ctx, id)
+	brand, err := odm_service.GetBrandForUser(ctx, ctx.Doer, id)
 	if err != nil {
 		ctx.NotFound()
 		return
@@ -292,7 +292,7 @@ func AdminBrandUpdate(ctx *context.Context) {
 		ctx.NotFound()
 		return
 	}
-	brand, err := odm_service.GetBrand(ctx, id)
+	brand, err := odm_service.GetBrandForUser(ctx, ctx.Doer, id)
 	if err != nil {
 		ctx.NotFound()
 		return

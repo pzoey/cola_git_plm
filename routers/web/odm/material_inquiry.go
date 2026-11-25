@@ -321,7 +321,7 @@ func MaterialInquiryNew(ctx *context.Context) {
 		}
 		options = append(options, inquiryMaterialOption{Material: material, Ongoing: ongoing})
 	}
-	suppliers, _, err := odm_service.ListSuppliers(ctx, odm_model.SupplierListOptions{Status: "enabled", Page: 1, PageSize: 10000})
+	suppliers, _, err := odm_service.ListSuppliersForUser(ctx, ctx.Doer, odm_model.SupplierListOptions{Status: "enabled", Page: 1, PageSize: 10000})
 	if err != nil {
 		ctx.ServerErrorAuto(err)
 		return

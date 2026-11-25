@@ -48,7 +48,7 @@ func FrontTaskList(ctx *context.Context) {
 		userID = ctx.Doer.ID
 	}
 
-	tasks, total, err := odm_service.ListProjectTasks(ctx, odm_service.ProjectTaskListOptions{
+	tasks, total, err := odm_service.ListProjectTasksForUser(ctx, ctx.Doer, odm_service.ProjectTaskListOptions{
 		UserID:   userID,
 		Scope:    scope,
 		Status:   status,
@@ -174,7 +174,7 @@ func TaskCreate(ctx *context.Context) {
 }
 
 func loadTaskFormOptions(ctx *context.Context) error {
-	projects, _, err := odm_model.ListProjectsForUser(ctx, ctx.Doer.ID, "", "", "", 1, 1000)
+	projects, _, err := odm_service.ListVisibleProjects(ctx, ctx.Doer, "", "", "", 1, 1000)
 	if err != nil {
 		return err
 	}
@@ -187,7 +187,7 @@ func loadTaskFormOptions(ctx *context.Context) error {
 	for _, product := range products {
 		productIDs = append(productIDs, product.ID)
 	}
-	versions, err := odm_model.ListProductVersionsByProductIDs(ctx, productIDs)
+	versions, err := odm_service.ListReadableProductVersionsByProductIDs(ctx, ctx.Doer, productIDs)
 	if err != nil {
 		return err
 	}
@@ -209,7 +209,7 @@ func loadTaskFormOptions(ctx *context.Context) error {
 		productProjectAttr[productID] = strings.Join(parts, ",")
 	}
 
-	leads, _, err := odm_model.ListLeads(ctx, odm_model.LeadListOptions{UserID: ctx.Doer.ID, Page: 1, PageSize: 1000})
+	leads, _, err := odm_service.ListLeadsForUser(ctx, ctx.Doer, odm_model.LeadListOptions{Page: 1, PageSize: 1000})
 	if err != nil {
 		return err
 	}

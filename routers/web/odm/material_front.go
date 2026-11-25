@@ -32,7 +32,7 @@ func FrontMaterialList(ctx *context.Context) {
 	}
 	ctx.Data["InquiryStatus"] = inquiryStatus
 
-	materials, total, err := odm_service.ListMaterials(ctx, odm_model.MaterialListOptions{
+	materials, total, err := odm_service.ListMaterialsForUser(ctx, ctx.Doer, odm_model.MaterialListOptions{
 		Keyword: keyword, InquiryStatus: inquiryStatus,
 		Status:   "enabled",
 		Page:     page,

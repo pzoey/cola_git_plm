@@ -487,7 +487,9 @@ func GetProduct(
 	return product, nil
 }
 
-// ListProducts returns filtered and paginated products visible to the user.
+// ListProducts returns filtered and paginated products inside the caller's data
+// scope. The list page, the selectors of other pages and the API all use it, so
+// a product configured as team or management never leaks through a picker.
 func ListProducts(
 	ctx context.Context,
 	doer *user_model.User,
@@ -496,11 +498,35 @@ func ListProducts(
 	pageSize int,
 	sortOrder string,
 ) ([]*odm_model.Product, int64, error) {
-	var userID int64
-	if doer != nil {
-		userID = doer.ID
+	if doer == nil || doer.ID <= 0 {
+		return []*odm_model.Product{}, 0, nil
 	}
-	return odm_model.ListProducts(ctx, userID, keyword, page, pageSize, sortOrder)
+	scope, err := DataScopeCond(ctx, doer, "product")
+	if err != nil {
+		return nil, 0, err
+	}
+	return odm_model.ListProductsScoped(ctx, scope, keyword, page, pageSize, sortOrder)
+}
+
+// ListReadableProductVersions lists the versions of one product inside the
+// caller's data scope, so a version picker never shows a version the user may
+// not read.
+func ListReadableProductVersions(ctx context.Context, doer *user_model.User, productID int64) ([]*odm_model.ProductVersion, error) {
+	scope, err := DataScopeCond(ctx, doer, "product_version")
+	if err != nil {
+		return nil, err
+	}
+	return odm_model.ListProductVersionsScoped(ctx, scope, productID)
+}
+
+// ListReadableProductVersionsByProductIDs is the multi-product variant used by
+// cross-product selectors.
+func ListReadableProductVersionsByProductIDs(ctx context.Context, doer *user_model.User, productIDs []int64) ([]*odm_model.ProductVersion, error) {
+	scope, err := DataScopeCond(ctx, doer, "product_version")
+	if err != nil {
+		return nil, err
+	}
+	return odm_model.ListProductVersionsByProductIDsScoped(ctx, scope, productIDs)
 }
 
 // ListProductAttributes returns the product-level attributes configured for a category.
@@ -523,7 +549,7 @@ func getRelatedProductDisplays(
 
 	// 1. 查询来源产品，无权读取时直接省略，不暴露任何信息。
 	if product.SourceProductID > 0 {
-		canRead, err := CanUserReadProduct(ctx, doer, product.SourceProductID)
+		canRead, err := CanReadProductData(ctx, doer, product.SourceProductID)
 		if err != nil {
 			return nil, fmt.Errorf("load source product: %w", err)
 		}
@@ -555,7 +581,7 @@ func getRelatedProductDisplays(
 	}
 
 	for _, item := range derived {
-		canRead, err := CanUserReadProduct(ctx, doer, item.ID)
+		canRead, err := CanReadProductData(ctx, doer, item.ID)
 		if err != nil {
 			return nil, fmt.Errorf("filter derived products: %w", err)
 		}
@@ -593,7 +619,7 @@ func getRelatedProductDisplays(
 	)
 
 	for _, version := range versions {
-		canReadVersion, err := CanUserReadProductVersion(ctx, doer, version.ID)
+		canReadVersion, err := CanReadProductVersionData(ctx, doer, version.ID)
 		if err != nil {
 			return nil, fmt.Errorf("filter related product versions: %w", err)
 		}
@@ -702,11 +728,8 @@ func GetProductDetail(
 		return nil, fmt.Errorf("GetProductDetail: load creator: %w", err)
 	}
 
-	// 5. 产品版本
-	versions, err := odm_model.ListProductVersions(
-		ctx,
-		product.ID,
-	)
+	// 5. 产品版本（按调用者的数据可见范围过滤）
+	versions, err := ListReadableProductVersions(ctx, doer, product.ID)
 	if err != nil {
 		return nil, fmt.Errorf("GetProductDetail: %w", err)
 	}
@@ -720,7 +743,7 @@ func GetProductDetail(
 	for _, version := range versions {
 		// Product access is not inherited across versions: expose only versions
 		// whose ProductTeam contains the current user.
-		canReadVersion, err := CanUserReadProductVersion(ctx, doer, version.ID)
+		canReadVersion, err := CanReadProductVersionData(ctx, doer, version.ID)
 		if err != nil {
 			return nil, fmt.Errorf("GetProductDetail: check product version access: %w", err)
 		}
@@ -986,7 +1009,7 @@ func UpdateProductMainInfo(ctx context.Context, doer *user_model.User, productID
 	if doer == nil {
 		return fmt.Errorf("未登录")
 	}
-	if err := EnsureUserCanReadProduct(ctx, doer, productID); err != nil {
+	if err := EnsureUserInProductTeam(ctx, doer, productID); err != nil {
 		return err
 	}
 	product, err := odm_model.GetProductByID(ctx, productID)

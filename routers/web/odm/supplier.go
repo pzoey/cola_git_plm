@@ -36,8 +36,9 @@ func SupplierList(ctx *context.Context) {
 		status = ""
 	}
 
-	suppliers, total, err := odm_service.ListSuppliers(
+	suppliers, total, err := odm_service.ListSuppliersForUser(
 		ctx,
+		ctx.Doer,
 		odm_model.SupplierListOptions{
 			Keyword:  keyword,
 			Status:   status,
@@ -79,7 +80,7 @@ func SupplierEdit(ctx *context.Context) {
 		return
 	}
 
-	supplier, err := odm_service.GetSupplier(ctx, id)
+	supplier, err := odm_service.GetSupplierForUser(ctx, ctx.Doer, id)
 	if err != nil {
 		ctx.NotFound()
 		return

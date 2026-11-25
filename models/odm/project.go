@@ -10,6 +10,8 @@ import (
 	"time"
 
 	"gitea.dev/models/db"
+
+	"xorm.io/builder"
 )
 
 const (
@@ -273,15 +275,34 @@ func ListProjectsForUser(ctx context.Context, userID int64, keyword, status, sta
 	if userID <= 0 {
 		return []*Project{}, 0, nil
 	}
+	return ListProjectsScoped(ctx, ProjectTeamScopeCond(userID), keyword, status, stage, page, pageSize, customerIDs...)
+}
+
+// ProjectTeamScopeCond is the legacy team-visible condition of a user. New
+// callers should use services/odm.DataScopeCond and pass the result to the
+// Scoped query helpers.
+func ProjectTeamScopeCond(userID int64) builder.Cond {
+	return builder.In("id", builder.Select("odm_project_team.project_id").
+		From("odm_project_team").
+		InnerJoin("odm_project_team_member", "odm_project_team_member.project_team_id = odm_project_team.id").
+		Where(builder.Eq{"odm_project_team_member.user_id": userID}))
+}
+
+// ListProjectsScoped lists projects with the caller's data permission
+// condition applied before counting and paging. A nil scope means unrestricted.
+func ListProjectsScoped(ctx context.Context, scope builder.Cond, keyword, status, stage string, page, pageSize int, customerIDs ...int64) ([]*Project, int64, error) {
 	if page <= 0 {
 		page = 1
 	}
 	if pageSize <= 0 {
 		pageSize = 20
 	}
-	condition := "id IN (SELECT pt.project_id FROM odm_project_team pt INNER JOIN odm_project_team_member pm ON pm.project_team_id = pt.id WHERE pm.user_id = ?)"
-	countQuery := db.GetEngine(ctx).Table("odm_project").Where(condition, userID)
-	listQuery := db.GetEngine(ctx).Table("odm_project").Where(condition, userID)
+	countQuery := db.GetEngine(ctx).Table("odm_project")
+	listQuery := db.GetEngine(ctx).Table("odm_project")
+	if scope != nil {
+		countQuery = countQuery.Where(scope)
+		listQuery = listQuery.Where(scope)
+	}
 	if len(customerIDs) > 0 && customerIDs[0] > 0 {
 		countQuery = countQuery.And("customer_id = ?", customerIDs[0])
 		listQuery = listQuery.And("customer_id = ?", customerIDs[0])
@@ -315,7 +336,16 @@ func CountProjectsForUser(ctx context.Context, userID int64, status string) (int
 	if userID <= 0 {
 		return 0, nil
 	}
-	q := db.GetEngine(ctx).Table("odm_project").Where("id IN (SELECT pt.project_id FROM odm_project_team pt INNER JOIN odm_project_team_member pm ON pm.project_team_id = pt.id WHERE pm.user_id = ?)", userID)
+	return CountProjectsScoped(ctx, ProjectTeamScopeCond(userID), status)
+}
+
+// CountProjectsScoped is the dashboard/statistic entry that respects the
+// caller's data permission scope.
+func CountProjectsScoped(ctx context.Context, scope builder.Cond, status string) (int64, error) {
+	q := db.GetEngine(ctx).Table("odm_project")
+	if scope != nil {
+		q = q.Where(scope)
+	}
 	if status != "" {
 		q = q.And("project_status = ?", status)
 	}
@@ -327,12 +357,21 @@ func SumOrdersForUser(ctx context.Context, userID int64) (int64, int64, error) {
 	if userID <= 0 {
 		return 0, 0, nil
 	}
+	return SumOrdersScoped(ctx, ProjectTeamScopeCond(userID))
+}
+
+// SumOrdersScoped sums orders whose project is inside the caller's scope.
+func SumOrdersScoped(ctx context.Context, projectScope builder.Cond) (int64, int64, error) {
 	type totals struct {
 		Count  int64 `xorm:"cnt"`
 		Amount int64 `xorm:"amount"`
 	}
 	t := new(totals)
-	_, err := db.GetEngine(ctx).Table("odm_project_order").Select("COUNT(*) AS cnt, COALESCE(SUM(amount_fen), 0) AS amount").Where("order_status <> ? AND project_id IN (SELECT pt.project_id FROM odm_project_team pt INNER JOIN odm_project_team_member pm ON pm.project_team_id = pt.id WHERE pm.user_id = ?)", ProjectOrderStatusCancelled, userID).Get(t)
+	q := db.GetEngine(ctx).Table("odm_project_order").Select("COUNT(*) AS cnt, COALESCE(SUM(amount_fen), 0) AS amount").Where("order_status <> ?", ProjectOrderStatusCancelled)
+	if projectScope != nil {
+		q = q.Where(builder.In("project_id", builder.Select("id").From("odm_project").Where(projectScope)))
+	}
+	_, err := q.Get(t)
 	return t.Count, t.Amount, err
 }
 
@@ -342,7 +381,17 @@ func ListRecentProjectLogsForUser(ctx context.Context, userID int64, limit int) 
 	if userID <= 0 {
 		return logs, nil
 	}
-	err := db.GetEngine(ctx).Where("project_id IN (SELECT pt.project_id FROM odm_project_team pt INNER JOIN odm_project_team_member pm ON pm.project_team_id = pt.id WHERE pm.user_id = ?)", userID).Desc("created_at").Desc("id").Limit(limit).Find(&logs)
+	return ListRecentProjectLogsScoped(ctx, ProjectTeamScopeCond(userID), limit)
+}
+
+// ListRecentProjectLogsScoped lists recent logs of projects inside the scope.
+func ListRecentProjectLogsScoped(ctx context.Context, projectScope builder.Cond, limit int) ([]*ProjectLog, error) {
+	logs := make([]*ProjectLog, 0)
+	q := db.GetEngine(ctx)
+	if projectScope != nil {
+		q = q.Where(builder.In("project_id", builder.Select("id").From("odm_project").Where(projectScope)))
+	}
+	err := q.Desc("created_at").Desc("id").Limit(limit).Find(&logs)
 	return logs, err
 }
 

@@ -119,6 +119,19 @@ func ListProducts(
 	if userID <= 0 {
 		return []*Product{}, 0, nil
 	}
+	return ListProductsScoped(ctx, readableProductCond(userID), keyword, page, pageSize, sortOrder)
+}
+
+// ListProductsScoped lists products with the caller's data permission
+// condition. A nil scope means unrestricted.
+func ListProductsScoped(
+	ctx context.Context,
+	scope builder.Cond,
+	keyword string,
+	page int,
+	pageSize int,
+	sortOrder string,
+) ([]*Product, int64, error) {
 
 	if page <= 0 {
 		page = 1
@@ -128,8 +141,12 @@ func ListProducts(
 		pageSize = 20
 	}
 
-	countQuery := db.GetEngine(ctx).Table("odm_product").Where(readableProductCond(userID))
-	listQuery := db.GetEngine(ctx).Table("odm_product").Where(readableProductCond(userID))
+	countQuery := db.GetEngine(ctx).Table("odm_product")
+	listQuery := db.GetEngine(ctx).Table("odm_product")
+	if scope != nil {
+		countQuery = countQuery.Where(scope)
+		listQuery = listQuery.Where(scope)
+	}
 
 	if keyword = strings.TrimSpace(keyword); keyword != "" {
 		like := "%" + strings.ToLower(keyword) + "%"
@@ -230,7 +247,16 @@ func CountReadableProducts(ctx context.Context, userID int64, status string) (in
 	if userID <= 0 {
 		return 0, nil
 	}
-	sess := db.GetEngine(ctx).Table("odm_product").Where(readableProductCond(userID))
+	return CountProductsScoped(ctx, readableProductCond(userID), status)
+}
+
+// CountProductsScoped counts products inside the caller's data permission
+// scope, optionally filtered by status.
+func CountProductsScoped(ctx context.Context, scope builder.Cond, status string) (int64, error) {
+	sess := db.GetEngine(ctx).Table("odm_product")
+	if scope != nil {
+		sess = sess.Where(scope)
+	}
 	if status = strings.TrimSpace(status); status != "" {
 		sess = sess.Where("product_status = ?", status)
 	}
