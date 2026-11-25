@@ -1,0 +1,124 @@
+{{template "admin/layout_head" (dict "pageClass" "admin odm")}}
+
+<div class="admin-setting-content">
+
+	<h4 class="ui top attached header flex-left-right">
+		<span class="flex-text-block">
+			{{svg "octicon-shield-check"}}
+			角色管理
+		</span>
+		<span class="flex-text-block">
+			<a class="ui small basic button" href="{{AppSubUrl}}/-/admin/odm/user-roles">用户角色分配</a>
+			<a class="ui small primary button" href="{{AppSubUrl}}/-/admin/odm/roles/new">新增角色</a>
+		</span>
+	</h4>
+
+	<div class="ui attached segment">
+		<div style="margin-bottom:16px;color:var(--color-text-secondary);">
+			角色控制可以打开哪些菜单；业务数据的可见范围由「数据权限配置」按业务对象单独决定，两者互不替代。部门归属和业务团队归属与角色完全独立，分配角色不会改变成员所在部门或团队。
+		</div>
+
+		<form class="ui form" method="get" action="{{AppSubUrl}}/-/admin/odm/roles">
+			<div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
+				<div class="ui input" style="flex:1;min-width:220px;">
+					<input type="text" name="q" value="{{.Keyword}}" placeholder="搜索角色名称、编码或描述">
+				</div>
+				<select name="status" class="ui dropdown" style="min-width:150px;">
+					<option value="">全部状态</option>
+					<option value="enabled" {{if eq .Status "enabled"}}selected{{end}}>启用</option>
+					<option value="disabled" {{if eq .Status "disabled"}}selected{{end}}>停用</option>
+				</select>
+				<button class="ui button" type="submit">{{svg "octicon-search"}} 查询</button>
+				<a class="ui button" href="{{AppSubUrl}}/-/admin/odm/roles">重置</a>
+			</div>
+		</form>
+	</div>
+
+	<div class="ui attached table segment">
+		<table class="ui very basic table">
+			<thead>
+				<tr>
+					<th>角色</th>
+					<th style="width:110px;">类型</th>
+					<th style="width:90px;">成员</th>
+					<th style="width:90px;">菜单</th>
+					<th style="width:90px;">状态</th>
+					<th style="width:80px;">排序</th>
+					<th>更新时间</th>
+					<th style="width:300px;">操作</th>
+				</tr>
+			</thead>
+			<tbody>
+				{{range .Roles}}
+				<tr>
+					<td>
+						<strong>{{.Role.Name}}</strong>
+						<div class="tw-text-secondary" style="font-size:12px;">
+							<code>{{.Role.Code}}</code>{{if .Role.Description}} · {{.Role.Description}}{{end}}
+						</div>
+					</td>
+					<td>
+						{{if .Role.IsBuiltinSystemAdmin}}
+							<span class="ui red label">系统管理员</span>
+						{{else if .Role.IsSystem}}
+							<span class="ui blue label">系统内置</span>
+						{{else}}
+							<span class="ui basic label">自定义</span>
+						{{end}}
+					</td>
+					<td><a href="{{AppSubUrl}}/-/admin/odm/roles/{{.Role.ID}}/members">{{.MemberCount}}</a></td>
+					<td>
+						{{if .Role.IsBuiltinSystemAdmin}}
+							<span class="ui basic label">全部</span>
+						{{else}}
+							<a href="{{AppSubUrl}}/-/admin/odm/roles/{{.Role.ID}}/menus">{{.MenuCount}}</a>
+						{{end}}
+					</td>
+					<td>
+						{{if .Role.Enabled}}
+							<span class="ui green label">启用</span>
+						{{else}}
+							<span class="ui grey label">停用</span>
+						{{end}}
+					</td>
+					<td>{{.Role.SortOrder}}</td>
+					<td>{{if not .Role.UpdatedAt.IsZero}}{{DateUtils.AbsoluteShort .Role.UpdatedAt}}{{end}}</td>
+					<td>
+						<div class="flex-text-block" style="flex-wrap:wrap;gap:6px;">
+							<a class="ui mini basic button" href="{{AppSubUrl}}/-/admin/odm/roles/{{.Role.ID}}/menus">菜单权限</a>
+							<a class="ui mini basic button" href="{{AppSubUrl}}/-/admin/odm/roles/{{.Role.ID}}/members">成员</a>
+							<a class="ui mini basic button" href="{{AppSubUrl}}/-/admin/odm/roles/{{.Role.ID}}/edit">编辑</a>
+							{{if .Role.IsBuiltinSystemAdmin}}
+								<span class="tw-text-secondary" style="font-size:12px;" data-tooltip-content="系统管理员角色不能被停用或删除">受保护</span>
+							{{else}}
+								{{if .Role.Enabled}}
+									<button class="ui mini basic button link-action" data-url="{{AppSubUrl}}/-/admin/odm/roles/{{.Role.ID}}/status?enabled=false" data-modal-confirm="确认停用角色「{{.Role.Name}}」？停用后持有该角色的用户立即不再获得其菜单权限。">
+										停用
+									</button>
+								{{else}}
+									<button class="ui mini basic button link-action" data-url="{{AppSubUrl}}/-/admin/odm/roles/{{.Role.ID}}/status?enabled=true">
+										启用
+									</button>
+								{{end}}
+								{{if not .Role.IsSystem}}
+									<button class="ui mini negative basic button link-action" data-url="{{AppSubUrl}}/-/admin/odm/roles/{{.Role.ID}}/delete" data-modal-confirm="确认删除角色「{{.Role.Name}}」？该角色的菜单配置和成员关系会一并删除，用户本身和业务数据不受影响。">
+										删除
+									</button>
+								{{end}}
+							{{end}}
+						</div>
+					</td>
+				</tr>
+				{{else}}
+				<tr>
+					<td colspan="8" class="center aligned">还没有角色，请先新增角色或重启服务完成内置角色初始化。</td>
+				</tr>
+				{{end}}
+			</tbody>
+		</table>
+	</div>
+
+	{{template "base/paginate" .}}
+</div>
+
+{{template "admin/layout_footer" .}}

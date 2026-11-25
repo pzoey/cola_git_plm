@@ -199,11 +199,14 @@ var (
 
 	// Do not change the startup message anymore. We guarantee the stability of this message for
 	// users wanting to parse the log themselves to be able to trace back events across gitea versions.
-	ODMDigitalEmployeeChange = define("odm:digital-employee:change", "Changed digital employee information for user {user_id}.")
-	ODMDepartmentChange = define("odm:department:change", "Changed ODM department {department_id} ({operation}).")
+	ODMDigitalEmployeeChange  = define("odm:digital-employee:change", "Changed digital employee information for user {user_id}.")
+	ODMDepartmentChange       = define("odm:department:change", "Changed ODM department {department_id} ({operation}).")
 	ODMUserOrganizationChange = define("odm:user-organization:change", "Changed ODM organization assignment for user {user_id}.")
-	ODMDataRightConfigChange = define("odm:data-right:change", "Changed ODM data right of {object_code}.")
-	ODMUserManagementChange = define("odm:user-management:change", "Changed ODM management identity of user {user_id}.")
+	ODMDataRightConfigChange  = define("odm:data-right:change", "Changed ODM data right of {object_code}.")
+	ODMUserManagementChange   = define("odm:user-management:change", "Changed ODM management identity of user {user_id}.")
+	ODMRoleChange             = define("odm:role:change", "Changed ODM role {role_code} ({operation}).")
+	ODMUserRoleChange         = define("odm:user-role:change", "Changed ODM roles of user {user_id} ({user_name}).")
+	ODMMenuResourceChange     = define("odm:menu-resource:change", "Changed ODM menu resource {menu_code}.")
 
 	SystemStartup                    = define("system:startup", "System started [Gitea {version}]")
 	SystemShutdown                   = define("system:shutdown", "System shutdown")

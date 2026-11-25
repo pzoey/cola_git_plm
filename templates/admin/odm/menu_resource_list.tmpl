@@ -1,0 +1,85 @@
+{{template "admin/layout_head" (dict "pageClass" "admin odm")}}
+
+<div class="admin-setting-content">
+
+	<h4 class="ui top attached header">
+		<div class="flex-text-block">
+			{{svg "octicon-list-unordered"}}
+			菜单资源
+		</div>
+	</h4>
+
+	<div class="ui attached segment">
+		<div style="color:var(--color-text-secondary);">
+			菜单资源由源码注册、服务启动时自动同步到数据库，这里是只读清单。管理员只能启用或停用已有菜单，不能自行新增没有对应前端页面的路径。停用的菜单不再向任何用户展示，也不会出现在角色菜单配置中可选。
+		</div>
+	</div>
+
+	<div class="ui attached table segment">
+		<table class="ui very basic table">
+			<thead>
+				<tr>
+					<th>菜单</th>
+					<th>编码</th>
+					<th>父级</th>
+					<th>路径</th>
+					<th style="width:80px;">排序</th>
+					<th style="width:110px;">注册状态</th>
+					<th style="width:80px;">状态</th>
+					<th style="width:100px;">操作</th>
+				</tr>
+			</thead>
+			<tbody>
+				{{range .Menus}}
+				<tr>
+					<td>
+						{{if .IsGroup}}<strong>{{.Name}}</strong>{{else}}{{.Name}}{{end}}
+						{{if .IsGroup}}<span class="ui mini basic label">分组</span>{{end}}
+						{{if .Description}}<div style="font-size:12px;color:var(--color-text-secondary);">{{.Description}}</div>{{end}}
+					</td>
+					<td><code>{{.Code}}</code></td>
+					<td>{{if .ParentCode}}<code>{{.ParentCode}}</code>{{else}}<span class="tw-text-secondary">—</span>{{end}}</td>
+					<td>{{if .Path}}<code>{{.Path}}</code>{{else}}<span class="tw-text-secondary">—</span>{{end}}</td>
+					<td>{{.SortOrder}}</td>
+					<td>
+						{{if .Registered}}
+							<span class="ui blue label">已注册</span>
+						{{else}}
+							<span class="ui orange label" data-tooltip-content="源码中已移除该菜单，建议停用">已移除</span>
+						{{end}}
+					</td>
+					<td>
+						{{if .Enabled}}
+							<span class="ui green label">启用</span>
+						{{else}}
+							<span class="ui grey label">停用</span>
+						{{end}}
+					</td>
+					<td>
+						{{if .Enabled}}
+							<button class="ui mini basic button link-action" data-url="{{AppSubUrl}}/-/admin/odm/menus/{{.ID}}/status?enabled=false" data-modal-confirm="确认停用菜单「{{.Name}}」？所有用户都不再看到它。">停用</button>
+						{{else if .Registered}}
+							<button class="ui mini basic button link-action" data-url="{{AppSubUrl}}/-/admin/odm/menus/{{.ID}}/status?enabled=true">启用</button>
+						{{else}}
+							<span class="tw-text-secondary" style="font-size:12px;">不可启用</span>
+						{{end}}
+					</td>
+				</tr>
+				{{else}}
+				<tr>
+					<td colspan="8" class="center aligned">还没有同步菜单资源，请重启服务触发源码注册同步。</td>
+				</tr>
+				{{end}}
+			</tbody>
+		</table>
+	</div>
+
+	<div class="ui attached segment">
+		<div class="ui buttons">
+			<a class="ui button" href="{{AppSubUrl}}/-/admin/odm/roles">角色管理</a>
+		</div>
+	</div>
+
+</div>
+
+{{template "admin/layout_footer" .}}

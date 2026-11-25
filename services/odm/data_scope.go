@@ -242,6 +242,18 @@ func ResolveDataScope(ctx context.Context, doer *user_model.User, objectCode str
 		return scope, nil
 	}
 
+	// The built-in system administrator role also keeps complete data access, so
+	// a user configured on the role page is treated like the site administrator.
+	holdsSystemAdminRole, err := odm_model.UserHoldsRoleCode(ctx, doer.ID, odm_model.RoleCodeSystemAdmin)
+	if err != nil {
+		return nil, err
+	}
+	if holdsSystemAdminRole {
+		scope.Unrestricted = true
+		scope.Source = "系统管理员角色"
+		return scope, nil
+	}
+
 	def, ok := lookupBusinessObjectDefinition(objectCode)
 	if !ok {
 		// 未注册的业务对象没有配置入口，视同全员可见，避免新增入口默认锁死。

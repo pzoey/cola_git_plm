@@ -34,6 +34,7 @@ import (
 	"gitea.dev/modelmigration/v1_9"
 	v28 "gitea.dev/modelmigration/v28"
 	v29 "gitea.dev/modelmigration/v29"
+	v30 "gitea.dev/modelmigration/v30"
 	"gitea.dev/modules/git"
 	"gitea.dev/modules/log"
 	"gitea.dev/modules/setting"
@@ -483,6 +484,10 @@ func prepareMigrationTasks() []*migration {
 		newMigration(404, "Add ODM business object parent reference", v29.AddODMBusinessObjectParent),
 		newMigration(405, "Add user management identity flag", v29.AddUserManagementFlag),
 		newMigration(406, "Add ODM data right configuration", v29.AddODMDataRightConfig),
+		newMigration(407, "Add ODM role", v30.AddODMRole),
+		newMigration(408, "Add ODM user role relation", v30.AddODMUserRole),
+		newMigration(409, "Add ODM menu resource registry", v30.AddODMMenuResource),
+		newMigration(410, "Add ODM role menu relation", v30.AddODMRoleMenu),
 	}
 	return preparedMigrations
 }

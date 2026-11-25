@@ -11,15 +11,15 @@
 		{{if and .IsSigned .MustChangePassword}}
 			{{/* No links */}}
 		{{else if .IsSigned}}
-			<a class="item{{if .PageIsODMCustomers}} active{{end}}" href="{{AppSubUrl}}/odm/customers">客户</a>
-			<a class="item{{if .PageIsODMBrands}} active{{end}}" href="{{AppSubUrl}}/odm/brands">品牌</a>
-			<a class="item{{if .PageIsODMMail}} active{{end}}" href="{{AppSubUrl}}/user/settings/mail">邮件</a>
-			<a class="item{{if .PageIsODMRequirements}} active{{end}}" href="{{AppSubUrl}}/odm/requirements">需求</a>
-			<a class="item{{if .PageIsODMLeads}} active{{end}}" href="{{AppSubUrl}}/odm/leads">线索</a>
-			<a class="item{{if .PageIsODMProjects}} active{{end}}" href="{{AppSubUrl}}/odm/projects">机会点</a>
-			<a class="item{{if .PageIsODMTasks}} active{{end}}" href="{{AppSubUrl}}/odm/tasks">工作任务</a>
-			<a class="item" href="{{AppSubUrl}}/odm/products">产品</a>
-			<a class="item" href="{{AppSubUrl}}/odm/materials">物料</a>
+			{{if .MenuVisibility.IsVisible "customer"}}<a class="item{{if .PageIsODMCustomers}} active{{end}}" href="{{AppSubUrl}}/odm/customers">客户</a>{{end}}
+			{{if .MenuVisibility.IsVisible "brand"}}<a class="item{{if .PageIsODMBrands}} active{{end}}" href="{{AppSubUrl}}/odm/brands">品牌</a>{{end}}
+			{{if .MenuVisibility.IsVisible "mail"}}<a class="item{{if .PageIsODMMail}} active{{end}}" href="{{AppSubUrl}}/user/settings/mail">邮件</a>{{end}}
+			{{if .MenuVisibility.IsVisible "requirement"}}<a class="item{{if .PageIsODMRequirements}} active{{end}}" href="{{AppSubUrl}}/odm/requirements">需求</a>{{end}}
+			{{if .MenuVisibility.IsVisible "lead"}}<a class="item{{if .PageIsODMLeads}} active{{end}}" href="{{AppSubUrl}}/odm/leads">线索</a>{{end}}
+			{{if .MenuVisibility.IsVisible "project"}}<a class="item{{if .PageIsODMProjects}} active{{end}}" href="{{AppSubUrl}}/odm/projects">机会点</a>{{end}}
+			{{if .MenuVisibility.IsVisible "task"}}<a class="item{{if .PageIsODMTasks}} active{{end}}" href="{{AppSubUrl}}/odm/tasks">工作任务</a>{{end}}
+			{{if .MenuVisibility.IsVisible "product"}}<a class="item" href="{{AppSubUrl}}/odm/products">产品</a>{{end}}
+			{{if .MenuVisibility.IsVisible "material"}}<a class="item" href="{{AppSubUrl}}/odm/materials">物料</a>{{end}}
 		{{end}}
 
 		{{template "custom/extra_links" .}}

@@ -1,0 +1,69 @@
+{{define "odm_role_menu_nodes"}}
+	<ul style="list-style:none;padding-left:0;margin:0;">
+		{{range .Nodes}}
+		<li style="margin:6px 0;">
+			<label style="display:inline-flex;align-items:center;gap:8px;">
+				<input type="checkbox" name="menu_ids" value="{{.ID}}" {{if .Checked}}checked{{end}} {{if not .Selectable}}disabled{{end}}>
+				<span>{{.Name}}</span>
+				<code style="font-size:11px;color:var(--color-text-secondary);">{{.Code}}</code>
+				{{if .IsGroup}}<span class="ui mini basic label">分组</span>{{end}}
+				{{if not .Enabled}}<span class="ui mini grey label">已停用</span>{{end}}
+				{{if not .Selectable}}<span class="ui mini basic label" data-tooltip-content="已停用的菜单不再展示；保留勾选以便重新启用后自动恢复">停用中</span>{{end}}
+			</label>
+			{{if and .Checked (not .Selectable)}}
+				{{/* A disabled checkbox is not submitted; keep the stored grant with a hidden field. */}}
+				<input type="hidden" name="menu_ids" value="{{.ID}}">
+			{{end}}
+			{{if .Children}}
+				<div style="padding-left:24px;">
+					{{template "odm_role_menu_nodes" (dict "Nodes" .Children)}}
+				</div>
+			{{end}}
+		</li>
+		{{end}}
+	</ul>
+{{end}}
+
+{{template "admin/layout_head" (dict "pageClass" "admin odm")}}
+
+<div class="admin-setting-content">
+
+	<h4 class="ui top attached header">
+		<div class="flex-text-block">
+			{{svg "octicon-shield-check"}}
+			角色菜单权限 · {{.Role.Name}}
+		</div>
+	</h4>
+
+	<div class="ui attached segment">
+		<div class="ui small message">
+			<div class="header">父子菜单的展示规则</div>
+			<p style="margin:6px 0;">
+				只勾选子菜单而不勾选父级时，父级只会作为到达该页面的入口显示，<strong>不会因此打开父级自己的页面，也不会连带授权父级下的其他子菜单</strong>。
+				如果父级本身是一个页面（例如「管理后台」），需要单独勾选它才能访问。
+			</p>
+			<p style="margin:6px 0;">停用的菜单不再向任何用户展示；停用前已有的勾选会被保留，重新启用后自动恢复。</p>
+		</div>
+
+		{{if .Locked}}
+			<div class="ui positive message">系统管理员角色始终拥有全部菜单权限，不需要也不能单独配置。</div>
+		{{end}}
+
+		<form class="ui form" method="post" action="{{AppSubUrl}}/-/admin/odm/roles/{{.Role.ID}}/menus">
+			<input type="hidden" name="_csrf" value="{{.CsrfToken}}">
+
+			<fieldset {{if .Locked}}disabled{{end}}>
+				{{template "odm_role_menu_nodes" (dict "Nodes" .MenuTree)}}
+			</fieldset>
+
+			<div class="ui buttons" style="margin-top:16px;">
+				<button class="ui primary button" type="submit" {{if .Locked}}disabled{{end}}>保存菜单权限</button>
+				<a class="ui button" href="{{AppSubUrl}}/-/admin/odm/roles">返回角色列表</a>
+				<a class="ui button" href="{{AppSubUrl}}/-/admin/odm/roles/{{.Role.ID}}/members">角色成员</a>
+			</div>
+		</form>
+	</div>
+
+</div>
+
+{{template "admin/layout_footer" .}}

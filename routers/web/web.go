@@ -312,6 +312,7 @@ func Routes() *web.Router {
 
 	mid = append(mid, goGet)
 	mid = append(mid, common.PageGlobalData)
+	mid = append(mid, odm.MenuAccessData)
 	mid = append(mid, common.BlockExpensive(), common.QoS(), web.RouterMockPoint(RouterMockPointBeforeWebRoutes))
 
 	webRoutes := web.NewRouter()
@@ -1041,6 +1042,29 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 		m.Get("/business-objects", odm.AdminBusinessObjectList)
 		m.Get("/data-rights", odm.AdminDataRightList)
 		m.Post("/data-rights/{id}", odm.AdminDataRightSave)
+
+		// Role and menu resource management
+		m.Get("/roles", odm.AdminRoleList)
+		m.Combo("/roles/new").
+			Get(odm.AdminRoleNew).
+			Post(odm.AdminRoleCreate)
+		m.Combo("/roles/{id}/edit").
+			Get(odm.AdminRoleEdit).
+			Post(odm.AdminRoleUpdate)
+		m.Post("/roles/{id}/status", odm.AdminRoleStatus)
+		m.Post("/roles/{id}/delete", odm.AdminRoleDelete)
+		m.Combo("/roles/{id}/menus").
+			Get(odm.AdminRoleMenus).
+			Post(odm.AdminRoleMenuSave)
+		m.Get("/roles/{id}/members", odm.AdminRoleMembers)
+		m.Post("/roles/{id}/members", odm.AdminRoleMemberAdd)
+		m.Post("/roles/{id}/members/{user_id}/delete", odm.AdminRoleMemberRemove)
+		m.Get("/user-roles", odm.AdminUserRoleList)
+		m.Combo("/users/{user_id}/roles").
+			Get(odm.AdminUserRoles).
+			Post(odm.AdminUserRolesSave)
+		m.Get("/menus", odm.AdminMenuResourceList)
+		m.Post("/menus/{id}/status", odm.AdminMenuResourceStatus)
 		m.Get("/requirement-types", odm.RequirementTypes)
 		m.Post("/requirement-types", odm.RequirementTypeSave)
 		m.Get("/requirement-followup-types", odm.RequirementFollowupTypes)

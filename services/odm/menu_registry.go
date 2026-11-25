@@ -1,0 +1,204 @@
+// Copyright 2026 The Gitea Authors. All rights reserved.
+// SPDX-License-Identifier: MIT
+
+package odm
+
+import (
+	"errors"
+	"fmt"
+	"sort"
+	"strings"
+
+	odm_model "gitea.dev/models/odm"
+)
+
+// MenuResourceDefinition is one entry of the source registry. Every menu is
+// declared here with the real page that renders it, so the database can never
+// hold a menu an administrator invented without a frontend page.
+//
+// ComponentKey names the template that renders the page (the project is server
+// rendered; there is no SPA route table), and Path is the HTTP route the menu
+// link opens.
+type MenuResourceDefinition struct {
+	Code         string
+	Name         string
+	ParentCode   string
+	Path         string
+	Icon         string
+	ComponentKey string
+	Description  string
+	SortOrder    int
+}
+
+var (
+	menuResourceDefinitions []MenuResourceDefinition
+	menuRegistryErrors      []error
+)
+
+// RegisterMenuResource adds one menu to the source registry. Cross-entry checks
+// (parent existence, group shape, duplicate path) run in
+// ValidateMenuResourceRegistry once every definition has been registered.
+func RegisterMenuResource(def MenuResourceDefinition) {
+	def.Code = strings.TrimSpace(def.Code)
+	def.Name = strings.TrimSpace(def.Name)
+	def.ParentCode = strings.TrimSpace(def.ParentCode)
+	def.Path = strings.TrimSpace(def.Path)
+	def.Icon = strings.TrimSpace(def.Icon)
+	def.ComponentKey = strings.TrimSpace(def.ComponentKey)
+	def.Description = strings.TrimSpace(def.Description)
+
+	switch {
+	case def.Code == "":
+		menuRegistryErrors = append(menuRegistryErrors, errors.New("菜单资源缺少编码"))
+		return
+	case def.Name == "":
+		menuRegistryErrors = append(menuRegistryErrors, fmt.Errorf("菜单资源 %s 缺少名称", def.Code))
+		return
+	case def.ComponentKey == "":
+		menuRegistryErrors = append(menuRegistryErrors, fmt.Errorf("菜单资源 %s 缺少组件标识", def.Code))
+		return
+	}
+	if def.Path != "" && !strings.HasPrefix(def.Path, "/") {
+		menuRegistryErrors = append(menuRegistryErrors, fmt.Errorf("菜单资源 %s 的页面路径必须以 / 开头", def.Code))
+		return
+	}
+	if def.Path == "" && def.ComponentKey != odm_model.MenuComponentGroup {
+		menuRegistryErrors = append(menuRegistryErrors, fmt.Errorf("菜单资源 %s 没有页面路径，组件标识必须是 %s", def.Code, odm_model.MenuComponentGroup))
+		return
+	}
+	if def.Path != "" && def.ComponentKey == odm_model.MenuComponentGroup {
+		menuRegistryErrors = append(menuRegistryErrors, fmt.Errorf("菜单资源 %s 有页面路径，不能声明为分组", def.Code))
+		return
+	}
+	for _, existing := range menuResourceDefinitions {
+		if existing.Code == def.Code {
+			menuRegistryErrors = append(menuRegistryErrors, fmt.Errorf("菜单资源 %s 重复注册", def.Code))
+			return
+		}
+	}
+	menuResourceDefinitions = append(menuResourceDefinitions, def)
+}
+
+func registerMenuGroup(code, name, icon, description string, sortOrder int) {
+	RegisterMenuResource(MenuResourceDefinition{
+		Code:         code,
+		Name:         name,
+		Icon:         icon,
+		ComponentKey: odm_model.MenuComponentGroup,
+		Description:  description,
+		SortOrder:    sortOrder,
+	})
+}
+
+func registerMenuPage(code, name, parentCode, path, icon, componentKey, description string, sortOrder int) {
+	RegisterMenuResource(MenuResourceDefinition{
+		Code:         code,
+		Name:         name,
+		ParentCode:   parentCode,
+		Path:         path,
+		Icon:         icon,
+		ComponentKey: componentKey,
+		Description:  description,
+		SortOrder:    sortOrder,
+	})
+}
+
+// ListMenuResourceDefinitions returns the registered menus ordered by sort order.
+func ListMenuResourceDefinitions() []MenuResourceDefinition {
+	items := make([]MenuResourceDefinition, len(menuResourceDefinitions))
+	copy(items, menuResourceDefinitions)
+	sort.SliceStable(items, func(i, j int) bool {
+		if items[i].SortOrder != items[j].SortOrder {
+			return items[i].SortOrder < items[j].SortOrder
+		}
+		return items[i].Code < items[j].Code
+	})
+	return items
+}
+
+// ValidateMenuResourceRegistry checks the cross-entry rules: a parent must be a
+// registered group, a group must carry children, and no two pages may share one
+// path. It returns the first registry error together with every collected one.
+func ValidateMenuResourceRegistry() error {
+	if len(menuRegistryErrors) > 0 {
+		return errors.Join(menuRegistryErrors...)
+	}
+
+	byCode := make(map[string]MenuResourceDefinition, len(menuResourceDefinitions))
+	for _, def := range menuResourceDefinitions {
+		byCode[def.Code] = def
+	}
+
+	childCount := make(map[string]int, len(menuResourceDefinitions))
+	pathOwner := make(map[string]string, len(menuResourceDefinitions))
+	problems := make([]error, 0)
+
+	for _, def := range menuResourceDefinitions {
+		if def.ParentCode != "" {
+			parent, ok := byCode[def.ParentCode]
+			if !ok {
+				problems = append(problems, fmt.Errorf("菜单资源 %s 的上级 %s 未注册", def.Code, def.ParentCode))
+				continue
+			}
+			if parent.ComponentKey != odm_model.MenuComponentGroup {
+				problems = append(problems, fmt.Errorf("菜单资源 %s 的上级 %s 不是分组", def.Code, def.ParentCode))
+			}
+			childCount[def.ParentCode]++
+		}
+		if def.Path != "" {
+			if owner, ok := pathOwner[def.Path]; ok {
+				problems = append(problems, fmt.Errorf("菜单资源 %s 与 %s 使用相同页面路径 %s", def.Code, owner, def.Path))
+			}
+			pathOwner[def.Path] = def.Code
+		}
+	}
+
+	for _, def := range menuResourceDefinitions {
+		if def.ComponentKey == odm_model.MenuComponentGroup && childCount[def.Code] == 0 {
+			problems = append(problems, fmt.Errorf("菜单分组 %s 没有子菜单", def.Code))
+		}
+	}
+
+	if len(problems) > 0 {
+		return errors.Join(problems...)
+	}
+	return nil
+}
+
+// lookupMenuResourceDefinition returns one registered definition by code.
+func lookupMenuResourceDefinition(code string) (MenuResourceDefinition, bool) {
+	for _, def := range menuResourceDefinitions {
+		if def.Code == code {
+			return def, true
+		}
+	}
+	return MenuResourceDefinition{}, false
+}
+
+func init() {
+	// The menu tree mirrors the navigation that exists in this source tree. Only
+	// pages with a real route and template are registered; the admin entries are
+	// registered as well so the administrator can hand out the management pages.
+	registerMenuGroup("business", "业务应用", "octicon-briefcase", "客户、需求、线索、机会点、任务与产品物料等日常业务入口。", 10)
+	registerMenuPage("workbench", "工作台", "business", "/odm", "octicon-home", "odm/index", "个人工作台与待办概览。", 11)
+	registerMenuPage("customer", "客户库", "business", "/odm/customers", "octicon-organization", "odm/customer_list", "客户档案、归属与客户团队。", 12)
+	registerMenuPage("brand", "品牌管理", "business", "/odm/brands", "octicon-tag", "odm/brand_list", "客户下属品牌档案。", 13)
+	registerMenuPage("requirement", "需求库", "business", "/odm/requirements", "octicon-checklist", "odm/requirement_list", "需求登记、跟进与转化。", 14)
+	registerMenuPage("lead", "线索管理", "business", "/odm/leads", "octicon-light-bulb", "odm/lead_list", "销售线索登记与跟进。", 15)
+	registerMenuPage("project", "机会点管理", "business", "/odm/projects", "octicon-graph", "odm/project_list", "机会点阶段、订单与回款。", 16)
+	registerMenuPage("task", "工作任务", "business", "/odm/tasks", "octicon-tasklist", "odm/task_list", "工作任务分派与完成情况。", 17)
+	registerMenuPage("product", "产品库", "business", "/odm/products", "octicon-package", "odm/product_list", "产品、版本与研发工作区。", 18)
+	registerMenuPage("material", "物料库", "business", "/odm/materials", "octicon-stack", "odm/material_list", "物料档案、询价与报价。", 19)
+
+	registerMenuGroup("personal", "个人中心", "octicon-person", "个人账号相关功能。", 30)
+	registerMenuPage("mail", "邮件管理", "personal", "/user/settings/mail", "octicon-mail", "user/settings/mail", "个人邮箱设置与管理。", 31)
+
+	registerMenuGroup("system", "系统管理", "octicon-gear", "组织、角色、权限与系统设置。", 90)
+	registerMenuPage("admin_dashboard", "管理后台", "system", "/-/admin", "octicon-dashboard", "admin/dashboard", "管理后台概览。", 91)
+	registerMenuPage("admin_users", "组织用户管理", "system", "/-/admin/users", "octicon-people", "admin/odm/organization", "账户、部门与在职状态管理。", 92)
+	registerMenuPage("admin_roles", "角色管理", "system", "/-/admin/odm/roles", "octicon-shield-check", "admin/odm/role_list", "角色、菜单授权与角色成员。", 93)
+	registerMenuPage("admin_menus", "菜单资源", "system", "/-/admin/odm/menus", "octicon-list-unordered", "admin/odm/menu_resource_list", "源码注册菜单的同步状态与启停。", 94)
+	registerMenuPage("admin_data_rights", "数据权限配置", "system", "/-/admin/odm/data-rights", "octicon-lock", "admin/odm/data_right_list", "业务对象的数据可见范围。", 95)
+	registerMenuPage("admin_business_objects", "业务对象注册", "system", "/-/admin/odm/business-objects", "octicon-database", "admin/odm/business_object_list", "源码注册的业务对象清单。", 96)
+	registerMenuPage("admin_config", "系统设置", "system", "/-/admin/config", "octicon-sliders", "admin/config", "站点配置与系统参数。", 97)
+}

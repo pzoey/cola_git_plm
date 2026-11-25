@@ -1,0 +1,56 @@
+{{template "admin/layout_head" (dict "pageClass" "admin odm")}}
+
+<div class="admin-setting-content">
+
+	<h4 class="ui top attached header">
+		<div class="flex-text-block">
+			{{svg "octicon-person"}}
+			分配角色 · {{.User.Name}}
+		</div>
+	</h4>
+
+	<div class="ui attached segment">
+		<div style="margin-bottom:12px;color:var(--color-text-secondary);">
+			勾选该账号拥有的全部角色后保存。保存会整体替换该账号的角色集合，但不会修改它的部门归属、业务团队归属，也不会修改任何业务数据。停用的角色保留勾选，恢复启用后重新生效。
+		</div>
+
+		<form class="ui form" method="post" action="{{AppSubUrl}}/-/admin/odm/users/{{.User.ID}}/roles">
+			<input type="hidden" name="_csrf" value="{{.CsrfToken}}">
+
+			<div class="field">
+				<label>角色</label>
+				{{range .Roles}}
+				<div style="margin:8px 0;">
+					<label style="display:inline-flex;align-items:center;gap:8px;">
+						<input type="checkbox" name="role_ids" value="{{.ID}}" {{if index $.AssignedIDs .ID}}checked{{end}} {{if and (not .Enabled) (not (index $.AssignedIDs .ID))}}disabled{{end}}>
+						<span>{{.Name}}</span>
+						<code style="font-size:11px;color:var(--color-text-secondary);">{{.Code}}</code>
+						{{if .IsSystem}}
+							<span class="ui mini basic label">系统内置</span>
+						{{end}}
+						{{if not .Enabled}}
+							<span class="ui mini grey label">已停用</span>
+						{{end}}
+					</label>
+					{{if .Description}}
+						<div style="margin-left:26px;font-size:12px;color:var(--color-text-secondary);">{{.Description}}</div>
+					{{end}}
+					{{if and (not .Enabled) (index $.AssignedIDs .ID)}}
+						<input type="hidden" name="role_ids" value="{{.ID}}">
+					{{end}}
+				</div>
+				{{else}}
+				<div>还没有可用角色。</div>
+				{{end}}
+			</div>
+
+			<div class="ui buttons">
+				<button class="ui primary button" type="submit">保存角色分配</button>
+				<a class="ui button" href="{{AppSubUrl}}/-/admin/odm/user-roles">返回用户列表</a>
+			</div>
+		</form>
+	</div>
+
+</div>
+
+{{template "admin/layout_footer" .}}

@@ -1,0 +1,83 @@
+{{template "admin/layout_head" (dict "pageClass" "admin odm")}}
+
+<div class="admin-setting-content">
+
+	<h4 class="ui top attached header">
+		<div class="flex-text-block">
+			{{svg "octicon-shield-check"}}
+			{{.Title}}
+		</div>
+	</h4>
+
+	<div class="ui attached segment">
+		{{if .ErrorMsg}}
+			<div class="ui negative message">{{.ErrorMsg}}</div>
+		{{end}}
+
+		<form class="ui form" method="post" action="{{if .IsNew}}{{AppSubUrl}}/-/admin/odm/roles/new{{else}}{{AppSubUrl}}/-/admin/odm/roles/{{.RoleID}}/edit{{end}}">
+			<input type="hidden" name="_csrf" value="{{.CsrfToken}}">
+
+			<div class="field">
+				<label>角色编码</label>
+				{{if .IsNew}}
+					<input type="text" name="code" value="{{.RoleForm.Code}}" placeholder="例如 sales_assistant，只能包含小写字母、数字和下划线" required>
+					<p class="help">编码创建后不可修改，会出现在审计日志中。</p>
+				{{else}}
+					<input type="text" value="{{.RoleForm.Code}}" disabled>
+					<p class="help">编码不可修改；如需更换请新建角色后重新分配成员。</p>
+				{{end}}
+			</div>
+
+			<div class="field">
+				<label>角色名称</label>
+				<input type="text" name="name" value="{{.RoleForm.Name}}" maxlength="255" required>
+			</div>
+
+			<div class="field">
+				<label>角色描述</label>
+				<textarea name="description" rows="3" maxlength="1000">{{.RoleForm.Description}}</textarea>
+			</div>
+
+			<div class="two fields">
+				<div class="field">
+					<label>排序</label>
+					<input type="number" name="sort_order" value="{{.RoleForm.SortOrder}}" min="0" max="9999">
+					<p class="help">数字越小越靠前。</p>
+				</div>
+				<div class="field">
+					<label>状态</label>
+					<div class="ui checkbox">
+						<input type="checkbox" name="enabled" value="true" {{if .RoleForm.Enabled}}checked{{end}} {{if .IsSystemAdminRole}}disabled{{end}}>
+						<label>启用该角色</label>
+					</div>
+					{{if .IsSystemAdminRole}}
+						<p class="help">系统管理员角色必须保持启用，且始终拥有全部菜单权限。</p>
+					{{else}}
+						<p class="help">停用后，持有该角色的用户立即不再获得它的菜单权限，成员关系保留。</p>
+					{{end}}
+				</div>
+			</div>
+
+			{{if .IsSystemAdminRole}}
+				<input type="hidden" name="enabled" value="true">
+			{{end}}
+
+			<div class="ui buttons">
+				<button class="ui primary button" type="submit">保存</button>
+				<a class="ui button" href="{{AppSubUrl}}/-/admin/odm/roles">返回列表</a>
+			</div>
+		</form>
+	</div>
+
+	{{if not .IsNew}}
+	<div class="ui attached segment">
+		<div class="flex-text-block" style="flex-wrap:wrap;gap:8px;">
+			<a class="ui small button" href="{{AppSubUrl}}/-/admin/odm/roles/{{.RoleID}}/menus">配置菜单权限</a>
+			<a class="ui small button" href="{{AppSubUrl}}/-/admin/odm/roles/{{.RoleID}}/members">管理角色成员</a>
+		</div>
+	</div>
+	{{end}}
+
+</div>
+
+{{template "admin/layout_footer" .}}

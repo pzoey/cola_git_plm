@@ -1,0 +1,70 @@
+{{template "admin/layout_head" (dict "pageClass" "admin odm")}}
+
+<div class="admin-setting-content">
+
+	<h4 class="ui top attached header">
+		<div class="flex-text-block">
+			{{svg "octicon-people"}}
+			用户角色分配
+		</div>
+	</h4>
+
+	<div class="ui attached segment">
+		<div style="margin-bottom:16px;color:var(--color-text-secondary);">
+			这里使用的是现有 Gitea 账号，不建立第二套登录账号。一个账号可以拥有多个角色，多个角色叠加时取并集；角色分配不影响部门归属、业务团队归属和业务数据的可见范围。
+		</div>
+
+		<form class="ui form" method="get" action="{{AppSubUrl}}/-/admin/odm/user-roles">
+			<div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
+				<div class="ui input" style="flex:1;min-width:220px;">
+					<input type="text" name="q" value="{{.Keyword}}" placeholder="搜索用户名、显示名称或邮箱">
+				</div>
+				<button class="ui button" type="submit">{{svg "octicon-search"}} 查询</button>
+				<a class="ui button" href="{{AppSubUrl}}/-/admin/odm/user-roles">重置</a>
+			</div>
+		</form>
+	</div>
+
+	<div class="ui attached table segment">
+		<table class="ui very basic table">
+			<thead>
+				<tr>
+					<th>账号</th>
+					<th>显示名称</th>
+					<th>当前角色</th>
+					<th style="width:140px;">操作</th>
+				</tr>
+			</thead>
+			<tbody>
+				{{range .Rows}}
+				<tr>
+					<td><a href="{{AppSubUrl}}/{{.User.Name}}">{{.User.Name}}</a></td>
+					<td>{{.User.FullName}}</td>
+					<td>
+						{{range .Roles}}
+							{{if .Enabled}}
+								<span class="ui basic label">{{.Name}}</span>
+							{{else}}
+								<span class="ui grey label" data-tooltip-content="角色已停用，不再生效">{{.Name}}（停用）</span>
+							{{end}}
+						{{else}}
+							<span class="tw-text-secondary">未分配角色</span>
+						{{end}}
+					</td>
+					<td>
+						<a class="ui mini basic button" href="{{AppSubUrl}}/-/admin/odm/users/{{.User.ID}}/roles">分配角色</a>
+					</td>
+				</tr>
+				{{else}}
+				<tr>
+					<td colspan="4" class="center aligned">没有匹配的账号。</td>
+				</tr>
+				{{end}}
+			</tbody>
+		</table>
+	</div>
+
+	{{template "base/paginate" .}}
+</div>
+
+{{template "admin/layout_footer" .}}
