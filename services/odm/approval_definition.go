@@ -19,6 +19,17 @@ import (
 // unbounded number of tasks.
 const ApprovalStepLimit = 20
 
+// Approver types are declared with the model, so the stored snapshot, the
+// resolver and the flow editor all speak the same vocabulary.
+const (
+	ApprovalApproverTypeUser           = odm_model.ApprovalApproverTypeUser
+	ApprovalApproverTypeRole           = odm_model.ApprovalApproverTypeRole
+	ApprovalApproverTypeDepartmentHead = odm_model.ApprovalApproverTypeDepartmentHead
+	ApprovalApproverTypeSupervisor     = odm_model.ApprovalApproverTypeSupervisor
+	ApprovalApproverTypeDepartmentRole = odm_model.ApprovalApproverTypeDepartmentRole
+	ApprovalApproverTypeBusinessOwner  = odm_model.ApprovalApproverTypeBusinessOwner
+)
+
 // ApprovalApproverSpec declares who approves one step. The type is the only
 // discriminated field; unrelated fields stay empty.
 type ApprovalApproverSpec struct {
