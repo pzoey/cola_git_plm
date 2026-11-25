@@ -264,7 +264,7 @@ func ProjectUpdate(ctx *context.Context) {
 		return
 	}
 	ctx.Flash.Success("项目资料已更新")
-	projectRedirect(ctx, id)
+	projectRedirect(ctx, id, "")
 }
 
 func ProjectTypes(ctx *context.Context) {
