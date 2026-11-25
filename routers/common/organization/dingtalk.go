@@ -32,7 +32,21 @@ func dingTalkSettings(ctx *context.Base) {
 	respond(ctx, http.StatusOK, result, err)
 }
 
+// Base does not carry the signed-in user; the administrator routes retain it in the web context.
+func dingTalkActorID(ctx *context.Base) (int64, bool) {
+	webCtx := context.GetWebContext(ctx)
+	if webCtx == nil || webCtx.Doer == nil {
+		ctx.JSON(http.StatusUnauthorized, map[string]string{"message": "请先登录管理员账号"})
+		return 0, false
+	}
+	return webCtx.Doer.ID, true
+}
+
 func dingTalkSaveSettings(ctx *context.Base) {
+	actorID, ok := dingTalkActorID(ctx)
+	if !ok {
+		return
+	}
 	var input odm.DingTalkSettingsInput
 	if !parseBody(ctx, &input) {
 		return
@@ -45,7 +59,7 @@ func dingTalkSaveSettings(ctx *context.Base) {
 	var syncMessage string
 	if input.Enabled {
 		var err error
-		batchID, err = odm.StartDingTalkSync(ctx, "configuration", ctx.Doer.ID)
+		batchID, err = odm.StartDingTalkSync(ctx, "configuration", actorID)
 		if err != nil {
 			syncMessage = "配置已保存，自动启动同步失败，请点击手动同步并查看记录"
 		}
@@ -59,7 +73,11 @@ func dingTalkTest(ctx *context.Base) {
 }
 
 func dingTalkSync(ctx *context.Base) {
-	id, err := odm.StartDingTalkSync(ctx, "manual", ctx.Doer.ID)
+	actorID, ok := dingTalkActorID(ctx)
+	if !ok {
+		return
+	}
+	id, err := odm.StartDingTalkSync(ctx, "manual", actorID)
 	respond(ctx, http.StatusAccepted, map[string]int64{"batch_id": id}, err)
 }
 
