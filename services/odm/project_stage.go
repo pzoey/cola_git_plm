@@ -152,7 +152,7 @@ type ProjectAdvanceFieldInput struct {
 	CurrentText string
 }
 
-func displayUserName(ctx context.Context, userID int64) string {
+func resolveUserDisplayName(ctx context.Context, userID int64) string {
 	if userID <= 0 {
 		return "—"
 	}

@@ -578,7 +578,7 @@ func GetProjectDetail(ctx context.Context, doer *user_model.User, projectID int6
 			view.VersionName = current.VersionName
 			view.VersionCode = current.VersionCode
 			if team, err := odm_model.GetProductTeamByVersionID(ctx, current.ID); err == nil && team.TeamLeaderID > 0 {
-				view.OwnerName = displayUserName(ctx, team.TeamLeaderID)
+				view.OwnerName = resolveUserDisplayName(ctx, team.TeamLeaderID)
 			} else {
 				view.OwnerName = "—"
 			}
@@ -677,7 +677,7 @@ func listProjectRequirementViews(ctx context.Context, projectID int64) ([]*Proje
 			ProjectRequirement: item,
 			TypeLabel:          item.RequirementType,
 			StatusLabel:        requirementStatusLabel(item.Status),
-			OwnerName:          displayUserName(ctx, item.OwnerID),
+			OwnerName:          resolveUserDisplayName(ctx, item.OwnerID),
 		}
 		if view.TypeLabel == "" {
 			view.TypeLabel = "—"

@@ -191,7 +191,7 @@ func ListProjectAttachmentViews(ctx context.Context, doer *user_model.User, proj
 			FileType:      attachmentFileType(item.Name),
 			Source:        "project",
 			SourceLabel:   "项目",
-			UploaderName:  displayUserName(ctx, item.UploaderID),
+			UploaderName:  resolveUserDisplayName(ctx, item.UploaderID),
 			CreatedAtText: item.CreatedAt.Format("2006-01-02 15:04"),
 			Size:          item.Size,
 		})
@@ -211,7 +211,7 @@ func ListProjectAttachmentViews(ctx context.Context, doer *user_model.User, proj
 				SourceLabel:      "需求",
 				RequirementID:    requirementID,
 				RequirementTitle: title,
-				UploaderName:     displayUserName(ctx, item.UploaderID),
+				UploaderName:     resolveUserDisplayName(ctx, item.UploaderID),
 				CreatedAtText:    item.CreatedAt.Format("2006-01-02 15:04"),
 				Size:             item.Size,
 			})
