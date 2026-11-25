@@ -40,6 +40,10 @@ func init() {
 }
 
 type CustomerListOptions struct {
+	Code string
+	Name string
+	ContactName string
+	ContactEmail string
 	Keyword  string
 	Status   string
 	Page     int
@@ -69,6 +73,17 @@ func ListCustomers(ctx context.Context, opts CustomerListOptions) ([]*Customer, 
 		listQuery = listQuery.And("status = ?", opts.Status)
 	}
 
+	for _, filter := range []struct{column,value string; exact bool}{
+		{"customer_code",opts.Code,true}, {"customer_name",opts.Name,false},
+		{"contact_name",opts.ContactName,false}, {"contact_email",opts.ContactEmail,true},
+	} {
+		if value := strings.ToLower(strings.TrimSpace(filter.value)); value != "" {
+			condition := "LOWER("+filter.column+") = ?"
+			if !filter.exact { condition = "LOWER("+filter.column+") LIKE ?"; value = "%"+value+"%" }
+			countQuery = countQuery.And(condition,value)
+			listQuery = listQuery.And(condition,value)
+		}
+	}
 	total, err := countQuery.Count(new(Customer))
 	if err != nil {
 		return nil, 0, fmt.Errorf("ListCustomers: count: %w", err)
@@ -223,3 +238,4 @@ func ListProjectsByCustomer(ctx context.Context, customerID int64, customerName 
 	}
 	return projects, nil
 }
+

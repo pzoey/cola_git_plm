@@ -18,6 +18,7 @@ import (
 	odm_model "gitea.dev/models/odm"
 	user_model "gitea.dev/models/user"
 	"gitea.dev/modules/optional"
+	"gitea.dev/modules/setting"
 	"gitea.dev/modules/web"
 	webctx "gitea.dev/services/context"
 	mail_service "gitea.dev/services/mail"
@@ -63,9 +64,10 @@ func colaPendingMail(ctx *webctx.APIContext) {
 			"id": row.ID, "account_id": row.AccountID, "subject": row.Subject,
 			"from_address": row.FromAddress, "summary": row.Summary,
 			"received_at": row.ReceivedAt, "has_attachments": row.HasAttachments,
+			"process_status":row.ProcessStatus,"url":fmt.Sprintf("%suser/settings/mail/messages/%d",setting.AppURL,row.ID),
 		})
 	}
-	ctx.JSON(http.StatusOK, map[string]any{"items": items, "total": total, "page": page})
+	ctx.JSON(http.StatusOK, map[string]any{"items": items, "total": total, "page": page, "page_size":20})
 }
 
 func colaMailDetail(ctx *webctx.APIContext) {
@@ -83,6 +85,7 @@ func colaMailDetail(ctx *webctx.APIContext) {
 		"from_address": m.FromAddress, "sender_email": senderEmail, "to_addresses": m.ToAddresses, "cc_addresses": m.CcAddresses,
 		"text_body": m.TextBody, "received_at": m.ReceivedAt,
 		"process_status": m.ProcessStatus, "has_attachments": m.HasAttachments,
+		"url":fmt.Sprintf("%suser/settings/mail/messages/%d",setting.AppURL,m.ID),
 	})
 }
 
@@ -135,20 +138,20 @@ func colaCustomerProjects(ctx *webctx.APIContext) {
 			return
 		}
 		if allowed {
-			items = append(items, map[string]any{
-				"id": project.ID, "code": project.ProjectCode, "name": project.ProjectName,
-				"status": project.ProjectStatus, "stage": project.ProjectStage,
-			})
+			items = append(items, colaProjectSummary(project))
 		}
 	}
-	ctx.JSON(http.StatusOK, items)
+	page,size := colaPage(ctx),colaPageSize(ctx)
+	total := len(items)
+	start := min((page-1)*size,total)
+	ctx.JSON(http.StatusOK,map[string]any{"items":items[start:min(start+size,total)],"total":total,"page":page,"page_size":size})
 }
 
 func colaRequirementSummary(row *odm_model.ProjectRequirement) map[string]any {
 	return map[string]any{
 		"id": row.ID, "code": row.RequirementCode, "title": row.Title,
 		"customer_id": row.CustomerID, "project_id": row.ProjectID, "owner_id": row.OwnerID,
-		"requirement_type": row.RequirementType, "status": row.Status,
+		"requirement_type": row.RequirementType, "status": row.Status, "url": colaDetailURL("requirements", row.ID),
 	}
 }
 
@@ -160,7 +163,7 @@ func colaCustomerRequirements(ctx *webctx.APIContext) {
 	}
 	page := colaPage(ctx)
 	rows, total, err := odm_model.ListProjectRequirements(ctx, odm_model.RequirementListOptions{
-		CustomerID: id, UserID: ctx.Doer.ID, Page: page, PageSize: 20,
+		CustomerID: id, UserID: ctx.Doer.ID, Page: page, PageSize: colaPageSize(ctx),
 	})
 	if err != nil {
 		ctx.APIErrorInternal(err)
@@ -170,7 +173,7 @@ func colaCustomerRequirements(ctx *webctx.APIContext) {
 	for _, row := range rows {
 		items = append(items, colaRequirementSummary(row))
 	}
-	ctx.JSON(http.StatusOK, map[string]any{"items": items, "total": total, "page": page})
+	ctx.JSON(http.StatusOK, map[string]any{"items": items, "total": total, "page": page, "page_size":colaPageSize(ctx)})
 }
 
 func colaReadableRequirement(ctx *webctx.APIContext) *odm_model.ProjectRequirement {
@@ -187,7 +190,11 @@ func colaRequirementDetail(ctx *webctx.APIContext) {
 	if row == nil {
 		return
 	}
-	followups, err := odm_model.ListRequirementFollowups(ctx, row.ID)
+	page,size := colaPage(ctx),colaPageSize(ctx)
+	followups := make([]*odm_model.RequirementFollowup,0)
+	total,err := db.GetEngine(ctx).Where("requirement_id = ?",row.ID).Count(new(odm_model.RequirementFollowup))
+	if err != nil { ctx.APIErrorInternal(err); return }
+	err = db.GetEngine(ctx).Where("requirement_id = ?",row.ID).Desc("id").Limit(size,(page-1)*size).Find(&followups)
 	if err != nil {
 		ctx.APIErrorInternal(err)
 		return
@@ -201,13 +208,15 @@ func colaRequirementDetail(ctx *webctx.APIContext) {
 	detail["expected_result"] = row.ExpectedResult
 	detail["acceptance_criteria"] = row.AcceptanceCriteria
 	detail["followups"] = followups
+	detail["followups_total"],detail["page"],detail["page_size"] = total,page,size
 	ctx.JSON(http.StatusOK, detail)
 }
 
 func colaBusinessPeople(ctx *webctx.APIContext) {
 	page := colaPage(ctx)
 	rows, total, err := user_model.SearchUsers(ctx, user_model.SearchUserOptions{
-		ListOptions: db.ListOptions{Page: page, PageSize: 20},
+		ListOptions: db.ListOptions{Page: page, PageSize: colaPageSize(ctx)},
+		Keyword: strings.TrimSpace(ctx.FormString("q")),
 		Types:       []user_model.UserType{user_model.UserTypeIndividual}, Actor: ctx.Doer,
 		IsActive: optional.Some(true), IsProhibitLogin: optional.Some(false),
 	})
@@ -217,9 +226,11 @@ func colaBusinessPeople(ctx *webctx.APIContext) {
 	}
 	items := make([]map[string]any, 0, len(rows))
 	for _, row := range rows {
-		items = append(items, map[string]any{"id": row.ID, "username": row.Name, "full_name": row.FullName})
+		displayName := row.FullName
+		if displayName == "" { displayName = row.Name }
+		items = append(items, map[string]any{"id": row.ID, "username": row.Name, "full_name": row.FullName, "display_name": displayName, "available": row.IsActive && !row.ProhibitLogin})
 	}
-	ctx.JSON(http.StatusOK, map[string]any{"items": items, "total": total, "page": page})
+	ctx.JSON(http.StatusOK, map[string]any{"items": items, "total": total, "page": page, "page_size":colaPageSize(ctx)})
 }
 
 func colaWrite(ctx *webctx.APIContext, operation, key string, input any, write func(context.Context) (int64, error)) {
@@ -250,7 +261,7 @@ func colaWrite(ctx *webctx.APIContext, operation, key string, input any, write f
 		return err
 	})
 	if err == nil {
-		ctx.JSON(http.StatusCreated, map[string]any{"id": receipt.ResultID})
+		ctx.JSON(http.StatusCreated, map[string]any{"id": receipt.ResultID, "url":colaDetailURL("requirements",receipt.ResultID)})
 		return
 	}
 	if reserveFailed {
@@ -265,12 +276,12 @@ func colaWrite(ctx *webctx.APIContext, operation, key string, input any, write f
 				ctx.APIError(http.StatusConflict, "幂等键已用于其他请求内容")
 				return
 			}
-			ctx.JSON(http.StatusOK, map[string]any{"id": prior.ResultID})
+			ctx.JSON(http.StatusOK, map[string]any{"id": prior.ResultID, "url":colaDetailURL("requirements",prior.ResultID)})
 			return
 		}
 	}
 	if businessErr != nil {
-		ctx.APIError(http.StatusUnprocessableEntity, "业务校验或保存失败，请检查输入和当前状态")
+		ctx.APIError(http.StatusUnprocessableEntity, "业务校验或保存失败：请查询当前启用类型，确认客户、负责人、项目权限及当前需求状态；重试保留原幂等键")
 		return
 	}
 	ctx.APIErrorInternal(err)
@@ -339,3 +350,4 @@ func colaCreateFollowup(ctx *webctx.APIContext) {
 		return row.ID, err
 	})
 }
+

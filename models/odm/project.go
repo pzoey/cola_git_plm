@@ -268,7 +268,7 @@ func ListProjects(ctx context.Context, keyword, status, stage string, page, page
 }
 
 // ListProjectsForUser applies membership filtering before pagination and counting.
-func ListProjectsForUser(ctx context.Context, userID int64, keyword, status, stage string, page, pageSize int) ([]*Project, int64, error) {
+func ListProjectsForUser(ctx context.Context, userID int64, keyword, status, stage string, page, pageSize int, customerIDs ...int64) ([]*Project, int64, error) {
 	if userID <= 0 {
 		return []*Project{}, 0, nil
 	}
@@ -281,6 +281,11 @@ func ListProjectsForUser(ctx context.Context, userID int64, keyword, status, sta
 	condition := "id IN (SELECT pt.project_id FROM odm_project_team pt INNER JOIN odm_project_team_member pm ON pm.project_team_id = pt.id WHERE pm.user_id = ?)"
 	countQuery := db.GetEngine(ctx).Table("odm_project").Where(condition, userID)
 	listQuery := db.GetEngine(ctx).Table("odm_project").Where(condition, userID)
+	if len(customerIDs) > 0 && customerIDs[0] > 0 {
+		countQuery = countQuery.And("customer_id = ?", customerIDs[0])
+		listQuery = listQuery.And("customer_id = ?", customerIDs[0])
+	}
+
 	if keyword = strings.TrimSpace(keyword); keyword != "" {
 		like := "%" + strings.ToLower(keyword) + "%"
 		filter := "(LOWER(project_name) LIKE ? OR LOWER(project_code) LIKE ? OR LOWER(customer_name) LIKE ?)"
@@ -695,3 +700,4 @@ func UpdateProjectAdvanceFields(ctx context.Context, project *Project) error {
 	}
 	return nil
 }
+

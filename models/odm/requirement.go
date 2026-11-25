@@ -124,9 +124,9 @@ func ListProjectRequirements(ctx context.Context, opts RequirementListOptions) (
 		listQuery = listQuery.And("owner_id = ?", opts.OwnerID)
 	}
 	if opts.UserID > 0 {
-		visibility := "((project_id = 0 AND (owner_id = ? OR created_by = ?)) OR project_id IN (SELECT id FROM odm_project WHERE owner_id = ? OR created_by = ? UNION SELECT pt.project_id FROM odm_project_team pt INNER JOIN odm_project_team_member pm ON pm.project_team_id = pt.id WHERE pm.user_id = ?))"
-		countQuery = countQuery.And(visibility, opts.UserID, opts.UserID, opts.UserID, opts.UserID, opts.UserID)
-		listQuery = listQuery.And(visibility, opts.UserID, opts.UserID, opts.UserID, opts.UserID, opts.UserID)
+		visibility := "((project_id = 0 AND (owner_id = ? OR created_by = ?)) OR project_id IN (SELECT pt.project_id FROM odm_project_team pt INNER JOIN odm_project_team_member pm ON pm.project_team_id = pt.id WHERE pm.user_id = ?))"
+		countQuery = countQuery.And(visibility, opts.UserID, opts.UserID, opts.UserID)
+		listQuery = listQuery.And(visibility, opts.UserID, opts.UserID, opts.UserID)
 	}
 	total, err := countQuery.Count(new(ProjectRequirement))
 	if err != nil {
@@ -172,3 +172,4 @@ func ListRequirementConfirmations(ctx context.Context, requirementID int64) ([]*
 	}
 	return items, nil
 }
+

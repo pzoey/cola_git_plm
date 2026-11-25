@@ -1114,6 +1114,13 @@ func Routes() *web.Router {
 			m.Get("/mail/{id}", colaMailDetail)
 			m.Get("/mail/{id}/attachments", colaMailAttachments)
 			m.Patch("/mail/{id}/status", bind(colaMailStatusInput{}), colaMailStatus)
+			m.Get("/customers", colaSearchCustomers)
+			m.Get("/customers/{id}", colaCustomerDetail)
+			m.Get("/projects", colaSearchProjects)
+			m.Get("/projects/{id}", colaProjectDetail)
+			m.Get("/requirement-types", colaRequirementTypes)
+			m.Get("/followup-types", colaFollowupTypes)
+			m.Get("/requirements", colaSearchRequirements)
 			m.Get("/customers/{id}/projects", colaCustomerProjects)
 			m.Get("/customers/{id}/requirements", colaCustomerRequirements)
 			m.Get("/requirements/{id}", colaRequirementDetail)
@@ -1905,3 +1912,4 @@ func Routes() *web.Router {
 
 	return m
 }
+
