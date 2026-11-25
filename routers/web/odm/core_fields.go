@@ -23,7 +23,7 @@ func readRequirementFields(ctx *context.Context) odm_service.RequirementInput {
 		ProductVersionID: ctx.FormInt64("product_version_id"), Title: ctx.FormTrim("title"),
 		Description: ctx.FormTrim("description"), DescriptionFormat: ctx.FormTrim("description_format"), ExpectedResult: ctx.FormTrim("expected_result"),
 		AcceptanceCriteria: ctx.FormTrim("acceptance_criteria"), RequirementType: ctx.FormTrim("requirement_type"),
-		CreatedBy: ctx.Doer.ID,
+		SourceType: ctx.FormTrim("source_type"), CreatedBy: ctx.Doer.ID,
 	}
 }
 
@@ -152,6 +152,7 @@ func RequirementEdit(ctx *context.Context) {
 		CustomerID: item.CustomerID, ProjectID: item.ProjectID, ProductVersionID: item.ProductVersionID,
 		Title: item.Title, Description: item.Description, DescriptionFormat: item.DescriptionFormat, ExpectedResult: item.ExpectedResult,
 		AcceptanceCriteria: item.AcceptanceCriteria, RequirementType: item.RequirementType, OwnerID: item.OwnerID,
+		SourceType: item.SourceType, SourceMailMessageID: item.SourceMailMessageID, SourceNote: item.SourceNote,
 	}, ownerName)
 }
 
@@ -209,9 +210,10 @@ func renderProjectFields(ctx *context.Context, item *odm_model.Project, input od
 			ctx.Data["ProjectOwnerName"] = owner.Name
 		}
 	}
-	ctx.Data["Title"] = "新增销售项目"
+	ctx.Data["Title"] = "新增机会点"
+	ctx.Data["PageIsODMProjects"] = true
 	if item != nil {
-		ctx.Data["Title"] = "编辑销售项目"
+		ctx.Data["Title"] = "编辑机会点"
 	}
 	ctx.Data["Project"], ctx.Data["IsEdit"] = item, item != nil
 	ctx.Data["Form"], ctx.Data["Customers"], ctx.Data["ProjectTypes"] = input, customers, types
@@ -263,7 +265,7 @@ func ProjectUpdate(ctx *context.Context) {
 		renderProjectFields(ctx, item, input)
 		return
 	}
-	ctx.Flash.Success("项目资料已更新")
+	ctx.Flash.Success("机会点资料已更新")
 	projectRedirect(ctx, id, "")
 }
 
@@ -273,7 +275,7 @@ func ProjectTypes(ctx *context.Context) {
 		ctx.ServerErrorAuto(err)
 		return
 	}
-	ctx.Data["Title"], ctx.Data["PageIsAdminODMProjectTypes"] = "项目类型", true
+	ctx.Data["Title"], ctx.Data["PageIsAdminODMProjectTypes"] = "机会点类型", true
 	ctx.Data["ProjectTypes"] = types
 	ctx.HTML(http.StatusOK, templates.TplName("admin/odm/project_types"))
 }
@@ -281,11 +283,11 @@ func ProjectTypes(ctx *context.Context) {
 func ProjectTypeSave(ctx *context.Context) {
 	id, err := strconv.ParseInt(ctx.FormString("id"), 10, 64)
 	if err != nil || id < 0 {
-		ctx.Flash.Error("项目类型 ID 无效")
+		ctx.Flash.Error("机会点类型 ID 无效")
 	} else if err := odm_service.SaveProjectType(ctx, id, ctx.FormTrim("name"), ctx.FormTrim("status"), ctx.FormInt("sort_order")); err != nil {
 		ctx.Flash.Error(err.Error())
 	} else {
-		ctx.Flash.Success("项目类型已保存")
+		ctx.Flash.Success("机会点类型已保存")
 	}
 	ctx.Redirect(setting.AppSubURL + "/-/admin/odm/project-types")
 }

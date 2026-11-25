@@ -19,9 +19,25 @@
 		<input type="date" name="due_at" value="{{.FormDueAt}}">
 	</div>
 </div>
+<div class="field">
+	<label>关联线索</label>
+	{{if .FormLockedLead}}
+		<input type="hidden" name="lead_id" value="{{.FormLeadID}}">
+		<input type="hidden" name="lock_lead" value="1">
+		{{range .Leads}}{{if eq $.FormLeadID .ID}}<input type="text" value="{{.Name}}（{{.LeadCode}}）" readonly>{{end}}{{end}}
+	{{else}}
+		<select name="lead_id" id="task-lead-id">
+			<option value="0">暂不关联线索</option>
+			{{range .Leads}}
+				<option value="{{.ID}}" data-project-id="{{.ProjectID}}" data-product-id="{{.ProductID}}" data-version-id="{{.ProductVersionID}}"{{if eq $.FormLeadID .ID}} selected{{end}}>{{.Name}}（{{.LeadCode}}）</option>
+			{{end}}
+		</select>
+	{{end}}
+	<div class="text grey tw-text-sm tw-mt-1">任务通常从线索创建。选择线索后，将自动带入其产品版本（若有）和机会点（若有）。</div>
+</div>
 <div class="two fields">
-	<div class="required field">
-		<label>所属项目</label>
+	<div class="field">
+		<label>所属机会点</label>
 		{{if .FormLockedProject}}
 			<input type="hidden" name="project_id" value="{{.FormProjectID}}">
 			<input type="hidden" name="lock_project" value="1">
@@ -35,8 +51,8 @@
 				{{end}}
 			{{end}}
 		{{else}}
-			<select name="project_id" id="task-project-id" required>
-				<option value="">请选择项目</option>
+			<select name="project_id" id="task-project-id">
+				<option value="0">暂不归属机会点</option>
 				{{range .Projects}}
 					<option value="{{.ID}}"{{if eq $.FormProjectID .ID}} selected{{end}}>{{.ProjectName}}（{{.ProjectCode}}）</option>
 				{{end}}
@@ -63,7 +79,7 @@
 			</option>
 		{{end}}
 	</select>
-	<div class="text grey tw-text-sm tw-mt-1">产品版本可选。选择版本前需要先选择产品，且该产品必须已经加入所属项目。</div>
+	<div class="text grey tw-text-sm tw-mt-1">产品版本可选。从线索创建时会自动带入线索已选的产品版本。任务也可以只关联线索，不必归属机会点。</div>
 </div>
 
 <div class="field"><label>任务说明</label><textarea name="description" rows="4">{{.FormDescription}}</textarea></div>

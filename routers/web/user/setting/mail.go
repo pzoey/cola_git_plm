@@ -24,6 +24,7 @@ const mailBase = "/user/settings/mail"
 
 func mailURL(suffix string) string { return setting.AppSubURL + mailBase + suffix }
 func mailData(ctx *context.Context, title string) {
+	ctx.Data["PageIsODMMail"] = true
 	ctx.Data["Title"] = title
 	ctx.Data["PageIsSettingsMail"] = true
 	ctx.Data["MailIntervals"] = []int{1, 5, 10, 15, 30, 60}

@@ -1,36 +1,33 @@
 <script>
 (function () {
+	const leadSelect = document.getElementById('task-lead-id');
 	const projectSelect = document.getElementById('task-project-id');
 	const productSelect = document.getElementById('task-product-id');
 	const versionSelect = document.getElementById('task-product-version-id');
 	if (!productSelect || !versionSelect) {
 		return;
 	}
-	const lockedProjectInput = document.querySelector('input[name="project_id"]');
-	function selectedProjectID() {
-		if (projectSelect) {
-			return projectSelect.value;
+	function applyLead() {
+		if (!leadSelect || !leadSelect.value || leadSelect.value === '0') {
+			return;
 		}
-		return lockedProjectInput ? lockedProjectInput.value : '';
-	}
-	function filterProducts() {
-		const projectID = selectedProjectID();
-		Array.from(productSelect.options).forEach(function (option) {
-			if (!option.value) {
-				option.hidden = false;
-				return;
-			}
-			if (!projectID) {
-				option.hidden = true;
-				return;
-			}
-			const ids = (option.getAttribute('data-project-ids') || '').split(',');
-			option.hidden = ids.indexOf(projectID) === -1;
-		});
-		if (productSelect.selectedOptions[0] && productSelect.selectedOptions[0].hidden) {
-			productSelect.value = '';
+		const option = leadSelect.options[leadSelect.selectedIndex];
+		if (!option) {
+			return;
+		}
+		const projectID = option.getAttribute('data-project-id') || '0';
+		const productID = option.getAttribute('data-product-id') || '';
+		const versionID = option.getAttribute('data-version-id') || '0';
+		if (projectSelect && projectID && projectID !== '0') {
+			projectSelect.value = projectID;
+		}
+		if (productID) {
+			productSelect.value = productID;
 		}
 		filterVersions();
+		if (versionID && versionID !== '0') {
+			versionSelect.value = versionID;
+		}
 	}
 	function filterVersions() {
 		const productID = productSelect.value;
@@ -45,10 +42,10 @@
 			versionSelect.value = '';
 		}
 	}
-	if (projectSelect) {
-		projectSelect.addEventListener('change', filterProducts);
+	if (leadSelect) {
+		leadSelect.addEventListener('change', applyLead);
 	}
 	productSelect.addEventListener('change', filterVersions);
-	filterProducts();
+	filterVersions();
 })();
 </script>

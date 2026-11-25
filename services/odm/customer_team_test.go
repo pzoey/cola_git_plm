@@ -157,7 +157,7 @@ func TestCustomerAssignmentPreservesBusinessAssociations(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, customer.ID, savedRequirement.CustomerID)
 	require.Equal(t, admin.ID, savedRequirement.OwnerID)
-	require.ErrorContains(t, RemoveCustomer(ctx, customer.ID), "已经关联项目")
+	require.ErrorContains(t, RemoveCustomer(ctx, customer.ID), "已经关联机会点")
 	require.NoError(t, SetCustomerOwner(ctx, admin, customer.ID, 0))
 	saved, err := GetCustomer(ctx, customer.ID)
 	require.NoError(t, err)

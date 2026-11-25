@@ -225,7 +225,7 @@ func ListProjectAttachmentViews(ctx context.Context, doer *user_model.User, proj
 			Name:          item.Name,
 			FileType:      attachmentFileType(item.Name),
 			Source:        "project",
-			SourceLabel:   "项目",
+			SourceLabel:   "机会点",
 			UploaderName:  resolveUserDisplayName(ctx, item.UploaderID),
 			CreatedAtText: item.CreatedAt.Format("2006-01-02 15:04"),
 			Size:          item.Size,

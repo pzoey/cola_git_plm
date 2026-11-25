@@ -1,9 +1,9 @@
 {{template "admin/layout_head" (dict "pageClass" "admin odm")}}
 <div class="admin-setting-content">
-	<h4 class="ui top attached header">项目阶段配置</h4>
+	<h4 class="ui top attached header">机会点阶段配置</h4>
 	<div class="ui attached segment">
 		{{template "base/alert" .}}
-		<p>维护销售项目业务阶段、达标条件与推进填写项。条件之间为 AND。被项目占用的阶段不能删除，可以停用；停用或缺失时，历史项目仍保留原阶段标识并按标识显示名称。</p>
+		<p>维护机会点业务阶段、达标条件与推进填写项。条件之间为 AND。被机会点占用的阶段不能删除，可以停用；停用或缺失时，历史机会点仍保留原阶段标识并按标识显示名称。</p>
 		<p>数字条件支持等于、不等于、大于、大于等于、小于、小于等于。布尔条件支持是、否。销售金额类条件与填写按「元」输入，系统按分存储和比较。订单数量、订单金额为只读汇总，不能作为推进填写项，推进时也不能把汇总值手填成订单。</p>
 
 		<form class="ui form" method="post" action="{{AppSubUrl}}/-/admin/odm/project-stages">
@@ -38,7 +38,7 @@
 					</div>
 				</div>
 				<div class="field"><label>阶段描述</label><textarea name="description" rows="2" maxlength="2000">{{$stage.Description}}</textarea></div>
-				<p class="muted">占用项目 {{$stage.InUseCount}} 个。{{if not $stage.CanDelete}}已被项目使用，不能删除。{{end}}</p>
+				<p class="muted">占用机会点 {{$stage.InUseCount}} 个。{{if not $stage.CanDelete}}已被机会点使用，不能删除。{{end}}</p>
 				<button class="ui button" type="submit">保存阶段</button>
 			</form>
 			{{if $stage.CanDelete}}
@@ -123,13 +123,13 @@
 				</table>
 			</div>
 			{{else}}
-			<p class="muted">尚未配置推进填写项。推进时可以不填写新字段，但仍会按更新后的项目数据检查达标条件。</p>
+			<p class="muted">尚未配置推进填写项。推进时可以不填写新字段，但仍会按更新后的机会点数据检查达标条件。</p>
 			{{end}}
 			<form class="ui form tw-mt-2" method="post" action="{{AppSubUrl}}/-/admin/odm/project-stages/{{$stage.ID}}/fields">
 				{{$.CsrfTokenHtml}}
 				<div class="fields">
 					<div class="required six wide field">
-						<label>项目字段</label>
+						<label>机会点字段</label>
 						<select name="field_key" required>
 							<option value="">选择可填写字段</option>
 							{{range $field := $.StageFields}}
@@ -153,7 +153,7 @@
 			</form>
 		</div>
 		{{else}}
-		<p class="muted">尚未配置项目阶段。迁移运行后会写入默认的 8 个历史阶段。</p>
+		<p class="muted">尚未配置机会点阶段。迁移运行后会写入默认的 8 个历史阶段。</p>
 		{{end}}
 	</div>
 </div>

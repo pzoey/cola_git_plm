@@ -177,6 +177,11 @@ func RequirementDetail(ctx *context.Context) {
 		ctx.ServerErrorAuto(err)
 		return
 	}
+	leads, _, err := odm_model.ListLeads(ctx, odm_model.LeadListOptions{RequirementID: item.ID, UserID: ctx.Doer.ID, Page: 1, PageSize: 50})
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
 	ctx.Data["RequirementAttachments"] = attachments
 	ctx.Data["RequirementDescriptionHTML"] = template.HTML(odm_service.RequirementDescriptionForDisplay(item.Description, item.DescriptionFormat))
 	ctx.Data["RequirementOwnerName"] = ownerName
@@ -187,6 +192,8 @@ func RequirementDetail(ctx *context.Context) {
 	ctx.Data["Project"] = project
 	ctx.Data["Followups"] = followups
 	ctx.Data["RequirementFollowupTypes"] = followupTypes
+	ctx.Data["Leads"] = odm_service.DecorateLeads(ctx, ctx.Doer, leads)
+	ctx.Data["RequirementSourceLabel"] = odm_model.RequirementSourceLabel(item.SourceType)
 	ctx.HTML(http.StatusOK, tplRequirementDetail)
 }
 

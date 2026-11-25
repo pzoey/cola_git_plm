@@ -11,12 +11,14 @@
 		{{if and .IsSigned .MustChangePassword}}
 			{{/* No links */}}
 		{{else if .IsSigned}}
-			<a class="item{{if .PageIsODMRequirements}} active{{end}}" href="{{AppSubUrl}}/odm/requirements">需求库</a>
-			<a class="item" href="{{AppSubUrl}}/odm/projects">项目</a>
+			<a class="item{{if .PageIsODMCustomers}} active{{end}}" href="{{AppSubUrl}}/odm/customers">客户</a>
+			<a class="item{{if .PageIsODMMail}} active{{end}}" href="{{AppSubUrl}}/user/settings/mail">邮件</a>
+			<a class="item{{if .PageIsODMRequirements}} active{{end}}" href="{{AppSubUrl}}/odm/requirements">需求</a>
+			<a class="item{{if .PageIsODMLeads}} active{{end}}" href="{{AppSubUrl}}/odm/leads">线索</a>
+			<a class="item{{if .PageIsODMProjects}} active{{end}}" href="{{AppSubUrl}}/odm/projects">机会点</a>
 			<a class="item{{if .PageIsODMTasks}} active{{end}}" href="{{AppSubUrl}}/odm/tasks">工作任务</a>
-			<a class="item" href="{{AppSubUrl}}/odm/products">产品库</a>
-			<a class="item" href="{{AppSubUrl}}/odm/materials">物料库</a>
-			<a class="item" href="{{AppSubUrl}}/odm/customers">客户库</a>
+			<a class="item" href="{{AppSubUrl}}/odm/products">产品</a>
+			<a class="item" href="{{AppSubUrl}}/odm/materials">物料</a>
 		{{end}}
 
 		{{template "custom/extra_links" .}}
@@ -53,8 +55,11 @@
 					<a class="item" href="{{AppSubUrl}}/odm/products/new">
 						{{svg "octicon-plus"}} 创建产品
 					</a>
+					<a class="item" href="{{AppSubUrl}}/odm/leads/new">
+						{{svg "octicon-plus"}} 创建线索
+					</a>
 					<a class="item" href="{{AppSubUrl}}/odm/projects/new">
-						{{svg "octicon-project"}} 创建项目
+						{{svg "octicon-project"}} 创建机会点
 					</a>
 					<a class="item" href="{{AppSubUrl}}/odm/tasks/new">
 						{{svg "octicon-tasklist"}} 创建任务

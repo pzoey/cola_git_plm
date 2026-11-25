@@ -17,6 +17,13 @@ const (
 	RequirementStatusOpen   = "open"
 	RequirementStatusActive = "in_progress"
 	RequirementStatusClosed = "closed"
+
+	RequirementSourceManual     = "manual"
+	RequirementSourceMail       = "mail"
+	RequirementSourcePhone      = "phone"
+	RequirementSourceVisit      = "visit"
+	RequirementSourceExhibition = "exhibition"
+	RequirementSourceOther      = "other"
 )
 
 type ProjectRequirement struct {
@@ -35,6 +42,9 @@ type ProjectRequirement struct {
 	Status                string    `xorm:"VARCHAR(30) NOT NULL INDEX"`
 	InternalReviewStatus  string    `xorm:"VARCHAR(30) NOT NULL DEFAULT 'not_started'"`
 	CustomerConfirmStatus string    `xorm:"VARCHAR(30) NOT NULL DEFAULT 'unconfirmed'"`
+	SourceType            string    `xorm:"VARCHAR(30) NOT NULL DEFAULT 'manual' INDEX"`
+	SourceMailMessageID   int64     `xorm:"NOT NULL DEFAULT 0 INDEX"`
+	SourceNote            string    `xorm:"VARCHAR(500)"`
 	CreatedBy             int64     `xorm:"NOT NULL INDEX"`
 	CreatedAt             time.Time `xorm:"created"`
 	UpdatedAt             time.Time `xorm:"updated"`
@@ -43,19 +53,20 @@ type ProjectRequirement struct {
 func (ProjectRequirement) TableName() string { return "odm_project_requirement" }
 
 type RequirementFollowup struct {
-	ID            int64     `xorm:"pk autoincr"`
-	RequirementID int64     `xorm:"NOT NULL INDEX"`
-	ContactedAt   time.Time `xorm:"DATETIME"`
-	ContactPerson string    `xorm:"VARCHAR(255)"`
-	Content       string    `xorm:"TEXT NOT NULL"`
-	NextStep          string    `xorm:"TEXT"`
-	FollowupTypeID    int64     `xorm:"NOT NULL DEFAULT 0 INDEX"`
-	FollowupTypeName  string    `xorm:"VARCHAR(100) NOT NULL DEFAULT ''"`
-	StatusBefore      string    `xorm:"VARCHAR(30) NOT NULL DEFAULT ''"`
-	StatusAfter       string    `xorm:"VARCHAR(30) NOT NULL DEFAULT ''"`
-	CreatedBy         int64     `xorm:"NOT NULL INDEX"`
-	CreatedByName     string    `xorm:"-"`
-	CreatedAt         time.Time `xorm:"created"`
+	ID                  int64     `xorm:"pk autoincr"`
+	RequirementID       int64     `xorm:"NOT NULL INDEX"`
+	ContactedAt         time.Time `xorm:"DATETIME"`
+	ContactPerson       string    `xorm:"VARCHAR(255)"`
+	Content             string    `xorm:"TEXT NOT NULL"`
+	NextStep            string    `xorm:"TEXT"`
+	FollowupTypeID      int64     `xorm:"NOT NULL DEFAULT 0 INDEX"`
+	FollowupTypeName    string    `xorm:"VARCHAR(100) NOT NULL DEFAULT ''"`
+	StatusBefore        string    `xorm:"VARCHAR(30) NOT NULL DEFAULT ''"`
+	StatusAfter         string    `xorm:"VARCHAR(30) NOT NULL DEFAULT ''"`
+	SourceMailMessageID int64     `xorm:"NOT NULL DEFAULT 0 INDEX"`
+	CreatedBy           int64     `xorm:"NOT NULL INDEX"`
+	CreatedByName       string    `xorm:"-"`
+	CreatedAt           time.Time `xorm:"created"`
 }
 
 func (RequirementFollowup) TableName() string { return "odm_requirement_followup" }
@@ -173,3 +184,33 @@ func ListRequirementConfirmations(ctx context.Context, requirementID int64) ([]*
 	return items, nil
 }
 
+func IsValidRequirementSource(source string) bool {
+	switch source {
+	case RequirementSourceManual, RequirementSourceMail, RequirementSourcePhone, RequirementSourceVisit, RequirementSourceExhibition, RequirementSourceOther:
+		return true
+	default:
+		return false
+	}
+}
+
+func RequirementSourceLabel(source string) string {
+	switch source {
+	case RequirementSourceManual:
+		return "手工登记"
+	case RequirementSourceMail:
+		return "邮件"
+	case RequirementSourcePhone:
+		return "电话"
+	case RequirementSourceVisit:
+		return "拜访"
+	case RequirementSourceExhibition:
+		return "展会"
+	case RequirementSourceOther:
+		return "其他"
+	default:
+		if source == "" {
+			return "手工登记"
+		}
+		return source
+	}
+}

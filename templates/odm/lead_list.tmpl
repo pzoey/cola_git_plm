@@ -1,0 +1,106 @@
+{{template "base/head" .}}
+
+<main role="main" aria-label="线索列表" class="page-content odm-page odm-project-list-page odm-lead-list-page">
+	<div class="ui container odm-project-list-container">
+		{{template "base/alert" .}}
+
+		<nav class="odm-breadcrumb" aria-label="面包屑">
+			<a href="{{AppSubUrl}}/odm">工作台</a>
+			<span class="sep" aria-hidden="true">/</span>
+			<span aria-current="page">线索</span>
+		</nav>
+
+		<header class="odm-project-list-heading">
+			<div class="odm-project-list-heading-main">
+				<div class="odm-project-list-eyebrow"><span aria-hidden="true"></span> 销售业务 · 线索</div>
+				<h1 class="odm-page-title">线索</h1>
+				<p class="odm-page-desc">记录客户针对产品版本的销售预期、目标数量与预计成交安排。产品版本可在创建后再补充。</p>
+			</div>
+			<div class="odm-page-actions">
+				<a class="odm-project-primary-button" href="{{AppSubUrl}}/odm/leads/new">{{svg "octicon-plus"}} 新建线索</a>
+			</div>
+		</header>
+
+		<form method="get" action="{{AppSubUrl}}/odm/leads" class="odm-project-filter-panel" role="search" aria-label="筛选线索">
+			<div class="odm-project-filter-heading">
+				<div class="odm-project-filter-title">{{svg "octicon-filter"}} 筛选线索</div>
+				{{if or .Keyword .Status}}
+					<a class="odm-project-clear-link" href="{{AppSubUrl}}/odm/leads">{{svg "octicon-x-circle"}} 清除筛选</a>
+				{{end}}
+			</div>
+			<div class="odm-project-filter-controls">
+				<div class="odm-project-search">
+					<label class="tw-sr-only" for="odm-lead-keyword">搜索线索编号、名称或销售预期</label>
+					{{svg "octicon-search"}}
+					<input id="odm-lead-keyword" type="search" name="q" value="{{.Keyword}}" placeholder="搜索线索编号、名称或销售预期">
+					<button type="submit" class="odm-project-search-button">搜索</button>
+				</div>
+				<div class="odm-project-filter-select">
+					<label class="tw-sr-only" for="odm-lead-status">线索状态</label>
+					<select id="odm-lead-status" name="status" onchange="this.form.submit()">
+						<option value="" {{if eq .Status ""}}selected{{end}}>全部状态</option>
+						<option value="open" {{if eq .Status "open"}}selected{{end}}>待跟进</option>
+						<option value="in_progress" {{if eq .Status "in_progress"}}selected{{end}}>推进中</option>
+						<option value="won" {{if eq .Status "won"}}selected{{end}}>已成交</option>
+						<option value="lost" {{if eq .Status "lost"}}selected{{end}}>未成交</option>
+						<option value="cancelled" {{if eq .Status "cancelled"}}selected{{end}}>已取消</option>
+					</select>
+				</div>
+			</div>
+		</form>
+
+		<section class="odm-project-table-card" aria-label="线索清单">
+			<div class="odm-project-table-heading">
+				<div>
+					<h2>{{if or .Keyword .Status}}筛选结果{{else}}线索清单{{end}}</h2>
+					<p>仅展示当前账号作为负责人、创建人或所属机会点团队成员可见的线索</p>
+				</div>
+				<div class="odm-project-total"><strong>{{.Total}}</strong><span>条线索</span></div>
+			</div>
+
+			{{if .Leads}}
+				<div class="odm-project-table-scroll" role="region" tabindex="0" aria-label="线索表格，可横向滚动查看完整字段">
+					<table class="ui table odm-project-table">
+						<thead>
+							<tr>
+								<th scope="col">线索名称 / 编号</th>
+								<th scope="col">客户</th>
+								<th scope="col">关联需求</th>
+								<th scope="col">机会点</th>
+								<th scope="col">产品版本</th>
+								<th scope="col">预计金额</th>
+								<th scope="col">状态</th>
+								<th scope="col">最近更新</th>
+							</tr>
+						</thead>
+						<tbody>
+							{{range $item := .Leads}}
+								<tr>
+									<td>
+										<a class="odm-project-name" href="{{AppSubUrl}}/odm/leads/{{$item.ID}}">{{$item.Name}}</a>
+										<code class="odm-project-code">{{$item.LeadCode}}</code>
+									</td>
+									<td class="odm-project-secondary">
+										{{if $item.CustomerName}}<a href="{{AppSubUrl}}/odm/customers/{{$item.CustomerID}}">{{$item.CustomerName}}</a>{{else}}客户 #{{$item.CustomerID}}{{end}}
+									</td>
+									<td>{{if $item.RequirementID}}<a href="{{AppSubUrl}}/odm/requirements/{{$item.RequirementID}}">{{if $item.RequirementTitle}}{{$item.RequirementTitle}}{{else}}需求 #{{$item.RequirementID}}{{end}}</a>{{else}}<span class="odm-project-unset">未关联</span>{{end}}</td>
+									<td>{{if $item.ProjectID}}<a href="{{AppSubUrl}}/odm/projects/{{$item.ProjectID}}">{{if $item.ProjectName}}{{$item.ProjectName}}{{else}}机会点 #{{$item.ProjectID}}{{end}}</a>{{else}}<span class="odm-project-unset">未归属</span>{{end}}</td>
+									<td>{{if $item.ProductVersionID}}{{if $item.ProductName}}{{$item.ProductName}} · {{end}}{{if $item.VersionName}}{{$item.VersionName}}{{else}}{{$item.VersionCode}}{{end}}{{else}}<span class="odm-project-unset">未选择</span>{{end}}</td>
+									<td>{{$item.ExpectedAmountText}}</td>
+									<td><span class="ui mini label">{{$item.StatusLabel}}</span></td>
+									<td>{{DateUtils.TimeSince $item.UpdatedAt}}</td>
+								</tr>
+							{{end}}
+						</tbody>
+					</table>
+				</div>
+				{{if and .Page .Page.Paginator (gt .Page.Paginator.TotalPages 1)}}
+					<nav class="odm-project-pagination" aria-label="线索列表分页">{{template "base/paginate" .}}</nav>
+				{{end}}
+			{{else}}
+				<div class="odm-demo-empty"><p class="odm-workbench-empty-title">暂无线索</p><p>新建线索后，可在此查看销售预期与推进状态。</p></div>
+			{{end}}
+		</section>
+	</div>
+</main>
+{{template "base/footer" .}}

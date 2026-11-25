@@ -36,7 +36,7 @@ func init() { db.RegisterModel(new(ProjectAttachment)) }
 func CountProjectAttachments(ctx context.Context, projectID int64) (int64, error) {
 	total, err := db.GetEngine(ctx).Where("project_id = ?", projectID).Count(new(ProjectAttachment))
 	if err != nil {
-		return 0, fmt.Errorf("统计项目附件失败: %w", err)
+		return 0, fmt.Errorf("统计机会点附件失败: %w", err)
 	}
 	return total, nil
 }
@@ -55,7 +55,7 @@ func ListProjectAttachments(ctx context.Context, projectID int64) ([]*ProjectAtt
 	items := make([]*ProjectAttachment, 0)
 	err := db.GetEngine(ctx).Where("project_id = ?", projectID).Asc("id").Find(&items)
 	if err != nil {
-		return nil, fmt.Errorf("查询项目附件失败: %w", err)
+		return nil, fmt.Errorf("查询机会点附件失败: %w", err)
 	}
 	return items, nil
 }
@@ -67,14 +67,14 @@ func GetProjectAttachment(ctx context.Context, projectID, attachmentID int64) (*
 		return nil, err
 	}
 	if !has {
-		return nil, fmt.Errorf("项目附件不存在")
+		return nil, fmt.Errorf("机会点附件不存在")
 	}
 	return item, nil
 }
 
 func InsertProjectAttachment(ctx context.Context, item *ProjectAttachment) error {
 	if _, err := db.GetEngine(ctx).Insert(item); err != nil {
-		return fmt.Errorf("保存项目附件失败: %w", err)
+		return fmt.Errorf("保存机会点附件失败: %w", err)
 	}
 	return nil
 }

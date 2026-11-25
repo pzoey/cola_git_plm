@@ -1,0 +1,372 @@
+// Copyright 2026 The Gitea Authors. All rights reserved.
+// SPDX-License-Identifier: MIT
+
+package odm
+
+import (
+	"context"
+	"fmt"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"gitea.dev/models/db"
+	odm_model "gitea.dev/models/odm"
+	user_model "gitea.dev/models/user"
+)
+
+type LeadInput struct {
+	Name             string
+	CustomerID       int64
+	RequirementID    int64
+	ProjectID        int64
+	ProductVersionID int64
+	SalesExpectation string
+	TargetQuantity   int
+	ExpectedAmount   string
+	ExpectedCloseAt  string
+	OwnerID          int64
+	CreatedBy        int64
+}
+
+type LeadView struct {
+	*odm_model.Lead
+	StatusLabel         string
+	OwnerName           string
+	CustomerName        string
+	CustomerCode        string
+	RequirementTitle    string
+	RequirementCode     string
+	ProjectName         string
+	ProjectCode         string
+	ProductID           int64
+	ProductName         string
+	VersionCode         string
+	VersionName         string
+	ExpectedAmountText  string
+	ExpectedCloseAtText string
+}
+
+func CanReadLead(ctx context.Context, doer *user_model.User, lead *odm_model.Lead) (bool, error) {
+	if doer == nil || lead == nil {
+		return false, nil
+	}
+	if lead.OwnerID == doer.ID || lead.CreatedBy == doer.ID {
+		return true, nil
+	}
+	if lead.ProjectID > 0 {
+		return CanReadProject(ctx, doer, lead.ProjectID)
+	}
+	return false, nil
+}
+
+func EnsureCanReadLead(ctx context.Context, doer *user_model.User, lead *odm_model.Lead) error {
+	allowed, err := CanReadLead(ctx, doer, lead)
+	if err != nil {
+		return err
+	}
+	if !allowed {
+		return fmt.Errorf("无权访问该线索")
+	}
+	return nil
+}
+
+func GetReadableLead(ctx context.Context, doer *user_model.User, id int64) (*odm_model.Lead, error) {
+	lead, err := odm_model.GetLeadByID(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if err := EnsureCanReadLead(ctx, doer, lead); err != nil {
+		return nil, err
+	}
+	return lead, nil
+}
+
+func validateLeadAssociations(ctx context.Context, input LeadInput) error {
+	if input.CustomerID <= 0 {
+		return fmt.Errorf("请选择客户")
+	}
+	if _, err := odm_model.GetCustomerByID(ctx, input.CustomerID); err != nil {
+		return fmt.Errorf("客户无效：%w", err)
+	}
+	if input.RequirementID > 0 {
+		requirement, err := odm_model.GetProjectRequirementByID(ctx, input.RequirementID)
+		if err != nil {
+			return fmt.Errorf("关联需求无效：%w", err)
+		}
+		if requirement.CustomerID != input.CustomerID {
+			return fmt.Errorf("关联需求必须属于同一客户")
+		}
+	}
+	if input.ProjectID > 0 {
+		project, err := odm_model.GetProjectByID(ctx, input.ProjectID)
+		if err != nil {
+			return fmt.Errorf("关联机会点无效：%w", err)
+		}
+		if project.CustomerID > 0 && project.CustomerID != input.CustomerID {
+			return fmt.Errorf("关联机会点必须属于同一客户")
+		}
+	}
+	if input.ProductVersionID > 0 {
+		if _, err := odm_model.GetProductVersionByID(ctx, input.ProductVersionID); err != nil {
+			return fmt.Errorf("产品版本无效：%w", err)
+		}
+	}
+	return nil
+}
+
+func normalizeLeadInput(input *LeadInput) (int64, *time.Time, error) {
+	input.Name = strings.TrimSpace(input.Name)
+	input.SalesExpectation = strings.TrimSpace(input.SalesExpectation)
+	if input.Name == "" {
+		return 0, nil, fmt.Errorf("线索名称不能为空")
+	}
+	if utf8.RuneCountInString(input.Name) > 255 {
+		return 0, nil, fmt.Errorf("线索名称须为 1 至 255 字")
+	}
+	if input.TargetQuantity < 0 {
+		return 0, nil, fmt.Errorf("目标数量不能为负数")
+	}
+	if input.OwnerID <= 0 || input.CreatedBy <= 0 {
+		return 0, nil, fmt.Errorf("线索负责人不正确")
+	}
+	if input.RequirementID < 0 || input.ProjectID < 0 || input.ProductVersionID < 0 {
+		return 0, nil, fmt.Errorf("关联对象参数无效")
+	}
+	amountFen, err := ParseYuanToFen(input.ExpectedAmount)
+	if err != nil {
+		return 0, nil, err
+	}
+	var closeAt *time.Time
+	if strings.TrimSpace(input.ExpectedCloseAt) != "" {
+		parsed, err := ParseDate(input.ExpectedCloseAt)
+		if err != nil {
+			return 0, nil, fmt.Errorf("预计成交时间格式不正确")
+		}
+		closeAt = &parsed
+	}
+	return amountFen, closeAt, nil
+}
+
+func CreateLead(ctx context.Context, doer *user_model.User, input LeadInput) (*odm_model.Lead, error) {
+	if doer == nil || doer.ID <= 0 {
+		return nil, fmt.Errorf("请先登录")
+	}
+	if input.CreatedBy <= 0 {
+		input.CreatedBy = doer.ID
+	}
+	amountFen, closeAt, err := normalizeLeadInput(&input)
+	if err != nil {
+		return nil, err
+	}
+	if err := validateLeadAssociations(ctx, input); err != nil {
+		return nil, err
+	}
+	if input.ProjectID > 0 {
+		if err := EnsureCanReadProject(ctx, doer, input.ProjectID); err != nil {
+			return nil, err
+		}
+	}
+	if input.ProductVersionID > 0 {
+		if err := EnsureUserCanReadProductVersion(ctx, doer, input.ProductVersionID); err != nil {
+			return nil, err
+		}
+	}
+	item := &odm_model.Lead{
+		LeadCode:          fmt.Sprintf("LEAD-%d", time.Now().UnixNano()),
+		Name:              input.Name,
+		CustomerID:        input.CustomerID,
+		RequirementID:     input.RequirementID,
+		ProjectID:         input.ProjectID,
+		ProductVersionID:  input.ProductVersionID,
+		SalesExpectation:  input.SalesExpectation,
+		TargetQuantity:    input.TargetQuantity,
+		ExpectedAmountFen: amountFen,
+		ExpectedCloseAt:   closeAt,
+		OwnerID:           input.OwnerID,
+		Status:            odm_model.LeadStatusOpen,
+		CreatedBy:         input.CreatedBy,
+	}
+	if _, err := db.GetEngine(ctx).Insert(item); err != nil {
+		return nil, fmt.Errorf("创建线索失败：%w", err)
+	}
+	return item, nil
+}
+
+func UpdateLead(ctx context.Context, doer *user_model.User, id int64, input LeadInput) error {
+	lead, err := GetReadableLead(ctx, doer, id)
+	if err != nil {
+		return err
+	}
+	input.CreatedBy = lead.CreatedBy
+	amountFen, closeAt, err := normalizeLeadInput(&input)
+	if err != nil {
+		return err
+	}
+	if err := validateLeadAssociations(ctx, input); err != nil {
+		return err
+	}
+	if input.ProjectID > 0 && input.ProjectID != lead.ProjectID {
+		if err := EnsureCanReadProject(ctx, doer, input.ProjectID); err != nil {
+			return err
+		}
+	}
+	if input.ProductVersionID > 0 && input.ProductVersionID != lead.ProductVersionID {
+		if err := EnsureUserCanReadProductVersion(ctx, doer, input.ProductVersionID); err != nil {
+			return err
+		}
+	}
+	lead.Name = input.Name
+	lead.CustomerID = input.CustomerID
+	lead.RequirementID = input.RequirementID
+	lead.ProjectID = input.ProjectID
+	lead.ProductVersionID = input.ProductVersionID
+	lead.SalesExpectation = input.SalesExpectation
+	lead.TargetQuantity = input.TargetQuantity
+	lead.ExpectedAmountFen = amountFen
+	lead.ExpectedCloseAt = closeAt
+	lead.OwnerID = input.OwnerID
+	_, err = db.GetEngine(ctx).ID(id).Cols(
+		"name", "customer_id", "requirement_id", "project_id", "product_version_id",
+		"sales_expectation", "target_quantity", "expected_amount_fen", "expected_close_at", "owner_id",
+	).Update(lead)
+	if err != nil {
+		return fmt.Errorf("更新线索失败：%w", err)
+	}
+	return nil
+}
+
+func AddLeadFollowup(ctx context.Context, doer *user_model.User, leadID int64, content, nextStep, statusAfter string) error {
+	content = strings.TrimSpace(content)
+	if content == "" {
+		return fmt.Errorf("进展内容不能为空")
+	}
+	if doer == nil || doer.ID <= 0 {
+		return fmt.Errorf("当前用户无效")
+	}
+	if !odm_model.IsValidLeadStatus(statusAfter) {
+		return fmt.Errorf("线索状态不正确")
+	}
+	return db.WithTx(ctx, func(ctx context.Context) error {
+		lead, err := GetReadableLead(ctx, doer, leadID)
+		if err != nil {
+			return err
+		}
+		record := &odm_model.LeadFollowup{
+			LeadID:       leadID,
+			Content:      content,
+			NextStep:     strings.TrimSpace(nextStep),
+			StatusBefore: lead.Status,
+			StatusAfter:  statusAfter,
+			CreatedBy:    doer.ID,
+		}
+		if _, err := db.GetEngine(ctx).Insert(record); err != nil {
+			return fmt.Errorf("保存线索进展失败：%w", err)
+		}
+		affected, err := db.GetEngine(ctx).ID(leadID).Where("status = ?", lead.Status).
+			Cols("status", "updated_at").Update(&odm_model.Lead{Status: statusAfter, UpdatedAt: time.Now()})
+		if err != nil {
+			return fmt.Errorf("更新线索状态失败：%w", err)
+		}
+		if affected != 1 {
+			return fmt.Errorf("线索状态已被其他进展更新，请刷新页面后重试")
+		}
+		return nil
+	})
+}
+
+func DeleteLead(ctx context.Context, doer *user_model.User, id int64) error {
+	return db.WithTx(ctx, func(ctx context.Context) error {
+		lead, err := GetReadableLead(ctx, doer, id)
+		if err != nil {
+			return err
+		}
+		if lead.OwnerID != doer.ID && lead.CreatedBy != doer.ID {
+			return fmt.Errorf("仅负责人和创建人可以删除线索")
+		}
+		count, err := odm_model.CountProjectTasksByLeadID(ctx, id)
+		if err != nil {
+			return err
+		}
+		if count > 0 {
+			return fmt.Errorf("该线索已关联工作任务，不能删除")
+		}
+		if _, err := db.GetEngine(ctx).Where("lead_id = ?", id).Delete(new(odm_model.LeadFollowup)); err != nil {
+			return fmt.Errorf("删除线索进展失败：%w", err)
+		}
+		affected, err := db.GetEngine(ctx).ID(id).Delete(new(odm_model.Lead))
+		if err != nil {
+			return fmt.Errorf("删除线索失败：%w", err)
+		}
+		if affected == 0 {
+			return fmt.Errorf("线索不存在")
+		}
+		return nil
+	})
+}
+
+func decorateLead(ctx context.Context, doer *user_model.User, lead *odm_model.Lead) *LeadView {
+	view := &LeadView{
+		Lead:               lead,
+		StatusLabel:        odm_model.LeadStatusLabel(lead.Status),
+		ExpectedAmountText: FormatFen(lead.ExpectedAmountFen),
+		OwnerName:          resolveUserDisplayName(ctx, lead.OwnerID),
+	}
+	if lead.ExpectedCloseAt != nil && !lead.ExpectedCloseAt.IsZero() {
+		view.ExpectedCloseAtText = lead.ExpectedCloseAt.Format("2006-01-02")
+	}
+	if customer, err := odm_model.GetCustomerByID(ctx, lead.CustomerID); err == nil {
+		view.CustomerName = customer.CustomerName
+		view.CustomerCode = customer.CustomerCode
+	}
+	if lead.RequirementID > 0 {
+		if requirement, err := odm_model.GetProjectRequirementByID(ctx, lead.RequirementID); err == nil {
+			view.RequirementTitle = requirement.Title
+			view.RequirementCode = requirement.RequirementCode
+		}
+	}
+	if lead.ProjectID > 0 {
+		if project, err := odm_model.GetProjectByID(ctx, lead.ProjectID); err == nil {
+			view.ProjectName = project.ProjectName
+			view.ProjectCode = project.ProjectCode
+		}
+	}
+	if lead.ProductVersionID > 0 {
+		allowed := true
+		if doer != nil {
+			ok, err := CanUserReadProductVersion(ctx, doer, lead.ProductVersionID)
+			if err != nil || !ok {
+				allowed = false
+			}
+		}
+		if allowed {
+			if version, err := odm_model.GetProductVersionByID(ctx, lead.ProductVersionID); err == nil {
+				view.ProductID = version.ProductID
+				view.VersionCode = version.VersionCode
+				view.VersionName = version.VersionName
+				if product, err := odm_model.GetProductByID(ctx, version.ProductID); err == nil {
+					view.ProductName = product.ProductName
+				}
+			}
+		} else {
+			view.VersionName = "暂无权限查看该产品版本"
+		}
+	}
+	return view
+}
+
+func DecorateLeads(ctx context.Context, doer *user_model.User, items []*odm_model.Lead) []*LeadView {
+	views := make([]*LeadView, 0, len(items))
+	for _, item := range items {
+		views = append(views, decorateLead(ctx, doer, item))
+	}
+	return views
+}
+
+func GetLeadView(ctx context.Context, doer *user_model.User, id int64) (*LeadView, error) {
+	lead, err := GetReadableLead(ctx, doer, id)
+	if err != nil {
+		return nil, err
+	}
+	return decorateLead(ctx, doer, lead), nil
+}

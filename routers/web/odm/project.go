@@ -71,7 +71,8 @@ func ProjectList(ctx *context.Context) {
 		return
 	}
 
-	ctx.Data["Title"] = "项目列表"
+	ctx.Data["Title"] = "机会点列表"
+	ctx.Data["PageIsODMProjects"] = true
 	ctx.Data["Keyword"] = keyword
 	ctx.Data["Status"] = status
 	ctx.Data["Stage"] = stage
@@ -100,7 +101,7 @@ func ProjectCreate(ctx *context.Context) {
 		renderProjectFields(ctx, nil, input)
 		return
 	}
-	ctx.Flash.Success("项目已创建")
+	ctx.Flash.Success("机会点已创建")
 	projectRedirect(ctx, project.ID, "")
 }
 
@@ -151,8 +152,10 @@ func ProjectDetail(ctx *context.Context) {
 		}
 	}
 
-	activeTotal := detail.RequirementTotal
+	activeTotal := detail.LeadTotal
 	switch tab {
+	case odm_service.ProjectDetailTabRequirements:
+		activeTotal = detail.RequirementTotal
 	case odm_service.ProjectDetailTabTasks:
 		activeTotal = detail.TaskTotal
 	case odm_service.ProjectDetailTabProducts:
@@ -166,12 +169,15 @@ func ProjectDetail(ctx *context.Context) {
 	}
 
 	ctx.Data["Title"] = detail.Project.ProjectName
+	ctx.Data["PageIsODMProjects"] = true
 	ctx.Data["Project"] = detail.Project
 	ctx.Data["ActiveTab"] = tab
 	ctx.Data["Orders"] = detail.Orders
 	ctx.Data["Products"] = detail.Products
 	ctx.Data["ProjectTasks"] = detail.Tasks
 	ctx.Data["ProjectTaskTotal"] = detail.TaskTotal
+	ctx.Data["Leads"] = detail.Leads
+	ctx.Data["LeadTotal"] = detail.LeadTotal
 	ctx.Data["RequirementTotal"] = detail.RequirementTotal
 	ctx.Data["ProductTotal"] = detail.ProductTotal
 	ctx.Data["OrderTotal"] = detail.OrderTotal
@@ -218,7 +224,7 @@ func ProjectAdvance(ctx *context.Context) {
 	if err != nil {
 		ctx.Flash.Error(err.Error())
 	} else {
-		ctx.Flash.Success("项目已推进到下一阶段")
+		ctx.Flash.Success("机会点已推进到下一阶段")
 	}
 	projectRedirect(ctx, projectID, "")
 }
@@ -243,7 +249,7 @@ func ProjectAttachmentCreate(ctx *context.Context) {
 	if err := odm_service.SaveProjectAttachments(ctx, ctx.Doer, projectID, files); err != nil {
 		ctx.Flash.Error(err.Error())
 	} else {
-		ctx.Flash.Success("项目附件已上传")
+		ctx.Flash.Success("机会点附件已上传")
 	}
 	projectRedirect(ctx, projectID, "attachments")
 }

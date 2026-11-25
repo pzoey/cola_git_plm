@@ -62,7 +62,7 @@ func ListProjectStageConfigs(ctx context.Context) ([]*ProjectStageConfig, error)
 	items := make([]*ProjectStageConfig, 0)
 	err := db.GetEngine(ctx).Asc("sort_order", "id").Find(&items)
 	if err != nil {
-		return nil, fmt.Errorf("查询项目阶段配置失败: %w", err)
+		return nil, fmt.Errorf("查询机会点阶段配置失败: %w", err)
 	}
 	return items, nil
 }
@@ -74,7 +74,7 @@ func GetProjectStageConfigByID(ctx context.Context, id int64) (*ProjectStageConf
 	item := new(ProjectStageConfig)
 	has, err := db.GetEngine(ctx).ID(id).Get(item)
 	if err != nil {
-		return nil, fmt.Errorf("查询项目阶段配置失败: %w", err)
+		return nil, fmt.Errorf("查询机会点阶段配置失败: %w", err)
 	}
 	if !has {
 		return nil, fmt.Errorf("阶段配置不存在")
@@ -86,7 +86,7 @@ func GetProjectStageConfigByCode(ctx context.Context, code string) (*ProjectStag
 	item := new(ProjectStageConfig)
 	has, err := db.GetEngine(ctx).Where("code = ?", code).Get(item)
 	if err != nil {
-		return nil, fmt.Errorf("查询项目阶段配置失败: %w", err)
+		return nil, fmt.Errorf("查询机会点阶段配置失败: %w", err)
 	}
 	if !has {
 		return nil, fmt.Errorf("阶段配置不存在")
@@ -97,21 +97,21 @@ func GetProjectStageConfigByCode(ctx context.Context, code string) (*ProjectStag
 func CountProjectsByStageCode(ctx context.Context, code string) (int64, error) {
 	total, err := db.GetEngine(ctx).Where("project_stage = ?", code).Count(new(Project))
 	if err != nil {
-		return 0, fmt.Errorf("统计阶段占用项目失败: %w", err)
+		return 0, fmt.Errorf("统计阶段占用机会点失败: %w", err)
 	}
 	return total, nil
 }
 
 func InsertProjectStageConfig(ctx context.Context, item *ProjectStageConfig) error {
 	if _, err := db.GetEngine(ctx).Insert(item); err != nil {
-		return fmt.Errorf("新增项目阶段失败: %w", err)
+		return fmt.Errorf("新增机会点阶段失败: %w", err)
 	}
 	return nil
 }
 
 func UpdateProjectStageConfig(ctx context.Context, item *ProjectStageConfig) error {
 	if _, err := db.GetEngine(ctx).ID(item.ID).Cols("name", "description", "sort_order", "enabled", "updated_at").Update(item); err != nil {
-		return fmt.Errorf("更新项目阶段失败: %w", err)
+		return fmt.Errorf("更新机会点阶段失败: %w", err)
 	}
 	return nil
 }
@@ -125,7 +125,7 @@ func DeleteProjectStageConfig(ctx context.Context, id int64) error {
 			return fmt.Errorf("删除阶段推进填写项失败: %w", err)
 		}
 		if _, err := db.GetEngine(ctx).ID(id).Delete(new(ProjectStageConfig)); err != nil {
-			return fmt.Errorf("删除项目阶段失败: %w", err)
+			return fmt.Errorf("删除机会点阶段失败: %w", err)
 		}
 		return nil
 	})

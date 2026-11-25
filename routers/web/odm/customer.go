@@ -54,6 +54,7 @@ func CustomerList(ctx *context.Context) {
 	}
 
 	ctx.Data["Title"] = "客户管理"
+	ctx.Data["PageIsODMCustomers"] = true
 	ctx.Data["Customers"] = customers
 	ctx.Data["Keyword"] = keyword
 	ctx.Data["Status"] = status
@@ -73,6 +74,7 @@ func CustomerNew(ctx *context.Context) {
 	}
 	ctx.Data["CustomerForm"] = odm_service.CustomerInput{Status: "enabled"}
 	ctx.Data["Title"] = "新增客户"
+	ctx.Data["PageIsODMCustomers"] = true
 	ctx.Data["PageIsAdminODMCustomers"] = true
 	ctx.HTML(http.StatusOK, tplAdminCustomerEdit)
 }
@@ -89,6 +91,7 @@ func CustomerEdit(ctx *context.Context) {
 		return
 	}
 	ctx.Data["Title"] = "编辑客户"
+	ctx.Data["PageIsODMCustomers"] = true
 	ctx.Data["Customer"] = customer
 	ctx.Data["CustomerForm"] = customer
 	if !loadCustomerUsers(ctx, customer.OwnerID) {
@@ -202,6 +205,7 @@ func FrontCustomerList(ctx *context.Context) {
 	}
 
 	ctx.Data["Title"] = "客户库"
+	ctx.Data["PageIsODMCustomers"] = true
 	ctx.Data["Customers"] = customers
 	ctx.Data["Keyword"] = keyword
 	ctx.Data["Total"] = total
@@ -231,10 +235,23 @@ func FrontCustomerDetail(ctx *context.Context) {
 		ctx.ServerErrorAuto(err)
 		return
 	}
+	requirements, _, err := odm_model.ListProjectRequirements(ctx, odm_model.RequirementListOptions{CustomerID: customer.ID, UserID: ctx.Doer.ID, Page: 1, PageSize: 20})
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+	leads, _, err := odm_model.ListLeads(ctx, odm_model.LeadListOptions{CustomerID: customer.ID, UserID: ctx.Doer.ID, Page: 1, PageSize: 20})
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
 
 	ctx.Data["Title"] = customer.CustomerName
+	ctx.Data["PageIsODMCustomers"] = true
 	ctx.Data["Customer"] = customer
 	ctx.Data["Projects"] = projects
+	ctx.Data["Requirements"] = requirements
+	ctx.Data["Leads"] = odm_service.DecorateLeads(ctx, ctx.Doer, leads)
 	team, err := odm_service.GetCustomerTeamDisplay(ctx, customer)
 	if err != nil {
 		ctx.ServerErrorAuto(err)

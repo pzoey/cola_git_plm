@@ -352,7 +352,7 @@ func prepareCreateProjectTaskIssue(
 		return nil, nil, permission, err
 	}
 	if task.ProjectID <= 0 {
-		return nil, nil, permission, fmt.Errorf("该任务尚未关联销售项目，不能创建工程工单")
+		return nil, nil, permission, fmt.Errorf("该任务尚未关联机会点，不能创建工程工单")
 	}
 	if task.ProductID <= 0 {
 		return nil, nil, permission, fmt.Errorf("没有关联产品的任务不能创建工程工单")

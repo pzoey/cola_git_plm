@@ -90,7 +90,7 @@ func RemoveCustomer(ctx context.Context, id int64) error {
 			return err
 		}
 		if count > 0 {
-			return fmt.Errorf("该客户已经关联项目，不能删除，请停用客户")
+			return fmt.Errorf("该客户已经关联机会点，不能删除，请停用客户")
 		}
 		count, err = db.GetEngine(ctx).Where("customer_id = ?", id).Count(new(odm_model.ProjectRequirement))
 		if err != nil {
@@ -98,6 +98,13 @@ func RemoveCustomer(ctx context.Context, id int64) error {
 		}
 		if count > 0 {
 			return fmt.Errorf("该客户已经关联需求，不能删除，请停用客户")
+		}
+		count, err = odm_model.CountLeadsByCustomer(ctx, id)
+		if err != nil {
+			return err
+		}
+		if count > 0 {
+			return fmt.Errorf("该客户已经关联线索，不能删除，请停用客户")
 		}
 		return odm_model.DeleteCustomer(ctx, id)
 	})

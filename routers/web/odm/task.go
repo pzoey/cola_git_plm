@@ -97,6 +97,9 @@ func TaskNew(ctx *context.Context) {
 	if ctx.Data["FormDueAt"] == nil {
 		ctx.Data["FormDueAt"] = ""
 	}
+	if ctx.Data["FormLeadID"] == nil {
+		ctx.Data["FormLeadID"] = ctx.FormInt64("lead_id")
+	}
 	if ctx.Data["FormProjectID"] == nil {
 		ctx.Data["FormProjectID"] = ctx.FormInt64("project_id")
 	}
@@ -106,11 +109,27 @@ func TaskNew(ctx *context.Context) {
 	if ctx.Data["FormVersionID"] == nil {
 		ctx.Data["FormVersionID"] = ctx.FormInt64("product_version_id")
 	}
+	if leadID, _ := ctx.Data["FormLeadID"].(int64); leadID > 0 && ctx.Data["FormProductID"] == int64(0) {
+		if lead, err := odm_service.GetReadableLead(ctx, ctx.Doer, leadID); err == nil {
+			if ctx.Data["FormProjectID"] == int64(0) {
+				ctx.Data["FormProjectID"] = lead.ProjectID
+			}
+			if lead.ProductVersionID > 0 {
+				if version, err := odm_model.GetProductVersionByID(ctx, lead.ProductVersionID); err == nil {
+					ctx.Data["FormVersionID"] = version.ID
+					if ctx.Data["FormProductID"] == int64(0) {
+						ctx.Data["FormProductID"] = version.ProductID
+					}
+				}
+			}
+			ctx.Data["FormLockedLead"] = true
+		}
+	}
 	if ctx.Data["DefaultAssignee"] == nil {
 		ctx.Data["DefaultAssignee"] = ctx.Doer.Name
 	}
 	if ctx.Data["FormLockedProject"] == nil {
-		ctx.Data["FormLockedProject"] = ctx.FormInt64("project_id") > 0
+		ctx.Data["FormLockedProject"] = ctx.FormInt64("project_id") > 0 && ctx.FormInt64("lead_id") == 0
 	}
 
 	ctx.Data["Title"] = "创建任务"
@@ -122,12 +141,13 @@ func TaskCreate(ctx *context.Context) {
 	title := ctx.FormTrim("task_title")
 	taskType := ctx.FormTrim("task_type")
 	dueAt := ctx.FormTrim("due_at")
+	leadID := ctx.FormInt64("lead_id")
 	projectID := ctx.FormInt64("project_id")
 	productID := ctx.FormInt64("product_id")
 	versionID := ctx.FormInt64("product_version_id")
 	assigneeName := ctx.FormTrim("assignee_name")
 
-	task, err := createManualProjectTask(ctx, title, taskType, dueAt, projectID, productID, versionID, assigneeName)
+	task, err := createManualProjectTask(ctx, title, taskType, dueAt, leadID, projectID, productID, versionID, assigneeName)
 	if err != nil {
 		ctx.Data["ErrorMsg"] = err.Error()
 		ctx.Data["FormTitle"] = title
@@ -138,11 +158,13 @@ func TaskCreate(ctx *context.Context) {
 		ctx.Data["FormStartedAt"] = ctx.FormTrim("started_at")
 		ctx.Data["FormType"] = taskType
 		ctx.Data["FormDueAt"] = dueAt
+		ctx.Data["FormLeadID"] = leadID
 		ctx.Data["FormProjectID"] = projectID
 		ctx.Data["FormProductID"] = productID
 		ctx.Data["FormVersionID"] = versionID
 		ctx.Data["DefaultAssignee"] = assigneeName
 		ctx.Data["FormLockedProject"] = ctx.FormBool("lock_project")
+		ctx.Data["FormLockedLead"] = ctx.FormBool("lock_lead")
 		TaskNew(ctx)
 		return
 	}
@@ -187,17 +209,22 @@ func loadTaskFormOptions(ctx *context.Context) error {
 		productProjectAttr[productID] = strings.Join(parts, ",")
 	}
 
+	leads, _, err := odm_model.ListLeads(ctx, odm_model.LeadListOptions{UserID: ctx.Doer.ID, Page: 1, PageSize: 1000})
+	if err != nil {
+		return err
+	}
 	ctx.Data["Projects"] = projects
 	ctx.Data["Products"] = products
 	ctx.Data["ProductVersions"] = versions
 	ctx.Data["ProductProjectAttr"] = productProjectAttr
+	ctx.Data["Leads"] = odm_service.DecorateLeads(ctx, ctx.Doer, leads)
 	return nil
 }
 
 func createManualProjectTask(
 	ctx *context.Context,
 	title, taskType, dueAt string,
-	projectID, productID, versionID int64,
+	leadID, projectID, productID, versionID int64,
 	assigneeName string,
 ) (*odm_model.ProjectTask, error) {
 	if title == "" {
@@ -209,9 +236,6 @@ func createManualProjectTask(
 	if taskType != odm_model.ProjectTaskTypeWork &&
 		taskType != odm_model.ProjectTaskTypeApproval {
 		return nil, fmt.Errorf("不支持的任务类型")
-	}
-	if projectID <= 0 {
-		return nil, fmt.Errorf("请选择所属项目")
 	}
 	if assigneeName == "" {
 		return nil, fmt.Errorf("请选择处理人")
@@ -232,6 +256,7 @@ func createManualProjectTask(
 		AcceptanceCriteria: ctx.FormTrim("acceptance_criteria"),
 		ResultText:         ctx.FormTrim("result_text"),
 		TaskType:           taskType,
+		LeadID:             leadID,
 		ProjectID:          projectID,
 		ProductID:          productID,
 		ProductVersionID:   versionID,

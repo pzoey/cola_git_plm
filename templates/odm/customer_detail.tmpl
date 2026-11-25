@@ -86,11 +86,11 @@
 			{{if .CanManageCustomerTeam}}<p class="odm-customer-team-note">负责人单独分配。移除团队成员不会调整客户负责人或其已有关联业务。</p>{{end}}
 		</section>
         <section class="odm-customer-card" aria-labelledby="odm-customer-projects">
-          <h2 id="odm-customer-projects">{{svg "octicon-project"}} 参与项目</h2>
+          <h2 id="odm-customer-projects">{{svg "octicon-project"}} 参与机会点</h2>
           {{if .Projects}}
-            <div class="odm-customer-table-scroll" role="region" tabindex="0" aria-label="关联项目表格，可横向滚动">
+            <div class="odm-customer-table-scroll" role="region" tabindex="0" aria-label="关联机会点表格，可横向滚动">
               <table class="ui very basic unstackable table odm-customer-table">
-                <thead><tr><th scope="col">项目名称 / 编号</th><th scope="col">状态</th><th scope="col">更新时间</th></tr></thead>
+                <thead><tr><th scope="col">机会点名称 / 编号</th><th scope="col">状态</th><th scope="col">更新时间</th></tr></thead>
                 <tbody>
                   {{range $item := .Projects}}
                     <tr>
@@ -103,7 +103,49 @@
               </table>
             </div>
           {{else}}
-            <div class="odm-customer-empty"><strong>暂无关联项目</strong>该客户目前没有可展示的销售项目。</div>
+            <div class="odm-customer-empty"><strong>暂无关联机会点</strong>该客户目前没有可展示的机会点。</div>
+          {{end}}
+        </section>
+        <section class="odm-customer-card" aria-labelledby="odm-customer-requirements">
+          <h2 id="odm-customer-requirements">{{svg "octicon-inbox"}} 关联需求</h2>
+          {{if .Requirements}}
+            <div class="odm-customer-table-scroll" role="region" tabindex="0" aria-label="关联需求表格">
+              <table class="ui very basic unstackable table odm-customer-table">
+                <thead><tr><th scope="col">需求标题 / 编号</th><th scope="col">状态</th><th scope="col">更新时间</th></tr></thead>
+                <tbody>
+                  {{range $item := .Requirements}}
+                    <tr>
+                      <td><a href="{{AppSubUrl}}/odm/requirements/{{$item.ID}}"><strong>{{$item.Title}}</strong></a><div class="tw-mt-1"><code>{{$item.RequirementCode}}</code></div></td>
+                      <td><span class="ui mini label">{{$item.Status}}</span></td>
+                      <td>{{DateUtils.TimeSince $item.UpdatedAt}}</td>
+                    </tr>
+                  {{end}}
+                </tbody>
+              </table>
+            </div>
+          {{else}}
+            <div class="odm-customer-empty"><strong>暂无关联需求</strong>该客户目前没有可展示的需求。</div>
+          {{end}}
+        </section>
+        <section class="odm-customer-card" aria-labelledby="odm-customer-leads">
+          <h2 id="odm-customer-leads">{{svg "octicon-pulse"}} 关联线索</h2>
+          {{if .Leads}}
+            <div class="odm-customer-table-scroll" role="region" tabindex="0" aria-label="关联线索表格">
+              <table class="ui very basic unstackable table odm-customer-table">
+                <thead><tr><th scope="col">线索名称 / 编号</th><th scope="col">状态</th><th scope="col">更新时间</th></tr></thead>
+                <tbody>
+                  {{range $item := .Leads}}
+                    <tr>
+                      <td><a href="{{AppSubUrl}}/odm/leads/{{$item.ID}}"><strong>{{$item.Name}}</strong></a><div class="tw-mt-1"><code>{{$item.LeadCode}}</code></div></td>
+                      <td><span class="ui mini label">{{$item.StatusLabel}}</span></td>
+                      <td>{{DateUtils.TimeSince $item.UpdatedAt}}</td>
+                    </tr>
+                  {{end}}
+                </tbody>
+              </table>
+            </div>
+          {{else}}
+            <div class="odm-customer-empty"><strong>暂无关联线索</strong>该客户目前没有可展示的线索。</div>
           {{end}}
         </section>
         <section class="odm-customer-card" aria-labelledby="odm-customer-remark">

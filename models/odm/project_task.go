@@ -30,8 +30,9 @@ type ProjectTask struct {
 	TaskType           string `xorm:"VARCHAR(30) NOT NULL INDEX"`
 
 	// Business context
-	// ProjectID is the owning sales project. 0 means not yet mapped.
+	// ProjectID is the owning sales opportunity. 0 means not yet mapped.
 	ProjectID        int64  `xorm:"NOT NULL DEFAULT 0 INDEX"`
+	LeadID           int64  `xorm:"NOT NULL DEFAULT 0 INDEX"`
 	ProductID        int64  `xorm:"NOT NULL DEFAULT 0 INDEX"`
 	ProductVersionID int64  `xorm:"NOT NULL DEFAULT 0 INDEX(task_version_status)"`
 	BranchName       string `xorm:"VARCHAR(255)"`

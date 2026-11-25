@@ -1,0 +1,279 @@
+// Copyright 2026 The Gitea Authors. All rights reserved.
+// SPDX-License-Identifier: MIT
+
+package odm
+
+import (
+	"context"
+	"fmt"
+	"strings"
+	"time"
+
+	"gitea.dev/models/db"
+)
+
+const (
+	LeadStatusOpen       = "open"
+	LeadStatusInProgress = "in_progress"
+	LeadStatusWon        = "won"
+	LeadStatusLost       = "lost"
+	LeadStatusCancelled  = "cancelled"
+)
+
+func IsValidLeadStatus(status string) bool {
+	switch status {
+	case LeadStatusOpen, LeadStatusInProgress, LeadStatusWon, LeadStatusLost, LeadStatusCancelled:
+		return true
+	default:
+		return false
+	}
+}
+
+func LeadStatusLabel(status string) string {
+	switch status {
+	case LeadStatusOpen:
+		return "待跟进"
+	case LeadStatusInProgress:
+		return "推进中"
+	case LeadStatusWon:
+		return "已成交"
+	case LeadStatusLost:
+		return "未成交"
+	case LeadStatusCancelled:
+		return "已取消"
+	default:
+		if status == "" {
+			return "—"
+		}
+		return status
+	}
+}
+
+type Lead struct {
+	ID                int64      `xorm:"pk autoincr"`
+	LeadCode          string     `xorm:"VARCHAR(100) NOT NULL UNIQUE"`
+	Name              string     `xorm:"VARCHAR(255) NOT NULL"`
+	CustomerID        int64      `xorm:"NOT NULL INDEX"`
+	RequirementID     int64      `xorm:"NOT NULL DEFAULT 0 INDEX"`
+	ProjectID         int64      `xorm:"NOT NULL DEFAULT 0 INDEX"`
+	ProductVersionID  int64      `xorm:"NOT NULL DEFAULT 0 INDEX"`
+	SalesExpectation  string     `xorm:"TEXT"`
+	TargetQuantity    int        `xorm:"NOT NULL DEFAULT 0"`
+	ExpectedAmountFen int64      `xorm:"NOT NULL DEFAULT 0"`
+	ExpectedCloseAt   *time.Time `xorm:"DATETIME"`
+	OwnerID           int64      `xorm:"NOT NULL INDEX"`
+	Status            string     `xorm:"VARCHAR(30) NOT NULL INDEX"`
+	CreatedBy         int64      `xorm:"NOT NULL INDEX"`
+	CreatedAt         time.Time  `xorm:"created"`
+	UpdatedAt         time.Time  `xorm:"updated"`
+}
+
+func (Lead) TableName() string { return "odm_lead" }
+
+type LeadFollowup struct {
+	ID                int64     `xorm:"pk autoincr"`
+	LeadID            int64     `xorm:"NOT NULL INDEX"`
+	Content           string    `xorm:"TEXT NOT NULL"`
+	NextStep          string    `xorm:"TEXT"`
+	StatusBefore      string    `xorm:"VARCHAR(30) NOT NULL DEFAULT ''"`
+	StatusAfter       string    `xorm:"VARCHAR(30) NOT NULL DEFAULT ''"`
+	CreatedBy         int64     `xorm:"NOT NULL INDEX"`
+	CreatedByName     string    `xorm:"-"`
+	StatusBeforeLabel string    `xorm:"-"`
+	StatusAfterLabel  string    `xorm:"-"`
+	CreatedAt         time.Time `xorm:"created"`
+}
+
+func (LeadFollowup) TableName() string { return "odm_lead_followup" }
+
+func init() {
+	db.RegisterModel(new(Lead))
+	db.RegisterModel(new(LeadFollowup))
+}
+
+type LeadListOptions struct {
+	Keyword       string
+	Status        string
+	CustomerID    int64
+	RequirementID int64
+	ProjectID     int64
+	OwnerID       int64
+	UserID        int64
+	Page          int
+	PageSize      int
+}
+
+func leadVisibilitySQL() string {
+	return "(owner_id = ? OR created_by = ? OR (project_id > 0 AND project_id IN (SELECT pt.project_id FROM odm_project_team pt INNER JOIN odm_project_team_member pm ON pm.project_team_id = pt.id WHERE pm.user_id = ?)))"
+}
+
+func applyLeadListFilters(countQuery, listQuery db.Engine, opts LeadListOptions) (db.Engine, db.Engine) {
+	if keyword := strings.TrimSpace(opts.Keyword); keyword != "" {
+		like := "%" + strings.ToLower(keyword) + "%"
+		condition := "(LOWER(lead_code) LIKE ? OR LOWER(name) LIKE ? OR LOWER(sales_expectation) LIKE ?)"
+		countQuery = countQuery.Where(condition, like, like, like)
+		listQuery = listQuery.Where(condition, like, like, like)
+	}
+	if opts.Status != "" {
+		countQuery = countQuery.And("status = ?", opts.Status)
+		listQuery = listQuery.And("status = ?", opts.Status)
+	}
+	if opts.CustomerID > 0 {
+		countQuery = countQuery.And("customer_id = ?", opts.CustomerID)
+		listQuery = listQuery.And("customer_id = ?", opts.CustomerID)
+	}
+	if opts.RequirementID > 0 {
+		countQuery = countQuery.And("requirement_id = ?", opts.RequirementID)
+		listQuery = listQuery.And("requirement_id = ?", opts.RequirementID)
+	}
+	if opts.ProjectID > 0 {
+		countQuery = countQuery.And("project_id = ?", opts.ProjectID)
+		listQuery = listQuery.And("project_id = ?", opts.ProjectID)
+	}
+	if opts.OwnerID > 0 {
+		countQuery = countQuery.And("owner_id = ?", opts.OwnerID)
+		listQuery = listQuery.And("owner_id = ?", opts.OwnerID)
+	}
+	if opts.UserID > 0 {
+		visibility := leadVisibilitySQL()
+		countQuery = countQuery.And(visibility, opts.UserID, opts.UserID, opts.UserID)
+		listQuery = listQuery.And(visibility, opts.UserID, opts.UserID, opts.UserID)
+	}
+	return countQuery, listQuery
+}
+
+func ListLeads(ctx context.Context, opts LeadListOptions) ([]*Lead, int64, error) {
+	if opts.Page <= 0 {
+		opts.Page = 1
+	}
+	if opts.PageSize <= 0 {
+		opts.PageSize = 20
+	}
+	countQuery, listQuery := applyLeadListFilters(
+		db.GetEngine(ctx).Table("odm_lead"),
+		db.GetEngine(ctx).Table("odm_lead"),
+		opts,
+	)
+	total, err := countQuery.Count(new(Lead))
+	if err != nil {
+		return nil, 0, fmt.Errorf("统计线索失败: %w", err)
+	}
+	items := make([]*Lead, 0)
+	err = listQuery.Desc("updated_at").Desc("id").Limit(opts.PageSize, (opts.Page-1)*opts.PageSize).Find(&items)
+	if err != nil {
+		return nil, 0, fmt.Errorf("查询线索失败: %w", err)
+	}
+	return items, total, nil
+}
+
+func GetLeadByID(ctx context.Context, id int64) (*Lead, error) {
+	if id <= 0 {
+		return nil, fmt.Errorf("线索ID无效")
+	}
+	item := new(Lead)
+	has, err := db.GetEngine(ctx).ID(id).Get(item)
+	if err != nil {
+		return nil, fmt.Errorf("读取线索失败: %w", err)
+	}
+	if !has {
+		return nil, fmt.Errorf("线索不存在")
+	}
+	return item, nil
+}
+
+func CountLeadsByCustomer(ctx context.Context, customerID int64) (int64, error) {
+	if customerID <= 0 {
+		return 0, nil
+	}
+	return db.GetEngine(ctx).Where("customer_id = ?", customerID).Count(new(Lead))
+}
+
+func CountLeadsByRequirement(ctx context.Context, requirementID int64) (int64, error) {
+	if requirementID <= 0 {
+		return 0, nil
+	}
+	return db.GetEngine(ctx).Where("requirement_id = ?", requirementID).Count(new(Lead))
+}
+
+func CountLeadsByProject(ctx context.Context, projectID int64) (int64, error) {
+	if projectID <= 0 {
+		return 0, nil
+	}
+	return db.GetEngine(ctx).Where("project_id = ?", projectID).Count(new(Lead))
+}
+
+func CountProjectTasksByLeadID(ctx context.Context, leadID int64) (int64, error) {
+	if leadID <= 0 {
+		return 0, nil
+	}
+	return db.GetEngine(ctx).Where("lead_id = ?", leadID).Count(new(ProjectTask))
+}
+
+func ListLeadFollowups(ctx context.Context, leadID int64, page, pageSize int) ([]*LeadFollowup, int64, error) {
+	if leadID <= 0 {
+		return nil, 0, fmt.Errorf("线索ID无效")
+	}
+	if page <= 0 {
+		page = 1
+	}
+	if pageSize <= 0 {
+		pageSize = 20
+	}
+	engine := db.GetEngine(ctx).Where("lead_id = ?", leadID)
+	total, err := engine.Count(new(LeadFollowup))
+	if err != nil {
+		return nil, 0, fmt.Errorf("统计线索进展失败: %w", err)
+	}
+	items := make([]*LeadFollowup, 0)
+	err = db.GetEngine(ctx).Where("lead_id = ?", leadID).Desc("created_at").Desc("id").Limit(pageSize, (page-1)*pageSize).Find(&items)
+	if err != nil {
+		return nil, 0, fmt.Errorf("查询线索进展失败: %w", err)
+	}
+	for _, item := range items {
+		if item == nil {
+			continue
+		}
+		item.StatusBeforeLabel = LeadStatusLabel(item.StatusBefore)
+		item.StatusAfterLabel = LeadStatusLabel(item.StatusAfter)
+	}
+	return items, total, nil
+}
+
+// ListRequirementsForOpportunity returns historical project-owned requirements
+// unioned with requirements linked through leads of the same opportunity.
+func ListRequirementsForOpportunity(ctx context.Context, projectID int64, page, pageSize int) ([]*ProjectRequirement, int64, error) {
+	if projectID <= 0 {
+		return nil, 0, fmt.Errorf("机会点ID无效")
+	}
+	if page <= 0 {
+		page = 1
+	}
+	if pageSize <= 0 {
+		pageSize = 20
+	}
+	condition := "project_id = ? OR id IN (SELECT requirement_id FROM odm_lead WHERE project_id = ? AND requirement_id > 0)"
+	total, err := db.GetEngine(ctx).Table("odm_project_requirement").Where(condition, projectID, projectID).Count(new(ProjectRequirement))
+	if err != nil {
+		return nil, 0, fmt.Errorf("统计机会点需求失败: %w", err)
+	}
+	items := make([]*ProjectRequirement, 0)
+	err = db.GetEngine(ctx).Table("odm_project_requirement").Where(condition, projectID, projectID).
+		Desc("updated_at").Desc("id").Limit(pageSize, (page-1)*pageSize).Find(&items)
+	if err != nil {
+		return nil, 0, fmt.Errorf("查询机会点需求失败: %w", err)
+	}
+	return items, total, nil
+}
+
+func FindCustomersByContactEmail(ctx context.Context, email string) ([]*Customer, error) {
+	email = strings.ToLower(strings.TrimSpace(email))
+	items := make([]*Customer, 0)
+	if email == "" {
+		return items, nil
+	}
+	err := db.GetEngine(ctx).Where("LOWER(contact_email) = ?", email).Asc("id").Find(&items)
+	if err != nil {
+		return nil, fmt.Errorf("按联系邮箱查找客户失败: %w", err)
+	}
+	return items, nil
+}

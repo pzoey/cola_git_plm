@@ -1,25 +1,25 @@
 {{template "base/head" .}}
 
-<div role="main" aria-label="销售项目详情" class="page-content odm-page odm-project-detail-page">
+<div role="main" aria-label="机会点详情" class="page-content odm-page odm-project-detail-page">
 	<div class="ui container">
 		{{template "base/alert" .}}
 
 		<nav class="odm-breadcrumb" aria-label="面包屑">
 			<a href="{{AppSubUrl}}/odm">工作台</a>
 			<span class="sep">/</span>
-			<a href="{{AppSubUrl}}/odm/projects">项目列表</a>
+			<a href="{{AppSubUrl}}/odm/projects">机会点列表</a>
 			<span class="sep">/</span>
 			<span>{{.Project.ProjectName}}</span>
 		</nav>
 
 		<div class="odm-detail-header odm-project-detail-heading">
 			<div class="odm-page-header-main">
-				<div class="odm-detail-code"><span class="odm-project-code-label">项目编号</span><code>{{.Project.ProjectCode}}</code></div>
+				<div class="odm-detail-code"><span class="odm-project-code-label">机会点编号</span><code>{{.Project.ProjectCode}}</code></div>
 				<h1 class="odm-detail-title">{{.Project.ProjectName}}</h1>
 				<div class="odm-detail-meta">
 					客户 {{.Project.CustomerName}}
 					· 负责人 {{.Project.OwnerName}}
-					· 项目类型 {{if .ProjectTypeName}}{{.ProjectTypeName}}{{else}}未分类{{end}}
+					· 机会点类型 {{if .ProjectTypeName}}{{.ProjectTypeName}}{{else}}未分类{{end}}
 					{{if not .Project.PlanStartAt.IsZero}}
 						· 计划 {{.Project.PlanStartAt.Format "2006-01-02"}}
 						{{if not .Project.PlanEndAt.IsZero}}至 {{.Project.PlanEndAt.Format "2006-01-02"}}{{end}}
@@ -27,8 +27,8 @@
 				</div>
 			</div>
 			<div class="odm-page-actions odm-project-detail-actions">
-				<a class="ui button" href="{{AppSubUrl}}/odm/projects/{{.Project.ID}}/edit">编辑项目资料</a>
-				<a class="odm-project-back-link" href="{{AppSubUrl}}/odm/projects">{{svg "octicon-arrow-left"}} 项目列表</a>
+				<a class="ui button" href="{{AppSubUrl}}/odm/projects/{{.Project.ID}}/edit">编辑机会点资料</a>
+				<a class="odm-project-back-link" href="{{AppSubUrl}}/odm/projects">{{svg "octicon-arrow-left"}} 机会点列表</a>
 				<span class="odm-project-status is-execution">{{.Project.StatusLabel}}</span>
 				<span class="odm-project-status is-stage">{{.Project.StageLabel}}</span>
 				<span class="odm-project-status is-state">{{.Project.StateLabel}}</span>
@@ -38,7 +38,7 @@
 
 		{{if .Project.Description}}
 			<div class="ui segment odm-panel">
-				<div class="text grey tw-text-sm tw-mb-1">项目描述</div>
+				<div class="text grey tw-text-sm tw-mb-1">机会点描述</div>
 				<div class="odm-pre">{{.Project.Description}}</div>
 			</div>
 		{{end}}
@@ -73,6 +73,7 @@
 		<div class="odm-layout">
 			<div class="odm-layout-main">
 				<div class="ui top attached tabular menu stackable odm-tab-menu">
+					<a class="{{if eq .ActiveTab "leads"}}active {{end}}item" href="{{AppSubUrl}}/odm/projects/{{.Project.ID}}?tab=leads">{{svg "octicon-pulse"}} 线索{{if .LeadTotal}}（{{.LeadTotal}}）{{end}}</a>
 					<a class="{{if eq .ActiveTab "requirements"}}active {{end}}item" href="{{AppSubUrl}}/odm/projects/{{.Project.ID}}?tab=requirements">{{svg "octicon-inbox"}} 需求{{if .RequirementTotal}}（{{.RequirementTotal}}）{{end}}</a>
 					<a class="{{if eq .ActiveTab "tasks"}}active {{end}}item" href="{{AppSubUrl}}/odm/projects/{{.Project.ID}}?tab=tasks">{{svg "octicon-checklist"}} 任务{{if .ProjectTaskTotal}}（{{.ProjectTaskTotal}}）{{end}}</a>
 					<a class="{{if eq .ActiveTab "products"}}active {{end}}item" href="{{AppSubUrl}}/odm/projects/{{.Project.ID}}?tab=products">{{svg "octicon-package"}} 产品{{if .ProductTotal}}（{{.ProductTotal}}）{{end}}</a>
@@ -81,11 +82,55 @@
 					<a class="{{if eq .ActiveTab "logs"}}active {{end}}item" href="{{AppSubUrl}}/odm/projects/{{.Project.ID}}?tab=logs">{{svg "octicon-comment"}} 跟进记录{{if .LogTotal}}（{{.LogTotal}}）{{end}}</a>
 				</div>
 
+				{{if eq .ActiveTab "leads"}}
+				<div class="ui bottom attached segment" id="project-leads">
+					<div class="odm-panel-header">
+						<div><h3 class="odm-panel-title">线索清单</h3><div class="odm-project-panel-hint">归属于当前机会点的销售线索，可关联已有需求或稍后补充</div></div>
+						<a class="ui primary button" href="{{AppSubUrl}}/odm/leads/new?project_id={{.Project.ID}}">{{svg "octicon-plus"}} 新建线索</a>
+					</div>
+					{{if .Leads}}
+						<div class="odm-table-wrap">
+							<table class="ui very basic table">
+								<thead>
+									<tr>
+										<th>线索编号</th>
+										<th>线索名称</th>
+										<th>关联需求</th>
+										<th>产品版本</th>
+										<th>预计金额</th>
+										<th>当前状态</th>
+										<th>负责人</th>
+									</tr>
+								</thead>
+								<tbody>
+									{{range $item := .Leads}}
+										<tr>
+											<td><code>{{$item.LeadCode}}</code></td>
+											<td><a href="{{AppSubUrl}}/odm/leads/{{$item.ID}}">{{$item.Name}}</a></td>
+											<td>{{if $item.RequirementID}}<a href="{{AppSubUrl}}/odm/requirements/{{$item.RequirementID}}">{{if $item.RequirementTitle}}{{$item.RequirementTitle}}{{else}}需求 #{{$item.RequirementID}}{{end}}</a>{{else}}未关联{{end}}</td>
+											<td>{{if $item.ProductVersionID}}{{if $item.ProductName}}{{$item.ProductName}} · {{end}}{{if $item.VersionName}}{{$item.VersionName}}{{else}}{{$item.VersionCode}}{{end}}{{else}}未选择{{end}}</td>
+											<td>{{$item.ExpectedAmountText}}</td>
+											<td><span class="ui mini label">{{$item.StatusLabel}}</span></td>
+											<td>{{$item.OwnerName}}</td>
+										</tr>
+									{{end}}
+								</tbody>
+							</table>
+						</div>
+						{{if and .Page .Page.Paginator (gt .Page.Paginator.TotalPages 1)}}
+							<nav class="odm-project-pagination" aria-label="线索清单分页">{{template "base/paginate" .}}</nav>
+						{{end}}
+					{{else}}
+						<div class="text grey tw-mb-3">这个机会点还没有线索。</div>
+					{{end}}
+				</div>
+				{{end}}
+
 				{{if eq .ActiveTab "requirements"}}
 				<div class="ui bottom attached segment" id="project-requirements">
 					<div class="odm-panel-header">
-						<div><h3 class="odm-panel-title">需求清单</h3><div class="odm-project-panel-hint">当前销售项目关联的客户需求</div></div>
-						<a class="ui primary button" href="{{AppSubUrl}}/odm/requirements/new?project_id={{.Project.ID}}">{{svg "octicon-plus"}} 新增需求</a>
+						<div><h3 class="odm-panel-title">需求清单</h3><div class="odm-project-panel-hint">包含历史直接归属的需求，以及经线索关联到本机会点的需求</div></div>
+						<a class="ui button" href="{{AppSubUrl}}/odm/leads/new?project_id={{.Project.ID}}">{{svg "octicon-plus"}} 新建线索</a>
 					</div>
 					{{if .Requirements}}
 						<div class="odm-table-wrap">
@@ -118,7 +163,7 @@
 							<nav class="odm-project-pagination" aria-label="需求清单分页">{{template "base/paginate" .}}</nav>
 						{{end}}
 					{{else}}
-						<div class="text grey tw-mb-3">这个项目还没有关联需求。</div>
+						<div class="text grey tw-mb-3">这个机会点还没有关联需求。</div>
 					{{end}}
 				</div>
 				{{end}}
@@ -126,7 +171,7 @@
 				{{if eq .ActiveTab "tasks"}}
 				<div class="ui bottom attached segment" id="project-tasks">
 					<div class="odm-panel-header">
-						<div><h3 class="odm-panel-title">任务清单</h3><div class="odm-project-panel-hint">当前销售项目下的工作任务</div></div>
+						<div><h3 class="odm-panel-title">任务清单</h3><div class="odm-project-panel-hint">当前机会点下的工作任务</div></div>
 						<a class="ui primary button" href="{{AppSubUrl}}/odm/tasks/new?project_id={{.Project.ID}}">{{svg "octicon-plus"}} 新增任务</a>
 					</div>
 					{{if .ProjectTasks}}
@@ -162,7 +207,7 @@
 							<nav class="odm-project-pagination" aria-label="任务清单分页">{{template "base/paginate" .}}</nav>
 						{{end}}
 					{{else}}
-						<div class="text grey tw-mb-3">这个项目还没有任务。可以从这里创建，所属项目会自动带入。</div>
+						<div class="text grey tw-mb-3">这个机会点还没有任务。可以从这里创建，所属机会点会自动带入。</div>
 					{{end}}
 				</div>
 				{{end}}
@@ -170,7 +215,7 @@
 				{{if eq .ActiveTab "products"}}
 				<div class="ui bottom attached segment" id="project-products">
 					<div class="odm-panel-header">
-						<div><h3 class="odm-panel-title">产品清单</h3><div class="odm-project-panel-hint">当前项目关联的产品</div></div>
+						<div><h3 class="odm-panel-title">产品清单</h3><div class="odm-project-panel-hint">当前机会点关联的产品</div></div>
 					</div>
 					{{if .Products}}
 						<div class="odm-table-wrap">
@@ -237,7 +282,7 @@
 				{{if eq .ActiveTab "orders"}}
 				<div class="ui bottom attached segment" id="project-orders">
 					<div class="odm-panel-header">
-						<div><h3 class="odm-panel-title">订单清单</h3><div class="odm-project-panel-hint">当前项目关联的销售订单，含交付与回款归纳</div></div>
+						<div><h3 class="odm-panel-title">订单清单</h3><div class="odm-project-panel-hint">当前机会点关联的销售订单，含交付与回款归纳</div></div>
 					</div>
 					{{if .Orders}}
 						<div class="odm-table-wrap">
@@ -352,7 +397,7 @@
 				{{if eq .ActiveTab "attachments"}}
 				<div class="ui bottom attached segment" id="project-attachments">
 					<div class="odm-panel-header">
-						<div><h3 class="odm-panel-title">附件清单</h3><div class="odm-project-panel-hint">汇总本项目附件及关联需求附件，不包含工程资料和跟进记录附件</div></div>
+						<div><h3 class="odm-panel-title">附件清单</h3><div class="odm-project-panel-hint">汇总本机会点附件及关联需求附件，不包含工程资料和跟进记录附件</div></div>
 					</div>
 					{{if .ProjectAttachments}}
 						<div class="odm-table-wrap">
@@ -395,16 +440,16 @@
 							<nav class="odm-project-pagination" aria-label="附件清单分页">{{template "base/paginate" .}}</nav>
 						{{end}}
 					{{else}}
-						<div class="text grey tw-mb-3">还没有项目附件或关联需求附件。</div>
+						<div class="text grey tw-mb-3">还没有机会点附件或关联需求附件。</div>
 					{{end}}
 					{{if .AttachmentEnabled}}
-					<details class="odm-project-maintenance odm-project-create-maintenance tw-mt-3"><summary>上传项目附件</summary><form class="ui form tw-mt-3" method="post" action="{{AppSubUrl}}/odm/projects/{{.Project.ID}}/attachments" enctype="multipart/form-data">
+					<details class="odm-project-maintenance odm-project-create-maintenance tw-mt-3"><summary>上传机会点附件</summary><form class="ui form tw-mt-3" method="post" action="{{AppSubUrl}}/odm/projects/{{.Project.ID}}/attachments" enctype="multipart/form-data">
 						{{.CsrfTokenHtml}}
 						<div class="required field">
 							<label>选择文件</label>
 							<input type="file" name="attachments" multiple required>
 						</div>
-						<button class="ui primary button" type="submit">上传到本项目</button>
+						<button class="ui primary button" type="submit">上传到本机会点</button>
 					</form></details>
 					{{else}}
 						<div class="text grey tw-text-xs">系统已关闭附件上传。</div>
@@ -415,7 +460,7 @@
 				{{if eq .ActiveTab "logs"}}
 				<div class="ui bottom attached segment" id="project-logs">
 					<div class="odm-panel-header">
-						<div><h3 class="odm-panel-title">项目跟进记录</h3><div class="odm-project-panel-hint">持续记录客户沟通、项目判断与执行结果。跟进附件不计入附件清单。</div></div>
+						<div><h3 class="odm-panel-title">机会点跟进记录</h3><div class="odm-project-panel-hint">持续记录客户沟通、机会点判断与执行结果。跟进附件不计入附件清单。</div></div>
 					</div>
 					{{if .Logs}}
 						{{range $log := .Logs}}
@@ -458,9 +503,9 @@
 
 			<aside class="odm-layout-side">
 				<div class="ui segment odm-panel odm-project-side-panel odm-project-basic-panel">
-					<div class="odm-panel-header"><h3 class="odm-panel-title">项目基本信息</h3></div>
+					<div class="odm-panel-header"><h3 class="odm-panel-title">机会点基本信息</h3></div>
 					<div class="odm-project-basic-row"><span>客户</span><strong>{{.Project.CustomerName}}</strong></div>
-					<div class="odm-project-basic-row"><span>项目负责人</span><strong>{{.Project.OwnerName}}</strong></div>
+					<div class="odm-project-basic-row"><span>机会点负责人</span><strong>{{.Project.OwnerName}}</strong></div>
 					<div class="odm-project-basic-row"><span>执行状态</span><strong>{{.Project.StatusLabel}}</strong></div>
 					<div class="odm-project-basic-row"><span>管理状态</span><strong>{{.Project.StateLabel}}</strong></div>
 					<div class="odm-project-basic-row"><span>客户确认</span><strong>{{if .Project.CustomerConfirmed}}是{{else}}否{{end}}</strong></div>
@@ -469,7 +514,7 @@
 
 				<div class="ui segment odm-panel odm-project-lifecycle-panel">
 					<div class="odm-panel-header">
-						<h3 class="odm-panel-title">项目生命周期</h3>
+						<h3 class="odm-panel-title">机会点生命周期</h3>
 						<span class="ui label">{{.Project.StageLabel}}</span>
 					</div>
 					<div class="odm-project-stage-track tw-mb-3">
@@ -486,7 +531,7 @@
 						{{end}}
 					</div>
 					{{if and .Advance .Advance.CanAdvance}}
-						<button class="ui primary button" type="button" data-open-advance>推进项目</button>
+						<button class="ui primary button" type="button" data-open-advance>推进机会点</button>
 					{{else}}
 						<div class="text grey tw-text-sm">{{if .Advance}}{{.Advance.BlockedReason}}{{else}}无法推进。{{end}}</div>
 					{{end}}
@@ -508,7 +553,7 @@
 				<dialog class="odm-advance-dialog" id="odm-project-advance-dialog">
 					<form class="ui form" method="post" action="{{AppSubUrl}}/odm/projects/{{.Project.ID}}/advance">
 						{{.CsrfTokenHtml}}
-						<h3>推进项目</h3>
+						<h3>推进机会点</h3>
 						<div class="tw-mb-3">
 							<div class="text grey tw-text-sm">当前阶段</div>
 							<div><strong>{{if .Advance.Current}}{{.Advance.Current.Name}}{{else}}{{.Project.StageLabel}}{{end}}</strong></div>
@@ -547,7 +592,7 @@
 
 				<div class="ui segment odm-panel">
 					<div class="odm-panel-header">
-						<h3 class="odm-panel-title">项目里程碑</h3>
+						<h3 class="odm-panel-title">机会点里程碑</h3>
 					</div>
 					{{if .Milestones}}
 						{{range $item := .Milestones}}
@@ -569,7 +614,7 @@
 							</div>
 						{{end}}
 					{{else}}
-						<div class="text grey tw-mb-3">还没有项目里程碑。</div>
+						<div class="text grey tw-mb-3">还没有机会点里程碑。</div>
 					{{end}}
 					<details class="odm-project-maintenance odm-project-side-maintenance"><summary>新增里程碑</summary><form class="ui form tw-mt-3" method="post" action="{{AppSubUrl}}/odm/projects/{{.Project.ID}}/milestones">
 						{{.CsrfTokenHtml}}

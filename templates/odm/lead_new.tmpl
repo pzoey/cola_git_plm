@@ -1,0 +1,185 @@
+{{template "base/head" .}}
+
+<main role="main" aria-label="{{if .IsEdit}}编辑线索{{else}}新建线索{{end}}" class="page-content odm-page odm-project-new-page odm-lead-new-page">
+	<div class="ui container odm-requirement-new-container">
+		{{template "base/alert" .}}
+		{{if .ErrorMsg}}<div class="ui negative message">{{.ErrorMsg}}</div>{{end}}
+
+		<nav class="odm-breadcrumb" aria-label="面包屑">
+			<a href="{{AppSubUrl}}/odm">工作台</a>
+			<span class="sep" aria-hidden="true">/</span>
+			<a href="{{AppSubUrl}}/odm/leads">线索</a>
+			<span class="sep" aria-hidden="true">/</span>
+			<span aria-current="page">{{if .IsEdit}}编辑线索{{else}}新建线索{{end}}</span>
+		</nav>
+
+		<header class="odm-project-new-heading">
+			<div>
+				<h1 class="odm-page-title">{{if .IsEdit}}编辑线索{{else}}新建线索{{end}}</h1>
+				<p>线索用于管理某个客户的销售预期。需求、机会点和产品版本均可选；产品版本可在产品创建后再补充。</p>
+			</div>
+			<a class="odm-project-secondary-button" href="{{if .IsEdit}}{{AppSubUrl}}/odm/leads/{{.Lead.ID}}{{else}}{{AppSubUrl}}/odm/leads{{end}}">{{svg "octicon-arrow-left"}} 返回</a>
+		</header>
+
+		<form class="ui form odm-project-new-form" method="post" action="{{AppSubUrl}}/odm/leads{{if .IsEdit}}/{{.Lead.ID}}/edit{{end}}" id="odm-lead-form">
+			{{.CsrfTokenHtml}}
+			{{if .ProjectLocked}}<input type="hidden" name="lock_project" value="1">{{end}}
+
+			<section class="odm-project-new-card">
+				<h2>{{svg "octicon-organization" 16}} 客户与关联</h2>
+				<div class="odm-project-new-grid">
+					<div class="required field">
+						<label for="odm-lead-customer">客户 <span class="odm-project-new-required">*</span></label>
+						<select id="odm-lead-customer" name="customer_id" required {{if .ProjectLocked}}disabled{{end}}>
+							<option value="">选择客户</option>
+							{{range .Customers}}
+								<option value="{{.ID}}" {{if eq $.Form.CustomerID .ID}}selected{{end}}>{{.CustomerName}}（{{.CustomerCode}}）</option>
+							{{end}}
+						</select>
+						{{if .ProjectLocked}}<input type="hidden" name="customer_id" value="{{.Form.CustomerID}}">{{end}}
+					</div>
+					<div class="required field">
+						<label for="odm-lead-name">线索名称 <span class="odm-project-new-required">*</span></label>
+						<input id="odm-lead-name" type="text" name="name" value="{{.Form.Name}}" maxlength="255" required placeholder="例如某客户某系列产品的年度意向">
+					</div>
+					<div class="field">
+						<label for="odm-lead-requirement">关联需求（可选）</label>
+						<select id="odm-lead-requirement" name="requirement_id">
+							<option value="0">暂不关联需求</option>
+							{{range .Requirements}}
+								<option value="{{.ID}}" data-customer-id="{{.CustomerID}}" {{if eq $.Form.RequirementID .ID}}selected{{end}}>{{.Title}}（{{.RequirementCode}}）</option>
+							{{end}}
+						</select>
+						<div class="odm-project-new-help">仅显示所选客户的需求。线索也可以先独立创建，之后再关联需求。</div>
+					</div>
+					<div class="field">
+						<label for="odm-lead-project">关联机会点（可选）</label>
+						{{if .ProjectLocked}}
+							<input type="hidden" name="project_id" value="{{.Form.ProjectID}}">
+							{{range .Projects}}{{if eq $.Form.ProjectID .ID}}<input type="text" value="{{.ProjectName}}（{{.ProjectCode}}）" readonly>{{end}}{{end}}
+							<div class="odm-project-new-help">已从当前机会点带入，归属机会点不可更改。</div>
+						{{else}}
+							<select id="odm-lead-project" name="project_id">
+								<option value="0">暂不归属机会点</option>
+								{{range .Projects}}
+									<option value="{{.ID}}" data-customer-id="{{.CustomerID}}" {{if eq $.Form.ProjectID .ID}}selected{{end}}>{{.ProjectName}}（{{.ProjectCode}}）</option>
+								{{end}}
+							</select>
+							<div class="odm-project-new-help">线索可以独立存在，不必强制归属机会点。选项按所选客户过滤。</div>
+						{{end}}
+					</div>
+				</div>
+			</section>
+
+			<section class="odm-project-new-card">
+				<h2>{{svg "octicon-package" 16}} 产品版本（可选）</h2>
+				<div class="odm-project-new-grid">
+					<div class="field">
+						<label for="odm-lead-product">产品</label>
+						<select id="odm-lead-product">
+							<option value="">先选择产品</option>
+							{{range .Products}}
+								<option value="{{.ID}}">{{.ProductName}}（{{.ProductCode}}）</option>
+							{{end}}
+						</select>
+					</div>
+					<div class="field">
+						<label for="odm-lead-version">产品版本</label>
+						<select id="odm-lead-version" name="product_version_id">
+							<option value="0">暂不选择产品版本</option>
+							{{range .ProductVersions}}
+								<option value="{{.ID}}" data-product-id="{{.ProductID}}" {{if eq $.Form.ProductVersionID .ID}}selected{{end}}>{{.ProductName}} · {{.VersionCode}}{{if .VersionName}} · {{.VersionName}}{{end}}</option>
+							{{end}}
+							{{if and .IsEdit .Lead.ProductVersionID (not .HasLeadVersionOption)}}
+								<option value="{{.Lead.ProductVersionID}}" selected>保留原产品版本 #{{.Lead.ProductVersionID}}</option>
+							{{end}}
+						</select>
+						<div class="odm-project-new-help">产品版本不是创建线索的必填项。若尚未建立对应版本，可先保存线索，待版本创建后再补充。</div>
+					</div>
+				</div>
+			</section>
+
+			<section class="odm-project-new-card">
+				<h2>{{svg "octicon-graph" 16}} 销售预期</h2>
+				<div class="field">
+					<label for="odm-lead-expectation">销售预期说明</label>
+					<textarea id="odm-lead-expectation" name="sales_expectation" rows="4" placeholder="记录销售计划、目标或客户沟通中的关键预期">{{.Form.SalesExpectation}}</textarea>
+				</div>
+				<div class="odm-project-new-grid">
+					<div class="field">
+						<label for="odm-lead-quantity">目标数量</label>
+						<input id="odm-lead-quantity" type="number" name="target_quantity" min="0" step="1" value="{{.Form.TargetQuantity}}">
+					</div>
+					<div class="field">
+						<label for="odm-lead-amount">预计金额（元）</label>
+						<input id="odm-lead-amount" type="text" name="expected_amount" value="{{.FormExpectedAmount}}" placeholder="例如 120000.00">
+						<div class="odm-project-new-help">界面按元填写，系统按分存储，规则与机会点金额一致。</div>
+					</div>
+					<div class="field">
+						<label for="odm-lead-close">预计成交时间</label>
+						<input id="odm-lead-close" type="date" name="expected_close_at" value="{{.FormExpectedCloseAt}}">
+					</div>
+					<div class="required field">
+						<label for="odm-lead-owner">负责人</label>
+						<input id="odm-lead-owner" type="text" name="owner_name" value="{{.FormOwnerName}}" required>
+						<div class="odm-project-new-help">填写系统用户名，默认由当前用户担任负责人。</div>
+					</div>
+				</div>
+			</section>
+
+			<div class="odm-project-new-actions">
+				<a class="odm-project-secondary-button" href="{{if .IsEdit}}{{AppSubUrl}}/odm/leads/{{.Lead.ID}}{{else}}{{AppSubUrl}}/odm/leads{{end}}">取消</a>
+				<button class="odm-project-primary-button" type="submit">{{svg "octicon-check"}} 保存线索</button>
+			</div>
+		</form>
+	</div>
+</main>
+<style>
+.odm-lead-new-page .odm-requirement-new-container{max-width:1040px}
+.odm-lead-new-page .odm-project-new-help{margin-top:6px;color:#7b8798;font-size:12px;line-height:1.5}
+.odm-lead-new-page .odm-project-new-required{color:#b42318}
+.odm-lead-new-page .odm-project-new-actions{display:flex;justify-content:flex-end;gap:10px;padding-top:4px}
+</style>
+<script>
+(function(){
+	const customer=document.getElementById('odm-lead-customer');
+	const requirement=document.getElementById('odm-lead-requirement');
+	const project=document.getElementById('odm-lead-project');
+	const product=document.getElementById('odm-lead-product');
+	const version=document.getElementById('odm-lead-version');
+	function filterByCustomer(select){
+		if(!select||!customer)return;
+		const customerID=customer.value;
+		Array.from(select.options).forEach(function(option){
+			if(!option.value||option.value==='0'){option.hidden=false;return;}
+			const match=!option.dataset.customerId||option.dataset.customerId===customerID;
+			option.hidden=!match;
+			if(!match&&option.selected){select.value='0';}
+		});
+	}
+	function syncProductFromVersion(){
+		if(!product||!version)return;
+		const selected=version.options[version.selectedIndex];
+		const productID=selected&&selected.dataset.productId?selected.dataset.productId:'';
+		if(productID){product.value=productID;}
+		filterVersions();
+	}
+	function filterVersions(){
+		if(!product||!version)return;
+		const productID=product.value;
+		Array.from(version.options).forEach(function(option){
+			if(!option.value||option.value==='0'){option.hidden=false;return;}
+			const match=!productID||option.dataset.productId===productID;
+			option.hidden=!match;
+			if(!match&&option.selected){version.value='0';}
+		});
+	}
+	if(customer){
+		customer.addEventListener('change',function(){filterByCustomer(requirement);filterByCustomer(project);});
+		filterByCustomer(requirement);filterByCustomer(project);
+	}
+	if(product){product.addEventListener('change',filterVersions);}
+	if(version){version.addEventListener('change',syncProductFromVersion);syncProductFromVersion();}
+})();
+</script>
+{{template "base/footer" .}}

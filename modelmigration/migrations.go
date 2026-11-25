@@ -477,6 +477,7 @@ func prepareMigrationTasks() []*migration {
 		newMigration(398, "Add ODM digital employee profiles for existing user accounts", v29.AddODMDigitalEmployee),
 		newMigration(399, "Add project stage configuration, customer confirmation and project attachments", v29.AddProjectStageConfigAndAttachments),
 		newMigration(400, "Preserve manually assigned PLM account departments during directory synchronization", v29.AddUserOrganizationDepartmentOverride),
+		newMigration(401, "Add ODM sales leads, requirement mail sources and task lead links", v29.AddODMSalesLeadsAndSourceLinks),
 	}
 	return preparedMigrations
 }
@@ -610,4 +611,3 @@ Please try upgrading to a lower version first (suggested v1.6.4), then upgrade t
 	}
 	return nil
 }
-

@@ -144,7 +144,7 @@ func TestCreateProjectTaskRequiresProject(t *testing.T) {
 		task.ProjectID = 0
 		err := CreateProjectTask(ctx, env.Doer, task)
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), "必须关联销售项目")
+		assert.Contains(t, err.Error(), "至少需要关联线索、机会点或产品之一")
 	})
 
 	t.Run("ProjectNotFound", func(t *testing.T) {
@@ -152,7 +152,7 @@ func TestCreateProjectTaskRequiresProject(t *testing.T) {
 		task.ProjectID = 999999
 		err := CreateProjectTask(ctx, env.Doer, task)
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), "项目不存在")
+		assert.Contains(t, err.Error(), "机会点不存在")
 	})
 
 	t.Run("ValidProject", func(t *testing.T) {
@@ -179,7 +179,7 @@ func TestCreateProjectTaskProductAndVersion(t *testing.T) {
 		task.ProductID = env.Product2.ID
 		err := CreateProjectTask(ctx, env.Doer, task)
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), "尚未加入该销售项目")
+		assert.Contains(t, err.Error(), "尚未加入该机会点")
 	})
 
 	t.Run("VersionWithoutProduct", func(t *testing.T) {
@@ -257,8 +257,11 @@ func TestUpdateAndAssignProjectTask(t *testing.T) {
 		TaskType:  odm_model.ProjectTaskTypeWork,
 		ProductID: env.Product.ID,
 	})
-	require.Error(t, err)
-	assert.Contains(t, err.Error(), "尚未关联销售项目")
+	require.NoError(t, err)
+	saved, err = GetProjectTaskByID(ctx, unmapped.ID)
+	require.NoError(t, err)
+	assert.Equal(t, "试图补产品", saved.TaskTitle)
+	assert.Equal(t, env.Product.ID, saved.ProductID)
 }
 
 func TestProjectTaskIssueLinkAndComplete(t *testing.T) {

@@ -5,17 +5,17 @@
 		<nav class="odm-breadcrumb" aria-label="面包屑">
 			<a href="{{AppSubUrl}}/odm">工作台</a>
 			<span class="sep" aria-hidden="true">/</span>
-			<a href="{{AppSubUrl}}/odm/projects">销售项目</a>
+			<a href="{{AppSubUrl}}/odm/projects">机会点</a>
 			<span class="sep" aria-hidden="true">/</span>
-			<span aria-current="page">{{if .IsEdit}}编辑项目资料{{else}}新增项目{{end}}</span>
+			<span aria-current="page">{{if .IsEdit}}编辑机会点资料{{else}}新增机会点{{end}}</span>
 		</nav>
 
 		<header class="odm-project-new-heading">
 			<div>
-				<h1 class="odm-page-title" id="odm-project-new-title">{{if .IsEdit}}编辑项目资料{{else}}新增项目{{end}}</h1>
-				<p>填写客户、负责人和销售目标，建立销售项目。</p>
+				<h1 class="odm-page-title" id="odm-project-new-title">{{if .IsEdit}}编辑机会点资料{{else}}新增机会点{{end}}</h1>
+				<p>填写客户、负责人和销售目标，建立机会点。</p>
 			</div>
-			<a class="odm-project-secondary-button" href="{{AppSubUrl}}/odm/projects">{{svg "octicon-arrow-left"}} 返回项目列表</a>
+			<a class="odm-project-secondary-button" href="{{AppSubUrl}}/odm/projects">{{svg "octicon-arrow-left"}} 返回机会点列表</a>
 		</header>
 
 		{{template "base/alert" .}}
@@ -27,11 +27,11 @@
 				<h2 id="odm-project-new-basics">{{svg "octicon-project" 16}} 基本信息</h2>
 				<div class="odm-project-new-grid">
 					<div class="field">
-						<label for="odm-new-project-name">项目名称 <span class="odm-project-new-required" aria-hidden="true">*</span></label>
+						<label for="odm-new-project-name">机会点名称 <span class="odm-project-new-required" aria-hidden="true">*</span></label>
 						<input id="odm-new-project-name" type="text" name="project_name" value="{{.Form.ProjectName}}" maxlength="255" required>
 					</div>
 					<div class="field">
-						<label for="odm-new-project-code">项目编号</label>
+						<label for="odm-new-project-code">机会点编号</label>
 						<input id="odm-new-project-code" type="text" name="project_code" value="{{if .IsEdit}}{{.Project.ProjectCode}}{{else}}{{.Form.ProjectCode}}{{end}}" {{if .IsEdit}}readonly{{end}} maxlength="64" placeholder="留空时由系统自动生成">
 					</div>
 <div class="field">
@@ -40,10 +40,10 @@
  <select name="customer_id" required><option value="0">请选择客户</option>{{range .Customers}}<option value="{{.ID}}" {{if eq $.Form.CustomerID .ID}}selected{{end}}>{{.CustomerName}}（{{.CustomerCode}}）</option>{{end}}</select>
  {{end}}
  </div>
- <div class="field"><label>项目负责人{{if not .IsEdit}} *{{end}}</label>
- <input name="owner_name" value="{{.Form.OwnerName}}" required><div class="odm-project-new-help">{{if .IsEdit}}填写系统用户名，负责人同步加入项目团队。{{else}}填写系统用户名，默认当前用户。{{end}}</div>
+ <div class="field"><label>机会点负责人{{if not .IsEdit}} *{{end}}</label>
+ <input name="owner_name" value="{{.Form.OwnerName}}" required><div class="odm-project-new-help">{{if .IsEdit}}填写系统用户名，负责人同步加入机会点团队。{{else}}填写系统用户名，默认当前用户。{{end}}</div>
  </div>
- <div class="field"><label>项目类型</label><select name="project_type_id">
+ <div class="field"><label>机会点类型</label><select name="project_type_id">
  <option value="0">未分类</option>
  {{range .ProjectTypes}}{{if or (eq .Status "enabled") (eq $.Form.ProjectTypeID .ID)}}<option value="{{.ID}}" {{if eq $.Form.ProjectTypeID .ID}}selected{{end}}>{{.Name}}{{if ne .Status "enabled"}}（已停用）{{end}}</option>{{end}}{{end}}
  </select><div class="odm-project-new-help">可在后台基础配置维护类型。</div></div>
@@ -55,7 +55,7 @@
 				<h2 id="odm-project-new-plan">{{svg "octicon-calendar" 16}} 计划与目标</h2>
 				<div class="odm-project-new-grid">
 					<div class="field odm-project-new-wide">
-						<label for="odm-new-project-status">项目状态</label>
+						<label for="odm-new-project-status">机会点状态</label>
 						<select id="odm-new-project-status" name="project_status">
 							<option value="pending_followup" {{if eq .Form.ProjectStatus "pending_followup"}}selected{{end}}>待跟进</option>
 							<option value="not_started" {{if eq .Form.ProjectStatus "not_started"}}selected{{end}}>未开始</option>
@@ -87,16 +87,16 @@
 			</section>
 
 			<section class="odm-project-new-card" aria-labelledby="odm-project-new-notes">
-				<h2 id="odm-project-new-notes">{{svg "octicon-note" 16}} 项目说明</h2>
+				<h2 id="odm-project-new-notes">{{svg "octicon-note" 16}} 机会点说明</h2>
 				<div class="field">
-					<label for="odm-new-project-description">项目描述</label>
-					<textarea id="odm-new-project-description" name="description" rows="4" placeholder="说明项目背景、范围和交付要求">{{.Form.Description}}</textarea>
+					<label for="odm-new-project-description">机会点描述</label>
+					<textarea id="odm-new-project-description" name="description" rows="4" placeholder="说明机会点背景、范围和交付要求">{{.Form.Description}}</textarea>
 				</div>
 			</section>
 
 			<div class="odm-project-new-actions">
 				<a class="odm-project-secondary-button" href="{{AppSubUrl}}/odm/projects{{if .IsEdit}}/{{.Project.ID}}{{end}}">取消</a>
-				<button class="odm-project-primary-button" type="submit" {{if and (not .IsEdit) (not .Customers)}}disabled aria-describedby="odm-new-project-no-customer"{{end}}>{{if .IsEdit}}保存项目资料{{else}}{{svg "octicon-plus"}} 创建项目{{end}}</button>
+				<button class="odm-project-primary-button" type="submit" {{if and (not .IsEdit) (not .Customers)}}disabled aria-describedby="odm-new-project-no-customer"{{end}}>{{if .IsEdit}}保存机会点资料{{else}}{{svg "octicon-plus"}} 创建机会点{{end}}</button>
 			</div>
 		</form>
 	</div>

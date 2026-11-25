@@ -14,17 +14,20 @@ import (
 )
 
 type RequirementInput struct {
-	CustomerID         int64
-	ProjectID          int64
-	ProductVersionID   int64
-	Title              string
-	Description        string
-	DescriptionFormat  string
-	ExpectedResult     string
-	AcceptanceCriteria string
-	RequirementType    string
-	OwnerID            int64
-	CreatedBy          int64
+	CustomerID          int64
+	ProjectID           int64
+	ProductVersionID    int64
+	Title               string
+	Description         string
+	DescriptionFormat   string
+	ExpectedResult      string
+	AcceptanceCriteria  string
+	RequirementType     string
+	OwnerID             int64
+	CreatedBy           int64
+	SourceType          string
+	SourceMailMessageID int64
+	SourceNote          string
 }
 
 func CreateRequirement(ctx context.Context, input RequirementInput) (*odm_model.ProjectRequirement, error) {
@@ -56,11 +59,20 @@ func CreateRequirement(ctx context.Context, input RequirementInput) (*odm_model.
 	}
 	if input.ProjectID > 0 {
 		if _, err := odm_model.GetProjectByID(ctx, input.ProjectID); err != nil {
-			return nil, fmt.Errorf("项目无效：%w", err)
+			return nil, fmt.Errorf("机会点无效：%w", err)
 		}
-		if input.ProductVersionID > 0 {
-			return nil, fmt.Errorf("项目需求继承项目产品范围，不能单独指定产品版本")
-		}
+	}
+	sourceType := strings.TrimSpace(input.SourceType)
+	if sourceType == "" {
+		sourceType = odm_model.RequirementSourceManual
+	}
+	if !odm_model.IsValidRequirementSource(sourceType) {
+		return nil, fmt.Errorf("需求来源不正确")
+	}
+	if sourceType != odm_model.RequirementSourceMail {
+		input.SourceMailMessageID = 0
+	} else if input.SourceMailMessageID <= 0 {
+		return nil, fmt.Errorf("邮件来源缺少原始邮件")
 	}
 	item := &odm_model.ProjectRequirement{
 		RequirementCode: fmt.Sprintf("REQ-%d", time.Now().UnixNano()),
@@ -68,7 +80,9 @@ func CreateRequirement(ctx context.Context, input RequirementInput) (*odm_model.
 		Title: input.Title, Description: input.Description, DescriptionFormat: input.DescriptionFormat, ExpectedResult: input.ExpectedResult,
 		AcceptanceCriteria: input.AcceptanceCriteria, RequirementType: input.RequirementType,
 		OwnerID: input.OwnerID, Status: odm_model.RequirementStatusOpen,
-		InternalReviewStatus: "not_started", CustomerConfirmStatus: "unconfirmed", CreatedBy: input.CreatedBy,
+		InternalReviewStatus: "not_started", CustomerConfirmStatus: "unconfirmed",
+		SourceType: sourceType, SourceMailMessageID: input.SourceMailMessageID, SourceNote: strings.TrimSpace(input.SourceNote),
+		CreatedBy: input.CreatedBy,
 	}
 	if _, err := db.GetEngine(ctx).Insert(item); err != nil {
 		return nil, fmt.Errorf("创建需求失败：%w", err)
@@ -77,6 +91,10 @@ func CreateRequirement(ctx context.Context, input RequirementInput) (*odm_model.
 }
 
 func AddRequirementFollowup(ctx context.Context, requirementID, actorID, followupTypeID int64, contactedAt, contactPerson, content, nextStep, statusAfter string) error {
+	return addRequirementFollowup(ctx, requirementID, actorID, followupTypeID, contactedAt, contactPerson, content, nextStep, statusAfter, 0)
+}
+
+func addRequirementFollowup(ctx context.Context, requirementID, actorID, followupTypeID int64, contactedAt, contactPerson, content, nextStep, statusAfter string, sourceMailMessageID int64) error {
 	content = strings.TrimSpace(content)
 	if content == "" {
 		return fmt.Errorf("跟进内容不能为空")
@@ -114,7 +132,8 @@ func AddRequirementFollowup(ctx context.Context, requirementID, actorID, followu
 		record := &odm_model.RequirementFollowup{
 			RequirementID: requirementID, ContactedAt: at, ContactPerson: strings.TrimSpace(contactPerson),
 			Content: content, NextStep: strings.TrimSpace(nextStep), FollowupTypeID: followupType.ID,
-			FollowupTypeName: followupType.Name, StatusBefore: item.Status, StatusAfter: statusAfter, CreatedBy: actorID,
+			FollowupTypeName: followupType.Name, StatusBefore: item.Status, StatusAfter: statusAfter,
+			SourceMailMessageID: sourceMailMessageID, CreatedBy: actorID,
 		}
 		if _, err := db.GetEngine(ctx).Insert(record); err != nil {
 			return fmt.Errorf("保存需求跟进失败：%w", err)

@@ -125,6 +125,7 @@ type ProjectRequirementView struct {
 }
 
 const (
+	ProjectDetailTabLeads        = "leads"
 	ProjectDetailTabRequirements = "requirements"
 	ProjectDetailTabTasks        = "tasks"
 	ProjectDetailTabProducts     = "products"
@@ -141,10 +142,10 @@ type ProjectDetailQuery struct {
 
 func NormalizeProjectDetailTab(tab string) string {
 	switch strings.TrimSpace(tab) {
-	case ProjectDetailTabTasks, ProjectDetailTabProducts, ProjectDetailTabOrders, ProjectDetailTabAttachments, ProjectDetailTabLogs:
+	case ProjectDetailTabLeads, ProjectDetailTabRequirements, ProjectDetailTabTasks, ProjectDetailTabProducts, ProjectDetailTabOrders, ProjectDetailTabAttachments, ProjectDetailTabLogs:
 		return strings.TrimSpace(tab)
 	default:
-		return ProjectDetailTabRequirements
+		return ProjectDetailTabLeads
 	}
 }
 
@@ -164,6 +165,8 @@ type ProjectDetailData struct {
 	Products         []*ProjectProductView
 	Tasks            []*ProjectTaskItem
 	TaskTotal        int64
+	Leads            []*LeadView
+	LeadTotal        int64
 	RequirementTotal int64
 	ProductTotal     int64
 	OrderTotal       int64
@@ -214,16 +217,16 @@ func ChangeProjectLifecycle(ctx context.Context, projectID, actorID int64, stage
 	state = strings.TrimSpace(state)
 	note = strings.TrimSpace(note)
 	if _, ok := projectStageLabels[stage]; !ok {
-		return fmt.Errorf("项目阶段无效")
+		return fmt.Errorf("机会点阶段无效")
 	}
 	if _, ok := projectStateLabels[state]; !ok {
-		return fmt.Errorf("项目状态无效")
+		return fmt.Errorf("机会点状态无效")
 	}
 	if project.ProjectState == odm_model.ProjectStateTerminated && state == odm_model.ProjectStateActive && note == "" {
-		return fmt.Errorf("终止项目重新启动时必须填写原因")
+		return fmt.Errorf("终止机会点重新启动时必须填写原因")
 	}
 	if project.ProjectStage == stage && project.ProjectState == state {
-		return fmt.Errorf("项目阶段和状态没有变化")
+		return fmt.Errorf("机会点阶段和状态没有变化")
 	}
 	log := &odm_model.ProjectLifecycleLog{
 		ProjectID: project.ID, FromStage: project.ProjectStage, ToStage: stage,
@@ -413,7 +416,7 @@ func CreateProject(ctx context.Context, input CreateProjectInput) (*odm_model.Pr
 		input.CustomerName = customer.CustomerName
 	}
 	if input.ProjectName == "" {
-		return nil, fmt.Errorf("项目名称不能为空")
+		return nil, fmt.Errorf("机会点名称不能为空")
 	}
 	if input.CustomerID <= 0 || input.CustomerName == "" {
 		return nil, fmt.Errorf("请选择客户")
@@ -422,7 +425,7 @@ func CreateProject(ctx context.Context, input CreateProjectInput) (*odm_model.Pr
 		input.ProjectStatus = odm_model.ProjectStatusNotStarted
 	}
 	if !isValidProjectStatus(input.ProjectStatus) {
-		return nil, fmt.Errorf("项目状态无效")
+		return nil, fmt.Errorf("机会点状态无效")
 	}
 	if input.TargetQuantity < 0 {
 		return nil, fmt.Errorf("销售数量目标不能为负数")
@@ -455,7 +458,7 @@ func CreateProject(ctx context.Context, input CreateProjectInput) (*odm_model.Pr
 		return nil, err
 	}
 	if existing != nil {
-		return nil, fmt.Errorf("项目编号已存在")
+		return nil, fmt.Errorf("机会点编号已存在")
 	}
 
 	ownerID := input.CreatedBy
@@ -463,14 +466,14 @@ func CreateProject(ctx context.Context, input CreateProjectInput) (*odm_model.Pr
 		owner, err := user_model.GetUserByName(ctx, input.OwnerName)
 		if err != nil {
 			if user_model.IsErrUserNotExist(err) {
-				return nil, fmt.Errorf("项目负责人不存在")
+				return nil, fmt.Errorf("机会点负责人不存在")
 			}
-			return nil, fmt.Errorf("查找项目负责人失败: %w", err)
+			return nil, fmt.Errorf("查找机会点负责人失败: %w", err)
 		}
 		ownerID = owner.ID
 	}
 	if ownerID <= 0 {
-		return nil, fmt.Errorf("项目负责人无效")
+		return nil, fmt.Errorf("机会点负责人无效")
 	}
 
 	project := &odm_model.Project{
@@ -552,6 +555,10 @@ func GetProjectDetail(ctx context.Context, doer *user_model.User, projectID int6
 	if err != nil {
 		return nil, err
 	}
+	leadTotal, err := odm_model.CountLeadsByProject(ctx, projectID)
+	if err != nil {
+		return nil, err
+	}
 	taskTotal, err := CountProjectTasksByProjectID(ctx, projectID)
 	if err != nil {
 		return nil, err
@@ -577,6 +584,7 @@ func GetProjectDetail(ctx context.Context, doer *user_model.User, projectID int6
 		orders       []*ProjectOrderView
 		products     []*ProjectProductView
 		tasks        []*ProjectTaskItem
+		leads        []*LeadView
 		requirements []*ProjectRequirementView
 		attachments  []*ProjectAttachmentView
 		logViews     []*ProjectLogView
@@ -588,6 +596,8 @@ func GetProjectDetail(ctx context.Context, doer *user_model.User, projectID int6
 		products, productTotal, err = listProjectProductViewsPaged(ctx, doer, projectID, query.Page, query.PageSize)
 	case ProjectDetailTabTasks:
 		tasks, taskTotal, err = ListProjectTasksByProjectPage(ctx, projectID, query.Page, query.PageSize)
+	case ProjectDetailTabLeads:
+		leads, leadTotal, err = listProjectLeadViews(ctx, doer, projectID, query.Page, query.PageSize)
 	case ProjectDetailTabRequirements:
 		requirements, requirementTotal, err = listProjectRequirementViews(ctx, projectID, query.Page, query.PageSize)
 	case ProjectDetailTabAttachments:
@@ -630,6 +640,8 @@ func GetProjectDetail(ctx context.Context, doer *user_model.User, projectID int6
 		Products:         products,
 		Tasks:            tasks,
 		TaskTotal:        taskTotal,
+		Leads:            leads,
+		LeadTotal:        leadTotal,
 		RequirementTotal: requirementTotal,
 		ProductTotal:     productTotal,
 		OrderTotal:       orderTotal,
@@ -646,8 +658,16 @@ func GetProjectDetail(ctx context.Context, doer *user_model.User, projectID int6
 }
 
 func countProjectRequirements(ctx context.Context, projectID int64) (int64, error) {
-	_, total, err := odm_model.ListProjectRequirements(ctx, odm_model.RequirementListOptions{ProjectID: projectID, Page: 1, PageSize: 1})
+	_, total, err := odm_model.ListRequirementsForOpportunity(ctx, projectID, 1, 1)
 	return total, err
+}
+
+func listProjectLeadViews(ctx context.Context, doer *user_model.User, projectID int64, page, pageSize int) ([]*LeadView, int64, error) {
+	items, total, err := odm_model.ListLeads(ctx, odm_model.LeadListOptions{ProjectID: projectID, Page: page, PageSize: pageSize})
+	if err != nil {
+		return nil, 0, err
+	}
+	return DecorateLeads(ctx, doer, items), total, nil
 }
 
 func listProjectOrderViewsPaged(ctx context.Context, projectID int64, page, pageSize int) ([]*ProjectOrderView, int64, error) {
@@ -763,7 +783,7 @@ func requirementStatusLabel(status string) string {
 }
 
 func listProjectRequirementViews(ctx context.Context, projectID int64, page, pageSize int) ([]*ProjectRequirementView, int64, error) {
-	items, total, err := odm_model.ListProjectRequirements(ctx, odm_model.RequirementListOptions{ProjectID: projectID, Page: page, PageSize: pageSize})
+	items, total, err := odm_model.ListRequirementsForOpportunity(ctx, projectID, page, pageSize)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -948,7 +968,7 @@ func CreateProjectOrderDelivery(ctx context.Context, input CreateOrderDeliveryIn
 		return err
 	}
 	if order.ProjectID != input.ProjectID {
-		return fmt.Errorf("订单不属于当前项目")
+		return fmt.Errorf("订单不属于当前机会点")
 	}
 	if input.Quantity <= 0 {
 		return fmt.Errorf("本次出货数量必须大于零")
@@ -988,7 +1008,7 @@ func CreateProjectOrderPayment(ctx context.Context, input CreateOrderPaymentInpu
 		return err
 	}
 	if order.ProjectID != input.ProjectID {
-		return fmt.Errorf("订单不属于当前项目")
+		return fmt.Errorf("订单不属于当前机会点")
 	}
 	amount, err := ParseYuanToFen(input.Amount)
 	if err != nil {
@@ -1019,7 +1039,7 @@ func AddProjectProduct(ctx context.Context, doer *user_model.User, projectID, pr
 		return err
 	}
 	if existing != nil {
-		return fmt.Errorf("该产品已经关联到当前项目")
+		return fmt.Errorf("该产品已经关联到当前机会点")
 	}
 	var createdBy int64
 	if doer != nil {
@@ -1103,7 +1123,7 @@ func CompleteProjectMilestone(ctx context.Context, projectID, milestoneID int64)
 		return err
 	}
 	if item.ProjectID != projectID {
-		return fmt.Errorf("项目里程碑不存在")
+		return fmt.Errorf("机会点里程碑不存在")
 	}
 	item.MilestoneStatus = odm_model.ProjectMilestoneCompleted
 	item.CompletedAt = time.Now()

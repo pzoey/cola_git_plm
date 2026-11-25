@@ -14,7 +14,7 @@ import (
 )
 
 // CreateProjectTask creates a unified ODM task.
-// A task must belong to an existing sales project.
+// A task may belong to a lead and/or an opportunity, and no longer requires an opportunity.
 func CreateProjectTask(
 	ctx context.Context,
 	doer *user_model.User,
@@ -47,9 +47,13 @@ func CreateProjectTask(
 	if err := requireAssigneeUser(ctx, task.AssigneeID); err != nil {
 		return err
 	}
+	if err := applyLeadToTask(ctx, doer, task); err != nil {
+		return err
+	}
 	if err := validateProjectTaskRelations(
 		ctx,
 		doer,
+		task.LeadID,
 		task.ProjectID,
 		task.ProductID,
 		task.ProductVersionID,
@@ -66,8 +70,16 @@ func CreateProjectTask(
 	}
 
 	// Keep legacy polymorphic fields in sync for compatibility.
-	task.BusinessType = "project"
-	task.BusinessID = task.ProjectID
+	if task.ProjectID > 0 {
+		task.BusinessType = "project"
+		task.BusinessID = task.ProjectID
+	} else if task.LeadID > 0 {
+		task.BusinessType = "lead"
+		task.BusinessID = task.LeadID
+	} else {
+		task.BusinessType = "product"
+		task.BusinessID = task.ProductID
+	}
 
 	if task.TaskStatus == "" {
 		task.TaskStatus = odm_model.ProjectTaskStatusPending
@@ -221,6 +233,7 @@ type UpdateProjectTaskInput struct {
 	StartedAt          *time.Time
 	TaskTitle          string
 	TaskType           string
+	LeadID             int64
 	ProductID          int64
 	ProductVersionID   int64
 	BranchName         string
@@ -259,19 +272,19 @@ func UpdateProjectTask(
 		versionID = 0
 	}
 
-	if task.ProjectID <= 0 && productID > 0 {
-		return fmt.Errorf("该任务尚未关联销售项目，不能关联产品")
+	task.LeadID = input.LeadID
+	if err := applyLeadToTask(ctx, doer, task); err != nil {
+		return err
 	}
-	if task.ProjectID > 0 {
-		if err := validateProjectTaskRelations(
-			ctx,
-			doer,
-			task.ProjectID,
-			productID,
-			versionID,
-		); err != nil {
-			return err
-		}
+	if err := validateProjectTaskRelations(
+		ctx,
+		doer,
+		task.LeadID,
+		task.ProjectID,
+		productID,
+		versionID,
+	); err != nil {
+		return err
 	}
 
 	branchName := strings.TrimSpace(input.BranchName)
@@ -312,6 +325,8 @@ func UpdateProjectTask(
 			"result_text",
 			"started_at",
 			"task_type",
+			"lead_id",
+			"project_id",
 			"product_id",
 			"product_version_id",
 			"branch_name",
@@ -442,7 +457,7 @@ func CountProjectTasksByProjectID(ctx context.Context, projectID int64) (int64, 
 	}
 	total, err := db.GetEngine(ctx).Where("project_id = ?", projectID).Count(new(odm_model.ProjectTask))
 	if err != nil {
-		return 0, fmt.Errorf("统计项目任务失败: %w", err)
+		return 0, fmt.Errorf("统计机会点任务失败: %w", err)
 	}
 	return total, nil
 }
@@ -471,7 +486,7 @@ func ListProjectTasksByProjectPage(ctx context.Context, projectID int64, page, p
 		Limit(pageSize, (page-1)*pageSize).
 		Find(&tasks)
 	if err != nil {
-		return nil, 0, fmt.Errorf("查询项目任务失败: %w", err)
+		return nil, 0, fmt.Errorf("查询机会点任务失败: %w", err)
 	}
 	items, err := decorateProjectTasks(ctx, tasks)
 	if err != nil {
@@ -498,6 +513,8 @@ type ProjectTaskItem struct {
 	ProductCode    string
 	ProjectName    string
 	ProjectCode    string
+	LeadName       string
+	LeadCode       string
 	VersionLabel   string
 	StatusLabel    string
 	TypeLabel      string
@@ -600,11 +617,13 @@ func decorateProjectTasks(
 	productIDs := make([]int64, 0)
 	versionIDs := make([]int64, 0)
 	projectIDs := make([]int64, 0)
+	leadIDs := make([]int64, 0)
 	taskIDs := make([]int64, 0, len(tasks))
 	seenUser := map[int64]struct{}{}
 	seenProduct := map[int64]struct{}{}
 	seenVersion := map[int64]struct{}{}
 	seenProject := map[int64]struct{}{}
+	seenLead := map[int64]struct{}{}
 	for _, task := range tasks {
 		taskIDs = append(taskIDs, task.ID)
 		for _, id := range []int64{task.AssigneeID, task.InitiatorID} {
@@ -631,6 +650,12 @@ func decorateProjectTasks(
 			if _, ok := seenProject[task.ProjectID]; !ok {
 				seenProject[task.ProjectID] = struct{}{}
 				projectIDs = append(projectIDs, task.ProjectID)
+			}
+		}
+		if task.LeadID > 0 {
+			if _, ok := seenLead[task.LeadID]; !ok {
+				seenLead[task.LeadID] = struct{}{}
+				leadIDs = append(leadIDs, task.LeadID)
 			}
 		}
 	}
@@ -676,10 +701,21 @@ func decorateProjectTasks(
 	if len(projectIDs) > 0 {
 		rows := make([]*odm_model.Project, 0)
 		if err := db.GetEngine(ctx).In("id", projectIDs).Find(&rows); err != nil {
-			return nil, fmt.Errorf("读取任务所属项目失败: %w", err)
+			return nil, fmt.Errorf("读取任务所属机会点失败: %w", err)
 		}
 		for _, project := range rows {
 			projects[project.ID] = project
+		}
+	}
+
+	leads := map[int64]*odm_model.Lead{}
+	if len(leadIDs) > 0 {
+		rows := make([]*odm_model.Lead, 0)
+		if err := db.GetEngine(ctx).In("id", leadIDs).Find(&rows); err != nil {
+			return nil, fmt.Errorf("读取任务关联线索失败: %w", err)
+		}
+		for _, lead := range rows {
+			leads[lead.ID] = lead
 		}
 	}
 
@@ -712,6 +748,10 @@ func decorateProjectTasks(
 			item.ProjectName = project.ProjectName
 			item.ProjectCode = project.ProjectCode
 		}
+		if lead, ok := leads[task.LeadID]; ok {
+			item.LeadName = lead.Name
+			item.LeadCode = lead.LeadCode
+		}
 		if version, ok := versions[task.ProductVersionID]; ok {
 			if version.VersionName != "" {
 				item.VersionLabel = version.VersionName
@@ -726,6 +766,8 @@ func decorateProjectTasks(
 			if task.ProductVersionID > 0 {
 				item.TargetPath += fmt.Sprintf("?version_id=%d", task.ProductVersionID)
 			}
+		} else if task.LeadID > 0 {
+			item.TargetPath = fmt.Sprintf("/odm/leads/%d", task.LeadID)
 		} else if task.ProjectID > 0 {
 			item.TargetPath = fmt.Sprintf("/odm/projects/%d", task.ProjectID)
 		} else if task.BusinessType == "project" && task.BusinessID > 0 {
@@ -814,19 +856,52 @@ func requireAssigneeUser(ctx context.Context, assigneeID int64) error {
 	return nil
 }
 
+func applyLeadToTask(ctx context.Context, doer *user_model.User, task *odm_model.ProjectTask) error {
+	if task == nil || task.LeadID <= 0 {
+		return nil
+	}
+	lead, err := GetReadableLead(ctx, doer, task.LeadID)
+	if err != nil {
+		return fmt.Errorf("关联线索无效：%w", err)
+	}
+	if task.ProjectID == 0 {
+		task.ProjectID = lead.ProjectID
+	} else if lead.ProjectID > 0 && task.ProjectID != lead.ProjectID {
+		return fmt.Errorf("任务所属机会点必须与线索一致")
+	}
+	if task.ProductVersionID == 0 && lead.ProductVersionID > 0 {
+		version, err := odm_model.GetProductVersionByID(ctx, lead.ProductVersionID)
+		if err != nil {
+			return fmt.Errorf("线索产品版本无效：%w", err)
+		}
+		task.ProductVersionID = version.ID
+		if task.ProductID == 0 {
+			task.ProductID = version.ProductID
+		}
+	}
+	return nil
+}
+
 func validateProjectTaskRelations(
 	ctx context.Context,
 	doer *user_model.User,
-	projectID, productID, productVersionID int64,
+	leadID, projectID, productID, productVersionID int64,
 ) error {
-	if projectID <= 0 {
-		return fmt.Errorf("任务必须关联销售项目")
+	if leadID <= 0 && projectID <= 0 && productID <= 0 {
+		return fmt.Errorf("任务至少需要关联线索、机会点或产品之一")
 	}
-	if _, err := odm_model.GetProjectByID(ctx, projectID); err != nil {
-		return err
+	if leadID > 0 {
+		if _, err := GetReadableLead(ctx, doer, leadID); err != nil {
+			return fmt.Errorf("关联线索无效：%w", err)
+		}
 	}
-	if err := EnsureCanReadProject(ctx, doer, projectID); err != nil {
-		return err
+	if projectID > 0 {
+		if _, err := odm_model.GetProjectByID(ctx, projectID); err != nil {
+			return err
+		}
+		if err := EnsureCanReadProject(ctx, doer, projectID); err != nil {
+			return err
+		}
 	}
 	if productID < 0 || productVersionID < 0 {
 		return fmt.Errorf("产品关联参数无效")
@@ -838,12 +913,14 @@ func validateProjectTaskRelations(
 		if _, err := GetProduct(ctx, doer, productID); err != nil {
 			return fmt.Errorf("关联产品不存在，或没有读取权限")
 		}
-		link, err := odm_model.GetProjectProduct(ctx, projectID, productID)
-		if err != nil {
-			return err
-		}
-		if link == nil {
-			return fmt.Errorf("关联产品尚未加入该销售项目")
+		if projectID > 0 && leadID == 0 {
+			link, err := odm_model.GetProjectProduct(ctx, projectID, productID)
+			if err != nil {
+				return err
+			}
+			if link == nil {
+				return fmt.Errorf("关联产品尚未加入该机会点")
+			}
 		}
 	}
 	if productVersionID > 0 {

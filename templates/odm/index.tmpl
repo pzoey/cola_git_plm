@@ -7,24 +7,24 @@
 			<div>
 				<div class="odm-workbench-eyebrow"><span aria-hidden="true"></span> 工作空间 · 总览</div>
 				<h1>ODM 工作台</h1>
-				<p>查看项目进展、处理工作任务，掌握产品与订单概况。</p>
+				<p>查看机会点进展、处理工作任务，掌握产品与订单概况。</p>
 			</div>
 			<div class="odm-workbench-actions">
-				<a class="odm-demo-btn" href="{{AppSubUrl}}/odm/projects/new">{{svg "octicon-plus"}} 新增项目</a>
+				<a class="odm-demo-btn" href="{{AppSubUrl}}/odm/projects/new">{{svg "octicon-plus"}} 新增机会点</a>
 				<a class="odm-demo-btn odm-demo-btn-primary" href="{{AppSubUrl}}/odm/products">进入产品库 {{svg "octicon-arrow-right"}}</a>
 			</div>
 		</header>
 
 		<div class="odm-workbench-metrics" aria-label="业务概况">
 			<a class="odm-demo-card odm-workbench-metric" href="{{AppSubUrl}}/odm/projects">
-				<div class="odm-workbench-metric-top"><span class="odm-demo-metric-label">项目总数</span><span class="odm-workbench-metric-icon is-blue" aria-hidden="true">{{svg "octicon-project" 20}}</span></div>
+				<div class="odm-workbench-metric-top"><span class="odm-demo-metric-label">机会点总数</span><span class="odm-workbench-metric-icon is-blue" aria-hidden="true">{{svg "octicon-project" 20}}</span></div>
 				<strong class="odm-demo-metric-value">{{.Workbench.ProjectCount}}</strong>
-				<span class="odm-demo-dashboard-hint">你参与的销售项目</span>
+				<span class="odm-demo-dashboard-hint">你参与的机会点</span>
 			</a>
 			<a class="odm-demo-card odm-workbench-metric" href="{{AppSubUrl}}/odm/projects?status=in_progress">
-				<div class="odm-workbench-metric-top"><span class="odm-demo-metric-label">进行中项目</span><span class="odm-workbench-metric-icon is-violet" aria-hidden="true">{{svg "octicon-pulse" 20}}</span></div>
+				<div class="odm-workbench-metric-top"><span class="odm-demo-metric-label">进行中机会点</span><span class="odm-workbench-metric-icon is-violet" aria-hidden="true">{{svg "octicon-pulse" 20}}</span></div>
 				<strong class="odm-demo-metric-value">{{.Workbench.ActiveProjectCount}}</strong>
-				<span class="odm-demo-dashboard-hint">正在推进的销售项目</span>
+				<span class="odm-demo-dashboard-hint">正在推进的机会点</span>
 			</a>
 			<a class="odm-demo-card odm-workbench-metric" href="{{AppSubUrl}}/odm/products">
 				<div class="odm-workbench-metric-top"><span class="odm-demo-metric-label">产品总数</span><span class="odm-workbench-metric-icon is-teal" aria-hidden="true">{{svg "octicon-package" 20}}</span></div>
@@ -51,7 +51,7 @@
 		<div class="odm-workbench-body">
 			<div class="odm-workbench-main">
 				<section class="odm-demo-card" aria-labelledby="odm-workbench-projects-title">
-					<div class="odm-demo-section-heading"><div><h2 class="odm-demo-card-title" id="odm-workbench-projects-title">项目进展</h2><p class="odm-demo-dashboard-meta">最近更新的销售项目</p></div><a class="odm-demo-text-link" href="{{AppSubUrl}}/odm/projects">全部项目 {{svg "octicon-chevron-right"}}</a></div>
+					<div class="odm-demo-section-heading"><div><h2 class="odm-demo-card-title" id="odm-workbench-projects-title">机会点进展</h2><p class="odm-demo-dashboard-meta">最近更新的机会点</p></div><a class="odm-demo-text-link" href="{{AppSubUrl}}/odm/projects">全部机会点 {{svg "octicon-chevron-right"}}</a></div>
 					<div class="odm-demo-project-list">
 						{{range $item := .Workbench.RecentProjects}}
 							<article class="odm-demo-project-item">
@@ -67,23 +67,23 @@
 								{{end}}
 							</article>
 						{{else}}
-							<div class="odm-demo-empty"><p class="odm-workbench-empty-title">还没有销售项目</p><p>创建项目后，在这里查看最近项目及销售目标进度。</p><a class="odm-demo-btn odm-demo-btn-primary" href="{{AppSubUrl}}/odm/projects/new">新增项目</a></div>
+							<div class="odm-demo-empty"><p class="odm-workbench-empty-title">还没有机会点</p><p>创建机会点后，在这里查看最近机会点及销售目标完成进度。</p><a class="odm-demo-btn odm-demo-btn-primary" href="{{AppSubUrl}}/odm/projects/new">新增机会点</a></div>
 						{{end}}
 					</div>
 				</section>
 				<section class="odm-demo-card odm-workbench-activity" aria-labelledby="odm-workbench-activity-title">
-					<div class="odm-demo-section-heading"><div><h2 class="odm-demo-card-title" id="odm-workbench-activity-title">业务动态</h2><p class="odm-demo-dashboard-meta">最近的项目跟进与沟通记录</p></div><span class="odm-demo-badge">{{len .Workbench.RecentLogs}} 条动态</span></div>
+					<div class="odm-demo-section-heading"><div><h2 class="odm-demo-card-title" id="odm-workbench-activity-title">业务动态</h2><p class="odm-demo-dashboard-meta">最近的机会点跟进与沟通记录</p></div><span class="odm-demo-badge">{{len .Workbench.RecentLogs}} 条动态</span></div>
 					{{if .Workbench.RecentLogs}}
 						<div class="odm-demo-timeline odm-workbench-timeline">
 							{{range $log := .Workbench.RecentLogs}}
 								<article class="odm-demo-timeline-item">
-									<div class="odm-workbench-activity-heading"><strong>{{$log.AuthorName}}</strong><span>更新了项目跟进</span><span>{{DateUtils.TimeSince $log.CreatedAt}}</span><a class="odm-demo-text-link" href="{{AppSubUrl}}/odm/projects/{{$log.ProjectID}}">查看项目 {{svg "octicon-arrow-right"}}</a></div>
+									<div class="odm-workbench-activity-heading"><strong>{{$log.AuthorName}}</strong><span>更新了机会点跟进</span><span>{{DateUtils.TimeSince $log.CreatedAt}}</span><a class="odm-demo-text-link" href="{{AppSubUrl}}/odm/projects/{{$log.ProjectID}}">查看机会点 {{svg "octicon-arrow-right"}}</a></div>
 									<div class="markup markdown odm-workbench-log">{{ctx.RenderUtils.MarkdownToHtml $log.Content}}</div>
 								</article>
 							{{end}}
 						</div>
 					{{else}}
-						<div class="odm-demo-empty"><p class="odm-workbench-empty-title">暂无最近动态</p><p>项目中的跟进记录会显示在这里。</p></div>
+						<div class="odm-demo-empty"><p class="odm-workbench-empty-title">暂无最近动态</p><p>机会点中的跟进记录会显示在这里。</p></div>
 					{{end}}
 				</section>
 			</div>
@@ -100,7 +100,7 @@
 								<button type="button" aria-pressed="false" data-workbench-status="pending">待处理</button>
 								<button type="button" aria-pressed="false" data-workbench-status="in_progress">处理中</button>
 							</div>
-							<label class="odm-demo-dashboard-search"><span class="tw-sr-only">筛选本页任务编号、标题或关联项目</span><input type="search" placeholder="筛选本页待办…" data-workbench-search></label>
+							<label class="odm-demo-dashboard-search"><span class="tw-sr-only">筛选本页任务编号、标题或关联机会点</span><input type="search" placeholder="筛选本页待办…" data-workbench-search></label>
 						</div>
 						<div class="odm-demo-dashboard-list">
 							{{range $task := .Workbench.Todos}}
@@ -108,7 +108,7 @@
 									<div class="odm-demo-dashboard-item-main">
 										<div class="odm-demo-dashboard-item-top"><code class="odm-demo-dashboard-id">{{$task.TaskCode}}</code><span class="odm-demo-badge {{if eq $task.TaskStatus "pending"}}odm-demo-badge-amber{{else}}odm-demo-badge-blue{{end}}">{{$task.StatusLabel}}</span></div>
 										<h3 class="odm-demo-dashboard-item-title"><a href="{{AppSubUrl}}/odm/tasks/{{$task.ID}}">{{$task.TaskTitle}}</a></h3>
-										{{if $task.ProjectName}}<div class="odm-demo-dashboard-meta">销售项目 · <a href="{{AppSubUrl}}/odm/projects/{{$task.ProjectID}}">{{$task.ProjectName}}</a></div>{{end}}
+										{{if $task.ProjectName}}<div class="odm-demo-dashboard-meta">机会点 · <a href="{{AppSubUrl}}/odm/projects/{{$task.ProjectID}}">{{$task.ProjectName}}</a></div>{{end}}
 									</div>
 									<div class="odm-demo-dashboard-item-foot">
 										{{if $task.DueAt.IsZero}}<span class="odm-demo-dashboard-due">未设置截止日期</span>{{else}}<time class="odm-demo-dashboard-due" datetime="{{$task.DueAt.Format "2006-01-02"}}">截止 {{$task.DueAt.Format "2006-01-02"}}</time>{{end}}
@@ -127,8 +127,8 @@
 					<h2 class="odm-demo-card-title" id="odm-workbench-shortcuts-title">快捷入口</h2>
 					<div class="odm-workbench-shortcuts">
 						<a class="odm-demo-btn" href="{{AppSubUrl}}/odm/tasks/new">{{svg "octicon-plus"}} 创建任务</a>
-						<a class="odm-demo-btn" href="{{AppSubUrl}}/odm/projects/new">{{svg "octicon-plus"}} 新增项目</a>
-						<a class="odm-demo-btn" href="{{AppSubUrl}}/odm/projects">{{svg "octicon-project"}} 项目列表</a>
+						<a class="odm-demo-btn" href="{{AppSubUrl}}/odm/projects/new">{{svg "octicon-plus"}} 新增机会点</a>
+						<a class="odm-demo-btn" href="{{AppSubUrl}}/odm/projects">{{svg "octicon-project"}} 机会点列表</a>
 						<a class="odm-demo-btn" href="{{AppSubUrl}}/odm/tasks">{{svg "octicon-tasklist"}} 工作任务</a>
 						<a class="odm-demo-btn" href="{{AppSubUrl}}/odm/products">{{svg "octicon-package"}} 产品库</a>
 					</div>

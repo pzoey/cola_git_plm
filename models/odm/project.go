@@ -196,15 +196,15 @@ func init() {
 
 func GetProjectByID(ctx context.Context, id int64) (*Project, error) {
 	if id <= 0 {
-		return nil, fmt.Errorf("项目ID无效")
+		return nil, fmt.Errorf("机会点ID无效")
 	}
 	project := new(Project)
 	has, err := db.GetEngine(ctx).ID(id).Get(project)
 	if err != nil {
-		return nil, fmt.Errorf("读取项目失败: %w", err)
+		return nil, fmt.Errorf("读取机会点失败: %w", err)
 	}
 	if !has {
-		return nil, fmt.Errorf("项目不存在")
+		return nil, fmt.Errorf("机会点不存在")
 	}
 	return project, nil
 }
@@ -212,12 +212,12 @@ func GetProjectByID(ctx context.Context, id int64) (*Project, error) {
 func GetProjectByCode(ctx context.Context, code string) (*Project, error) {
 	code = strings.TrimSpace(code)
 	if code == "" {
-		return nil, fmt.Errorf("项目编号无效")
+		return nil, fmt.Errorf("机会点编号无效")
 	}
 	project := new(Project)
 	has, err := db.GetEngine(ctx).Where("project_code = ?", code).Get(project)
 	if err != nil {
-		return nil, fmt.Errorf("读取项目失败: %w", err)
+		return nil, fmt.Errorf("读取机会点失败: %w", err)
 	}
 	if !has {
 		return nil, nil
@@ -254,7 +254,7 @@ func ListProjects(ctx context.Context, keyword, status, stage string, page, page
 
 	total, err := countQuery.Count(new(Project))
 	if err != nil {
-		return nil, 0, fmt.Errorf("统计项目失败: %w", err)
+		return nil, 0, fmt.Errorf("统计机会点失败: %w", err)
 	}
 
 	projects := make([]*Project, 0)
@@ -262,7 +262,7 @@ func ListProjects(ctx context.Context, keyword, status, stage string, page, page
 		Limit(pageSize, (page-1)*pageSize).
 		Find(&projects)
 	if err != nil {
-		return nil, 0, fmt.Errorf("查询项目失败: %w", err)
+		return nil, 0, fmt.Errorf("查询机会点失败: %w", err)
 	}
 	return projects, total, nil
 }
@@ -352,7 +352,7 @@ func CountProjects(ctx context.Context, status string) (int64, error) {
 	}
 	total, err := sess.Count(new(Project))
 	if err != nil {
-		return 0, fmt.Errorf("统计项目失败: %w", err)
+		return 0, fmt.Errorf("统计机会点失败: %w", err)
 	}
 	return total, nil
 }
@@ -361,7 +361,7 @@ func ListProjectLifecycleLogs(ctx context.Context, projectID int64) ([]*ProjectL
 	items := make([]*ProjectLifecycleLog, 0)
 	err := db.GetEngine(ctx).Where("project_id = ?", projectID).Desc("created_at").Desc("id").Find(&items)
 	if err != nil {
-		return nil, fmt.Errorf("查询项目生命周期记录失败: %w", err)
+		return nil, fmt.Errorf("查询机会点生命周期记录失败: %w", err)
 	}
 	return items, nil
 }
@@ -369,7 +369,7 @@ func ListProjectLifecycleLogs(ctx context.Context, projectID int64) ([]*ProjectL
 func InsertProjectLifecycleLog(ctx context.Context, item *ProjectLifecycleLog) error {
 	_, err := db.GetEngine(ctx).Insert(item)
 	if err != nil {
-		return fmt.Errorf("保存项目生命周期记录失败: %w", err)
+		return fmt.Errorf("保存机会点生命周期记录失败: %w", err)
 	}
 	return nil
 }
@@ -377,7 +377,7 @@ func InsertProjectLifecycleLog(ctx context.Context, item *ProjectLifecycleLog) e
 func UpdateProjectLifecycle(ctx context.Context, project *Project) error {
 	_, err := db.GetEngine(ctx).ID(project.ID).Cols("project_stage", "project_state", "stage_updated_at", "updated_at").Update(project)
 	if err != nil {
-		return fmt.Errorf("更新项目生命周期失败: %w", err)
+		return fmt.Errorf("更新机会点生命周期失败: %w", err)
 	}
 	return nil
 }
@@ -385,15 +385,15 @@ func UpdateProjectLifecycle(ctx context.Context, project *Project) error {
 func InsertProject(ctx context.Context, project *Project) error {
 	return db.WithTx(ctx, func(ctx context.Context) error {
 		if _, err := db.GetEngine(ctx).Insert(project); err != nil {
-			return fmt.Errorf("创建项目失败: %w", err)
+			return fmt.Errorf("创建机会点失败: %w", err)
 		}
 		team := &ProjectTeam{ProjectID: project.ID, TeamLeaderID: project.OwnerID}
 		if _, err := db.GetEngine(ctx).Insert(team); err != nil {
-			return fmt.Errorf("创建项目团队失败: %w", err)
+			return fmt.Errorf("创建机会点团队失败: %w", err)
 		}
 		member := &ProjectTeamMember{ProjectTeamID: team.ID, UserID: project.OwnerID, TeamRole: "leader", JoinedAt: time.Now()}
 		if _, err := db.GetEngine(ctx).Insert(member); err != nil {
-			return fmt.Errorf("创建项目负责人成员失败: %w", err)
+			return fmt.Errorf("创建机会点负责人成员失败: %w", err)
 		}
 		return nil
 	})
@@ -423,7 +423,7 @@ func SumProjectOrders(ctx context.Context, projectIDs []int64) (map[int64]struct
 		GroupBy("project_id").
 		Find(&rows)
 	if err != nil {
-		return nil, fmt.Errorf("汇总项目订单失败: %w", err)
+		return nil, fmt.Errorf("汇总机会点订单失败: %w", err)
 	}
 	for _, item := range rows {
 		result[item.ProjectID] = struct {
@@ -460,7 +460,7 @@ func ListProjectOrders(ctx context.Context, projectID int64) ([]*ProjectOrder, e
 func CountProjectOrders(ctx context.Context, projectID int64) (int64, error) {
 	total, err := db.GetEngine(ctx).Where("project_id = ?", projectID).Count(new(ProjectOrder))
 	if err != nil {
-		return 0, fmt.Errorf("统计项目订单失败: %w", err)
+		return 0, fmt.Errorf("统计机会点订单失败: %w", err)
 	}
 	return total, nil
 }
@@ -479,7 +479,7 @@ func ListProjectOrdersPaged(ctx context.Context, projectID int64, page, pageSize
 		query = query.Limit(pageSize, (page-1)*pageSize)
 	}
 	if err := query.Find(&orders); err != nil {
-		return nil, 0, fmt.Errorf("查询项目订单失败: %w", err)
+		return nil, 0, fmt.Errorf("查询机会点订单失败: %w", err)
 	}
 	return orders, total, nil
 }
@@ -557,7 +557,7 @@ func ListProjectProductIDs(ctx context.Context, projectID int64) ([]int64, error
 func CountProjectProducts(ctx context.Context, projectID int64) (int64, error) {
 	total, err := db.GetEngine(ctx).Where("project_id = ?", projectID).Count(new(ProjectProduct))
 	if err != nil {
-		return 0, fmt.Errorf("统计项目关联产品失败: %w", err)
+		return 0, fmt.Errorf("统计机会点关联产品失败: %w", err)
 	}
 	return total, nil
 }
@@ -576,7 +576,7 @@ func ListProjectProductIDsPaged(ctx context.Context, projectID int64, page, page
 		query = query.Limit(pageSize, (page-1)*pageSize)
 	}
 	if err := query.Find(&links); err != nil {
-		return nil, 0, fmt.Errorf("查询项目关联产品失败: %w", err)
+		return nil, 0, fmt.Errorf("查询机会点关联产品失败: %w", err)
 	}
 	ids := make([]int64, 0, len(links))
 	for _, link := range links {
@@ -589,7 +589,7 @@ func GetProjectProduct(ctx context.Context, projectID, productID int64) (*Projec
 	link := new(ProjectProduct)
 	has, err := db.GetEngine(ctx).Where("project_id = ? AND product_id = ?", projectID, productID).Get(link)
 	if err != nil {
-		return nil, fmt.Errorf("读取项目产品关联失败: %w", err)
+		return nil, fmt.Errorf("读取机会点产品关联失败: %w", err)
 	}
 	if !has {
 		return nil, nil
@@ -621,7 +621,7 @@ func ListProjectLogs(ctx context.Context, projectID int64) ([]*ProjectLog, error
 func CountProjectLogs(ctx context.Context, projectID int64) (int64, error) {
 	total, err := db.GetEngine(ctx).Where("project_id = ?", projectID).Count(new(ProjectLog))
 	if err != nil {
-		return 0, fmt.Errorf("统计项目跟进日志失败: %w", err)
+		return 0, fmt.Errorf("统计机会点跟进日志失败: %w", err)
 	}
 	return total, nil
 }
@@ -640,7 +640,7 @@ func ListProjectLogsPaged(ctx context.Context, projectID int64, page, pageSize i
 		query = query.Limit(pageSize, (page-1)*pageSize)
 	}
 	if err := query.Find(&logs); err != nil {
-		return nil, 0, fmt.Errorf("查询项目跟进日志失败: %w", err)
+		return nil, 0, fmt.Errorf("查询机会点跟进日志失败: %w", err)
 	}
 	return logs, total, nil
 }
@@ -718,7 +718,7 @@ func ListProjectMilestones(ctx context.Context, projectID int64) ([]*ProjectMile
 	err := db.GetEngine(ctx).Where("project_id = ?", projectID).
 		Asc("due_at").Asc("id").Find(&items)
 	if err != nil {
-		return nil, fmt.Errorf("查询项目里程碑失败: %w", err)
+		return nil, fmt.Errorf("查询机会点里程碑失败: %w", err)
 	}
 	return items, nil
 }
@@ -726,7 +726,7 @@ func ListProjectMilestones(ctx context.Context, projectID int64) ([]*ProjectMile
 func InsertProjectMilestone(ctx context.Context, item *ProjectMilestone) error {
 	_, err := db.GetEngine(ctx).Insert(item)
 	if err != nil {
-		return fmt.Errorf("创建项目里程碑失败: %w", err)
+		return fmt.Errorf("创建机会点里程碑失败: %w", err)
 	}
 	return nil
 }
@@ -735,10 +735,10 @@ func GetProjectMilestoneByID(ctx context.Context, id int64) (*ProjectMilestone, 
 	item := new(ProjectMilestone)
 	has, err := db.GetEngine(ctx).ID(id).Get(item)
 	if err != nil {
-		return nil, fmt.Errorf("读取项目里程碑失败: %w", err)
+		return nil, fmt.Errorf("读取机会点里程碑失败: %w", err)
 	}
 	if !has {
-		return nil, fmt.Errorf("项目里程碑不存在")
+		return nil, fmt.Errorf("机会点里程碑不存在")
 	}
 	return item, nil
 }
@@ -748,7 +748,7 @@ func UpdateProjectMilestone(ctx context.Context, item *ProjectMilestone) error {
 		Cols("milestone_status", "completed_at", "updated_at").
 		Update(item)
 	if err != nil {
-		return fmt.Errorf("更新项目里程碑失败: %w", err)
+		return fmt.Errorf("更新机会点里程碑失败: %w", err)
 	}
 	return nil
 }
@@ -756,7 +756,7 @@ func UpdateProjectMilestone(ctx context.Context, item *ProjectMilestone) error {
 func UpdateProjectStageOnly(ctx context.Context, project *Project) error {
 	_, err := db.GetEngine(ctx).ID(project.ID).Cols("project_stage", "stage_updated_at", "updated_at").Update(project)
 	if err != nil {
-		return fmt.Errorf("更新项目阶段失败: %w", err)
+		return fmt.Errorf("更新机会点阶段失败: %w", err)
 	}
 	return nil
 }
@@ -764,7 +764,7 @@ func UpdateProjectStageOnly(ctx context.Context, project *Project) error {
 func UpdateProjectAdvanceFields(ctx context.Context, project *Project) error {
 	_, err := db.GetEngine(ctx).ID(project.ID).Cols("target_quantity", "target_amount_fen", "customer_confirmed", "updated_at").Update(project)
 	if err != nil {
-		return fmt.Errorf("更新项目字段失败: %w", err)
+		return fmt.Errorf("更新机会点字段失败: %w", err)
 	}
 	return nil
 }

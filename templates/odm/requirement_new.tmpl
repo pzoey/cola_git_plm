@@ -15,7 +15,7 @@
 		<header class="odm-project-new-heading">
 			<div>
 				<h1 class="odm-page-title">{{if .IsEdit}}编辑客户需求{{else}}登记客户需求{{end}}</h1>
-				<p>记录客户诉求、预期结果与验收标准。项目可选；编辑时保留原客户与项目归属。</p>
+				<p>记录客户真实诉求。需求不以机会点为必填归属，通常通过线索再进入销售推进。</p>
 			</div>
 			<a class="odm-project-secondary-button" href="{{AppSubUrl}}/odm/requirements">{{svg "octicon-arrow-left"}} 返回需求库</a>
 		</header>
@@ -24,7 +24,7 @@
 			{{.CsrfTokenHtml}}
 
 			<section class="odm-project-new-card" aria-labelledby="odm-requirement-new-association">
-				<h2 id="odm-requirement-new-association">{{svg "octicon-project" 16}} 客户与项目归属</h2>
+				<h2 id="odm-requirement-new-association">{{svg "octicon-organization" 16}} 客户与来源</h2>
 				<div class="odm-project-new-grid">
 					<div class="required field">
 						<label for="odm-requirement-customer">客户 <span class="odm-project-new-required" aria-hidden="true">*</span></label>
@@ -36,24 +36,24 @@
 						</select>
 					</div>
 					<div class="field">
-						<label for="odm-requirement-project">所属销售项目</label>
+						<label for="odm-requirement-project">关联机会点（可选）</label>
 						<select id="odm-requirement-project" name="project_id" {{if or .IsEdit .ProjectLocked}}disabled{{end}} aria-describedby="odm-requirement-project-help">
-							<option value="0">暂不归属项目（独立需求）</option>
+							<option value="0">暂不直接关联机会点</option>
 							{{range .Projects}}
 								<option value="{{.ID}}" {{if eq $.Form.ProjectID .ID}}selected{{end}}>{{.ProjectCode}} · {{.ProjectName}}</option>
 							{{end}}
 						</select>
 						{{if or .IsEdit .ProjectLocked}}<input type="hidden" name="project_id" value="{{.Form.ProjectID}}">{{end}}
 						{{if .ProjectLocked}}<input type="hidden" name="project_locked" value="1"><input type="hidden" name="customer_id" value="{{.Form.CustomerID}}">{{end}}
-						<div class="odm-project-new-help" id="odm-requirement-project-help">{{if .ProjectLocked}}已从当前销售项目带入，所属项目不可更改。{{else}}销售项目为可选项。未选择项目时，将登记为独立需求。{{end}}</div>
+						<div class="odm-project-new-help" id="odm-requirement-project-help">{{if .ProjectLocked}}已从当前机会点带入，该关联仅作参考，需求仍以客户诉求为主体。{{else}}机会点为可选项。新需求不必归属机会点，后续可通过线索再关联。{{end}}</div>
 					</div>
 					<div class="field">
- <label>独立需求的产品版本（可选）</label>
+ <label>产品版本（可选）</label>
  <select name="product_version_id">
  <option value="0">暂不选择</option>
  {{range .ProductVersions}}<option value="{{.ID}}" {{if eq $.Form.ProductVersionID .ID}}selected{{end}}>{{.ProductName}} · {{.VersionCode}}{{if .VersionName}} · {{.VersionName}}{{end}}</option>{{end}}
  {{if and .IsEdit .Requirement.ProductVersionID (not .HasRequirementVersionOption)}}<option value="{{.Requirement.ProductVersionID}}" {{if eq .Form.ProductVersionID .Requirement.ProductVersionID}}selected{{end}}>保留原产品版本 #{{.Requirement.ProductVersionID}}</option>{{end}}
- </select><div class="odm-project-new-help">项目需求请留空，产品范围来自所属项目。</div>
+ </select><div class="odm-project-new-help">产品版本可选。线索创建时会再单独选择或补充产品版本。</div>
  </div>
  <div class="required field">
 						<label for="odm-requirement-type">需求类型 <span class="odm-project-new-required" aria-hidden="true">*</span></label>
@@ -66,6 +66,19 @@
 							{{end}}
 						</select>
 						{{if .NoActiveRequirementTypes}}<div class="odm-project-new-help">当前没有启用的需求类型，请联系管理员在后台基础配置中维护。{{if .IsEdit}}原有类型可保留不变。{{end}}</div>{{end}}
+					</div>
+					<div class="required field">
+						<label for="odm-requirement-source">需求来源 <span class="odm-project-new-required" aria-hidden="true">*</span></label>
+						<select id="odm-requirement-source" name="source_type" required {{if and .IsEdit .Form.SourceMailMessageID}}disabled{{end}}>
+							{{$source := .Form.SourceType}}{{if not $source}}{{$source = "manual"}}{{end}}
+							<option value="manual" {{if eq $source "manual"}}selected{{end}}>手工登记</option>
+							<option value="mail" {{if eq $source "mail"}}selected{{end}}>邮件</option>
+							<option value="phone" {{if eq $source "phone"}}selected{{end}}>电话</option>
+							<option value="visit" {{if eq $source "visit"}}selected{{end}}>拜访</option>
+							<option value="exhibition" {{if eq $source "exhibition"}}selected{{end}}>展会</option>
+							<option value="other" {{if eq $source "other"}}selected{{end}}>其他</option>
+						</select>
+						{{if and .IsEdit .Form.SourceMailMessageID}}<input type="hidden" name="source_type" value="{{.Form.SourceType}}"><div class="odm-project-new-help">该需求来自邮件转换，来源与原始邮件追溯保持不变。</div>{{end}}
 					</div>
 					<div class="field">
 						<label for="odm-requirement-owner">需求负责人</label>

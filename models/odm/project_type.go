@@ -38,7 +38,7 @@ func GetProjectTypeByID(ctx context.Context, id int64) (*ProjectType, error) {
 		return nil, err
 	}
 	if !has || id <= 0 {
-		return nil, fmt.Errorf("项目类型不存在")
+		return nil, fmt.Errorf("机会点类型不存在")
 	}
 	return item, nil
 }

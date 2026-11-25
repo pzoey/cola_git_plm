@@ -32,3 +32,12 @@ SELECT 'TARGET-MATERIAL-FIELDS' AS check_id, CASE WHEN COUNT(*)=4 THEN 'READY_FO
 
 SELECT 'TARGET-MATERIAL-DRAFT-KEY' AS check_id, CASE WHEN COUNT(*)=1 THEN 'READY_FOR_REVIEW' ELSE 'NOT_READY' END AS result FROM pragma_index_list('odm_material') l JOIN pragma_index_info(l.name) c WHERE l.[unique]=1 AND c.name='source_draft_uuid';
 SELECT 'TARGET-QUOTE-KEY' AS check_id, CASE WHEN COUNT(*)=3 THEN 'READY_FOR_REVIEW' ELSE 'NOT_READY' END AS result FROM pragma_index_list('odm_material_inquiry_supplier') l JOIN pragma_index_info(l.name) c WHERE l.[unique]=1 AND c.name IN ('inquiry_id','supplier_id','revision');
+
+
+-- Migration 401: sales leads, requirement mail sources, and task lead links.
+SELECT 'TARGET-LEAD-TABLE' AS check_id, CASE WHEN (SELECT COUNT(DISTINCT name) FROM pragma_table_info('odm_lead') WHERE name IN ('id','lead_code','name','customer_id','requirement_id','project_id','product_version_id','sales_expectation','target_quantity','expected_amount_fen','expected_close_at','owner_id','status','created_by','created_at','updated_at'))=16 THEN 'READY_FOR_REVIEW' ELSE 'BLOCKED_SCHEMA' END AS result;
+SELECT 'TARGET-LEAD-FOLLOWUP-TABLE' AS check_id, CASE WHEN (SELECT COUNT(DISTINCT name) FROM pragma_table_info('odm_lead_followup') WHERE name IN ('id','lead_id','content','next_step','status_before','status_after','created_by','created_at'))=8 THEN 'READY_FOR_REVIEW' ELSE 'BLOCKED_SCHEMA' END AS result;
+SELECT 'TARGET-REQ-SOURCE-FIELDS' AS check_id, CASE WHEN (SELECT COUNT(DISTINCT name) FROM pragma_table_info('odm_project_requirement') WHERE name IN ('source_type','source_mail_message_id','source_note'))=3 THEN 'READY_FOR_REVIEW' ELSE 'BLOCKED_SCHEMA' END AS result;
+SELECT 'TARGET-REQ-FOLLOWUP-MAIL' AS check_id, CASE WHEN (SELECT COUNT(DISTINCT name) FROM pragma_table_info('odm_requirement_followup') WHERE name='source_mail_message_id')=1 THEN 'READY_FOR_REVIEW' ELSE 'BLOCKED_SCHEMA' END AS result;
+SELECT 'TARGET-TASK-LEAD' AS check_id, CASE WHEN (SELECT COUNT(DISTINCT name) FROM pragma_table_info('odm_project_task') WHERE name='lead_id')=1 THEN 'READY_FOR_REVIEW' ELSE 'BLOCKED_SCHEMA' END AS result;
+SELECT 'TARGET-LEAD-CODE-KEY' AS check_id, CASE WHEN COUNT(*)>=1 THEN 'READY_FOR_REVIEW' ELSE 'BLOCKED_SCHEMA' END AS result FROM pragma_index_list('odm_lead') l JOIN pragma_index_info(l.name) c WHERE l.[unique]=1 AND c.name='lead_code';

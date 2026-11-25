@@ -79,7 +79,21 @@ func UpdateRequirement(ctx context.Context, doer *user_model.User, id int64, inp
 	item.AcceptanceCriteria = strings.TrimSpace(input.AcceptanceCriteria)
 	item.RequirementType = strings.TrimSpace(input.RequirementType)
 	item.OwnerID, item.ProductVersionID = input.OwnerID, input.ProductVersionID
-	_, err = db.GetEngine(ctx).ID(id).Cols("title", "description", "description_format", "expected_result", "acceptance_criteria", "requirement_type", "owner_id", "product_version_id").Update(item)
+	sourceType := strings.TrimSpace(input.SourceType)
+	if sourceType == "" {
+		sourceType = item.SourceType
+	}
+	if sourceType == "" {
+		sourceType = odm_model.RequirementSourceManual
+	}
+	if !odm_model.IsValidRequirementSource(sourceType) {
+		return fmt.Errorf("需求来源不正确")
+	}
+	if item.SourceMailMessageID > 0 && sourceType != odm_model.RequirementSourceMail {
+		// Keep the original mail trace even if the displayed source is later adjusted.
+	}
+	item.SourceType = sourceType
+	_, err = db.GetEngine(ctx).ID(id).Cols("title", "description", "description_format", "expected_result", "acceptance_criteria", "requirement_type", "owner_id", "product_version_id", "source_type").Update(item)
 	return err
 }
 
@@ -96,9 +110,6 @@ func validateRequirementInput(ctx context.Context, input RequirementInput, previ
 	owner, err := user_model.GetUserByID(ctx, input.OwnerID)
 	if err != nil || owner.IsOrganization() || ((!owner.IsActive || owner.ProhibitLogin) && input.OwnerID != previousOwner) {
 		return fmt.Errorf("需求负责人不是有效的系统用户")
-	}
-	if input.ProjectID > 0 && input.ProductVersionID > 0 {
-		return fmt.Errorf("项目需求继承项目产品范围，不能单独指定产品版本")
 	}
 	if input.ProjectID < 0 || input.ProductVersionID < 0 {
 		return fmt.Errorf("产品版本无效")
@@ -118,14 +129,14 @@ func ValidateProjectType(ctx context.Context, id, previous int64) error {
 		return nil
 	}
 	if id < 0 {
-		return fmt.Errorf("项目类型无效")
+		return fmt.Errorf("机会点类型无效")
 	}
 	item, err := odm_model.GetProjectTypeByID(ctx, id)
 	if err != nil {
 		return err
 	}
 	if item.Status != "enabled" && id != previous {
-		return fmt.Errorf("项目类型已停用")
+		return fmt.Errorf("机会点类型已停用")
 	}
 	return nil
 }
@@ -133,10 +144,10 @@ func ValidateProjectType(ctx context.Context, id, previous int64) error {
 func SaveProjectType(ctx context.Context, id int64, name, status string, sortOrder int) error {
 	name = strings.TrimSpace(name)
 	if name == "" || utf8.RuneCountInString(name) > 100 {
-		return fmt.Errorf("项目类型名称须为 1 至 100 字")
+		return fmt.Errorf("机会点类型名称须为 1 至 100 字")
 	}
 	if status != "enabled" && status != "disabled" {
-		return fmt.Errorf("项目类型状态不正确")
+		return fmt.Errorf("机会点类型状态不正确")
 	}
 	if id > 0 {
 		if _, err := odm_model.GetProjectTypeByID(ctx, id); err != nil {
@@ -148,7 +159,7 @@ func SaveProjectType(ctx context.Context, id int64, name, status string, sortOrd
 		return err
 	}
 	if exists {
-		return fmt.Errorf("项目类型名称已存在")
+		return fmt.Errorf("机会点类型名称已存在")
 	}
 	item := &odm_model.ProjectType{ID: id, Name: name, Status: status, SortOrder: sortOrder}
 	if id <= 0 {
@@ -170,13 +181,13 @@ func UpdateProjectMainInfo(ctx context.Context, doer *user_model.User, id int64,
 		return err
 	}
 	if strings.TrimSpace(input.ProjectName) == "" || utf8.RuneCountInString(input.ProjectName) > 255 {
-		return fmt.Errorf("项目名称须为 1 至 255 字")
+		return fmt.Errorf("机会点名称须为 1 至 255 字")
 	}
 	if input.TargetQuantity < 0 {
 		return fmt.Errorf("销售数量目标不能为负数")
 	}
 	if !isValidProjectStatus(input.ProjectStatus) {
-		return fmt.Errorf("项目状态无效")
+		return fmt.Errorf("机会点状态无效")
 	}
 	if err := ValidateProjectType(ctx, input.ProjectTypeID, project.ProjectTypeID); err != nil {
 		return err
@@ -217,7 +228,7 @@ func UpdateProjectMainInfo(ctx context.Context, doer *user_model.User, id int64,
 			return err
 		}
 		if !has {
-			return fmt.Errorf("项目团队不存在，无法同步负责人")
+			return fmt.Errorf("机会点团队不存在，无法同步负责人")
 		}
 		memberExists, err := db.GetEngine(ctx).Where("project_team_id = ? AND user_id = ?", team.ID, ownerID).Exist(new(odm_model.ProjectTeamMember))
 		if err != nil {

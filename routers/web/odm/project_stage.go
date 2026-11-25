@@ -22,7 +22,7 @@ func renderProjectStages(ctx *context.Context) {
 		ctx.ServerErrorAuto(err)
 		return
 	}
-	ctx.Data["Title"] = "项目阶段配置"
+	ctx.Data["Title"] = "机会点阶段配置"
 	ctx.Data["PageIsAdminODMProjectStages"] = true
 	ctx.Data["ProjectStages"] = items
 	ctx.Data["StageFields"] = odm_service.ProjectStageFieldCatalog()
@@ -45,9 +45,9 @@ func ProjectStageSave(ctx *context.Context) {
 	if err := odm_service.SaveProjectStageConfig(ctx, ctx.FormInt64("id"), ctx.FormTrim("code"), ctx.FormTrim("name"), ctx.FormTrim("description"), ctx.FormTrim("status"), ctx.FormInt("sort_order")); err != nil {
 		ctx.Flash.Error(err.Error())
 	} else if ctx.FormInt64("id") <= 0 {
-		ctx.Flash.Success("项目阶段已新增")
+		ctx.Flash.Success("机会点阶段已新增")
 	} else {
-		ctx.Flash.Success("项目阶段已保存")
+		ctx.Flash.Success("机会点阶段已保存")
 	}
 	redirectProjectStages(ctx)
 }
@@ -56,7 +56,7 @@ func ProjectStageDelete(ctx *context.Context) {
 	if err := odm_service.DeleteProjectStageConfig(ctx, ctx.PathParamInt64("id")); err != nil {
 		ctx.Flash.Error(err.Error())
 	} else {
-		ctx.Flash.Success("项目阶段已删除")
+		ctx.Flash.Success("机会点阶段已删除")
 	}
 	redirectProjectStages(ctx)
 }

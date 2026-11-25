@@ -80,7 +80,8 @@
 				<section class="ui segment odm-panel odm-task-aside">
 					<div class="odm-panel-header"><h2 class="odm-panel-title">任务摘要</h2></div>
 					<dl class="odm-task-summary">
-						<div><dt>所属销售项目</dt><dd>{{if .TaskView.ProjectName}}<a href="{{AppSubUrl}}/odm/projects/{{.Task.ProjectID}}">{{.TaskView.ProjectName}}</a>{{if .TaskView.ProjectCode}}<div class="odm-task-cell-detail">{{.TaskView.ProjectCode}}</div>{{end}}{{else}}尚未关联项目{{end}}</dd></div>
+						<div><dt>关联线索</dt><dd>{{if .TaskView.LeadName}}<a href="{{AppSubUrl}}/odm/leads/{{.Task.LeadID}}">{{.TaskView.LeadName}}</a>{{if .TaskView.LeadCode}}<div class="odm-task-cell-detail">{{.TaskView.LeadCode}}</div>{{end}}{{else}}尚未关联线索{{end}}</dd></div>
+						<div><dt>所属机会点</dt><dd>{{if .TaskView.ProjectName}}<a href="{{AppSubUrl}}/odm/projects/{{.Task.ProjectID}}">{{.TaskView.ProjectName}}</a>{{if .TaskView.ProjectCode}}<div class="odm-task-cell-detail">{{.TaskView.ProjectCode}}</div>{{end}}{{else}}尚未归属机会点{{end}}</dd></div>
 						<div><dt>客户</dt><dd>{{if and .Project .Project.CustomerName}}{{.Project.CustomerName}}{{else}}未填写{{end}}</dd></div>
 						<div><dt>关联产品</dt><dd>{{if .TaskView.ProductName}}<a href="{{AppSubUrl}}/odm/products/{{.Task.ProductID}}{{if .Task.ProductVersionID}}?version_id={{.Task.ProductVersionID}}{{end}}">{{.TaskView.ProductName}}</a>{{if .TaskView.ProductCode}}<div class="odm-task-cell-detail">{{.TaskView.ProductCode}}</div>{{end}}{{else}}未关联产品{{end}}</dd></div>
 						<div><dt>产品版本</dt><dd>{{if .TaskView.VersionLabel}}{{.TaskView.VersionLabel}}{{else}}未关联版本{{end}}</dd></div>

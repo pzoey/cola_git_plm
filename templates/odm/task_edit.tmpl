@@ -17,7 +17,7 @@
       <div class="odm-page-header-main">
         <div class="odm-task-edit-code">编辑任务 · <code>{{.Task.TaskCode}}</code></div>
         <h1 class="odm-page-title">{{.Task.TaskTitle}}</h1>
-        <div class="odm-page-desc">修改任务基本信息和关联对象。所属项目不可更改，处理人请在任务详情中使用「指派任务」维护。</div>
+        <div class="odm-page-desc">修改任务基本信息和关联对象。已归属的机会点不可在此更改，处理人请在任务详情中使用「指派任务」维护。</div>
       </div>
       <a class="ui button" href="{{AppSubUrl}}/odm/tasks/{{.Task.ID}}">返回任务详情</a>
     </div>
@@ -29,7 +29,7 @@
       </div>
       <form class="ui form odm-task-edit-form" method="post" action="{{AppSubUrl}}/odm/tasks/{{.Task.ID}}">
         {{template "odm/task_form_fields" .}}
-        <div class="odm-task-edit-note">所属销售项目为只读信息。关联产品和产品版本按该项目的可选范围联动；不选择产品时可保留空关联。</div>
+        <div class="odm-task-edit-note">已归属的机会点为只读信息。可调整关联线索、产品和产品版本；从线索带入的产品版本可按需要修改。</div>
         <div class="odm-task-edit-actions">
           <a class="ui button" href="{{AppSubUrl}}/odm/tasks/{{.Task.ID}}">取消</a>
           <button class="ui primary button" type="submit">保存修改</button>

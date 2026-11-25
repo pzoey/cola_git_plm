@@ -1,0 +1,60 @@
+{{template "base/head" .}}
+<main class="page-content odm-page"><div class="ui container odm-mail">
+{{template "user/settings/mail_styles" .}}{{template "base/alert" .}}
+{{template "user/settings/mail_nav" .}}
+{{$m := .MailMessage}}
+<section class="odm-mail-card">
+	<header class="odm-mail-head"><h1 class="odm-mail-subject">将邮件转为需求跟进</h1></header>
+	<p class="help">跟进会保留邮件来源，原始邮件不会删除，处理状态也不会自动变更。</p>
+	{{if .ErrorMsg}}<div class="ui negative message">{{.ErrorMsg}}</div>{{end}}
+	<form method="post" class="ui form" action="{{AppSubUrl}}/user/settings/mail/messages/{{$m.ID}}/to-followup">
+		{{.CsrfTokenHtml}}
+		<div class="required field">
+			<label>关联需求</label>
+			<select name="requirement_id" required>
+				<option value="">请选择需求</option>
+				{{range .Requirements}}
+					<option value="{{.ID}}" {{if eq $.FormRequirementID .ID}}selected{{end}}>{{.Title}}（{{.RequirementCode}}）</option>
+				{{end}}
+			</select>
+		</div>
+		<div class="required field">
+			<label>跟进类型</label>
+			<select name="followup_type_id" required>
+				<option value="">请选择跟进类型</option>
+				{{range .RequirementFollowupTypes}}
+					<option value="{{.ID}}" {{if eq $.FormFollowupTypeID .ID}}selected{{end}}>{{.Name}}</option>
+				{{end}}
+			</select>
+		</div>
+		<div class="field">
+			<label>跟进时间</label>
+			<input type="datetime-local" name="contacted_at">
+		</div>
+		<div class="field">
+			<label>联系人</label>
+			<input type="text" name="contact_person" value="{{$m.FromAddress}}">
+		</div>
+		<div class="required field">
+			<label>跟进内容</label>
+			<textarea name="content" rows="10" required>{{.FormContent}}</textarea>
+		</div>
+		<div class="field">
+			<label>下一步计划</label>
+			<textarea name="next_step" rows="2"></textarea>
+		</div>
+		<div class="required field">
+			<label>跟进后需求状态</label>
+			<select name="status_after" required>
+				<option value="open" {{if eq .FormStatusAfter "open"}}selected{{end}}>待跟进</option>
+				<option value="in_progress" {{if eq .FormStatusAfter "in_progress"}}selected{{end}}>处理中</option>
+				<option value="closed" {{if eq .FormStatusAfter "closed"}}selected{{end}}>已关闭</option>
+			</select>
+		</div>
+		<div class="field">
+			<button class="ui primary button" type="submit">确认转跟进</button>
+			<a class="ui button" href="{{AppSubUrl}}/user/settings/mail/messages/{{$m.ID}}">返回邮件</a>
+		</div>
+	</form>
+</section>
+</div></main>{{template "base/footer" .}}

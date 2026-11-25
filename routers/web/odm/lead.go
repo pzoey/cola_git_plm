@@ -1,0 +1,321 @@
+// Copyright 2026 The Gitea Authors. All rights reserved.
+// SPDX-License-Identifier: MIT
+
+package odm
+
+import (
+	"net/http"
+	"strconv"
+	"strings"
+
+	odm_model "gitea.dev/models/odm"
+	user_model "gitea.dev/models/user"
+	"gitea.dev/modules/setting"
+	"gitea.dev/modules/templates"
+	"gitea.dev/services/context"
+	odm_service "gitea.dev/services/odm"
+)
+
+const (
+	tplLeadList   templates.TplName = "odm/lead_list"
+	tplLeadNew    templates.TplName = "odm/lead_new"
+	tplLeadDetail templates.TplName = "odm/lead_detail"
+)
+
+func leadPath(id int64) string {
+	return setting.AppSubURL + "/odm/leads/" + strconv.FormatInt(id, 10)
+}
+
+func LeadList(ctx *context.Context) {
+	page := ctx.FormInt("page")
+	if page <= 0 {
+		page = 1
+	}
+	keyword := ctx.FormTrim("q")
+	status := ctx.FormTrim("status")
+	if status != "" && !odm_model.IsValidLeadStatus(status) {
+		status = ""
+	}
+	items, total, err := odm_model.ListLeads(ctx, odm_model.LeadListOptions{Keyword: keyword, Status: status, UserID: ctx.Doer.ID, Page: page, PageSize: 20})
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+	ctx.Data["Title"] = "线索"
+	ctx.Data["PageIsODMLeads"] = true
+	ctx.Data["Leads"] = odm_service.DecorateLeads(ctx, ctx.Doer, items)
+	ctx.Data["Keyword"] = keyword
+	ctx.Data["Status"] = status
+	ctx.Data["Total"] = total
+	ctx.Data["Page"] = context.NewPagerBuilder(ctx).TotalCount(total).PerPageLimit(20).CurPage(page).Build()
+	ctx.HTML(http.StatusOK, tplLeadList)
+}
+
+func readLeadFields(ctx *context.Context) odm_service.LeadInput {
+	return odm_service.LeadInput{
+		Name:             ctx.FormTrim("name"),
+		CustomerID:       ctx.FormInt64("customer_id"),
+		RequirementID:    ctx.FormInt64("requirement_id"),
+		ProjectID:        ctx.FormInt64("project_id"),
+		ProductVersionID: ctx.FormInt64("product_version_id"),
+		SalesExpectation: ctx.FormTrim("sales_expectation"),
+		TargetQuantity:   ctx.FormInt("target_quantity"),
+		ExpectedAmount:   ctx.FormTrim("expected_amount"),
+		ExpectedCloseAt:  ctx.FormTrim("expected_close_at"),
+		CreatedBy:        ctx.Doer.ID,
+	}
+}
+
+func renderLeadFields(ctx *context.Context, item *odm_model.Lead, input odm_service.LeadInput, ownerName string) {
+	customers, _, err := odm_service.ListCustomers(ctx, odm_model.CustomerListOptions{Status: "enabled", Page: 1, PageSize: 1000})
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+	if item != nil {
+		found := false
+		for _, customer := range customers {
+			found = found || customer.ID == item.CustomerID
+		}
+		if !found {
+			if customer, err := odm_service.GetCustomer(ctx, item.CustomerID); err == nil {
+				customers = append(customers, customer)
+			}
+		}
+	}
+	projects, _, err := odm_model.ListProjectsForUser(ctx, ctx.Doer.ID, "", "", "", 1, 1000)
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+	requirements, _, err := odm_model.ListProjectRequirements(ctx, odm_model.RequirementListOptions{UserID: ctx.Doer.ID, Page: 1, PageSize: 1000})
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+	if !loadLeadProductOptions(ctx, input.ProductVersionID) {
+		return
+	}
+	ctx.Data["Title"] = "新建线索"
+	if item != nil {
+		ctx.Data["Title"] = "编辑线索"
+		ctx.Data["IsEdit"] = true
+		ctx.Data["Lead"] = item
+	}
+	if ctx.FormInt64("project_id") > 0 && input.ProjectID == ctx.FormInt64("project_id") {
+		ctx.Data["ProjectLocked"] = ctx.FormString("lock_project") == "1" || ctx.Data["ProjectLocked"] == true
+	}
+	ctx.Data["PageIsODMLeads"] = true
+	ctx.Data["Customers"] = customers
+	ctx.Data["Projects"] = projects
+	ctx.Data["Requirements"] = requirements
+	ctx.Data["Form"] = input
+	ctx.Data["FormOwnerName"] = ownerName
+	ctx.Data["FormExpectedAmount"] = input.ExpectedAmount
+	ctx.Data["FormExpectedCloseAt"] = input.ExpectedCloseAt
+	ctx.HTML(http.StatusOK, tplLeadNew)
+}
+
+func loadLeadProductOptions(ctx *context.Context, currentVersionID int64) bool {
+	products, _, err := odm_service.ListProducts(ctx, ctx.Doer, "", 1, 1000, "alphabetically")
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return false
+	}
+	versions := make([]*odm_model.ProductVersion, 0)
+	for _, product := range products {
+		items, err := odm_model.ListProductVersions(ctx, product.ID)
+		if err != nil {
+			ctx.ServerErrorAuto(err)
+			return false
+		}
+		for _, version := range items {
+			allowed, err := odm_service.CanUserReadProductVersion(ctx, ctx.Doer, version.ID)
+			if err != nil {
+				ctx.ServerErrorAuto(err)
+				return false
+			}
+			if allowed {
+				version.ProductName = product.ProductName
+				versions = append(versions, version)
+			}
+		}
+	}
+	hasCurrent := currentVersionID == 0
+	for _, version := range versions {
+		hasCurrent = hasCurrent || version.ID == currentVersionID
+	}
+	ctx.Data["Products"] = products
+	ctx.Data["ProductVersions"] = versions
+	ctx.Data["HasLeadVersionOption"] = hasCurrent
+	return true
+}
+
+func LeadNew(ctx *context.Context) {
+	input := odm_service.LeadInput{OwnerID: ctx.Doer.ID}
+	if customerID := ctx.FormInt64("customer_id"); customerID > 0 {
+		if _, err := odm_service.GetCustomer(ctx, customerID); err == nil {
+			input.CustomerID = customerID
+		}
+	}
+	if requirementID := ctx.FormInt64("requirement_id"); requirementID > 0 {
+		if requirement, err := odm_model.GetProjectRequirementByID(ctx, requirementID); err == nil {
+			if err := odm_service.EnsureCanReadRequirement(ctx, ctx.Doer, requirement); err == nil {
+				input.RequirementID = requirement.ID
+				input.CustomerID = requirement.CustomerID
+			}
+		}
+	}
+	if projectID := ctx.FormInt64("project_id"); projectID > 0 {
+		if !requireProjectMembership(ctx, projectID) {
+			return
+		}
+		project, err := odm_model.GetProjectByID(ctx, projectID)
+		if err != nil {
+			ctx.NotFound()
+			return
+		}
+		input.ProjectID = project.ID
+		if input.CustomerID == 0 {
+			input.CustomerID = project.CustomerID
+		}
+		ctx.Data["ProjectLocked"] = true
+	}
+	renderLeadFields(ctx, nil, input, ctx.Doer.Name)
+}
+
+func LeadCreate(ctx *context.Context) {
+	input := readLeadFields(ctx)
+	if input.ProjectID > 0 && !requireProjectMembership(ctx, input.ProjectID) {
+		return
+	}
+	ownerName := ctx.FormTrim("owner_name")
+	ownerID, err := odm_service.ResolveBusinessOwner(ctx, ownerName, ctx.Doer.ID, 0)
+	var item *odm_model.Lead
+	if err == nil {
+		input.OwnerID = ownerID
+		item, err = odm_service.CreateLead(ctx, ctx.Doer, input)
+	}
+	if err != nil {
+		ctx.Data["ErrorMsg"] = err.Error()
+		if ctx.FormString("lock_project") == "1" {
+			ctx.Data["ProjectLocked"] = true
+		}
+		renderLeadFields(ctx, nil, input, ownerName)
+		return
+	}
+	ctx.Flash.Success("线索已创建")
+	ctx.Redirect(leadPath(item.ID))
+}
+
+func LeadDetail(ctx *context.Context) {
+	id := ctx.PathParamInt64("id")
+	view, err := odm_service.GetLeadView(ctx, ctx.Doer, id)
+	if err != nil {
+		ctx.NotFound()
+		return
+	}
+	page := ctx.FormInt("page")
+	if page <= 0 {
+		page = 1
+	}
+	followups, total, err := odm_model.ListLeadFollowups(ctx, id, page, 20)
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+	for _, followup := range followups {
+		if user, userErr := user_model.GetUserByID(ctx, followup.CreatedBy); userErr == nil {
+			followup.CreatedByName = user.Name
+			if user.FullName != "" {
+				followup.CreatedByName = user.FullName
+			}
+		}
+	}
+	ctx.Data["Title"] = view.Name
+	ctx.Data["PageIsODMLeads"] = true
+	ctx.Data["Lead"] = view
+	ctx.Data["Followups"] = followups
+	ctx.Data["FollowupTotal"] = total
+	ctx.Data["Link"] = leadPath(id)
+	ctx.Data["Page"] = context.NewPagerBuilder(ctx).TotalCount(total).PerPageLimit(20).CurPage(page).Build()
+	ctx.HTML(http.StatusOK, tplLeadDetail)
+}
+
+func LeadEdit(ctx *context.Context) {
+	id := ctx.PathParamInt64("id")
+	view, err := odm_service.GetLeadView(ctx, ctx.Doer, id)
+	if err != nil {
+		ctx.NotFound()
+		return
+	}
+	input := odm_service.LeadInput{
+		Name:             view.Name,
+		CustomerID:       view.CustomerID,
+		RequirementID:    view.RequirementID,
+		ProjectID:        view.ProjectID,
+		ProductVersionID: view.ProductVersionID,
+		SalesExpectation: view.SalesExpectation,
+		TargetQuantity:   view.TargetQuantity,
+		ExpectedAmount:   strings.ReplaceAll(view.ExpectedAmountText, ",", ""),
+		OwnerID:          view.OwnerID,
+		CreatedBy:        view.CreatedBy,
+	}
+	if view.ExpectedCloseAt != nil && !view.ExpectedCloseAt.IsZero() {
+		input.ExpectedCloseAt = view.ExpectedCloseAt.Format("2006-01-02")
+	}
+	ownerName := view.OwnerName
+	if owner, err := user_model.GetUserByID(ctx, view.OwnerID); err == nil {
+		ownerName = owner.Name
+	}
+	renderLeadFields(ctx, view.Lead, input, ownerName)
+}
+
+func LeadUpdate(ctx *context.Context) {
+	id := ctx.PathParamInt64("id")
+	lead, err := odm_service.GetReadableLead(ctx, ctx.Doer, id)
+	if err != nil {
+		ctx.NotFound()
+		return
+	}
+	input := readLeadFields(ctx)
+	ownerName := ctx.FormTrim("owner_name")
+	ownerID, err := odm_service.ResolveBusinessOwner(ctx, ownerName, lead.OwnerID, lead.OwnerID)
+	if err == nil {
+		input.OwnerID = ownerID
+		err = odm_service.UpdateLead(ctx, ctx.Doer, id, input)
+	}
+	if err != nil {
+		ctx.Data["ErrorMsg"] = err.Error()
+		renderLeadFields(ctx, lead, input, ownerName)
+		return
+	}
+	ctx.Flash.Success("线索已更新")
+	ctx.Redirect(leadPath(id))
+}
+
+func LeadFollowupCreate(ctx *context.Context) {
+	id := ctx.PathParamInt64("id")
+	if _, err := odm_service.GetReadableLead(ctx, ctx.Doer, id); err != nil {
+		ctx.NotFound()
+		return
+	}
+	err := odm_service.AddLeadFollowup(ctx, ctx.Doer, id, ctx.FormTrim("content"), ctx.FormTrim("next_step"), ctx.FormTrim("status_after"))
+	if err != nil {
+		ctx.Flash.Error(err.Error())
+	} else {
+		ctx.Flash.Success("线索进展已记录")
+	}
+	ctx.Redirect(leadPath(id))
+}
+
+func LeadDelete(ctx *context.Context) {
+	id := ctx.PathParamInt64("id")
+	if err := odm_service.DeleteLead(ctx, ctx.Doer, id); err != nil {
+		ctx.Flash.Error(err.Error())
+		ctx.Redirect(leadPath(id))
+		return
+	}
+	ctx.Flash.Success("线索已删除")
+	ctx.Redirect(setting.AppSubURL + "/odm/leads")
+}

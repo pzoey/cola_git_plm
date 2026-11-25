@@ -1,38 +1,38 @@
 {{template "base/head" .}}
 
-<main role="main" aria-label="销售项目列表" class="page-content odm-page odm-project-list-page">
+<main role="main" aria-label="机会点列表" class="page-content odm-page odm-project-list-page">
 	<div class="ui container odm-project-list-container">
 		{{template "base/alert" .}}
 
 		<nav class="odm-breadcrumb" aria-label="面包屑">
 			<a href="{{AppSubUrl}}/odm">工作台</a>
 			<span class="sep">/</span>
-			<span aria-current="page">销售项目</span>
+			<span aria-current="page">机会点</span>
 		</nav>
 
 		<header class="odm-project-list-heading">
 			<div class="odm-project-list-heading-main">
-				<div class="odm-project-list-eyebrow"><span aria-hidden="true"></span> 销售业务 · 项目管理</div>
-				<h1 class="odm-page-title">销售项目</h1>
-				<p class="odm-page-desc">集中查看项目推进阶段、销售目标与实际订单情况。</p>
+				<div class="odm-project-list-eyebrow"><span aria-hidden="true"></span> 销售业务 · 机会点管理</div>
+				<h1 class="odm-page-title">机会点</h1>
+				<p class="odm-page-desc">集中查看机会点推进阶段、销售目标与实际订单情况。</p>
 			</div>
 			<div class="odm-page-actions">
-				<a class="odm-project-primary-button" href="{{AppSubUrl}}/odm/projects/new">{{svg "octicon-plus"}} 新增项目</a>
+				<a class="odm-project-primary-button" href="{{AppSubUrl}}/odm/projects/new">{{svg "octicon-plus"}} 新增机会点</a>
 			</div>
 		</header>
 
-		<form method="get" action="{{AppSubUrl}}/odm/projects" class="odm-project-filter-panel" role="search" aria-label="筛选销售项目">
+		<form method="get" action="{{AppSubUrl}}/odm/projects" class="odm-project-filter-panel" role="search" aria-label="筛选机会点">
 			<div class="odm-project-filter-heading">
-				<div class="odm-project-filter-title">{{svg "octicon-filter"}} 筛选项目</div>
+				<div class="odm-project-filter-title">{{svg "octicon-filter"}} 筛选机会点</div>
 				{{if or .Keyword .Stage .Status}}
 					<a class="odm-project-clear-link" href="{{AppSubUrl}}/odm/projects">{{svg "octicon-x-circle"}} 清除筛选</a>
 				{{end}}
 			</div>
 			<div class="odm-project-filter-controls">
 				<div class="odm-project-search">
-					<label class="tw-sr-only" for="odm-project-keyword">搜索项目编号、名称或客户</label>
+					<label class="tw-sr-only" for="odm-project-keyword">搜索机会点编号、名称或客户</label>
 					{{svg "octicon-search"}}
-					<input id="odm-project-keyword" type="search" name="q" value="{{.Keyword}}" placeholder="搜索项目编号、名称或客户">
+					<input id="odm-project-keyword" type="search" name="q" value="{{.Keyword}}" placeholder="搜索机会点编号、名称或客户">
 					<button type="submit" class="odm-project-search-button">搜索</button>
 				</div>
 				<div class="odm-project-filter-select">
@@ -50,7 +50,7 @@
 					</select>
 				</div>
 				<div class="odm-project-filter-select">
-					<label class="tw-sr-only" for="odm-project-status">项目执行状态</label>
+					<label class="tw-sr-only" for="odm-project-status">机会点执行状态</label>
 					<select id="odm-project-status" name="status" onchange="this.form.submit()">
 						<option value="" {{if eq .Status ""}}selected{{end}}>全部执行状态</option>
 						<option value="pending_followup" {{if eq .Status "pending_followup"}}selected{{end}}>待跟进</option>
@@ -63,23 +63,23 @@
 			</div>
 		</form>
 
-		<section class="odm-project-table-card" aria-label="项目数据">
+		<section class="odm-project-table-card" aria-label="机会点数据">
 			<div class="odm-project-table-heading">
 				<div>
-					<h2>项目清单</h2>
-					<p>展示当前账号有权查看的销售项目及订单目标完成情况</p>
+					<h2>机会点清单</h2>
+					<p>展示当前账号有权查看的机会点及订单目标完成情况</p>
 				</div>
-				<div class="odm-project-total"><strong>{{.Total}}</strong><span>个项目</span></div>
+				<div class="odm-project-total"><strong>{{.Total}}</strong><span>个机会点</span></div>
 			</div>
 
 			{{if .Projects}}
-				<div class="odm-project-table-scroll" tabindex="0" aria-label="项目表格，可横向滚动查看完整字段">
+				<div class="odm-project-table-scroll" tabindex="0" aria-label="机会点表格，可横向滚动查看完整字段">
 					<table class="ui table odm-project-table">
 						<thead>
 							<tr>
-								<th class="odm-project-name-column">销售项目</th>
+								<th class="odm-project-name-column">机会点</th>
 								<th>客户</th>
-								<th>项目负责人</th>
+								<th>机会点负责人</th>
 								<th>业务阶段</th>
 								<th>执行状态</th>
 								<th>管理状态</th>
@@ -130,13 +130,13 @@
 				<div class="odm-project-empty">
 					<div class="odm-project-empty-icon" aria-hidden="true">{{svg "octicon-project" 24}}</div>
 					{{if or .Keyword .Stage .Status}}
-						<h3>没有找到匹配的销售项目</h3>
-						<p>尝试调整关键词或筛选条件，也可以清除筛选查看全部可见项目。</p>
+						<h3>没有找到匹配的机会点</h3>
+						<p>尝试调整关键词或筛选条件，也可以清除筛选查看全部可见机会点。</p>
 						<a class="odm-project-secondary-button" href="{{AppSubUrl}}/odm/projects">清除筛选条件</a>
 					{{else}}
-						<h3>暂无可见的销售项目</h3>
-						<p>当前账号暂时没有可查看的销售项目，可以创建项目或联系项目管理员加入项目团队。</p>
-						<a class="odm-project-primary-button" href="{{AppSubUrl}}/odm/projects/new">{{svg "octicon-plus"}} 新增项目</a>
+						<h3>暂无可见的机会点</h3>
+						<p>当前账号暂时没有可查看的机会点，可以创建机会点或联系机会点管理员加入机会点团队。</p>
+						<a class="odm-project-primary-button" href="{{AppSubUrl}}/odm/projects/new">{{svg "octicon-plus"}} 新增机会点</a>
 					{{end}}
 				</div>
 			{{end}}

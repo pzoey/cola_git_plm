@@ -45,7 +45,7 @@ type ProjectStageFieldMeta struct {
 
 func ProjectStageFieldCatalog() []ProjectStageFieldMeta {
 	return []ProjectStageFieldMeta{
-		{Key: StageFieldTargetQuantity, Label: "销售数量目标", ValueType: "number", Writable: true, NumberUnit: "count", HelpText: "项目上的销售数量目标。"},
+		{Key: StageFieldTargetQuantity, Label: "销售数量目标", ValueType: "number", Writable: true, NumberUnit: "count", HelpText: "机会点上的销售数量目标。"},
 		{Key: StageFieldTargetAmountFen, Label: "销售金额目标", ValueType: "number", Writable: true, NumberUnit: "yuan", HelpText: "按元填写，系统按分存储。"},
 		{Key: StageFieldOrderQuantity, Label: "订单数量（汇总）", ValueType: "number", Writable: false, NumberUnit: "count", HelpText: "未取消订单的数量合计，只读，不能在推进时手填。"},
 		{Key: StageFieldOrderAmountFen, Label: "订单金额（汇总）", ValueType: "number", Writable: false, NumberUnit: "yuan", HelpText: "未取消订单的金额合计，只读，按元比较。"},
@@ -217,7 +217,7 @@ func BuildProjectStageTrack(ctx context.Context, currentCode string) ([]*Project
 			ProjectStageConfig: &odm_model.ProjectStageConfig{
 				Code:        currentCode,
 				Name:        ResolveProjectStageLabel(ctx, currentCode),
-				Description: "该阶段标识不在当前启用配置中，但项目仍保留原阶段值。",
+				Description: "该阶段标识不在当前启用配置中，但机会点仍保留原阶段值。",
 			},
 			Status: "current",
 		}}, views...)
@@ -563,7 +563,7 @@ func AdvanceProjectStage(ctx context.Context, input AdvanceProjectInput) error {
 			if advance.BlockedReason != "" {
 				return fmt.Errorf("%s", advance.BlockedReason)
 			}
-			return fmt.Errorf("当前项目不能推进")
+			return fmt.Errorf("当前机会点不能推进")
 		}
 		if !advance.Next.Enabled {
 			return fmt.Errorf("下一阶段未启用")
@@ -755,7 +755,7 @@ func DeleteProjectStageConfig(ctx context.Context, id int64) error {
 		return err
 	}
 	if count > 0 {
-		return fmt.Errorf("已有项目使用该阶段，不能删除，只能停用")
+		return fmt.Errorf("已有机会点使用该阶段，不能删除，只能停用")
 	}
 	return odm_model.DeleteProjectStageConfig(ctx, id)
 }

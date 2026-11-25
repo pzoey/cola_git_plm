@@ -137,6 +137,9 @@ func TaskEdit(ctx *context.Context) {
 			ctx.Data["FormDueAt"] = detail.Task.DueAt.Format("2006-01-02")
 		}
 	}
+	if ctx.Data["FormLeadID"] == nil {
+		ctx.Data["FormLeadID"] = detail.Task.LeadID
+	}
 	if ctx.Data["FormProjectID"] == nil {
 		ctx.Data["FormProjectID"] = detail.Task.ProjectID
 	}
@@ -170,6 +173,7 @@ func TaskUpdate(ctx *context.Context) {
 	title := ctx.FormTrim("task_title")
 	taskType := ctx.FormTrim("task_type")
 	dueAt := ctx.FormTrim("due_at")
+	leadID := ctx.FormInt64("lead_id")
 	productID := ctx.FormInt64("product_id")
 	versionID := ctx.FormInt64("product_version_id")
 
@@ -180,6 +184,7 @@ func TaskUpdate(ctx *context.Context) {
 		AcceptanceCriteria: ctx.FormTrim("acceptance_criteria"),
 		ResultText:         ctx.FormTrim("result_text"),
 		TaskType:           taskType,
+		LeadID:             leadID,
 		ProductID:          productID,
 		ProductVersionID:   versionID,
 	}
@@ -190,7 +195,7 @@ func TaskUpdate(ctx *context.Context) {
 		ctx.Data["FormTitle"], ctx.Data["FormType"] = title, taskType
 		ctx.Data["FormDescription"], ctx.Data["FormWorkGoal"] = input.Description, input.WorkGoal
 		ctx.Data["FormAcceptanceCriteria"], ctx.Data["FormResultText"] = input.AcceptanceCriteria, input.ResultText
-		ctx.Data["FormDueAt"], ctx.Data["FormProductID"], ctx.Data["FormVersionID"] = dueAt, productID, versionID
+		ctx.Data["FormDueAt"], ctx.Data["FormLeadID"], ctx.Data["FormProductID"], ctx.Data["FormVersionID"] = dueAt, leadID, productID, versionID
 		TaskEdit(ctx)
 		return
 	}
@@ -208,6 +213,7 @@ func TaskUpdate(ctx *context.Context) {
 			ctx.Data["FormResultText"] = input.ResultText
 			ctx.Data["FormType"] = taskType
 			ctx.Data["FormDueAt"] = dueAt
+			ctx.Data["FormLeadID"] = leadID
 			ctx.Data["FormProjectID"] = detail.Task.ProjectID
 			ctx.Data["FormProductID"] = productID
 			ctx.Data["FormVersionID"] = versionID
