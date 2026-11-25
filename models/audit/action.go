@@ -202,6 +202,8 @@ var (
 	ODMDigitalEmployeeChange = define("odm:digital-employee:change", "Changed digital employee information for user {user_id}.")
 	ODMDepartmentChange = define("odm:department:change", "Changed ODM department {department_id} ({operation}).")
 	ODMUserOrganizationChange = define("odm:user-organization:change", "Changed ODM organization assignment for user {user_id}.")
+	ODMDataRightConfigChange = define("odm:data-right:change", "Changed ODM data right of {object_code}.")
+	ODMUserManagementChange = define("odm:user-management:change", "Changed ODM management identity of user {user_id}.")
 
 	SystemStartup                    = define("system:startup", "System started [Gitea {version}]")
 	SystemShutdown                   = define("system:shutdown", "System shutdown")

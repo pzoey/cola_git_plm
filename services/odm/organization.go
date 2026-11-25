@@ -336,6 +336,7 @@ type OrganizationPerson struct {
 	AvatarURL string `json:"avatar_url,omitempty"`
 	AccountActive bool `json:"account_active"`
 	ProhibitLogin bool `json:"prohibit_login"`
+	IsManagement bool `json:"is_management"`
 	DepartmentID int64 `json:"department_id"`
 	DepartmentName string `json:"department_name"`
 	SupervisorUserID int64 `json:"supervisor_user_id"`
@@ -382,7 +383,7 @@ func organizationPeopleQuery(ctx context.Context, cond builder.Cond) db.Session 
 		Where(cond)
 }
 
-const organizationPeopleColumns = "u.id, u.type AS user_type, u.name, u.full_name, u.email, u.is_active AS account_active, u.prohibit_login, " +
+const organizationPeopleColumns = "u.id, u.type AS user_type, u.name, u.full_name, u.email, u.is_active AS account_active, u.prohibit_login, u.is_management, " +
 	"COALESCE(o.department_id, 0) AS department_id, COALESCE(o.supervisor_user_id, 0) AS supervisor_user_id, " +
 	"COALESCE(o.employment_status, 'active') AS employment_status, COALESCE(o.source_type, 'local') AS source_type, COALESCE(d.name, '') AS department_name, " +
 	"COALESCE(NULLIF(s.full_name, ''), s.name, '') AS supervisor_name, " +
@@ -638,6 +639,9 @@ type OrganizationAccountInput struct {
 	Email *string `json:"email"`
 	AccountActive *bool `json:"account_active"`
 	ProhibitLogin *bool `json:"prohibit_login"`
+	// IsManagement is only accepted through the administrator-only account
+	// routes; it is not part of the ordinary person organization update.
+	IsManagement *bool `json:"is_management"`
 }
 
 func CreateOrganizationAccount(ctx context.Context, input OrganizationAccountInput) (int64, error) {
@@ -656,6 +660,7 @@ func CreateOrganizationAccount(ctx context.Context, input OrganizationAccountInp
 	user := &user_model.User{
 		Name: strings.TrimSpace(input.Username), Email: strings.TrimSpace(*input.Email),
 		Passwd: input.Password, LoginType: auth.Plain, MustChangePassword: true,
+		IsManagement: input.IsManagement != nil && *input.IsManagement,
 	}
 	assignOrgField(&user.FullName, input.FullName)
 	err := withOrganizationWrite(ctx, func(ctx context.Context) error {
@@ -708,6 +713,14 @@ func EditOrganizationAccount(ctx context.Context, id int64, input OrganizationAc
 			}); err != nil {
 				return organizationAccountError(err)
 			}
+		}
+		if input.IsManagement != nil && *input.IsManagement != user.IsManagement {
+			if _, err := db.GetEngine(ctx).ID(id).Cols("is_management").
+				Update(&user_model.User{IsManagement: *input.IsManagement}); err != nil {
+				return err
+			}
+			audit.Record(ctx, audit_model.ODMUserManagementChange, nil, "user_id", id,
+				"before", user.IsManagement, "after", *input.IsManagement)
 		}
 		return nil
 	})

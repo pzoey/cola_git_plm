@@ -1,0 +1,126 @@
+{{template "admin/layout_head" (dict "pageClass" "admin odm")}}
+
+<div class="admin-setting-content">
+
+	<h4 class="ui top attached header">
+		<div class="flex-text-block">
+			{{svg "octicon-lock"}}
+			数据权限配置
+		</div>
+	</h4>
+
+	<div class="ui attached segment">
+		<div style="margin-bottom:16px;color:var(--color-text-secondary);">
+			数据可见范围是互斥的访问策略，不是用户等级：管理层可见、团队成员可见、部门可见、全员可见。系统管理员始终拥有完整访问权限。修改立即生效；子业务对象不单独配置，始终继承所属主对象的可见范围。
+		</div>
+
+		<table class="ui celled table">
+			<thead>
+				<tr>
+					<th>业务对象</th>
+					<th>对象类型</th>
+					<th style="width:220px;">可见范围</th>
+					<th style="width:110px;">是否启用</th>
+					<th>最后修改人</th>
+					<th>最后修改时间</th>
+					<th style="width:90px;">操作</th>
+				</tr>
+			</thead>
+			<tbody>
+				{{range .MainObjects}}
+				<tr>
+					<td>
+						<strong>{{.ObjectName}}</strong>
+						<div class="tw-text-secondary" style="font-size:12px;">{{.ObjectCode}}</div>
+					</td>
+					<td><span class="ui basic label">主业务对象</span></td>
+					{{if gt .ID 0}}
+					<td colspan="5" style="padding:0;">
+						<form class="ui form" method="post" action="{{AppSubUrl}}/-/admin/odm/data-rights/{{.ID}}">
+							<div class="flex-text-block" style="gap:10px;padding:8px;flex-wrap:wrap;">
+								<select name="visibility" class="ui dropdown" style="min-width:150px;">
+									{{$selected := .Visibility}}
+									{{range $.Visibilities}}
+									<option value="{{.Value}}" {{if eq .Value $selected}}selected{{end}}>{{.Name}}</option>
+									{{end}}
+								</select>
+								<label style="margin:0;">
+									<input type="checkbox" name="enabled" value="1" {{if .Enabled}}checked{{end}}> 启用
+								</label>
+								<button type="submit" class="ui small primary button">保存</button>
+								<span class="tw-text-secondary" style="font-size:12px;" title="最后修改">
+									{{if .UpdatedByName}}{{.UpdatedByName}}{{else}}系统初始化{{end}}
+									{{if not .UpdatedAt.IsZero}} · {{DateUtils.AbsoluteShort .UpdatedAt}}{{end}}
+								</span>
+							</div>
+						</form>
+					</td>
+					{{else}}
+					<td><span class="tw-text-secondary">未配置</span></td>
+					<td>—</td>
+					<td>—</td>
+					<td>—</td>
+					<td>—</td>
+					{{end}}
+				</tr>
+				{{else}}
+				<tr>
+					<td colspan="7" class="center aligned">暂无主业务对象。</td>
+				</tr>
+				{{end}}
+			</tbody>
+		</table>
+	</div>
+
+	<h4 class="ui top attached header" style="margin-top:24px;">
+		<div class="flex-text-block">
+			{{svg "octicon-git-merge"}}
+			子业务对象继承
+		</div>
+	</h4>
+	<div class="ui attached segment">
+		<div style="margin-bottom:16px;color:var(--color-text-secondary);">
+			子数据不能因为单独访问而绕过主对象权限。下表为只读结果：可见范围与启用状态均取自所属主对象的配置。
+		</div>
+		<table class="ui celled table">
+			<thead>
+				<tr>
+					<th>子业务对象</th>
+					<th>所属主对象</th>
+					<th>继承的可见范围</th>
+					<th>是否启用</th>
+				</tr>
+			</thead>
+			<tbody>
+				{{range .SubObjects}}
+				<tr>
+					<td>
+						<strong>{{.ObjectName}}</strong>
+						<div class="tw-text-secondary" style="font-size:12px;">{{.ObjectCode}}</div>
+					</td>
+					<td>
+						{{if .ParentObjectName}}{{.ParentObjectName}}{{else}}{{.ParentObjectCode}}{{end}}
+					</td>
+					<td><span class="ui basic label">{{.VisibilityName}}</span></td>
+					<td>
+						{{if not .Visibility}}
+							<span class="ui grey label">未配置</span>
+						{{else if .Enabled}}
+							<span class="ui green label">启用</span>
+						{{else}}
+							<span class="ui grey label">停用</span>
+						{{end}}
+					</td>
+				</tr>
+				{{else}}
+				<tr>
+					<td colspan="4" class="center aligned">暂无子业务对象。</td>
+				</tr>
+				{{end}}
+			</tbody>
+		</table>
+	</div>
+
+</div>
+
+{{template "admin/layout_footer" .}}

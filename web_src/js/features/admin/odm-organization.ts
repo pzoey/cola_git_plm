@@ -27,6 +27,7 @@ type Person = {
   avatar_url?: string;
   account_active: boolean;
   prohibit_login: boolean;
+  is_management: boolean;
   department_id: number;
   department_name: string;
   supervisor_user_id: number;
@@ -204,13 +205,14 @@ export function initODMOrganization() {
         person.name, person.department_name || '未分配', person.supervisor_name || '—', person.email,
         person.employment_status === 'resigned' ? '离职' : '在职',
         person.prohibit_login ? '禁止登录' : person.account_active ? '已激活' : '未激活',
+        person.is_management ? '是' : '否',
       ]) row.insertCell().textContent = value;
       row.insertCell().textContent = person.user_type !== 0 ? '—' : person.dingtalk_employee_id ? (person.dingtalk_name || '已绑定') : '未绑定';
       row.insertCell().append(detailButton('详情'));
     }
     if (!people.length) {
       const empty = rows.insertRow().insertCell();
-      empty.colSpan = 10;
+      empty.colSpan = 11;
       empty.textContent = '暂无账户';
     }
     selectionChanged();
@@ -347,6 +349,7 @@ export function initODMOrganization() {
     element<HTMLElement>(dialog, '[data-relations-fields]').hidden = existing;
     element<HTMLElement>(dialog, '[data-password-field]').hidden = mode !== 'create';
     element<HTMLElement>(dialog, '[data-status-fields]').hidden = mode !== 'edit';
+    element<HTMLElement>(dialog, '[data-management-field]').hidden = existing;
     const username = input(dialog, 'username');
     username.value = current?.name ?? '';
     username.readOnly = mode === 'edit';
@@ -361,6 +364,7 @@ export function initODMOrganization() {
     password.disabled = mode !== 'create';
     input(dialog, 'account_active').checked = current?.account_active ?? true;
     input(dialog, 'prohibit_login').checked = current?.prohibit_login ?? false;
+    input(dialog, 'is_management').checked = current?.is_management ?? false;
     const avatar = element<HTMLImageElement>(dialog, '[data-person-avatar]');
     avatar.hidden = !current?.avatar_url;
     if (current?.avatar_url) avatar.src = current.avatar_url;
@@ -480,10 +484,13 @@ export function initODMOrganization() {
       full_name: form.get('full_name'), email: form.get('email'),
     };
     if (personMode === 'create') {
-      await write('/organization/users', 'POST', {...data, username: form.get('username'), password: form.get('password')});
+      await write('/organization/users', 'POST', {
+        ...data, username: form.get('username'), password: form.get('password'), is_management: form.has('is_management'),
+      });
     } else {
       await write(`/organization/users/${editedPersonID}/account`, 'PATCH', {
         ...data, account_active: form.has('account_active'), prohibit_login: form.has('prohibit_login'),
+        is_management: form.has('is_management'),
       });
     }
   });

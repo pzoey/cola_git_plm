@@ -48,7 +48,7 @@
 					<thead><tr data-people-headings>
 						<th><input type="checkbox" data-org-select-all aria-label="选择本页人员"></th>
 						<th>姓名</th><th>用户名</th><th>主部门</th><th>直属上级</th>
-						<th>邮箱</th><th>在职状态</th><th>账号状态</th><th>钉钉绑定</th><th>操作</th>
+						<th>邮箱</th><th>在职状态</th><th>账号状态</th><th>管理层</th><th>钉钉绑定</th><th>操作</th>
 					</tr></thead>
 					<tbody data-people-rows></tbody>
 				</table>
@@ -105,6 +105,9 @@
 				<div data-status-fields class="inline fields">
 					<label><input name="account_active" type="checkbox"> 账号已激活</label>
 					<label><input name="prohibit_login" type="checkbox"> 禁止登录</label>
+				</div>
+				<div data-management-field class="field">
+					<label><input name="is_management" type="checkbox"> 管理层身份（可查看「管理层可见」数据）</label>
 				</div>
 			</div>
 			<div class="field" data-person-picker="users" data-existing-field hidden>

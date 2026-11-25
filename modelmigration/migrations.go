@@ -481,6 +481,8 @@ func prepareMigrationTasks() []*migration {
 		newMigration(402, "Add ODM brand library and opportunity brand reference", v29.AddODMBrandLibrary),
 		newMigration(403, "Add ODM business object registry", v29.AddODMBusinessObjectRegistry),
 		newMigration(404, "Add ODM business object parent reference", v29.AddODMBusinessObjectParent),
+		newMigration(405, "Add user management identity flag", v29.AddUserManagementFlag),
+		newMigration(406, "Add ODM data right configuration", v29.AddODMDataRightConfig),
 	}
 	return preparedMigrations
 }

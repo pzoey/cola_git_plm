@@ -139,6 +139,10 @@ type User struct {
 	IsActive bool `xorm:"INDEX"`
 	// the user is a Gitea admin, who can access all repositories and the admin pages.
 	IsAdmin bool
+	// IsManagement marks a member of management. Administrators maintain it on
+	// the organization account page; it is read on every access decision and no
+	// historical membership is kept.
+	IsManagement bool `xorm:"NOT NULL DEFAULT false"`
 	// true: the user is only allowed to see organizations/repositories that they has explicit rights to.
 	// (ex: in private Gitea instances user won't be allowed to see even organizations/repositories that are set as public)
 	IsRestricted bool `xorm:"NOT NULL DEFAULT false"`
