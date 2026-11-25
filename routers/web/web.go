@@ -1038,6 +1038,7 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 				return func(ctx *context.Context) { handler(ctx.Base) }
 			}, true)
 		})
+		m.Get("/business-objects", odm.AdminBusinessObjectList)
 		m.Get("/requirement-types", odm.RequirementTypes)
 		m.Post("/requirement-types", odm.RequirementTypeSave)
 		m.Get("/requirement-followup-types", odm.RequirementFollowupTypes)

@@ -1,0 +1,136 @@
+{{template "admin/layout_head" (dict "pageClass" "admin odm")}}
+
+<div class="admin-setting-content">
+
+	<h4 class="ui top attached header">
+		<div class="flex-text-block">
+			{{svg "octicon-database"}}
+			业务对象注册
+		</div>
+	</h4>
+
+	<div class="ui attached segment">
+		<div style="margin-bottom:16px;color:var(--color-text-secondary);">
+			业务对象由源码统一注册，系统启动时自动同步到数据库。对象编码、对应 Model 与数据表由源码维护，后台只读；数据权限配置将在后续阶段提供。
+		</div>
+
+		<form class="ui form" method="get" action="{{AppSubUrl}}/-/admin/odm/business-objects">
+			<div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
+				<div class="ui input" style="flex:1;min-width:220px;">
+					<input type="text" name="q" value="{{.Keyword}}"
+						placeholder="搜索名称、编码、Model 或数据表">
+				</div>
+
+				<select name="object_type" class="ui dropdown" style="min-width:150px;">
+					<option value="">全部类型</option>
+					<option value="main" {{if eq .ObjectType "main"}}selected{{end}}>主业务对象</option>
+					<option value="sub" {{if eq .ObjectType "sub"}}selected{{end}}>子业务对象</option>
+				</select>
+
+				<select name="registered" class="ui dropdown" style="min-width:150px;">
+					<option value="">全部注册状态</option>
+					<option value="registered" {{if eq .Registered "registered"}}selected{{end}}>已注册</option>
+					<option value="unregistered" {{if eq .Registered "unregistered"}}selected{{end}}>源码已取消</option>
+				</select>
+
+				<button class="ui button" type="submit">
+					{{svg "octicon-search"}} 查询
+				</button>
+
+				<a class="ui button" href="{{AppSubUrl}}/-/admin/odm/business-objects">重置</a>
+			</div>
+		</form>
+	</div>
+
+	<div class="ui attached table segment">
+		<table class="ui very basic table">
+			<thead>
+				<tr>
+					<th style="width:48px;">ID</th>
+					<th>对象名称</th>
+					<th>对象编码</th>
+					<th>对应 Model</th>
+					<th>对应数据表</th>
+					<th>对象类型</th>
+					<th>数据权限</th>
+					<th>注册状态</th>
+					<th>启用</th>
+					<th style="width:60px;">排序</th>
+					<th>更新时间</th>
+				</tr>
+			</thead>
+
+			<tbody>
+				{{range .Objects}}
+				<tr>
+					<td>{{.ID}}</td>
+					<td>
+						<strong>{{.Name}}</strong>
+						{{if .Description}}<div class="text grey tw-text-sm">{{.Description}}</div>{{end}}
+					</td>
+					<td><code>{{.Code}}</code></td>
+					<td><code>{{.ModelName}}</code></td>
+					<td><code>{{.DBTableName}}</code></td>
+					<td>
+						{{if eq .ObjectType "main"}}
+							<span class="ui blue label">主业务对象</span>
+						{{else}}
+							<span class="ui basic label">子业务对象</span>
+						{{end}}
+					</td>
+					<td>
+						{{if .SupportsDataPermission}}
+							<span class="ui green label">支持</span>
+							<div class="text grey tw-text-sm">
+								{{with index $.ResolverNames .ResolverKey}}{{.}}{{else}}{{.ResolverKey}}{{end}}
+								<code>{{.ResolverKey}}</code>
+							</div>
+						{{else}}
+							<span class="ui grey label">未接入</span>
+						{{end}}
+					</td>
+					<td>
+						{{if .Registered}}
+							<span class="ui green label">已注册</span>
+						{{else}}
+							<span class="ui orange label">源码已取消</span>
+						{{end}}
+					</td>
+					<td>
+						{{if .Enabled}}
+							<span class="ui label">启用</span>
+						{{else}}
+							<span class="ui grey label">停用</span>
+						{{end}}
+					</td>
+					<td>{{.SortOrder}}</td>
+					<td>{{DateUtils.AbsoluteShort .UpdatedAt}}</td>
+				</tr>
+				{{else}}
+				<tr>
+					<td colspan="11" class="center aligned">
+						暂无业务对象。请确认服务启动时的注册同步是否已执行。
+					</td>
+				</tr>
+				{{end}}
+			</tbody>
+		</table>
+	</div>
+
+	<div class="ui bottom attached secondary segment">
+		<div class="flex-text-block" style="justify-content:space-between;flex-wrap:wrap;">
+			<span>共 {{.Total}} 个业务对象</span>
+			<span class="tw-text-secondary">
+				已注册 {{.RegisteredCount}} 个 · 源码已取消 {{.UnregisteredCount}} 个
+			</span>
+		</div>
+		{{if gt .Page.Paginator.TotalPages 1}}
+			<div style="margin-top:12px;">
+				{{template "base/paginate" .}}
+			</div>
+		{{end}}
+	</div>
+
+</div>
+
+{{template "admin/layout_footer" .}}
