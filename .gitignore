@@ -115,6 +115,9 @@ prime/
 /.github/copilot-instructions.md
 /llms.txt
 
+# Ignore local assistant workspace and its generated deliverables
+/.pibot/
+
 # Ignore worktrees when working on multiple branches
 .worktrees/
 
