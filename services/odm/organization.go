@@ -93,7 +93,7 @@ func DepartmentTree(ctx context.Context) ([]*DepartmentInfo, error) {
 		Join("INNER", []string{"odm_org_employee", "e"}, "e.id = m.employee_id").
 		Join("INNER", []string{"user", "u"}, "u.id = e.plm_user_id").
 		Join("LEFT", []string{"odm_user_org", "o"}, "o.user_id = u.id").
-		Where("u.type = ? AND (o.department_id IS NULL OR o.department_id <> m.department_id)", user_model.UserTypeIndividual).
+		Where("u.type = ? AND (o.department_id IS NULL OR o.department_id <> m.department_id) AND (o.user_id IS NULL OR o.department_override = ?)", user_model.UserTypeIndividual, false).
 		Select("m.department_id, COUNT(*) AS member_count").
 		GroupBy("m.department_id").Find(&secondaryCounts); err != nil {
 		return nil, err
@@ -371,7 +371,8 @@ func organizationDepartmentCondition(ids []int64) builder.Cond {
 	members := builder.Select("employee_id").From("odm_department_member").Where(builder.In("department_id", ids))
 	users := builder.Select("plm_user_id").From("odm_org_employee").
 		Where(builder.In("id", members))
-	return builder.Or(builder.In("o.department_id", ids), builder.In("u.id", users))
+	return builder.Or(builder.In("o.department_id", ids), builder.In("u.id", users).
+		And(builder.Or(builder.IsNull{"o.user_id"}, builder.Eq{"o.department_override": false})))
 }
 
 func organizationPeopleQuery(ctx context.Context, cond builder.Cond) db.Session {
@@ -523,14 +524,23 @@ func savePersonOrganization(ctx context.Context, id int64, input OrganizationPer
 	if input.DepartmentID == nil && input.SupervisorUserID == nil && input.EmploymentStatus == nil {
 		return nil
 	}
-	if err := requireLocalOrganization(ctx); err != nil {
-		return err
-	}
-	if row.SourceType == "dingtalk" {
-		return invalidOrg("钉钉人员的组织关系请在钉钉维护")
+	// Account departments are maintained in PLM even when contact data is synchronized.
+	// Supervisor and employment status retain their existing source restrictions.
+	relationChanged := input.SupervisorUserID != nil && *input.SupervisorUserID != row.SupervisorUserID ||
+		input.EmploymentStatus != nil && *input.EmploymentStatus != row.EmploymentStatus
+	if relationChanged {
+		if row.SourceType == "dingtalk" {
+			return invalidOrg("钉钉人员的上级及在职状态请在钉钉维护")
+		}
+		if err := requireLocalOrganization(ctx); err != nil {
+			return err
+		}
 	}
 	before := *row
 	oldDepartment, oldSupervisor := row.DepartmentID, row.SupervisorUserID
+	if input.DepartmentID != nil && (row.ID == 0 || *input.DepartmentID != row.DepartmentID) {
+		row.DepartmentOverride = true
+	}
 	assignOrgField(&row.DepartmentID, input.DepartmentID)
 	assignOrgField(&row.SupervisorUserID, input.SupervisorUserID)
 	assignOrgField(&row.EmploymentStatus, input.EmploymentStatus)
@@ -573,7 +583,7 @@ func savePersonOrganization(ctx context.Context, id int64, input OrganizationPer
 		err = db.Insert(ctx, row)
 	} else {
 		_, err = db.GetEngine(ctx).ID(row.ID).
-			Cols("department_id", "supervisor_user_id", "employment_status").Update(row)
+			Cols("department_id", "department_override", "supervisor_user_id", "employment_status").Update(row)
 	}
 	if err == nil {
 		audit.Record(ctx, audit_model.ODMUserOrganizationChange, nil, "user_id", id,
@@ -584,7 +594,7 @@ func savePersonOrganization(ctx context.Context, id int64, input OrganizationPer
 
 func organizationAssignment(row *odm_model.UserOrg) map[string]any {
 	return map[string]any{
-		"department_id": row.DepartmentID, "supervisor_user_id": row.SupervisorUserID,
+		"department_id": row.DepartmentID, "department_override": row.DepartmentOverride, "supervisor_user_id": row.SupervisorUserID,
 		"employment_status": row.EmploymentStatus,
 	}
 }

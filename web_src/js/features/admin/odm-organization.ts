@@ -375,9 +375,10 @@ export function initODMOrganization() {
     setPicker(existingField);
     setPicker(select(dialog, 'supervisor_user_id'), current?.supervisor_user_id, current?.supervisor_name);
     select(dialog, 'employment_status').value = current?.employment_status ?? 'active';
-    const targetDepartment = current?.department_id ?? (!editedPersonReadOnly && typeof scope === 'number' && nodes.get(scope)?.status === 'active' ? scope : 0);
+    const targetDepartment = current?.department_id ?? (typeof scope === 'number' && nodes.get(scope)?.status === 'active' ? scope : 0);
     populateDepartments(select(dialog, 'department_id'), targetDepartment);
-    for (const name of ['department_id', 'supervisor_user_id', 'employment_status']) select(dialog, name).disabled = editedPersonReadOnly;
+    select(dialog, 'department_id').disabled = false;
+    for (const name of ['supervisor_user_id', 'employment_status']) select(dialog, name).disabled = editedPersonReadOnly;
     element<HTMLElement>(dialog, '[data-relations-fields]').hidden = existing || editedPersonReadOnly;
     openDialog(dialog);
     accountTools.showPerson(mode === 'edit' ? id : 0);
@@ -473,13 +474,13 @@ export function initODMOrganization() {
       return;
     }
     const data = {
-      ...(editedPersonReadOnly ? {} : {...department, supervisor_user_id: Number(form.get('supervisor_user_id')),
+      ...department,
+      ...(editedPersonReadOnly ? {} : {supervisor_user_id: Number(form.get('supervisor_user_id')),
         employment_status: form.get('employment_status')}),
       full_name: form.get('full_name'), email: form.get('email'),
     };
     if (personMode === 'create') {
       await write('/organization/users', 'POST', {...data, username: form.get('username'), password: form.get('password')});
-      if (organizationReadOnly) { scope = 'all'; page = 1; }
     } else {
       await write(`/organization/users/${editedPersonID}/account`, 'PATCH', {
         ...data, account_active: form.has('account_active'), prohibit_login: form.has('prohibit_login'),
@@ -567,7 +568,8 @@ export function initODMOrganization() {
     populateDepartments(select(dialogs.person, 'department_id'), current.department_id);
     setPicker(select(dialogs.person, 'supervisor_user_id'), current.supervisor_user_id, current.supervisor_name);
     select(dialogs.person, 'employment_status').value = current.employment_status;
-    for (const name of ['department_id', 'supervisor_user_id', 'employment_status']) select(dialogs.person, name).disabled = editedPersonReadOnly;
+    select(dialogs.person, 'department_id').disabled = false;
+    for (const name of ['supervisor_user_id', 'employment_status']) select(dialogs.person, name).disabled = editedPersonReadOnly;
     element<HTMLElement>(dialogs.person, '[data-relations-fields]').hidden = editedPersonReadOnly;
     element(dialogs.person, '[data-leading-departments]').textContent = `负责部门 ${current.leading_departments?.map((d) => d.name).join('、') || '无'}`;
   }

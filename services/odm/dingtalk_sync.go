@@ -344,7 +344,10 @@ func projectDingTalkIdentity(ctx context.Context, employee *odm_model.Organizati
 		}
 	}
 	row.SupervisorUserID = supervisor
-	row.DepartmentID, row.EmploymentStatus, row.SourceType = employee.DepartmentID, employee.EmploymentStatus, "dingtalk"
+	if !row.DepartmentOverride {
+		row.DepartmentID = employee.DepartmentID
+	}
+	row.EmploymentStatus, row.SourceType = employee.EmploymentStatus, "dingtalk"
 	row.DingTalkUserID, row.DingTalkUnionID, row.LastSyncedAt = &employee.ExternalUserID, nil, employee.LastSyncedAt
 	if employee.UnionID != "" {
 		row.DingTalkUnionID = &employee.UnionID
@@ -359,7 +362,7 @@ func projectDingTalkIdentity(ctx context.Context, employee *odm_model.Organizati
 func detachDingTalkIdentity(ctx context.Context, userID int64) error {
 	_, err := db.GetEngine(ctx).Table(new(odm_model.UserOrg)).Where("user_id = ? AND source_type = ?", userID, "dingtalk").Update(map[string]any{
 		"source_type": "local", "dingtalk_user_id": nil, "dingtalk_union_id": nil,
-		"department_id": int64(0), "supervisor_user_id": int64(0), "employment_status": orgActive, "last_synced_at": nil,
+		"department_id": int64(0), "department_override": false, "supervisor_user_id": int64(0), "employment_status": orgActive, "last_synced_at": nil,
 	})
 	return err
 }

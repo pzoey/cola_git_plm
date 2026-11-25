@@ -35,6 +35,7 @@ type UserOrg struct {
 	ID               int64     `xorm:"pk autoincr"`
 	UserID           int64     `xorm:"NOT NULL UNIQUE"`
 	DepartmentID     int64     `xorm:"NOT NULL DEFAULT 0 INDEX"`
+	DepartmentOverride bool    `xorm:"NOT NULL DEFAULT false"`
 	SupervisorUserID int64     `xorm:"NOT NULL DEFAULT 0 INDEX"`
 	EmploymentStatus string    `xorm:"VARCHAR(20) NOT NULL DEFAULT 'active'"`
 	SourceType       string    `xorm:"VARCHAR(20) NOT NULL DEFAULT 'local'"`

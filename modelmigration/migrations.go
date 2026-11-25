@@ -476,6 +476,7 @@ func prepareMigrationTasks() []*migration {
 		newMigration(397, "Add DingTalk enterprise application and directory synchronization", v29.AddDingTalkOrganizationSync),
 		newMigration(398, "Add ODM digital employee profiles for existing user accounts", v29.AddODMDigitalEmployee),
 		newMigration(399, "Add project stage configuration, customer confirmation and project attachments", v29.AddProjectStageConfigAndAttachments),
+		newMigration(400, "Preserve manually assigned PLM account departments during directory synchronization", v29.AddUserOrganizationDepartmentOverride),
 	}
 	return preparedMigrations
 }
