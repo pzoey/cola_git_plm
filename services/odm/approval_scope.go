@@ -7,10 +7,11 @@ import (
 	"context"
 	"errors"
 
-	"gitea.dev/models/builder"
 	"gitea.dev/models/db"
 	odm_model "gitea.dev/models/odm"
 	user_model "gitea.dev/models/user"
+
+	"xorm.io/builder"
 )
 
 // ErrBusinessNotApproved is returned when a caller reaches a record that exists
