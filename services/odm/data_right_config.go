@@ -19,8 +19,6 @@ import (
 	"gitea.dev/modules/setting"
 	"gitea.dev/modules/util"
 	"gitea.dev/services/audit"
-
-	"xorm.io/builder"
 )
 
 // IsManagementUser reports whether the account currently carries the
