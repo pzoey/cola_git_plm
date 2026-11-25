@@ -54,6 +54,12 @@ func AdminBusinessObjectList(ctx *context.Context) {
 		return
 	}
 
+	objectNames, err := odm_service.BusinessObjectNameMap(ctx)
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+
 	ctx.Data["Title"] = "业务对象注册"
 	ctx.Data["Objects"] = objects
 	ctx.Data["Keyword"] = keyword
@@ -63,6 +69,7 @@ func AdminBusinessObjectList(ctx *context.Context) {
 	ctx.Data["RegisteredCount"] = registeredCount
 	ctx.Data["UnregisteredCount"] = unregisteredCount
 	ctx.Data["ResolverNames"] = odm_service.ListDataPermissionResolvers()
+	ctx.Data["ObjectNames"] = objectNames
 
 	ctx.Data["PageIsAdminODMBusinessObjects"] = true
 	ctx.Data["Page"] = context.NewPagerBuilder(ctx).

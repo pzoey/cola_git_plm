@@ -480,6 +480,7 @@ func prepareMigrationTasks() []*migration {
 		newMigration(401, "Add ODM sales leads, requirement mail sources and task lead links", v29.AddODMSalesLeadsAndSourceLinks),
 		newMigration(402, "Add ODM brand library and opportunity brand reference", v29.AddODMBrandLibrary),
 		newMigration(403, "Add ODM business object registry", v29.AddODMBusinessObjectRegistry),
+		newMigration(404, "Add ODM business object parent reference", v29.AddODMBusinessObjectParent),
 	}
 	return preparedMigrations
 }

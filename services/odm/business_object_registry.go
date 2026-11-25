@@ -24,9 +24,12 @@ type BusinessObjectDefinition struct {
 	Description string
 	// ObjectType is main or sub.
 	ObjectType string
+	// ParentObjectCode is required for sub objects and must reference a main
+	// object. Sub objects inherit the parent's data permission boundary.
+	ParentObjectCode string
 
 	// SupportsDataPermission marks objects that already have a real read
-	// boundary. Sub objects inherit the boundary of their main object instead.
+	// boundary. Sub objects always inherit, so they never set it themselves.
 	SupportsDataPermission bool
 	ResolverKey            string
 
@@ -41,9 +44,9 @@ type BusinessObjectDefinition struct {
 	TableName string
 }
 
-// DataPermissionResolver resolves the read boundary of one business object.
-// Each object registers its own resolver, so team, ownership and future rules
-// are not hard-coded in one shared function.
+// DataPermissionResolver declares the read boundary of one business object.
+// Implementations live in data_permission_resolvers.go so object definitions
+// and permission logic stay separate.
 type DataPermissionResolver struct {
 	Key         string
 	Name        string
@@ -80,14 +83,15 @@ func RegisterDataPermissionResolver(resolver DataPermissionResolver) {
 	dataPermissionResolvers[key] = resolver
 }
 
-// RegisterBusinessObject adds one object to the source registry. Invalid
-// definitions are collected and reported by ValidateBusinessObjectRegistry at
-// startup instead of silently creating a half-registered object.
+// RegisterBusinessObject adds one object to the source registry. Cross-object
+// checks (parent existence and type) run in ValidateBusinessObjectRegistry once
+// every definition has been registered.
 func RegisterBusinessObject(def BusinessObjectDefinition) {
 	def.Code = strings.TrimSpace(def.Code)
 	def.Name = strings.TrimSpace(def.Name)
 	def.Description = strings.TrimSpace(def.Description)
 	def.ResolverKey = strings.TrimSpace(def.ResolverKey)
+	def.ParentObjectCode = strings.TrimSpace(def.ParentObjectCode)
 
 	switch {
 	case def.Code == "":
@@ -112,15 +116,19 @@ func RegisterBusinessObject(def BusinessObjectDefinition) {
 	}
 	def.ModelName, def.TableName = modelName, tableName
 
-	if def.SupportsDataPermission && def.ResolverKey == "" {
-		registryErrors = append(registryErrors, fmt.Errorf("业务对象 %s 声明支持数据权限但未指定解析器", def.Code))
-		return
-	}
-	if def.ResolverKey != "" {
+	if def.ObjectType == odm_model.BusinessObjectTypeSub {
+		// Sub objects inherit the parent boundary and must not carry their own.
+		if def.ResolverKey != "" {
+			registryErrors = append(registryErrors, fmt.Errorf("子业务对象 %s 不能单独注册数据权限解析器 %s，应继承主对象", def.Code, def.ResolverKey))
+			return
+		}
+		def.SupportsDataPermission = false
+	} else if def.ResolverKey != "" {
 		if _, ok := dataPermissionResolvers[def.ResolverKey]; !ok {
 			registryErrors = append(registryErrors, fmt.Errorf("业务对象 %s 引用了未注册的数据权限解析器 %s", def.Code, def.ResolverKey))
 			return
 		}
+		def.SupportsDataPermission = true
 	}
 
 	businessObjectCodes[def.Code] = struct{}{}
@@ -149,17 +157,64 @@ func businessObjectModelMeta(code string, model any) (modelName, tableName strin
 	return typ.Name(), tableName, nil
 }
 
-// ValidateBusinessObjectRegistry reports registration errors. It must fail the
-// startup sync so a broken definition is visible instead of being ignored.
+// ValidateBusinessObjectRegistry reports registration errors, including parent
+// existence, parent type and duplicate table mappings. It must fail the startup
+// sync so a broken definition is visible instead of being ignored.
 func ValidateBusinessObjectRegistry() error {
-	if len(registryErrors) == 0 {
+	errs := make([]error, 0, len(registryErrors)+4)
+	errs = append(errs, registryErrors...)
+
+	byCode := make(map[string]BusinessObjectDefinition, len(businessObjectDefinitions))
+	for _, def := range businessObjectDefinitions {
+		byCode[def.Code] = def
+	}
+
+	tableOwner := make(map[string]string, len(businessObjectDefinitions))
+	for _, def := range businessObjectDefinitions {
+		if owner, ok := tableOwner[def.TableName]; ok {
+			errs = append(errs, fmt.Errorf("业务对象 %s 与 %s 映射到同一张表 %s", def.Code, owner, def.TableName))
+		} else {
+			tableOwner[def.TableName] = def.Code
+		}
+
+		switch def.ObjectType {
+		case odm_model.BusinessObjectTypeMain:
+			if def.ParentObjectCode != "" {
+				errs = append(errs, fmt.Errorf("主业务对象 %s 不能声明所属主对象 %s", def.Code, def.ParentObjectCode))
+			}
+		case odm_model.BusinessObjectTypeSub:
+			if def.ParentObjectCode == "" {
+				errs = append(errs, fmt.Errorf("子业务对象 %s 未声明所属主对象", def.Code))
+				continue
+			}
+			if def.ParentObjectCode == def.Code {
+				errs = append(errs, fmt.Errorf("子业务对象 %s 不能把自己作为所属主对象", def.Code))
+				continue
+			}
+			parent, ok := byCode[def.ParentObjectCode]
+			if !ok {
+				errs = append(errs, fmt.Errorf("子业务对象 %s 的所属主对象 %s 未注册", def.Code, def.ParentObjectCode))
+				continue
+			}
+			if parent.ObjectType != odm_model.BusinessObjectTypeMain {
+				errs = append(errs, fmt.Errorf("子业务对象 %s 的所属对象 %s 不是主业务对象", def.Code, def.ParentObjectCode))
+				continue
+			}
+			if !parent.Enabled {
+				errs = append(errs, fmt.Errorf("子业务对象 %s 的所属主对象 %s 未启用", def.Code, def.ParentObjectCode))
+			}
+		}
+	}
+
+	if len(errs) == 0 {
 		return nil
 	}
-	return fmt.Errorf("业务对象注册定义有误: %w", errors.Join(registryErrors...))
+	return fmt.Errorf("业务对象注册定义有误: %w", errors.Join(errs...))
 }
 
 // ListBusinessObjectDefinitions returns enabled definitions in their declared
-// order, which is also the order used when inserting new rows.
+// order, which is also the order used when inserting new rows. Parents are
+// always sorted before their children.
 func ListBusinessObjectDefinitions() []BusinessObjectDefinition {
 	definitions := make([]BusinessObjectDefinition, 0, len(businessObjectDefinitions))
 	for _, def := range businessObjectDefinitions {
@@ -192,115 +247,103 @@ func ListDataPermissionResolvers() map[string]string {
 	return names
 }
 
-// canReadRequirementByID mirrors the requirement visibility rule: a bound
-// opportunity limits access to its team, otherwise owner and creator can read.
-func canReadRequirementByID(ctx context.Context, doer *user_model.User, requirementID int64) (bool, error) {
-	if doer == nil || doer.ID <= 0 || requirementID <= 0 {
-		return false, nil
-	}
-	requirement, err := odm_model.GetProjectRequirementByID(ctx, requirementID)
-	if err != nil {
-		return false, err
-	}
-	if requirement.ProjectID > 0 {
-		return CanReadProject(ctx, doer, requirement.ProjectID)
-	}
-	return requirement.OwnerID == doer.ID || requirement.CreatedBy == doer.ID, nil
-}
-
-func canReadLeadByID(ctx context.Context, doer *user_model.User, leadID int64) (bool, error) {
-	if doer == nil || doer.ID <= 0 || leadID <= 0 {
-		return false, nil
-	}
-	lead, err := odm_model.GetLeadByID(ctx, leadID)
-	if err != nil {
-		return false, err
-	}
-	return CanReadLead(ctx, doer, lead)
-}
-
-func canReadProduct(ctx context.Context, doer *user_model.User, productID int64) (bool, error) {
-	if doer == nil || doer.ID <= 0 || productID <= 0 {
-		return false, nil
-	}
-	return odm_model.UserCanReadProduct(ctx, doer.ID, productID)
-}
-
 func init() {
-	RegisterDataPermissionResolver(DataPermissionResolver{
-		Key:         "project_team",
-		Name:        "机会点团队",
-		Description: "按机会点团队成员判断可见性",
-		CanRead:     CanReadProject,
-	})
-	RegisterDataPermissionResolver(DataPermissionResolver{
-		Key:         "product_team",
-		Name:        "产品团队",
-		Description: "按所属产品团队成员判断可见性",
-		CanRead:     canReadProduct,
-	})
-	RegisterDataPermissionResolver(DataPermissionResolver{
-		Key:         "product_version_team",
-		Name:        "产品版本所属产品团队",
-		Description: "按产品版本所属产品的团队成员判断可见性",
-		CanRead:     CanUserReadProductVersion,
-	})
-	RegisterDataPermissionResolver(DataPermissionResolver{
-		Key:         "lead_scope",
-		Name:        "线索负责人 / 机会点团队",
-		Description: "线索负责人、创建人，或关联机会点的团队成员可见",
-		CanRead:     canReadLeadByID,
-	})
-	RegisterDataPermissionResolver(DataPermissionResolver{
-		Key:         "requirement_scope",
-		Name:        "需求负责人 / 机会点团队",
-		Description: "关联机会点时按机会点团队判断，否则负责人、创建人可见",
-		CanRead:     canReadRequirementByID,
-	})
-
-	// Main business objects.
-	registerObject("customer", "客户", "客户主数据，品牌、需求与机会点的归属方", odm_model.BusinessObjectTypeMain, new(odm_model.Customer), 10, "")
-	registerObject("brand", "品牌", "客户名下的品牌库", odm_model.BusinessObjectTypeMain, new(odm_model.Brand), 20, "")
-	registerObject("lead", "线索", "销售线索及其跟进记录的业务主体", odm_model.BusinessObjectTypeMain, new(odm_model.Lead), 30, "lead_scope")
-	registerObject("project", "机会点", "销售机会点，承载订单、里程碑和任务", odm_model.BusinessObjectTypeMain, new(odm_model.Project), 40, "project_team")
-	registerObject("requirement", "需求", "客户需求及其跟进、确认记录", odm_model.BusinessObjectTypeMain, new(odm_model.ProjectRequirement), 50, "requirement_scope")
-	registerObject("project_task", "工作任务", "机会点或线索下的工作任务", odm_model.BusinessObjectTypeMain, new(odm_model.ProjectTask), 60, "")
-	registerObject("product", "产品", "产品主对象，对应唯一的工程仓库", odm_model.BusinessObjectTypeMain, new(odm_model.Product), 70, "product_team")
-	registerObject("product_version", "产品版本", "产品研发版本及其派生关系", odm_model.BusinessObjectTypeMain, new(odm_model.ProductVersion), 80, "product_version_team")
-	registerObject("product_release", "产品发布", "产品正式发布版本", odm_model.BusinessObjectTypeMain, new(odm_model.ProductRelease), 90, "")
-	registerObject("bom", "BOM", "产品版本物料清单", odm_model.BusinessObjectTypeMain, new(odm_model.BOM), 100, "")
-	registerObject("material", "物料", "物料主数据", odm_model.BusinessObjectTypeMain, new(odm_model.Material), 110, "")
-	registerObject("material_inquiry", "物料询价", "针对物料的供应商询价", odm_model.BusinessObjectTypeMain, new(odm_model.MaterialInquiry), 120, "")
-	registerObject("supplier", "供应商", "供应商主数据", odm_model.BusinessObjectTypeMain, new(odm_model.Supplier), 130, "")
-	registerObject("category", "物料与产品分类", "物料与产品的分类树", odm_model.BusinessObjectTypeMain, new(odm_model.Category), 140, "")
-	registerObject("attribute", "属性定义", "产品与版本使用的扩展字段定义", odm_model.BusinessObjectTypeMain, new(odm_model.Attribute), 150, "")
-	registerObject("commit_workspace", "资料提交工作区", "产品工程资料待提交工作区", odm_model.BusinessObjectTypeMain, new(odm_model.CommitWorkspace), 160, "")
-
-	// Sub business objects.
-	registerObject("lead_followup", "线索跟进", "线索的进展记录", odm_model.BusinessObjectTypeSub, new(odm_model.LeadFollowup), 200, "")
-	registerObject("project_order", "机会点订单", "机会点对应的销售订单", odm_model.BusinessObjectTypeSub, new(odm_model.ProjectOrder), 210, "")
-	registerObject("project_milestone", "机会点里程碑", "机会点的阶段里程碑", odm_model.BusinessObjectTypeSub, new(odm_model.ProjectMilestone), 220, "")
-	registerObject("project_log", "机会点日志", "机会点的客户沟通记录", odm_model.BusinessObjectTypeSub, new(odm_model.ProjectLog), 230, "")
-	registerObject("project_attachment", "机会点附件", "机会点日志与资料的附件", odm_model.BusinessObjectTypeSub, new(odm_model.ProjectAttachment), 240, "")
-	registerObject("requirement_followup", "需求跟进", "需求的跟进与状态变更记录", odm_model.BusinessObjectTypeSub, new(odm_model.RequirementFollowup), 250, "")
-	registerObject("requirement_attachment", "需求附件", "需求正文与邮件转换带来的附件", odm_model.BusinessObjectTypeSub, new(odm_model.RequirementAttachment), 260, "")
-	registerObject("project_task_issue", "工作任务事项", "工作任务下的事项记录", odm_model.BusinessObjectTypeSub, new(odm_model.ProjectTaskIssue), 270, "")
-	registerObject("material_inquiry_supplier", "询价供应商报价", "物料询价中单个供应商的报价", odm_model.BusinessObjectTypeSub, new(odm_model.MaterialInquirySupplier), 280, "")
-	registerObject("material_attachment", "物料附件", "物料与询价的附件", odm_model.BusinessObjectTypeSub, new(odm_model.MaterialAttachment), 290, "")
-	registerObject("attribute_value", "属性值", "产品或版本上的扩展属性值", odm_model.BusinessObjectTypeSub, new(odm_model.AttributeValue), 300, "")
-	registerObject("bom_update_record", "BOM 变更记录", "BOM 的变更历史", odm_model.BusinessObjectTypeSub, new(odm_model.BOMUpdateRecord), 310, "")
+	registerDataPermissionResolvers()
 }
 
-func registerObject(code, name, description, objectType string, model any, sortOrder int, resolverKey string) {
+// 主业务对象按业务域排列，sort_order 决定后台展示与同步顺序。
+func init() {
+	registerMainObject("customer", "客户", "客户主数据，品牌、需求与机会点的归属方", new(odm_model.Customer), 10, "")
+	registerMainObject("brand", "品牌", "客户名下的品牌库", new(odm_model.Brand), 20, "")
+	registerMainObject("lead", "线索", "销售线索及其跟进记录的业务主体", new(odm_model.Lead), 30, "lead_scope")
+	registerMainObject("project", "机会点", "销售机会点，承载订单、里程碑和任务", new(odm_model.Project), 40, "project_team")
+	registerMainObject("requirement", "需求", "客户需求及其跟进、确认记录", new(odm_model.ProjectRequirement), 50, "requirement_scope")
+	registerMainObject("project_task", "工作任务", "机会点或线索下的工作任务", new(odm_model.ProjectTask), 60, "")
+	registerMainObject("product", "产品", "产品主对象，对应唯一的工程仓库", new(odm_model.Product), 70, "product_team")
+	registerMainObject("product_version", "产品版本", "产品研发版本及其派生关系", new(odm_model.ProductVersion), 80, "product_version_team")
+	registerMainObject("product_release", "产品发布", "产品正式发布版本", new(odm_model.ProductRelease), 90, "")
+	registerMainObject("bom", "BOM", "产品版本物料清单", new(odm_model.BOM), 100, "")
+	registerMainObject("material", "物料", "物料主数据", new(odm_model.Material), 110, "")
+	registerMainObject("material_inquiry", "物料询价", "针对物料的供应商询价", new(odm_model.MaterialInquiry), 120, "")
+	registerMainObject("supplier", "供应商", "供应商主数据", new(odm_model.Supplier), 130, "")
+	registerMainObject("category", "物料与产品分类", "物料与产品的分类树", new(odm_model.Category), 140, "")
+	registerMainObject("attribute", "属性定义", "产品与版本使用的扩展字段定义", new(odm_model.Attribute), 150, "")
+	registerMainObject("commit_workspace", "资料提交工作区", "产品工程资料待提交工作区", new(odm_model.CommitWorkspace), 160, "")
+
+	registerMainObject("project_type", "机会点类型", "机会点类型字典", new(odm_model.ProjectType), 170, "")
+	registerMainObject("project_stage", "机会点阶段配置", "机会点阶段、条件与推进字段配置", new(odm_model.ProjectStageConfig), 180, "")
+	registerMainObject("requirement_type", "需求类型", "需求类型字典", new(odm_model.RequirementType), 190, "")
+	registerMainObject("requirement_followup_type", "需求跟进类型", "需求跟进的类型字典", new(odm_model.RequirementFollowupType), 200, "")
+
+	registerMainObject("digital_employee", "数字员工", "AI 数字员工及其交互记录的业务主体", new(odm_model.DigitalEmployee), 210, "")
+	registerMainObject("department", "部门", "组织架构中的部门", new(odm_model.Department), 220, "")
+	registerMainObject("organization_employee", "组织员工", "组织架构中的员工档案", new(odm_model.OrganizationEmployee), 230, "")
+
+	// 子业务对象必须声明所属主对象，数据权限随主对象。
+	registerSubObject("customer_team_member", "客户团队成员", "客户团队成员关系", new(odm_model.CustomerTeamMember), 310, "customer")
+
+	registerSubObject("lead_followup", "线索跟进", "线索的进展记录", new(odm_model.LeadFollowup), 320, "lead")
+
+	registerSubObject("project_team", "机会点团队", "机会点业务管理团队", new(odm_model.ProjectTeam), 330, "project")
+	registerSubObject("project_team_member", "机会点团队成员", "机会点团队与用户的关系", new(odm_model.ProjectTeamMember), 331, "project")
+	registerSubObject("project_order", "机会点订单", "机会点对应的销售订单", new(odm_model.ProjectOrder), 340, "project")
+	registerSubObject("project_order_delivery", "订单交付", "订单的交付记录", new(odm_model.ProjectOrderDelivery), 341, "project")
+	registerSubObject("project_order_payment", "订单回款", "订单的回款记录", new(odm_model.ProjectOrderPayment), 342, "project")
+	registerSubObject("project_product", "机会点产品", "机会点关联的产品与版本", new(odm_model.ProjectProduct), 350, "project")
+	registerSubObject("project_milestone", "机会点里程碑", "机会点的阶段里程碑", new(odm_model.ProjectMilestone), 351, "project")
+	registerSubObject("project_log", "机会点日志", "机会点的客户沟通记录", new(odm_model.ProjectLog), 352, "project")
+	registerSubObject("project_log_attachment", "机会点日志附件", "机会点日志的附件", new(odm_model.ProjectLogAttachment), 353, "project")
+	registerSubObject("project_attachment", "机会点附件", "机会点的资料附件", new(odm_model.ProjectAttachment), 354, "project")
+	registerSubObject("project_lifecycle_log", "机会点生命周期日志", "机会点状态与阶段变更记录", new(odm_model.ProjectLifecycleLog), 355, "project")
+
+	registerSubObject("project_task_issue", "工作任务事项", "工作任务下的事项记录", new(odm_model.ProjectTaskIssue), 360, "project_task")
+
+	registerSubObject("requirement_followup", "需求跟进", "需求的跟进与状态变更记录", new(odm_model.RequirementFollowup), 370, "requirement")
+	registerSubObject("requirement_confirmation", "需求确认", "需求内部评审与客户确认记录", new(odm_model.RequirementConfirmation), 371, "requirement")
+	registerSubObject("requirement_attachment", "需求附件", "需求正文与邮件转换带来的附件", new(odm_model.RequirementAttachment), 372, "requirement")
+
+	registerSubObject("product_team", "产品团队", "产品研发团队", new(odm_model.ProductTeam), 380, "product")
+	registerSubObject("product_team_member", "产品团队成员", "产品团队与用户的关系", new(odm_model.ProductTeamMember), 381, "product")
+
+	registerSubObject("material_inquiry_supplier", "询价供应商报价", "物料询价中单个供应商的报价", new(odm_model.MaterialInquirySupplier), 390, "material_inquiry")
+	registerSubObject("material_attachment", "物料附件", "物料与询价的附件", new(odm_model.MaterialAttachment), 391, "material")
+
+	registerSubObject("attribute_value", "属性值", "产品或版本上的扩展属性值", new(odm_model.AttributeValue), 400, "attribute")
+	registerSubObject("category_attribute", "分类属性关联", "分类与属性定义的关联", new(odm_model.CategoryAttribute), 401, "category")
+	registerSubObject("bom_update_record", "BOM 变更记录", "BOM 的变更历史", new(odm_model.BOMUpdateRecord), 410, "bom")
+
+	registerSubObject("project_stage_condition", "阶段推进条件", "机会点阶段推进条件配置", new(odm_model.ProjectStageCondition), 420, "project_stage")
+	registerSubObject("project_stage_advance_field", "阶段推进字段", "机会点阶段推进字段配置", new(odm_model.ProjectStageAdvanceField), 421, "project_stage")
+
+	registerSubObject("department_member", "部门成员", "部门与组织员工的成员关系", new(odm_model.DepartmentMember), 430, "department")
+	registerSubObject("user_org", "用户组织关系", "系统用户与部门的对应关系", new(odm_model.UserOrg), 431, "department")
+
+	registerSubObject("ai_interaction", "AI 交互记录", "数字员工的 AI 交互与产出记录", new(odm_model.AIInteraction), 440, "digital_employee")
+}
+
+func registerMainObject(code, name, description string, model any, sortOrder int, resolverKey string) {
 	RegisterBusinessObject(BusinessObjectDefinition{
 		Code:                   code,
 		Name:                   name,
 		Description:            description,
-		ObjectType:             objectType,
+		ObjectType:             odm_model.BusinessObjectTypeMain,
 		SupportsDataPermission: resolverKey != "",
 		ResolverKey:            resolverKey,
 		Enabled:                true,
 		SortOrder:              sortOrder,
 		Model:                  model,
+	})
+}
+
+func registerSubObject(code, name, description string, model any, sortOrder int, parentCode string) {
+	RegisterBusinessObject(BusinessObjectDefinition{
+		Code:             code,
+		Name:             name,
+		Description:      description,
+		ObjectType:       odm_model.BusinessObjectTypeSub,
+		ParentObjectCode: parentCode,
+		Enabled:          true,
+		SortOrder:        sortOrder,
+		Model:            model,
 	})
 }

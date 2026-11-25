@@ -52,6 +52,7 @@
 					<th>对应 Model</th>
 					<th>对应数据表</th>
 					<th>对象类型</th>
+					<th>所属主对象</th>
 					<th>数据权限</th>
 					<th>注册状态</th>
 					<th>启用</th>
@@ -76,6 +77,14 @@
 							<span class="ui blue label">主业务对象</span>
 						{{else}}
 							<span class="ui basic label">子业务对象</span>
+						{{end}}
+					</td>
+					<td>
+						{{if .ParentObjectCode}}
+							{{with index $.ObjectNames .ParentObjectCode}}{{.}}{{else}}{{.ParentObjectCode}}{{end}}
+							<div class="text grey tw-text-sm"><code>{{.ParentObjectCode}}</code></div>
+						{{else}}
+							<span class="text grey">—</span>
 						{{end}}
 					</td>
 					<td>
@@ -108,7 +117,7 @@
 				</tr>
 				{{else}}
 				<tr>
-					<td colspan="11" class="center aligned">
+					<td colspan="12" class="center aligned">
 						暂无业务对象。请确认服务启动时的注册同步是否已执行。
 					</td>
 				</tr>

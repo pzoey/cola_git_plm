@@ -39,6 +39,10 @@ type BusinessObject struct {
 
 	ObjectType string `xorm:"VARCHAR(20) NOT NULL DEFAULT 'main' INDEX"`
 
+	// ParentObjectCode is set for sub objects and always points at a main
+	// object. Sub objects inherit the parent's data permission boundary.
+	ParentObjectCode string `xorm:"VARCHAR(100) NOT NULL DEFAULT '' INDEX"`
+
 	SupportsDataPermission bool   `xorm:"NOT NULL DEFAULT false"`
 	ResolverKey            string `xorm:"VARCHAR(100) NOT NULL DEFAULT ''"`
 
@@ -151,4 +155,18 @@ func GetBusinessObjectByCode(ctx context.Context, code string) (*BusinessObject,
 // CountBusinessObjectsByRegistration counts rows for the page summary.
 func CountBusinessObjectsByRegistration(ctx context.Context, registered bool) (int64, error) {
 	return db.GetEngine(ctx).Where("registered = ?", registered).Count(new(BusinessObject))
+}
+
+// BusinessObjectNameMap returns code -> name for every registration row so the
+// admin list can render parent names outside the current page slice.
+func BusinessObjectNameMap(ctx context.Context) (map[string]string, error) {
+	items := make([]*BusinessObject, 0, 64)
+	if err := db.GetEngine(ctx).Cols("code", "name").OrderBy("sort_order ASC, id ASC").Find(&items); err != nil {
+		return nil, fmt.Errorf("查询业务对象名称失败: %w", err)
+	}
+	names := make(map[string]string, len(items))
+	for _, item := range items {
+		names[item.Code] = item.Name
+	}
+	return names, nil
 }

@@ -55,6 +55,7 @@ func SyncBusinessObjects(ctx context.Context) error {
 					ModelName:              def.ModelName,
 					DBTableName:            def.TableName,
 					ObjectType:             def.ObjectType,
+					ParentObjectCode:       def.ParentObjectCode,
 					SupportsDataPermission: def.SupportsDataPermission,
 					ResolverKey:            def.ResolverKey,
 					Enabled:                true,
@@ -80,6 +81,7 @@ func SyncBusinessObjects(ctx context.Context) error {
 				ModelName:              def.ModelName,
 				DBTableName:            def.TableName,
 				ObjectType:             def.ObjectType,
+				ParentObjectCode:       def.ParentObjectCode,
 				SupportsDataPermission: def.SupportsDataPermission,
 				ResolverKey:            def.ResolverKey,
 				SortOrder:              def.SortOrder,
@@ -114,7 +116,7 @@ func SyncBusinessObjects(ctx context.Context) error {
 // changedBusinessObjectColumns lists the source-controlled columns whose value
 // differs. enabled and created_at are intentionally excluded.
 func changedBusinessObjectColumns(existing *odm_model.BusinessObject, def BusinessObjectDefinition) []string {
-	cols := make([]string, 0, 9)
+	cols := make([]string, 0, 10)
 	if existing.Name != def.Name {
 		cols = append(cols, "name")
 	}
@@ -129,6 +131,9 @@ func changedBusinessObjectColumns(existing *odm_model.BusinessObject, def Busine
 	}
 	if existing.ObjectType != def.ObjectType {
 		cols = append(cols, "object_type")
+	}
+	if existing.ParentObjectCode != def.ParentObjectCode {
+		cols = append(cols, "parent_object_code")
 	}
 	if existing.SupportsDataPermission != def.SupportsDataPermission {
 		cols = append(cols, "supports_data_permission")
@@ -153,4 +158,9 @@ func ListBusinessObjects(ctx context.Context, opts odm_model.BusinessObjectListO
 // CountBusinessObjectsByRegistration returns registered / unregistered totals.
 func CountBusinessObjectsByRegistration(ctx context.Context, registered bool) (int64, error) {
 	return odm_model.CountBusinessObjectsByRegistration(ctx, registered)
+}
+
+// BusinessObjectNameMap returns code -> name for every registration row.
+func BusinessObjectNameMap(ctx context.Context) (map[string]string, error) {
+	return odm_model.BusinessObjectNameMap(ctx)
 }
