@@ -115,29 +115,29 @@ func applyLeadListFilters(countQuery, listQuery db.Engine, opts LeadListOptions)
 		listQuery = listQuery.Where(condition, like, like, like)
 	}
 	if opts.Status != "" {
-		countQuery = countQuery.And("status = ?", opts.Status)
-		listQuery = listQuery.And("status = ?", opts.Status)
+		countQuery = countQuery.Where("status = ?", opts.Status)
+		listQuery = listQuery.Where("status = ?", opts.Status)
 	}
 	if opts.CustomerID > 0 {
-		countQuery = countQuery.And("customer_id = ?", opts.CustomerID)
-		listQuery = listQuery.And("customer_id = ?", opts.CustomerID)
+		countQuery = countQuery.Where("customer_id = ?", opts.CustomerID)
+		listQuery = listQuery.Where("customer_id = ?", opts.CustomerID)
 	}
 	if opts.RequirementID > 0 {
-		countQuery = countQuery.And("requirement_id = ?", opts.RequirementID)
-		listQuery = listQuery.And("requirement_id = ?", opts.RequirementID)
+		countQuery = countQuery.Where("requirement_id = ?", opts.RequirementID)
+		listQuery = listQuery.Where("requirement_id = ?", opts.RequirementID)
 	}
 	if opts.ProjectID > 0 {
-		countQuery = countQuery.And("project_id = ?", opts.ProjectID)
-		listQuery = listQuery.And("project_id = ?", opts.ProjectID)
+		countQuery = countQuery.Where("project_id = ?", opts.ProjectID)
+		listQuery = listQuery.Where("project_id = ?", opts.ProjectID)
 	}
 	if opts.OwnerID > 0 {
-		countQuery = countQuery.And("owner_id = ?", opts.OwnerID)
-		listQuery = listQuery.And("owner_id = ?", opts.OwnerID)
+		countQuery = countQuery.Where("owner_id = ?", opts.OwnerID)
+		listQuery = listQuery.Where("owner_id = ?", opts.OwnerID)
 	}
 	if opts.UserID > 0 {
 		visibility := leadVisibilitySQL()
-		countQuery = countQuery.And(visibility, opts.UserID, opts.UserID, opts.UserID)
-		listQuery = listQuery.And(visibility, opts.UserID, opts.UserID, opts.UserID)
+		countQuery = countQuery.Where(visibility, opts.UserID, opts.UserID, opts.UserID)
+		listQuery = listQuery.Where(visibility, opts.UserID, opts.UserID, opts.UserID)
 	}
 	return countQuery, listQuery
 }
