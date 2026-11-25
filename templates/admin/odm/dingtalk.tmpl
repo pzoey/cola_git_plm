@@ -1,0 +1,24 @@
+{{template "admin/layout_head" (dict "pageClass" "admin odm")}}
+<section class="ui form" data-dingtalk-settings="{{AppSubUrl}}/-/admin/odm/dingtalk/data">
+	<h1 class="ui header">钉钉集成</h1>
+	<p>使用钉钉企业内部应用同步通讯录。钉钉是组织架构维护中心，请为应用授予全部员工的通讯录读取权限。</p>
+	<p role="status" data-dingtalk-message></p>
+	<form class="ui form" data-dingtalk-config>
+		<div class="two fields">
+			<label class="field">CorpId（企业 ID）<input name="corp_id" maxlength="128" autocomplete="off"></label>
+			<label class="field">Client ID（AppKey）<input name="client_id" maxlength="128" autocomplete="off"></label>
+		</div>
+		<div class="two fields">
+			<label class="field">Client Secret（AppSecret）<input type="password" name="client_secret" maxlength="2048" autocomplete="new-password"><span data-secret-status></span></label>
+			<label class="field">AgentId（可选）<input name="agent_id" maxlength="128" autocomplete="off"></label>
+		</div>
+		<label class="field"><input type="checkbox" name="enabled"> 启用钉钉集成（保存后开始全量同步，之后默认每小时校准）</label>
+		<p>已有密钥时留空表示保留。更换 Client ID 时须重新输入密钥。CorpId 来自管理员配置，企业名称从企业根部门读取。</p>
+		<button type="submit" class="ui primary button">保存配置</button>
+		<button type="button" class="ui button" data-dingtalk-test>测试已保存配置并获取企业信息</button>
+		<a class="ui button" href="{{AppSubUrl}}/-/admin/odm/organization">部门与人员</a>
+	</form>
+	<p data-enterprise-info></p>
+	{{template "admin/odm/dingtalk_sync" .}}
+</section>
+{{template "admin/layout_footer" .}}

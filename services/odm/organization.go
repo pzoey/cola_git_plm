@@ -85,6 +85,24 @@ func DepartmentTree(ctx context.Context) ([]*DepartmentInfo, error) {
 	for _, count := range counts {
 		countByDepartment[count.DepartmentID] = count.MemberCount
 	}
+	for _, department := range rows {
+		if department.SourceType == "dingtalk" {
+			countByDepartment[department.ID] = 0
+		}
+	}
+	var directoryCounts []struct {
+		DepartmentID int64
+		MemberCount int64
+	}
+	if err := db.GetEngine(ctx).Table("odm_department_member").Alias("m").
+		Join("INNER", []string{"odm_org_employee", "e"}, "e.id = m.employee_id").
+		Where("e.employment_status = ?", orgActive).Select("m.department_id, COUNT(*) AS member_count").
+		GroupBy("m.department_id").Find(&directoryCounts); err != nil {
+		return nil, err
+	}
+	for _, count := range directoryCounts {
+		countByDepartment[count.DepartmentID] = count.MemberCount
+	}
 	nodes := make(map[int64]*DepartmentInfo, len(rows))
 	leaderIDs := make([]int64, 0)
 	for _, row := range rows {
@@ -126,6 +144,14 @@ func GetDepartmentInfo(ctx context.Context, id int64) (*DepartmentInfo, error) {
 	}).Count()
 	if err != nil {
 		return nil, err
+	}
+	if department.SourceType == "dingtalk" {
+		count, err = db.GetEngine(ctx).Table("odm_department_member").Alias("m").
+			Join("INNER", []string{"odm_org_employee", "e"}, "e.id = m.employee_id").
+			Where("m.department_id = ? AND e.employment_status = ?", id, orgActive).Count()
+		if err != nil {
+			return nil, err
+		}
 	}
 	info := &DepartmentInfo{Department: department, MemberCount: count, Children: []*DepartmentInfo{}}
 	if department.LeaderUserID > 0 {
@@ -198,6 +224,9 @@ func assignOrgField[T any](target *T, source *T) {
 func SaveDepartment(ctx context.Context, id int64, input DepartmentInput) (*odm_model.Department, error) {
 	var row *odm_model.Department
 	err := withOrganizationWrite(ctx, func(ctx context.Context) error {
+		if err := requireLocalOrganization(ctx); err != nil {
+			return err
+		}
 		row = &odm_model.Department{Status: orgActive, SourceType: "local"}
 		if id != 0 {
 			existing, err := GetDepartment(ctx, id)
@@ -205,6 +234,9 @@ func SaveDepartment(ctx context.Context, id int64, input DepartmentInput) (*odm_
 				return err
 			}
 			row = existing
+		}
+		if row.SourceType == "dingtalk" {
+			return invalidOrg("钉钉部门请在钉钉维护")
 		}
 		before := *row
 		oldLeader := row.LeaderUserID
@@ -275,6 +307,9 @@ func SaveDepartment(ctx context.Context, id int64, input DepartmentInput) (*odm_
 
 func DeleteDepartment(ctx context.Context, id int64) error {
 	return withOrganizationWrite(ctx, func(ctx context.Context) error {
+		if err := requireLocalOrganization(ctx); err != nil {
+			return err
+		}
 		department, err := GetDepartment(ctx, id)
 		if err != nil {
 			return err
@@ -315,6 +350,7 @@ type OrganizationPerson struct {
 	SupervisorUserID int64 `json:"supervisor_user_id"`
 	SupervisorName string `json:"supervisor_name"`
 	EmploymentStatus string `json:"employment_status"`
+	SourceType string `json:"source_type"`
 	LeadingDepartments []*odm_model.Department `json:"leading_departments,omitempty"`
 }
 
@@ -344,7 +380,7 @@ func organizationPeopleQuery(ctx context.Context, cond builder.Cond) db.Session 
 
 const organizationPeopleColumns = "u.id, u.name, u.full_name, u.email, u.is_active AS account_active, u.prohibit_login, " +
 	"COALESCE(o.department_id, 0) AS department_id, COALESCE(o.supervisor_user_id, 0) AS supervisor_user_id, " +
-	"COALESCE(o.employment_status, 'active') AS employment_status, COALESCE(d.name, '') AS department_name, " +
+	"COALESCE(o.employment_status, 'active') AS employment_status, COALESCE(o.source_type, 'local') AS source_type, COALESCE(d.name, '') AS department_name, " +
 	"COALESCE(NULLIF(s.full_name, ''), s.name, '') AS supervisor_name"
 
 func organizationPeopleDetails(ctx context.Context, cond builder.Cond) db.Session {
@@ -479,6 +515,12 @@ func savePersonOrganization(ctx context.Context, id int64, input OrganizationPer
 	}
 	if input.DepartmentID == nil && input.SupervisorUserID == nil && input.EmploymentStatus == nil {
 		return nil
+	}
+	if err := requireLocalOrganization(ctx); err != nil {
+		return err
+	}
+	if row.SourceType == "dingtalk" {
+		return invalidOrg("钉钉人员的组织关系请在钉钉维护")
 	}
 	before := *row
 	oldDepartment, oldSupervisor := row.DepartmentID, row.SupervisorUserID
@@ -674,3 +716,4 @@ func organizationAccountError(err error) error {
 		return err
 	}
 }
+

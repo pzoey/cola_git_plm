@@ -2,6 +2,13 @@
 	<div class="ui fluid vertical menu">
 		<div class="header item">{{ctx.Locale.Tr "admin.settings"}}</div>
 
+		<details class="item" {{if .PageIsAdminDingTalk}}open{{end}}>
+			<summary>系统集成</summary>
+			<div class="menu">
+				<a class="{{if .PageIsAdminDingTalk}}active {{end}}item" href="{{AppSubUrl}}/-/admin/odm/dingtalk">钉钉集成</a>
+			</div>
+		</details>
+
 		<details class="item" {{if or .PageIsAdminDashboard .PageIsAdminSelfCheck}}open{{end}}>
 			<summary>{{ctx.Locale.Tr "admin.maintenance"}}</summary>
 			<div class="menu">
@@ -101,4 +108,5 @@
 		</details>
 	</div>
 </div>
+
 

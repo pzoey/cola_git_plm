@@ -25,6 +25,7 @@ import {initRepoTopicBar} from './features/repo-home.ts';
 import {initAdminCommon} from './features/admin/common.ts';
 import {initODMCategoryAttribute} from './features/admin/odm-category-attribute.ts';
 import {initODMOrganization} from './features/admin/odm-organization.ts';
+import {initODMDingTalk} from './features/admin/odm-dingtalk.ts';
 import {initRepoCodeView} from './features/repo-code.ts';
 import {initSshKeyFormParser} from './features/sshkey-helper.ts';
 import {initUserSettings} from './features/user-settings.ts';
@@ -122,6 +123,7 @@ const initPerformanceTracer = callInitFunctions([
   initAdminCommon,
   initODMCategoryAttribute,
   initODMOrganization,
+  initODMDingTalk,
   initAdminUserListSearchForm,
   initAdminConfigs,
   initAdminSelfCheck,
@@ -202,3 +204,4 @@ window.config.frontendInited = true;
 // then init the async hash change handlers, then they can do async content loading by URL hash
 // e.g.: expand hidden comments or load incomplete diff files
 initAsyncHashChangeListeners();
+

@@ -1,6 +1,11 @@
 {{template "admin/layout_head" (dict "pageClass" "admin odm")}}
-<section class="odm-organization ui form" data-organization="{{AppSubUrl}}/-/admin/odm/organization/data">
+<section class="odm-organization ui form" data-organization="{{AppSubUrl}}/-/admin/odm/organization/data" data-dingtalk="{{AppSubUrl}}/-/admin/odm/dingtalk/data">
 	<h1 class="ui header">组织架构</h1>
+	{{template "admin/odm/dingtalk_sync" .}}
+	<p data-directory-authority></p>
+	<label>人员视图
+		<select data-directory-mode><option value="dingtalk">钉钉人员目录</option><option value="accounts">PLM 用户账号</option></select>
+	</label>
 	<p role="status" data-org-message></p>
 	<div class="odm-organization-layout">
 		<aside class="ui segment">
@@ -41,7 +46,7 @@
 			</div>
 			<div class="odm-organization-table">
 				<table class="ui compact unstackable table">
-					<thead><tr>
+					<thead><tr data-people-headings>
 						<th><input type="checkbox" data-org-select-all aria-label="选择本页人员"></th>
 						<th>姓名</th><th>用户名</th><th>所属部门</th><th>直属上级</th>
 						<th>邮箱</th><th>在职状态</th><th>账号状态</th><th>操作</th>
@@ -56,6 +61,20 @@
 			</div>
 		</section>
 	</div>
+
+	<dialog data-dingtalk-person aria-labelledby="odm-dingtalk-person-title">
+		<h2 class="ui header" id="odm-dingtalk-person-title">钉钉人员详情</h2>
+		<dl data-directory-details></dl>
+		<p>组织资料由钉钉维护。身份关联仅用于组织关系，不自动创建账号或授予业务权限。</p>
+		<div class="ui form">
+			<label class="field">查找已有 PLM 用户<input data-directory-account-search type="search" placeholder="姓名、用户名或邮箱"></label>
+			<button type="button" class="ui small button" data-directory-account-find>搜索账号</button>
+			<label class="field">关联账号<select name="plm_user_id"></select></label>
+		</div>
+		<p data-directory-message role="status"></p>
+		<button type="button" class="ui primary button" data-directory-bind>保存身份关联</button>
+		<button type="button" class="ui button" data-directory-close>关闭</button>
+	</dialog>
 
 	<dialog data-org-dialog="department" aria-labelledby="odm-org-department-title">
 		<form class="ui form">
@@ -157,3 +176,4 @@
 	</dialog>
 </section>
 {{template "admin/layout_footer" .}}
+

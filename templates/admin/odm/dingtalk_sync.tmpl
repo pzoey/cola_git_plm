@@ -1,0 +1,22 @@
+<div class="ui segment" data-dingtalk-sync="{{AppSubUrl}}/-/admin/odm/dingtalk/data">
+	<h2 class="ui small header">钉钉组织同步</h2>
+	<p data-sync-summary role="status">正在读取最近同步结果…</p>
+	<div class="odm-organization-toolbar">
+		<button type="button" class="ui small primary button" data-dingtalk-start>手动全量同步</button>
+		<button type="button" class="ui small button" data-dingtalk-refresh>刷新同步记录</button>
+		<a href="{{AppSubUrl}}/-/admin/odm/dingtalk">钉钉应用配置</a>
+	</div>
+	<details>
+		<summary>同步记录及失败原因</summary>
+		<div class="odm-organization-table">
+			<table class="ui compact table">
+				<thead><tr><th>批次</th><th>开始时间</th><th>完成时间</th><th>触发方式</th><th>状态</th><th>部门</th><th>人员</th><th>新增</th><th>更新</th><th>停用</th><th>结果</th></tr></thead>
+				<tbody data-sync-logs></tbody>
+			</table>
+		</div>
+		<p>新增、更新、停用为部门与人员合计；失败批次不会应用组织数据。离职人员保留最后的部门关系。</p>
+		<button type="button" class="ui small button" data-sync-previous>上一页</button>
+		<span data-sync-page></span>
+		<button type="button" class="ui small button" data-sync-next>下一页</button>
+	</details>
+</div>

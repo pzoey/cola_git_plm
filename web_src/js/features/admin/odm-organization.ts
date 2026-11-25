@@ -1,4 +1,5 @@
 import {GET, request} from '../../modules/fetch.ts';
+import {dingTalkGet, openDingTalkPerson, type DingTalkConfig, type DingTalkPerson} from './odm-dingtalk.ts';
 
 type Department = {
   id: number;
@@ -11,6 +12,7 @@ type Department = {
   status: 'active' | 'disabled';
   description: string;
   member_count: number;
+  source_type: string;
   children: Department[];
 };
 
@@ -28,6 +30,7 @@ type Person = {
   supervisor_name: string;
   employment_status: 'active' | 'resigned';
   leading_departments?: Department[];
+  source_type?: string;
 };
 
 type PeoplePage = {items: Person[]; total: number; page: number; limit: number};
@@ -58,6 +61,12 @@ export function initODMOrganization() {
   if (!container) return;
   const root = container;
   const url = root.dataset.organization;
+  const integrationURL = root.dataset.dingtalk!;
+  const mode = element<HTMLSelectElement>(root, '[data-directory-mode]');
+  let directoryMode = true;
+  let organizationReadOnly = true;
+  let directoryPeople: DingTalkPerson[] = [];
+  let editedPersonReadOnly = false;
   const nodes = new Map<number, Department>();
   const selected = new Set<number>();
   const expanded = new Set<number>();
@@ -98,10 +107,11 @@ export function initODMOrganization() {
   }
 
   function selectionChanged() {
-    selectAll.disabled = people.length === 0;
+    selectAll.disabled = directoryMode || organizationReadOnly || people.length === 0;
+    selectAll.hidden = directoryMode;
     selectAll.checked = people.length > 0 && people.every((person) => selected.has(person.id));
     selectAll.indeterminate = selected.size > 0 && !selectAll.checked;
-    batchButton.disabled = selected.size === 0;
+    batchButton.disabled = directoryMode || organizationReadOnly || selected.size === 0;
   }
 
   function selectScope(value: Scope) {
@@ -157,12 +167,41 @@ export function initODMOrganization() {
 
   function renderPeople() {
     rows.replaceChildren();
+    const headings = root.querySelectorAll<HTMLElement>('[data-people-headings] th');
+    const labels = directoryMode
+      ? ['姓名', '钉钉 userId', '所属部门', '职务', '邮箱', '在职状态', 'PLM 账号', '操作']
+      : ['姓名', '用户名', '所属部门', '直属上级', '邮箱', '在职状态', '账号状态', '操作'];
+    labels.forEach((label, i) => { headings[i + 1].textContent = label; });
+    if (directoryMode) {
+      for (const person of directoryPeople) {
+        const row = rows.insertRow();
+        row.insertCell().textContent = '—';
+        const detail = (label: string) => {
+          const button = document.createElement('button');
+          button.type = 'button'; button.className = 'ui mini basic button'; button.textContent = label;
+          button.addEventListener('click', () => runOpen(() => openDingTalkPerson(root, person.id, refresh)));
+          return button;
+        };
+        row.insertCell().append(detail(person.name));
+        for (const value of [person.external_user_id, person.departments.map((d) => d.name).join('、'), person.title || '—',
+          person.email || '—', person.employment_status === 'active' ? '在职' : '离职', person.plm_username || '未关联账号']) {
+          row.insertCell().textContent = value;
+        }
+        row.insertCell().append(detail('详情 / 身份关联'));
+      }
+      if (!directoryPeople.length) {
+        const empty = rows.insertRow().insertCell(); empty.colSpan = 9; empty.textContent = '暂无钉钉人员，可启用配置并执行全量同步。';
+      }
+      selectionChanged();
+      return;
+    }
     for (const person of people) {
       const row = rows.insertRow();
       const cell = row.insertCell();
       const checkbox = document.createElement('input');
       checkbox.type = 'checkbox';
       checkbox.checked = selected.has(person.id);
+      checkbox.disabled = organizationReadOnly;
       checkbox.setAttribute('aria-label', `选择 ${nameOf(person)}`);
       checkbox.addEventListener('change', () => {
         if (checkbox.checked) selected.add(person.id);
@@ -200,7 +239,7 @@ export function initODMOrganization() {
     element(root, '[data-org-summary]').textContent = department
       ? `负责人 ${department.leader_name || '未设置'} · 本部门 ${department.member_count} 人 · 当前结果 ${total} 人`
       : `当前结果 ${total} 人`;
-    element<HTMLElement>(root, '[data-department-actions]').hidden = !department;
+    element<HTMLElement>(root, '[data-department-actions]').hidden = !department || organizationReadOnly || department.source_type === 'dingtalk';
     element(root, '[data-org-action="toggle-department"]').textContent = department?.status === 'disabled' ? '启用' : '停用';
   }
 
@@ -225,7 +264,14 @@ export function initODMOrganization() {
     if (scope === 'unassigned') params.set('unassigned', 'true');
     let result: PeoplePage;
     try {
-      result = await get<PeoplePage>(`/organization/users?${params}`);
+      if (directoryMode) {
+        const directory = await dingTalkGet<{items: DingTalkPerson[]; total: number; page: number; limit: number}>(integrationURL + '/people?' + params);
+        if (current !== generation) return;
+        directoryPeople = directory.items;
+        result = {...directory, items: []};
+      } else {
+        result = await get<PeoplePage>(`/organization/users?${params}`);
+      }
     } catch (error) {
       if (current !== generation) return;
       pageInfo.textContent = '加载失败';
@@ -315,6 +361,7 @@ export function initODMOrganization() {
   async function openPerson(mode: PersonMode, id = 0) {
     const dialog = dialogs.person;
     const current = mode === 'edit' ? await get<Person>(`/organization/users/${id}`) : undefined;
+    editedPersonReadOnly = organizationReadOnly || current?.source_type === 'dingtalk';
     personMode = mode;
     editedPersonID = id;
     element(dialog, '[data-dialog-title]').textContent = mode === 'edit' ? '人员详情' : mode === 'create' ? '新增人员' : '添加已有用户';
@@ -354,6 +401,8 @@ export function initODMOrganization() {
     select(dialog, 'employment_status').value = current?.employment_status ?? 'active';
     const targetDepartment = current?.department_id ?? (typeof scope === 'number' && nodes.get(scope)?.status === 'active' ? scope : 0);
     populateDepartments(select(dialog, 'department_id'), targetDepartment);
+    for (const name of ['department_id', 'supervisor_user_id', 'employment_status']) select(dialog, name).disabled = editedPersonReadOnly;
+    element<HTMLElement>(dialog, '[data-relations-fields]').hidden = existing || editedPersonReadOnly;
     openDialog(dialog);
   }
 
@@ -443,8 +492,9 @@ export function initODMOrganization() {
       return;
     }
     const data = {
-      ...department, supervisor_user_id: Number(form.get('supervisor_user_id')),
-      employment_status: form.get('employment_status'), full_name: form.get('full_name'), email: form.get('email'),
+      ...(editedPersonReadOnly ? {} : {...department, supervisor_user_id: Number(form.get('supervisor_user_id')),
+        employment_status: form.get('employment_status')}),
+      full_name: form.get('full_name'), email: form.get('email'),
     };
     if (personMode === 'create') {
       await write('/organization/users', 'POST', {...data, username: form.get('username'), password: form.get('password')});
@@ -527,5 +577,26 @@ export function initODMOrganization() {
     });
   }
 
-  refresh().catch(showError);
+  const updateAuthority = async () => {
+    const config = await dingTalkGet<DingTalkConfig>(integrationURL + '/settings');
+    organizationReadOnly = config.enabled;
+    element<HTMLElement>(root, '[data-directory-authority]').textContent = config.enabled
+      ? '组织数据由钉钉统一维护；可为目录人员关联已有 PLM 用户，账号信息可独立维护。'
+      : '尚未启用钉钉，可维护本地部门人员；钉钉导入的数据仍由钉钉维护。';
+    for (const action of ['new-root', 'new-child', 'new-person', 'add-existing', 'batch']) {
+      element<HTMLElement>(root, '[data-org-action="' + action + '"]').hidden = organizationReadOnly || directoryMode && action !== 'new-root' && action !== 'new-child';
+    }
+  };
+  mode.addEventListener('change', () => {
+    directoryMode = mode.value === 'dingtalk'; page = 1;
+    updateAuthority().then(refresh).catch(showError);
+  });
+  document.addEventListener('odm-dingtalk-synced', () => { updateAuthority().then(refresh).catch(showError); });
+  updateAuthority().then(async () => {
+    directoryMode = organizationReadOnly;
+    mode.value = directoryMode ? 'dingtalk' : 'accounts';
+    await updateAuthority();
+    await refresh();
+  }).catch(showError);
 }
+

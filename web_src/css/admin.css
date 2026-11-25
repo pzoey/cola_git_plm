@@ -37,6 +37,19 @@
   white-space: nowrap;
 }
 
+
+.admin [data-directory-details] {
+  display: grid;
+  grid-template-columns: 7rem minmax(0, 1fr);
+  gap: 0.5rem 1rem;
+}
+
+.admin [data-directory-details] dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+
 .admin-responsive-columns {
   display: flex;
   flex-wrap: wrap;
@@ -51,3 +64,4 @@
   background: var(--color-info-bg);
   color: var(--color-text);
 }
+

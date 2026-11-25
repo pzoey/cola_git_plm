@@ -18,9 +18,13 @@ type Department struct {
 	SortOrder            int       `json:"sort_order"`
 	Status               string    `json:"status" xorm:"VARCHAR(20) NOT NULL DEFAULT 'active'"`
 	Description          string    `json:"description" xorm:"TEXT"`
-	SourceType           string    `json:"-" xorm:"VARCHAR(20) NOT NULL DEFAULT 'local' UNIQUE(org_external_department)"`
-	ExternalDepartmentID *string   `json:"-" xorm:"VARCHAR(128) UNIQUE(org_external_department)"`
+	SourceType           string    `json:"source_type" xorm:"VARCHAR(20) NOT NULL DEFAULT 'local' UNIQUE(org_external_department)"`
+	ExternalDepartmentID *string   `json:"external_department_id,omitempty" xorm:"VARCHAR(128) UNIQUE(org_external_department)"`
 	Archived             bool      `json:"-" xorm:"NOT NULL DEFAULT false"`
+	ExternalLeaderIDs    string    `json:"-" xorm:"TEXT"`
+	SyncStatus           string    `json:"sync_status" xorm:"VARCHAR(20)"`
+	SyncBatchID          int64     `json:"-" xorm:"'sync_batch_id' NOT NULL DEFAULT 0 INDEX"`
+	LastSyncedAt         *time.Time `json:"last_synced_at"`
 	CreatedAt            time.Time `json:"created_at" xorm:"created"`
 	UpdatedAt            time.Time `json:"updated_at" xorm:"updated"`
 }
@@ -47,3 +51,4 @@ func init() {
 	db.RegisterModel(new(Department))
 	db.RegisterModel(new(UserOrg))
 }
+
