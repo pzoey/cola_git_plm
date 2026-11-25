@@ -1,4 +1,3 @@
-
 <nav id="navbar" aria-label="主导航">
 	<a class="item{{if .PageIsODMWorkbench}} active{{end}}" id="navbar-logo" href="{{AppSubUrl}}/odm" aria-label="工作台" style="gap:8px;">
 		<img width="30" height="30" src="{{AssetUrlPrefix}}/img/logo.svg" alt="" aria-hidden="true">
@@ -11,15 +10,23 @@
 		{{if and .IsSigned .MustChangePassword}}
 			{{/* No links */}}
 		{{else if .IsSigned}}
-			{{if .MenuVisibility.IsVisible "customer"}}<a class="item{{if .PageIsODMCustomers}} active{{end}}" href="{{AppSubUrl}}/odm/customers">客户</a>{{end}}
-			{{if .MenuVisibility.IsVisible "brand"}}<a class="item{{if .PageIsODMBrands}} active{{end}}" href="{{AppSubUrl}}/odm/brands">品牌</a>{{end}}
-			{{if .MenuVisibility.IsVisible "mail"}}<a class="item{{if .PageIsODMMail}} active{{end}}" href="{{AppSubUrl}}/user/settings/mail">邮件</a>{{end}}
-			{{if .MenuVisibility.IsVisible "requirement"}}<a class="item{{if .PageIsODMRequirements}} active{{end}}" href="{{AppSubUrl}}/odm/requirements">需求</a>{{end}}
-			{{if .MenuVisibility.IsVisible "lead"}}<a class="item{{if .PageIsODMLeads}} active{{end}}" href="{{AppSubUrl}}/odm/leads">线索</a>{{end}}
-			{{if .MenuVisibility.IsVisible "project"}}<a class="item{{if .PageIsODMProjects}} active{{end}}" href="{{AppSubUrl}}/odm/projects">机会点</a>{{end}}
-			{{if .MenuVisibility.IsVisible "task"}}<a class="item{{if .PageIsODMTasks}} active{{end}}" href="{{AppSubUrl}}/odm/tasks">工作任务</a>{{end}}
-			{{if .MenuVisibility.IsVisible "product"}}<a class="item" href="{{AppSubUrl}}/odm/products">产品</a>{{end}}
-			{{if .MenuVisibility.IsVisible "material"}}<a class="item" href="{{AppSubUrl}}/odm/materials">物料</a>{{end}}
+			{{/* The navigation is generated from the granted menu tree only; a page
+			     without a grant has no entry here and is refused by the route
+			     guard as well. */}}
+			{{range $group := .MenuNav.Groups}}
+				{{if eq $group.Presentation "primary"}}
+					{{range $node := $group.Children}}
+						{{if $node.IsGroup}}
+							{{template "base/odm_menu_dropdown" $node}}
+						{{else if ne $node.Code "workbench"}}
+							{{/* The workbench is the logo entry above. */}}
+							<a class="item{{if $node.Active}} active{{end}}" href="{{AppSubUrl}}{{$node.Path}}">{{$node.Name}}</a>
+						{{end}}
+					{{end}}
+				{{else}}
+					{{template "base/odm_menu_dropdown" $group}}
+				{{end}}
+			{{end}}
 		{{end}}
 
 		{{template "custom/extra_links" .}}
@@ -46,27 +53,37 @@
 				</div>
 			</div>
 		{{else if .IsSigned}}
-			<div class="ui dropdown jump item" data-tooltip-content="创建新内容">
-				<span class="flex-text-block">
-					{{svg "octicon-plus"}}
-					<span class="not-mobile flex-text-block">{{svg "octicon-triangle-down"}}</span>
-					<span class="only-mobile">创建</span>
-				</span>
-				<div class="menu">
-					<a class="item" href="{{AppSubUrl}}/odm/products/new">
-						{{svg "octicon-plus"}} 创建产品
-					</a>
-					<a class="item" href="{{AppSubUrl}}/odm/leads/new">
-						{{svg "octicon-plus"}} 创建线索
-					</a>
-					<a class="item" href="{{AppSubUrl}}/odm/projects/new">
-						{{svg "octicon-project"}} 创建机会点
-					</a>
-					<a class="item" href="{{AppSubUrl}}/odm/tasks/new">
-						{{svg "octicon-tasklist"}} 创建任务
-					</a>
+			{{if or (.MenuNav.Can "product") (.MenuNav.Can "lead") (.MenuNav.Can "project") (.MenuNav.Can "task")}}
+				<div class="ui dropdown jump item" data-tooltip-content="创建新内容">
+					<span class="flex-text-block">
+						{{svg "octicon-plus"}}
+						<span class="not-mobile flex-text-block">{{svg "octicon-triangle-down"}}</span>
+						<span class="only-mobile">创建</span>
+					</span>
+					<div class="menu">
+						{{if .MenuNav.Can "product"}}
+							<a class="item" href="{{AppSubUrl}}/odm/products/new">
+								{{svg "octicon-plus"}} 创建产品
+							</a>
+						{{end}}
+						{{if .MenuNav.Can "lead"}}
+							<a class="item" href="{{AppSubUrl}}/odm/leads/new">
+								{{svg "octicon-plus"}} 创建线索
+							</a>
+						{{end}}
+						{{if .MenuNav.Can "project"}}
+							<a class="item" href="{{AppSubUrl}}/odm/projects/new">
+								{{svg "octicon-project"}} 创建机会点
+							</a>
+						{{end}}
+						{{if .MenuNav.Can "task"}}
+							<a class="item" href="{{AppSubUrl}}/odm/tasks/new">
+								{{svg "octicon-tasklist"}} 创建任务
+							</a>
+						{{end}}
+					</div>
 				</div>
-			</div>
+			{{end}}
 
 			<div class="ui dropdown jump item" data-tooltip-content="用户菜单" data-signed-in-username="{{.SignedUser.Name}}">
 				<span class="flex-text-block">

@@ -10,8 +10,8 @@
 				<p>查看机会点进展、处理工作任务，掌握产品与订单概况。</p>
 			</div>
 			<div class="odm-workbench-actions">
-				<a class="odm-demo-btn" href="{{AppSubUrl}}/odm/projects/new">{{svg "octicon-plus"}} 新增机会点</a>
-				<a class="odm-demo-btn odm-demo-btn-primary" href="{{AppSubUrl}}/odm/products">进入产品库 {{svg "octicon-arrow-right"}}</a>
+				{{if .MenuNav.Can "project"}}<a class="odm-demo-btn" href="{{AppSubUrl}}/odm/projects/new">{{svg "octicon-plus"}} 新增机会点</a>{{end}}
+				{{if .MenuNav.Can "product"}}<a class="odm-demo-btn odm-demo-btn-primary" href="{{AppSubUrl}}/odm/products">进入产品库 {{svg "octicon-arrow-right"}}</a>{{end}}
 			</div>
 		</header>
 
@@ -123,16 +123,32 @@
 						<div class="odm-demo-empty"><div class="odm-workbench-empty-icon" aria-hidden="true">{{svg "octicon-check-circle" 24}}</div><p class="odm-workbench-empty-title">暂无待办任务</p><p>分配给你且尚未结束的工作任务会显示在这里。</p><a class="odm-demo-btn" href="{{AppSubUrl}}/odm/tasks">查看工作任务</a></div>
 					{{end}}
 				</section>
+				{{if or (.MenuNav.Can "task") (.MenuNav.Can "project") (.MenuNav.Can "product") (.MenuNav.Can "customer") (.MenuNav.Can "requirement")}}
 				<section class="odm-demo-card" aria-labelledby="odm-workbench-shortcuts-title">
 					<h2 class="odm-demo-card-title" id="odm-workbench-shortcuts-title">快捷入口</h2>
 					<div class="odm-workbench-shortcuts">
-						<a class="odm-demo-btn" href="{{AppSubUrl}}/odm/tasks/new">{{svg "octicon-plus"}} 创建任务</a>
-						<a class="odm-demo-btn" href="{{AppSubUrl}}/odm/projects/new">{{svg "octicon-plus"}} 新增机会点</a>
-						<a class="odm-demo-btn" href="{{AppSubUrl}}/odm/projects">{{svg "octicon-project"}} 机会点列表</a>
-						<a class="odm-demo-btn" href="{{AppSubUrl}}/odm/tasks">{{svg "octicon-tasklist"}} 工作任务</a>
-						<a class="odm-demo-btn" href="{{AppSubUrl}}/odm/products">{{svg "octicon-package"}} 产品库</a>
+						{{/* Only entries whose menu the account holds; anything else would
+						     only lead to the no-access page. */}}
+						{{if .MenuNav.Can "task"}}
+							<a class="odm-demo-btn" href="{{AppSubUrl}}/odm/tasks/new">{{svg "octicon-plus"}} 创建任务</a>
+							<a class="odm-demo-btn" href="{{AppSubUrl}}/odm/tasks">{{svg "octicon-tasklist"}} 工作任务</a>
+						{{end}}
+						{{if .MenuNav.Can "project"}}
+							<a class="odm-demo-btn" href="{{AppSubUrl}}/odm/projects/new">{{svg "octicon-plus"}} 新增机会点</a>
+							<a class="odm-demo-btn" href="{{AppSubUrl}}/odm/projects">{{svg "octicon-project"}} 机会点列表</a>
+						{{end}}
+						{{if .MenuNav.Can "product"}}
+							<a class="odm-demo-btn" href="{{AppSubUrl}}/odm/products">{{svg "octicon-package"}} 产品库</a>
+						{{end}}
+						{{if .MenuNav.Can "customer"}}
+							<a class="odm-demo-btn" href="{{AppSubUrl}}/odm/customers">{{svg "octicon-people"}} 客户列表</a>
+						{{end}}
+						{{if .MenuNav.Can "requirement"}}
+							<a class="odm-demo-btn" href="{{AppSubUrl}}/odm/requirements">{{svg "octicon-checklist"}} 需求池</a>
+						{{end}}
 					</div>
 				</section>
+				{{end}}
 			</div>
 		</div>
 	</div>

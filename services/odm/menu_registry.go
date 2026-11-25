@@ -28,6 +28,10 @@ type MenuResourceDefinition struct {
 	ComponentKey string
 	Description  string
 	SortOrder    int
+	// Presentation only applies to a group: MenuNavPrimary lists its children
+	// directly in the top bar, MenuNavDropdown collapses them into one menu. It
+	// shapes the shipped navigation and is not stored in the database.
+	Presentation string
 }
 
 var (
@@ -79,7 +83,7 @@ func RegisterMenuResource(def MenuResourceDefinition) {
 	menuResourceDefinitions = append(menuResourceDefinitions, def)
 }
 
-func registerMenuGroup(code, name, icon, description string, sortOrder int) {
+func registerMenuGroup(code, name, icon, description string, sortOrder int, presentation string) {
 	RegisterMenuResource(MenuResourceDefinition{
 		Code:         code,
 		Name:         name,
@@ -87,6 +91,7 @@ func registerMenuGroup(code, name, icon, description string, sortOrder int) {
 		ComponentKey: odm_model.MenuComponentGroup,
 		Description:  description,
 		SortOrder:    sortOrder,
+		Presentation: presentation,
 	})
 }
 
@@ -179,7 +184,7 @@ func init() {
 	// The menu tree mirrors the navigation that exists in this source tree. Only
 	// pages with a real route and template are registered; the admin entries are
 	// registered as well so the administrator can hand out the management pages.
-	registerMenuGroup("business", "业务应用", "octicon-briefcase", "客户、需求、线索、机会点、任务与产品物料等日常业务入口。", 10)
+	registerMenuGroup("business", "业务应用", "octicon-briefcase", "客户、需求、线索、机会点、任务与产品物料等日常业务入口。", 10, MenuNavPrimary)
 	registerMenuPage("workbench", "工作台", "business", "/odm", "octicon-home", "odm/index", "个人工作台与待办概览。", 11)
 	registerMenuPage("customer", "客户库", "business", "/odm/customers", "octicon-organization", "odm/customer_list", "客户档案、归属与客户团队。", 12)
 	registerMenuPage("brand", "品牌管理", "business", "/odm/brands", "octicon-tag", "odm/brand_list", "客户下属品牌档案。", 13)
@@ -190,10 +195,10 @@ func init() {
 	registerMenuPage("product", "产品库", "business", "/odm/products", "octicon-package", "odm/product_list", "产品、版本与研发工作区。", 18)
 	registerMenuPage("material", "物料库", "business", "/odm/materials", "octicon-stack", "odm/material_list", "物料档案、询价与报价。", 19)
 
-	registerMenuGroup("personal", "个人中心", "octicon-person", "个人账号相关功能。", 30)
+	registerMenuGroup("personal", "个人中心", "octicon-person", "个人账号相关功能。", 30, MenuNavDropdown)
 	registerMenuPage("mail", "邮件管理", "personal", "/user/settings/mail", "octicon-mail", "user/settings/mail", "个人邮箱设置与管理。", 31)
 
-	registerMenuGroup("system", "系统管理", "octicon-gear", "组织、角色、权限与系统设置。", 90)
+	registerMenuGroup("system", "系统管理", "octicon-gear", "组织、角色、权限与系统设置。", 90, MenuNavDropdown)
 	registerMenuPage("admin_dashboard", "管理后台", "system", "/-/admin", "octicon-dashboard", "admin/dashboard", "管理后台概览。", 91)
 	registerMenuPage("admin_users", "组织用户管理", "system", "/-/admin/users", "octicon-people", "admin/odm/organization", "账户、部门与在职状态管理。", 92)
 	registerMenuPage("admin_roles", "角色管理", "system", "/-/admin/odm/roles", "octicon-shield-check", "admin/odm/role_list", "角色、菜单授权与角色成员。", 93)

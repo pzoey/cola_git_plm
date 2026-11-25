@@ -1111,6 +1111,7 @@ func Routes() *web.Router {
 
 		m.Group("/cola-plm", func() {
 			m.Get("/mail/pending", colaPendingMail)
+			m.Get("/menus", colaMenus)
 			m.Get("/mail/{id}", colaMailDetail)
 			m.Get("/mail/{id}/attachments", colaMailAttachments)
 			m.Patch("/mail/{id}/status", bind(colaMailStatusInput{}), colaMailStatus)
@@ -1912,4 +1913,3 @@ func Routes() *web.Router {
 
 	return m
 }
-

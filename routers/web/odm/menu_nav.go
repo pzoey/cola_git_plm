@@ -4,21 +4,87 @@
 package odm
 
 import (
+	"net/http"
+
+	"gitea.dev/modules/httplib"
+	"gitea.dev/modules/setting"
 	"gitea.dev/services/context"
 	odm_service "gitea.dev/services/odm"
 )
 
-// MenuAccessData publishes the menu codes the signed-in user may see, so the
-// global navigation can hide the entries a role does not grant. It is a display
-// concern only: every page keeps its own authorization, and a failed lookup
-// falls back to showing the navigation instead of locking the user out of it.
+const tplMenuNoAccess = "odm/no_access"
+
+// MenuNavigation resolves the menu tree of the signed-in user for this request,
+// publishes it to the templates and enforces the page level menu rule.
 //
-// The key is always present, as a typed nil for anonymous visitors, so the
-// navigation template can call it without a nil check of its own.
-func MenuAccessData(ctx *context.Context) {
-	var visibility *odm_service.MenuVisibility
-	if ctx.Doer != nil && ctx.Doer.ID > 0 {
-		visibility = odm_service.MenuVisibilityOf(ctx, ctx.Doer)
+// Two separate things happen here and they must not be confused:
+//   - the navigation is a display concern, it only lists the pages the account
+//     may open;
+//   - the route guard refuses a page the account has no menu for, so typing the
+//     URL of a hidden page does not open it either.
+//
+// Neither of them replaces the data authorization of the page itself: a granted
+// page still filters every object it shows.
+func MenuNavigation(ctx *context.Context) {
+	nav := odm_service.BuildNavigation(ctx, ctx.Doer, ctx.Req.URL.Path)
+	ctx.Data["MenuNav"] = nav
+
+	if nav.SignedOut {
+		return
 	}
-	ctx.Data["MenuVisibility"] = visibility
+
+	// Asset and API requests that are not part of a menu page do not need the
+	// tree; only a rendered page and a menu-managed route do.
+	if !httplib.ClientAcceptHTML(ctx.Req) && nav.ActiveCode == "" {
+		return
+	}
+	nav.Load()
+
+	if nav.ActiveCode == "" {
+		return
+	}
+
+	// A role or menu change must reach the browser on the next request, so a
+	// page rendered under an older grant is never reused from a cache.
+	ctx.Resp.Header().Set("Cache-Control", "private, no-store")
+
+	if nav.ResolveErr != nil {
+		ctx.ServerErrorAuto(nav.ResolveErr)
+		return
+	}
+	if nav.Can(nav.ActiveCode) {
+		return
+	}
+
+	// The workbench is the home page: an account without it still lands on the
+	// first page it may open. The target is always a granted page, so the
+	// redirect can not loop back into this branch.
+	if nav.ActiveCode == odm_service.MenuCodeWorkbench && nav.HomePath != "" {
+		ctx.Redirect(setting.AppSubURL+nav.HomePath, http.StatusFound)
+		return
+	}
+
+	renderMenuNoAccess(ctx, nav.ActiveCode)
+}
+
+// renderMenuNoAccess answers a refused page. A browser gets the shared no-access
+// page with the granted entries as shortcuts; a script gets a plain error so its
+// fetch handler can show it on the spot.
+func renderMenuNoAccess(ctx *context.Context, code string) {
+	name := odm_service.MenuName(code)
+	if name == "" {
+		name = code
+	}
+
+	if !httplib.ClientAcceptHTML(ctx.Req) {
+		ctx.JSON(http.StatusForbidden, map[string]any{
+			"errorMessage": "无访问权限：" + name,
+			"renderFormat": "text",
+		})
+		return
+	}
+
+	ctx.Data["Title"] = "无访问权限"
+	ctx.Data["NoAccessMenuName"] = name
+	ctx.HTML(http.StatusForbidden, tplMenuNoAccess)
 }

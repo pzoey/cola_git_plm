@@ -1,0 +1,33 @@
+{{/*
+  One menu group rendered as a dropdown. The data is an odm_service.NavigationNode
+  built from the grants of the current account, so the group and its children are
+  already filtered; nothing here decides access on its own.
+*/}}
+{{define "base/odm_menu_dropdown"}}
+	<div class="ui dropdown jump item{{if .Active}} active{{end}}" data-tooltip-content="{{.Name}}">
+		<span class="flex-text-block">
+			{{if .Icon}}{{svg .Icon}}{{end}}
+			{{.Name}}
+			<span class="flex-text-block">{{svg "octicon-triangle-down"}}</span>
+		</span>
+		<div class="menu">
+			{{range $node := .Children}}
+				{{if $node.IsGroup}}
+					<div class="divider"></div>
+					<div class="header">{{$node.Name}}</div>
+					{{range $child := $node.Children}}
+						{{if $child.HasPage}}
+							<a class="item{{if $child.Active}} active{{end}}" href="{{AppSubUrl}}{{$child.Path}}">
+								{{if $child.Icon}}{{svg $child.Icon}}{{end}} {{$child.Name}}
+							</a>
+						{{end}}
+					{{end}}
+				{{else if $node.HasPage}}
+					<a class="item{{if $node.Active}} active{{end}}" href="{{AppSubUrl}}{{$node.Path}}">
+						{{if $node.Icon}}{{svg $node.Icon}}{{end}} {{$node.Name}}
+					</a>
+				{{end}}
+			{{end}}
+		</div>
+	</div>
+{{end}}
