@@ -45,6 +45,7 @@
 			action="{{if and .Material .Material.ID}}{{AppSubUrl}}/-/admin/odm/materials/{{.Material.ID}}/edit{{else}}{{AppSubUrl}}/-/admin/odm/materials/new{{end}}">
 
 			{{.CsrfTokenHtml}}
+			{{if not .Material}}<input type="hidden" name="submit_token" value="{{.ApprovalSubmitToken}}">{{end}}
 
 			<input type="hidden" name="category_id"
 				value="{{.SelectedCategoryID}}">

@@ -63,6 +63,7 @@ func readLeadFields(ctx *context.Context) odm_service.LeadInput {
 		ExpectedAmount:   ctx.FormTrim("expected_amount"),
 		ExpectedCloseAt:  ctx.FormTrim("expected_close_at"),
 		CreatedBy:        ctx.Doer.ID,
+		SubmitToken:      ctx.FormString("submit_token"),
 	}
 }
 
@@ -113,6 +114,9 @@ func renderLeadFields(ctx *context.Context, item *odm_model.Lead, input odm_serv
 	ctx.Data["FormOwnerName"] = ownerName
 	ctx.Data["FormExpectedAmount"] = input.ExpectedAmount
 	ctx.Data["FormExpectedCloseAt"] = input.ExpectedCloseAt
+	if item == nil {
+		ctx.Data["ApprovalSubmitToken"] = odm_service.NewApprovalTraceID()
+	}
 	ctx.HTML(http.StatusOK, tplLeadNew)
 }
 
@@ -204,7 +208,7 @@ func LeadCreate(ctx *context.Context) {
 		renderLeadFields(ctx, nil, input, ownerName)
 		return
 	}
-	ctx.Flash.Success("线索已创建")
+	reportApprovalStatus(ctx, "线索已创建", item.IsApproved)
 	ctx.Redirect(leadPath(item.ID))
 }
 

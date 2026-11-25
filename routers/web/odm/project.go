@@ -101,7 +101,7 @@ func ProjectCreate(ctx *context.Context) {
 		renderProjectFields(ctx, nil, input)
 		return
 	}
-	ctx.Flash.Success("机会点已创建")
+	reportApprovalStatus(ctx, "机会点已创建", project.IsApproved)
 	projectRedirect(ctx, project.ID, "")
 }
 

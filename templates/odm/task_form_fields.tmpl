@@ -2,6 +2,7 @@
 	<div class="ui negative message">{{.ErrorMsg}}</div>
 {{end}}
 {{.CsrfTokenHtml}}
+{{if .ApprovalSubmitToken}}<input type="hidden" name="submit_token" value="{{.ApprovalSubmitToken}}">{{end}}
 <div class="required field">
 	<label>任务标题</label>
 	<input type="text" name="task_title" value="{{.FormTitle}}" placeholder="例如跟进样品确认、整理工程资料" required>

@@ -45,7 +45,7 @@ func TestMaterialInquiryHistoryAndAtomicBatch(t *testing.T) {
 	m, err := SaveMaterialRecord(ctx, doer, 0, input, nil, requirementTestFiles(t, "drawing.pdf"), nil)
 	require.NoError(t, err)
 	require.Equal(t, "pending", m.InquiryStatus)
-	m2, err := createMaterialRecord(ctx, MaterialInput{MaterialCode: "RFQ-M2", MaterialName: "第二物料", CategoryID: input.CategoryID, Unit: "个"}, nil)
+	m2, err := createMaterialRecord(ctx, MaterialInput{MaterialCode: "RFQ-M2", MaterialName: "第二物料", CategoryID: input.CategoryID, Unit: "个", CreatedBy: doer.ID}, nil)
 	require.NoError(t, err)
 	s1 := materialSupplierForTest(t, "S1")
 	s2 := materialSupplierForTest(t, "S2")
@@ -295,6 +295,7 @@ func TestMaterialProductBatchInquiries(t *testing.T) {
 	env := setupTaskTestEnv(t)
 	ctx := t.Context()
 	input := materialInputForTest(t, "BATCH1")
+	input.CreatedBy = env.Doer.ID
 	m1, err := createMaterialRecord(ctx, input, nil)
 	require.NoError(t, err)
 	input.MaterialCode = "BATCH2"

@@ -339,17 +339,27 @@ func init() {
 // 却仍有创建路径绕过审批，会在启用流程后静默写入已审批行。其余对象先只开
 // 变更历史，等创建流程接入后再提升。
 func init() {
-	approvalObjects := []string{"customer", "supplier"}
+	// Every object listed here runs its create path through
+	// CreateBusinessWithApproval, so enabling a flow can never be bypassed by a
+	// direct store. The list is the source of truth for the default
+	// "直属上级审批" flow initialisation SQL.
+	approvalObjects := []string{
+		"customer", "supplier", "brand", "lead",
+		"project", "requirement", "project_task", "material",
+	}
 	for _, code := range approvalObjects {
 		SetBusinessObjectCapability(code, true, true)
 	}
-	// Objects with change history but no create approval. Brand, lead,
-	// requirement, project, project_task, material and material_inquiry declare
-	// the column and the history table now; their create paths still run the
-	// no-flow guard until they are moved onto CreateBusinessWithApproval.
+	// Objects with change history but no create approval yet:
+	//   product / product_version / bom — their create path also initialises the
+	//     Gitea repository, the version tree and the BOM tree; a pending row can
+	//     not be handed to that initialisation before approval.
+	//   product_release — a release is an immutable Git tag action that already
+	//     runs through the workspace commit approval, not a create of a draft.
+	//   material_inquiry — one submit creates 1..100 inquiries with attachments,
+	//     so "one approval instance per record" needs a product decision first.
 	for _, code := range []string{
-		"brand", "lead", "requirement", "project", "project_task",
-		"material", "material_inquiry", "product_release",
+		"material_inquiry", "product_release",
 		"product", "product_version", "bom",
 	} {
 		SetBusinessObjectCapability(code, false, true)

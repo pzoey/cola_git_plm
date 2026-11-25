@@ -131,6 +131,7 @@ func SaveMaterialRecord(ctx context.Context, doer *user_model.User, id int64, in
 	if doer == nil || doer.ID <= 0 {
 		return nil, fmt.Errorf("请先登录")
 	}
+	input.CreatedBy = doer.ID
 	added, err := storeMaterialUploadGroups(images, files, doer.ID)
 	if err != nil {
 		return nil, err

@@ -15,6 +15,7 @@
 		<form class="ui form" method="post"
 			action="{{if .Brand}}{{AppSubUrl}}/-/admin/odm/brands/{{.Brand.ID}}/edit{{else}}{{AppSubUrl}}/-/admin/odm/brands/new{{end}}">
 			{{.CsrfTokenHtml}}
+			{{if not .Brand}}<input type="hidden" name="submit_token" value="{{.ApprovalSubmitToken}}">{{end}}
 			{{if .ErrorMsg}}<div class="ui negative message">{{.ErrorMsg}}</div>{{end}}
 
 			<div class="two fields">

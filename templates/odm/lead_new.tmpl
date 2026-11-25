@@ -23,6 +23,7 @@
 
 		<form class="ui form odm-project-new-form" method="post" action="{{AppSubUrl}}/odm/leads{{if .IsEdit}}/{{.Lead.ID}}/edit{{end}}" id="odm-lead-form">
 			{{.CsrfTokenHtml}}
+			{{if and (not .IsEdit) .ApprovalSubmitToken}}<input type="hidden" name="submit_token" value="{{.ApprovalSubmitToken}}">{{end}}
 			{{if .ProjectLocked}}<input type="hidden" name="lock_project" value="1">{{end}}
 
 			<section class="odm-project-new-card">

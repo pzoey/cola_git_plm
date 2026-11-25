@@ -24,6 +24,7 @@ func readRequirementFields(ctx *context.Context) odm_service.RequirementInput {
 		Description: ctx.FormTrim("description"), DescriptionFormat: ctx.FormTrim("description_format"), ExpectedResult: ctx.FormTrim("expected_result"),
 		AcceptanceCriteria: ctx.FormTrim("acceptance_criteria"), RequirementType: ctx.FormTrim("requirement_type"),
 		SourceType: ctx.FormTrim("source_type"), CreatedBy: ctx.Doer.ID,
+		SubmitToken: ctx.FormString("submit_token"),
 	}
 }
 
@@ -122,6 +123,9 @@ func renderRequirementFields(ctx *context.Context, item *odm_model.ProjectRequir
 	ctx.Data["Requirement"], ctx.Data["IsEdit"] = item, item != nil
 	ctx.Data["Form"], ctx.Data["FormOwnerName"] = input, ownerName
 	ctx.Data["Customers"], ctx.Data["Projects"], ctx.Data["ProductVersions"] = customers, visibleProjects, versions
+	if item == nil {
+		ctx.Data["ApprovalSubmitToken"] = odm_service.NewApprovalTraceID()
+	}
 	ctx.HTML(http.StatusOK, tplRequirementNew)
 }
 
@@ -191,6 +195,7 @@ func readProjectFields(ctx *context.Context) odm_service.CreateProjectInput {
 		TargetQuantity: ctx.FormInt64("target_quantity"), TargetAmount: ctx.FormTrim("target_amount"),
 		PlanStartDate: ctx.FormTrim("plan_start_at"), PlanEndDate: ctx.FormTrim("plan_end_at"),
 		BrandID: ctx.FormInt64("brand_id"), CreatedBy: ctx.Doer.ID,
+		SubmitToken: ctx.FormString("submit_token"),
 	}
 }
 
@@ -224,6 +229,11 @@ func renderProjectFields(ctx *context.Context, item *odm_model.Project, input od
 	ctx.Data["Project"], ctx.Data["IsEdit"] = item, item != nil
 	ctx.Data["Form"], ctx.Data["Customers"], ctx.Data["ProjectTypes"] = input, customers, types
 	ctx.Data["Brands"], ctx.Data["CanCreateBrand"] = brands, odm_service.CanCreateBrand(ctx.Doer)
+	if item == nil {
+		// A fresh token per rendered form keeps a double submit on the same
+		// approval instance instead of creating a second one.
+		ctx.Data["ApprovalSubmitToken"] = odm_service.NewApprovalTraceID()
+	}
 	ctx.HTML(http.StatusOK, tplProjectNew)
 }
 

@@ -41,6 +41,7 @@ func readBrandInput(ctx *context.Context) odm_service.BrandInput {
 		Description: ctx.FormTrim("description"),
 		LogoURL:     ctx.FormTrim("logo_url"),
 		Status:      ctx.FormTrim("status"),
+		SubmitToken: ctx.FormString("submit_token"),
 	}
 }
 
@@ -215,7 +216,7 @@ func CustomerBrandCreate(ctx *context.Context) {
 		ctx.Redirect(setting.AppSubURL + "/odm/customers/" + strconv.FormatInt(customerID, 10))
 		return
 	}
-	ctx.Flash.Success("品牌「" + brand.BrandName + "」已新增")
+	reportApprovalStatus(ctx, "品牌「"+brand.BrandName+"」已新增", brand.IsApproved)
 	ctx.Redirect(setting.AppSubURL + "/odm/customers/" + strconv.FormatInt(customerID, 10))
 }
 
@@ -238,6 +239,7 @@ func BrandInlineCreate(ctx *context.Context) {
 			"name":        brand.BrandName,
 			"customer_id": brand.CustomerID,
 			"status":      brand.Status,
+			"approved":    brand.IsApproved,
 		},
 	})
 }
@@ -248,21 +250,24 @@ func AdminBrandNew(ctx *context.Context) {
 	}
 	ctx.Data["Title"], ctx.Data["PageIsAdminODMBrands"] = "新增品牌", true
 	ctx.Data["BrandForm"] = odm_service.BrandInput{Status: odm_model.BrandStatusEnabled}
+	ctx.Data["ApprovalSubmitToken"] = odm_service.NewApprovalTraceID()
 	ctx.HTML(http.StatusOK, tplAdminBrandEdit)
 }
 
 func AdminBrandCreate(ctx *context.Context) {
 	input := readBrandInput(ctx)
-	if _, err := odm_service.CreateBrand(ctx, ctx.Doer, input); err != nil {
+	brand, err := odm_service.CreateBrand(ctx, ctx.Doer, input)
+	if err != nil {
 		ctx.Data["Title"], ctx.Data["PageIsAdminODMBrands"] = "新增品牌", true
 		ctx.Data["BrandForm"], ctx.Data["ErrorMsg"] = input, err.Error()
+		ctx.Data["ApprovalSubmitToken"] = odm_service.NewApprovalTraceID()
 		if !loadBrandCustomers(ctx, input.CustomerID) {
 			return
 		}
 		ctx.HTML(http.StatusOK, tplAdminBrandEdit)
 		return
 	}
-	ctx.Flash.Success("品牌创建成功")
+	reportApprovalStatus(ctx, "品牌「"+brand.BrandName+"」创建成功", brand.IsApproved)
 	ctx.Redirect(setting.AppSubURL + "/-/admin/odm/brands")
 }
 

@@ -31,6 +31,12 @@ type MaterialInput struct {
 	Status               string
 	Remark               string
 	Attributes           map[int64]string
+	// CreatedBy is the initiator of the create. It starts the approval instance
+	// and is filled by every create entry point.
+	CreatedBy int64
+	// SubmitToken is the rendered form token; it makes a double submit a single
+	// approval instance.
+	SubmitToken string
 }
 
 func ListMaterials(ctx context.Context, opts odm_model.MaterialListOptions) ([]*odm_model.Material, int64, error) {
@@ -183,18 +189,16 @@ func ListMaterialProductParticipations(ctx context.Context, doer *user_model.Use
 	return items, nil
 }
 
-func CreateMaterial(ctx context.Context, input MaterialInput) error {
-	_, err := createMaterialRecord(ctx, input, nil)
-	return err
+// CreateMaterial stores one material. The returned row carries IsApproved so
+// callers can tell a live record from one waiting for approval.
+func CreateMaterial(ctx context.Context, input MaterialInput) (*odm_model.Material, error) {
+	return createMaterialRecord(ctx, input, nil)
 }
 
 func createMaterialRecord(ctx context.Context, input MaterialInput, draftKey *string) (*odm_model.Material, error) {
 	var result *odm_model.Material
 	input.normalize()
 
-	if err := guardNoApprovalFlow(ctx, "material"); err != nil {
-		return nil, err
-	}
 	if err := input.Validate(true); err != nil {
 		return nil, err
 	}
@@ -218,40 +222,61 @@ func createMaterialRecord(ctx context.Context, input MaterialInput, draftKey *st
 		return nil, err
 	}
 
-	err = db.WithTx(ctx, func(txCtx context.Context) error {
-		material := &odm_model.Material{
-			Model: input.Model, Manufacturer: input.Manufacturer, SourceDraftUUID: draftKey, InquiryStatus: odm_model.MaterialInquiryPending,
-			MaterialCode:         input.MaterialCode,
-			MaterialName:         input.MaterialName,
-			CategoryID:           input.CategoryID,
-			Specification:        input.Specification,
-			Unit:                 input.Unit,
-			SupplierID:           input.SupplierID,
-			SupplierMaterialCode: input.SupplierMaterialCode,
-			Brand:                input.Brand,
-			ShelfLifeDays:        input.ShelfLifeDays,
-			PurchasePrice:        input.PurchasePrice,
-			Currency:             input.Currency,
-			MinPurchaseQty:       input.MinPurchaseQty,
-			StorageCondition:     input.StorageCondition,
-			Status:               input.Status,
-			Remark:               input.Remark,
-		}
+	initiator, err := approvalInitiatorOf(ctx, input.CreatedBy)
+	if err != nil {
+		return nil, err
+	}
 
-		if err := odm_model.CreateMaterial(txCtx, material); err != nil {
-			return err
-		}
+	_, err = CreateBusinessWithApproval(ctx, ApprovalCreateRequest{
+		BusinessType: "material",
+		Title:        input.MaterialName,
+		Initiator:    initiator,
+		SubmitToken:  input.SubmitToken,
+		Store: func(txCtx context.Context, pending bool) (int64, string, error) {
+			material := &odm_model.Material{
+				Model: input.Model, Manufacturer: input.Manufacturer, SourceDraftUUID: draftKey, InquiryStatus: odm_model.MaterialInquiryPending,
+				MaterialCode:         input.MaterialCode,
+				MaterialName:         input.MaterialName,
+				CategoryID:           input.CategoryID,
+				Specification:        input.Specification,
+				Unit:                 input.Unit,
+				SupplierID:           input.SupplierID,
+				SupplierMaterialCode: input.SupplierMaterialCode,
+				Brand:                input.Brand,
+				ShelfLifeDays:        input.ShelfLifeDays,
+				PurchasePrice:        input.PurchasePrice,
+				Currency:             input.Currency,
+				MinPurchaseQty:       input.MinPurchaseQty,
+				StorageCondition:     input.StorageCondition,
+				Status:               input.Status,
+				Remark:               input.Remark,
+				IsApproved:           !pending,
+			}
 
-		for _, value := range attributeValues {
-			value.MaterialID = material.ID
-		}
-		result = material
-		return odm_model.CreateAttributeValues(txCtx, attributeValues)
+			if err := odm_model.CreateMaterial(txCtx, material); err != nil {
+				return 0, "", err
+			}
+
+			for _, value := range attributeValues {
+				value.MaterialID = material.ID
+			}
+			if err := odm_model.CreateAttributeValues(txCtx, attributeValues); err != nil {
+				return 0, "", err
+			}
+			result = material
+			return material.ID, material.MaterialName, nil
+		},
 	})
-	return result, err
+	if err != nil {
+		return nil, err
+	}
+	return result, nil
 }
 
 func UpdateMaterial(ctx context.Context, id int64, input MaterialInput) error {
+	if err := EnsureBusinessWritable(ctx, "material", id); err != nil {
+		return err
+	}
 	material, err := odm_model.GetMaterialByID(ctx, id)
 	if err != nil {
 		return err
@@ -299,6 +324,9 @@ func UpdateMaterial(ctx context.Context, id int64, input MaterialInput) error {
 }
 
 func SetMaterialStatus(ctx context.Context, id int64, status string) error {
+	if err := EnsureBusinessWritable(ctx, "material", id); err != nil {
+		return err
+	}
 	if status != "enabled" && status != "disabled" {
 		return fmt.Errorf("物料状态不正确")
 	}

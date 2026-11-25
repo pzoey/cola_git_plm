@@ -27,6 +27,9 @@ type LeadInput struct {
 	ExpectedCloseAt  string
 	OwnerID          int64
 	CreatedBy        int64
+	// SubmitToken is the rendered form token; it makes a double submit a single
+	// approval instance.
+	SubmitToken string
 }
 
 type LeadView struct {
@@ -149,9 +152,6 @@ func CreateLead(ctx context.Context, doer *user_model.User, input LeadInput) (*o
 	if doer == nil || doer.ID <= 0 {
 		return nil, fmt.Errorf("请先登录")
 	}
-	if err := guardNoApprovalFlow(ctx, "lead"); err != nil {
-		return nil, err
-	}
 	if input.CreatedBy <= 0 {
 		input.CreatedBy = doer.ID
 	}
@@ -172,28 +172,51 @@ func CreateLead(ctx context.Context, doer *user_model.User, input LeadInput) (*o
 			return nil, err
 		}
 	}
-	item := &odm_model.Lead{
-		LeadCode:          fmt.Sprintf("LEAD-%d", time.Now().UnixNano()),
-		Name:              input.Name,
-		CustomerID:        input.CustomerID,
-		RequirementID:     input.RequirementID,
-		ProjectID:         input.ProjectID,
-		ProductVersionID:  input.ProductVersionID,
-		SalesExpectation:  input.SalesExpectation,
-		TargetQuantity:    input.TargetQuantity,
-		ExpectedAmountFen: amountFen,
-		ExpectedCloseAt:   closeAt,
-		OwnerID:           input.OwnerID,
-		Status:            odm_model.LeadStatusOpen,
-		CreatedBy:         input.CreatedBy,
+	item := new(odm_model.Lead)
+	result, err := CreateBusinessWithApproval(ctx, ApprovalCreateRequest{
+		BusinessType: "lead",
+		Title:        input.Name,
+		Initiator:    doer,
+		SubmitToken:  input.SubmitToken,
+		Store: func(ctx context.Context, pending bool) (int64, string, error) {
+			lead := &odm_model.Lead{
+				LeadCode:          fmt.Sprintf("LEAD-%d", time.Now().UnixNano()),
+				Name:              input.Name,
+				CustomerID:        input.CustomerID,
+				RequirementID:     input.RequirementID,
+				ProjectID:         input.ProjectID,
+				ProductVersionID:  input.ProductVersionID,
+				SalesExpectation:  input.SalesExpectation,
+				TargetQuantity:    input.TargetQuantity,
+				ExpectedAmountFen: amountFen,
+				ExpectedCloseAt:   closeAt,
+				OwnerID:           input.OwnerID,
+				Status:            odm_model.LeadStatusOpen,
+				IsApproved:        !pending,
+				CreatedBy:         input.CreatedBy,
+			}
+			if _, err := db.GetEngine(ctx).Insert(lead); err != nil {
+				return 0, "", fmt.Errorf("创建线索失败：%w", err)
+			}
+			*item = *lead
+			return lead.ID, lead.Name, nil
+		},
+	})
+	if err != nil {
+		return nil, err
 	}
-	if _, err := db.GetEngine(ctx).Insert(item); err != nil {
-		return nil, fmt.Errorf("创建线索失败：%w", err)
+	if item.ID == 0 && result != nil && result.BusinessID > 0 {
+		if loaded, loadErr := odm_model.GetLeadByID(ctx, result.BusinessID); loadErr == nil {
+			item = loaded
+		}
 	}
 	return item, nil
 }
 
 func UpdateLead(ctx context.Context, doer *user_model.User, id int64, input LeadInput) error {
+	if err := EnsureBusinessWritable(ctx, "lead", id); err != nil {
+		return err
+	}
 	lead, err := GetReadableLead(ctx, doer, id)
 	if err != nil {
 		return err
@@ -276,6 +299,9 @@ func AddLeadFollowup(ctx context.Context, doer *user_model.User, leadID int64, c
 }
 
 func DeleteLead(ctx context.Context, doer *user_model.User, id int64) error {
+	if err := EnsureBusinessWritable(ctx, "lead", id); err != nil {
+		return err
+	}
 	return db.WithTx(ctx, func(ctx context.Context) error {
 		lead, err := GetReadableLead(ctx, doer, id)
 		if err != nil {

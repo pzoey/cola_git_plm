@@ -91,6 +91,9 @@ func CreateSupplier(ctx context.Context, actor *user_model.User, input SupplierI
 }
 
 func UpdateSupplier(ctx context.Context, actor *user_model.User, id int64, input SupplierInput) error {
+	if err := EnsureBusinessWritable(ctx, "supplier", id); err != nil {
+		return err
+	}
 	supplier, err := odm_model.GetSupplierByID(ctx, id)
 	if err != nil {
 		return err
@@ -133,10 +136,16 @@ func SetSupplierStatus(ctx context.Context, id int64, status string) error {
 	if status != "enabled" && status != "disabled" {
 		return fmt.Errorf("供应商状态不正确")
 	}
+	if err := EnsureBusinessWritable(ctx, "supplier", id); err != nil {
+		return err
+	}
 	return odm_model.UpdateSupplierStatus(ctx, id, status)
 }
 
 func RemoveSupplier(ctx context.Context, actor *user_model.User, id int64) error {
+	if err := EnsureBusinessWritable(ctx, "supplier", id); err != nil {
+		return err
+	}
 	before, err := odm_model.GetSupplierByID(ctx, id)
 	if err != nil {
 		return err

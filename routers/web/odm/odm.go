@@ -29,6 +29,18 @@ func reportApprovalResult(ctx *context.Context, success string, result *odm_serv
 	}
 }
 
+// reportApprovalStatus reports the create outcome of a business object whose
+// service returns the stored row instead of an ApprovalCreateResult. A pending
+// row stays invisible to other users until the approval passes, so the two
+// cases must not show the same message.
+func reportApprovalStatus(ctx *context.Context, success string, approved bool) {
+	if approved {
+		ctx.Flash.Success(success)
+		return
+	}
+	ctx.Flash.Info("已提交审批，审批通过后正式生效，审批期间不能修改或删除")
+}
+
 // Index renders the ODM workspace homepage.
 func Index(ctx *context.Context) {
 	data, err := odm_service.GetWorkbenchData(ctx, ctx.Doer)

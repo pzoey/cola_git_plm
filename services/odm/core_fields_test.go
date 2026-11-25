@@ -253,7 +253,8 @@ func TestCoreMaterialFieldsAndMultiSelect(t *testing.T) {
 	input := MaterialInput{MaterialCode: "CORE-MATERIAL", MaterialName: "完整字段物料", CategoryID: category.ID, SupplierID: supplier.ID,
 		Specification: "规格", Unit: "个", SupplierMaterialCode: "S-1", Brand: "品牌", ShelfLifeDays: 365, PurchasePrice: 12.5,
 		Currency: "CNY", MinPurchaseQty: 10, StorageCondition: "阴凉", Status: "enabled", Remark: "备注", Attributes: map[int64]string{attribute.ID: `["a,b","c"]`}}
-	require.NoError(t, CreateMaterial(ctx, input))
+	_, err = CreateMaterial(ctx, input)
+	require.NoError(t, err)
 	item := new(odm_model.Material)
 	has, err := db.GetEngine(ctx).Where("material_code = ?", input.MaterialCode).Get(item)
 	require.NoError(t, err)

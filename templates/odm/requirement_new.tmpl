@@ -22,6 +22,7 @@
 
 		<form class="ui form odm-project-new-form odm-requirement-new-form" method="post" enctype="multipart/form-data" action="{{AppSubUrl}}/odm/requirements{{if .IsEdit}}/{{.Requirement.ID}}/edit{{end}}">
 			{{.CsrfTokenHtml}}
+			{{if and (not .IsEdit) .ApprovalSubmitToken}}<input type="hidden" name="submit_token" value="{{.ApprovalSubmitToken}}">{{end}}
 
 			<section class="odm-project-new-card" aria-labelledby="odm-requirement-new-association">
 				<h2 id="odm-requirement-new-association">{{svg "octicon-organization" 16}} 客户与来源</h2>

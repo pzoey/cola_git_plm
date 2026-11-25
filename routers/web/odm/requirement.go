@@ -94,7 +94,7 @@ func RequirementCreate(ctx *context.Context) {
 		renderRequirementFields(ctx, nil, input, ownerName)
 		return
 	}
-	ctx.Flash.Success("客户需求已登记")
+	reportApprovalStatus(ctx, "客户需求已登记", item.IsApproved)
 	ctx.Redirect(setting.AppSubURL + "/odm/requirements/" + strconv.FormatInt(item.ID, 10))
 }
 

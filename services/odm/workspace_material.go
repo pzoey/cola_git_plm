@@ -187,7 +187,11 @@ func applyWorkspaceMaterials(ctx context.Context, w *odm_model.CommitWorkspace) 
 				return err
 			}
 			if !exists {
-				material, err = createMaterialRecord(tx, d.Input, &d.UUID)
+				// The workspace owner is the initiator: a material created here is
+				// still an approval request, not an already approved record.
+				input := d.Input
+				input.CreatedBy = w.OwnerUserID
+				material, err = createMaterialRecord(tx, input, &d.UUID)
 				if err != nil {
 					return err
 				}

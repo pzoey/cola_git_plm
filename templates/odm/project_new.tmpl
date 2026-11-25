@@ -22,6 +22,7 @@
 
 		<form class="ui form odm-project-new-form ignore-dirty" method="post" action="{{AppSubUrl}}/odm/projects{{if .IsEdit}}/{{.Project.ID}}/edit{{end}}">
 			{{.CsrfTokenHtml}}
+			{{if and (not .IsEdit) .ApprovalSubmitToken}}<input type="hidden" name="submit_token" value="{{.ApprovalSubmitToken}}">{{end}}
 
 			<section class="odm-project-new-card" aria-labelledby="odm-project-new-basics">
 				<h2 id="odm-project-new-basics">{{svg "octicon-project" 16}} 基本信息</h2>
@@ -116,6 +117,7 @@
 			<form method="post" action="{{AppSubUrl}}/odm/brands/new" id="odm-brand-create-form">
 				{{.CsrfTokenHtml}}
 				<input type="hidden" name="customer_id" value="{{.Form.CustomerID}}">
+				<input type="hidden" name="submit_token" value="{{.ApprovalSubmitToken}}-brand">
 				<h2 id="odm-brand-create-title">新增品牌</h2>
 				<p class="odm-brand-dialog-help" id="odm-brand-create-customer">所属客户将从当前机会点带入，保存后自动选中新品牌。</p>
 				<div class="field">
@@ -131,6 +133,7 @@
 					<textarea id="odm-brand-create-desc" name="description" rows="3" maxlength="2000"></textarea>
 				</div>
 				<p class="odm-brand-dialog-error" id="odm-brand-create-error" role="alert" hidden></p>
+				<p class="odm-brand-dialog-info" id="odm-brand-create-info" role="status" hidden></p>
 				<div class="odm-brand-dialog-actions">
 					<button type="button" class="odm-project-secondary-button" id="odm-brand-create-cancel">取消</button>
 					<button type="submit" class="odm-project-primary-button" id="odm-brand-create-submit">创建并选用</button>
@@ -150,6 +153,7 @@
 .odm-brand-dialog h2 { margin: 0 0 4px; font-size: 1.0625rem; }
 .odm-brand-dialog-help { margin: 0 0 12px; color: var(--color-text-light-2); font-size: .8125rem; }
 .odm-brand-dialog-error { margin: 0 0 8px; color: var(--color-red); font-size: .8125rem; }
+.odm-brand-dialog-info { margin: 0 0 8px; color: var(--color-text-light-2); font-size: .8125rem; }
 .odm-brand-dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
 .odm-brand-dialog fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 </style>
@@ -191,6 +195,7 @@
 	const form = document.getElementById('odm-brand-create-form');
 	const customerField = form.querySelector('input[name="customer_id"]');
 	const errorBox = document.getElementById('odm-brand-create-error');
+	const infoBox = document.getElementById('odm-brand-create-info');
 	const submitButton = document.getElementById('odm-brand-create-submit');
 
 	function syncDialogCustomer() {
@@ -218,6 +223,7 @@
 		syncDialogCustomer();
 		submitButton.disabled = true; // guard against double submit
 		errorBox.hidden = true;
+		infoBox.hidden = true;
 		try {
 			const response = await fetch(form.action, {
 				method: 'POST',
@@ -232,6 +238,13 @@
 				return;
 			}
 			const brand = payload.data;
+			if (!brand.approved) {
+				// The new brand waits for approval, so it cannot be attached yet.
+				infoBox.textContent = '品牌「' + brand.name + '」已提交审批，通过后才能在机会点中选用。';
+				infoBox.hidden = false;
+				form.reset();
+				return;
+			}
 			const option = document.createElement('option');
 			option.value = String(brand.id);
 			option.dataset.customerId = String(brand.customer_id);

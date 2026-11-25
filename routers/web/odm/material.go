@@ -128,6 +128,7 @@ func MaterialNew(ctx *context.Context) {
 	ctx.Data["Title"] = "新增物料"
 	ctx.Data["SelectedCategoryID"] = categoryID
 	ctx.Data["PageIsAdminODMMaterials"] = true
+	ctx.Data["ApprovalSubmitToken"] = odm_service.NewApprovalTraceID()
 
 	ctx.HTML(http.StatusOK, tplMaterialEdit)
 }
@@ -276,15 +277,16 @@ func loadMaterialEditData(
 
 // MaterialCreate handles material creation.
 func MaterialCreate(ctx *context.Context) {
+	var material *odm_model.Material
 	input, err := readMaterialInput(ctx)
 	if err == nil {
-		err = odm_service.CreateMaterial(ctx, input)
+		material, err = odm_service.CreateMaterial(ctx, input)
 	}
 	if err != nil {
 		renderMaterialInputError(ctx, nil, input, err)
 		return
 	}
-	ctx.Flash.Success("物料创建成功")
+	reportApprovalStatus(ctx, "物料创建成功", material.IsApproved)
 	ctx.Redirect(setting.AppSubURL + "/-/admin/odm/materials")
 }
 
@@ -388,6 +390,8 @@ func readMaterialInput(ctx *context.Context) (odm_service.MaterialInput, error) 
 		Status:               ctx.FormTrim("status"),
 		Remark:               ctx.FormTrim("remark"),
 		Attributes:           make(map[int64]string),
+		CreatedBy:            ctx.Doer.ID,
+		SubmitToken:          ctx.FormString("submit_token"),
 	}
 
 	if err := ctx.Req.ParseForm(); err != nil {

@@ -94,6 +94,9 @@ func CreateCustomer(ctx context.Context, actor *user_model.User, input CustomerI
 }
 
 func UpdateCustomer(ctx context.Context, actor *user_model.User, id int64, input CustomerInput) error {
+	if err := EnsureBusinessWritable(ctx, "customer", id); err != nil {
+		return err
+	}
 	customer, err := odm_model.GetCustomerByID(ctx, id)
 	if err != nil {
 		return err
@@ -137,10 +140,16 @@ func SetCustomerStatus(ctx context.Context, id int64, status string) error {
 	if status != "enabled" && status != "disabled" {
 		return fmt.Errorf("客户状态不正确")
 	}
+	if err := EnsureBusinessWritable(ctx, "customer", id); err != nil {
+		return err
+	}
 	return odm_model.UpdateCustomerStatus(ctx, id, status)
 }
 
 func RemoveCustomer(ctx context.Context, actor *user_model.User, id int64) error {
+	if err := EnsureBusinessWritable(ctx, "customer", id); err != nil {
+		return err
+	}
 	return db.WithTx(ctx, func(ctx context.Context) error {
 		customer, err := odm_model.GetCustomerByID(ctx, id)
 		if err != nil {

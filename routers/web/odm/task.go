@@ -133,6 +133,7 @@ func TaskNew(ctx *context.Context) {
 	}
 
 	ctx.Data["Title"] = "创建任务"
+	ctx.Data["ApprovalSubmitToken"] = odm_service.NewApprovalTraceID()
 	ctx.HTML(http.StatusOK, tplTaskNew)
 }
 
@@ -169,7 +170,7 @@ func TaskCreate(ctx *context.Context) {
 		return
 	}
 
-	ctx.Flash.Success("任务已创建")
+	reportApprovalStatus(ctx, "任务已创建", task.IsApproved)
 	ctx.Redirect(fmt.Sprintf("%s/odm/tasks/%d", setting.AppSubURL, task.ID))
 }
 
@@ -278,7 +279,10 @@ func createManualProjectTask(
 		return nil, err
 	}
 	task.StartedAt = startedAt
-	if err := odm_service.CreateProjectTask(ctx, ctx.Doer, task); err != nil {
+	// The task is built from form fields, so the rendered submit token travels
+	// on the context instead of the model.
+	taskCtx := odm_service.WithApprovalSubmitToken(ctx, ctx.FormString("submit_token"))
+	if err := odm_service.CreateProjectTask(taskCtx, ctx.Doer, task); err != nil {
 		return nil, err
 	}
 	return task, nil

@@ -46,6 +46,9 @@ func EnsureCanReadRequirement(ctx context.Context, doer *user_model.User, item *
 
 // UpdateRequirement edits content and responsibility without rewriting its source.
 func UpdateRequirement(ctx context.Context, doer *user_model.User, id int64, input RequirementInput) error {
+	if err := EnsureBusinessWritable(ctx, "requirement", id); err != nil {
+		return err
+	}
 	item, err := odm_model.GetProjectRequirementByID(ctx, id)
 	if err != nil {
 		return err
@@ -169,6 +172,9 @@ func SaveProjectType(ctx context.Context, id int64, name, status string, sortOrd
 // UpdateProjectMainInfo only changes the existing project's business fields.
 // Owner/team-leader synchronization follows project creation; lifecycle and source relationships remain separate.
 func UpdateProjectMainInfo(ctx context.Context, doer *user_model.User, id int64, input CreateProjectInput) error {
+	if err := EnsureBusinessWritable(ctx, "project", id); err != nil {
+		return err
+	}
 	if err := EnsureCanReadProject(ctx, doer, id); err != nil {
 		return err
 	}

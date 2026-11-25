@@ -61,6 +61,38 @@ func requireApprovalActor(actor *user_model.User) error {
 	return nil
 }
 
+type approvalSubmitTokenKey struct{}
+
+// WithApprovalSubmitToken carries the rendered form token for create paths
+// whose service signature has no room for it (a task built from a form model,
+// for example). An explicit request field always wins.
+func WithApprovalSubmitToken(ctx context.Context, token string) context.Context {
+	token = strings.TrimSpace(token)
+	if token == "" {
+		return ctx
+	}
+	return context.WithValue(ctx, approvalSubmitTokenKey{}, token)
+}
+
+func approvalSubmitTokenOf(ctx context.Context) string {
+	token, _ := ctx.Value(approvalSubmitTokenKey{}).(string)
+	return token
+}
+
+// approvalInitiatorOf loads the user that performs a create, for the create
+// paths that only carry a user id. An approval instance always needs a real
+// user, and a missing one must fail instead of falling back to auto approval.
+func approvalInitiatorOf(ctx context.Context, userID int64) (*user_model.User, error) {
+	if userID <= 0 {
+		return nil, errors.New("当前用户无效")
+	}
+	user, err := user_model.GetUserByID(ctx, userID)
+	if err != nil {
+		return nil, fmt.Errorf("查找当前用户失败: %w", err)
+	}
+	return user, nil
+}
+
 // guardNoApprovalFlow keeps a create path that is not wired to the approval
 // service from silently storing an approved row while a flow is enabled.
 func guardNoApprovalFlow(ctx context.Context, objectCode string) error {
@@ -80,6 +112,9 @@ func guardNoApprovalFlow(ctx context.Context, objectCode string) error {
 func CreateBusinessWithApproval(ctx context.Context, req ApprovalCreateRequest) (*ApprovalCreateResult, error) {
 	if err := requireApprovalActor(req.Initiator); err != nil {
 		return nil, err
+	}
+	if req.SubmitToken == "" {
+		req.SubmitToken = approvalSubmitTokenOf(ctx)
 	}
 	if req.Store == nil {
 		return nil, errors.New("缺少业务对象写入实现")

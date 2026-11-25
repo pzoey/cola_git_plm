@@ -26,6 +26,9 @@ type BrandInput struct {
 	Description string
 	LogoURL     string
 	Status      string
+	// SubmitToken is the rendered form token; it makes a double submit a single
+	// approval instance.
+	SubmitToken string
 }
 
 func (input *BrandInput) normalize() {
@@ -177,9 +180,6 @@ func CreateBrand(ctx context.Context, actor *user_model.User, input BrandInput) 
 	if err := ensureCanCreateBrand(ctx, actor); err != nil {
 		return nil, err
 	}
-	if err := guardNoApprovalFlow(ctx, "brand"); err != nil {
-		return nil, err
-	}
 	input.normalize()
 	if err := input.Validate(); err != nil {
 		return nil, err
@@ -192,31 +192,43 @@ func CreateBrand(ctx context.Context, actor *user_model.User, input BrandInput) 
 		return nil, fmt.Errorf("所属客户已停用，不能新增品牌")
 	}
 
-	var created *odm_model.Brand
-	err = db.WithTx(ctx, func(ctx context.Context) error {
-		exists, err := odm_model.BrandNameExists(ctx, input.CustomerID, input.BrandName, 0)
-		if err != nil {
-			return err
-		}
-		if exists {
-			return fmt.Errorf("该客户下已存在同名品牌")
-		}
-		brand := &odm_model.Brand{
-			CustomerID:  input.CustomerID,
-			BrandName:   input.BrandName,
-			Description: input.Description,
-			LogoURL:     input.LogoURL,
-			Status:      input.Status,
-			CreatedBy:   actor.ID,
-		}
-		if err := odm_model.CreateBrand(ctx, brand); err != nil {
-			return err
-		}
-		created = brand
-		return nil
+	created := new(odm_model.Brand)
+	result, err := CreateBusinessWithApproval(ctx, ApprovalCreateRequest{
+		BusinessType: "brand",
+		Title:        input.BrandName,
+		Initiator:    actor,
+		SubmitToken:  input.SubmitToken,
+		Store: func(ctx context.Context, pending bool) (int64, string, error) {
+			exists, err := odm_model.BrandNameExists(ctx, input.CustomerID, input.BrandName, 0)
+			if err != nil {
+				return 0, "", err
+			}
+			if exists {
+				return 0, "", fmt.Errorf("该客户下已存在同名品牌")
+			}
+			brand := &odm_model.Brand{
+				CustomerID:  input.CustomerID,
+				BrandName:   input.BrandName,
+				Description: input.Description,
+				LogoURL:     input.LogoURL,
+				Status:      input.Status,
+				IsApproved:  !pending,
+				CreatedBy:   actor.ID,
+			}
+			if err := odm_model.CreateBrand(ctx, brand); err != nil {
+				return 0, "", err
+			}
+			*created = *brand
+			return brand.ID, brand.BrandName, nil
+		},
 	})
 	if err != nil {
 		return nil, err
+	}
+	if created.ID == 0 && result != nil && result.BusinessID > 0 {
+		if loaded, loadErr := odm_model.GetBrandByID(ctx, result.BusinessID); loadErr == nil {
+			created = loaded
+		}
 	}
 	return created, nil
 }
@@ -226,6 +238,9 @@ func CreateBrand(ctx context.Context, actor *user_model.User, input BrandInput) 
 func UpdateBrand(ctx context.Context, actor *user_model.User, id int64, input BrandInput) error {
 	if !CanManageBrand(actor) {
 		return ErrBrandPermission
+	}
+	if err := EnsureBusinessWritable(ctx, "brand", id); err != nil {
+		return err
 	}
 	brand, err := odm_model.GetBrandByID(ctx, id)
 	if err != nil {
@@ -280,6 +295,9 @@ func SetBrandStatus(ctx context.Context, actor *user_model.User, id int64, statu
 	if !odm_model.IsValidBrandStatus(status) {
 		return fmt.Errorf("品牌状态不正确")
 	}
+	if err := EnsureBusinessWritable(ctx, "brand", id); err != nil {
+		return err
+	}
 	if _, err := odm_model.GetBrandByID(ctx, id); err != nil {
 		return err
 	}
@@ -291,6 +309,9 @@ func SetBrandStatus(ctx context.Context, actor *user_model.User, id int64, statu
 func RemoveBrand(ctx context.Context, actor *user_model.User, id int64) error {
 	if !CanManageBrand(actor) {
 		return ErrBrandPermission
+	}
+	if err := EnsureBusinessWritable(ctx, "brand", id); err != nil {
+		return err
 	}
 	return db.WithTx(ctx, func(ctx context.Context) error {
 		brand, err := odm_model.GetBrandByID(ctx, id)

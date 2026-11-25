@@ -26,10 +26,6 @@ func CreateProjectTask(
 	if doer == nil || doer.ID <= 0 {
 		return fmt.Errorf("当前用户无效")
 	}
-	if err := guardNoApprovalFlow(ctx, "project_task"); err != nil {
-		return err
-	}
-
 	task.TaskTitle = strings.TrimSpace(task.TaskTitle)
 	task.TaskType = strings.TrimSpace(task.TaskType)
 	task.BranchName = strings.TrimSpace(task.BranchName)
@@ -104,11 +100,23 @@ func CreateProjectTask(
 	}
 	task.UpdatedAt = now
 
-	_, err := db.GetEngine(ctx).Insert(task)
-	if err != nil {
-		return fmt.Errorf("创建ODM任务失败: %w", err)
-	}
-	return nil
+	// The insert runs inside the approval request: with an enabled flow the row
+	// is stored unapproved and becomes visible only after the approval passes.
+	_, err := CreateBusinessWithApproval(ctx, ApprovalCreateRequest{
+		BusinessType: "project_task",
+		Title:        task.TaskTitle,
+		Initiator:    doer,
+		Store: func(ctx context.Context, pending bool) (int64, string, error) {
+			row := *task
+			row.IsApproved = !pending
+			if _, err := db.GetEngine(ctx).Insert(&row); err != nil {
+				return 0, "", fmt.Errorf("创建ODM任务失败: %w", err)
+			}
+			*task = row
+			return row.ID, row.TaskTitle, nil
+		},
+	})
+	return err
 }
 
 // GetProjectTaskByID returns a task by ID.
@@ -191,6 +199,9 @@ func UpdateProjectTaskStatus(
 	if taskID <= 0 {
 		return fmt.Errorf("任务ID无效")
 	}
+	if err := EnsureBusinessWritable(ctx, "project_task", taskID); err != nil {
+		return err
+	}
 	if err := validateTaskStatus(status); err != nil {
 		return err
 	}
@@ -255,6 +266,9 @@ func UpdateProjectTask(
 	taskID int64,
 	input UpdateProjectTaskInput,
 ) error {
+	if err := EnsureBusinessWritable(ctx, "project_task", taskID); err != nil {
+		return err
+	}
 	task, err := GetProjectTaskByID(ctx, taskID)
 	if err != nil {
 		return err

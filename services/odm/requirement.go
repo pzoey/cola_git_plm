@@ -28,12 +28,12 @@ type RequirementInput struct {
 	SourceType          string
 	SourceMailMessageID int64
 	SourceNote          string
+	// SubmitToken is the rendered form token; it makes a double submit a single
+	// approval instance.
+	SubmitToken string
 }
 
 func CreateRequirement(ctx context.Context, input RequirementInput) (*odm_model.ProjectRequirement, error) {
-	if err := guardNoApprovalFlow(ctx, "requirement"); err != nil {
-		return nil, err
-	}
 	if err := normalizeRequirementDescription(&input); err != nil {
 		return nil, err
 	}
@@ -77,18 +77,43 @@ func CreateRequirement(ctx context.Context, input RequirementInput) (*odm_model.
 	} else if input.SourceMailMessageID <= 0 {
 		return nil, fmt.Errorf("邮件来源缺少原始邮件")
 	}
-	item := &odm_model.ProjectRequirement{
-		RequirementCode: fmt.Sprintf("REQ-%d", time.Now().UnixNano()),
-		CustomerID:      input.CustomerID, ProjectID: input.ProjectID, ProductVersionID: input.ProductVersionID,
-		Title: input.Title, Description: input.Description, DescriptionFormat: input.DescriptionFormat, ExpectedResult: input.ExpectedResult,
-		AcceptanceCriteria: input.AcceptanceCriteria, RequirementType: input.RequirementType,
-		OwnerID: input.OwnerID, Status: odm_model.RequirementStatusOpen,
-		InternalReviewStatus: "not_started", CustomerConfirmStatus: "unconfirmed",
-		SourceType: sourceType, SourceMailMessageID: input.SourceMailMessageID, SourceNote: strings.TrimSpace(input.SourceNote),
-		CreatedBy: input.CreatedBy,
+	initiator, err := approvalInitiatorOf(ctx, input.CreatedBy)
+	if err != nil {
+		return nil, err
 	}
-	if _, err := db.GetEngine(ctx).Insert(item); err != nil {
-		return nil, fmt.Errorf("创建需求失败：%w", err)
+
+	item := new(odm_model.ProjectRequirement)
+	result, err := CreateBusinessWithApproval(ctx, ApprovalCreateRequest{
+		BusinessType: "requirement",
+		Title:        input.Title,
+		Initiator:    initiator,
+		SubmitToken:  input.SubmitToken,
+		Store: func(ctx context.Context, pending bool) (int64, string, error) {
+			requirement := &odm_model.ProjectRequirement{
+				RequirementCode: fmt.Sprintf("REQ-%d", time.Now().UnixNano()),
+				CustomerID:      input.CustomerID, ProjectID: input.ProjectID, ProductVersionID: input.ProductVersionID,
+				Title: input.Title, Description: input.Description, DescriptionFormat: input.DescriptionFormat, ExpectedResult: input.ExpectedResult,
+				AcceptanceCriteria: input.AcceptanceCriteria, RequirementType: input.RequirementType,
+				OwnerID: input.OwnerID, Status: odm_model.RequirementStatusOpen,
+				InternalReviewStatus: "not_started", CustomerConfirmStatus: "unconfirmed",
+				SourceType: sourceType, SourceMailMessageID: input.SourceMailMessageID, SourceNote: strings.TrimSpace(input.SourceNote),
+				IsApproved: !pending,
+				CreatedBy:  input.CreatedBy,
+			}
+			if _, err := db.GetEngine(ctx).Insert(requirement); err != nil {
+				return 0, "", fmt.Errorf("创建需求失败：%w", err)
+			}
+			*item = *requirement
+			return requirement.ID, requirement.Title, nil
+		},
+	})
+	if err != nil {
+		return nil, err
+	}
+	if item.ID == 0 && result != nil && result.BusinessID > 0 {
+		if loaded, loadErr := odm_model.GetProjectRequirementByID(ctx, result.BusinessID); loadErr == nil {
+			item = loaded
+		}
 	}
 	return item, nil
 }

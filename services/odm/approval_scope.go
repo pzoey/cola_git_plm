@@ -107,6 +107,39 @@ func EnsureBusinessReadable(ctx context.Context, doer *user_model.User, objectCo
 	return ErrBusinessNotApproved
 }
 
+// ErrBusinessPendingApproval is returned for a write on a record that is still
+// running through its create approval. A returned record is not pending, so it
+// can be corrected and resubmitted.
+var ErrBusinessPendingApproval = errors.New("该记录正在审批中，暂不能修改或删除")
+
+// EnsureBusinessWritable blocks every write on a record that waits for its
+// create approval. It is called by the update, status and delete entry points of
+// every object that supports approval, so the rule lives in one place.
+func EnsureBusinessWritable(ctx context.Context, objectCode string, objectID int64) error {
+	def, ok := BusinessObjectDefinitionByCode(objectCode)
+	if !ok || !def.SupportsApproval {
+		return nil
+	}
+	if objectID <= 0 {
+		return nil
+	}
+	approved, err := IsBusinessRecordApproved(ctx, objectCode, objectID)
+	if err != nil {
+		return err
+	}
+	if approved {
+		return nil
+	}
+	pending, err := odm_model.GetPendingApprovalInstanceByBusiness(ctx, objectCode, objectID)
+	if err != nil {
+		return err
+	}
+	if pending != nil {
+		return ErrBusinessPendingApproval
+	}
+	return nil
+}
+
 // IsBusinessRecordApproved reads the approval flag of one record.
 func IsBusinessRecordApproved(ctx context.Context, objectCode string, objectID int64) (bool, error) {
 	table, err := approvalTableName(objectCode)

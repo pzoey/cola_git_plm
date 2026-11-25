@@ -209,6 +209,9 @@ func ensureProjectMemberID(ctx context.Context, projectID, userID int64) error {
 }
 
 func ChangeProjectLifecycle(ctx context.Context, projectID, actorID int64, stage, state, note string) error {
+	if err := EnsureBusinessWritable(ctx, "project", projectID); err != nil {
+		return err
+	}
 	if err := ensureProjectMemberID(ctx, projectID, actorID); err != nil {
 		return err
 	}
@@ -396,12 +399,12 @@ type CreateProjectInput struct {
 	PlanEndDate    string
 	BrandID        int64
 	CreatedBy      int64
+	// SubmitToken is the rendered form token; it makes a double submit a single
+	// approval instance.
+	SubmitToken string
 }
 
 func CreateProject(ctx context.Context, input CreateProjectInput) (*odm_model.Project, error) {
-	if err := guardNoApprovalFlow(ctx, "project"); err != nil {
-		return nil, err
-	}
 	if err := ValidateProjectType(ctx, input.ProjectTypeID, 0); err != nil {
 		return nil, err
 	}
@@ -488,27 +491,52 @@ func CreateProject(ctx context.Context, input CreateProjectInput) (*odm_model.Pr
 		return nil, fmt.Errorf("机会点负责人无效")
 	}
 
-	project := &odm_model.Project{
-		ProjectTypeID:   input.ProjectTypeID,
-		ProjectCode:     input.ProjectCode,
-		ProjectName:     input.ProjectName,
-		CustomerID:      input.CustomerID,
-		CustomerName:    input.CustomerName,
-		BrandID:         input.BrandID,
-		OwnerID:         ownerID,
-		ProjectStatus:   input.ProjectStatus,
-		ProjectStage:    odm_model.ProjectStageDemand,
-		ProjectState:    odm_model.ProjectStateActive,
-		StageUpdatedAt:  time.Now(),
-		Description:     input.Description,
-		TargetQuantity:  input.TargetQuantity,
-		TargetAmountFen: amountFen,
-		PlanStartAt:     planStart,
-		PlanEndAt:       planEnd,
-		CreatedBy:       input.CreatedBy,
-	}
-	if err := odm_model.InsertProject(ctx, project); err != nil {
+	initiator, err := approvalInitiatorOf(ctx, input.CreatedBy)
+	if err != nil {
 		return nil, err
+	}
+
+	project := new(odm_model.Project)
+	result, err := CreateBusinessWithApproval(ctx, ApprovalCreateRequest{
+		BusinessType: "project",
+		Title:        input.ProjectName,
+		Initiator:    initiator,
+		SubmitToken:  input.SubmitToken,
+		Store: func(ctx context.Context, pending bool) (int64, string, error) {
+			item := &odm_model.Project{
+				ProjectTypeID:   input.ProjectTypeID,
+				ProjectCode:     input.ProjectCode,
+				ProjectName:     input.ProjectName,
+				CustomerID:      input.CustomerID,
+				CustomerName:    input.CustomerName,
+				BrandID:         input.BrandID,
+				OwnerID:         ownerID,
+				ProjectStatus:   input.ProjectStatus,
+				ProjectStage:    odm_model.ProjectStageDemand,
+				ProjectState:    odm_model.ProjectStateActive,
+				StageUpdatedAt:  time.Now(),
+				Description:     input.Description,
+				TargetQuantity:  input.TargetQuantity,
+				TargetAmountFen: amountFen,
+				PlanStartAt:     planStart,
+				PlanEndAt:       planEnd,
+				IsApproved:      !pending,
+				CreatedBy:       input.CreatedBy,
+			}
+			if err := odm_model.InsertProject(ctx, item); err != nil {
+				return 0, "", err
+			}
+			*project = *item
+			return item.ID, item.ProjectName, nil
+		},
+	})
+	if err != nil {
+		return nil, err
+	}
+	if project.ID == 0 && result != nil && result.BusinessID > 0 {
+		if loaded, loadErr := odm_model.GetProjectByID(ctx, result.BusinessID); loadErr == nil {
+			project = loaded
+		}
 	}
 	return project, nil
 }
