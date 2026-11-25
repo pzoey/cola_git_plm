@@ -1,4 +1,5 @@
 import {GET, request} from '../../modules/fetch.ts';
+import {initODMOrganizationAccounts} from './odm-organization-accounts.ts';
 import {dingTalkGet, openDingTalkPerson, type DingTalkConfig, type DingTalkPerson} from './odm-dingtalk.ts';
 
 type Department = {
@@ -84,6 +85,8 @@ export function initODMOrganization() {
     batch: element<HTMLDialogElement>(root, '[data-org-dialog="batch"]'),
     delete: element<HTMLDialogElement>(root, '[data-org-dialog="delete"]'),
   };
+
+  const accountTools = initODMOrganizationAccounts(root);
 
   let departments: Department[] = [];
   let scope: Scope = 'all';
@@ -404,6 +407,7 @@ export function initODMOrganization() {
     for (const name of ['department_id', 'supervisor_user_id', 'employment_status']) select(dialog, name).disabled = editedPersonReadOnly;
     element<HTMLElement>(dialog, '[data-relations-fields]').hidden = existing || editedPersonReadOnly;
     openDialog(dialog);
+    accountTools.showPerson(mode === 'edit' ? id : 0);
   }
 
   function runOpen(action: () => Promise<void>) {

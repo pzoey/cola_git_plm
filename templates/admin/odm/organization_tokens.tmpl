@@ -1,0 +1,26 @@
+<section data-account-tokens hidden class="ui segment" aria-labelledby="odm-account-tokens-title">
+	<h3 class="ui small header" id="odm-account-tokens-title">API Token</h3>
+	<p>Token 使用此用户账号的全部已有权限。管理 API 仍要求账号本身是系统管理员。</p>
+	<p>明文仅在创建成功时显示一次。撤销后从列表移除，立即无法再次认证。</p>
+	<p role="status" data-token-message></p>
+	<div class="odm-organization-table">
+		<table class="ui compact unstackable table">
+			<thead><tr><th>Token 名称</th><th>创建时间</th><th>状态</th><th>操作</th></tr></thead>
+			<tbody data-token-rows></tbody>
+		</table>
+	</div>
+	<div class="odm-organization-toolbar">
+		<button type="button" class="ui mini button" data-token-previous>上一页</button>
+		<span data-token-page></span>
+		<button type="button" class="ui mini button" data-token-next>下一页</button>
+	</div>
+	<form class="ui form" data-token-create>
+		<label class="field">Token 名称<input name="name" required maxlength="255" autocomplete="off" placeholder="例如 Cola Bot 客户需求助手"></label>
+		<button type="submit" class="ui small primary button">创建 Token</button>
+	</form>
+	<div data-token-secret hidden class="ui message">
+		<p>请立即复制并妥善保存，关闭人员详情后无法再次查看。</p>
+		<label class="field">新 Token<input data-token-value readonly autocomplete="off" spellcheck="false" aria-label="新建的 API Token"></label>
+		<button type="button" class="ui small button" data-token-copy>复制 Token</button>
+	</div>
+</section>

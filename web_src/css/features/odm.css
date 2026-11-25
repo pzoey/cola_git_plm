@@ -2444,6 +2444,19 @@ a.odm-stat-card.ui.segment:hover {
   background: rgb(0 0 0 / 45%);
 }
 
+.odm-organization dialog.odm-account-wide-dialog {
+  width: min(48rem, calc(100vw - 2rem));
+}
+
+.odm-organization [data-token-value] {
+  font-family: var(--fonts-monospace);
+}
+
+.odm-organization [data-digital-rows] td {
+  overflow-wrap: anywhere;
+  max-width: 18rem;
+}
+
 @media (width <= 900px) {
   .odm-organization-layout {
     grid-template-columns: 1fr;

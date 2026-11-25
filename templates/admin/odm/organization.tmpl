@@ -1,6 +1,9 @@
 {{template "admin/layout_head" (dict "pageClass" "admin odm")}}
 <section class="odm-organization ui form" data-organization="{{AppSubUrl}}/-/admin/odm/organization/data" data-dingtalk="{{AppSubUrl}}/-/admin/odm/dingtalk/data">
 	<h1 class="ui header">组织架构</h1>
+	<div class="odm-organization-toolbar">
+		<button type="button" class="ui small primary button" data-digital-open>设置数字员工</button>
+	</div>
 	{{template "admin/odm/dingtalk_sync" .}}
 	<p data-directory-authority></p>
 	<label>人员视图
@@ -148,7 +151,10 @@
 				<button type="button" class="ui button" data-dialog-close>取消</button>
 			</div>
 		</form>
+		{{template "admin/odm/organization_tokens" .}}
 	</dialog>
+
+	{{template "admin/odm/digital_employees" .}}
 
 	<dialog data-org-dialog="batch" aria-labelledby="odm-org-batch-title">
 		<form class="ui form">

@@ -474,6 +474,7 @@ func prepareMigrationTasks() []*migration {
 		newMigration(395, "Retire ODM project messaging and portal tables", v29.RemoveODMProjectMessaging),
 		newMigration(396, "Add ODM enterprise organization tables", v29.AddEnterpriseOrganization),
 		newMigration(397, "Add DingTalk enterprise application and directory synchronization", v29.AddDingTalkOrganizationSync),
+		newMigration(398, "Add ODM digital employee profiles for existing user accounts", v29.AddODMDigitalEmployee),
 	}
 	return preparedMigrations
 }

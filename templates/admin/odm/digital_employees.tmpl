@@ -1,0 +1,57 @@
+<dialog data-token-revoke aria-labelledby="odm-token-revoke-title">
+	<h2 class="ui header" id="odm-token-revoke-title">撤销 Token</h2>
+	<p data-token-revoke-description></p>
+	<p role="alert" data-token-revoke-error></p>
+	<div class="odm-organization-toolbar">
+		<button type="button" class="ui negative button" data-token-revoke-confirm>确认撤销</button>
+		<button type="button" class="ui button" data-token-revoke-close>取消</button>
+	</div>
+</dialog>
+
+<dialog data-digital-list aria-labelledby="odm-digital-list-title" class="odm-account-wide-dialog">
+	<h2 class="ui header" id="odm-digital-list-title">数字员工</h2>
+	<p>关联现有 PLM 用户账号，维护职责与技能，供后续 Cola Bot 使用。</p>
+	<form data-digital-filter class="odm-organization-toolbar">
+		<input type="search" name="q" aria-label="搜索数字员工" placeholder="数字员工名称、姓名或用户名">
+		<button type="submit" class="ui small button">查询</button>
+		<button type="button" class="ui small primary button" data-digital-new>新增 / 启用数字员工</button>
+	</form>
+	<p role="status" data-digital-list-message></p>
+	<div class="odm-organization-table">
+		<table class="ui compact unstackable table">
+			<thead><tr><th>名称</th><th>关联用户</th><th>简介</th><th>状态</th><th>操作</th></tr></thead>
+			<tbody data-digital-rows></tbody>
+		</table>
+	</div>
+	<div class="odm-organization-toolbar">
+		<button type="button" class="ui small button" data-digital-previous>上一页</button>
+		<span data-digital-page></span>
+		<button type="button" class="ui small button" data-digital-next>下一页</button>
+		<button type="button" class="ui button" data-digital-list-close>关闭</button>
+	</div>
+</dialog>
+
+<dialog data-digital-edit aria-labelledby="odm-digital-edit-title" class="odm-account-wide-dialog">
+	<form class="ui form" data-digital-form>
+		<h2 class="ui header" id="odm-digital-edit-title">数字员工信息</h2>
+		<p role="status" data-digital-edit-message></p>
+		<div data-digital-picker>
+			<div class="odm-organization-toolbar">
+				<input type="search" data-digital-user-search placeholder="姓名、用户名或邮箱" aria-label="查找关联用户">
+				<button type="button" class="ui small button" data-digital-user-find>搜索用户</button>
+			</div>
+		</div>
+		<label class="field">关联用户<select name="user_id" required></select></label>
+		<label class="field"><input type="checkbox" name="enabled"> 启用数字员工</label>
+		<label class="field">数字员工名称<input name="name" maxlength="255"></label>
+		<label class="field">简介<textarea name="summary" rows="2" maxlength="2000"></textarea></label>
+		<label class="field">技能描述<textarea name="skills" rows="10" maxlength="12000" placeholder="描述可以承担的工作、业务能力、操作范围及需要人工确认的事项。支持多行文本。"></textarea></label>
+		<label class="field">适用业务场景<textarea name="scenarios" rows="2" maxlength="2000"></textarea></label>
+		<label class="field">其他补充说明<textarea name="notes" rows="2" maxlength="2000"></textarea></label>
+		<p>此处维护数字员工资料。启用或停用不改变账号登录状态、业务权限及已有 Token。</p>
+		<div class="odm-organization-toolbar">
+			<button type="submit" class="ui primary button" data-digital-save>保存</button>
+			<button type="button" class="ui button" data-digital-edit-close>取消</button>
+		</div>
+	</form>
+</dialog>

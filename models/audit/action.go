@@ -199,6 +199,7 @@ var (
 
 	// Do not change the startup message anymore. We guarantee the stability of this message for
 	// users wanting to parse the log themselves to be able to trace back events across gitea versions.
+	ODMDigitalEmployeeChange = define("odm:digital-employee:change", "Changed digital employee information for user {user_id}.")
 	ODMDepartmentChange = define("odm:department:change", "Changed ODM department {department_id} ({operation}).")
 	ODMUserOrganizationChange = define("odm:user-organization:change", "Changed ODM organization assignment for user {user_id}.")
 

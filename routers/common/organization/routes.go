@@ -33,6 +33,7 @@ func Register(m *web.Router, wrap func(func(*context.Base)) any, accounts bool) 
 	m.Post("/organization/users/batch-department", wrap(movePeople))
 	m.Get("/organization/candidates", wrap(candidates))
 	if accounts {
+		registerAccountManagement(m, wrap)
 		m.Post("/organization/users", wrap(createAccount))
 		m.Patch("/organization/users/{id}/account", wrap(editAccount))
 	}
@@ -50,6 +51,8 @@ func respond(ctx *context.Base, status int, value any, err error) {
 	}
 	message := err.Error()
 	switch {
+	case errors.Is(err, odm.ErrOrganizationAdminRequired):
+		status = http.StatusForbidden
 	case errors.Is(err, util.ErrInvalidArgument):
 		status = http.StatusUnprocessableEntity
 	case errors.Is(err, util.ErrNotExist):
