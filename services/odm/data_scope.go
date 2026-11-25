@@ -213,7 +213,7 @@ func currentManagementFlag(ctx context.Context, userID int64) (bool, error) {
 		IsManagement bool `xorm:"is_management"`
 	}{}
 	exists, err := db.GetEngine(ctx).
-		Table(user_model.User{}.TableName()).
+		Table("user").
 		Where("id = ?", userID).
 		Cols("is_management").
 		Get(&flag)
@@ -473,7 +473,7 @@ func (env *dataScopeEnv) departmentSubtree(ctx context.Context) ([]int64, error)
 
 // departmentUserIDsCond selects the users that belong to the viewer's
 // department subtree. It is used as an IN sub-select.
-func (env *dataScopeEnv) departmentUserIDsCond(ctx context.Context) (builder.Cond, error) {
+func (env *dataScopeEnv) departmentUserIDsCond(ctx context.Context) (*builder.Builder, error) {
 	ids, err := env.departmentSubtree(ctx)
 	if err != nil {
 		return nil, err
@@ -512,7 +512,7 @@ func unassignedOrDepartmentUsersRule(column string) func(ctx context.Context, en
 
 // customerTeamCustomerIDsCond selects the customer IDs of the teams the user
 // belongs to.
-func customerTeamCustomerIDsCond(userID int64) builder.Cond {
+func customerTeamCustomerIDsCond(userID int64) *builder.Builder {
 	return builder.Select("customer_id").From("odm_customer_team_member").Where(builder.Eq{"user_id": userID})
 }
 
@@ -520,7 +520,7 @@ func customerTeamCond(userID int64) builder.Cond {
 	return builder.In("id", customerTeamCustomerIDsCond(userID))
 }
 
-func projectTeamProjectIDsCond(userID int64) builder.Cond {
+func projectTeamProjectIDsCond(userID int64) *builder.Builder {
 	return builder.Select("odm_project_team.project_id").
 		From("odm_project_team").
 		InnerJoin("odm_project_team_member", "odm_project_team_member.project_team_id = odm_project_team.id").
@@ -531,7 +531,7 @@ func projectTeamCond(userID int64) builder.Cond {
 	return builder.In("id", projectTeamProjectIDsCond(userID))
 }
 
-func productTeamProductIDsCond(userID int64) builder.Cond {
+func productTeamProductIDsCond(userID int64) *builder.Builder {
 	return builder.Select("odm_product_version.product_id").
 		From("product_team").
 		InnerJoin("product_team_member", "product_team_member.product_team_id = product_team.id").
@@ -539,7 +539,7 @@ func productTeamProductIDsCond(userID int64) builder.Cond {
 		Where(builder.Eq{"product_team_member.user_id": userID})
 }
 
-func productTeamVersionIDsCond(userID int64) builder.Cond {
+func productTeamVersionIDsCond(userID int64) *builder.Builder {
 	return builder.Select("product_team.product_version_id").
 		From("product_team").
 		InnerJoin("product_team_member", "product_team_member.product_team_id = product_team.id").
@@ -593,7 +593,7 @@ func projectTaskTeamCond(userID int64) builder.Cond {
 // departmentVersionIDsCond selects the product versions owned by the viewer's
 // department: a version is in scope when one of its product team members
 // belongs to the department subtree.
-func departmentVersionIDsCond(ctx context.Context, env *dataScopeEnv) (builder.Cond, error) {
+func departmentVersionIDsCond(ctx context.Context, env *dataScopeEnv) (*builder.Builder, error) {
 	users, err := env.departmentUserIDsCond(ctx)
 	if err != nil {
 		return nil, err
