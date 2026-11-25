@@ -13,6 +13,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"gitea.dev/models/db"
 	odm_model "gitea.dev/models/odm"
@@ -26,6 +27,9 @@ type DingTalkSettingsView struct {
 	Enabled   bool   `json:"enabled"`
 	HasSecret bool   `json:"has_secret"`
 	Revision  int64  `json:"revision"`
+	// LastSuccessAt and NextSyncAt expose the history-based schedule decision to the page.
+	LastSuccessAt *time.Time `json:"last_success_at"`
+	NextSyncAt    *time.Time `json:"next_sync_at"`
 }
 
 type DingTalkSettingsInput struct {
@@ -39,7 +43,7 @@ type DingTalkSettingsInput struct {
 
 type dingTalkConfig struct {
 	CorpID, ClientID, Secret string
-	Revision int64
+	Revision                 int64
 }
 
 func dingTalkSettings(ctx context.Context) (*odm_model.DingTalkSettings, error) {
@@ -69,8 +73,19 @@ func GetDingTalkSettings(ctx context.Context) (*DingTalkSettingsView, error) {
 	if err != nil {
 		return nil, err
 	}
+	// The page shows when the next automatic calibration is actually due, so an
+	// operator can tell why a restart did not trigger another full sync.
+	var lastSuccessAt, nextSyncAt *time.Time
+	if success, err := dingTalkLastLog(ctx, "success"); err != nil {
+		return nil, err
+	} else if success != nil {
+		finished := dingTalkSyncTime(success)
+		next := finished.Add(dingTalkSyncInterval)
+		lastSuccessAt, nextSyncAt = &finished, &next
+	}
 	return &DingTalkSettingsView{CorpID: row.CorpID, ClientID: row.ClientID, AgentID: row.AgentID,
-		Enabled: row.Enabled, HasSecret: row.SecretCipher != "", Revision: row.Revision}, nil
+		Enabled: row.Enabled, HasSecret: row.SecretCipher != "", Revision: row.Revision,
+		LastSuccessAt: lastSuccessAt, NextSyncAt: nextSyncAt}, nil
 }
 
 func dingTalkAEAD() (cipher.AEAD, error) {
@@ -197,7 +212,9 @@ func DingTalkSyncLogs(ctx context.Context, page int) ([]*odm_model.OrganizationS
 	return rows, err
 }
 
-func dingTalkBusy() error { return invalidOrg("钉钉同步正在执行，请稍后查看同步记录") }
+func dingTalkBusy() error {
+	return invalidOrg("钉钉同步正在执行，请稍后查看同步记录")
+}
 
 func dingTalkFailure(err error) string {
 	// All external errors are sanitized in dingtalk_client.go; DB errors are never sent to the directory UI.
@@ -211,5 +228,8 @@ func dingTalkFailure(err error) string {
 	return "组织同步未完成，本批次未应用。请检查服务器日志中的数据库或系统错误后重试。"
 }
 
-type dingTalkFetchError struct { cause error }
-	func (e *dingTalkFetchError) Error() string { return fmt.Sprintf("钉钉数据读取失败：%v", e.cause) }
+type dingTalkFetchError struct{ cause error }
+
+func (e *dingTalkFetchError) Error() string {
+	return fmt.Sprintf("钉钉数据读取失败：%v", e.cause)
+}

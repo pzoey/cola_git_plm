@@ -24,6 +24,15 @@ import (
 
 func nowUnix() int64 { return time.Now().Unix() }
 
+const (
+	// dingTalkSyncInterval is the normal calibration period. A scheduled or startup run
+	// only downloads the directory again when the last successful batch is older than this.
+	dingTalkSyncInterval = 24 * time.Hour
+	// dingTalkFailureCooldown keeps a crash-restart loop from retrying a failing full sync
+	// on every start. Manual and configuration runs ignore it.
+	dingTalkFailureCooldown = time.Hour
+)
+
 type dingTalkBatch struct {
 	Config *dingTalkConfig
 	Lease  string
@@ -58,7 +67,7 @@ func acquireDingTalkBatch(ctx context.Context, trigger string, actorID int64) (*
 		if err != nil {
 			return err
 		}
-		row.Lease, row.LeaseUntil = hex.EncodeToString(key), now.Add(30 * time.Minute).Unix()
+		row.Lease, row.LeaseUntil = hex.EncodeToString(key), now.Add(30*time.Minute).Unix()
 		if _, err := db.GetEngine(ctx).ID(1).Cols("lease", "lease_until").Update(row); err != nil {
 			return err
 		}
@@ -86,12 +95,23 @@ func StartDingTalkSync(ctx context.Context, trigger string, actorID int64) (int6
 	return batch.Log.ID, nil
 }
 
+// RunDingTalkSchedule is used both at startup and by the daily tick. The history table
+// decides whether another full sync is needed, so restarting the process does not
+// download the whole directory again.
 func RunDingTalkSchedule(ctx context.Context) error {
 	settings, err := dingTalkSettings(ctx)
 	if err != nil || !settings.Enabled {
 		return err
 	}
 	if settings.LeaseUntil > nowUnix() {
+		return nil
+	}
+	due, reason, err := dingTalkSyncDue(ctx, time.Now())
+	if err != nil {
+		return err
+	}
+	if !due {
+		log.Info("DingTalk organization sync skipped: %s", reason)
 		return nil
 	}
 	batch, err := acquireDingTalkBatch(ctx, "scheduled", 0)
@@ -101,8 +121,59 @@ func RunDingTalkSchedule(ctx context.Context) error {
 	return runDingTalkBatch(ctx, batch)
 }
 
+// dingTalkSyncTime is the moment a batch counts as finished; an unfinished batch falls
+// back to its start so a stale running entry cannot postpone every later calibration.
+func dingTalkSyncTime(row *odm_model.OrganizationSyncLog) time.Time {
+	if row.FinishedAt != nil && !row.FinishedAt.IsZero() {
+		return *row.FinishedAt
+	}
+	return row.StartedAt
+}
+
+func dingTalkLastLog(ctx context.Context, status string) (*odm_model.OrganizationSyncLog, error) {
+	rows := make([]*odm_model.OrganizationSyncLog, 0, 1)
+	query := db.GetEngine(ctx).Desc("id").Limit(1)
+	if status != "" {
+		query = query.Where("status = ?", status)
+	}
+	if err := query.Find(&rows); err != nil {
+		return nil, err
+	}
+	if len(rows) == 0 {
+		return nil, nil
+	}
+	return rows[0], nil
+}
+
+// dingTalkSyncDue reports whether the scheduled calibration still needs a full sync.
+func dingTalkSyncDue(ctx context.Context, now time.Time) (bool, string, error) {
+	success, err := dingTalkLastLog(ctx, "success")
+	if err != nil {
+		return false, "", err
+	}
+	if success != nil {
+		next := dingTalkSyncTime(success).Add(dingTalkSyncInterval)
+		if now.Before(next) {
+			return false, fmt.Sprintf("最近一次成功同步为批次 #%d（%s），未到 24 小时校准周期", success.ID, dingTalkSyncTime(success).Format("2006-01-02 15:04")), nil
+		}
+	}
+	latest, err := dingTalkLastLog(ctx, "")
+	if err != nil {
+		return false, "", err
+	}
+	if latest != nil {
+		if latest.Status == "running" {
+			return false, fmt.Sprintf("批次 #%d 正在执行", latest.ID), nil
+		}
+		if latest.Status == "failed" && now.Sub(dingTalkSyncTime(latest)) < dingTalkFailureCooldown {
+			return false, fmt.Sprintf("批次 #%d 刚刚失败，等待冷却后重试", latest.ID), nil
+		}
+	}
+	return true, "", nil
+}
+
 func runDingTalkBatch(parent context.Context, batch *dingTalkBatch) (runErr error) {
-	ctx, cancel := context.WithTimeout(parent, 20 * time.Minute)
+	ctx, cancel := context.WithTimeout(parent, 20*time.Minute)
 	defer cancel()
 	// Finish failure logs even when the request, scheduler or process shutdown context was canceled.
 	defer func() {
@@ -112,14 +183,14 @@ func runDingTalkBatch(parent context.Context, batch *dingTalkBatch) (runErr erro
 		if runErr == nil {
 			return
 		}
-		finishCtx, finishCancel := context.WithTimeout(context.Background(), 10 * time.Second)
+		finishCtx, finishCancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer finishCancel()
 		err := withOrganizationWrite(finishCtx, func(ctx context.Context) error {
 			now := time.Now()
 			_, err := db.GetEngine(ctx).Where("id = ? AND status = ?", batch.Log.ID, "running").
 				Cols("status", "finished_at", "message").Update(&odm_model.OrganizationSyncLog{
-					Status: "failed", FinishedAt: &now, Message: dingTalkFailure(runErr),
-				})
+				Status: "failed", FinishedAt: &now, Message: dingTalkFailure(runErr),
+			})
 			if err != nil {
 				return err
 			}
@@ -232,7 +303,9 @@ func applyDingTalkSnapshot(ctx context.Context, batch *dingTalkBatch, snapshot *
 			batch.Log.Added++
 		} else {
 			if _, err := db.GetEngine(ctx).ID(row.ID).Cols("name", "union_id", "mobile", "email", "job_number", "title", "supervisor_external_id",
-				"department_id", "employment_status", "sync_status", "sync_batch_id", "last_synced_at").Update(row); err != nil { return err }
+				"department_id", "employment_status", "sync_status", "sync_batch_id", "last_synced_at").Update(row); err != nil {
+				return err
+			}
 			if changed {
 				batch.Log.Updated++
 			}

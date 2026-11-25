@@ -3,6 +3,7 @@ import {GET, request} from '../../modules/fetch.ts';
 export type DingTalkConfig = {
   corp_id: string; client_id: string; agent_id: string;
   enabled: boolean; has_secret: boolean; revision: number;
+  last_success_at: string | null; next_sync_at: string | null;
 };
 type SyncLog = {
   id: number; status: string; trigger: string; started_at: string; finished_at: string | null;
@@ -98,9 +99,10 @@ export function initODMDingTalk() {
       if (page === 1) {
         const latest = logs[0];
         const state = {running: '同步中', success: '成功', failed: '失败'};
+        const next = config.next_sync_at ? ' · 下次自动同步不早于 ' + timeText(config.next_sync_at) : '';
         summary.textContent = (config.enabled ? '已启用 · ' : '未启用 · ') + (latest
           ? '最近同步：' + timeText(latest.started_at) + ' · ' + (state[latest.status as keyof typeof state] || latest.status) + ' · ' + latest.message
-          : '尚无同步记录');
+          : '尚无同步记录') + next;
         if (latest?.status === 'success' && latest.id !== lastSuccess) {
           lastSuccess = latest.id;
           document.dispatchEvent(new Event('odm-dingtalk-synced'));
