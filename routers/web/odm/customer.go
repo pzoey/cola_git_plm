@@ -258,8 +258,16 @@ func FrontCustomerDetail(ctx *context.Context) {
 		return
 	}
 	ctx.Data["CustomerTeam"] = team
+	brands, err := odm_service.ListCustomerBrands(ctx, customer.ID)
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+	ctx.Data["CustomerBrands"] = brands
 	canManage := odm_service.CanManageCustomerTeam(ctx.Doer)
 	ctx.Data["CanManageCustomerTeam"] = canManage
+	ctx.Data["CanCreateBrand"] = odm_service.CanCreateBrand(ctx.Doer)
+	ctx.Data["CanManageBrand"] = odm_service.CanManageBrand(ctx.Doer)
 	if canManage {
 		if !loadCustomerUsers(ctx, customer.OwnerID) {
 			return

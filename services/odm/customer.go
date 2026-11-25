@@ -106,6 +106,13 @@ func RemoveCustomer(ctx context.Context, id int64) error {
 		if count > 0 {
 			return fmt.Errorf("该客户已经关联线索，不能删除，请停用客户")
 		}
+		count, err = odm_model.CountBrandsByCustomer(ctx, id)
+		if err != nil {
+			return err
+		}
+		if count > 0 {
+			return fmt.Errorf("该客户下已有品牌资料，不能删除，请停用客户")
+		}
 		return odm_model.DeleteCustomer(ctx, id)
 	})
 }

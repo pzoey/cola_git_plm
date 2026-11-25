@@ -12,6 +12,7 @@
 			{{/* No links */}}
 		{{else if .IsSigned}}
 			<a class="item{{if .PageIsODMCustomers}} active{{end}}" href="{{AppSubUrl}}/odm/customers">客户</a>
+			<a class="item{{if .PageIsODMBrands}} active{{end}}" href="{{AppSubUrl}}/odm/brands">品牌</a>
 			<a class="item{{if .PageIsODMMail}} active{{end}}" href="{{AppSubUrl}}/user/settings/mail">邮件</a>
 			<a class="item{{if .PageIsODMRequirements}} active{{end}}" href="{{AppSubUrl}}/odm/requirements">需求</a>
 			<a class="item{{if .PageIsODMLeads}} active{{end}}" href="{{AppSubUrl}}/odm/leads">线索</a>

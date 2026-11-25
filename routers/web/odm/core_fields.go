@@ -189,7 +189,8 @@ func readProjectFields(ctx *context.Context) odm_service.CreateProjectInput {
 		OwnerName: ctx.FormTrim("owner_name"), ProjectTypeID: ctx.FormInt64("project_type_id"),
 		ProjectStatus: ctx.FormTrim("project_status"), Description: ctx.FormTrim("description"),
 		TargetQuantity: ctx.FormInt64("target_quantity"), TargetAmount: ctx.FormTrim("target_amount"),
-		PlanStartDate: ctx.FormTrim("plan_start_at"), PlanEndDate: ctx.FormTrim("plan_end_at"), CreatedBy: ctx.Doer.ID,
+		PlanStartDate: ctx.FormTrim("plan_start_at"), PlanEndDate: ctx.FormTrim("plan_end_at"),
+		BrandID: ctx.FormInt64("brand_id"), CreatedBy: ctx.Doer.ID,
 	}
 }
 
@@ -200,6 +201,11 @@ func renderProjectFields(ctx *context.Context, item *odm_model.Project, input od
 		return
 	}
 	types, err := odm_model.ListProjectTypes(ctx)
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+	brands, err := odm_service.ListProjectBrandOptions(ctx, item)
 	if err != nil {
 		ctx.ServerErrorAuto(err)
 		return
@@ -217,6 +223,7 @@ func renderProjectFields(ctx *context.Context, item *odm_model.Project, input od
 	}
 	ctx.Data["Project"], ctx.Data["IsEdit"] = item, item != nil
 	ctx.Data["Form"], ctx.Data["Customers"], ctx.Data["ProjectTypes"] = input, customers, types
+	ctx.Data["Brands"], ctx.Data["CanCreateBrand"] = brands, odm_service.CanCreateBrand(ctx.Doer)
 	ctx.HTML(http.StatusOK, tplProjectNew)
 }
 

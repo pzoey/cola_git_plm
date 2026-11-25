@@ -478,6 +478,7 @@ func prepareMigrationTasks() []*migration {
 		newMigration(399, "Add project stage configuration, customer confirmation and project attachments", v29.AddProjectStageConfigAndAttachments),
 		newMigration(400, "Preserve manually assigned PLM account departments during directory synchronization", v29.AddUserOrganizationDepartmentOverride),
 		newMigration(401, "Add ODM sales leads, requirement mail sources and task lead links", v29.AddODMSalesLeadsAndSourceLinks),
+		newMigration(402, "Add ODM brand library and opportunity brand reference", v29.AddODMBrandLibrary),
 	}
 	return preparedMigrations
 }

@@ -211,15 +211,29 @@ func UpdateProjectMainInfo(ctx context.Context, doer *user_model.User, id int64,
 	if err != nil {
 		return err
 	}
+	// The edit form does not move an opportunity between customers. A different
+	// customer in the payload is rejected instead of silently mixed with the
+	// brand, so the brand is always validated against the stored customer.
+	if input.CustomerID > 0 && input.CustomerID != project.CustomerID {
+		return fmt.Errorf("编辑机会点时不能更换客户")
+	}
+	brand, err := ResolveProjectBrand(ctx, project.CustomerID, input.BrandID, project.BrandID)
+	if err != nil {
+		return err
+	}
 
 	project.OwnerID = ownerID
+	project.BrandID = 0
+	if brand != nil {
+		project.BrandID = brand.ID
+	}
 	project.ProjectName = strings.TrimSpace(input.ProjectName)
 	project.Description = strings.TrimSpace(input.Description)
 	project.ProjectTypeID, project.ProjectStatus = input.ProjectTypeID, input.ProjectStatus
 	project.TargetQuantity, project.TargetAmountFen = input.TargetQuantity, amount
 	project.PlanStartAt, project.PlanEndAt = start, end
 	return db.WithTx(ctx, func(ctx context.Context) error {
-		if _, err := db.GetEngine(ctx).ID(id).Cols("project_name", "owner_id", "description", "project_type_id", "project_status", "target_quantity", "target_amount_fen", "plan_start_at", "plan_end_at").Update(project); err != nil {
+		if _, err := db.GetEngine(ctx).ID(id).Cols("project_name", "owner_id", "description", "project_type_id", "project_status", "target_quantity", "target_amount_fen", "plan_start_at", "plan_end_at", "brand_id").Update(project); err != nil {
 			return err
 		}
 		team := new(odm_model.ProjectTeam)

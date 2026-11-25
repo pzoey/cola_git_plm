@@ -1,0 +1,70 @@
+
+{{template "admin/layout_head" (dict "pageClass" "admin odm")}}
+
+<div class="admin-setting-content">
+
+	<h4 class="ui top attached header">
+		{{if .Brand}}编辑品牌{{else}}新增品牌{{end}}
+		<div class="ui right">
+			{{if .Brand}}<a class="ui tiny button" href="{{AppSubUrl}}/odm/brands/{{.Brand.ID}}">品牌详情</a>{{end}}
+			<a class="ui tiny button" href="{{AppSubUrl}}/-/admin/odm/brands">返回品牌列表</a>
+		</div>
+	</h4>
+
+	<div class="ui attached segment">
+		<form class="ui form" method="post"
+			action="{{if .Brand}}{{AppSubUrl}}/-/admin/odm/brands/{{.Brand.ID}}/edit{{else}}{{AppSubUrl}}/-/admin/odm/brands/new{{end}}">
+			{{.CsrfTokenHtml}}
+			{{if .ErrorMsg}}<div class="ui negative message">{{.ErrorMsg}}</div>{{end}}
+
+			<div class="two fields">
+				<div class="required field">
+					<label>所属客户</label>
+					<select name="customer_id" required>
+						<option value="0">请选择客户</option>
+						{{range .BrandCustomers}}
+							<option value="{{.ID}}" {{if eq $.BrandForm.CustomerID .ID}}selected{{end}}>{{.CustomerName}}{{if ne .Status "enabled"}}（已停用）{{end}}</option>
+						{{end}}
+					</select>
+					<div class="help">品牌必须归属于唯一客户；已被机会点引用的品牌不能更换所属客户。</div>
+				</div>
+				<div class="required field">
+					<label>品牌名称</label>
+					<input type="text" name="brand_name"
+						value="{{.BrandForm.BrandName}}"
+						maxlength="255" required>
+					<div class="help">同一客户下不可重名，不同客户允许同名。</div>
+				</div>
+			</div>
+
+			<div class="two fields">
+				<div class="field">
+					<label>品牌状态</label>
+					<select name="status">
+						<option value="enabled" {{if eq .BrandForm.Status "enabled"}}selected{{end}}>启用</option>
+						<option value="disabled" {{if eq .BrandForm.Status "disabled"}}selected{{end}}>停用</option>
+					</select>
+					<div class="help">停用品牌不会出现在机会点新建选择中，历史关联仍保留。</div>
+				</div>
+				<div class="field">
+					<label>品牌 Logo 地址</label>
+					<input type="text" name="logo_url"
+						value="{{.BrandForm.LogoURL}}"
+						maxlength="500"
+						placeholder="https://开头的图片地址，可留空">
+				</div>
+			</div>
+
+			<div class="field">
+				<label>品牌描述</label>
+				<textarea name="description" rows="4" maxlength="2000">{{.BrandForm.Description}}</textarea>
+			</div>
+
+			<button class="ui primary button" type="submit">保存</button>
+			<a class="ui button" href="{{AppSubUrl}}/-/admin/odm/brands">取消</a>
+		</form>
+	</div>
+
+</div>
+
+{{template "admin/layout_footer" .}}

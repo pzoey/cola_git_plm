@@ -40,7 +40,7 @@
 				</a>
 			</div>
 		</details>
-		<details class="item" {{if or .PageIsAdminConfig .PageIsAdminAIService .PageIsAdminODMAttributes .PageIsAdminODMProjectTypes .PageIsAdminODMProjectStages .PageIsAdminODMRequirementTypes .PageIsAdminODMRequirementFollowupTypes .PageIsAdminODMMaterials .PageIsAdminODMSuppliers .PageIsAdminODMCustomers .PageIsAdminODMCategories .PageIsAdminPortalCategories .PageIsAdminPortalMappings}}open{{end}}>
+		<details class="item" {{if or .PageIsAdminConfig .PageIsAdminAIService .PageIsAdminODMAttributes .PageIsAdminODMProjectTypes .PageIsAdminODMProjectStages .PageIsAdminODMRequirementTypes .PageIsAdminODMRequirementFollowupTypes .PageIsAdminODMMaterials .PageIsAdminODMSuppliers .PageIsAdminODMCustomers .PageIsAdminODMBrands .PageIsAdminODMCategories .PageIsAdminPortalCategories .PageIsAdminPortalMappings}}open{{end}}>
 			<summary>{{ctx.Locale.Tr "admin.config"}}</summary>
 			<div class="menu">
 				<a class="{{if .PageIsAdminAIService}}active {{end}}item" href="{{AppSubUrl}}/-/admin/config/ai">AI 服务设置</a>
@@ -78,6 +78,11 @@
 				<a class="{{if .PageIsAdminODMCustomers}}active {{end}}item"
 					href="{{AppSubUrl}}/-/admin/odm/customers">
 					客户管理
+				</a>
+
+				<a class="{{if .PageIsAdminODMBrands}}active {{end}}item"
+					href="{{AppSubUrl}}/-/admin/odm/brands">
+					品牌管理
 				</a>
 			</div>
 		</details>

@@ -52,6 +52,7 @@ type Project struct {
 	ProjectName       string    `xorm:"VARCHAR(255) NOT NULL"`
 	CustomerID        int64     `xorm:"NOT NULL DEFAULT 0 INDEX"`
 	CustomerName      string    `xorm:"VARCHAR(255) NOT NULL"`
+	BrandID           int64     `xorm:"NOT NULL DEFAULT 0 INDEX"`
 	OwnerID           int64     `xorm:"NOT NULL INDEX"`
 	ProjectStatus     string    `xorm:"VARCHAR(30) NOT NULL INDEX"`
 	ProjectStage      string    `xorm:"VARCHAR(30) NOT NULL DEFAULT 'demand' INDEX"`

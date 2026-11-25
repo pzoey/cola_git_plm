@@ -18,6 +18,7 @@
 				<h1 class="odm-detail-title">{{.Project.ProjectName}}</h1>
 				<div class="odm-detail-meta">
 					客户 {{.Project.CustomerName}}
+					{{if .Project.Brand}}· 品牌 <a href="{{AppSubUrl}}/odm/brands/{{.Project.Brand.ID}}">{{.Project.Brand.BrandName}}</a>{{if ne .Project.Brand.Status "enabled"}}（已停用）{{end}}{{end}}
 					· 负责人 {{.Project.OwnerName}}
 					· 机会点类型 {{if .ProjectTypeName}}{{.ProjectTypeName}}{{else}}未分类{{end}}
 					{{if not .Project.PlanStartAt.IsZero}}
@@ -505,12 +506,30 @@
 				<div class="ui segment odm-panel odm-project-side-panel odm-project-basic-panel">
 					<div class="odm-panel-header"><h3 class="odm-panel-title">机会点基本信息</h3></div>
 					<div class="odm-project-basic-row"><span>客户</span><strong>{{.Project.CustomerName}}</strong></div>
+					{{if .Project.Brand}}<div class="odm-project-basic-row"><span>品牌</span><strong><a href="{{AppSubUrl}}/odm/brands/{{.Project.Brand.ID}}">{{.Project.Brand.BrandName}}</a></strong></div>{{end}}
 					<div class="odm-project-basic-row"><span>机会点负责人</span><strong>{{.Project.OwnerName}}</strong></div>
 					<div class="odm-project-basic-row"><span>执行状态</span><strong>{{.Project.StatusLabel}}</strong></div>
 					<div class="odm-project-basic-row"><span>管理状态</span><strong>{{.Project.StateLabel}}</strong></div>
 					<div class="odm-project-basic-row"><span>客户确认</span><strong>{{if .Project.CustomerConfirmed}}是{{else}}否{{end}}</strong></div>
 					<div class="odm-project-basic-row"><span>计划周期</span><strong>{{if not .Project.PlanStartAt.IsZero}}{{.Project.PlanStartAt.Format "2006-01-02"}}{{else}}未设置{{end}}{{if not .Project.PlanEndAt.IsZero}} 至 {{.Project.PlanEndAt.Format "2006-01-02"}}{{end}}</strong></div>
 				</div>
+
+				{{if .Project.Brand}}
+				<div class="ui segment odm-panel odm-project-brand-panel" id="odm-project-brand-panel">
+					<div class="odm-panel-header">
+						<h3 class="odm-panel-title">品牌</h3>
+						{{if ne .Project.Brand.Status "enabled"}}<span class="ui label">已停用</span>{{end}}
+					</div>
+					<div class="odm-project-brand-body">
+						{{if .Project.Brand.LogoURL}}<img class="odm-project-brand-logo" src="{{.Project.Brand.LogoURL}}" alt="{{.Project.Brand.BrandName}} 的品牌 Logo" loading="lazy">{{end}}
+						<div class="odm-project-brand-text">
+							<a class="odm-project-brand-name" href="{{AppSubUrl}}/odm/brands/{{.Project.Brand.ID}}">{{.Project.Brand.BrandName}}</a>
+							{{if .Project.Brand.Description}}<p class="odm-project-brand-desc">{{.Project.Brand.Description}}</p>{{end}}
+							<a class="odm-project-brand-link" href="{{AppSubUrl}}/odm/brands/{{.Project.Brand.ID}}">查看品牌详情</a>
+						</div>
+					</div>
+				</div>
+				{{end}}
 
 				<div class="ui segment odm-panel odm-project-lifecycle-panel">
 					<div class="odm-panel-header">
@@ -648,6 +667,13 @@
 .odm-project-stage-name { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-weight: 600; }
 .odm-advance-dialog { width: min(520px, 92vw); border: 1px solid var(--color-secondary, #d0d7de); border-radius: 8px; padding: 20px; }
 .odm-advance-dialog::backdrop { background: rgb(0 0 0 / 45%); }
+.odm-project-brand-panel .odm-panel-header { display: flex; align-items: center; gap: 8px; }
+.odm-project-brand-body { display: flex; gap: 12px; align-items: flex-start; }
+.odm-project-brand-logo { width: 56px; height: 56px; object-fit: contain; border: 1px solid var(--color-secondary, #d0d7de); border-radius: 8px; background: #fff; padding: 4px; flex: 0 0 auto; }
+.odm-project-brand-text { min-width: 0; }
+.odm-project-brand-name { font-weight: 600; }
+.odm-project-brand-desc { margin: 4px 0 6px; color: var(--color-text-light-2, #57606a); font-size: .8125rem; }
+.odm-project-brand-link { font-size: .8125rem; }
 @media (max-width: 900px) { .odm-project-detail-page .odm-tab-menu .item { padding: 10px !important; } .odm-project-detail-page .ui.bottom.attached.segment { padding: 14px; } }
 </style>
 <script>

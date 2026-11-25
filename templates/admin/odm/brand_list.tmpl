@@ -1,0 +1,117 @@
+
+{{template "admin/layout_head" (dict "pageClass" "admin odm")}}
+
+<div class="admin-setting-content">
+
+	<h4 class="ui top attached header">
+		品牌管理
+		<div class="ui right">
+			<a class="ui primary tiny button"
+				href="{{AppSubUrl}}/-/admin/odm/brands/new">
+				{{svg "octicon-plus"}} 新增品牌
+			</a>
+		</div>
+	</h4>
+
+	<div class="ui attached segment">
+		<form class="ui form" method="get">
+			<div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
+				<div class="ui input" style="flex:1;min-width:220px;">
+					<input type="text" name="q"
+						value="{{.Keyword}}"
+						placeholder="搜索品牌名称">
+				</div>
+				<select name="customer_id" class="ui dropdown">
+					<option value="0">全部客户</option>
+					{{range .BrandCustomers}}
+						<option value="{{.ID}}" {{if eq $.SelectedCustomerID .ID}}selected{{end}}>{{.CustomerName}}</option>
+					{{end}}
+				</select>
+				<select name="status" class="ui dropdown">
+					<option value="">全部状态</option>
+					<option value="enabled" {{if eq .Status "enabled"}}selected{{end}}>启用</option>
+					<option value="disabled" {{if eq .Status "disabled"}}selected{{end}}>停用</option>
+				</select>
+				<button class="ui button" type="submit">查询</button>
+				<a class="ui button" href="{{AppSubUrl}}/-/admin/odm/brands">重置</a>
+			</div>
+		</form>
+	</div>
+
+	<div class="ui attached table segment">
+		<table class="ui very basic table">
+			<thead>
+				<tr>
+					<th>ID</th>
+					<th>品牌名称</th>
+					<th>所属客户</th>
+					<th>状态</th>
+					<th>更新时间</th>
+					<th class="right aligned">操作</th>
+				</tr>
+			</thead>
+			<tbody>
+				{{range .Brands}}
+				<tr>
+					<td>{{.ID}}</td>
+					<td>
+						<a href="{{AppSubUrl}}/odm/brands/{{.ID}}"><strong>{{.BrandName}}</strong></a>
+						{{if .Description}}<div class="text grey tw-text-sm">{{.Description}}</div>{{end}}
+					</td>
+					<td>
+						{{$customerID := .CustomerID}}
+						{{with index $.CustomerNames $customerID}}
+							<a href="{{AppSubUrl}}/odm/customers/{{$customerID}}">{{.}}</a>
+						{{else}}
+							—
+						{{end}}
+					</td>
+					<td>
+						{{if eq .Status "enabled"}}
+							<span class="ui green label">启用</span>
+						{{else}}
+							<span class="ui grey label">停用</span>
+						{{end}}
+					</td>
+					<td>{{DateUtils.AbsoluteShort .UpdatedAt}}</td>
+					<td class="right aligned">
+						<a href="{{AppSubUrl}}/odm/brands/{{.ID}}">详情</a>
+						<span class="tw-mx-1">·</span>
+						<a href="{{AppSubUrl}}/-/admin/odm/brands/{{.ID}}/edit">编辑</a>
+						<span class="tw-mx-1">·</span>
+						<form method="post"
+							action="{{AppSubUrl}}/-/admin/odm/brands/{{.ID}}/status"
+							style="display:inline;">
+							{{$.CsrfTokenHtml}}
+							<input type="hidden" name="status"
+								value="{{if eq .Status "enabled"}}disabled{{else}}enabled{{end}}">
+							<button class="ui tiny basic button" type="submit">
+								{{if eq .Status "enabled"}}停用{{else}}启用{{end}}
+							</button>
+						</form>
+						<span class="tw-mx-1">·</span>
+						<form method="post"
+							action="{{AppSubUrl}}/-/admin/odm/brands/{{.ID}}/delete"
+							style="display:inline;"
+							onsubmit="return confirm('确定删除该品牌吗？已被机会点引用的品牌将无法删除。');">
+							{{$.CsrfTokenHtml}}
+							<button class="ui tiny basic red button" type="submit">删除</button>
+						</form>
+					</td>
+				</tr>
+				{{else}}
+				<tr>
+					<td colspan="6" class="center aligned">暂无品牌</td>
+				</tr>
+				{{end}}
+			</tbody>
+		</table>
+	</div>
+
+	<div class="ui bottom attached secondary segment">
+		共 {{.Total}} 个品牌
+	</div>
+
+</div>
+
+{{template "admin/layout_footer" .}}

@@ -70,6 +70,9 @@ type ProjectSummary struct {
 	AmountProgress    int
 	HasQuantityTarget bool
 	HasAmountTarget   bool
+	// Brand is filled for the opportunity detail view; it stays nil when the
+	// opportunity has no brand.
+	Brand *odm_model.Brand
 }
 
 // ProjectOrderView is an order with formatted display fields.
@@ -391,6 +394,7 @@ type CreateProjectInput struct {
 	TargetAmount   string
 	PlanStartDate  string
 	PlanEndDate    string
+	BrandID        int64
 	CreatedBy      int64
 }
 
@@ -420,6 +424,11 @@ func CreateProject(ctx context.Context, input CreateProjectInput) (*odm_model.Pr
 	}
 	if input.CustomerID <= 0 || input.CustomerName == "" {
 		return nil, fmt.Errorf("请选择客户")
+	}
+	// A brand may only be attached when it belongs to the same customer; a
+	// disabled brand cannot be chosen for a new opportunity.
+	if _, err := ResolveProjectBrand(ctx, input.CustomerID, input.BrandID, 0); err != nil {
+		return nil, err
 	}
 	if input.ProjectStatus == "" {
 		input.ProjectStatus = odm_model.ProjectStatusNotStarted
@@ -482,6 +491,7 @@ func CreateProject(ctx context.Context, input CreateProjectInput) (*odm_model.Pr
 		ProjectName:     input.ProjectName,
 		CustomerID:      input.CustomerID,
 		CustomerName:    input.CustomerName,
+		BrandID:         input.BrandID,
 		OwnerID:         ownerID,
 		ProjectStatus:   input.ProjectStatus,
 		ProjectStage:    odm_model.ProjectStageDemand,
@@ -549,6 +559,12 @@ func GetProjectDetail(ctx context.Context, doer *user_model.User, projectID int6
 	summary, err := GetProjectSummary(ctx, projectID)
 	if err != nil {
 		return nil, err
+	}
+	if summary != nil && summary.BrandID > 0 {
+		// The brand may be disabled; it still shows on historical opportunities.
+		if brand, err := odm_model.GetBrandByID(ctx, summary.BrandID); err == nil {
+			summary.Brand = brand
+		}
 	}
 
 	requirementTotal, err := countProjectRequirements(ctx, projectID)

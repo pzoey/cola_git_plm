@@ -40,6 +40,17 @@
  <select name="customer_id" required><option value="0">请选择客户</option>{{range .Customers}}<option value="{{.ID}}" {{if eq $.Form.CustomerID .ID}}selected{{end}}>{{.CustomerName}}（{{.CustomerCode}}）</option>{{end}}</select>
  {{end}}
  </div>
+ <div class="field">
+ <label for="odm-new-project-brand">品牌</label>
+ <div class="odm-brand-picker">
+ <select id="odm-new-project-brand" name="brand_id" data-current="{{.Form.BrandID}}" aria-describedby="odm-new-project-brand-hint">
+ <option value="0">不关联品牌</option>
+ {{range .Brands}}<option value="{{.ID}}" data-customer-id="{{.CustomerID}}" {{if eq $.Form.BrandID .ID}}selected{{end}}>{{.BrandName}}{{if ne .Status "enabled"}}（已停用）{{end}}</option>{{end}}
+ </select>
+ {{if .CanCreateBrand}}<button type="button" class="odm-project-secondary-button" id="odm-new-project-brand-create">新增品牌</button>{{end}}
+ </div>
+ <div id="odm-new-project-brand-hint" class="odm-project-new-help">品牌必须属于所选客户，停用品牌不会出现在可选列表。</div>
+ </div>
  <div class="field"><label>机会点负责人{{if not .IsEdit}} *{{end}}</label>
  <input name="owner_name" value="{{.Form.OwnerName}}" required><div class="odm-project-new-help">{{if .IsEdit}}填写系统用户名，负责人同步加入机会点团队。{{else}}填写系统用户名，默认当前用户。{{end}}</div>
  </div>
@@ -99,8 +110,146 @@
 				<button class="odm-project-primary-button" type="submit" {{if and (not .IsEdit) (not .Customers)}}disabled aria-describedby="odm-new-project-no-customer"{{end}}>{{if .IsEdit}}保存机会点资料{{else}}{{svg "octicon-plus"}} 创建机会点{{end}}</button>
 			</div>
 		</form>
+
+		{{if .CanCreateBrand}}
+		<dialog id="odm-brand-create-dialog" class="odm-brand-dialog" aria-labelledby="odm-brand-create-title">
+			<form method="post" action="{{AppSubUrl}}/odm/brands/new" id="odm-brand-create-form">
+				{{.CsrfTokenHtml}}
+				<input type="hidden" name="customer_id" value="{{.Form.CustomerID}}">
+				<h2 id="odm-brand-create-title">新增品牌</h2>
+				<p class="odm-brand-dialog-help" id="odm-brand-create-customer">所属客户将从当前机会点带入，保存后自动选中新品牌。</p>
+				<div class="field">
+					<label for="odm-brand-create-name">品牌名称 <span class="odm-project-new-required" aria-hidden="true">*</span></label>
+					<input id="odm-brand-create-name" type="text" name="brand_name" maxlength="255" required>
+				</div>
+				<div class="field">
+					<label for="odm-brand-create-logo">品牌 Logo 地址</label>
+					<input id="odm-brand-create-logo" type="text" name="logo_url" maxlength="500" placeholder="https:// 开头的图片地址，可留空">
+				</div>
+				<div class="field">
+					<label for="odm-brand-create-desc">品牌描述</label>
+					<textarea id="odm-brand-create-desc" name="description" rows="3" maxlength="2000"></textarea>
+				</div>
+				<p class="odm-brand-dialog-error" id="odm-brand-create-error" role="alert" hidden></p>
+				<div class="odm-brand-dialog-actions">
+					<button type="button" class="odm-project-secondary-button" id="odm-brand-create-cancel">取消</button>
+					<button type="submit" class="odm-project-primary-button" id="odm-brand-create-submit">创建并选用</button>
+				</div>
+			</form>
+		</dialog>
+		{{end}}
 	</div>
 </main>
+
+<style>
+.odm-brand-picker { display: flex; gap: 8px; align-items: center; }
+.odm-brand-picker select { flex: 1 1 auto; min-width: 0; }
+.odm-brand-picker .odm-project-secondary-button { white-space: nowrap; }
+.odm-brand-dialog { border: 1px solid var(--color-secondary); border-radius: 8px; padding: 20px; width: min(480px, 92vw); }
+.odm-brand-dialog::backdrop { background: rgba(0, 0, 0, .35); }
+.odm-brand-dialog h2 { margin: 0 0 4px; font-size: 1.0625rem; }
+.odm-brand-dialog-help { margin: 0 0 12px; color: var(--color-text-light-2); font-size: .8125rem; }
+.odm-brand-dialog-error { margin: 0 0 8px; color: var(--color-red); font-size: .8125rem; }
+.odm-brand-dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+.odm-brand-dialog fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+</style>
+
+<script>
+(function () {
+	const brandSelect = document.getElementById('odm-new-project-brand');
+	if (!brandSelect) { return; }
+	const customerSelect = document.querySelector('select[name="customer_id"]');
+	const editCustomerID = Number('{{if .IsEdit}}{{.Project.CustomerID}}{{else}}0{{end}}') || 0;
+	const currentCustomerID = () => {
+		if (customerSelect) { return Number(customerSelect.value) || 0; }
+		return editCustomerID;
+	};
+
+	const filterBrands = (resetSelection) => {
+		const customerID = currentCustomerID();
+		let selectedVisible = false;
+		Array.from(brandSelect.options).forEach((option) => {
+			if (!option.dataset.customerId) { return; } // placeholder row
+			const visible = customerID > 0 && Number(option.dataset.customerId) === customerID;
+			option.hidden = !visible;
+			option.disabled = !visible;
+			if (visible && option.selected) { selectedVisible = true; }
+		});
+		if (resetSelection || !selectedVisible) { brandSelect.value = '0'; }
+	};
+
+	filterBrands(false);
+	if (customerSelect) {
+		customerSelect.addEventListener('change', () => {
+			filterBrands(true);
+			syncDialogCustomer();
+		});
+	}
+
+	const dialog = document.getElementById('odm-brand-create-dialog');
+	if (!dialog) { return; }
+	const form = document.getElementById('odm-brand-create-form');
+	const customerField = form.querySelector('input[name="customer_id"]');
+	const errorBox = document.getElementById('odm-brand-create-error');
+	const submitButton = document.getElementById('odm-brand-create-submit');
+
+	function syncDialogCustomer() {
+		customerField.value = String(currentCustomerID());
+	}
+
+	document.getElementById('odm-new-project-brand-create').addEventListener('click', () => {
+		if (currentCustomerID() <= 0) {
+			syncDialogCustomer();
+			errorBox.textContent = '请先选择客户，再新增品牌。';
+			errorBox.hidden = false;
+			return;
+		}
+		errorBox.hidden = true;
+		syncDialogCustomer();
+		dialog.showModal();
+	});
+
+	document.getElementById('odm-brand-create-cancel').addEventListener('click', () => {
+		dialog.close();
+	});
+
+	form.addEventListener('submit', async (event) => {
+		event.preventDefault();
+		syncDialogCustomer();
+		submitButton.disabled = true; // guard against double submit
+		errorBox.hidden = true;
+		try {
+			const response = await fetch(form.action, {
+				method: 'POST',
+				body: new FormData(form),
+				headers: { 'Accept': 'application/json' },
+				credentials: 'same-origin',
+			});
+			const payload = await response.json().catch(() => ({}));
+			if (!response.ok || !payload.data) {
+				errorBox.textContent = payload.error || '品牌创建失败，请稍后重试。';
+				errorBox.hidden = false;
+				return;
+			}
+			const brand = payload.data;
+			const option = document.createElement('option');
+			option.value = String(brand.id);
+			option.dataset.customerId = String(brand.customer_id);
+			option.textContent = brand.name;
+			brandSelect.appendChild(option);
+			filterBrands(false);
+			brandSelect.value = String(brand.id);
+			dialog.close();
+			form.reset();
+		} catch (error) {
+			errorBox.textContent = '网络异常，品牌未创建，请重试。';
+			errorBox.hidden = false;
+		} finally {
+			submitButton.disabled = false;
+		}
+	});
+})();
+</script>
 
 {{template "base/footer" .}}
 
