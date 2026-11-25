@@ -12,7 +12,7 @@
 			<label class="field">Client Secret（AppSecret）<input type="password" name="client_secret" maxlength="2048" autocomplete="new-password"><span data-secret-status></span></label>
 			<label class="field">AgentId（可选）<input name="agent_id" maxlength="128" autocomplete="off"></label>
 		</div>
-		<label class="field"><input type="checkbox" name="enabled"> 启用钉钉集成（保存后开始全量同步，之后默认每小时校准）</label>
+		<label class="field"><input type="checkbox" name="enabled"> 启用钉钉集成（保存后开始全量同步，之后默认每 24 小时校准）</label>
 		<p>已有密钥时留空表示保留。更换 Client ID 时须重新输入密钥。CorpId 来自管理员配置，企业名称从企业根部门读取。</p>
 		<button type="submit" class="ui primary button">保存配置</button>
 		<button type="button" class="ui button" data-dingtalk-test>测试已保存配置并获取企业信息</button>

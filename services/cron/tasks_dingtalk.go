@@ -11,7 +11,7 @@ import (
 )
 
 func registerDingTalkOrganization() {
-	RegisterTaskFatal("dingtalk_organization_sync", &BaseConfig{Enabled: true, RunAtStart: true, Schedule: "@every 1h"},
+	RegisterTaskFatal("dingtalk_organization_sync", &BaseConfig{Enabled: true, RunAtStart: true, Schedule: "@every 24h"},
 		func(ctx context.Context, _ *user_model.User, _ *BaseConfig) error {
 			return odm.RunDingTalkSchedule(ctx)
 		})
