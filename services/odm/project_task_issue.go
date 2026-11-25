@@ -360,6 +360,7 @@ func prepareCreateProjectTaskIssue(
 	if err := validateProjectTaskRelations(
 		ctx,
 		doer,
+		task.LeadID,
 		task.ProjectID,
 		task.ProductID,
 		task.ProductVersionID,
