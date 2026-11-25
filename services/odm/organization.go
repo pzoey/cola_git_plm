@@ -85,23 +85,21 @@ func DepartmentTree(ctx context.Context) ([]*DepartmentInfo, error) {
 	for _, count := range counts {
 		countByDepartment[count.DepartmentID] = count.MemberCount
 	}
-	for _, department := range rows {
-		if department.SourceType == "dingtalk" {
-			countByDepartment[department.ID] = 0
-		}
-	}
-	var directoryCounts []struct {
+	var secondaryCounts []struct {
 		DepartmentID int64
 		MemberCount int64
 	}
 	if err := db.GetEngine(ctx).Table("odm_department_member").Alias("m").
 		Join("INNER", []string{"odm_org_employee", "e"}, "e.id = m.employee_id").
-		Where("e.employment_status = ?", orgActive).Select("m.department_id, COUNT(*) AS member_count").
-		GroupBy("m.department_id").Find(&directoryCounts); err != nil {
+		Join("INNER", []string{"user", "u"}, "u.id = e.plm_user_id").
+		Join("LEFT", []string{"odm_user_org", "o"}, "o.user_id = u.id").
+		Where("u.type = ? AND (o.department_id IS NULL OR o.department_id <> m.department_id)", user_model.UserTypeIndividual).
+		Select("m.department_id, COUNT(*) AS member_count").
+		GroupBy("m.department_id").Find(&secondaryCounts); err != nil {
 		return nil, err
 	}
-	for _, count := range directoryCounts {
-		countByDepartment[count.DepartmentID] = count.MemberCount
+	for _, count := range secondaryCounts {
+		countByDepartment[count.DepartmentID] += count.MemberCount
 	}
 	nodes := make(map[int64]*DepartmentInfo, len(rows))
 	leaderIDs := make([]int64, 0)
@@ -140,18 +138,10 @@ func GetDepartmentInfo(ctx context.Context, id int64) (*DepartmentInfo, error) {
 		return nil, err
 	}
 	count, err := organizationPeopleQuery(ctx, builder.Eq{
-		"o.department_id": id, "u.type": user_model.UserTypeIndividual,
-	}).Count()
+		"u.type": user_model.UserTypeIndividual,
+	}.And(organizationDepartmentCondition([]int64{id}))).Count()
 	if err != nil {
 		return nil, err
-	}
-	if department.SourceType == "dingtalk" {
-		count, err = db.GetEngine(ctx).Table("odm_department_member").Alias("m").
-			Join("INNER", []string{"odm_org_employee", "e"}, "e.id = m.employee_id").
-			Where("m.department_id = ? AND e.employment_status = ?", id, orgActive).Count()
-		if err != nil {
-			return nil, err
-		}
 	}
 	info := &DepartmentInfo{Department: department, MemberCount: count, Children: []*DepartmentInfo{}}
 	if department.LeaderUserID > 0 {
@@ -338,6 +328,7 @@ func DeleteDepartment(ctx context.Context, id int64) error {
 }
 
 type OrganizationPerson struct {
+	UserType int `json:"user_type"`
 	ID int64 `json:"id"`
 	Name string `json:"name"`
 	FullName string `json:"full_name"`
@@ -351,10 +342,13 @@ type OrganizationPerson struct {
 	SupervisorName string `json:"supervisor_name"`
 	EmploymentStatus string `json:"employment_status"`
 	SourceType string `json:"source_type"`
+	DingTalkEmployeeID int64 `json:"dingtalk_employee_id" xorm:"'dingtalk_employee_id'"`
+	DingTalkName string `json:"dingtalk_name" xorm:"'dingtalk_name'"`
 	LeadingDepartments []*odm_model.Department `json:"leading_departments,omitempty"`
 }
 
 type OrganizationPeopleOptions struct {
+	PersonnelOnly bool
 	DepartmentID int64
 	Descendants bool
 	Unassigned bool
@@ -372,16 +366,26 @@ type OrganizationPeoplePage struct {
 	Limit int `json:"limit"`
 }
 
+// Accounts can belong to every synchronized department of their explicitly bound identity.
+func organizationDepartmentCondition(ids []int64) builder.Cond {
+	members := builder.Select("employee_id").From("odm_department_member").Where(builder.In("department_id", ids))
+	users := builder.Select("plm_user_id").From("odm_org_employee").
+		Where(builder.In("id", members))
+	return builder.Or(builder.In("o.department_id", ids), builder.In("u.id", users))
+}
+
 func organizationPeopleQuery(ctx context.Context, cond builder.Cond) db.Session {
 	return db.GetEngine(ctx).Table("user").Alias("u").
 		Join("LEFT", []string{"odm_user_org", "o"}, "o.user_id = u.id").
+		Join("LEFT", []string{"odm_org_employee", "e"}, "e.plm_user_id = u.id AND e.source_type = 'dingtalk'").
 		Where(cond)
 }
 
-const organizationPeopleColumns = "u.id, u.name, u.full_name, u.email, u.is_active AS account_active, u.prohibit_login, " +
+const organizationPeopleColumns = "u.id, u.type AS user_type, u.name, u.full_name, u.email, u.is_active AS account_active, u.prohibit_login, " +
 	"COALESCE(o.department_id, 0) AS department_id, COALESCE(o.supervisor_user_id, 0) AS supervisor_user_id, " +
 	"COALESCE(o.employment_status, 'active') AS employment_status, COALESCE(o.source_type, 'local') AS source_type, COALESCE(d.name, '') AS department_name, " +
-	"COALESCE(NULLIF(s.full_name, ''), s.name, '') AS supervisor_name"
+	"COALESCE(NULLIF(s.full_name, ''), s.name, '') AS supervisor_name, " +
+	"COALESCE(e.id, 0) AS dingtalk_employee_id, COALESCE(e.name, '') AS dingtalk_name"
 
 func organizationPeopleDetails(ctx context.Context, cond builder.Cond) db.Session {
 	return organizationPeopleQuery(ctx, cond).
@@ -406,13 +410,16 @@ func ListOrganizationPeople(ctx context.Context, opts OrganizationPeopleOptions)
 	if opts.Limit > 100 {
 		opts.Limit = 100
 	}
-	var cond builder.Cond = builder.Eq{"u.type": user_model.UserTypeIndividual}
+	var cond builder.Cond = builder.In("u.type", user_model.AdminListedUserTypes)
+	if opts.CandidatesOnly || opts.PersonnelOnly {
+		cond = builder.Eq{"u.type": user_model.UserTypeIndividual}
+	}
 	if opts.DepartmentID > 0 {
 		ids, err := DepartmentIDs(ctx, opts.DepartmentID, opts.Descendants)
 		if err != nil {
 			return nil, err
 		}
-		cond = cond.And(builder.In("o.department_id", ids))
+		cond = cond.And(organizationDepartmentCondition(ids))
 	}
 	if opts.Unassigned {
 		cond = cond.And(builder.Or(builder.IsNull{"o.user_id"}, builder.Eq{"o.department_id": 0}))

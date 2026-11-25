@@ -1004,7 +1004,9 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 
 	// ODM management
 	m.Group("/-/admin/odm", func() {
-		m.Get("/organization", admin.ODMOrganization)
+		m.Get("/organization", func(ctx *context.Context) {
+			ctx.Redirect(setting.AppSubURL + "/-/admin/users")
+		})
 		m.Get("/dingtalk", admin.ODMDingTalk)
 		m.Group("/dingtalk/data", func() {
 			org_routes.RegisterDingTalk(m, func(handler func(*context.Base)) any {
@@ -1128,7 +1130,7 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 		})
 
 		m.Group("/users", func() {
-			m.Get("", admin.Users)
+			m.Get("", admin.ODMOrganization)
 			m.Combo("/new").Get(admin.NewUser).Post(web.Bind[*forms.AdminCreateUserForm](), admin.NewUserPost)
 			m.Get("/{userid}", admin.ViewUser)
 			m.Combo("/{userid}/edit").Get(admin.EditUser).Post(web.Bind[*forms.AdminEditUserForm](), admin.EditUserPost)

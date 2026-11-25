@@ -1,0 +1,23 @@
+<dialog data-account-dingtalk-picker aria-labelledby="odm-account-dingtalk-title" class="odm-account-wide-dialog">
+	<h2 class="ui header" id="odm-account-dingtalk-title">绑定钉钉账号</h2>
+	<p data-binding-current></p>
+	<form class="odm-organization-toolbar" data-binding-search>
+		<input type="search" name="q" required maxlength="128" placeholder="姓名、工号、手机号或邮箱" aria-label="搜索钉钉账号">
+		<button type="submit" class="ui small button" data-binding-find>搜索</button>
+	</form>
+	<p data-binding-message role="status">输入信息搜索需要绑定的账号。</p>
+	<div class="odm-organization-table">
+		<table class="ui compact unstackable table">
+			<thead><tr><th>姓名</th><th>工号</th><th>部门</th><th>操作</th></tr></thead>
+			<tbody data-binding-rows></tbody>
+		</table>
+	</div>
+	<div class="odm-organization-toolbar">
+		<button type="button" class="ui small button" data-binding-previous disabled>上一页</button>
+		<span data-binding-page></span>
+		<button type="button" class="ui small button" data-binding-next disabled>下一页</button>
+	</div>
+	<p>一个钉钉账号只能绑定一个 PLM 账户。解除绑定后账户回到未分配部门，历史业务记录保留。</p>
+	<button type="button" class="ui negative basic button" data-binding-clear>解除绑定</button>
+	<button type="button" class="ui button" data-binding-close>关闭</button>
+</dialog>

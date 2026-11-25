@@ -1,6 +1,7 @@
 import {GET, request} from '../../modules/fetch.ts';
 import {initODMOrganizationAccounts} from './odm-organization-accounts.ts';
-import {dingTalkGet, openDingTalkPerson, type DingTalkConfig, type DingTalkPerson} from './odm-dingtalk.ts';
+import {dingTalkGet, type DingTalkConfig} from './odm-dingtalk.ts';
+import {initODMAccountDingTalk} from './odm-account-dingtalk.ts';
 
 type Department = {
   id: number;
@@ -18,6 +19,7 @@ type Department = {
 };
 
 type Person = {
+  user_type: number;
   id: number;
   name: string;
   full_name: string;
@@ -32,6 +34,8 @@ type Person = {
   employment_status: 'active' | 'resigned';
   leading_departments?: Department[];
   source_type?: string;
+  dingtalk_employee_id: number;
+  dingtalk_name: string;
 };
 
 type PeoplePage = {items: Person[]; total: number; page: number; limit: number};
@@ -63,10 +67,7 @@ export function initODMOrganization() {
   const root = container;
   const url = root.dataset.organization;
   const integrationURL = root.dataset.dingtalk!;
-  const mode = element<HTMLSelectElement>(root, '[data-directory-mode]');
-  let directoryMode = true;
   let organizationReadOnly = true;
-  let directoryPeople: DingTalkPerson[] = [];
   let editedPersonReadOnly = false;
   const nodes = new Map<number, Department>();
   const selected = new Set<number>();
@@ -87,6 +88,7 @@ export function initODMOrganization() {
   };
 
   const accountTools = initODMOrganizationAccounts(root);
+  const bindingTools = initODMAccountDingTalk(root, bindingChanged);
 
   let departments: Department[] = [];
   let scope: Scope = 'all';
@@ -110,11 +112,10 @@ export function initODMOrganization() {
   }
 
   function selectionChanged() {
-    selectAll.disabled = directoryMode || organizationReadOnly || people.length === 0;
-    selectAll.hidden = directoryMode;
+    selectAll.disabled = organizationReadOnly || people.length === 0;
     selectAll.checked = people.length > 0 && people.every((person) => selected.has(person.id));
     selectAll.indeterminate = selected.size > 0 && !selectAll.checked;
-    batchButton.disabled = directoryMode || organizationReadOnly || selected.size === 0;
+    batchButton.disabled = organizationReadOnly || selected.size === 0;
   }
 
   function selectScope(value: Scope) {
@@ -170,34 +171,6 @@ export function initODMOrganization() {
 
   function renderPeople() {
     rows.replaceChildren();
-    const headings = root.querySelectorAll<HTMLElement>('[data-people-headings] th');
-    const labels = directoryMode
-      ? ['姓名', '钉钉 userId', '所属部门', '职务', '邮箱', '在职状态', 'PLM 账号', '操作']
-      : ['姓名', '用户名', '所属部门', '直属上级', '邮箱', '在职状态', '账号状态', '操作'];
-    labels.forEach((label, i) => { headings[i + 1].textContent = label; });
-    if (directoryMode) {
-      for (const person of directoryPeople) {
-        const row = rows.insertRow();
-        row.insertCell().textContent = '—';
-        const detail = (label: string) => {
-          const button = document.createElement('button');
-          button.type = 'button'; button.className = 'ui mini basic button'; button.textContent = label;
-          button.addEventListener('click', () => runOpen(() => openDingTalkPerson(root, person.id, refresh)));
-          return button;
-        };
-        row.insertCell().append(detail(person.name));
-        for (const value of [person.external_user_id, person.departments.map((d) => d.name).join('、'), person.title || '—',
-          person.email || '—', person.employment_status === 'active' ? '在职' : '离职', person.plm_username || '未关联账号']) {
-          row.insertCell().textContent = value;
-        }
-        row.insertCell().append(detail('详情 / 身份关联'));
-      }
-      if (!directoryPeople.length) {
-        const empty = rows.insertRow().insertCell(); empty.colSpan = 9; empty.textContent = '暂无钉钉人员，可启用配置并执行全量同步。';
-      }
-      selectionChanged();
-      return;
-    }
     for (const person of people) {
       const row = rows.insertRow();
       const cell = row.insertCell();
@@ -217,7 +190,13 @@ export function initODMOrganization() {
         button.type = 'button';
         button.className = 'ui mini basic button';
         button.textContent = label;
-        button.addEventListener('click', () => runOpen(() => openPerson('edit', person.id)));
+        button.addEventListener('click', () => {
+          if (person.user_type !== 0) {
+            window.location.assign(root.dataset.accountsUrl + '/' + person.id);
+          } else {
+            runOpen(() => openPerson('edit', person.id));
+          }
+        });
         return button;
       }
       row.insertCell().append(detailButton(nameOf(person)));
@@ -226,19 +205,20 @@ export function initODMOrganization() {
         person.employment_status === 'resigned' ? '离职' : '在职',
         person.prohibit_login ? '禁止登录' : person.account_active ? '已激活' : '未激活',
       ]) row.insertCell().textContent = value;
+      row.insertCell().textContent = person.user_type !== 0 ? '—' : person.dingtalk_employee_id ? (person.dingtalk_name || '已绑定') : '未绑定';
       row.insertCell().append(detailButton('详情'));
     }
     if (!people.length) {
       const empty = rows.insertRow().insertCell();
-      empty.colSpan = 9;
-      empty.textContent = '暂无人员';
+      empty.colSpan = 10;
+      empty.textContent = '暂无账户';
     }
     selectionChanged();
   }
 
   function renderHeading(total: number) {
     const department = typeof scope === 'number' ? nodes.get(scope) : undefined;
-    element(root, '[data-org-title]').textContent = department?.name || (scope === 'unassigned' ? '未分配部门' : '全部人员');
+    element(root, '[data-org-title]').textContent = department?.name || (scope === 'unassigned' ? '未分配部门' : '全部账户');
     element(root, '[data-org-summary]').textContent = department
       ? `负责人 ${department.leader_name || '未设置'} · 本部门 ${department.member_count} 人 · 当前结果 ${total} 人`
       : `当前结果 ${total} 人`;
@@ -267,14 +247,7 @@ export function initODMOrganization() {
     if (scope === 'unassigned') params.set('unassigned', 'true');
     let result: PeoplePage;
     try {
-      if (directoryMode) {
-        const directory = await dingTalkGet<{items: DingTalkPerson[]; total: number; page: number; limit: number}>(integrationURL + '/people?' + params);
-        if (current !== generation) return;
-        directoryPeople = directory.items;
-        result = {...directory, items: []};
-      } else {
-        result = await get<PeoplePage>(`/organization/users?${params}`);
-      }
+      result = await get<PeoplePage>(`/organization/users?${params}`);
     } catch (error) {
       if (current !== generation) return;
       pageInfo.textContent = '加载失败';
@@ -367,7 +340,7 @@ export function initODMOrganization() {
     editedPersonReadOnly = organizationReadOnly || current?.source_type === 'dingtalk';
     personMode = mode;
     editedPersonID = id;
-    element(dialog, '[data-dialog-title]').textContent = mode === 'edit' ? '人员详情' : mode === 'create' ? '新增人员' : '添加已有用户';
+    element(dialog, '[data-dialog-title]').textContent = mode === 'edit' ? '账户详情' : mode === 'create' ? '新增账户' : '添加已有用户';
     const existing = mode === 'existing';
     element<HTMLElement>(dialog, '[data-account-fields]').hidden = existing;
     element<HTMLElement>(dialog, '[data-existing-field]').hidden = !existing;
@@ -402,12 +375,16 @@ export function initODMOrganization() {
     setPicker(existingField);
     setPicker(select(dialog, 'supervisor_user_id'), current?.supervisor_user_id, current?.supervisor_name);
     select(dialog, 'employment_status').value = current?.employment_status ?? 'active';
-    const targetDepartment = current?.department_id ?? (typeof scope === 'number' && nodes.get(scope)?.status === 'active' ? scope : 0);
+    const targetDepartment = current?.department_id ?? (!editedPersonReadOnly && typeof scope === 'number' && nodes.get(scope)?.status === 'active' ? scope : 0);
     populateDepartments(select(dialog, 'department_id'), targetDepartment);
     for (const name of ['department_id', 'supervisor_user_id', 'employment_status']) select(dialog, name).disabled = editedPersonReadOnly;
     element<HTMLElement>(dialog, '[data-relations-fields]').hidden = existing || editedPersonReadOnly;
     openDialog(dialog);
     accountTools.showPerson(mode === 'edit' ? id : 0);
+    bindingTools.showPerson(mode === 'edit' ? id : 0);
+    const advanced = element<HTMLAnchorElement>(dialog, '[data-account-advanced]');
+    advanced.hidden = mode !== 'edit';
+    advanced.href = root.dataset.accountsUrl + '/' + id + '/edit';
   }
 
   function runOpen(action: () => Promise<void>) {
@@ -456,7 +433,7 @@ export function initODMOrganization() {
       button.disabled = true;
       dialogError(dialog).hidden = true;
       try {
-        const params = new URLSearchParams({q: query.value.trim(), limit: '50'});
+        const params = new URLSearchParams({q: query.value.trim(), limit: '50', personnel_only: 'true'});
         const result = await get<PeoplePage>(`/organization/${picker.dataset.personPicker}?${params}`);
         if (!dialog.open || dialogAtStart !== dialogGeneration) return;
         const original = field.selectedOptions[0];
@@ -502,6 +479,7 @@ export function initODMOrganization() {
     };
     if (personMode === 'create') {
       await write('/organization/users', 'POST', {...data, username: form.get('username'), password: form.get('password')});
+      if (organizationReadOnly) { scope = 'all'; page = 1; }
     } else {
       await write(`/organization/users/${editedPersonID}/account`, 'PATCH', {
         ...data, account_active: form.has('account_active'), prohibit_login: form.has('prohibit_login'),
@@ -581,26 +559,25 @@ export function initODMOrganization() {
     });
   }
 
+  async function bindingChanged(id: number) {
+    await refresh();
+    if (!dialogs.person.open || editedPersonID !== id) return;
+    const current = await get<Person>(`/organization/users/${id}`);
+    editedPersonReadOnly = organizationReadOnly || current.source_type === 'dingtalk';
+    populateDepartments(select(dialogs.person, 'department_id'), current.department_id);
+    setPicker(select(dialogs.person, 'supervisor_user_id'), current.supervisor_user_id, current.supervisor_name);
+    select(dialogs.person, 'employment_status').value = current.employment_status;
+    for (const name of ['department_id', 'supervisor_user_id', 'employment_status']) select(dialogs.person, name).disabled = editedPersonReadOnly;
+    element<HTMLElement>(dialogs.person, '[data-relations-fields]').hidden = editedPersonReadOnly;
+    element(dialogs.person, '[data-leading-departments]').textContent = `负责部门 ${current.leading_departments?.map((d) => d.name).join('、') || '无'}`;
+  }
+
   const updateAuthority = async () => {
     const config = await dingTalkGet<DingTalkConfig>(integrationURL + '/settings');
     organizationReadOnly = config.enabled;
-    element<HTMLElement>(root, '[data-directory-authority]').textContent = config.enabled
-      ? '组织数据由钉钉统一维护；可为目录人员关联已有 PLM 用户，账号信息可独立维护。'
-      : '尚未启用钉钉，可维护本地部门人员；钉钉导入的数据仍由钉钉维护。';
-    for (const action of ['new-root', 'new-child', 'new-person', 'add-existing', 'batch']) {
-      element<HTMLElement>(root, '[data-org-action="' + action + '"]').hidden = organizationReadOnly || directoryMode && action !== 'new-root' && action !== 'new-child';
+    for (const action of ['new-root', 'new-child', 'add-existing', 'batch']) {
+      element<HTMLElement>(root, '[data-org-action="' + action + '"]').hidden = organizationReadOnly;
     }
   };
-  mode.addEventListener('change', () => {
-    directoryMode = mode.value === 'dingtalk'; page = 1;
-    updateAuthority().then(refresh).catch(showError);
-  });
-  document.addEventListener('odm-dingtalk-synced', () => { updateAuthority().then(refresh).catch(showError); });
-  updateAuthority().then(async () => {
-    directoryMode = organizationReadOnly;
-    mode.value = directoryMode ? 'dingtalk' : 'accounts';
-    await updateAuthority();
-    await refresh();
-  }).catch(showError);
+  updateAuthority().then(refresh).catch(showError);
 }
-

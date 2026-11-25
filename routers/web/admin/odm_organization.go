@@ -10,8 +10,8 @@ import (
 )
 
 func ODMOrganization(ctx *context.Context) {
-	ctx.Data["Title"] = "组织架构"
-	ctx.Data["PageIsAdminODMOrganization"] = true
+	ctx.Data["Title"] = "账户管理"
+	ctx.Data["PageIsAdminUsers"] = true
 	ctx.HTML(http.StatusOK, "admin/odm/organization")
 }
 

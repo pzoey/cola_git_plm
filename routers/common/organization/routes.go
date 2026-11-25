@@ -34,6 +34,9 @@ func Register(m *web.Router, wrap func(func(*context.Base)) any, accounts bool) 
 	m.Get("/organization/candidates", wrap(candidates))
 	if accounts {
 		registerAccountManagement(m, wrap)
+		m.Get("/organization/users/{id}/dingtalk", wrap(organizationDingTalkBinding))
+		m.Get("/organization/users/{id}/dingtalk/candidates", wrap(organizationDingTalkCandidates))
+		m.Post("/organization/users/{id}/dingtalk", wrap(organizationDingTalkBind))
 		m.Post("/organization/users", wrap(createAccount))
 		m.Patch("/organization/users/{id}/account", wrap(editAccount))
 	}
@@ -131,7 +134,7 @@ func deleteDepartment(ctx *context.Base) {
 func listPeople(ctx *context.Base, candidatesOnly bool) {
 	query := ctx.Req.URL.Query()
 	opts := odm.OrganizationPeopleOptions{Keyword: query.Get("q"), EmploymentStatus: query.Get("employment_status"), CandidatesOnly: candidatesOnly}
-	for key, target := range map[string]*bool{"descendants": &opts.Descendants, "unassigned": &opts.Unassigned} {
+	for key, target := range map[string]*bool{"descendants": &opts.Descendants, "unassigned": &opts.Unassigned, "personnel_only": &opts.PersonnelOnly} {
 		if query.Has(key) {
 			value, err := strconv.ParseBool(query.Get(key))
 			if err != nil {

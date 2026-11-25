@@ -72,14 +72,18 @@ func ListDingTalkPeople(ctx context.Context, opts OrganizationPeopleOptions) (*D
 	if q := strings.TrimSpace(opts.Keyword); q != "" {
 		cond = cond.And(builder.Or(builder.Like{"e.name", q}, builder.Like{"e.email", q}, builder.Like{"e.external_user_id", q}, builder.Like{"e.job_number", q}))
 	}
+	return listDingTalkPeopleByCondition(ctx, cond, opts.Page, opts.Limit)
+}
+
+func listDingTalkPeopleByCondition(ctx context.Context, cond builder.Cond, page, limit int) (*DingTalkPeoplePage, error) {
 	count, err := dingTalkPeopleQuery(ctx, cond).Count(new(odm_model.OrganizationEmployee))
 	if err != nil {
 		return nil, err
 	}
-	result := &DingTalkPeoplePage{Items: []*DingTalkPerson{}, Total: count, Page: opts.Page, Limit: opts.Limit}
+	result := &DingTalkPeoplePage{Items: []*DingTalkPerson{}, Total: count, Page: page, Limit: limit}
 	var employees []*odm_model.OrganizationEmployee
 	err = dingTalkPeopleQuery(ctx, cond).Select("e.*").
-		Asc("e.name", "e.id").Limit(opts.Limit, (opts.Page-1)*opts.Limit).Find(&employees)
+		Asc("e.name", "e.id").Limit(limit, (page-1)*limit).Find(&employees)
 	if err != nil {
 		return nil, err
 	}
@@ -146,8 +150,113 @@ func BindDingTalkPerson(ctx context.Context, id, userID int64) error {
 		return invalidOrg("用户 ID 无效")
 	}
 	return withOrganizationWrite(ctx, func(ctx context.Context) error {
-		person, err := GetDingTalkPerson(ctx, id)
+		return bindDingTalkPerson(ctx, id, userID)
+	})
+}
+
+func bindDingTalkPerson(ctx context.Context, id, userID int64) error {
+	person, err := GetDingTalkPerson(ctx, id)
+	if err != nil {
+		return err
+	}
+	settings, err := dingTalkSettings(ctx)
+	if err != nil {
+		return err
+	}
+	if settings.LeaseUntil > nowUnix() {
+		return dingTalkBusy()
+	}
+	previous := int64(0)
+	if person.PLMUserID != nil {
+		previous = *person.PLMUserID
+	}
+	if previous == userID {
+		return nil
+	}
+	if userID > 0 {
+		user, err := organizationUser(ctx, userID)
 		if err != nil {
+			return err
+		}
+		if user.Type != user_model.UserTypeIndividual {
+			return invalidOrg("只能关联人员账号")
+		}
+		exists, err := db.GetEngine(ctx).Where("plm_user_id = ? AND id <> ?", userID, id).Exist(new(odm_model.OrganizationEmployee))
+		if err != nil {
+			return err
+		}
+		if exists {
+			return invalidOrg("该 PLM 账号已关联其他钉钉人员")
+		}
+		conflicts, err := db.GetEngine(ctx).Where("dingtalk_user_id = ? AND user_id <> ?", person.ExternalUserID, userID).Exist(new(odm_model.UserOrg))
+		if err != nil {
+			return err
+		}
+		if conflicts {
+			return invalidOrg("钉钉身份已存在其他 PLM 用户映射，请先解除原关联")
+		}
+	}
+	if previous > 0 {
+		if err := detachDingTalkIdentity(ctx, previous); err != nil {
+			return err
+		}
+	}
+	person.PLMUserID = nil
+	if userID > 0 {
+		person.PLMUserID = &userID
+	}
+	if _, err := db.GetEngine(ctx).ID(id).Cols("plm_user_id").Update(person.OrganizationEmployee); err != nil {
+		return err
+	}
+	if err := projectDingTalkIdentities(ctx); err != nil {
+		return err
+	}
+	if err := projectDingTalkLeaders(ctx); err != nil {
+		return err
+	}
+	audit.Record(ctx, audit_model.ODMUserOrganizationChange, nil, "operation", "dingtalk_identity_binding",
+		"employee_id", id, "previous_user_id", previous, "user_id", userID)
+	return nil
+}
+
+// GetOrganizationDingTalkBinding starts from a PLM account; synchronized people are only an identity source.
+func GetOrganizationDingTalkBinding(ctx context.Context, userID int64) (*DingTalkPerson, error) {
+	if _, err := organizationUser(ctx, userID); err != nil {
+		return nil, err
+	}
+	employee, exists, err := db.Get[odm_model.OrganizationEmployee](ctx, builder.Eq{"source_type": "dingtalk", "plm_user_id": userID})
+	if err != nil || !exists {
+		return nil, err
+	}
+	return GetDingTalkPerson(ctx, employee.ID)
+}
+
+func ListOrganizationDingTalkCandidates(ctx context.Context, userID int64, keyword string, page int) (*DingTalkPeoplePage, error) {
+	if _, err := organizationUser(ctx, userID); err != nil {
+		return nil, err
+	}
+	if page < 1 || page > 100000 {
+		return nil, invalidOrg("页码超过范围")
+	}
+	if strings.TrimSpace(keyword) == "" {
+		return nil, invalidOrg("请输入姓名、工号、手机号或邮箱")
+	}
+	cond := builder.Eq{"e.source_type": "dingtalk", "e.employment_status": orgActive}.
+		And(builder.Or(builder.IsNull{"e.plm_user_id"}, builder.Eq{"e.plm_user_id": userID}))
+	if q := strings.TrimSpace(keyword); q != "" {
+		cond = cond.And(builder.Or(builder.Like{"e.name", q}, builder.Like{"e.mobile", q},
+			builder.Like{"e.email", q}, builder.Like{"e.external_user_id", q}, builder.Like{"e.job_number", q}))
+	}
+	return listDingTalkPeopleByCondition(ctx, cond, page, 20)
+}
+
+// Replace the binding in one transaction. A rejected candidate leaves the old binding intact.
+func BindOrganizationDingTalk(ctx context.Context, userID, employeeID int64) error {
+	if employeeID < 0 {
+		return invalidOrg("钉钉账号无效")
+	}
+	return withOrganizationWrite(ctx, func(ctx context.Context) error {
+		if _, err := organizationUser(ctx, userID); err != nil {
 			return err
 		}
 		settings, err := dingTalkSettings(ctx)
@@ -157,56 +266,33 @@ func BindDingTalkPerson(ctx context.Context, id, userID int64) error {
 		if settings.LeaseUntil > nowUnix() {
 			return dingTalkBusy()
 		}
-		previous := int64(0)
-		if person.PLMUserID != nil {
-			previous = *person.PLMUserID
+		previous, exists, err := db.Get[odm_model.OrganizationEmployee](ctx, builder.Eq{"source_type": "dingtalk", "plm_user_id": userID})
+		if err != nil {
+			return err
 		}
-		if previous == userID {
+		if exists && previous.ID == employeeID {
 			return nil
 		}
-		if userID > 0 {
-			user, err := organizationUser(ctx, userID)
+		if employeeID > 0 {
+			candidate, found, err := db.GetByID[odm_model.OrganizationEmployee](ctx, employeeID)
 			if err != nil {
 				return err
 			}
-			if user.Type != user_model.UserTypeIndividual {
-				return invalidOrg("只能关联人员账号")
+			if !found || candidate.SourceType != "dingtalk" || candidate.EmploymentStatus != orgActive {
+				return invalidOrg("请选择已同步且在职的钉钉账号")
 			}
-			exists, err := db.GetEngine(ctx).Where("plm_user_id = ? AND id <> ?", userID, id).Exist(new(odm_model.OrganizationEmployee))
-			if err != nil {
-				return err
-			}
-			if exists {
-				return invalidOrg("该 PLM 账号已关联其他钉钉人员")
-			}
-			conflicts, err := db.GetEngine(ctx).Where("dingtalk_user_id = ? AND user_id <> ?", person.ExternalUserID, userID).Exist(new(odm_model.UserOrg))
-			if err != nil {
-				return err
-			}
-			if conflicts {
-				return invalidOrg("钉钉身份已存在其他 PLM 用户映射，请先解除原关联")
+			if candidate.PLMUserID != nil && *candidate.PLMUserID != userID {
+				return invalidOrg("该钉钉账号已绑定其他 PLM 账户")
 			}
 		}
-		if previous > 0 {
-			if err := detachDingTalkIdentity(ctx, previous); err != nil {
+		if exists {
+			if err := bindDingTalkPerson(ctx, previous.ID, 0); err != nil {
 				return err
 			}
 		}
-		person.PLMUserID = nil
-		if userID > 0 {
-			person.PLMUserID = &userID
+		if employeeID == 0 {
+			return nil
 		}
-		if _, err := db.GetEngine(ctx).ID(id).Cols("plm_user_id").Update(person.OrganizationEmployee); err != nil {
-			return err
-		}
-		if err := projectDingTalkIdentities(ctx); err != nil {
-			return err
-		}
-		if err := projectDingTalkLeaders(ctx); err != nil {
-			return err
-		}
-		audit.Record(ctx, audit_model.ODMUserOrganizationChange, nil, "operation", "dingtalk_identity_binding",
-			"employee_id", id, "previous_user_id", previous, "user_id", userID)
-		return nil
+		return bindDingTalkPerson(ctx, employeeID, userID)
 	})
 }

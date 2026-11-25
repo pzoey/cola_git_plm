@@ -1,14 +1,9 @@
 {{template "admin/layout_head" (dict "pageClass" "admin odm")}}
-<section class="odm-organization ui form" data-organization="{{AppSubUrl}}/-/admin/odm/organization/data" data-dingtalk="{{AppSubUrl}}/-/admin/odm/dingtalk/data">
-	<h1 class="ui header">组织架构</h1>
+<section class="odm-organization ui form" data-organization="{{AppSubUrl}}/-/admin/odm/organization/data" data-dingtalk="{{AppSubUrl}}/-/admin/odm/dingtalk/data" data-accounts-url="{{AppSubUrl}}/-/admin/users">
+	<h1 class="ui header">账户管理</h1>
 	<div class="odm-organization-toolbar">
 		<button type="button" class="ui small primary button" data-digital-open>设置数字员工</button>
 	</div>
-	{{template "admin/odm/dingtalk_sync" .}}
-	<p data-directory-authority></p>
-	<label>人员视图
-		<select data-directory-mode><option value="dingtalk">钉钉人员目录</option><option value="accounts">PLM 用户账号</option></select>
-	</label>
 	<p role="status" data-org-message></p>
 	<div class="odm-organization-layout">
 		<aside class="ui segment">
@@ -18,13 +13,13 @@
 				<button type="button" class="ui small button" data-org-action="new-root">新增根部门</button>
 			</div>
 			<nav aria-label="部门列表" class="odm-organization-tree">
-				<button type="button" class="ui small basic button" data-org-scope="all">全部人员</button>
+				<button type="button" class="ui small basic button" data-org-scope="all">全部账户</button>
 				<button type="button" class="ui small basic button" data-org-scope="unassigned">未分配部门</button>
 				<div data-tree></div>
 			</nav>
 		</aside>
 		<section class="ui segment">
-			<h2 class="ui small header" data-org-title>全部人员</h2>
+			<h2 class="ui small header" data-org-title>全部账户</h2>
 			<p data-org-summary></p>
 			<div class="odm-organization-toolbar" data-department-actions hidden>
 				<button type="button" class="ui small button" data-org-action="new-child">新增下级</button>
@@ -43,7 +38,8 @@
 				<button class="ui small button">查询</button>
 			</form>
 			<div class="odm-organization-toolbar">
-				<button type="button" class="ui small primary button" data-org-action="new-person">新增人员</button>
+				<button type="button" class="ui small primary button" data-org-action="new-person">新增账户</button>
+				<a class="ui small basic button" href="{{AppSubUrl}}/-/admin/users/new">高级新建</a>
 				<button type="button" class="ui small button" data-org-action="add-existing">添加已有用户</button>
 				<button type="button" class="ui small button" data-org-action="batch" disabled>批量调整部门</button>
 			</div>
@@ -51,8 +47,8 @@
 				<table class="ui compact unstackable table">
 					<thead><tr data-people-headings>
 						<th><input type="checkbox" data-org-select-all aria-label="选择本页人员"></th>
-						<th>姓名</th><th>用户名</th><th>所属部门</th><th>直属上级</th>
-						<th>邮箱</th><th>在职状态</th><th>账号状态</th><th>操作</th>
+						<th>姓名</th><th>用户名</th><th>主部门</th><th>直属上级</th>
+						<th>邮箱</th><th>在职状态</th><th>账号状态</th><th>钉钉绑定</th><th>操作</th>
 					</tr></thead>
 					<tbody data-people-rows></tbody>
 				</table>
@@ -64,20 +60,6 @@
 			</div>
 		</section>
 	</div>
-
-	<dialog data-dingtalk-person aria-labelledby="odm-dingtalk-person-title">
-		<h2 class="ui header" id="odm-dingtalk-person-title">钉钉人员详情</h2>
-		<dl data-directory-details></dl>
-		<p>组织资料由钉钉维护。身份关联仅用于组织关系，不自动创建账号或授予业务权限。</p>
-		<div class="ui form">
-			<label class="field">查找已有 PLM 用户<input data-directory-account-search type="search" placeholder="姓名、用户名或邮箱"></label>
-			<button type="button" class="ui small button" data-directory-account-find>搜索账号</button>
-			<label class="field">关联账号<select name="plm_user_id"></select></label>
-		</div>
-		<p data-directory-message role="status"></p>
-		<button type="button" class="ui primary button" data-directory-bind>保存身份关联</button>
-		<button type="button" class="ui button" data-directory-close>关闭</button>
-	</dialog>
 
 	<dialog data-org-dialog="department" aria-labelledby="odm-org-department-title">
 		<form class="ui form">
@@ -146,15 +128,18 @@
 				<label class="field">在职状态<select name="employment_status"><option value="active">在职</option><option value="resigned">离职</option></select></label>
 			</div>
 			<p data-leading-departments hidden></p>
+			<a data-account-advanced hidden>更多账户设置</a>
 			<div class="odm-organization-toolbar">
 				<button type="submit" class="ui primary button">保存</button>
 				<button type="button" class="ui button" data-dialog-close>取消</button>
 			</div>
 		</form>
+		{{template "admin/odm/account_dingtalk" .}}
 		{{template "admin/odm/organization_tokens" .}}
 	</dialog>
 
 	{{template "admin/odm/digital_employees" .}}
+	{{template "admin/odm/account_dingtalk_picker" .}}
 
 	<dialog data-org-dialog="batch" aria-labelledby="odm-org-batch-title">
 		<form class="ui form">

@@ -4,13 +4,6 @@ export type DingTalkConfig = {
   corp_id: string; client_id: string; agent_id: string;
   enabled: boolean; has_secret: boolean; revision: number;
 };
-export type DingTalkPerson = {
-  id: number; name: string; external_user_id: string; union_id: string;
-  mobile: string; email: string; title: string; job_number: string;
-  plm_user_id: number | null; plm_username: string;
-  employment_status: string; sync_status: string; last_synced_at: string | null;
-  departments: {id: number; name: string}[];
-};
 type SyncLog = {
   id: number; status: string; trigger: string; started_at: string; finished_at: string | null;
   departments: number; people: number; added: number; updated: number; disabled: number; message: string;
@@ -153,61 +146,3 @@ export function initODMDingTalk() {
   }
 }
 
-export async function openDingTalkPerson(root: HTMLElement, id: number, refresh: () => Promise<void>) {
-  const base = root.dataset.dingtalk!;
-  const person = await dingTalkGet<DingTalkPerson>(base + '/people/' + id);
-  const dialog = root.querySelector<HTMLDialogElement>('[data-dingtalk-person]')!;
-  const details = dialog.querySelector<HTMLElement>('[data-directory-details]')!;
-  const message = dialog.querySelector<HTMLElement>('[data-directory-message]')!;
-  const account = dialog.querySelector<HTMLSelectElement>('[name="plm_user_id"]')!;
-  const query = dialog.querySelector<HTMLInputElement>('[data-directory-account-search]')!;
-  const search = dialog.querySelector<HTMLButtonElement>('[data-directory-account-find]')!;
-  const save = dialog.querySelector<HTMLButtonElement>('[data-directory-bind]')!;
-  const close = dialog.querySelector<HTMLButtonElement>('[data-directory-close]')!;
-  details.replaceChildren();
-  for (const [label, value] of [
-    ['姓名', person.name], ['钉钉 userId', person.external_user_id], ['UnionID', person.union_id],
-    ['工号', person.job_number], ['职务', person.title], ['手机号', person.mobile], ['邮箱', person.email],
-    ['所属部门', person.departments.map((d) => d.name).join('、')],
-    ['状态', person.employment_status === 'active' ? '在职' : '已离职或不在企业通讯录'],
-    ['数据来源', '钉钉'], ['同步状态', person.sync_status === 'synced' ? '已同步' : '本次通讯录未出现'],
-    ['最后同步', timeText(person.last_synced_at)],
-  ]) {
-    const term = document.createElement('dt'); term.textContent = label;
-    const description = document.createElement('dd'); description.textContent = value || '—';
-    details.append(term, description);
-  }
-  account.replaceChildren(new Option('不关联 PLM 账号', '0'));
-  if (person.plm_user_id) account.add(new Option(person.plm_username || '用户 #' + person.plm_user_id, String(person.plm_user_id), true, true));
-  query.value = ''; message.textContent = ''; save.disabled = false;
-  const controller = new AbortController();
-  dialog.addEventListener('close', () => controller.abort(), {once: true});
-  close.addEventListener('click', () => { if (!save.disabled) dialog.close(); }, {signal: controller.signal});
-  search.addEventListener('click', async () => {
-    search.disabled = true;
-    try {
-      const result = await dingTalkGet<{items: {id: number; name: string; full_name: string}[]}>(
-        root.dataset.organization + '/organization/candidates?q=' + encodeURIComponent(query.value));
-      if (controller.signal.aborted) return;
-      const selected = account.value;
-      const selectedText = account.selectedOptions[0]?.textContent || '';
-      account.replaceChildren(new Option('不关联 PLM 账号', '0'));
-      for (const user of result.items) account.add(new Option((user.full_name || user.name) + '（' + user.name + '）', String(user.id)));
-      if (selected !== '0' && ![...account.options].some((option) => option.value === selected)) account.add(new Option(selectedText, selected));
-      account.value = selected;
-      message.textContent = '请核对账号后手动选择并保存。';
-    } catch (error) { if (!controller.signal.aborted) message.textContent = errorText(error); }
-    finally { search.disabled = false; }
-  }, {signal: controller.signal});
-  save.addEventListener('click', async () => {
-    save.disabled = true;
-    try {
-      await post(base + '/people/' + id + '/binding', {user_id: Number(account.value)});
-      message.textContent = '身份关联已保存。';
-      await refresh();
-    } catch (error) { message.textContent = errorText(error); }
-    finally { save.disabled = false; }
-  }, {signal: controller.signal});
-  dialog.addEventListener('cancel', (event) => { if (save.disabled) event.preventDefault(); }, {signal: controller.signal});
-  dialog.showModal();
-}

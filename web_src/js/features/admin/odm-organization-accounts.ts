@@ -306,7 +306,7 @@ export function initODMOrganizationAccounts(root: HTMLElement) {
     const current = editGeneration;
     findUser.disabled = true;
     try {
-      const params = new URLSearchParams({q: userSearch.value, limit: '50'});
+      const params = new URLSearchParams({q: userSearch.value, limit: '50', personnel_only: 'true'});
       const result = await api<Page<Person>>(`/organization/users?${params}`);
       if (current !== editGeneration || !edit.open) return;
       const selected = employeeUser.selectedOptions[0];
