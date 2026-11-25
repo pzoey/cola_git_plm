@@ -479,7 +479,8 @@ func (env *dataScopeEnv) departmentUserIDsCond(ctx context.Context) (*builder.Bu
 		return nil, err
 	}
 	if len(ids) == 0 {
-		return builder.Expr("1 = 0"), nil
+		// 返回同样形状的空子查询，保持 *builder.Builder 类型，同时保证 IN () 不出现。
+		return builder.Select("user_id").From("odm_user_org").Where(builder.Expr("1 = 0")), nil
 	}
 	return builder.Select("user_id").From("odm_user_org").Where(builder.In("department_id", ids)), nil
 }
