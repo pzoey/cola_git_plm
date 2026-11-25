@@ -32,8 +32,10 @@ func approvalVisibilityCond(objectCode string, userID int64) builder.Cond {
 	}
 	return builder.Or(approved, builder.In("id", builder.Select("business_id").
 		From("odm_approval_instance").
-		Where("business_type = ? AND initiated_by = ?", objectCode, userID).
-		And(builder.In("status", odm_model.ApprovalInstanceStatusPending, odm_model.ApprovalInstanceStatusReturned))))
+		Where(builder.And(
+			builder.Expr("business_type = ? AND initiated_by = ?", objectCode, userID),
+			builder.In("status", odm_model.ApprovalInstanceStatusPending, odm_model.ApprovalInstanceStatusReturned),
+		))))
 }
 
 // CombineApprovalVisibility ANDs the approval condition into an existing list
