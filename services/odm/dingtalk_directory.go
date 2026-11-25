@@ -16,10 +16,12 @@ import (
 	"xorm.io/builder"
 )
 
+// DingTalkPerson is an API response view, not a database bean.
+// Read OrganizationEmployee first so Xorm never infers metadata from a nil embedded pointer.
 type DingTalkPerson struct {
-	*odm_model.OrganizationEmployee `xorm:"extends"`
-	PLMUsername string                  `json:"plm_username"`
-	Departments []*odm_model.Department `json:"departments,omitempty" xorm:"-"`
+	*odm_model.OrganizationEmployee `xorm:"-"`
+	PLMUsername string                  `json:"plm_username" xorm:"-"`
+	Departments []*odm_model.Department `json:"departments" xorm:"-"`
 }
 
 type DingTalkPeoplePage struct {
@@ -30,9 +32,7 @@ type DingTalkPeoplePage struct {
 }
 
 func dingTalkPeopleQuery(ctx context.Context, cond builder.Cond) db.Session {
-	return db.GetEngine(ctx).Table("odm_org_employee").Alias("e").
-		Join("LEFT", []string{"user", "u"}, "u.id = e.plm_user_id").
-		Where(cond)
+	return db.GetEngine(ctx).Table(new(odm_model.OrganizationEmployee)).Alias("e").Where(cond)
 }
 
 func ListDingTalkPeople(ctx context.Context, opts OrganizationPeopleOptions) (*DingTalkPeoplePage, error) {
@@ -72,22 +72,50 @@ func ListDingTalkPeople(ctx context.Context, opts OrganizationPeopleOptions) (*D
 	if q := strings.TrimSpace(opts.Keyword); q != "" {
 		cond = cond.And(builder.Or(builder.Like{"e.name", q}, builder.Like{"e.email", q}, builder.Like{"e.external_user_id", q}, builder.Like{"e.job_number", q}))
 	}
-	count, err := dingTalkPeopleQuery(ctx, cond).Count()
+	count, err := dingTalkPeopleQuery(ctx, cond).Count(new(odm_model.OrganizationEmployee))
 	if err != nil {
 		return nil, err
 	}
 	result := &DingTalkPeoplePage{Items: []*DingTalkPerson{}, Total: count, Page: opts.Page, Limit: opts.Limit}
-	err = dingTalkPeopleQuery(ctx, cond).Select("e.*, COALESCE(u.name, '') AS plm_username").
-		Asc("e.name", "e.id").Limit(opts.Limit, (opts.Page-1)*opts.Limit).Find(&result.Items)
+	var employees []*odm_model.OrganizationEmployee
+	err = dingTalkPeopleQuery(ctx, cond).Select("e.*").
+		Asc("e.name", "e.id").Limit(opts.Limit, (opts.Page-1)*opts.Limit).Find(&employees)
 	if err != nil {
 		return nil, err
 	}
-	for _, person := range result.Items {
+	result.Items, err = dingTalkPeopleViews(ctx, employees)
+	return result, err
+}
+
+// Assemble the response after querying concrete model rows. Unbound employees
+// remain valid directory entries even when no PLM account exists.
+func dingTalkPeopleViews(ctx context.Context, employees []*odm_model.OrganizationEmployee) ([]*DingTalkPerson, error) {
+	userIDs := make([]int64, 0, len(employees))
+	for _, employee := range employees {
+		if employee.PLMUserID != nil {
+			userIDs = append(userIDs, *employee.PLMUserID)
+		}
+	}
+	users, err := user_model.GetUserByIDs(ctx, userIDs)
+	if err != nil {
+		return nil, err
+	}
+	usernames := make(map[int64]string, len(users))
+	for _, user := range users {
+		usernames[user.ID] = user.Name
+	}
+	people := make([]*DingTalkPerson, 0, len(employees))
+	for _, employee := range employees {
+		person := &DingTalkPerson{OrganizationEmployee: employee}
+		if employee.PLMUserID != nil {
+			person.PLMUsername = usernames[*employee.PLMUserID]
+		}
 		if err := populateDingTalkDepartments(ctx, person); err != nil {
 			return nil, err
 		}
+		people = append(people, person)
 	}
-	return result, nil
+	return people, nil
 }
 
 func populateDingTalkDepartments(ctx context.Context, person *DingTalkPerson) error {
@@ -98,17 +126,18 @@ func populateDingTalkDepartments(ctx context.Context, person *DingTalkPerson) er
 }
 
 func GetDingTalkPerson(ctx context.Context, id int64) (*DingTalkPerson, error) {
-	person := &DingTalkPerson{}
-	has, err := dingTalkPeopleQuery(ctx, builder.Eq{"e.id": id, "e.source_type": "dingtalk"}).
-		Select("e.*, COALESCE(u.name, '') AS plm_username").Get(person)
+	employee, exists, err := db.GetByID[odm_model.OrganizationEmployee](ctx, id)
 	if err != nil {
 		return nil, err
 	}
-	if !has {
+	if !exists || employee.SourceType != "dingtalk" {
 		return nil, invalidOrg("钉钉人员不存在")
 	}
-	err = populateDingTalkDepartments(ctx, person)
-	return person, err
+	people, err := dingTalkPeopleViews(ctx, []*odm_model.OrganizationEmployee{employee})
+	if err != nil {
+		return nil, err
+	}
+	return people[0], nil
 }
 
 // Binding only projects organization relations into UserOrg; no account, role or team mutation occurs.
