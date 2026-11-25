@@ -453,13 +453,35 @@ func SumAllOrders(ctx context.Context) (count, amountFen int64, err error) {
 }
 
 func ListProjectOrders(ctx context.Context, projectID int64) ([]*ProjectOrder, error) {
-	orders := make([]*ProjectOrder, 0)
-	err := db.GetEngine(ctx).Where("project_id = ?", projectID).
-		Desc("ordered_at").Desc("id").Find(&orders)
+	orders, _, err := ListProjectOrdersPaged(ctx, projectID, 1, 0)
+	return orders, err
+}
+
+func CountProjectOrders(ctx context.Context, projectID int64) (int64, error) {
+	total, err := db.GetEngine(ctx).Where("project_id = ?", projectID).Count(new(ProjectOrder))
 	if err != nil {
-		return nil, fmt.Errorf("查询项目订单失败: %w", err)
+		return 0, fmt.Errorf("统计项目订单失败: %w", err)
 	}
-	return orders, nil
+	return total, nil
+}
+
+func ListProjectOrdersPaged(ctx context.Context, projectID int64, page, pageSize int) ([]*ProjectOrder, int64, error) {
+	total, err := CountProjectOrders(ctx, projectID)
+	if err != nil {
+		return nil, 0, err
+	}
+	orders := make([]*ProjectOrder, 0)
+	query := db.GetEngine(ctx).Where("project_id = ?", projectID).Desc("ordered_at").Desc("id")
+	if pageSize > 0 {
+		if page <= 0 {
+			page = 1
+		}
+		query = query.Limit(pageSize, (page-1)*pageSize)
+	}
+	if err := query.Find(&orders); err != nil {
+		return nil, 0, fmt.Errorf("查询项目订单失败: %w", err)
+	}
+	return orders, total, nil
 }
 
 func GetProjectOrderByID(ctx context.Context, id int64) (*ProjectOrder, error) {
@@ -528,16 +550,39 @@ func InsertProjectOrder(ctx context.Context, order *ProjectOrder) error {
 }
 
 func ListProjectProductIDs(ctx context.Context, projectID int64) ([]int64, error) {
-	links := make([]*ProjectProduct, 0)
-	err := db.GetEngine(ctx).Where("project_id = ?", projectID).Asc("id").Find(&links)
+	ids, _, err := ListProjectProductIDsPaged(ctx, projectID, 1, 0)
+	return ids, err
+}
+
+func CountProjectProducts(ctx context.Context, projectID int64) (int64, error) {
+	total, err := db.GetEngine(ctx).Where("project_id = ?", projectID).Count(new(ProjectProduct))
 	if err != nil {
-		return nil, fmt.Errorf("查询项目关联产品失败: %w", err)
+		return 0, fmt.Errorf("统计项目关联产品失败: %w", err)
+	}
+	return total, nil
+}
+
+func ListProjectProductIDsPaged(ctx context.Context, projectID int64, page, pageSize int) ([]int64, int64, error) {
+	total, err := CountProjectProducts(ctx, projectID)
+	if err != nil {
+		return nil, 0, err
+	}
+	links := make([]*ProjectProduct, 0)
+	query := db.GetEngine(ctx).Where("project_id = ?", projectID).Asc("id")
+	if pageSize > 0 {
+		if page <= 0 {
+			page = 1
+		}
+		query = query.Limit(pageSize, (page-1)*pageSize)
+	}
+	if err := query.Find(&links); err != nil {
+		return nil, 0, fmt.Errorf("查询项目关联产品失败: %w", err)
 	}
 	ids := make([]int64, 0, len(links))
 	for _, link := range links {
 		ids = append(ids, link.ProductID)
 	}
-	return ids, nil
+	return ids, total, nil
 }
 
 func GetProjectProduct(ctx context.Context, projectID, productID int64) (*ProjectProduct, error) {
@@ -569,12 +614,35 @@ func DeleteProjectProduct(ctx context.Context, projectID, productID int64) error
 }
 
 func ListProjectLogs(ctx context.Context, projectID int64) ([]*ProjectLog, error) {
-	logs := make([]*ProjectLog, 0)
-	err := db.GetEngine(ctx).Where("project_id = ?", projectID).Desc("created_at").Desc("id").Find(&logs)
+	logs, _, err := ListProjectLogsPaged(ctx, projectID, 1, 0)
+	return logs, err
+}
+
+func CountProjectLogs(ctx context.Context, projectID int64) (int64, error) {
+	total, err := db.GetEngine(ctx).Where("project_id = ?", projectID).Count(new(ProjectLog))
 	if err != nil {
-		return nil, fmt.Errorf("查询项目跟进日志失败: %w", err)
+		return 0, fmt.Errorf("统计项目跟进日志失败: %w", err)
 	}
-	return logs, nil
+	return total, nil
+}
+
+func ListProjectLogsPaged(ctx context.Context, projectID int64, page, pageSize int) ([]*ProjectLog, int64, error) {
+	total, err := CountProjectLogs(ctx, projectID)
+	if err != nil {
+		return nil, 0, err
+	}
+	logs := make([]*ProjectLog, 0)
+	query := db.GetEngine(ctx).Where("project_id = ?", projectID).Desc("created_at").Desc("id")
+	if pageSize > 0 {
+		if page <= 0 {
+			page = 1
+		}
+		query = query.Limit(pageSize, (page-1)*pageSize)
+	}
+	if err := query.Find(&logs); err != nil {
+		return nil, 0, fmt.Errorf("查询项目跟进日志失败: %w", err)
+	}
+	return logs, total, nil
 }
 
 func InsertProjectLog(ctx context.Context, logEntry *ProjectLog) error {
@@ -700,4 +768,3 @@ func UpdateProjectAdvanceFields(ctx context.Context, project *Project) error {
 	}
 	return nil
 }
-

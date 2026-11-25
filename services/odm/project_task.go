@@ -433,17 +433,34 @@ func ListProjectTasksByProjectID(
 	projectID int64,
 	limit int,
 ) ([]*ProjectTaskItem, int64, error) {
+	return ListProjectTasksByProjectPage(ctx, projectID, 1, limit)
+}
+
+func CountProjectTasksByProjectID(ctx context.Context, projectID int64) (int64, error) {
+	if projectID <= 0 {
+		return 0, nil
+	}
+	total, err := db.GetEngine(ctx).Where("project_id = ?", projectID).Count(new(odm_model.ProjectTask))
+	if err != nil {
+		return 0, fmt.Errorf("统计项目任务失败: %w", err)
+	}
+	return total, nil
+}
+
+func ListProjectTasksByProjectPage(ctx context.Context, projectID int64, page, pageSize int) ([]*ProjectTaskItem, int64, error) {
 	if projectID <= 0 {
 		return []*ProjectTaskItem{}, 0, nil
 	}
-	if limit <= 0 {
-		limit = 200
+	if page <= 0 {
+		page = 1
+	}
+	if pageSize <= 0 {
+		pageSize = 20
 	}
 
-	engine := db.GetEngine(ctx).Where("project_id = ?", projectID)
-	total, err := engine.Count(new(odm_model.ProjectTask))
+	total, err := CountProjectTasksByProjectID(ctx, projectID)
 	if err != nil {
-		return nil, 0, fmt.Errorf("统计项目任务失败: %w", err)
+		return nil, 0, err
 	}
 
 	tasks := make([]*odm_model.ProjectTask, 0)
@@ -451,7 +468,7 @@ func ListProjectTasksByProjectID(
 		Where("project_id = ?", projectID).
 		Desc("created_at").
 		Desc("id").
-		Limit(limit).
+		Limit(pageSize, (page-1)*pageSize).
 		Find(&tasks)
 	if err != nil {
 		return nil, 0, fmt.Errorf("查询项目任务失败: %w", err)

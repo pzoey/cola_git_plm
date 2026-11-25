@@ -8,6 +8,7 @@ import (
 	"io"
 	"mime/multipart"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -41,8 +42,12 @@ func requireProjectMembership(ctx *context.Context, projectID int64) bool {
 	return true
 }
 
-func projectRedirect(ctx *context.Context, projectID int64) {
-	ctx.Redirect(fmt.Sprintf("%s/odm/projects/%d", setting.AppSubURL, projectID))
+func projectRedirect(ctx *context.Context, projectID int64, tab string) {
+	target := fmt.Sprintf("%s/odm/projects/%d", setting.AppSubURL, projectID)
+	if tab = strings.TrimSpace(tab); tab != "" {
+		target += "?tab=" + url.QueryEscape(tab)
+	}
+	ctx.Redirect(target)
 }
 
 func projectLogStorageDir() string {
@@ -96,7 +101,7 @@ func ProjectCreate(ctx *context.Context) {
 		return
 	}
 	ctx.Flash.Success("项目已创建")
-	projectRedirect(ctx, project.ID)
+	projectRedirect(ctx, project.ID, "")
 }
 
 // ProjectDetail renders the project workbench.
@@ -105,26 +110,38 @@ func ProjectDetail(ctx *context.Context) {
 	if !requireProjectMembership(ctx, projectID) {
 		return
 	}
-	detail, err := odm_service.GetProjectDetail(ctx, ctx.Doer, projectID)
+	tab := odm_service.NormalizeProjectDetailTab(ctx.FormTrim("tab"))
+	page := ctx.FormInt("page")
+	if page <= 0 {
+		page = 1
+	}
+	pageSize := setting.UI.ExplorePagingNum
+	detail, err := odm_service.GetProjectDetail(ctx, ctx.Doer, projectID, odm_service.ProjectDetailQuery{Tab: tab, Page: page, PageSize: pageSize})
 	if err != nil {
 		ctx.NotFound()
 		return
 	}
 
-	// Products the current user can link to this project.
-	readable, _, err := odm_service.ListProducts(ctx, ctx.Doer, "", 1, 200, "alphabetically")
-	if err != nil {
-		ctx.ServerErrorAuto(err)
-		return
-	}
-	linked := make(map[int64]bool)
-	for _, item := range detail.Products {
-		linked[item.ProductID] = true
-	}
 	available := make([]*odm_model.Product, 0)
-	for _, product := range readable {
-		if !linked[product.ID] {
-			available = append(available, product)
+	if tab == odm_service.ProjectDetailTabProducts {
+		readable, _, err := odm_service.ListProducts(ctx, ctx.Doer, "", 1, 200, "alphabetically")
+		if err != nil {
+			ctx.ServerErrorAuto(err)
+			return
+		}
+		linkedIDs, err := odm_model.ListProjectProductIDs(ctx, projectID)
+		if err != nil {
+			ctx.ServerErrorAuto(err)
+			return
+		}
+		linked := make(map[int64]bool, len(linkedIDs))
+		for _, productID := range linkedIDs {
+			linked[productID] = true
+		}
+		for _, product := range readable {
+			if !linked[product.ID] {
+				available = append(available, product)
+			}
 		}
 	}
 
@@ -133,13 +150,33 @@ func ProjectDetail(ctx *context.Context) {
 			ctx.Data["ProjectTypeName"] = typ.Name
 		}
 	}
+
+	activeTotal := detail.RequirementTotal
+	switch tab {
+	case odm_service.ProjectDetailTabTasks:
+		activeTotal = detail.TaskTotal
+	case odm_service.ProjectDetailTabProducts:
+		activeTotal = detail.ProductTotal
+	case odm_service.ProjectDetailTabOrders:
+		activeTotal = detail.OrderTotal
+	case odm_service.ProjectDetailTabAttachments:
+		activeTotal = detail.AttachmentTotal
+	case odm_service.ProjectDetailTabLogs:
+		activeTotal = detail.LogTotal
+	}
+
 	ctx.Data["Title"] = detail.Project.ProjectName
 	ctx.Data["Project"] = detail.Project
+	ctx.Data["ActiveTab"] = tab
 	ctx.Data["Orders"] = detail.Orders
 	ctx.Data["Products"] = detail.Products
 	ctx.Data["ProjectTasks"] = detail.Tasks
 	ctx.Data["ProjectTaskTotal"] = detail.TaskTotal
-	ctx.Data["HasMoreProjectTasks"] = int64(len(detail.Tasks)) < detail.TaskTotal
+	ctx.Data["RequirementTotal"] = detail.RequirementTotal
+	ctx.Data["ProductTotal"] = detail.ProductTotal
+	ctx.Data["OrderTotal"] = detail.OrderTotal
+	ctx.Data["AttachmentTotal"] = detail.AttachmentTotal
+	ctx.Data["LogTotal"] = detail.LogTotal
 	ctx.Data["Logs"] = detail.Logs
 	ctx.Data["Milestones"] = detail.Milestones
 	ctx.Data["LifecycleLogs"] = detail.LifecycleLogs
@@ -151,6 +188,12 @@ func ProjectDetail(ctx *context.Context) {
 	ctx.Data["AttachmentEnabled"] = setting.Attachment.Enabled
 	ctx.Data["StageLabels"] = odm_service.ProjectStageLabelMap(ctx)
 	ctx.Data["StateLabels"] = map[string]string{"active": "正常推进", "paused": "已暂停", "terminated": "已终止", "lost": "未成交", "completed": "已完成"}
+	ctx.Data["Link"] = fmt.Sprintf("%s/odm/projects/%d", setting.AppSubURL, projectID)
+	ctx.Data["Page"] = context.NewPagerBuilder(ctx).
+		TotalCount(activeTotal).
+		PerPageLimit(pageSize).
+		CurPage(page).
+		Build()
 	ctx.HTML(http.StatusOK, tplProjectDetail)
 }
 
@@ -177,7 +220,7 @@ func ProjectAdvance(ctx *context.Context) {
 	} else {
 		ctx.Flash.Success("项目已推进到下一阶段")
 	}
-	projectRedirect(ctx, projectID)
+	projectRedirect(ctx, projectID, "")
 }
 
 // ProjectAttachmentCreate uploads project-level attachments through the permission gate.
@@ -190,7 +233,7 @@ func ProjectAttachmentCreate(ctx *context.Context) {
 	if strings.HasPrefix(ctx.Req.Header.Get("Content-Type"), "multipart/form-data") {
 		if err := ctx.Req.ParseMultipartForm(8 << 20); err != nil {
 			ctx.Flash.Error("无法读取上传文件，请检查请求大小限制后重新选择附件")
-			projectRedirect(ctx, projectID)
+			projectRedirect(ctx, projectID, "attachments")
 			return
 		}
 		if ctx.Req.MultipartForm != nil {
@@ -202,7 +245,7 @@ func ProjectAttachmentCreate(ctx *context.Context) {
 	} else {
 		ctx.Flash.Success("项目附件已上传")
 	}
-	projectRedirect(ctx, projectID)
+	projectRedirect(ctx, projectID, "attachments")
 }
 
 // ProjectOrderCreate adds an order to a project.
@@ -227,7 +270,7 @@ func ProjectOrderCreate(ctx *context.Context) {
 	} else {
 		ctx.Flash.Success("订单已添加")
 	}
-	projectRedirect(ctx, projectID)
+	projectRedirect(ctx, projectID, "orders")
 }
 
 func ProjectOrderDeliveryCreate(ctx *context.Context) {
@@ -245,7 +288,7 @@ func ProjectOrderDeliveryCreate(ctx *context.Context) {
 	} else {
 		ctx.Flash.Success("订单交付记录已保存")
 	}
-	projectRedirect(ctx, projectID)
+	projectRedirect(ctx, projectID, "orders")
 }
 func ProjectOrderPaymentCreate(ctx *context.Context) {
 	projectID, orderID := ctx.PathParamInt64("id"), ctx.PathParamInt64("order_id")
@@ -262,7 +305,7 @@ func ProjectOrderPaymentCreate(ctx *context.Context) {
 	} else {
 		ctx.Flash.Success("收款记录已保存")
 	}
-	projectRedirect(ctx, projectID)
+	projectRedirect(ctx, projectID, "orders")
 }
 
 // ProjectProductAdd links a product to a project.
@@ -278,7 +321,7 @@ func ProjectProductAdd(ctx *context.Context) {
 	} else {
 		ctx.Flash.Success("产品已关联")
 	}
-	projectRedirect(ctx, projectID)
+	projectRedirect(ctx, projectID, "products")
 }
 
 // ProjectProductRemove unlinks a product from a project.
@@ -294,7 +337,7 @@ func ProjectProductRemove(ctx *context.Context) {
 	} else {
 		ctx.Flash.Success("已取消产品关联")
 	}
-	projectRedirect(ctx, projectID)
+	projectRedirect(ctx, projectID, "products")
 }
 
 // ProjectLogCreate adds a follow-up log, with optional attachments.
@@ -308,7 +351,7 @@ func ProjectLogCreate(ctx *context.Context) {
 	logEntry, err := odm_service.CreateProjectLog(ctx, projectID, ctx.Doer.ID, content)
 	if err != nil {
 		ctx.Flash.Error(err.Error())
-		projectRedirect(ctx, projectID)
+		projectRedirect(ctx, projectID, "logs")
 		return
 	}
 
@@ -316,7 +359,7 @@ func ProjectLogCreate(ctx *context.Context) {
 		files := ctx.Req.MultipartForm.File["attachments"]
 		if err := os.MkdirAll(projectLogStorageDir(), os.ModePerm); err != nil && len(files) > 0 {
 			ctx.Flash.Warning("跟进日志已保存，但附件目录创建失败：" + err.Error())
-			projectRedirect(ctx, projectID)
+			projectRedirect(ctx, projectID, "logs")
 			return
 		}
 		for _, header := range files {
@@ -354,7 +397,7 @@ func ProjectLogCreate(ctx *context.Context) {
 	}
 
 	ctx.Flash.Success("跟进日志已记录")
-	projectRedirect(ctx, projectID)
+	projectRedirect(ctx, projectID, "logs")
 }
 
 // ProjectLogAttachment downloads a follow-up attachment.
@@ -403,7 +446,7 @@ func ProjectMilestoneCreate(ctx *context.Context) {
 	} else {
 		ctx.Flash.Success("里程碑已添加")
 	}
-	projectRedirect(ctx, projectID)
+	projectRedirect(ctx, projectID, "")
 }
 
 // ProjectMilestoneComplete marks a milestone as completed.
@@ -419,5 +462,5 @@ func ProjectMilestoneComplete(ctx *context.Context) {
 	} else {
 		ctx.Flash.Success("里程碑已完成")
 	}
-	projectRedirect(ctx, projectID)
+	projectRedirect(ctx, projectID, "")
 }

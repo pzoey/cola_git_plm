@@ -124,19 +124,58 @@ type ProjectRequirementView struct {
 	OwnerName   string
 }
 
+const (
+	ProjectDetailTabRequirements = "requirements"
+	ProjectDetailTabTasks        = "tasks"
+	ProjectDetailTabProducts     = "products"
+	ProjectDetailTabOrders       = "orders"
+	ProjectDetailTabAttachments  = "attachments"
+	ProjectDetailTabLogs         = "logs"
+)
+
+type ProjectDetailQuery struct {
+	Tab      string
+	Page     int
+	PageSize int
+}
+
+func NormalizeProjectDetailTab(tab string) string {
+	switch strings.TrimSpace(tab) {
+	case ProjectDetailTabTasks, ProjectDetailTabProducts, ProjectDetailTabOrders, ProjectDetailTabAttachments, ProjectDetailTabLogs:
+		return strings.TrimSpace(tab)
+	default:
+		return ProjectDetailTabRequirements
+	}
+}
+
+func (q *ProjectDetailQuery) normalize() {
+	q.Tab = NormalizeProjectDetailTab(q.Tab)
+	if q.Page <= 0 {
+		q.Page = 1
+	}
+	if q.PageSize <= 0 {
+		q.PageSize = 20
+	}
+}
+
 type ProjectDetailData struct {
-	Project       *ProjectSummary
-	Orders        []*ProjectOrderView
-	Products      []*ProjectProductView
-	Tasks         []*ProjectTaskItem
-	TaskTotal     int64
-	Requirements  []*ProjectRequirementView
-	Attachments   []*ProjectAttachmentView
-	StageTrack    []*ProjectStageView
-	Advance       *ProjectAdvanceContext
-	Logs          []*ProjectLogView
-	Milestones    []*ProjectMilestoneView
-	LifecycleLogs []*odm_model.ProjectLifecycleLog
+	Project          *ProjectSummary
+	Orders           []*ProjectOrderView
+	Products         []*ProjectProductView
+	Tasks            []*ProjectTaskItem
+	TaskTotal        int64
+	RequirementTotal int64
+	ProductTotal     int64
+	OrderTotal       int64
+	AttachmentTotal  int64
+	LogTotal         int64
+	Requirements     []*ProjectRequirementView
+	Attachments      []*ProjectAttachmentView
+	StageTrack       []*ProjectStageView
+	Advance          *ProjectAdvanceContext
+	Logs             []*ProjectLogView
+	Milestones       []*ProjectMilestoneView
+	LifecycleLogs    []*odm_model.ProjectLifecycleLog
 }
 
 // WorkbenchData is the ODM homepage payload.
@@ -499,18 +538,122 @@ func GetProjectSummary(ctx context.Context, projectID int64) (*ProjectSummary, e
 	return items[0], nil
 }
 
-func GetProjectDetail(ctx context.Context, doer *user_model.User, projectID int64) (*ProjectDetailData, error) {
+func GetProjectDetail(ctx context.Context, doer *user_model.User, projectID int64, query ProjectDetailQuery) (*ProjectDetailData, error) {
 	if err := EnsureCanReadProject(ctx, doer, projectID); err != nil {
 		return nil, err
 	}
+	query.normalize()
 	summary, err := GetProjectSummary(ctx, projectID)
 	if err != nil {
 		return nil, err
 	}
 
-	orders, err := odm_model.ListProjectOrders(ctx, projectID)
+	requirementTotal, err := countProjectRequirements(ctx, projectID)
 	if err != nil {
 		return nil, err
+	}
+	taskTotal, err := CountProjectTasksByProjectID(ctx, projectID)
+	if err != nil {
+		return nil, err
+	}
+	productTotal, err := odm_model.CountProjectProducts(ctx, projectID)
+	if err != nil {
+		return nil, err
+	}
+	orderTotal, err := odm_model.CountProjectOrders(ctx, projectID)
+	if err != nil {
+		return nil, err
+	}
+	attachmentTotal, err := CountProjectAttachmentViews(ctx, projectID)
+	if err != nil {
+		return nil, err
+	}
+	logTotal, err := odm_model.CountProjectLogs(ctx, projectID)
+	if err != nil {
+		return nil, err
+	}
+
+	var (
+		orders       []*ProjectOrderView
+		products     []*ProjectProductView
+		tasks        []*ProjectTaskItem
+		requirements []*ProjectRequirementView
+		attachments  []*ProjectAttachmentView
+		logViews     []*ProjectLogView
+	)
+	switch query.Tab {
+	case ProjectDetailTabOrders:
+		orders, orderTotal, err = listProjectOrderViewsPaged(ctx, projectID, query.Page, query.PageSize)
+	case ProjectDetailTabProducts:
+		products, productTotal, err = listProjectProductViewsPaged(ctx, doer, projectID, query.Page, query.PageSize)
+	case ProjectDetailTabTasks:
+		tasks, taskTotal, err = ListProjectTasksByProjectPage(ctx, projectID, query.Page, query.PageSize)
+	case ProjectDetailTabRequirements:
+		requirements, requirementTotal, err = listProjectRequirementViews(ctx, projectID, query.Page, query.PageSize)
+	case ProjectDetailTabAttachments:
+		attachments, attachmentTotal, err = ListProjectAttachmentViewsPaged(ctx, doer, projectID, query.Page, query.PageSize)
+	case ProjectDetailTabLogs:
+		logViews, logTotal, err = listProjectLogViewsPaged(ctx, projectID, query.Page, query.PageSize)
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	milestones, err := odm_model.ListProjectMilestones(ctx, projectID)
+	if err != nil {
+		return nil, err
+	}
+	milestoneViews := make([]*ProjectMilestoneView, 0, len(milestones))
+	for _, item := range milestones {
+		milestoneViews = append(milestoneViews, &ProjectMilestoneView{
+			ProjectMilestone: item,
+			StatusLabel:      projectMilestoneStatusLabels[item.MilestoneStatus],
+		})
+	}
+
+	lifecycleLogs, err := odm_model.ListProjectLifecycleLogs(ctx, projectID)
+	if err != nil {
+		return nil, err
+	}
+	stageTrack, err := BuildProjectStageTrack(ctx, summary.ProjectStage)
+	if err != nil {
+		return nil, err
+	}
+	advance, err := GetProjectAdvanceContext(ctx, summary.Project)
+	if err != nil {
+		return nil, err
+	}
+
+	return &ProjectDetailData{
+		Project:          summary,
+		Orders:           orders,
+		Products:         products,
+		Tasks:            tasks,
+		TaskTotal:        taskTotal,
+		RequirementTotal: requirementTotal,
+		ProductTotal:     productTotal,
+		OrderTotal:       orderTotal,
+		AttachmentTotal:  attachmentTotal,
+		LogTotal:         logTotal,
+		Requirements:     requirements,
+		Attachments:      attachments,
+		StageTrack:       stageTrack,
+		Advance:          advance,
+		Logs:             logViews,
+		Milestones:       milestoneViews,
+		LifecycleLogs:    lifecycleLogs,
+	}, nil
+}
+
+func countProjectRequirements(ctx context.Context, projectID int64) (int64, error) {
+	_, total, err := odm_model.ListProjectRequirements(ctx, odm_model.RequirementListOptions{ProjectID: projectID, Page: 1, PageSize: 1})
+	return total, err
+}
+
+func listProjectOrderViewsPaged(ctx context.Context, projectID int64, page, pageSize int) ([]*ProjectOrderView, int64, error) {
+	orders, total, err := odm_model.ListProjectOrdersPaged(ctx, projectID, page, pageSize)
+	if err != nil {
+		return nil, 0, err
 	}
 	orderIDs := make([]int64, 0, len(orders))
 	for _, order := range orders {
@@ -518,11 +661,11 @@ func GetProjectDetail(ctx context.Context, doer *user_model.User, projectID int6
 	}
 	deliveries, err := odm_model.ListOrderDeliveries(ctx, orderIDs)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	payments, err := odm_model.ListOrderPayments(ctx, orderIDs)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	orderViews := make([]*ProjectOrderView, 0, len(orders))
 	for _, order := range orders {
@@ -540,17 +683,20 @@ func GetProjectDetail(ctx context.Context, doer *user_model.User, projectID int6
 		view.PaymentStatusLabel = deriveOrderPaymentStatus(order, received)
 		orderViews = append(orderViews, view)
 	}
+	return orderViews, total, nil
+}
 
-	productIDs, err := odm_model.ListProjectProductIDs(ctx, projectID)
+func listProjectProductViewsPaged(ctx context.Context, doer *user_model.User, projectID int64, page, pageSize int) ([]*ProjectProductView, int64, error) {
+	productIDs, total, err := odm_model.ListProjectProductIDsPaged(ctx, projectID, page, pageSize)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	products := make([]*ProjectProductView, 0, len(productIDs))
 	for _, productID := range productIDs {
 		view := &ProjectProductView{ProductID: productID, CanRead: false, OwnerName: "—"}
 		canRead, err := CanUserReadProduct(ctx, doer, productID)
 		if err != nil {
-			return nil, err
+			return nil, 0, err
 		}
 		if !canRead {
 			view.ProductName = "暂无权限查看该产品"
@@ -585,69 +731,19 @@ func GetProjectDetail(ctx context.Context, doer *user_model.User, projectID int6
 		}
 		products = append(products, view)
 	}
+	return products, total, nil
+}
 
-	logs, err := odm_model.ListProjectLogs(ctx, projectID)
+func listProjectLogViewsPaged(ctx context.Context, projectID int64, page, pageSize int) ([]*ProjectLogView, int64, error) {
+	logs, total, err := odm_model.ListProjectLogsPaged(ctx, projectID, page, pageSize)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	logViews, err := buildLogViews(ctx, logs)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
-
-	milestones, err := odm_model.ListProjectMilestones(ctx, projectID)
-	if err != nil {
-		return nil, err
-	}
-	milestoneViews := make([]*ProjectMilestoneView, 0, len(milestones))
-	for _, item := range milestones {
-		milestoneViews = append(milestoneViews, &ProjectMilestoneView{
-			ProjectMilestone: item,
-			StatusLabel:      projectMilestoneStatusLabels[item.MilestoneStatus],
-		})
-	}
-
-	lifecycleLogs, err := odm_model.ListProjectLifecycleLogs(ctx, projectID)
-	if err != nil {
-		return nil, err
-	}
-
-	tasks, taskTotal, err := ListProjectTasksByProjectID(ctx, projectID, 200)
-	if err != nil {
-		return nil, err
-	}
-
-	requirements, err := listProjectRequirementViews(ctx, projectID)
-	if err != nil {
-		return nil, err
-	}
-	attachments, err := ListProjectAttachmentViews(ctx, doer, projectID)
-	if err != nil {
-		return nil, err
-	}
-	stageTrack, err := BuildProjectStageTrack(ctx, summary.ProjectStage)
-	if err != nil {
-		return nil, err
-	}
-	advance, err := GetProjectAdvanceContext(ctx, summary.Project)
-	if err != nil {
-		return nil, err
-	}
-
-	return &ProjectDetailData{
-		Project:       summary,
-		Orders:        orderViews,
-		Products:      products,
-		Tasks:         tasks,
-		TaskTotal:     taskTotal,
-		Requirements:  requirements,
-		Attachments:   attachments,
-		StageTrack:    stageTrack,
-		Advance:       advance,
-		Logs:          logViews,
-		Milestones:    milestoneViews,
-		LifecycleLogs: lifecycleLogs,
-	}, nil
+	return logViews, total, nil
 }
 
 func requirementStatusLabel(status string) string {
@@ -666,10 +762,10 @@ func requirementStatusLabel(status string) string {
 	}
 }
 
-func listProjectRequirementViews(ctx context.Context, projectID int64) ([]*ProjectRequirementView, error) {
-	items, _, err := odm_model.ListProjectRequirements(ctx, odm_model.RequirementListOptions{ProjectID: projectID, Page: 1, PageSize: 500})
+func listProjectRequirementViews(ctx context.Context, projectID int64, page, pageSize int) ([]*ProjectRequirementView, int64, error) {
+	items, total, err := odm_model.ListProjectRequirements(ctx, odm_model.RequirementListOptions{ProjectID: projectID, Page: page, PageSize: pageSize})
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	views := make([]*ProjectRequirementView, 0, len(items))
 	for _, item := range items {
@@ -684,7 +780,7 @@ func listProjectRequirementViews(ctx context.Context, projectID int64) ([]*Proje
 		}
 		views = append(views, view)
 	}
-	return views, nil
+	return views, total, nil
 }
 
 // deriveOrderDeliveryStatus summarizes delivery records and the order status.

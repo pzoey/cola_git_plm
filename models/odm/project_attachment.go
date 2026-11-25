@@ -33,6 +33,24 @@ func (a *ProjectAttachment) RelativePath() string {
 
 func init() { db.RegisterModel(new(ProjectAttachment)) }
 
+func CountProjectAttachments(ctx context.Context, projectID int64) (int64, error) {
+	total, err := db.GetEngine(ctx).Where("project_id = ?", projectID).Count(new(ProjectAttachment))
+	if err != nil {
+		return 0, fmt.Errorf("统计项目附件失败: %w", err)
+	}
+	return total, nil
+}
+
+func CountRequirementAttachmentsByProjectID(ctx context.Context, projectID int64) (int64, error) {
+	total, err := db.GetEngine(ctx).
+		Where("requirement_id IN (SELECT id FROM odm_project_requirement WHERE project_id = ?)", projectID).
+		Count(new(RequirementAttachment))
+	if err != nil {
+		return 0, fmt.Errorf("统计关联需求附件失败: %w", err)
+	}
+	return total, nil
+}
+
 func ListProjectAttachments(ctx context.Context, projectID int64) ([]*ProjectAttachment, error) {
 	items := make([]*ProjectAttachment, 0)
 	err := db.GetEngine(ctx).Where("project_id = ?", projectID).Asc("id").Find(&items)

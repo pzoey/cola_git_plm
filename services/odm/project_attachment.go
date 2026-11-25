@@ -163,6 +163,41 @@ func GetReadableProjectAttachment(ctx context.Context, doer *user_model.User, pr
 	return odm_model.GetProjectAttachment(ctx, projectID, attachmentID)
 }
 
+func CountProjectAttachmentViews(ctx context.Context, projectID int64) (int64, error) {
+	projectCount, err := odm_model.CountProjectAttachments(ctx, projectID)
+	if err != nil {
+		return 0, err
+	}
+	requirementCount, err := odm_model.CountRequirementAttachmentsByProjectID(ctx, projectID)
+	if err != nil {
+		return 0, err
+	}
+	return projectCount + requirementCount, nil
+}
+
+func ListProjectAttachmentViewsPaged(ctx context.Context, doer *user_model.User, projectID int64, page, pageSize int) ([]*ProjectAttachmentView, int64, error) {
+	views, err := ListProjectAttachmentViews(ctx, doer, projectID)
+	if err != nil {
+		return nil, 0, err
+	}
+	total := int64(len(views))
+	if page <= 0 {
+		page = 1
+	}
+	if pageSize <= 0 {
+		pageSize = 20
+	}
+	start := (page - 1) * pageSize
+	if start >= len(views) {
+		return []*ProjectAttachmentView{}, total, nil
+	}
+	end := start + pageSize
+	if end > len(views) {
+		end = len(views)
+	}
+	return views[start:end], total, nil
+}
+
 func ListProjectAttachmentViews(ctx context.Context, doer *user_model.User, projectID int64) ([]*ProjectAttachmentView, error) {
 	projectFiles, err := odm_model.ListProjectAttachments(ctx, projectID)
 	if err != nil {
