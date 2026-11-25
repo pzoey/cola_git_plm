@@ -66,6 +66,7 @@ type Project struct {
 	CustomerConfirmed bool      `xorm:"NOT NULL DEFAULT false"`
 	PlanStartAt       time.Time `xorm:"DATETIME"`
 	PlanEndAt         time.Time `xorm:"DATETIME"`
+	IsApproved        bool      `xorm:"NOT NULL DEFAULT true"`
 	CreatedBy         int64     `xorm:"NOT NULL"`
 	CreatedAt         time.Time `xorm:"created"`
 	UpdatedAt         time.Time `xorm:"updated"`

@@ -1,0 +1,161 @@
+// Copyright 2026 The Gitea Authors. All rights reserved.
+// SPDX-License-Identifier: MIT
+
+package odm
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"strings"
+
+	"gitea.dev/models/db"
+	odm_model "gitea.dev/models/odm"
+)
+
+// ApprovalBusinessAdapter connects one registered business object to the
+// approval service. The registry is the single place that knows which table and
+// which owner column belongs to an object; the approval code stays generic.
+type ApprovalBusinessAdapter struct {
+	Code string
+	// OwnerColumn is the column that holds the responsible user. An empty value
+	// means the object has no owner, so a business_owner step fails explicitly.
+	OwnerColumn string
+	// Finalize runs the post-approval business initialisation. It must be
+	// idempotent because a failed execution can be retried.
+	Finalize func(ctx context.Context, instance *odm_model.ApprovalInstance) error
+}
+
+var approvalBusinessAdapters = map[string]*ApprovalBusinessAdapter{}
+
+// RegisterApprovalAdapter declares the approval behaviour of one object.
+func RegisterApprovalAdapter(adapter *ApprovalBusinessAdapter) {
+	if adapter == nil || strings.TrimSpace(adapter.Code) == "" {
+		return
+	}
+	approvalBusinessAdapters[adapter.Code] = adapter
+}
+
+// ApprovalBusinessAdapterOf returns the adapter of one object, or nil when the
+// object has no adapter (no owner resolution, no finalisation).
+func ApprovalBusinessAdapterOf(code string) *ApprovalBusinessAdapter {
+	return approvalBusinessAdapters[strings.TrimSpace(code)]
+}
+
+// ResolveApprovalBusinessOwner returns the responsible user of one record.
+func ResolveApprovalBusinessOwner(ctx context.Context, businessType string, businessID int64) (int64, error) {
+	adapter := ApprovalBusinessAdapterOf(businessType)
+	if adapter == nil || adapter.OwnerColumn == "" {
+		return 0, nil
+	}
+	def, ok := BusinessObjectDefinitionByCode(businessType)
+	if !ok {
+		return 0, fmt.Errorf("业务对象 %s 未注册", businessType)
+	}
+	// Table and column come from source constants only, never from user input.
+	var row struct {
+		OwnerID int64 `xorm:"owner_id"`
+	}
+	found, err := db.GetEngine(ctx).
+		SQL("SELECT "+adapter.OwnerColumn+" AS owner_id FROM "+def.TableName+" WHERE id = ?", businessID).
+		Get(&row)
+	if err != nil {
+		return 0, fmt.Errorf("查询业务对象负责人失败: %w", err)
+	}
+	if !found {
+		return 0, fmt.Errorf("业务记录不存在")
+	}
+	return row.OwnerID, nil
+}
+
+// approvalTableName returns the table of one registered object.
+func approvalTableName(code string) (string, error) {
+	def, ok := BusinessObjectDefinitionByCode(code)
+	if !ok {
+		return "", fmt.Errorf("业务对象 %s 未注册", code)
+	}
+	return def.TableName, nil
+}
+
+// markBusinessRecordApproved flips is_approved for one record. It is the only
+// writer of that column, so no request payload can approve a record.
+func markBusinessRecordApproved(ctx context.Context, businessType string, businessID int64) error {
+	table, err := approvalTableName(businessType)
+	if err != nil {
+		return err
+	}
+	if businessID <= 0 {
+		return errors.New("业务记录 ID 不正确")
+	}
+	if _, err := db.GetEngine(ctx).Exec("UPDATE "+table+" SET is_approved = ? WHERE id = ?", true, businessID); err != nil {
+		return fmt.Errorf("更新业务对象审批状态失败: %w", err)
+	}
+	return nil
+}
+
+// RunApprovalFinalizer executes the post-approval initialisation of one
+// instance. It only runs when the decision is approved and the execution has not
+// succeeded yet, so a retry can never repeat a completed step.
+func RunApprovalFinalizer(ctx context.Context, instance *odm_model.ApprovalInstance) error {
+	if instance == nil {
+		return errors.New("审批实例不能为空")
+	}
+	if instance.Status != odm_model.ApprovalInstanceStatusApproved {
+		return nil
+	}
+	if instance.ExecutionStatus == odm_model.ApprovalExecutionSucceeded {
+		return nil
+	}
+
+	adapter := ApprovalBusinessAdapterOf(instance.BusinessType)
+	if adapter == nil || adapter.Finalize == nil {
+		return odm_model.UpdateApprovalInstanceExecution(ctx, instance.ID, odm_model.ApprovalExecutionSucceeded, "")
+	}
+
+	if err := odm_model.UpdateApprovalInstanceExecution(ctx, instance.ID, odm_model.ApprovalExecutionRunning, ""); err != nil {
+		return err
+	}
+	if err := adapter.Finalize(ctx, instance); err != nil {
+		// The approval decision stands; only the initialisation failed and can be
+		// retried from the admin page.
+		_ = odm_model.UpdateApprovalInstanceExecution(ctx, instance.ID, odm_model.ApprovalExecutionFailed, err.Error())
+		return err
+	}
+	return odm_model.UpdateApprovalInstanceExecution(ctx, instance.ID, odm_model.ApprovalExecutionSucceeded, "")
+}
+
+// NewApprovalTraceID builds the correlation id that ties a submit, its approval
+// rows and the resulting change records together.
+func NewApprovalTraceID() string {
+	buf := make([]byte, 12)
+	if _, err := rand.Read(buf); err != nil {
+		return fmt.Sprintf("t%d", nowUnixNano())
+	}
+	return hex.EncodeToString(buf)
+}
+
+// BuildApprovalSubmitKey ties one rendered form to one approval instance. The key
+// is stored as a unique column, so a double submit hits the constraint and the
+// whole transaction rolls back instead of creating a second record.
+func BuildApprovalSubmitKey(businessType, token string) string {
+	token = strings.TrimSpace(token)
+	if token == "" {
+		return ""
+	}
+	return businessType + ":" + token
+}
+
+func init() {
+	RegisterApprovalAdapter(&ApprovalBusinessAdapter{Code: "customer", OwnerColumn: "owner_id"})
+	RegisterApprovalAdapter(&ApprovalBusinessAdapter{Code: "lead", OwnerColumn: "owner_id"})
+	RegisterApprovalAdapter(&ApprovalBusinessAdapter{Code: "project", OwnerColumn: "owner_id"})
+	RegisterApprovalAdapter(&ApprovalBusinessAdapter{Code: "requirement", OwnerColumn: "owner_id"})
+	RegisterApprovalAdapter(&ApprovalBusinessAdapter{Code: "project_task", OwnerColumn: "assignee_id"})
+	RegisterApprovalAdapter(&ApprovalBusinessAdapter{Code: "brand"})
+	RegisterApprovalAdapter(&ApprovalBusinessAdapter{Code: "supplier"})
+	RegisterApprovalAdapter(&ApprovalBusinessAdapter{Code: "material"})
+	RegisterApprovalAdapter(&ApprovalBusinessAdapter{Code: "material_inquiry"})
+	RegisterApprovalAdapter(&ApprovalBusinessAdapter{Code: "product_release"})
+}

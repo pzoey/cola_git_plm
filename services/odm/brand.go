@@ -177,6 +177,9 @@ func CreateBrand(ctx context.Context, actor *user_model.User, input BrandInput) 
 	if err := ensureCanCreateBrand(ctx, actor); err != nil {
 		return nil, err
 	}
+	if err := guardNoApprovalFlow(ctx, "brand"); err != nil {
+		return nil, err
+	}
 	input.normalize()
 	if err := input.Validate(); err != nil {
 		return nil, err

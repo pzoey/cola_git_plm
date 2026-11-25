@@ -1,0 +1,87 @@
+{{template "admin/layout_head" (dict "pageClass" "admin odm")}}
+
+<div class="admin-setting-content">
+
+	<h4 class="ui top attached header">
+		<div class="flex-text-block">
+			{{svg "octicon-checklist"}}
+			审批管理
+		</div>
+	</h4>
+
+	<div class="ui attached segment">
+		<form class="ui form" method="get" action="{{AppSubUrl}}/-/admin/odm/approvals">
+			<div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
+				<div class="ui input" style="flex:1;min-width:220px;">
+					<input type="text" name="q" value="{{.Keyword}}" placeholder="搜索标题、业务对象或跟踪号">
+				</div>
+				<select name="business_type" class="ui dropdown" style="min-width:170px;">
+					<option value="">全部业务对象</option>
+					{{range .BusinessObjects}}
+					<option value="{{.Code}}" {{if eq $.BusinessType .Code}}selected{{end}}>{{.Name}}</option>
+					{{end}}
+				</select>
+				<select name="status" class="ui dropdown" style="min-width:140px;">
+					<option value="">全部状态</option>
+					<option value="pending" {{if eq .Status "pending"}}selected{{end}}>审批中</option>
+					<option value="approved" {{if eq .Status "approved"}}selected{{end}}>已通过</option>
+					<option value="returned" {{if eq .Status "returned"}}selected{{end}}>已退回</option>
+					<option value="cancelled" {{if eq .Status "cancelled"}}selected{{end}}>已取消</option>
+				</select>
+				<button class="ui button" type="submit">查询</button>
+				<a class="ui button" href="{{AppSubUrl}}/-/admin/odm/approvals/flows">流程配置</a>
+			</div>
+		</form>
+
+		<table class="ui very basic table">
+			<thead>
+				<tr>
+					<th style="width:80px;">审批号</th>
+					<th style="width:140px;">业务对象</th>
+					<th>标题</th>
+					<th style="width:90px;">状态</th>
+					<th style="width:110px;">业务生效</th>
+					<th style="width:150px;">提交时间</th>
+					<th style="width:80px;">操作</th>
+				</tr>
+			</thead>
+			<tbody>
+				{{range .Instances}}
+				<tr>
+					<td>#{{.ID}}</td>
+					<td>{{index $.ObjectNames .BusinessType}}{{if not (index $.ObjectNames .BusinessType)}}{{.BusinessType}}{{end}}</td>
+					<td>{{.BusinessTitle}}</td>
+					<td>
+						{{if eq .Status "pending"}}<span class="ui blue label">审批中</span>
+						{{else if eq .Status "approved"}}<span class="ui green label">已通过</span>
+						{{else if eq .Status "returned"}}<span class="ui orange label">已退回</span>
+						{{else}}<span class="ui grey label">已取消</span>{{end}}
+					</td>
+					<td>
+						{{if eq .ExecutionStatus "succeeded"}}<span class="ui green label">成功</span>
+						{{else if eq .ExecutionStatus "failed"}}<span class="ui red label" title="{{.ExecutionError}}">失败</span>
+						{{else if eq .ExecutionStatus "running"}}<span class="ui label">执行中</span>
+						{{else}}<span class="ui grey label">待执行</span>{{end}}
+					</td>
+					<td>{{DateUtils.AbsoluteShort .CreatedAt}}</td>
+					<td><a class="ui tiny button" href="{{AppSubUrl}}/-/admin/odm/approvals/{{.ID}}">查看</a></td>
+				</tr>
+				{{else}}
+				<tr><td colspan="7" class="center aligned">没有符合条件的审批记录。</td></tr>
+				{{end}}
+			</tbody>
+		</table>
+	</div>
+
+	<div class="ui bottom attached secondary segment">
+		<div class="flex-text-block" style="justify-content:space-between;flex-wrap:wrap;">
+			<span>共 {{.Total}} 条审批</span>
+			<span class="flex-text-block">
+				{{if .PrevURL}}<a class="ui tiny button" href="{{.PrevURL}}">上一页</a>{{end}}
+				{{if .NextURL}}<a class="ui tiny button" href="{{.NextURL}}">下一页</a>{{end}}
+			</span>
+		</div>
+	</div>
+</div>
+
+{{template "admin/layout_footer" .}}

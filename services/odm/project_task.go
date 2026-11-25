@@ -26,6 +26,9 @@ func CreateProjectTask(
 	if doer == nil || doer.ID <= 0 {
 		return fmt.Errorf("当前用户无效")
 	}
+	if err := guardNoApprovalFlow(ctx, "project_task"); err != nil {
+		return err
+	}
 
 	task.TaskTitle = strings.TrimSpace(task.TaskTitle)
 	task.TaskType = strings.TrimSpace(task.TaskType)

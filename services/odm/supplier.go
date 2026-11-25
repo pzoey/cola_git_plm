@@ -18,6 +18,7 @@ type SupplierInput struct {
 	SupplierName string
 	Status       string
 	Remark       string
+	SubmitToken  string
 }
 
 func ListSuppliers(
@@ -47,38 +48,54 @@ func GetSupplierForUser(ctx context.Context, doer *user_model.User, id int64) (*
 	if err != nil {
 		return nil, err
 	}
-	if err := EnsureCanReadData(ctx, doer, "supplier", id); err != nil {
+	if err := EnsureBusinessReadable(ctx, doer, "supplier", id); err != nil {
 		return nil, err
 	}
 	return supplier, nil
 }
 
-func CreateSupplier(ctx context.Context, input SupplierInput) error {
+func CreateSupplier(ctx context.Context, actor *user_model.User, input SupplierInput) (*ApprovalCreateResult, error) {
 	input.normalize()
 
 	if err := input.Validate(true); err != nil {
-		return err
+		return nil, err
 	}
 
 	exists, err := supplierCodeExists(ctx, input.SupplierCode, 0)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if exists {
-		return fmt.Errorf("供应商编码已经存在")
+		return nil, fmt.Errorf("供应商编码已经存在")
 	}
 
-	return odm_model.CreateSupplier(ctx, &odm_model.Supplier{
-		SupplierCode: input.SupplierCode,
-		SupplierName: input.SupplierName,
-		Status:       input.Status,
-		Remark:       input.Remark,
+	return CreateBusinessWithApproval(ctx, ApprovalCreateRequest{
+		BusinessType: "supplier",
+		Title:        input.SupplierName,
+		Initiator:    actor,
+		SubmitToken:  input.SubmitToken,
+		Store: func(ctx context.Context, pending bool) (int64, string, error) {
+			supplier := &odm_model.Supplier{
+				SupplierCode: input.SupplierCode,
+				SupplierName: input.SupplierName,
+				Status:       input.Status,
+				Remark:       input.Remark,
+				IsApproved:   !pending,
+			}
+			if err := odm_model.CreateSupplier(ctx, supplier); err != nil {
+				return 0, "", err
+			}
+			return supplier.ID, supplier.SupplierName, nil
+		},
 	})
 }
 
-func UpdateSupplier(ctx context.Context, id int64, input SupplierInput) error {
+func UpdateSupplier(ctx context.Context, actor *user_model.User, id int64, input SupplierInput) error {
 	supplier, err := odm_model.GetSupplierByID(ctx, id)
 	if err != nil {
+		return err
+	}
+	if err := EnsureBusinessReadable(ctx, actor, "supplier", id); err != nil {
 		return err
 	}
 
@@ -87,11 +104,29 @@ func UpdateSupplier(ctx context.Context, id int64, input SupplierInput) error {
 		return err
 	}
 
+	before := *supplier
 	supplier.SupplierName = input.SupplierName
 	supplier.Status = input.Status
 	supplier.Remark = input.Remark
-
-	return odm_model.UpdateSupplier(ctx, supplier)
+	traceID := NewApprovalTraceID()
+	return db.WithTx(ctx, func(ctx context.Context) error {
+		if err := odm_model.UpdateSupplier(ctx, supplier); err != nil {
+			return err
+		}
+		after, err := odm_model.GetSupplierByID(ctx, id)
+		if err != nil {
+			return err
+		}
+		return RecordBusinessChange(ctx, BusinessChangeRequest{
+			BusinessType: "supplier",
+			BusinessID:   id,
+			Operation:    odm_model.BusinessChangeUpdate,
+			Operator:     actor,
+			TraceID:      traceID,
+			Before:       before,
+			After:        after,
+		})
+	})
 }
 
 func SetSupplierStatus(ctx context.Context, id int64, status string) error {
@@ -101,8 +136,12 @@ func SetSupplierStatus(ctx context.Context, id int64, status string) error {
 	return odm_model.UpdateSupplierStatus(ctx, id, status)
 }
 
-func RemoveSupplier(ctx context.Context, id int64) error {
-	if _, err := odm_model.GetSupplierByID(ctx, id); err != nil {
+func RemoveSupplier(ctx context.Context, actor *user_model.User, id int64) error {
+	before, err := odm_model.GetSupplierByID(ctx, id)
+	if err != nil {
+		return err
+	}
+	if err := EnsureBusinessReadable(ctx, actor, "supplier", id); err != nil {
 		return err
 	}
 
@@ -137,7 +176,19 @@ func RemoveSupplier(ctx context.Context, id int64) error {
 			return fmt.Errorf("该供应商已有询价或历史报价，不能删除，请停用供应商")
 		}
 	}
-	return odm_model.DeleteSupplier(ctx, id)
+	return db.WithTx(ctx, func(ctx context.Context) error {
+		if err := odm_model.DeleteSupplier(ctx, id); err != nil {
+			return err
+		}
+		return RecordBusinessChange(ctx, BusinessChangeRequest{
+			BusinessType: "supplier",
+			BusinessID:   id,
+			Operation:    odm_model.BusinessChangeDelete,
+			Operator:     actor,
+			TraceID:      NewApprovalTraceID(),
+			Before:       before,
+		})
+	})
 }
 
 func supplierCodeExists(ctx context.Context, code string, excludeID int64) (bool, error) {

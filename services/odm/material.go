@@ -192,6 +192,9 @@ func createMaterialRecord(ctx context.Context, input MaterialInput, draftKey *st
 	var result *odm_model.Material
 	input.normalize()
 
+	if err := guardNoApprovalFlow(ctx, "material"); err != nil {
+		return nil, err
+	}
 	if err := input.Validate(true); err != nil {
 		return nil, err
 	}

@@ -1,0 +1,84 @@
+{{template "admin/layout_head" (dict "pageClass" "admin odm")}}
+
+<div class="admin-setting-content">
+
+	<h4 class="ui top attached header">
+		<div class="flex-text-block">
+			{{svg "octicon-checklist"}}
+			审批流程
+		</div>
+	</h4>
+
+	<div class="ui attached segment">
+		<div class="table-actions-bar">
+			<div class="text grey tw-text-sm">
+				审批只覆盖业务对象的“新建”。每个业务对象同时只有一条启用的流程，编辑会追加新版本，历史审批仍按提交时的版本展示。
+			</div>
+			<a class="ui primary button" href="{{AppSubUrl}}/-/admin/odm/approvals/flows/new">新增审批流程</a>
+		</div>
+
+		<table class="ui very basic table">
+			<thead>
+				<tr>
+					<th>业务对象</th>
+					<th>流程名称</th>
+					<th style="width:70px;">版本</th>
+					<th style="width:70px;">节点数</th>
+					<th>流程</th>
+					<th style="width:90px;">状态</th>
+					<th style="width:150px;">更新时间</th>
+					<th style="width:150px;">操作</th>
+				</tr>
+			</thead>
+			<tbody>
+				{{range .Flows}}
+				<tr>
+					<td>{{if .ObjectName}}{{.ObjectName}}{{else}}{{.Definition.BusinessObjectCode}}{{end}}
+						<div class="text grey tw-text-sm">{{.Definition.BusinessObjectCode}}</div>
+					</td>
+					<td>{{.Definition.Name}}</td>
+					<td>v{{.Definition.Version}}</td>
+					<td>{{.StepCount}}</td>
+					<td>
+						{{range $i, $step := .Steps}}
+							{{if $i}}<span class="text grey">→</span>{{end}}
+							<span>{{if $step.Name}}{{$step.Name}}{{else}}第 {{$i}} 步{{end}}</span>
+						{{end}}
+					</td>
+					<td>
+						{{if .Definition.Enabled}}<span class="ui green label">启用</span>
+						{{else}}<span class="ui grey label">停用</span>{{end}}
+					</td>
+					<td>{{DateUtils.AbsoluteShort .Definition.UpdatedAt}}</td>
+					<td>
+						<form class="ui form" method="post" action="{{AppSubUrl}}/-/admin/odm/approvals/flows/{{.Definition.ID}}/status">
+							{{$.CsrfTokenHtml}}
+							<input type="hidden" name="enabled" value="{{if .Definition.Enabled}}false{{else}}true{{end}}">
+							{{if .Definition.Enabled}}
+								<button class="ui tiny button" type="submit">停用</button>
+							{{else}}
+								<button class="ui tiny primary button" type="submit">启用</button>
+							{{end}}
+						</form>
+					</td>
+				</tr>
+				{{else}}
+				<tr>
+					<td colspan="8" class="center aligned">
+						还没有配置审批流程。业务对象在未启用流程时，新建会直接生效。
+					</td>
+				</tr>
+				{{end}}
+			</tbody>
+		</table>
+	</div>
+
+	<div class="ui bottom attached secondary segment">
+		<div class="flex-text-block" style="justify-content:space-between;flex-wrap:wrap;">
+			<span>共 {{.Total}} 条流程版本</span>
+			<a class="ui button" href="{{AppSubUrl}}/-/admin/odm/approvals">查看审批实例</a>
+		</div>
+	</div>
+</div>
+
+{{template "admin/layout_footer" .}}

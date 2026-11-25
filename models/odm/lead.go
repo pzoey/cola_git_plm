@@ -65,6 +65,7 @@ type Lead struct {
 	ExpectedCloseAt   *time.Time `xorm:"DATETIME"`
 	OwnerID           int64      `xorm:"NOT NULL INDEX"`
 	Status            string     `xorm:"VARCHAR(30) NOT NULL INDEX"`
+	IsApproved        bool       `xorm:"NOT NULL DEFAULT true"`
 	CreatedBy         int64      `xorm:"NOT NULL INDEX"`
 	CreatedAt         time.Time  `xorm:"created"`
 	UpdatedAt         time.Time  `xorm:"updated"`
@@ -104,9 +105,9 @@ type LeadListOptions struct {
 	// Scope is the unified data permission condition built by
 	// services/odm.DataScopeCond. When it is set, UserID no longer restricts
 	// the query: the scope already contains the caller's identity.
-	Scope         builder.Cond
-	Page          int
-	PageSize      int
+	Scope    builder.Cond
+	Page     int
+	PageSize int
 }
 
 func leadVisibilitySQL() string {

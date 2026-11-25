@@ -54,6 +54,8 @@ type ProjectTask struct {
 	DueAt       time.Time `xorm:"DATETIME"`
 	CompletedAt time.Time `xorm:"DATETIME"`
 
+	IsApproved bool `xorm:"NOT NULL DEFAULT true"`
+
 	CreatedAt time.Time `xorm:"created"`
 	UpdatedAt time.Time `xorm:"updated"`
 

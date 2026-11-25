@@ -58,6 +58,8 @@ func SyncBusinessObjects(ctx context.Context) error {
 					ParentObjectCode:       def.ParentObjectCode,
 					SupportsDataPermission: def.SupportsDataPermission,
 					ResolverKey:            def.ResolverKey,
+					SupportsApproval:       def.SupportsApproval,
+					SupportsChangeHistory:  def.SupportsChangeHistory,
 					Enabled:                true,
 					Registered:             true,
 					SortOrder:              def.SortOrder,
@@ -84,6 +86,8 @@ func SyncBusinessObjects(ctx context.Context) error {
 				ParentObjectCode:       def.ParentObjectCode,
 				SupportsDataPermission: def.SupportsDataPermission,
 				ResolverKey:            def.ResolverKey,
+				SupportsApproval:       def.SupportsApproval,
+				SupportsChangeHistory:  def.SupportsChangeHistory,
 				SortOrder:              def.SortOrder,
 				Registered:             true,
 				UpdatedAt:              time.Now(),
@@ -140,6 +144,12 @@ func changedBusinessObjectColumns(existing *odm_model.BusinessObject, def Busine
 	}
 	if existing.ResolverKey != def.ResolverKey {
 		cols = append(cols, "resolver_key")
+	}
+	if existing.SupportsApproval != def.SupportsApproval {
+		cols = append(cols, "supports_approval")
+	}
+	if existing.SupportsChangeHistory != def.SupportsChangeHistory {
+		cols = append(cols, "supports_change_history")
 	}
 	if existing.SortOrder != def.SortOrder {
 		cols = append(cols, "sort_order")

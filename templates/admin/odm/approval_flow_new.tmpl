@@ -1,0 +1,100 @@
+{{template "admin/layout_head" (dict "pageClass" "admin odm")}}
+
+<div class="admin-setting-content">
+
+	<h4 class="ui top attached header">
+		<div class="flex-text-block">
+			{{svg "octicon-checklist"}}
+			新增审批流程
+		</div>
+	</h4>
+
+	<div class="ui attached segment">
+		<a class="ui tiny button" href="{{AppSubUrl}}/-/admin/odm/approvals/flows">返回审批流程</a>
+
+		<form class="ui form" method="post" action="{{AppSubUrl}}/-/admin/odm/approvals/flows/new" style="margin-top:16px;">
+			{{.CsrfTokenHtml}}
+			{{if .ErrorMsg}}<div class="ui negative message">{{.ErrorMsg}}</div>{{end}}
+
+			<div class="two fields">
+				<div class="required field">
+					<label>业务对象</label>
+					<select name="business_object_code" class="ui dropdown" required>
+						<option value="">请选择业务对象</option>
+						{{range .BusinessObjects}}
+						<option value="{{.Code}}" {{if eq (index $.Form "business_object_code") .Code}}selected{{end}}>{{.Name}}（{{.Code}}）</option>
+						{{end}}
+					</select>
+					<div class="help">只有支持创建审批的对象会列在这里。</div>
+				</div>
+				<div class="required field">
+					<label>流程名称</label>
+					<input type="text" name="name" maxlength="100" required
+						value="{{index .Form "name"}}" placeholder="例如：客户新建审批">
+				</div>
+			</div>
+
+			<div class="field">
+				<label>说明</label>
+				<textarea name="description" rows="2" maxlength="500">{{index .Form "description"}}</textarea>
+			</div>
+
+			<h4 class="ui dividing header">审批节点</h4>
+			<div class="text grey tw-text-sm" style="margin-bottom:12px;">
+				节点按顺序执行，同一节点的所有审批人都通过后进入下一步（全员会签）；任一审批人退回则整条审批退回。留空的节点会被忽略。
+			</div>
+
+			{{range .StepSlots}}
+			{{$slot := .}}
+			{{$suffix := printf "%d" $slot}}
+			{{$typeKey := printf "approver_type_%s" $suffix}}
+			{{$nameKey := printf "step_name_%s" $suffix}}
+			{{$userKey := printf "approver_users_%s" $suffix}}
+			{{$roleKey := printf "approver_role_%s" $suffix}}
+			<div class="ui segment">
+				<div class="three fields">
+					<div class="field">
+						<label>第 {{$slot}} 节点名称</label>
+						<input type="text" name="step_name_{{$suffix}}" maxlength="100"
+							value="{{index $.Form $nameKey}}" placeholder="例如：销售负责人审批">
+					</div>
+					<div class="field">
+						<label>审批人类型</label>
+						<select name="approver_type_{{$suffix}}" class="ui dropdown">
+							<option value="">不使用该节点</option>
+							<option value="user" {{if eq (index $.Form $typeKey) "user"}}selected{{end}}>指定用户</option>
+							<option value="role" {{if eq (index $.Form $typeKey) "role"}}selected{{end}}>角色全员</option>
+							<option value="department_role" {{if eq (index $.Form $typeKey) "department_role"}}selected{{end}}>发起人所在部门的角色</option>
+							<option value="department_manager" {{if eq (index $.Form $typeKey) "department_manager"}}selected{{end}}>发起人部门负责人</option>
+							<option value="initiator_manager" {{if eq (index $.Form $typeKey) "initiator_manager"}}selected{{end}}>发起人上级</option>
+							<option value="business_owner" {{if eq (index $.Form $typeKey) "business_owner"}}selected{{end}}>业务负责人</option>
+						</select>
+					</div>
+					<div class="field">
+						<label>指定用户 / 角色</label>
+						<div class="two fields">
+							<div class="field">
+								<input type="text" name="approver_users_{{$suffix}}" maxlength="500"
+									value="{{index $.Form $userKey}}" placeholder="用户名，逗号分隔">
+							</div>
+							<div class="field">
+								<select name="approver_role_{{$suffix}}" class="ui dropdown">
+									<option value="">选择角色</option>
+									{{range $.Roles}}
+									<option value="{{.Role.Code}}" {{if eq (index $.Form $roleKey) .Role.Code}}selected{{end}}>{{.Role.Name}}</option>
+									{{end}}
+								</select>
+							</div>
+						</div>
+					</div>
+				</div>
+			</div>
+			{{end}}
+
+			<button class="ui primary button" type="submit">保存并启用</button>
+			<a class="ui button" href="{{AppSubUrl}}/-/admin/odm/approvals/flows">取消</a>
+		</form>
+	</div>
+</div>
+
+{{template "admin/layout_footer" .}}

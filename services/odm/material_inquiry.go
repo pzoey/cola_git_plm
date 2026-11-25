@@ -52,6 +52,9 @@ func createMaterialInquiries(ctx context.Context, doer *user_model.User, product
 	if len(inputs) == 0 || len(inputs) > 100 {
 		return nil, fmt.Errorf("每次请选择 1 至 100 个物料")
 	}
+	if err := guardNoApprovalFlow(ctx, "material_inquiry"); err != nil {
+		return nil, err
+	}
 	// Acquire material locks in a stable order to avoid batch deadlocks.
 	ordered := append([]MaterialInquiryInput(nil), inputs...)
 	sortInquiryInputs(ordered)

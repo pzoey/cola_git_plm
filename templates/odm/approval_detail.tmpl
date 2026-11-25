@@ -1,0 +1,169 @@
+{{template "base/head" .}}
+
+<main class="page-content odm-page" aria-labelledby="odm-approval-detail-title">
+	<div class="ui container" style="max-width: 1000px;">
+		{{template "base/alert" .}}
+
+		<nav class="odm-breadcrumb" aria-label="面包屑">
+			{{if .AdminView}}
+				<a href="{{AppSubUrl}}/-/admin/odm/approvals/flows">审批流程</a>
+				<span class="sep" aria-hidden="true">/</span>
+				<a href="{{AppSubUrl}}/-/admin/odm/approvals">审批管理</a>
+			{{else}}
+				<a href="{{AppSubUrl}}/odm">工作台</a>
+				<span class="sep" aria-hidden="true">/</span>
+				<a href="{{AppSubUrl}}/-/approvals">我的审批</a>
+			{{end}}
+			<span class="sep" aria-hidden="true">/</span>
+			<span aria-current="page">#{{.Instance.ID}}</span>
+		</nav>
+
+		<h2 id="odm-approval-detail-title" class="ui header">
+			{{.Instance.BusinessTitle}}
+			<div class="sub header">
+				{{.ObjectName}} · 审批号 #{{.Instance.ID}} · 流程 v{{.Instance.DefinitionVersion}}
+			</div>
+		</h2>
+
+		<div class="ui segment">
+			<div class="ui four statistics">
+				<div class="statistic">
+					<div class="value">{{if eq .Instance.Status "pending"}}审批中{{else if eq .Instance.Status "approved"}}已通过{{else if eq .Instance.Status "returned"}}已退回{{else}}已取消{{end}}</div>
+					<div class="label">审批状态</div>
+				</div>
+				<div class="statistic">
+					<div class="value">{{.Instance.CurrentStep}}</div>
+					<div class="label">当前节点</div>
+				</div>
+				<div class="statistic">
+					<div class="value">{{DateUtils.AbsoluteShort .Instance.CreatedAt}}</div>
+					<div class="label">提交时间</div>
+				</div>
+				<div class="statistic">
+					<div class="value">{{if eq .Instance.ExecutionStatus "succeeded"}}成功{{else if eq .Instance.ExecutionStatus "failed"}}失败{{else if eq .Instance.ExecutionStatus "running"}}执行中{{else}}待执行{{end}}</div>
+					<div class="label">业务生效</div>
+				</div>
+			</div>
+			{{if .Instance.ExecutionError}}
+				<div class="ui warning message">
+					<div class="header">审批已通过，但业务生效失败</div>
+					<pre style="white-space:pre-wrap;">{{.Instance.ExecutionError}}</pre>
+					<div class="text grey tw-text-sm">可由管理员重试生效，审批结论不受影响。</div>
+				</div>
+			{{end}}
+		</div>
+
+		<h4 class="ui top attached header">审批节点</h4>
+		<div class="ui attached segment">
+			{{range .Detail.Steps}}
+			<div style="margin-bottom:16px;">
+				<strong>第 {{.StepIndex}} 步</strong>
+				{{if .StepName}}· {{.StepName}}{{end}}
+				<div class="text grey tw-text-sm">
+					审批人：
+					{{range $i, $a := .Assignees}}{{if $i}}、{{end}}{{$a.UserName}}{{else}}（未解析）{{end}}
+				</div>
+				<table class="ui very basic compact table" style="margin-top:8px;">
+					<thead>
+						<tr>
+							<th style="width:180px;">审批人</th>
+							<th style="width:110px;">结果</th>
+							<th>意见</th>
+							<th style="width:150px;">处理时间</th>
+						</tr>
+					</thead>
+					<tbody>
+						{{$step := .}}
+						{{range $.Detail.Tasks}}
+							{{if eq .Task.StepIndex $step.StepIndex}}
+							<tr>
+								<td>{{.Task.AssigneeName}}</td>
+								<td>
+									{{if eq .Task.Status "pending"}}<span class="ui grey label">待处理</span>
+									{{else if eq .Task.Status "approved"}}<span class="ui green label">已通过</span>
+									{{else}}<span class="ui orange label">已退回</span>{{end}}
+								</td>
+								<td>{{.Task.Comment}}</td>
+						<td>{{if .DecidedAtText}}{{.DecidedAtText}}{{else}}—{{end}}</td>
+							</tr>
+							{{end}}
+						{{end}}
+					</tbody>
+				</table>
+			</div>
+			{{else}}
+			<p class="text grey">该审批没有可读的节点快照。</p>
+			{{end}}
+		</div>
+
+		{{if .Detail.CanDecide}}
+		<h4 class="ui top attached header">处理</h4>
+		<div class="ui attached segment">
+			<form class="ui form" method="post"
+				action="{{if .AdminView}}{{AppSubUrl}}/-/admin/odm/approvals/{{.Instance.ID}}/decide{{else}}{{AppSubUrl}}/-/approvals/tasks/{{.MyTaskID}}/decide{{end}}">
+				{{.CsrfTokenHtml}}
+				<input type="hidden" name="trace_id" value="{{.TraceID}}">
+				<div class="field">
+					<label>审批意见</label>
+					<textarea name="comment" rows="3" maxlength="2000" placeholder="退回时请说明需要修改的内容，必填"></textarea>
+				</div>
+				<div class="flex-text-block">
+					<button class="ui primary button" type="submit" name="action" value="approve">通过</button>
+					<button class="ui orange button" type="submit" name="action" value="return">退回</button>
+				</div>
+				{{if .AdminView}}
+				<div class="ui warning message" style="margin-top:12px;">
+					管理员操作会直接结束当前审批（有记录留痕），不会代替普通审批人逐节点通过。
+				</div>
+				{{end}}
+			</form>
+		</div>
+		{{else if .CanResubmit}}
+		<h4 class="ui top attached header">重新提交</h4>
+		<div class="ui attached segment">
+			<div class="text grey" style="margin-bottom:12px;">该审批已被退回。修改业务数据后可重新提交，新审批会关联本次退回记录。</div>
+			<form class="ui form" method="post" action="{{AppSubUrl}}/-/approvals/{{.Instance.ID}}/resubmit">
+				{{.CsrfTokenHtml}}
+				<input type="hidden" name="submit_token" value="{{.TraceID}}">
+				<button class="ui primary button" type="submit">重新提交审批</button>
+			</form>
+		</div>
+		{{end}}
+
+		<h4 class="ui top attached header" style="margin-top:24px;">审批记录</h4>
+		<div class="ui attached segment">
+			<table class="ui very basic table">
+				<thead>
+					<tr>
+						<th style="width:150px;">操作</th>
+						<th style="width:160px;">操作人</th>
+						<th>说明</th>
+						<th style="width:160px;">时间</th>
+					</tr>
+				</thead>
+				<tbody>
+					{{range .Detail.Records}}
+					<tr>
+						<td>
+							{{if eq .Action "submit"}}提交
+							{{else if eq .Action "approve"}}通过
+							{{else if eq .Action "return"}}退回
+							{{else if eq .Action "admin_approve"}}管理员通过
+							{{else if eq .Action "admin_return"}}管理员退回
+							{{else if eq .Action "notify_failed"}}通知失败
+							{{else}}{{.Action}}{{end}}
+						</td>
+						<td>{{if .OperatorName}}{{.OperatorName}}{{else}}—{{end}}</td>
+						<td>{{.Comment}}</td>
+						<td>{{DateUtils.AbsoluteShort .CreatedAt}}</td>
+					</tr>
+					{{else}}
+					<tr><td colspan="4" class="center aligned">暂无记录。</td></tr>
+					{{end}}
+				</tbody>
+			</table>
+		</div>
+	</div>
+</main>
+
+{{template "base/footer" .}}

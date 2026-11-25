@@ -24,6 +24,9 @@ type CustomerInput struct {
 	OwnerID      int64
 	Status       string
 	Remark       string
+	// SubmitToken is the rendered form token; it makes a double submit a single
+	// approval instance and is never trusted as an approval decision.
+	SubmitToken string
 }
 
 func ListCustomers(ctx context.Context, opts odm_model.CustomerListOptions) ([]*odm_model.Customer, int64, error) {
@@ -51,35 +54,51 @@ func GetCustomerForUser(ctx context.Context, doer *user_model.User, id int64) (*
 	if err != nil {
 		return nil, err
 	}
-	if err := EnsureCanReadData(ctx, doer, "customer", id); err != nil {
+	if err := EnsureBusinessReadable(ctx, doer, "customer", id); err != nil {
 		return nil, err
 	}
 	return customer, nil
 }
 
-func CreateCustomer(ctx context.Context, input CustomerInput) error {
+func CreateCustomer(ctx context.Context, actor *user_model.User, input CustomerInput) (*ApprovalCreateResult, error) {
 	input.normalize()
 	if err := input.Validate(true); err != nil {
-		return err
+		return nil, err
 	}
 	if err := validateCustomerOwner(ctx, input.OwnerID); err != nil {
-		return err
+		return nil, err
 	}
 
 	exists, err := customerCodeExists(ctx, input.CustomerCode, 0)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if exists {
-		return fmt.Errorf("客户编码已经存在")
+		return nil, fmt.Errorf("客户编码已经存在")
 	}
 
-	return odm_model.CreateCustomer(ctx, input.toModel(0))
+	return CreateBusinessWithApproval(ctx, ApprovalCreateRequest{
+		BusinessType: "customer",
+		Title:        input.CustomerName,
+		Initiator:    actor,
+		SubmitToken:  input.SubmitToken,
+		Store: func(ctx context.Context, pending bool) (int64, string, error) {
+			customer := input.toModel(0)
+			customer.IsApproved = !pending
+			if err := odm_model.CreateCustomer(ctx, customer); err != nil {
+				return 0, "", err
+			}
+			return customer.ID, customer.CustomerName, nil
+		},
+	})
 }
 
-func UpdateCustomer(ctx context.Context, id int64, input CustomerInput) error {
+func UpdateCustomer(ctx context.Context, actor *user_model.User, id int64, input CustomerInput) error {
 	customer, err := odm_model.GetCustomerByID(ctx, id)
 	if err != nil {
+		return err
+	}
+	if err := EnsureBusinessReadable(ctx, actor, "customer", id); err != nil {
 		return err
 	}
 
@@ -91,8 +110,27 @@ func UpdateCustomer(ctx context.Context, id int64, input CustomerInput) error {
 		return err
 	}
 
+	before := *customer
 	updated := input.toModel(customer.ID)
-	return odm_model.UpdateCustomer(ctx, updated)
+	traceID := NewApprovalTraceID()
+	return db.WithTx(ctx, func(ctx context.Context) error {
+		if err := odm_model.UpdateCustomer(ctx, updated); err != nil {
+			return err
+		}
+		after, err := odm_model.GetCustomerByID(ctx, id)
+		if err != nil {
+			return err
+		}
+		return RecordBusinessChange(ctx, BusinessChangeRequest{
+			BusinessType: "customer",
+			BusinessID:   id,
+			Operation:    odm_model.BusinessChangeUpdate,
+			Operator:     actor,
+			TraceID:      traceID,
+			Before:       before,
+			After:        after,
+		})
+	})
 }
 
 func SetCustomerStatus(ctx context.Context, id int64, status string) error {
@@ -102,10 +140,13 @@ func SetCustomerStatus(ctx context.Context, id int64, status string) error {
 	return odm_model.UpdateCustomerStatus(ctx, id, status)
 }
 
-func RemoveCustomer(ctx context.Context, id int64) error {
+func RemoveCustomer(ctx context.Context, actor *user_model.User, id int64) error {
 	return db.WithTx(ctx, func(ctx context.Context) error {
 		customer, err := odm_model.GetCustomerByID(ctx, id)
 		if err != nil {
+			return err
+		}
+		if err := EnsureBusinessReadable(ctx, actor, "customer", id); err != nil {
 			return err
 		}
 
@@ -137,7 +178,17 @@ func RemoveCustomer(ctx context.Context, id int64) error {
 		if count > 0 {
 			return fmt.Errorf("该客户下已有品牌资料，不能删除，请停用客户")
 		}
-		return odm_model.DeleteCustomer(ctx, id)
+		if err := odm_model.DeleteCustomer(ctx, id); err != nil {
+			return err
+		}
+		return RecordBusinessChange(ctx, BusinessChangeRequest{
+			BusinessType: "customer",
+			BusinessID:   id,
+			Operation:    odm_model.BusinessChangeDelete,
+			Operator:     actor,
+			TraceID:      NewApprovalTraceID(),
+			Before:       customer,
+		})
 	})
 }
 

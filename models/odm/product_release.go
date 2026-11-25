@@ -34,6 +34,8 @@ type ProductRelease struct {
 	ReleasedBy int64 `xorm:"NOT NULL"`
 	ReleasedAt time.Time
 
+	IsApproved bool `xorm:"NOT NULL DEFAULT true"`
+
 	CreatedAt time.Time `xorm:"created"`
 	UpdatedAt time.Time `xorm:"updated"`
 }

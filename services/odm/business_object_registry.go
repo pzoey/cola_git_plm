@@ -33,6 +33,13 @@ type BusinessObjectDefinition struct {
 	SupportsDataPermission bool
 	ResolverKey            string
 
+	// SupportsApproval marks objects whose create action may run through the
+	// unified approval flow. Only main objects can be approved on their own.
+	SupportsApproval bool
+	// SupportsChangeHistory marks objects that record field-level changes in
+	// odm_business_change_record.
+	SupportsChangeHistory bool
+
 	// Enabled declares whether the current source registers the object.
 	Enabled   bool
 	SortOrder int
@@ -102,6 +109,10 @@ func RegisterBusinessObject(def BusinessObjectDefinition) {
 		return
 	case !odm_model.IsValidBusinessObjectType(def.ObjectType):
 		registryErrors = append(registryErrors, fmt.Errorf("业务对象 %s 的类型 %q 不正确", def.Code, def.ObjectType))
+		return
+	}
+	if def.SupportsApproval && def.ObjectType != odm_model.BusinessObjectTypeMain {
+		registryErrors = append(registryErrors, fmt.Errorf("子业务对象 %s 不能独立审批，应随所属主对象审批", def.Code))
 		return
 	}
 	if _, ok := businessObjectCodes[def.Code]; ok {
@@ -319,6 +330,74 @@ func init() {
 	registerSubObject("user_org", "用户组织关系", "系统用户与部门的对应关系", new(odm_model.UserOrg), 431, "department")
 
 	registerSubObject("ai_interaction", "AI 交互记录", "数字员工的 AI 交互与产出记录", new(odm_model.AIInteraction), 440, "digital_employee")
+}
+
+// 统一审批与变更历史能力声明。审批只覆盖新建，因此只对主业务对象开放；
+// 子业务对象随所属主对象一起受控，不单独审批。
+//
+// 审批能力只对已经接上 CreateBusinessWithApproval 的创建流程置真：能力为真
+// 却仍有创建路径绕过审批，会在启用流程后静默写入已审批行。其余对象先只开
+// 变更历史，等创建流程接入后再提升。
+func init() {
+	approvalObjects := []string{"customer", "supplier"}
+	for _, code := range approvalObjects {
+		SetBusinessObjectCapability(code, true, true)
+	}
+	// Objects with change history but no create approval. Brand, lead,
+	// requirement, project, project_task, material and material_inquiry declare
+	// the column and the history table now; their create paths still run the
+	// no-flow guard until they are moved onto CreateBusinessWithApproval.
+	for _, code := range []string{
+		"brand", "lead", "requirement", "project", "project_task",
+		"material", "material_inquiry", "product_release",
+		"product", "product_version", "bom",
+	} {
+		SetBusinessObjectCapability(code, false, true)
+	}
+}
+
+// SetBusinessObjectCapability declares the approval and change history support of
+// one registered object. It must run after the object has been registered; an
+// unknown code is a source error and fails the startup sync.
+func SetBusinessObjectCapability(code string, supportsApproval, supportsChangeHistory bool) {
+	code = strings.TrimSpace(code)
+	for i := range businessObjectDefinitions {
+		if businessObjectDefinitions[i].Code != code {
+			continue
+		}
+		if supportsApproval && businessObjectDefinitions[i].ObjectType != odm_model.BusinessObjectTypeMain {
+			registryErrors = append(registryErrors, fmt.Errorf("子业务对象 %s 不能声明审批能力", code))
+			return
+		}
+		businessObjectDefinitions[i].SupportsApproval = supportsApproval
+		businessObjectDefinitions[i].SupportsChangeHistory = supportsChangeHistory
+		return
+	}
+	registryErrors = append(registryErrors, fmt.Errorf("业务对象 %s 尚未注册，无法声明审批能力", code))
+}
+
+// BusinessObjectDefinitionByCode returns one enabled definition from the source
+// registry. The database registration row is never used for capability checks.
+func BusinessObjectDefinitionByCode(code string) (BusinessObjectDefinition, bool) {
+	code = strings.TrimSpace(code)
+	for _, def := range businessObjectDefinitions {
+		if def.Code == code && def.Enabled {
+			return def, true
+		}
+	}
+	return BusinessObjectDefinition{}, false
+}
+
+// ListApprovalBusinessObjectDefinitions returns the enabled objects that can be
+// created under an approval flow, in registry order.
+func ListApprovalBusinessObjectDefinitions() []BusinessObjectDefinition {
+	result := make([]BusinessObjectDefinition, 0, 16)
+	for _, def := range ListBusinessObjectDefinitions() {
+		if def.SupportsApproval {
+			result = append(result, def)
+		}
+	}
+	return result
 }
 
 func registerMainObject(code, name, description string, model any, sortOrder int, resolverKey string) {

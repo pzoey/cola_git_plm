@@ -32,6 +32,8 @@ type Brand struct {
 
 	Status string `xorm:"VARCHAR(20) NOT NULL DEFAULT 'enabled' INDEX"`
 
+	IsApproved bool `xorm:"NOT NULL DEFAULT true"`
+
 	CreatedBy int64     `xorm:"NOT NULL DEFAULT 0 INDEX"`
 	CreatedAt time.Time `xorm:"created"`
 	UpdatedAt time.Time `xorm:"updated"`

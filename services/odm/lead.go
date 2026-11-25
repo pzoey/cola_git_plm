@@ -149,6 +149,9 @@ func CreateLead(ctx context.Context, doer *user_model.User, input LeadInput) (*o
 	if doer == nil || doer.ID <= 0 {
 		return nil, fmt.Errorf("请先登录")
 	}
+	if err := guardNoApprovalFlow(ctx, "lead"); err != nil {
+		return nil, err
+	}
 	if input.CreatedBy <= 0 {
 		input.CreatedBy = doer.ID
 	}

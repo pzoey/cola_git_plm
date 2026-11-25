@@ -46,6 +46,11 @@ type BusinessObject struct {
 	SupportsDataPermission bool   `xorm:"NOT NULL DEFAULT false"`
 	ResolverKey            string `xorm:"VARCHAR(100) NOT NULL DEFAULT ''"`
 
+	// SupportsApproval / SupportsChangeHistory mirror the source registry so the
+	// admin page can read the capability without loading the registry.
+	SupportsApproval      bool `xorm:"NOT NULL DEFAULT false"`
+	SupportsChangeHistory bool `xorm:"NOT NULL DEFAULT false"`
+
 	// Enabled is administrator-maintained after the first sync; the sync never
 	// overwrites it. Registered reflects whether the current source registers
 	// the object at all.

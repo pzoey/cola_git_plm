@@ -74,6 +74,7 @@ func CustomerNew(ctx *context.Context) {
 	}
 	ctx.Data["CustomerForm"] = odm_service.CustomerInput{Status: "enabled"}
 	ctx.Data["Title"] = "新增客户"
+	ctx.Data["ApprovalSubmitToken"] = odm_service.NewApprovalTraceID()
 	ctx.Data["PageIsODMCustomers"] = true
 	ctx.Data["PageIsAdminODMCustomers"] = true
 	ctx.HTML(http.StatusOK, tplAdminCustomerEdit)
@@ -103,11 +104,12 @@ func CustomerEdit(ctx *context.Context) {
 
 func CustomerCreate(ctx *context.Context) {
 	input := readCustomerInput(ctx)
-	if err := odm_service.CreateCustomer(ctx, input); err != nil {
+	result, err := odm_service.CreateCustomer(ctx, ctx.Doer, input)
+	if err != nil {
 		renderCustomerInputError(ctx, nil, input, err)
 		return
 	}
-	ctx.Flash.Success("客户创建成功")
+	reportApprovalResult(ctx, "客户创建成功", result)
 	ctx.Redirect(setting.AppSubURL + "/-/admin/odm/customers")
 }
 
@@ -123,7 +125,7 @@ func CustomerUpdate(ctx *context.Context) {
 		return
 	}
 	input := readCustomerInput(ctx)
-	if err := odm_service.UpdateCustomer(ctx, id, input); err != nil {
+	if err := odm_service.UpdateCustomer(ctx, ctx.Doer, id, input); err != nil {
 		renderCustomerInputError(ctx, customer, input, err)
 		return
 	}
@@ -152,7 +154,7 @@ func CustomerDelete(ctx *context.Context) {
 		ctx.NotFound()
 		return
 	}
-	if err := odm_service.RemoveCustomer(ctx, id); err != nil {
+	if err := odm_service.RemoveCustomer(ctx, ctx.Doer, id); err != nil {
 		ctx.Flash.Error(err.Error(), true)
 		ctx.Redirect(setting.AppSubURL + "/-/admin/odm/customers")
 		return
@@ -181,6 +183,7 @@ func readCustomerInput(ctx *context.Context) odm_service.CustomerInput {
 		OwnerID:      ownerID,
 		Status:       ctx.FormTrim("status"),
 		Remark:       ctx.FormTrim("remark"),
+		SubmitToken:  ctx.FormString("submit_token"),
 	}
 }
 

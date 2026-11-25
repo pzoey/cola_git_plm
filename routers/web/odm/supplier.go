@@ -69,6 +69,7 @@ func SupplierList(ctx *context.Context) {
 
 func SupplierNew(ctx *context.Context) {
 	ctx.Data["Title"] = "新增供应商"
+	ctx.Data["ApprovalSubmitToken"] = odm_service.NewApprovalTraceID()
 	ctx.Data["PageIsAdminODMSuppliers"] = true
 	ctx.HTML(http.StatusOK, tplSupplierEdit)
 }
@@ -95,13 +96,14 @@ func SupplierEdit(ctx *context.Context) {
 func SupplierCreate(ctx *context.Context) {
 	input := readSupplierInput(ctx)
 
-	if err := odm_service.CreateSupplier(ctx, input); err != nil {
+	result, err := odm_service.CreateSupplier(ctx, ctx.Doer, input)
+	if err != nil {
 		ctx.Flash.Error(err.Error(), true)
 		ctx.Redirect(setting.AppSubURL + "/-/admin/odm/suppliers/new")
 		return
 	}
 
-	ctx.Flash.Success("供应商创建成功")
+	reportApprovalResult(ctx, "供应商创建成功", result)
 	ctx.Redirect(setting.AppSubURL + "/-/admin/odm/suppliers")
 }
 
@@ -114,7 +116,7 @@ func SupplierUpdate(ctx *context.Context) {
 
 	input := readSupplierInput(ctx)
 
-	if err := odm_service.UpdateSupplier(ctx, id, input); err != nil {
+	if err := odm_service.UpdateSupplier(ctx, ctx.Doer, id, input); err != nil {
 		ctx.Flash.Error(err.Error(), true)
 		ctx.Redirect(setting.AppSubURL + "/-/admin/odm/suppliers/" + ctx.PathParam("id") + "/edit")
 		return
@@ -148,7 +150,7 @@ func SupplierDelete(ctx *context.Context) {
 		return
 	}
 
-	if err := odm_service.RemoveSupplier(ctx, id); err != nil {
+	if err := odm_service.RemoveSupplier(ctx, ctx.Doer, id); err != nil {
 		ctx.Flash.Error(err.Error(), true)
 		ctx.Redirect(setting.AppSubURL + "/-/admin/odm/suppliers")
 		return
@@ -164,5 +166,6 @@ func readSupplierInput(ctx *context.Context) odm_service.SupplierInput {
 		SupplierName: ctx.FormTrim("supplier_name"),
 		Status:       ctx.FormTrim("status"),
 		Remark:       ctx.FormTrim("remark"),
+		SubmitToken:  ctx.FormString("submit_token"),
 	}
 }

@@ -76,7 +76,9 @@ type dataScopeRule struct {
 
 var dataScopeRules = map[string]dataScopeRule{
 	"customer": {
-		Team:       func(_ context.Context, env *dataScopeEnv) (builder.Cond, error) { return customerTeamCond(env.userID), nil },
+		Team: func(_ context.Context, env *dataScopeEnv) (builder.Cond, error) {
+			return customerTeamCond(env.userID), nil
+		},
 		Department: unassignedOrDepartmentUsersRule("owner_id"),
 	},
 	"brand": {
@@ -92,7 +94,9 @@ var dataScopeRules = map[string]dataScopeRule{
 		},
 	},
 	"project": {
-		Team:       func(_ context.Context, env *dataScopeEnv) (builder.Cond, error) { return projectTeamCond(env.userID), nil },
+		Team: func(_ context.Context, env *dataScopeEnv) (builder.Cond, error) {
+			return projectTeamCond(env.userID), nil
+		},
 		Department: unassignedOrDepartmentUsersRule("owner_id"),
 	},
 	"lead": {
@@ -100,11 +104,15 @@ var dataScopeRules = map[string]dataScopeRule{
 		Department: unassignedOrDepartmentUsersRule("owner_id"),
 	},
 	"requirement": {
-		Team:       func(_ context.Context, env *dataScopeEnv) (builder.Cond, error) { return requirementTeamCond(env.userID), nil },
+		Team: func(_ context.Context, env *dataScopeEnv) (builder.Cond, error) {
+			return requirementTeamCond(env.userID), nil
+		},
 		Department: unassignedOrDepartmentUsersRule("owner_id"),
 	},
 	"project_task": {
-		Team:       func(_ context.Context, env *dataScopeEnv) (builder.Cond, error) { return projectTaskTeamCond(env.userID), nil },
+		Team: func(_ context.Context, env *dataScopeEnv) (builder.Cond, error) {
+			return projectTaskTeamCond(env.userID), nil
+		},
 		Department: unassignedOrDepartmentUsersRule("assignee_id"),
 	},
 	"product": {
@@ -375,12 +383,14 @@ func DataScopeCond(ctx context.Context, doer *user_model.User, objectCode string
 	if err != nil {
 		return nil, err
 	}
-	if cond == nil {
-		return nil, nil
-	}
 	def, ok := lookupBusinessObjectDefinition(objectCode)
 	if !ok || def.ObjectType != odm_model.BusinessObjectTypeSub {
-		return cond, nil
+		// The approval visibility belongs to the same SQL statement: unapproved
+		// rows never reach the caller, not even for an unrestricted scope.
+		return scopeWithApproval(objectCode, doer, cond), nil
+	}
+	if cond == nil {
+		return nil, nil
 	}
 	fk, ok := subObjectParentFK[objectCode]
 	if !ok {

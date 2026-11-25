@@ -1,0 +1,517 @@
+// Copyright 2026 The Gitea Authors. All rights reserved.
+// SPDX-License-Identifier: MIT
+
+package odm
+
+import (
+	"errors"
+	"fmt"
+	"net/http"
+	"net/url"
+	"strconv"
+	"strings"
+
+	odm_model "gitea.dev/models/odm"
+	user_model "gitea.dev/models/user"
+	"gitea.dev/modules/setting"
+	"gitea.dev/services/context"
+	odm_service "gitea.dev/services/odm"
+)
+
+const (
+	tplMyApprovalList     = "odm/approval_list"
+	tplMyApprovalDetail   = "odm/approval_detail"
+	tplAdminApprovalList  = "admin/odm/approval_list"
+	tplAdminApprovalFlow  = "admin/odm/approval_flow_list"
+	tplAdminApprovalNew   = "admin/odm/approval_flow_new"
+	approvalFlowStepCount = 5
+)
+
+// approvalTaskView decorates one task with the display fields of the page.
+type approvalTaskView struct {
+	Task *odm_model.ApprovalTask
+	// Mine marks a pending task of the current user, so the page only renders
+	// the decision buttons the request is allowed to use.
+	Mine bool
+	// DecidedAtText is preformatted so the template never formats a pointer.
+	DecidedAtText string
+}
+
+// myApprovalTaskRow pairs a pending task with its instance so the list page
+// never has to look a title up from the template.
+type myApprovalTaskRow struct {
+	Task       *odm_model.ApprovalTask
+	Instance   *odm_model.ApprovalInstance
+	ObjectName string
+}
+
+// myApprovalInstanceRow pairs a submitted instance with its object name.
+type myApprovalInstanceRow struct {
+	Instance   *odm_model.ApprovalInstance
+	ObjectName string
+}
+
+// approvalInstanceView is the shared detail payload of both the approver page
+// and the admin page.
+type approvalInstanceView struct {
+	Instance    *odm_model.ApprovalInstance
+	BusinessURL string
+	Steps       []odm_service.ApprovalStepSnapshot
+	Tasks       []approvalTaskView
+	Records     []*odm_model.ApprovalRecord
+	CanDecide   bool
+	CanReturn   bool
+}
+
+// loadApprovalInstanceDetail assembles the instance, its frozen steps, tasks
+// and audit records. The caller decides whether CanDecide is set.
+func loadApprovalInstanceDetail(ctx *context.Context, instance *odm_model.ApprovalInstance, doerID int64) (*approvalInstanceView, error) {
+	steps, err := odm_service.DecodeApprovalSnapshot(instance.ApproverSnapshot)
+	if err != nil {
+		return nil, err
+	}
+	tasks, err := odm_model.ListApprovalTasksByInstance(ctx, instance.ID)
+	if err != nil {
+		return nil, err
+	}
+	records, err := odm_model.ListApprovalRecordsByInstance(ctx, instance.ID)
+	if err != nil {
+		return nil, err
+	}
+	view := &approvalInstanceView{Instance: instance, Steps: steps, Records: records}
+	for _, task := range tasks {
+		mine := task.Status == odm_model.ApprovalTaskStatusPending && doerID > 0 && task.AssigneeID == doerID
+		decidedAt := ""
+		if task.DecidedAt != nil {
+			decidedAt = task.DecidedAt.Format("2006-01-02 15:04")
+		}
+		view.Tasks = append(view.Tasks, approvalTaskView{Task: task, Mine: mine, DecidedAtText: decidedAt})
+		if mine {
+			view.CanDecide = true
+			view.CanReturn = true
+		}
+	}
+	return view, nil
+}
+
+/* ------------------------------------------------------------------ */
+/* "我的审批"：普通审批人入口，不要求站点管理员身份。                  */
+/* ------------------------------------------------------------------ */
+
+// MyApprovalList renders the pending tasks of the current user plus the
+// submissions started by the current user.
+func MyApprovalList(ctx *context.Context) {
+	page := ctx.FormInt("page")
+	if page <= 0 {
+		page = 1
+	}
+
+	tasks, err := odm_model.ListApprovalTasksForUser(ctx, ctx.Doer.ID, 100)
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+	submitted, total, err := odm_model.ListApprovalInstances(ctx, odm_model.ApprovalInstanceListOptions{
+		InitiatedBy: ctx.Doer.ID,
+		Page:        page,
+		PageSize:    20,
+	})
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+
+	taskViews := make([]myApprovalTaskRow, 0, len(tasks))
+	objectNames := odm_service.ApprovalObjectNameMap()
+	for _, task := range tasks {
+		instance, err := odm_model.GetApprovalInstanceByID(ctx, task.InstanceID)
+		if err != nil {
+			continue
+		}
+		taskViews = append(taskViews, myApprovalTaskRow{Task: task, Instance: instance, ObjectName: approvalObjectName(instance.BusinessType)})
+	}
+
+	submittedRows := make([]myApprovalInstanceRow, 0, len(submitted))
+	for _, item := range submitted {
+		name := objectNames[item.BusinessType]
+		if name == "" {
+			name = item.BusinessType
+		}
+		submittedRows = append(submittedRows, myApprovalInstanceRow{Instance: item, ObjectName: name})
+	}
+
+	pageURL := func(target int) string {
+		return setting.AppSubURL + "/-/approvals?page=" + strconv.Itoa(target)
+	}
+
+	ctx.Data["Title"] = "我的审批"
+	ctx.Data["PageIsODMApprovals"] = true
+	ctx.Data["Tasks"] = taskViews
+	ctx.Data["Submitted"] = submittedRows
+	ctx.Data["SubmittedTotal"] = total
+	ctx.Data["PendingCount"] = len(taskViews)
+	if page > 1 {
+		ctx.Data["PrevURL"] = pageURL(page - 1)
+	}
+	if int64(page*20) < total {
+		ctx.Data["NextURL"] = pageURL(page + 1)
+	}
+	ctx.HTML(http.StatusOK, tplMyApprovalList)
+}
+
+// MyApprovalDetail renders one instance for its initiator or one of its
+// approvers. Any other user gets a 404 so the page does not leak titles.
+func MyApprovalDetail(ctx *context.Context) {
+	instance, err := odm_service.GetApprovalInstanceForUser(ctx, ctx.Doer, ctx.PathParamInt64("id"))
+	if err != nil {
+		ctx.NotFound()
+		return
+	}
+	view, err := loadApprovalInstanceDetail(ctx, instance, ctx.Doer.ID)
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+
+	ctx.Data["Title"] = "审批详情"
+	ctx.Data["PageIsODMApprovals"] = true
+	ctx.Data["Instance"] = instance
+	ctx.Data["Detail"] = view
+	ctx.Data["AdminView"] = false
+	ctx.Data["ObjectName"] = approvalObjectName(instance.BusinessType)
+	ctx.Data["CanResubmit"] = instance.Status == odm_model.ApprovalInstanceStatusReturned && instance.InitiatedBy == ctx.Doer.ID
+	ctx.Data["TraceID"] = odm_service.NewApprovalTraceID()
+	for _, row := range view.Tasks {
+		if row.Mine {
+			ctx.Data["MyTaskID"] = row.Task.ID
+			break
+		}
+	}
+	ctx.HTML(http.StatusOK, tplMyApprovalDetail)
+}
+
+// MyApprovalDecide approves or returns one task of the current user.
+func MyApprovalDecide(ctx *context.Context) {
+	taskID := ctx.PathParamInt64("id")
+	approve := ctx.FormString("action") != "return"
+
+	_, err := odm_service.DecideApprovalTask(ctx, odm_service.ApprovalDecisionInput{
+		TaskID:  taskID,
+		Comment: ctx.FormTrim("comment"),
+		Actor:   ctx.Doer,
+		TraceID: ctx.FormString("trace_id"),
+	}, approve)
+	if err != nil {
+		ctx.Flash.Error(err.Error(), true)
+	} else if approve {
+		ctx.Flash.Success("已通过该审批节点")
+	} else {
+		ctx.Flash.Info("已退回，发起人可修改后重新提交")
+	}
+	ctx.Redirect(setting.AppSubURL + "/-/approvals")
+}
+
+// MyApprovalResubmit re-enters a returned submission with the same business
+// record, linking the new instance to the returned one.
+func MyApprovalResubmit(ctx *context.Context) {
+	instance, err := odm_service.GetApprovalInstanceForUser(ctx, ctx.Doer, ctx.PathParamInt64("id"))
+	if err != nil {
+		ctx.NotFound()
+		return
+	}
+
+	result, err := odm_service.SubmitExistingBusinessForApproval(
+		ctx, ctx.Doer, instance.BusinessType, instance.BusinessID, instance.BusinessTitle,
+		odm_service.NewApprovalTraceID(), ctx.FormString("submit_token"), instance.ID,
+	)
+	if err != nil {
+		ctx.Flash.Error(err.Error(), true)
+	} else {
+		reportApprovalResult(ctx, "已重新提交审批", result)
+	}
+	ctx.Redirect(setting.AppSubURL + "/-/approvals")
+}
+
+/* ------------------------------------------------------------------ */
+/* 管理后台：审批流程配置与实例查询。                                   */
+/* ------------------------------------------------------------------ */
+
+// AdminApprovalInstanceList lists every instance for site administrators.
+func AdminApprovalInstanceList(ctx *context.Context) {
+	page := ctx.FormInt("page")
+	if page <= 0 {
+		page = 1
+	}
+	opts := odm_model.ApprovalInstanceListOptions{
+		Keyword:      ctx.FormTrim("q"),
+		BusinessType: ctx.FormTrim("business_type"),
+		Status:       ctx.FormTrim("status"),
+		Page:         page,
+		PageSize:     20,
+	}
+	items, total, err := odm_model.ListApprovalInstances(ctx, opts)
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+
+	ctx.Data["Title"] = "审批管理"
+	ctx.Data["PageIsAdminODMApprovals"] = true
+	ctx.Data["Instances"] = items
+	ctx.Data["Total"] = total
+	ctx.Data["Keyword"] = opts.Keyword
+	ctx.Data["BusinessType"] = opts.BusinessType
+	ctx.Data["Status"] = opts.Status
+	ctx.Data["ObjectNames"] = odm_service.ApprovalObjectNameMap()
+	ctx.Data["BusinessObjects"] = odm_service.ListApprovalBusinessObjectDefinitions()
+	ctx.Data["Page"] = page
+	pageURL := func(target int) string {
+		values := url.Values{}
+		values.Set("page", strconv.Itoa(target))
+		if opts.Keyword != "" {
+			values.Set("q", opts.Keyword)
+		}
+		if opts.BusinessType != "" {
+			values.Set("business_type", opts.BusinessType)
+		}
+		if opts.Status != "" {
+			values.Set("status", opts.Status)
+		}
+		return setting.AppSubURL + "/-/admin/odm/approvals?" + values.Encode()
+	}
+	if page > 1 {
+		ctx.Data["PrevURL"] = pageURL(page - 1)
+	}
+	if int64(page*20) < total {
+		ctx.Data["NextURL"] = pageURL(page + 1)
+	}
+	ctx.HTML(http.StatusOK, tplAdminApprovalList)
+}
+
+// AdminApprovalDetail renders one instance with the administrator actions
+// (approve / return only, no reassignment).
+func AdminApprovalDetail(ctx *context.Context) {
+	instance, err := odm_model.GetApprovalInstanceByID(ctx, ctx.PathParamInt64("id"))
+	if err != nil {
+		ctx.NotFound()
+		return
+	}
+	view, err := loadApprovalInstanceDetail(ctx, instance, 0)
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+	view.CanDecide = instance.Status == odm_model.ApprovalInstanceStatusPending
+	view.CanReturn = view.CanDecide
+
+	ctx.Data["Title"] = "审批详情"
+	ctx.Data["PageIsAdminODMApprovals"] = true
+	ctx.Data["Instance"] = instance
+	ctx.Data["Detail"] = view
+	ctx.Data["AdminView"] = true
+	ctx.Data["ObjectName"] = approvalObjectName(instance.BusinessType)
+	ctx.Data["TraceID"] = odm_service.NewApprovalTraceID()
+	ctx.HTML(http.StatusOK, tplMyApprovalDetail)
+}
+
+// AdminApprovalDecide applies the administrator override. It is logged as an
+// admin action in the instance records, never as a normal approver decision.
+func AdminApprovalDecide(ctx *context.Context) {
+	instanceID := ctx.PathParamInt64("id")
+	comment := ctx.FormTrim("comment")
+	traceID := ctx.FormString("trace_id")
+
+	var err error
+	if ctx.FormString("action") == "return" {
+		_, err = odm_service.AdminReturnApproval(ctx, ctx.Doer, instanceID, comment, traceID)
+	} else {
+		_, err = odm_service.AdminApproveApproval(ctx, ctx.Doer, instanceID, comment, traceID)
+	}
+	if err != nil {
+		ctx.Flash.Error(err.Error(), true)
+	} else {
+		ctx.Flash.Success("管理员操作已完成")
+	}
+	ctx.Redirect(setting.AppSubURL + "/-/admin/odm/approvals")
+}
+
+// AdminApprovalFlowList lists the configured flow versions.
+func AdminApprovalFlowList(ctx *context.Context) {
+	items, total, err := odm_model.ListApprovalDefinitions(ctx, odm_model.ApprovalDefinitionListOptions{Page: 1, PageSize: 200})
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+	names := odm_service.ApprovalObjectNameMap()
+	views := make([]*odm_service.ApprovalDefinitionView, 0, len(items))
+	for _, item := range items {
+		views = append(views, odm_service.BuildApprovalDefinitionView(item, names[item.BusinessObjectCode]))
+	}
+
+	ctx.Data["Title"] = "审批流程"
+	ctx.Data["PageIsAdminODMApprovalFlows"] = true
+	ctx.Data["Flows"] = views
+	ctx.Data["Total"] = total
+	ctx.Data["BusinessObjects"] = odm_service.ListApprovalBusinessObjectDefinitions()
+	ctx.HTML(http.StatusOK, tplAdminApprovalFlow)
+}
+
+// AdminApprovalFlowNew renders the flow form.
+func AdminApprovalFlowNew(ctx *context.Context) {
+	roles, _, err := odm_service.ListRoles(ctx, odm_model.RoleListOptions{Page: 1, PageSize: 200})
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+	ctx.Data["Title"] = "新增审批流程"
+	ctx.Data["PageIsAdminODMApprovalFlows"] = true
+	ctx.Data["BusinessObjects"] = odm_service.ListApprovalBusinessObjectDefinitions()
+	ctx.Data["Roles"] = roles
+	ctx.Data["StepSlots"] = approvalFlowStepSlots()
+	ctx.Data["Form"] = map[string]string{}
+	ctx.HTML(http.StatusOK, tplAdminApprovalNew)
+}
+
+// AdminApprovalFlowCreate turns the submitted step slots into one flow version.
+// Empty slots are ignored; a slot without an approver is a field error.
+func AdminApprovalFlowCreate(ctx *context.Context) {
+	input, spec, err := readApprovalFlowForm(ctx)
+	if err != nil {
+		renderApprovalFlowError(ctx, err)
+		return
+	}
+
+	if _, err := odm_service.SaveApprovalDefinition(ctx, ctx.Doer, odm_service.ApprovalDefinitionInput{
+		BusinessObjectCode: input["business_object_code"],
+		Name:               input["name"],
+		Description:        input["description"],
+		Spec:               spec,
+	}); err != nil {
+		renderApprovalFlowError(ctx, err)
+		return
+	}
+	ctx.Flash.Success("审批流程已保存并启用")
+	ctx.Redirect(setting.AppSubURL + "/-/admin/odm/approvals/flows")
+}
+
+// AdminApprovalFlowStatus enables or disables one flow version.
+func AdminApprovalFlowStatus(ctx *context.Context) {
+	enabled := ctx.FormString("enabled") == "true"
+	if err := odm_service.SetApprovalDefinitionStatus(ctx, ctx.Doer, ctx.PathParamInt64("id"), enabled); err != nil {
+		ctx.Flash.Error(err.Error(), true)
+	} else if enabled {
+		ctx.Flash.Success("审批流程已启用")
+	} else {
+		ctx.Flash.Success("审批流程已停用")
+	}
+	ctx.Redirect(setting.AppSubURL + "/-/admin/odm/approvals/flows")
+}
+
+// approvalFlowStepSlots numbers the fixed form slots so the template stays
+// declarative.
+func approvalFlowStepSlots() []int {
+	slots := make([]int, 0, approvalFlowStepCount)
+	for i := 1; i <= approvalFlowStepCount; i++ {
+		slots = append(slots, i)
+	}
+	return slots
+}
+
+// renderApprovalFlowError re-renders the flow form with the submitted values so
+// the administrator does not retype the whole flow.
+func renderApprovalFlowError(ctx *context.Context, err error) {
+	roles, _, roleErr := odm_service.ListRoles(ctx, odm_model.RoleListOptions{Page: 1, PageSize: 200})
+	if roleErr != nil {
+		ctx.ServerErrorAuto(roleErr)
+		return
+	}
+	form := map[string]string{}
+	for i := 1; i <= approvalFlowStepCount; i++ {
+		suffix := strconv.Itoa(i)
+		form["step_name_"+suffix] = ctx.FormTrim("step_name_" + suffix)
+		form["approver_type_"+suffix] = ctx.FormTrim("approver_type_" + suffix)
+		form["approver_users_"+suffix] = ctx.FormTrim("approver_users_" + suffix)
+		form["approver_role_"+suffix] = ctx.FormTrim("approver_role_" + suffix)
+	}
+	form["business_object_code"] = ctx.FormTrim("business_object_code")
+	form["name"] = ctx.FormTrim("name")
+	form["description"] = ctx.FormTrim("description")
+
+	ctx.Data["Title"] = "新增审批流程"
+	ctx.Data["PageIsAdminODMApprovalFlows"] = true
+	ctx.Data["BusinessObjects"] = odm_service.ListApprovalBusinessObjectDefinitions()
+	ctx.Data["Roles"] = roles
+	ctx.Data["StepSlots"] = approvalFlowStepSlots()
+	ctx.Data["Form"] = form
+	ctx.Data["ErrorMsg"] = err.Error()
+	ctx.HTML(http.StatusOK, tplAdminApprovalNew)
+}
+
+// readApprovalFlowForm parses the fixed step slots into a flow spec. Approver
+// user names are resolved here, so an unknown name is reported as a field
+// error instead of being dropped.
+func readApprovalFlowForm(ctx *context.Context) (map[string]string, *odm_service.ApprovalFlowSpec, error) {
+	form := map[string]string{
+		"business_object_code": ctx.FormTrim("business_object_code"),
+		"name":                 ctx.FormTrim("name"),
+		"description":          ctx.FormTrim("description"),
+	}
+	spec := &odm_service.ApprovalFlowSpec{}
+	for i := 1; i <= approvalFlowStepCount; i++ {
+		suffix := strconv.Itoa(i)
+		approverType := ctx.FormTrim("approver_type_" + suffix)
+		stepName := ctx.FormTrim("step_name_" + suffix)
+		userNames := ctx.FormTrim("approver_users_" + suffix)
+		roleCode := ctx.FormTrim("approver_role_" + suffix)
+		if approverType == "" && stepName == "" && userNames == "" && roleCode == "" {
+			continue
+		}
+		if approverType == "" {
+			return form, nil, fmt.Errorf("第 %d 个节点缺少审批人类型", i)
+		}
+		step := odm_service.ApprovalStepSpec{
+			Name:     stepName,
+			Approver: odm_service.ApprovalApproverSpec{Type: approverType, RoleCode: roleCode},
+		}
+		if userNames != "" {
+			ids, err := resolveApproverUserNames(ctx, userNames)
+			if err != nil {
+				return form, nil, fmt.Errorf("第 %d 个节点: %w", i, err)
+			}
+			step.Approver.UserIDs = ids
+		}
+		spec.Steps = append(spec.Steps, step)
+	}
+	if len(spec.Steps) == 0 {
+		return form, nil, errors.New("至少需要配置一个审批节点")
+	}
+	return form, spec, nil
+}
+
+// resolveApproverUserNames maps a comma separated login list to user IDs.
+func resolveApproverUserNames(ctx *context.Context, raw string) ([]int64, error) {
+	ids := make([]int64, 0, 4)
+	for _, name := range strings.Split(raw, ",") {
+		name = strings.TrimSpace(name)
+		if name == "" {
+			continue
+		}
+		target, err := user_model.GetUserByName(ctx, name)
+		if err != nil {
+			return nil, fmt.Errorf("审批人 %s 不存在", name)
+		}
+		ids = append(ids, target.ID)
+	}
+	if len(ids) == 0 {
+		return nil, errors.New("审批人不能为空")
+	}
+	return ids, nil
+}
+
+func approvalObjectName(code string) string {
+	names := odm_service.ApprovalObjectNameMap()
+	if name, ok := names[code]; ok {
+		return name
+	}
+	return code
+}

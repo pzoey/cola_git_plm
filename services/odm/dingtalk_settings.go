@@ -43,6 +43,7 @@ type DingTalkSettingsInput struct {
 
 type dingTalkConfig struct {
 	CorpID, ClientID, Secret string
+	AgentID                  string
 	Revision                 int64
 }
 
@@ -185,7 +186,7 @@ func loadDingTalkConfig(ctx context.Context) (*dingTalkConfig, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &dingTalkConfig{CorpID: row.CorpID, ClientID: row.ClientID, Secret: secret, Revision: row.Revision}, nil
+	return &dingTalkConfig{CorpID: row.CorpID, ClientID: row.ClientID, Secret: secret, AgentID: row.AgentID, Revision: row.Revision}, nil
 }
 
 // Manual account management remains available, but organization fields have a single authority.

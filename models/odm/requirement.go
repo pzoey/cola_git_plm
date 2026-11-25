@@ -47,6 +47,7 @@ type ProjectRequirement struct {
 	SourceType            string    `xorm:"VARCHAR(30) NOT NULL DEFAULT 'manual' INDEX"`
 	SourceMailMessageID   int64     `xorm:"NOT NULL DEFAULT 0 INDEX"`
 	SourceNote            string    `xorm:"VARCHAR(500)"`
+	IsApproved            bool      `xorm:"NOT NULL DEFAULT true"`
 	CreatedBy             int64     `xorm:"NOT NULL INDEX"`
 	CreatedAt             time.Time `xorm:"created"`
 	UpdatedAt             time.Time `xorm:"updated"`
@@ -104,9 +105,9 @@ type RequirementListOptions struct {
 	// Scope is the unified data permission condition built by
 	// services/odm.DataScopeCond. When it is set, UserID no longer restricts
 	// the query.
-	Scope      builder.Cond
-	Page       int
-	PageSize   int
+	Scope    builder.Cond
+	Page     int
+	PageSize int
 }
 
 func ListProjectRequirements(ctx context.Context, opts RequirementListOptions) ([]*ProjectRequirement, int64, error) {

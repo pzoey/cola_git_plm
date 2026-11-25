@@ -31,6 +31,9 @@ type RequirementInput struct {
 }
 
 func CreateRequirement(ctx context.Context, input RequirementInput) (*odm_model.ProjectRequirement, error) {
+	if err := guardNoApprovalFlow(ctx, "requirement"); err != nil {
+		return nil, err
+	}
 	if err := normalizeRequirementDescription(&input); err != nil {
 		return nil, err
 	}

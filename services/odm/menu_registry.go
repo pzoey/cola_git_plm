@@ -194,6 +194,7 @@ func init() {
 	registerMenuPage("task", "工作任务", "business", "/odm/tasks", "octicon-tasklist", "odm/task_list", "工作任务分派与完成情况。", 17)
 	registerMenuPage("product", "产品库", "business", "/odm/products", "octicon-package", "odm/product_list", "产品、版本与研发工作区。", 18)
 	registerMenuPage("material", "物料库", "business", "/odm/materials", "octicon-stack", "odm/material_list", "物料档案、询价与报价。", 19)
+	registerMenuPage("approvals", "我的审批", "business", "/-/approvals", "octicon-checklist", "odm/approval_list", "待我审批的节点与我发起的提交。", 20)
 
 	registerMenuGroup("personal", "个人中心", "octicon-person", "个人账号相关功能。", 30, MenuNavDropdown)
 	registerMenuPage("mail", "邮件管理", "personal", "/user/settings/mail", "octicon-mail", "user/settings/mail", "个人邮箱设置与管理。", 31)
@@ -205,5 +206,7 @@ func init() {
 	registerMenuPage("admin_menus", "菜单资源", "system", "/-/admin/odm/menus", "octicon-list-unordered", "admin/odm/menu_resource_list", "源码注册菜单的同步状态与启停。", 94)
 	registerMenuPage("admin_data_rights", "数据权限配置", "system", "/-/admin/odm/data-rights", "octicon-lock", "admin/odm/data_right_list", "业务对象的数据可见范围。", 95)
 	registerMenuPage("admin_business_objects", "业务对象注册", "system", "/-/admin/odm/business-objects", "octicon-database", "admin/odm/business_object_list", "源码注册的业务对象清单。", 96)
+	registerMenuPage("admin_approval_flows", "审批流程", "system", "/-/admin/odm/approvals/flows", "octicon-checklist", "admin/odm/approval_flow_list", "业务对象新建审批的流程配置。", 98)
+	registerMenuPage("admin_approvals", "审批管理", "system", "/-/admin/odm/approvals", "octicon-verified", "admin/odm/approval_list", "审批实例查询与管理员处理。", 99)
 	registerMenuPage("admin_config", "系统设置", "system", "/-/admin/config", "octicon-sliders", "admin/config", "站点配置与系统参数。", 97)
 }

@@ -20,6 +20,7 @@ type Supplier struct {
 	SupplierName string    `xorm:"VARCHAR(255) NOT NULL"`
 	Status       string    `xorm:"VARCHAR(20) NOT NULL"`
 	Remark       string    `xorm:"TEXT"`
+	IsApproved   bool      `xorm:"NOT NULL DEFAULT true"`
 	CreatedAt    time.Time `xorm:"created"`
 	UpdatedAt    time.Time `xorm:"updated"`
 }

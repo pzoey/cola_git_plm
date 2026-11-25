@@ -521,6 +521,14 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 	m.Get("/", optSignInHome, Home)
 	// ODM workspace
 	m.Get("/odm", reqSignIn, odm.Index)
+
+	// "我的审批" is the approver entry point. It only needs a signed-in account:
+	// approving a task is authorized by the task assignment, not by the site
+	// administrator flag.
+	m.Get("/-/approvals", reqSignIn, odm.MyApprovalList)
+	m.Get("/-/approvals/{id}", reqSignIn, odm.MyApprovalDetail)
+	m.Post("/-/approvals/tasks/{id}/decide", reqSignIn, odm.MyApprovalDecide)
+	m.Post("/-/approvals/{id}/resubmit", reqSignIn, odm.MyApprovalResubmit)
 	m.Get("/odm/demo", reqSignIn, odm.DemoPreview)
 	m.Get("/odm/demo/{page}", reqSignIn, odm.DemoPreview)
 	m.Get("/odm/projects", reqSignIn, odm.ProjectList)
@@ -1040,6 +1048,15 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 			}, true)
 		})
 		m.Get("/business-objects", odm.AdminBusinessObjectList)
+		// Approval instances and flow configuration. Administrators may only
+		// approve or return an instance, never reassign or delete it.
+		m.Get("/approvals", odm.AdminApprovalInstanceList)
+		m.Get("/approvals/flows", odm.AdminApprovalFlowList)
+		m.Get("/approvals/flows/new", odm.AdminApprovalFlowNew)
+		m.Post("/approvals/flows/new", odm.AdminApprovalFlowCreate)
+		m.Post("/approvals/flows/{id}/status", odm.AdminApprovalFlowStatus)
+		m.Get("/approvals/{id}", odm.AdminApprovalDetail)
+		m.Post("/approvals/{id}/decide", odm.AdminApprovalDecide)
 		m.Get("/data-rights", odm.AdminDataRightList)
 		m.Post("/data-rights/{id}", odm.AdminDataRightSave)
 

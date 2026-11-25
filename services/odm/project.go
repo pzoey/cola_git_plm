@@ -399,6 +399,9 @@ type CreateProjectInput struct {
 }
 
 func CreateProject(ctx context.Context, input CreateProjectInput) (*odm_model.Project, error) {
+	if err := guardNoApprovalFlow(ctx, "project"); err != nil {
+		return nil, err
+	}
 	if err := ValidateProjectType(ctx, input.ProjectTypeID, 0); err != nil {
 		return nil, err
 	}

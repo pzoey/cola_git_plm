@@ -29,6 +29,10 @@ type Customer struct {
 	Status string `xorm:"VARCHAR(20) NOT NULL"`
 	Remark string `xorm:"TEXT"`
 
+	// IsApproved is owned by the approval service: a create starts unapproved
+	// while an approval flow is enabled and becomes visible once approved.
+	IsApproved bool `xorm:"NOT NULL DEFAULT true"`
+
 	CreatedAt time.Time `xorm:"created"`
 	UpdatedAt time.Time `xorm:"updated"`
 }
@@ -42,14 +46,14 @@ func init() {
 }
 
 type CustomerListOptions struct {
-	Code string
-	Name string
-	ContactName string
+	Code         string
+	Name         string
+	ContactName  string
 	ContactEmail string
-	Keyword  string
-	Status   string
-	Page     int
-	PageSize int
+	Keyword      string
+	Status       string
+	Page         int
+	PageSize     int
 	// Scope is the unified data permission condition of the caller. It is built
 	// by services/odm.DataScopeCond and must be applied before counting.
 	Scope builder.Cond
@@ -78,15 +82,21 @@ func ListCustomers(ctx context.Context, opts CustomerListOptions) ([]*Customer, 
 		listQuery = listQuery.And("status = ?", opts.Status)
 	}
 
-	for _, filter := range []struct{column,value string; exact bool}{
-		{"customer_code",opts.Code,true}, {"customer_name",opts.Name,false},
-		{"contact_name",opts.ContactName,false}, {"contact_email",opts.ContactEmail,true},
+	for _, filter := range []struct {
+		column, value string
+		exact         bool
+	}{
+		{"customer_code", opts.Code, true}, {"customer_name", opts.Name, false},
+		{"contact_name", opts.ContactName, false}, {"contact_email", opts.ContactEmail, true},
 	} {
 		if value := strings.ToLower(strings.TrimSpace(filter.value)); value != "" {
-			condition := "LOWER("+filter.column+") = ?"
-			if !filter.exact { condition = "LOWER("+filter.column+") LIKE ?"; value = "%"+value+"%" }
-			countQuery = countQuery.And(condition,value)
-			listQuery = listQuery.And(condition,value)
+			condition := "LOWER(" + filter.column + ") = ?"
+			if !filter.exact {
+				condition = "LOWER(" + filter.column + ") LIKE ?"
+				value = "%" + value + "%"
+			}
+			countQuery = countQuery.And(condition, value)
+			listQuery = listQuery.And(condition, value)
 		}
 	}
 	if opts.Scope != nil {
@@ -247,4 +257,3 @@ func ListProjectsByCustomer(ctx context.Context, customerID int64, customerName 
 	}
 	return projects, nil
 }
-

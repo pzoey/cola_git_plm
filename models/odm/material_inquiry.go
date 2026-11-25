@@ -38,6 +38,7 @@ type MaterialInquiry struct {
 	ExpectedQuoteDate string                     `xorm:"VARCHAR(10)"`
 	Remark            string                     `xorm:"TEXT"`
 	Status            string                     `xorm:"VARCHAR(20) NOT NULL DEFAULT 'processing' INDEX"`
+	IsApproved        bool                       `xorm:"NOT NULL DEFAULT true"`
 	CreatedBy         int64                      `xorm:"NOT NULL INDEX"`
 	CreatedAt         time.Time                  `xorm:"created"`
 	UpdatedAt         time.Time                  `xorm:"updated"`

@@ -162,6 +162,8 @@ func registerSyncRepoLicenses() {
 func initBasicTasks() {
 	registerPersonalMail()
 	registerDingTalkOrganization()
+	registerBusinessChangeHistoryCleanup()
+	registerApprovalExecutionRetry()
 	if setting.Mirror.Enabled {
 		registerUpdateMirrorTask()
 	}
@@ -179,4 +181,3 @@ func initBasicTasks() {
 	}
 	registerSyncRepoLicenses()
 }
-

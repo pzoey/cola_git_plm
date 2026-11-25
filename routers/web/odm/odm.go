@@ -2,6 +2,7 @@ package odm
 
 import (
 	"net/http"
+	"strconv"
 
 	odm_model "gitea.dev/models/odm"
 	repo_model "gitea.dev/models/repo"
@@ -12,6 +13,21 @@ import (
 
 	_ "gitea.dev/models/odm"
 )
+
+// reportApprovalResult turns the create outcome into a page message: a pending
+// record is not visible yet, and a duplicate submit created nothing new.
+func reportApprovalResult(ctx *context.Context, success string, result *odm_service.ApprovalCreateResult) {
+	switch {
+	case result == nil:
+		ctx.Flash.Success(success)
+	case result.Duplicate:
+		ctx.Flash.Info("该表单已提交过，未重复创建（审批编号 " + strconv.FormatInt(result.InstanceID, 10) + "）")
+	case result.Pending:
+		ctx.Flash.Info("已提交审批，审批编号 " + strconv.FormatInt(result.InstanceID, 10) + "，审批通过后生效")
+	default:
+		ctx.Flash.Success(success)
+	}
+}
 
 // Index renders the ODM workspace homepage.
 func Index(ctx *context.Context) {

@@ -18,6 +18,7 @@
 			action="{{if .Supplier}}{{AppSubUrl}}/-/admin/odm/suppliers/{{.Supplier.ID}}/edit{{else}}{{AppSubUrl}}/-/admin/odm/suppliers/new{{end}}">
 
 			{{.CsrfTokenHtml}}
+			{{if not .Supplier}}<input type="hidden" name="submit_token" value="{{.ApprovalSubmitToken}}">{{end}}
 
 			<div class="required field">
 				<label>供应商编码</label>

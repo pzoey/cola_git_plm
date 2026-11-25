@@ -488,6 +488,12 @@ func prepareMigrationTasks() []*migration {
 		newMigration(408, "Add ODM user role relation", v30.AddODMUserRole),
 		newMigration(409, "Add ODM menu resource registry", v30.AddODMMenuResource),
 		newMigration(410, "Add ODM role menu relation", v30.AddODMRoleMenu),
+		newMigration(411, "Add ODM approval capability flags and business approved state", v30.AddODMApprovalBusinessFlags),
+		newMigration(412, "Add ODM approval definition", v30.AddODMApprovalDefinition),
+		newMigration(413, "Add ODM approval instance", v30.AddODMApprovalInstance),
+		newMigration(414, "Add ODM approval task", v30.AddODMApprovalTask),
+		newMigration(415, "Add ODM approval record", v30.AddODMApprovalRecord),
+		newMigration(416, "Add ODM business change record", v30.AddODMBusinessChangeRecord),
 	}
 	return preparedMigrations
 }
