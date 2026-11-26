@@ -146,7 +146,7 @@ func CustomerCreate(ctx *context.Context) {
 		renderCustomerInputError(ctx, nil, input, err)
 		return
 	}
-	reportApprovalStatus(ctx, "客户「"+input.CustomerName+"」创建成功", result.Approved)
+	reportApprovalStatus(ctx, "客户「"+input.CustomerName+"」创建成功", result.IsApproved)
 	ctx.Redirect(setting.AppSubURL + "/-/admin/odm/customers")
 }
 
@@ -176,7 +176,7 @@ func CustomerUpdate(ctx *context.Context) {
 }
 
 func CustomerUpdateStatus(ctx *context.Context) {
-	err := odm_service.SetCustomerStatus(ctx, ctx.Doer, ctx.PathParamInt64("id"), ctx.FormTrim("status"))
+	err := odm_service.SetCustomerStatus(ctx, ctx.PathParamInt64("id"), ctx.FormTrim("status"))
 	if err != nil {
 		ctx.Flash.Error(err.Error(), true)
 		ctx.Redirect(setting.AppSubURL + "/-/admin/odm/customers")
