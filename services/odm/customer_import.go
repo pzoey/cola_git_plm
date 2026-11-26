@@ -710,7 +710,7 @@ func matchImportOwner(ctx context.Context, raw string) (*user_model.User, error)
 	if raw == "" {
 		return nil, nil
 	}
-	users, err := user_model.SearchUsers(&user_model.SearchUserOptions{
+	users, _, err := user_model.SearchUsers(ctx, user_model.SearchUserOptions{
 		Keyword:       raw,
 		Types:         []user_model.UserType{user_model.UserTypeIndividual},
 		IsActive:      optionalTrue(),
@@ -732,7 +732,7 @@ func matchImportOwner(ctx context.Context, raw string) (*user_model.User, error)
 
 // listImportUserOptions powers the manual owner dropdown of the preview page.
 func listImportUserOptions(ctx context.Context) ([]*user_model.User, error) {
-	users, err := user_model.SearchUsers(&user_model.SearchUserOptions{
+	users, _, err := user_model.SearchUsers(ctx, user_model.SearchUserOptions{
 		Types:       []user_model.UserType{user_model.UserTypeIndividual},
 		IsActive:    optionalTrue(),
 		OrderBy:     db.SearchOrderByAlphabetically,
