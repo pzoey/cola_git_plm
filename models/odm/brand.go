@@ -44,9 +44,8 @@ type Brand struct {
 	BrandLevel       string `xorm:"VARCHAR(50)"`
 	BrandType        string `xorm:"VARCHAR(50)"`
 
-	// ProductCategories and SalesChannels are dictionary key lists serialized
-	// as "|key1|key2|" (see NormalizeMultiValue); TargetConsumers and
-	// TargetMarkets are free text business descriptions.
+	// ProductCategories, TargetConsumers, TargetMarkets and SalesChannels are
+	// dictionary key lists serialized as "|key1|key2|" (see NormalizeMultiValue).
 	ProductCategories string `xorm:"VARCHAR(500)"`
 	SalesChannels     string `xorm:"VARCHAR(500)"`
 	TargetConsumers   string `xorm:"VARCHAR(500)"`
