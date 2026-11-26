@@ -494,10 +494,10 @@ func prepareMigrationTasks() []*migration {
 		newMigration(414, "Add ODM approval task", v30.AddODMApprovalTask),
 		newMigration(415, "Add ODM approval record", v30.AddODMApprovalRecord),
 		newMigration(416, "Add ODM business change record", v30.AddODMBusinessChangeRecord),
-		newMigration(417, "Add ODM customer profile fields", v30.AddODMCustomerProfile),
-		newMigration(418, "Add ODM brand profile and customer brand relation", v30.AddODMCustomerBrandRelation),
-		newMigration(419, "Add ODM dictionary items", v30.AddODMDictionaryItems),
-		newMigration(420, "Add ODM customer import tables", v30.AddODMCustomerImportTables),
+		newMigration(418, "Add ODM customer profile fields", v30.AddODMCustomerProfile),
+		newMigration(419, "Add ODM brand profile and customer brand relation", v30.AddODMCustomerBrandRelation),
+		newMigration(420, "Add ODM dictionary items", v30.AddODMDictionaryItems),
+		newMigration(421, "Add ODM customer import tables", v30.AddODMCustomerImportTables),
 	}
 	return preparedMigrations
 }
