@@ -26,6 +26,7 @@ var ErrBrandPermission = errors.New("无权维护品牌资料")
 type BrandInput struct {
 	CustomerID  int64
 	BrandCode   string
+	Positioning string
 	BrandName   string
 	BrandNameEn string
 	LogoURL     string
