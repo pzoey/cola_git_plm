@@ -28,7 +28,7 @@ type brandV419 struct {
 	Website     string `xorm:"VARCHAR(255)"`
 	Country     string `xorm:"VARCHAR(100)"`
 
-	BrandPositioning string `xorm:"VARCHAR(500) INDEX"`
+	BrandPositioning string `xorm:"VARCHAR(500)"`
 	BrandLevel       string `xorm:"VARCHAR(50)"`
 	BrandType        string `xorm:"VARCHAR(50)"`
 

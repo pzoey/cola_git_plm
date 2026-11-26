@@ -42,7 +42,7 @@ type Brand struct {
 	Country     string `xorm:"VARCHAR(100)"`
 
 	// BrandPositioning / BrandLevel / BrandType hold odm_dict_item item keys.
-	BrandPositioning string `xorm:"VARCHAR(50) INDEX"`
+	BrandPositioning string `xorm:"VARCHAR(500)"`
 	BrandLevel       string `xorm:"VARCHAR(50)"`
 	BrandType        string `xorm:"VARCHAR(50)"`
 
