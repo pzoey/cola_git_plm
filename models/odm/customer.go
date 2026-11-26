@@ -26,13 +26,44 @@ type Customer struct {
 	Address      string `xorm:"VARCHAR(500)"`
 	OwnerID      int64  `xorm:"NOT NULL DEFAULT 0 INDEX"`
 
-	Status string `xorm:"VARCHAR(20) NOT NULL"`
-	Remark string `xorm:"TEXT"`
-
-	CustomerType      string `xorm:"VARCHAR(100) NOT NULL DEFAULT ''"`
+	// CustomerShortName is the short display name used by lists.
+	CustomerShortName string `xorm:"VARCHAR(100)"`
+	// CustomerType / CustomerNature / Industry / CustomerLevel /
+	// EnterpriseScale / Source / SalesRegion hold the item key of the matching
+	// odm_dict_item dictionary type, so administrators maintain the options.
+	CustomerType      string `xorm:"VARCHAR(100) INDEX"`
 	CooperationStatus string `xorm:"VARCHAR(100) NOT NULL DEFAULT ''"`
 	Market            string `xorm:"VARCHAR(255) NOT NULL DEFAULT ''"`
 	Scale             string `xorm:"VARCHAR(100) NOT NULL DEFAULT ''"`
+	CustomerNature string `xorm:"VARCHAR(50)"`
+	Industry       string `xorm:"VARCHAR(100) INDEX"`
+	Website        string `xorm:"VARCHAR(255)"`
+	Province       string `xorm:"VARCHAR(100)"`
+	City           string `xorm:"VARCHAR(100)"`
+
+	CustomerLevel   string `xorm:"VARCHAR(50) INDEX"`
+	EnterpriseScale string `xorm:"VARCHAR(50)"`
+
+	// Money is stored in the smallest currency unit (分), identical to
+	// odm_project.target_amount_fen. Quantities are plain integers.
+	AnnualRevenueFen        int64  `xorm:"NOT NULL DEFAULT 0"`
+	EmployeeCount           int64  `xorm:"NOT NULL DEFAULT 0"`
+	AnnualPurchaseAmountFen int64  `xorm:"NOT NULL DEFAULT 0"`
+	AnnualPurchaseQuantity  int64  `xorm:"NOT NULL DEFAULT 0"`
+	CooperationYears        int64  `xorm:"NOT NULL DEFAULT 0"`
+	MajorSuppliers          string `xorm:"VARCHAR(1000)"`
+	// MajorPurchaseCategories is a dictionary key list serialized as
+	// "|key1|key2|" so SQL can filter a single key with LIKE '%|key|%'.
+	MajorPurchaseCategories string `xorm:"VARCHAR(500)"`
+
+	Source      string `xorm:"VARCHAR(50) INDEX"`
+	SalesRegion string `xorm:"VARCHAR(100) INDEX"`
+
+	// ParentID links a sub-customer to its parent customer, 0 means top level.
+	ParentID int64 `xorm:"NOT NULL DEFAULT 0 INDEX"`
+
+	Status string `xorm:"VARCHAR(20) NOT NULL"`
+	Remark string `xorm:"TEXT"`
 
 	// IsApproved is owned by the approval service: a create starts unapproved
 	// while an approval flow is enabled and becomes visible once approved.
@@ -57,8 +88,16 @@ type CustomerListOptions struct {
 	ContactEmail string
 	Keyword      string
 	Status       string
-	Page         int
-	PageSize     int
+	// Profile filters mirror the customer list filter panel and the import
+	// duplicate check; they are exact matches on dictionary item keys.
+	CustomerType  string
+	CustomerLevel string
+	Industry      string
+	Source        string
+	SalesRegion   string
+	OwnerID       int64
+	Page          int
+	PageSize      int
 	// Scope is the unified data permission condition of the caller. It is built
 	// by services/odm.DataScopeCond and must be applied before counting.
 	Scope builder.Cond
@@ -85,6 +124,20 @@ func ListCustomers(ctx context.Context, opts CustomerListOptions) ([]*Customer, 
 	if opts.Status != "" {
 		countQuery = countQuery.And("status = ?", opts.Status)
 		listQuery = listQuery.And("status = ?", opts.Status)
+	}
+
+	for _, filter := range []struct{ column, value string }{
+		{"customer_type", opts.CustomerType}, {"customer_level", opts.CustomerLevel},
+		{"industry", opts.Industry}, {"source", opts.Source}, {"sales_region", opts.SalesRegion},
+	} {
+		if value := strings.TrimSpace(filter.value); value != "" {
+			countQuery = countQuery.And(filter.column+" = ?", value)
+			listQuery = listQuery.And(filter.column+" = ?", value)
+		}
+	}
+	if opts.OwnerID > 0 {
+		countQuery = countQuery.And("owner_id = ?", opts.OwnerID)
+		listQuery = listQuery.And("owner_id = ?", opts.OwnerID)
 	}
 
 	for _, filter := range []struct {
@@ -165,6 +218,23 @@ func CreateCustomer(ctx context.Context, customer *Customer) error {
 	return nil
 }
 
+// SetCustomerApprovalState is used by the import to keep imported customers
+// unapproved: the import may never approve a business record, and the column has
+// a database default of true, so the value has to be written explicitly after
+// the insert.
+func SetCustomerApprovalState(ctx context.Context, customerID int64, approved bool) error {
+	if customerID <= 0 {
+		return fmt.Errorf("客户 ID 不正确")
+	}
+	if _, err := db.GetEngine(ctx).
+		Table("odm_customer").
+		Where("id = ?", customerID).
+		Update(map[string]any{"is_approved": approved}); err != nil {
+		return fmt.Errorf("更新客户审批状态失败: %w", err)
+	}
+	return nil
+}
+
 func UpdateCustomer(ctx context.Context, customer *Customer) error {
 	if customer == nil || customer.ID <= 0 {
 		return fmt.Errorf("客户信息不正确")
@@ -173,6 +243,28 @@ func UpdateCustomer(ctx context.Context, customer *Customer) error {
 		ID(customer.ID).
 		Cols(
 			"customer_name",
+			"customer_short_name",
+			"customer_type",
+			"cooperation_status",
+			"market",
+			"scale",
+			"customer_nature",
+			"industry",
+			"website",
+			"province",
+			"city",
+			"customer_level",
+			"enterprise_scale",
+			"annual_revenue_fen",
+			"employee_count",
+			"annual_purchase_amount_fen",
+			"annual_purchase_quantity",
+			"cooperation_years",
+			"major_suppliers",
+			"major_purchase_categories",
+			"source",
+			"sales_region",
+			"parent_id",
 			"country",
 			"contact_name",
 			"contact_phone",
@@ -181,10 +273,6 @@ func UpdateCustomer(ctx context.Context, customer *Customer) error {
 			"owner_id",
 			"status",
 			"remark",
-			"customer_type",
-			"cooperation_status",
-			"market",
-			"scale",
 		).
 		Update(customer)
 	if err != nil {
@@ -228,6 +316,15 @@ func DeleteCustomer(ctx context.Context, id int64) error {
 			return fmt.Errorf("客户不存在")
 		}
 		_, err = db.GetEngine(ctx).Where("customer_id = ?", id).Delete(new(CustomerTeamMember))
+		if err != nil {
+			return err
+		}
+		// Relations and sub-customer links must not survive the customer, but
+		// the brands themselves are independent business records.
+		if _, err = db.GetEngine(ctx).Where("customer_id = ?", id).Delete(new(CustomerBrand)); err != nil {
+			return err
+		}
+		_, err = db.GetEngine(ctx).Where("parent_id = ?", id).Cols("parent_id").Update(&Customer{ParentID: 0})
 		return err
 	})
 }
@@ -245,6 +342,22 @@ func CountProjectsByCustomer(ctx context.Context, customerID int64, customerName
 		sess = sess.Where("customer_name = ?", customerName)
 	}
 	return sess.Count(new(Project))
+}
+
+// ListProjectsByBrand returns the opportunities that reference a brand.
+func ListProjectsByBrand(ctx context.Context, brandID int64) ([]*Project, error) {
+	projects := make([]*Project, 0)
+	if brandID <= 0 {
+		return projects, nil
+	}
+	if err := db.GetEngine(ctx).
+		Table("odm_project").
+		Where("brand_id = ?", brandID).
+		Desc("updated_at").Desc("id").
+		Find(&projects); err != nil {
+		return nil, fmt.Errorf("ListProjectsByBrand: %w", err)
+	}
+	return projects, nil
 }
 
 func ListProjectsByCustomer(ctx context.Context, customerID int64, customerName string) ([]*Project, error) {

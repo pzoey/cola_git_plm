@@ -46,11 +46,11 @@
  <div class="odm-brand-picker">
  <select id="odm-new-project-brand" name="brand_id" required data-current="{{.Form.BrandID}}" aria-describedby="odm-new-project-brand-hint">
  <option value="">请选择品牌</option>
- {{range .Brands}}<option value="{{.ID}}" data-customer-id="{{.CustomerID}}" {{if eq $.Form.BrandID .ID}}selected{{end}}>{{.BrandName}}{{if ne .Status "enabled"}}（已停用）{{end}}</option>{{end}}
+ {{range .Brands}}<option value="{{.ID}}" data-customers="{{index $.BrandCustomerIDs .ID}}" {{if eq $.Form.BrandID .ID}}selected{{end}}>{{.BrandName}}{{if ne .Status "enabled"}}（已停用）{{end}}</option>{{end}}
  </select>
  {{if .CanCreateBrand}}<button type="button" class="odm-project-secondary-button" id="odm-new-project-brand-create">新增品牌</button>{{end}}
  </div>
- <div id="odm-new-project-brand-hint" class="odm-project-new-help">必须选择属于当前客户的品牌。已有机会点若尚未填写品牌，编辑时需要补全。</div>
+ <div id="odm-new-project-brand-hint" class="odm-project-new-help">仅可选择与所选客户存在有效关系的品牌。已有机会点原有品牌会保留，避免编辑其他字段时丢失历史关联。</div>
  </div>
  <div class="field"><label>机会点负责人{{if not .IsEdit}} *{{end}}</label>
  <input name="owner_name" value="{{.Form.OwnerName}}" required><div class="odm-project-new-help">{{if .IsEdit}}填写系统用户名，负责人同步加入机会点团队。{{else}}填写系统用户名，默认当前用户。{{end}}</div>
@@ -215,10 +215,13 @@
 
 	const filterBrands = (resetSelection) => {
 		const customerID = currentCustomerID();
+		const preservedID = String(brandSelect.dataset.current || '0');
 		let selectedVisible = false;
 		Array.from(brandSelect.options).forEach((option) => {
-			if (!option.dataset.customerId) { return; } // placeholder row
-			const visible = customerID > 0 && Number(option.dataset.customerId) === customerID;
+			if (option.dataset.customers === undefined) { return; } // placeholder row
+			const customerIDs = (option.dataset.customers || '').split(',').filter(Boolean).map(Number);
+			const preserved = preservedID !== '0' && option.value === preservedID;
+			const visible = preserved || (customerID > 0 && customerIDs.includes(customerID));
 			option.hidden = !visible;
 			option.disabled = !visible;
 			if (visible && option.selected) { selectedVisible = true; }
@@ -291,7 +294,7 @@
 			}
 			const option = document.createElement('option');
 			option.value = String(brand.id);
-			option.dataset.customerId = String(brand.customer_id);
+			option.dataset.customers = String(brand.customer_id);
 			option.textContent = brand.name;
 			brandSelect.appendChild(option);
 			filterBrands(false);

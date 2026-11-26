@@ -1,0 +1,221 @@
+{{template "base/head" .}}
+
+{{$preview := .Preview}}
+{{$batch := $preview.Batch}}
+{{$locked := ne $batch.Status "draft"}}
+
+<style>
+.odm-import .odm-import-card { background: var(--color-box-body); border: 1px solid var(--color-secondary); border-radius: 8px; padding: 20px; margin-bottom: 16px; }
+.odm-import .odm-import-card h2 { font-size: 16px; margin: 0 0 6px; }
+.odm-import .odm-import-help { color: var(--color-text-light); font-size: 12px; margin: 0 0 16px; }
+.odm-import .odm-import-steps { display: flex; gap: 10px; flex-wrap: wrap; margin: 0 0 20px; padding: 0; list-style: none; }
+.odm-import .odm-import-steps li { border: 1px solid var(--color-secondary); border-radius: 20px; padding: 4px 14px; font-size: 12px; color: var(--color-text-light); }
+.odm-import .odm-import-steps li.active { border-color: var(--color-primary); color: var(--color-primary); font-weight: 600; }
+.odm-import .odm-import-summary { display: flex; gap: 22px; flex-wrap: wrap; font-size: 13px; margin: 0 0 16px; }
+.odm-import .odm-import-summary strong { display: block; font-size: 18px; }
+.odm-import .odm-import-table-wrap { overflow-x: auto; max-height: 520px; overflow-y: auto; border: 1px solid var(--color-secondary); border-radius: 6px; }
+.odm-import table.odm-import-table { border-collapse: collapse; width: 100%; font-size: 12px; }
+.odm-import table.odm-import-table th, .odm-import table.odm-import-table td { border-bottom: 1px solid var(--color-secondary); padding: 6px 8px; text-align: left; vertical-align: top; white-space: nowrap; }
+.odm-import table.odm-import-table thead th { background: var(--color-box-header); position: sticky; top: 0; z-index: 1; }
+.odm-import table.odm-import-table td.wrap { white-space: normal; min-width: 200px; }
+.odm-import .odm-import-mapping { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px 18px; }
+.odm-import .odm-import-mapping label { font-size: 12px; color: var(--color-text-light); display: block; margin-bottom: 4px; overflow-wrap: anywhere; }
+.odm-import .odm-import-owner-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; padding: 6px 0; border-bottom: 1px dashed var(--color-secondary); font-size: 13px; }
+.odm-import .odm-import-owner-row .name { min-width: 160px; font-weight: 600; overflow-wrap: anywhere; }
+.odm-import .odm-import-actions { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin-top: 16px; }
+</style>
+
+<main class="page-content odm-page odm-import" aria-labelledby="odm-import-preview-title">
+	<div class="ui container">
+		{{template "base/alert" .}}
+
+		<nav class="odm-breadcrumb" aria-label="面包屑">
+			<a href="{{AppSubUrl}}/odm">工作台</a>
+			<span class="sep" aria-hidden="true">/</span>
+			<a href="{{AppSubUrl}}/odm/customers">客户管理</a>
+			<span class="sep" aria-hidden="true">/</span>
+			<a href="{{AppSubUrl}}/odm/customers/import">导入客户</a>
+			<span class="sep" aria-hidden="true">/</span>
+			<span aria-current="page">{{$batch.BatchNo}}</span>
+		</nav>
+
+		<header class="odm-project-list-heading">
+			<div class="odm-project-list-heading-main">
+				<h1 class="odm-page-title" id="odm-import-preview-title">预览导入 · {{$batch.FileName}}</h1>
+				<p class="odm-page-desc">批次 <code>{{$batch.BatchNo}}</code> · 共 {{$preview.TotalRows}} 行 · 字段匹配与负责人选择确认后，才会写入客户数据。</p>
+			</div>
+			<div class="odm-page-actions">
+				<a class="odm-project-secondary-button" href="{{AppSubUrl}}/odm/customers/import">{{svg "octicon-arrow-left"}} 重新上传</a>
+			</div>
+		</header>
+
+		<ol class="odm-import-steps">
+			<li>1. 上传文件</li>
+			<li class="{{if $locked}}done{{else}}active{{end}}">2. 字段匹配与预览</li>
+			<li>3. 确认导入</li>
+			<li>4. 查看结果</li>
+		</ol>
+
+		<section class="odm-import-card">
+			<h2>校验结果</h2>
+			<div class="odm-import-summary">
+				<div>将新增<strong>{{$preview.CreateCount}}</strong></div>
+				<div>已存在将跳过<strong>{{$preview.ExistsCount}}</strong></div>
+				<div>有错误将跳过<strong>{{$preview.InvalidCount}}</strong></div>
+				<div>总行数<strong>{{$preview.TotalRows}}</strong></div>
+			</div>
+			{{if $locked}}
+				<div class="ui info message">该批次已执行，页面仅用于查看；如需重新导入请上传新的文件。</div>
+			{{else if eq $preview.CreateCount 0}}
+				<div class="ui warning message">当前没有可新增的行，请检查字段匹配或直接放弃该批次。</div>
+			{{end}}
+			<p class="odm-import-help">按客户编码、客户名称识别重复：已存在的客户不会重复创建，只会在结果中记录为跳过；原系统 ID 写入外部映射表，不覆盖 PLM 用户。</p>
+		</section>
+
+		{{if not $locked}}
+			<section class="odm-import-card">
+				<h2>字段匹配</h2>
+				<p class="odm-import-help">左侧是文件表头，右侧选择对应的 PLM 字段。一个字段只能被一列使用；「忽略」表示不导入该列。修改后需先保存并重新预览。</p>
+				<form class="ui form" method="post" action="{{AppSubUrl}}/odm/customers/import/{{$batch.BatchNo}}/mapping" id="odm-import-mapping-form">
+					{{.CsrfTokenHtml}}
+					<div class="odm-import-mapping">
+						{{range $index, $header := $preview.Headers}}
+							<div>
+								<label for="odm-import-col-{{$index}}" title="{{$header}}">{{$header}}</label>
+								<select id="odm-import-col-{{$index}}" name="col_{{$index}}" class="ui dropdown">
+									<option value="">忽略此列</option>
+									{{$current := index $preview.Mapping $header}}
+									{{range $preview.Fields}}
+										<option value="{{.Key}}" {{if eq $current .Key}}selected{{end}}>{{.Label}}{{if .Required}}（必填）{{end}}</option>
+									{{end}}
+								</select>
+							</div>
+						{{end}}
+					</div>
+
+					{{if $preview.Owners}}
+						<h2 class="tw-mt-5">负责人匹配</h2>
+						<p class="odm-import-help">文件中的负责人名称按 PLM 用户自动匹配；未匹配的请手工指定，或选择「暂不指定」让客户保持无负责人。原系统用户 ID 不会写入 PLM 用户。</p>
+						{{range $index, $owner := $preview.Owners}}
+							<div class="odm-import-owner-row">
+								<span class="name">{{$owner.Name}}</span>
+								{{if gt $owner.UserID 0}}
+									<span class="ui mini green label">已匹配</span>
+									<span>{{$owner.UserName}}</span>
+									<input type="hidden" name="owner_{{$index}}" value="{{$owner.UserID}}">
+								{{else}}
+									<span class="ui mini orange label">未匹配</span>
+									<select name="owner_{{$index}}" class="ui dropdown">
+										<option value="0">暂不指定负责人</option>
+										{{range $preview.UserOptions}}
+											<option value="{{.ID}}">{{.Name}}（{{.LowerName}}）</option>
+										{{end}}
+									</select>
+								{{end}}
+							</div>
+						{{end}}
+					{{end}}
+
+					<div class="odm-import-actions">
+						<button class="ui primary button" type="submit" id="odm-import-mapping-submit">保存匹配并重新预览</button>
+					</div>
+				</form>
+			</section>
+		{{end}}
+
+		<section class="odm-import-card">
+			<h2>数据预览 <span class="ui mini label">共 {{len $preview.Rows}} 行</span></h2>
+			<div class="odm-import-table-wrap">
+				<table class="odm-import-table">
+					<thead>
+						<tr>
+							<th>行号</th>
+							<th>结果</th>
+							<th>客户编码</th>
+							<th>客户名称</th>
+							<th>负责人</th>
+							<th>上级客户</th>
+							<th>说明</th>
+							{{range $preview.Headers}}<th>{{.}}</th>{{end}}
+						</tr>
+					</thead>
+					<tbody>
+						{{range $preview.Rows}}
+							<tr>
+								<td>{{.RowNo}}</td>
+								<td>
+									{{if eq .Status "create"}}<span class="ui mini green label">新增</span>
+									{{else if eq .Status "exists"}}<span class="ui mini label">已存在</span>
+									{{else}}<span class="ui mini red label">错误</span>{{end}}
+								</td>
+								<td>{{if .CustomerCode}}{{.CustomerCode}}{{else}}—{{end}}</td>
+								<td class="wrap">{{if .CustomerName}}{{.CustomerName}}{{else}}—{{end}}</td>
+								<td>{{if .OwnerName}}{{.OwnerName}}{{else if .OwnerRaw}}<span class="ui mini orange label">{{.OwnerRaw}}（未匹配）</span>{{else}}—{{end}}</td>
+								<td>{{if .ParentName}}{{.ParentName}}{{else if .ParentRaw}}{{.ParentRaw}}{{else}}—{{end}}</td>
+								<td class="wrap">
+									{{if .Message}}{{.Message}}{{end}}
+									{{range .Warnings}}<div class="text grey">{{.}}</div>{{end}}
+								</td>
+								{{$raw := .Raw}}
+								{{range $preview.Headers}}<td class="wrap">{{index $raw .}}</td>{{end}}
+							</tr>
+						{{end}}
+					</tbody>
+				</table>
+			</div>
+		</section>
+
+		<section class="odm-import-card">
+			<h2>确认导入</h2>
+			{{if $locked}}
+				<p class="odm-import-help">该批次已执行，不能重复导入。</p>
+				<a class="ui button" href="{{AppSubUrl}}/odm/customers/import/{{$batch.BatchNo}}/result">查看导入结果</a>
+			{{else}}
+				<p class="odm-import-help">点击后将在一个事务中写入本批次的「新增」行。写入前请确认上方的字段匹配已保存（修改过匹配请先保存并重新预览）。</p>
+				<form method="post" action="{{AppSubUrl}}/odm/customers/import/{{$batch.BatchNo}}/execute" id="odm-import-execute-form">
+					{{.CsrfTokenHtml}}
+					<button class="ui primary button" type="submit" id="odm-import-execute-submit" {{if eq $preview.CreateCount 0}}disabled{{end}}>
+						确认导入 {{$preview.CreateCount}} 个客户
+					</button>
+					<a class="ui button" href="{{AppSubUrl}}/odm/customers">取消</a>
+				</form>
+			{{end}}
+		</section>
+	</div>
+</main>
+
+<script>
+	(function () {
+		const mappingForm = document.getElementById('odm-import-mapping-form');
+		if (mappingForm) {
+			mappingForm.addEventListener('submit', function () {
+				const button = document.getElementById('odm-import-mapping-submit');
+				if (button) {
+					button.disabled = true;
+					button.textContent = '正在重新校验…';
+				}
+			});
+		}
+		const executeForm = document.getElementById('odm-import-execute-form');
+		if (executeForm) {
+			executeForm.addEventListener('submit', function (event) {
+				if (executeForm.dataset.submitting === '1') {
+					event.preventDefault();
+					return;
+				}
+				if (!window.confirm('确认执行本次导入？执行后不能重复导入同一批次。')) {
+					event.preventDefault();
+					return;
+				}
+				executeForm.dataset.submitting = '1';
+				const button = document.getElementById('odm-import-execute-submit');
+				if (button) {
+					button.disabled = true;
+					button.textContent = '正在导入…';
+				}
+			});
+		}
+	})();
+</script>
+
+{{template "base/footer" .}}

@@ -20,8 +20,10 @@ const (
 	BrandStatusDisabled = "disabled"
 )
 
-// Brand is a brand owned by one customer. A brand never belongs to more than
-// one customer, and an opportunity links to at most one brand of its customer.
+// Brand is an independent commercial brand subject. CustomerID stays as the
+// compatibility ownership field (the customer that owns the record), while
+// odm_customer_brand carries every business relation, so one brand can be
+// operated by several customers and one customer can hold several brands.
 type Brand struct {
 	ID int64 `xorm:"pk autoincr"`
 
@@ -29,7 +31,27 @@ type Brand struct {
 	BrandName   string `xorm:"VARCHAR(255) NOT NULL UNIQUE(customer_brand_name)"`
 	Description string `xorm:"TEXT"`
 	LogoURL     string `xorm:"VARCHAR(500)"`
+	// Positioning preserves the legacy commercial positioning field.
 	Positioning string `xorm:"VARCHAR(30) NOT NULL DEFAULT ''"`
+
+	// BrandCode is the business number of the brand. It is unique when set; the
+	// service rejects duplicates because legacy rows may still be empty.
+	BrandCode   string `xorm:"VARCHAR(100) INDEX"`
+	BrandNameEn string `xorm:"VARCHAR(255)"`
+	Website     string `xorm:"VARCHAR(255)"`
+	Country     string `xorm:"VARCHAR(100)"`
+
+	// BrandPositioning / BrandLevel / BrandType hold odm_dict_item item keys.
+	BrandPositioning string `xorm:"VARCHAR(50) INDEX"`
+	BrandLevel       string `xorm:"VARCHAR(50)"`
+	BrandType        string `xorm:"VARCHAR(50)"`
+
+	// ProductCategories, TargetConsumers, TargetMarkets and SalesChannels are
+	// dictionary key lists serialized as "|key1|key2|" (see NormalizeMultiValue).
+	ProductCategories string `xorm:"VARCHAR(500)"`
+	SalesChannels     string `xorm:"VARCHAR(500)"`
+	TargetConsumers   string `xorm:"VARCHAR(500)"`
+	TargetMarkets     string `xorm:"VARCHAR(500)"`
 
 	Status string `xorm:"VARCHAR(20) NOT NULL DEFAULT 'enabled' INDEX"`
 
@@ -53,9 +75,13 @@ func IsValidBrandStatus(status string) bool {
 }
 
 type BrandListOptions struct {
-	Keyword    string
+	Keyword string
+	// CustomerID filters brands that have an enabled relation with the customer.
+	// The legacy Brand.CustomerID is still honoured so older rows stay visible.
 	CustomerID int64
 	Status     string
+	BrandType  string
+	BrandLevel string
 	Page       int
 	PageSize   int
 	// Scope is the unified data permission condition built by
@@ -76,17 +102,39 @@ func ListBrands(ctx context.Context, opts BrandListOptions) ([]*Brand, int64, er
 
 	if keyword := strings.TrimSpace(opts.Keyword); keyword != "" {
 		like := "%" + strings.ToLower(keyword) + "%"
-		condition := "(LOWER(brand_name) LIKE ? OR LOWER(description) LIKE ?)"
-		countQuery = countQuery.Where(condition, like, like)
-		listQuery = listQuery.Where(condition, like, like)
+		condition := "(LOWER(brand_name) LIKE ? OR LOWER(brand_name_en) LIKE ? OR LOWER(brand_code) LIKE ? OR LOWER(description) LIKE ?)"
+		countQuery = countQuery.Where(condition, like, like, like, like)
+		listQuery = listQuery.Where(condition, like, like, like, like)
 	}
 	if opts.CustomerID > 0 {
-		countQuery = countQuery.And("customer_id = ?", opts.CustomerID)
-		listQuery = listQuery.And("customer_id = ?", opts.CustomerID)
+		// A brand belongs to a customer through an enabled relation; the legacy
+		// owner column is kept as a fallback for rows not yet migrated.
+		relationCond := func() builder.Cond {
+			sub := builder.Select("brand_id").
+				From("odm_customer_brand").
+				Where(builder.Eq{
+					"customer_id": opts.CustomerID,
+					"status":      CustomerBrandStatusEnabled,
+				})
+			return builder.Or(
+				builder.Expr("customer_id = ?", opts.CustomerID),
+				builder.In("id", sub),
+			)
+		}
+		countQuery = countQuery.And(relationCond())
+		listQuery = listQuery.And(relationCond())
 	}
 	if opts.Status != "" {
 		countQuery = countQuery.And("status = ?", opts.Status)
 		listQuery = listQuery.And("status = ?", opts.Status)
+	}
+	for _, filter := range []struct{ column, value string }{
+		{"brand_type", opts.BrandType}, {"brand_level", opts.BrandLevel},
+	} {
+		if value := strings.TrimSpace(filter.value); value != "" {
+			countQuery = countQuery.And(filter.column+" = ?", value)
+			listQuery = listQuery.And(filter.column+" = ?", value)
+		}
 	}
 	if opts.Scope != nil {
 		countQuery = countQuery.Where(opts.Scope)
@@ -100,7 +148,7 @@ func ListBrands(ctx context.Context, opts BrandListOptions) ([]*Brand, int64, er
 
 	brands := make([]*Brand, 0)
 	if err := listQuery.
-		OrderBy("customer_id ASC, brand_name ASC").
+		OrderBy("brand_name ASC, id ASC").
 		Limit(opts.PageSize, (opts.Page-1)*opts.PageSize).
 		Find(&brands); err != nil {
 		return nil, 0, fmt.Errorf("ListBrands: query: %w", err)
@@ -108,15 +156,22 @@ func ListBrands(ctx context.Context, opts BrandListOptions) ([]*Brand, int64, er
 	return brands, total, nil
 }
 
-// ListBrandsByCustomer returns every brand of a customer, disabled ones
-// included, so historical associations stay visible.
+// ListBrandsByCustomer returns every brand connected to a customer through a
+// relation, plus legacy owned brands, disabled brands included so historical
+// associations stay visible.
 func ListBrandsByCustomer(ctx context.Context, customerID int64) ([]*Brand, error) {
 	brands := make([]*Brand, 0)
 	if customerID <= 0 {
 		return brands, nil
 	}
+	sub := builder.Select("brand_id").
+		From("odm_customer_brand").
+		Where(builder.Eq{"customer_id": customerID})
 	if err := db.GetEngine(ctx).
-		Where("customer_id = ?", customerID).
+		Where(builder.Or(
+			builder.Expr("customer_id = ?", customerID),
+			builder.In("id", sub),
+		)).
 		OrderBy("brand_name ASC").
 		Find(&brands); err != nil {
 		return nil, fmt.Errorf("ListBrandsByCustomer: %w", err)
@@ -124,13 +179,13 @@ func ListBrandsByCustomer(ctx context.Context, customerID int64) ([]*Brand, erro
 	return brands, nil
 }
 
-// ListSelectableBrands returns enabled brands of every customer, tagged by
-// customer so the opportunity form can filter them client-side.
+// ListSelectableBrands returns every enabled brand; the opportunity form filters
+// them by the customer's enabled relations (ListActiveBrandCustomerIDs).
 func ListSelectableBrands(ctx context.Context) ([]*Brand, error) {
 	brands := make([]*Brand, 0)
 	if err := db.GetEngine(ctx).
 		Where("status = ?", BrandStatusEnabled).
-		OrderBy("customer_id ASC, brand_name ASC").
+		OrderBy("brand_name ASC").
 		Find(&brands); err != nil {
 		return nil, fmt.Errorf("ListSelectableBrands: %w", err)
 	}
@@ -184,7 +239,25 @@ func UpdateBrand(ctx context.Context, brand *Brand) error {
 	}
 	_, err := db.GetEngine(ctx).
 		ID(brand.ID).
-		Cols("customer_id", "brand_name", "description", "logo_url", "positioning", "status").
+		Cols(
+			"customer_id",
+			"brand_name",
+			"brand_code",
+			"brand_name_en",
+			"logo_url",
+			"positioning",
+			"website",
+			"country",
+			"brand_positioning",
+			"brand_level",
+			"brand_type",
+			"product_categories",
+			"target_consumers",
+			"target_markets",
+			"sales_channels",
+			"description",
+			"status",
+		).
 		Update(brand)
 	if err != nil {
 		if isDuplicatedBrandNameError(err) {
@@ -271,6 +344,30 @@ func BrandCustomerNames(ctx context.Context, brands []*Brand) (map[int64]string,
 		names[customer.ID] = customer.CustomerName
 	}
 	return names, nil
+}
+
+// ListBrandProducts returns the products of the opportunities that reference
+// the brand. Products are owned by projects, so a brand reaches them through
+// odm_project_product rather than a direct column.
+func ListBrandProducts(ctx context.Context, brandID int64, limit int) ([]*Product, int64, error) {
+	if brandID <= 0 {
+		return nil, 0, nil
+	}
+	if limit <= 0 || limit > 100 {
+		limit = 20
+	}
+	productIDs := builder.Select("product_id").
+		From("odm_project_product").
+		Where(builder.In("project_id", builder.Select("id").From("odm_project").Where(builder.Eq{"brand_id": brandID})))
+	products := make([]*Product, 0, limit)
+	if err := db.GetEngine(ctx).In("id", productIDs).Asc("id").Limit(limit).Find(&products); err != nil {
+		return nil, 0, fmt.Errorf("查询品牌关联产品失败: %w", err)
+	}
+	count, err := db.GetEngine(ctx).In("id", productIDs).Count(new(Product))
+	if err != nil {
+		return nil, 0, fmt.Errorf("统计品牌关联产品失败: %w", err)
+	}
+	return products, count, nil
 }
 
 func CountProjectsByBrand(ctx context.Context, brandID int64) (int64, error) {
