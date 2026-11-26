@@ -1,0 +1,124 @@
+{{template "base/head" .}}
+
+<style>
+.odm-import .odm-import-card { background: var(--color-box-body); border: 1px solid var(--color-secondary); border-radius: 8px; padding: 20px; margin-bottom: 16px; }
+.odm-import .odm-import-card h2 { font-size: 16px; margin: 0 0 6px; }
+.odm-import .odm-import-help { color: var(--color-text-light); font-size: 12px; margin: 0 0 16px; }
+.odm-import .odm-import-steps { display: flex; gap: 10px; flex-wrap: wrap; margin: 0 0 20px; padding: 0; list-style: none; }
+.odm-import .odm-import-steps li { border: 1px solid var(--color-secondary); border-radius: 20px; padding: 4px 14px; font-size: 12px; color: var(--color-text-light); }
+.odm-import .odm-import-steps li.active { border-color: var(--color-primary); color: var(--color-primary); font-weight: 600; }
+.odm-import .odm-import-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 6px 16px; font-size: 12px; }
+.odm-import .odm-import-fields span.required { color: var(--color-red); }
+.odm-import .odm-import-table-wrap { overflow-x: auto; }
+.odm-import table.odm-import-table { border-collapse: collapse; width: 100%; font-size: 12px; }
+.odm-import table.odm-import-table th, .odm-import table.odm-import-table td { border-bottom: 1px solid var(--color-secondary); padding: 6px 8px; text-align: left; vertical-align: top; white-space: nowrap; }
+.odm-import table.odm-import-table thead th { background: var(--color-box-header); position: sticky; top: 0; }
+.odm-import table.odm-import-table td.wrap { white-space: normal; min-width: 220px; }
+.odm-import .odm-import-summary { display: flex; gap: 18px; flex-wrap: wrap; font-size: 13px; }
+.odm-import .odm-import-summary strong { font-size: 16px; }
+</style>
+
+<main class="page-content odm-page odm-import" aria-labelledby="odm-import-title">
+	<div class="ui container">
+		{{template "base/alert" .}}
+
+		<nav class="odm-breadcrumb" aria-label="面包屑">
+			<a href="{{AppSubUrl}}/odm">工作台</a>
+			<span class="sep" aria-hidden="true">/</span>
+			<a href="{{AppSubUrl}}/odm/customers">客户管理</a>
+			<span class="sep" aria-hidden="true">/</span>
+			<span aria-current="page">导入客户</span>
+		</nav>
+
+		<header class="odm-project-list-heading">
+			<div class="odm-project-list-heading-main">
+				<h1 class="odm-page-title" id="odm-import-title">导入客户</h1>
+				<p class="odm-page-desc">上传历史客户资料后先预览校验，确认无误再执行写入。导入不会修改已有客户的审批状态，也不会写入原系统的审批、余额与统计字段。</p>
+			</div>
+			<div class="odm-page-actions">
+				<a class="odm-project-secondary-button" href="{{AppSubUrl}}/odm/customers">{{svg "octicon-arrow-left"}} 返回客户列表</a>
+			</div>
+		</header>
+
+		<ol class="odm-import-steps">
+			<li class="active">1. 上传文件</li>
+			<li>2. 字段匹配与预览</li>
+			<li>3. 确认导入</li>
+			<li>4. 查看结果</li>
+		</ol>
+
+		<section class="odm-import-card">
+			<h2>上传 CSV 或 Excel</h2>
+			<p class="odm-import-help">支持 .csv（UTF-8 或 GBK）与 .xlsx，单个文件不超过 {{.MaxFileSizeMB}} MB、5000 行；旧版 .xls 请另存为 .xlsx 后上传。第一行必须是表头。</p>
+			<form class="ui form" method="post" action="{{AppSubUrl}}/odm/customers/import" enctype="multipart/form-data" id="odm-import-upload-form">
+				{{.CsrfTokenHtml}}
+				<div class="field">
+					<label for="odm-import-file">选择文件</label>
+					<input id="odm-import-file" type="file" name="file" accept=".csv,.txt,.xlsx" required>
+				</div>
+				<button class="ui primary button" type="submit" id="odm-import-upload-submit">上传并预览</button>
+				<span class="odm-import-help" style="margin-left:12px;">上传只做解析和暂存，不会创建客户。</span>
+			</form>
+		</section>
+
+		<section class="odm-import-card">
+			<h2>可识别的字段</h2>
+			<p class="odm-import-help">表头会自动匹配下列字段，匹配不准可在预览页手工调整；带 <span class="required">*</span> 的字段必须有值。</p>
+			<div class="odm-import-fields">
+				{{range .Fields}}
+					<div>{{.Label}}{{if .Required}} <span class="required">*</span>{{end}}</div>
+				{{end}}
+			</div>
+		</section>
+
+		<section class="odm-import-card">
+			<h2>最近导入批次 <span class="ui mini label">最近 {{len .Batches}} 条</span></h2>
+			{{if .Batches}}
+				<div class="odm-import-table-wrap">
+					<table class="odm-import-table">
+						<thead><tr><th>批次号</th><th>文件</th><th>操作人</th><th>状态</th><th>新增 / 跳过 / 失败</th><th>时间</th><th>操作</th></tr></thead>
+						<tbody>
+							{{range .Batches}}
+								<tr>
+									<td><code>{{.BatchNo}}</code></td>
+									<td class="wrap">{{.FileName}}</td>
+									<td>{{if .OperatorName}}{{.OperatorName}}{{else}}—{{end}}</td>
+									<td>
+										{{if eq .Status "completed"}}<span class="ui mini green label">已完成</span>
+										{{else if eq .Status "failed"}}<span class="ui mini red label">失败</span>
+										{{else}}<span class="ui mini label">待确认</span>{{end}}
+									</td>
+									<td>{{.CreateCount}} / {{.SkipCount}} / {{.FailCount}}</td>
+									<td>{{DateUtils.AbsoluteShort .CreatedAt}}</td>
+									<td>
+										{{if eq .Status "completed"}}
+											<a href="{{AppSubUrl}}/odm/customers/import/{{.BatchNo}}/result">查看结果</a>
+										{{else}}
+											<a href="{{AppSubUrl}}/odm/customers/import/{{.BatchNo}}">继续预览</a>
+										{{end}}
+									</td>
+								</tr>
+							{{end}}
+						</tbody>
+					</table>
+				</div>
+			{{else}}
+				<div class="text grey">暂无导入记录。</div>
+			{{end}}
+		</section>
+	</div>
+</main>
+
+<script>
+	(function () {
+		const form = document.getElementById('odm-import-upload-form');
+		const submit = document.getElementById('odm-import-upload-submit');
+		if (!form || !submit) return;
+		form.addEventListener('submit', function () {
+			submit.disabled = true;
+			submit.textContent = '正在解析…';
+		});
+	})();
+</script>
+
+{{template "base/footer" .}}

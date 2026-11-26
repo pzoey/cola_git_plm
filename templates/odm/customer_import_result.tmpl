@@ -1,0 +1,104 @@
+{{template "base/head" .}}
+
+{{$batch := .Batch}}
+
+<style>
+.odm-import .odm-import-card { background: var(--color-box-body); border: 1px solid var(--color-secondary); border-radius: 8px; padding: 20px; margin-bottom: 16px; }
+.odm-import .odm-import-card h2 { font-size: 16px; margin: 0 0 6px; }
+.odm-import .odm-import-help { color: var(--color-text-light); font-size: 12px; margin: 0 0 16px; }
+.odm-import .odm-import-steps { display: flex; gap: 10px; flex-wrap: wrap; margin: 0 0 20px; padding: 0; list-style: none; }
+.odm-import .odm-import-steps li { border: 1px solid var(--color-secondary); border-radius: 20px; padding: 4px 14px; font-size: 12px; color: var(--color-text-light); }
+.odm-import .odm-import-steps li.active { border-color: var(--color-primary); color: var(--color-primary); font-weight: 600; }
+.odm-import .odm-import-summary { display: flex; gap: 22px; flex-wrap: wrap; font-size: 13px; }
+.odm-import .odm-import-summary strong { display: block; font-size: 18px; }
+.odm-import .odm-import-table-wrap { overflow-x: auto; max-height: 560px; overflow-y: auto; border: 1px solid var(--color-secondary); border-radius: 6px; }
+.odm-import table.odm-import-table { border-collapse: collapse; width: 100%; font-size: 12px; }
+.odm-import table.odm-import-table th, .odm-import table.odm-import-table td { border-bottom: 1px solid var(--color-secondary); padding: 6px 8px; text-align: left; vertical-align: top; white-space: nowrap; }
+.odm-import table.odm-import-table thead th { background: var(--color-box-header); position: sticky; top: 0; }
+.odm-import table.odm-import-table td.wrap { white-space: normal; min-width: 240px; }
+</style>
+
+<main class="page-content odm-page odm-import" aria-labelledby="odm-import-result-title">
+	<div class="ui container">
+		{{template "base/alert" .}}
+
+		<nav class="odm-breadcrumb" aria-label="面包屑">
+			<a href="{{AppSubUrl}}/odm">工作台</a>
+			<span class="sep" aria-hidden="true">/</span>
+			<a href="{{AppSubUrl}}/odm/customers">客户管理</a>
+			<span class="sep" aria-hidden="true">/</span>
+			<a href="{{AppSubUrl}}/odm/customers/import">导入客户</a>
+			<span class="sep" aria-hidden="true">/</span>
+			<span aria-current="page">导入结果</span>
+		</nav>
+
+		<header class="odm-project-list-heading">
+			<div class="odm-project-list-heading-main">
+				<h1 class="odm-page-title" id="odm-import-result-title">导入结果 · {{$batch.FileName}}</h1>
+				<p class="odm-page-desc">
+					批次 <code>{{$batch.BatchNo}}</code> ·
+					{{if $batch.OperatorName}}操作人 {{$batch.OperatorName}}{{end}}
+					{{if $batch.FinishedAt}} · 完成于 {{DateUtils.AbsoluteShort $batch.FinishedAt}}{{end}}
+				</p>
+			</div>
+			<div class="odm-page-actions">
+				<a class="odm-project-secondary-button" href="{{AppSubUrl}}/odm/customers/import">导入其他文件</a>
+			</div>
+		</header>
+
+		<ol class="odm-import-steps">
+			<li>1. 上传文件</li>
+			<li>2. 字段匹配与预览</li>
+			<li>3. 确认导入</li>
+			<li class="active">4. 查看结果</li>
+		</ol>
+
+		<section class="odm-import-card">
+			<h2>批次汇总</h2>
+			<div class="odm-import-summary">
+				<div>文件行数<strong>{{$batch.TotalRows}}</strong></div>
+				<div>新增<strong>{{$batch.CreateCount}}</strong></div>
+				<div>跳过<strong>{{$batch.SkipCount}}</strong></div>
+				<div>失败<strong>{{$batch.FailCount}}</strong></div>
+			</div>
+			{{if $batch.Message}}<p class="odm-import-help">{{$batch.Message}}</p>{{end}}
+			<p class="odm-import-help">导入创建的客户审批状态为「未通过」，需按正常流程提交审批；原系统 ID 已记录在外部映射表中，可据此回溯来源。</p>
+			<a class="ui button" href="{{AppSubUrl}}/odm/customers">返回客户列表</a>
+		</section>
+
+		<section class="odm-import-card">
+			<h2>逐条结果 <span class="ui mini label">共 {{len .Rows}} 条</span></h2>
+			{{if .Rows}}
+				<div class="odm-import-table-wrap">
+					<table class="odm-import-table">
+						<thead>
+							<tr><th>行号</th><th>结果</th><th>客户编码</th><th>客户名称</th><th>原系统ID</th><th>客户</th><th>说明</th></tr>
+						</thead>
+						<tbody>
+							{{range .Rows}}
+								<tr>
+									<td>{{.RowNo}}</td>
+									<td>
+										{{if eq .Status "success"}}<span class="ui mini green label">已创建</span>
+										{{else if eq .Status "skipped"}}<span class="ui mini label">已跳过</span>
+										{{else if eq .Status "failed"}}<span class="ui mini red label">失败</span>
+										{{else}}<span class="ui mini label">未处理</span>{{end}}
+									</td>
+									<td>{{if .CustomerCode}}{{.CustomerCode}}{{else}}—{{end}}</td>
+									<td>{{if .CustomerName}}{{.CustomerName}}{{else}}—{{end}}</td>
+									<td>{{if .ExternalID}}{{.ExternalID}}{{else}}—{{end}}</td>
+									<td>{{if gt .CustomerID 0}}<a href="{{AppSubUrl}}/odm/customers/{{.CustomerID}}">查看客户</a>{{else}}—{{end}}</td>
+									<td class="wrap">{{if .Message}}{{.Message}}{{else}}—{{end}}</td>
+								</tr>
+							{{end}}
+						</tbody>
+					</table>
+				</div>
+			{{else}}
+				<div class="text grey">该批次没有记录行。</div>
+			{{end}}
+		</section>
+	</div>
+</main>
+
+{{template "base/footer" .}}

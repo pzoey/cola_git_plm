@@ -1,3 +1,4 @@
+
 {{template "admin/layout_head" (dict "pageClass" "admin odm")}}
 
 <div class="admin-setting-content">
@@ -17,6 +18,7 @@
 			{{if not .Customer}}<input type="hidden" name="submit_token" value="{{.ApprovalSubmitToken}}">{{end}}
 			{{if .ErrorMsg}}<div class="ui negative message">{{.ErrorMsg}}</div>{{end}}
 
+			<h4 class="ui dividing header">基础信息</h4>
 			<div class="two fields">
 				<div class="required field">
 					<label>客户编码</label>
@@ -26,7 +28,7 @@
 						maxlength="100"
 						{{if .Customer}}readonly{{end}}
 						required>
-					<div class="help">创建后不可修改，全局唯一。</div>
+					<div class="help">创建后不可修改，全局唯一；导入的客户保留原始客户代码。</div>
 				</div>
 				<div class="required field">
 					<label>客户名称</label>
@@ -38,70 +40,190 @@
 
 			<div class="two fields">
 				<div class="field">
-					<label>国家/地区</label>
-					<input type="text" name="country"
-						value="{{.CustomerForm.Country}}"
-						maxlength="100">
+					<label>客户简称</label>
+					<input type="text" name="customer_short_name" value="{{.CustomerForm.CustomerShortName}}" maxlength="100">
 				</div>
 				<div class="field">
-					<label>联系人</label>
-					<input type="text" name="contact_name"
-						value="{{.CustomerForm.ContactName}}"
-						maxlength="100">
+					<label>上级客户</label>
+					<select name="parent_id" class="ui search dropdown">
+						<option value="0" {{if eq .CustomerForm.ParentID 0}}selected{{end}}>无上级客户</option>
+						{{range .ParentCustomers}}<option value="{{.ID}}" {{if eq $.CustomerForm.ParentID .ID}}selected{{end}}>{{.CustomerName}}{{if .CustomerCode}} · {{.CustomerCode}}{{end}}</option>{{end}}
+					</select>
+					<div class="help">用于表达集团 / 分公司关系，不影响客户数据权限。</div>
+				</div>
+			</div>
+
+			<div class="three fields">
+				<div class="field">
+					<label>客户类型</label>
+					<select name="customer_type" class="ui dropdown">
+						<option value="">未填写</option>
+						{{$value := .CustomerForm.CustomerType}}
+						{{range .DictOptions.customer_type}}<option value="{{.ItemKey}}" {{if eq $value .ItemKey}}selected{{end}}>{{.ItemName}}</option>{{end}}
+					</select>
+				</div>
+				<div class="field">
+					<label>客户性质</label>
+					<select name="customer_nature" class="ui dropdown">
+						<option value="">未填写</option>
+						{{$value := .CustomerForm.CustomerNature}}
+						{{range .DictOptions.customer_nature}}<option value="{{.ItemKey}}" {{if eq $value .ItemKey}}selected{{end}}>{{.ItemName}}</option>{{end}}
+					</select>
+				</div>
+				<div class="field">
+					<label>客户等级</label>
+					<select name="customer_level" class="ui dropdown">
+						<option value="">未填写</option>
+						{{$value := .CustomerForm.CustomerLevel}}
+						{{range .DictOptions.customer_level}}<option value="{{.ItemKey}}" {{if eq $value .ItemKey}}selected{{end}}>{{.ItemName}}</option>{{end}}
+					</select>
+				</div>
+			</div>
+
+			<div class="two fields">
+				<div class="field"><label>合作状态</label><input type="text" name="cooperation_status" value="{{.CustomerForm.CooperationStatus}}" maxlength="100"></div>
+				<div class="field"><label>所属市场</label><input type="text" name="market" value="{{.CustomerForm.Market}}" maxlength="255"></div>
+				<div class="field"><label>规模（补充）</label><input type="text" name="scale" value="{{.CustomerForm.Scale}}" maxlength="100"></div>
+			</div>
+
+			<div class="two fields">
+				<div class="field">
+					<label>所属行业</label>
+					<select name="industry" class="ui dropdown">
+						<option value="">未填写</option>
+						{{$value := .CustomerForm.Industry}}
+						{{range .DictOptions.industry}}<option value="{{.ItemKey}}" {{if eq $value .ItemKey}}selected{{end}}>{{.ItemName}}</option>{{end}}
+					</select>
+				</div>
+				<div class="field">
+					<label>公司网址</label>
+					<input type="text" name="website" value="{{.CustomerForm.Website}}" maxlength="255" placeholder="https://">
+				</div>
+			</div>
+
+			<div class="three fields">
+				<div class="field">
+					<label>国家/地区</label>
+					<input type="text" name="country" value="{{.CustomerForm.Country}}" maxlength="100">
+				</div>
+				<div class="field">
+					<label>省份</label>
+					<input type="text" name="province" value="{{.CustomerForm.Province}}" maxlength="100">
+				</div>
+				<div class="field">
+					<label>城市</label>
+					<input type="text" name="city" value="{{.CustomerForm.City}}" maxlength="100">
+				</div>
+			</div>
+
+			<h4 class="ui dividing header">企业经营画像</h4>
+			<div class="two fields">
+				<div class="field">
+					<label>企业规模</label>
+					<select name="enterprise_scale" class="ui dropdown">
+						<option value="">未填写</option>
+						{{$value := .CustomerForm.EnterpriseScale}}
+						{{range .DictOptions.enterprise_scale}}<option value="{{.ItemKey}}" {{if eq $value .ItemKey}}selected{{end}}>{{.ItemName}}</option>{{end}}
+					</select>
+				</div>
+				<div class="field">
+					<label>员工人数</label>
+					<input type="number" name="employee_count" min="0" step="1" value="{{if .CustomerForm.EmployeeCount}}{{.CustomerForm.EmployeeCount}}{{end}}">
 				</div>
 			</div>
 
 			<div class="two fields">
 				<div class="field">
-					<label>联系电话</label>
-					<input type="text" name="contact_phone"
-						value="{{.CustomerForm.ContactPhone}}"
-						maxlength="50">
+					<label>年营业额（元）</label>
+					<input type="text" name="annual_revenue" value="{{.AnnualRevenue}}" maxlength="32" placeholder="例如：120000000，支持填写小数">
+					<div class="help">按元填写，保存为最小货币单位（分）。</div>
 				</div>
 				<div class="field">
-					<label>联系邮箱</label>
-					<input type="text" name="contact_email"
-						value="{{.CustomerForm.ContactEmail}}"
-						maxlength="255">
+					<label>年采购金额（元）</label>
+					<input type="text" name="annual_purchase_amount" value="{{.AnnualPurchaseAmount}}" maxlength="32">
+				</div>
+			</div>
+
+			<div class="two fields">
+				<div class="field">
+					<label>年采购数量</label>
+					<input type="number" name="annual_purchase_quantity" min="0" step="1" value="{{if .CustomerForm.AnnualPurchaseQuantity}}{{.CustomerForm.AnnualPurchaseQuantity}}{{end}}">
+				</div>
+				<div class="field">
+					<label>合作年限</label>
+					<input type="number" name="cooperation_years" min="0" step="1" value="{{if .CustomerForm.CooperationYears}}{{.CustomerForm.CooperationYears}}{{end}}">
 				</div>
 			</div>
 
 			<div class="field">
-				<label>客户负责人</label>
-				<select name="owner_id" class="ui search dropdown">
-					<option value="0" {{if eq .CustomerForm.OwnerID 0}}selected{{end}}>暂未分配</option>
-					{{if .CustomerOwnerUnavailable}}<option value="{{.CustomerForm.OwnerID}}" selected>原选择人员不可用，请重新分配（#{{.CustomerForm.OwnerID}}）</option>{{end}}
-					{{range .CustomerUsers}}<option value="{{.ID}}" {{if eq $.CustomerForm.OwnerID .ID}}selected{{end}}>{{if .FullName}}{{.FullName}} · {{end}}{{.Name}}</option>{{end}}
-				</select>
-				<div class="help">选择有效的系统人员，负责该客户的业务跟进。</div>
+				<label>主要供应商</label>
+				<textarea name="major_suppliers" rows="2" maxlength="500">{{.CustomerForm.MajorSuppliers}}</textarea>
+			</div>
+
+			<div class="field">
+				<label>主要采购类别</label>
+				<div class="ui checkbox-group" style="display:flex;flex-wrap:wrap;gap:12px 20px;">
+					{{range .DictOptions.product_category}}
+						<label style="display:inline-flex;align-items:center;gap:6px;font-weight:400;">
+							<input type="checkbox" name="major_purchase_categories" value="{{.ItemKey}}" {{if index $.SelectedPurchaseCategories .ItemKey}}checked{{end}}>
+							{{.ItemName}}
+						</label>
+					{{end}}
+				</div>
+				<div class="help">可多选，保存在单一字段中，可按类别检索。</div>
+			</div>
+
+			<h4 class="ui dividing header">销售管理</h4>
+			<div class="two fields">
+				<div class="field">
+					<label>客户来源</label>
+					<select name="source" class="ui dropdown">
+						<option value="">未填写</option>
+						{{$value := .CustomerForm.Source}}
+						{{range .DictOptions.customer_source}}<option value="{{.ItemKey}}" {{if eq $value .ItemKey}}selected{{end}}>{{.ItemName}}</option>{{end}}
+					</select>
+				</div>
+				<div class="field">
+					<label>销售区域</label>
+					<select name="sales_region" class="ui dropdown">
+						<option value="">未填写</option>
+						{{$value := .CustomerForm.SalesRegion}}
+						{{range .DictOptions.sales_region}}<option value="{{.ItemKey}}" {{if eq $value .ItemKey}}selected{{end}}>{{.ItemName}}</option>{{end}}
+					</select>
+				</div>
+			</div>
+
+			<h4 class="ui dividing header">联系信息</h4>
+			<div class="two fields">
+				<div class="field">
+					<label>联系人</label>
+					<input type="text" name="contact_name" value="{{.CustomerForm.ContactName}}" maxlength="100">
+				</div>
+				<div class="field">
+					<label>联系电话</label>
+					<input type="text" name="contact_phone" value="{{.CustomerForm.ContactPhone}}" maxlength="50">
+				</div>
+			</div>
+
+			<div class="two fields">
+				<div class="field">
+					<label>联系邮箱</label>
+					<input type="text" name="contact_email" value="{{.CustomerForm.ContactEmail}}" maxlength="255">
+				</div>
+				<div class="field">
+					<label>客户负责人</label>
+					<select name="owner_id" class="ui search dropdown">
+						<option value="0" {{if eq .CustomerForm.OwnerID 0}}selected{{end}}>暂未分配</option>
+						{{if .CustomerOwnerUnavailable}}<option value="{{.CustomerForm.OwnerID}}" selected>原选择人员不可用，请重新分配（#{{.CustomerForm.OwnerID}}）</option>{{end}}
+						{{range .CustomerUsers}}<option value="{{.ID}}" {{if eq $.CustomerForm.OwnerID .ID}}selected{{end}}>{{if .FullName}}{{.FullName}} · {{end}}{{.Name}}</option>{{end}}
+					</select>
+					<div class="help">选择有效的系统人员，负责该客户的业务跟进。</div>
+				</div>
 			</div>
 
 			<div class="field">
 				<label>地址</label>
-				<input type="text" name="address"
-					value="{{.CustomerForm.Address}}"
-					maxlength="500">
-			</div>
-
-			<div class="two fields">
-				<div class="field">
-					<label>客户类型</label>
-					<input type="text" name="customer_type" value="{{.CustomerForm.CustomerType}}" maxlength="100" placeholder="可选">
-				</div>
-				<div class="field">
-					<label>合作状态</label>
-					<input type="text" name="cooperation_status" value="{{.CustomerForm.CooperationStatus}}" maxlength="100" placeholder="可选">
-				</div>
-			</div>
-			<div class="two fields">
-				<div class="field">
-					<label>所属市场</label>
-					<input type="text" name="market" value="{{.CustomerForm.Market}}" maxlength="100" placeholder="可选">
-				</div>
-				<div class="field">
-					<label>规模</label>
-					<input type="text" name="scale" value="{{.CustomerForm.Scale}}" maxlength="100" placeholder="可选">
-				</div>
+				<input type="text" name="address" value="{{.CustomerForm.Address}}" maxlength="500">
 			</div>
 
 			<div class="field">
@@ -131,7 +253,3 @@
 </div>
 
 {{template "admin/layout_footer" .}}
-
-
-
-

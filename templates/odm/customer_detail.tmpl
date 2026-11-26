@@ -90,32 +90,127 @@
 			{{else}}<div class="odm-customer-empty"><strong>暂无团队成员</strong>{{if .CanManageCustomerTeam}}点击「添加成员」选择参与客户协作的人员。{{else}}客户团队成员将在此展示。{{end}}</div>{{end}}
 			{{if .CanManageCustomerTeam}}<p class="odm-customer-team-note">负责人单独分配。移除团队成员不会调整客户负责人或其已有关联业务。</p>{{end}}
 		</section>
+        <section class="odm-customer-card" aria-labelledby="odm-customer-profile">
+          <h2 id="odm-customer-profile">{{svg "octicon-graph"}} 企业经营画像</h2>
+          <div class="odm-customer-fields">
+            <div class="odm-customer-field"><div class="odm-customer-field-label">合作状态</div><div class="odm-customer-field-value">{{if .Customer.CooperationStatus}}{{.Customer.CooperationStatus}}{{else}}<span class="odm-customer-muted">未填写</span>{{end}}</div></div>
+            <div class="odm-customer-field"><div class="odm-customer-field-label">所属市场</div><div class="odm-customer-field-value">{{if .Customer.Market}}{{.Customer.Market}}{{else}}<span class="odm-customer-muted">未填写</span>{{end}}</div></div>
+            <div class="odm-customer-field"><div class="odm-customer-field-label">规模（补充）</div><div class="odm-customer-field-value">{{if .Customer.Scale}}{{.Customer.Scale}}{{else}}<span class="odm-customer-muted">未填写</span>{{end}}</div></div>
+            <div class="odm-customer-field"><div class="odm-customer-field-label">企业规模</div><div class="odm-customer-field-value">{{with index .DictLabels "enterprise_scale"}}{{index . $.Customer.EnterpriseScale}}{{else}}—{{end}}</div></div>
+            <div class="odm-customer-field"><div class="odm-customer-field-label">员工人数</div><div class="odm-customer-field-value">{{if .Customer.EmployeeCount}}{{.Customer.EmployeeCount}} 人{{else}}<span class="odm-customer-muted">未填写</span>{{end}}</div></div>
+            <div class="odm-customer-field"><div class="odm-customer-field-label">年营业额</div><div class="odm-customer-field-value">{{if .AnnualRevenueText}}{{.AnnualRevenueText}}{{else}}<span class="odm-customer-muted">未填写</span>{{end}}</div></div>
+            <div class="odm-customer-field"><div class="odm-customer-field-label">年采购金额</div><div class="odm-customer-field-value">{{if .AnnualPurchaseAmountText}}{{.AnnualPurchaseAmountText}}{{else}}<span class="odm-customer-muted">未填写</span>{{end}}</div></div>
+            <div class="odm-customer-field"><div class="odm-customer-field-label">年采购数量</div><div class="odm-customer-field-value">{{if .Customer.AnnualPurchaseQuantity}}{{.Customer.AnnualPurchaseQuantity}}{{else}}<span class="odm-customer-muted">未填写</span>{{end}}</div></div>
+            <div class="odm-customer-field"><div class="odm-customer-field-label">合作年限</div><div class="odm-customer-field-value">{{if .Customer.CooperationYears}}{{.Customer.CooperationYears}} 年{{else}}<span class="odm-customer-muted">未填写</span>{{end}}</div></div>
+            <div class="odm-customer-field"><div class="odm-customer-field-label">主要供应商</div><div class="odm-customer-field-value">{{if .Customer.MajorSuppliers}}{{.Customer.MajorSuppliers}}{{else}}<span class="odm-customer-muted">未填写</span>{{end}}</div></div>
+            <div class="odm-customer-field"><div class="odm-customer-field-label">主要采购类别</div><div class="odm-customer-field-value">{{if .MajorPurchaseCategoryText}}{{.MajorPurchaseCategoryText}}{{else}}<span class="odm-customer-muted">未填写</span>{{end}}</div></div>
+            <div class="odm-customer-field"><div class="odm-customer-field-label">客户来源</div><div class="odm-customer-field-value">{{with index .DictLabels "customer_source"}}{{index . $.Customer.Source}}{{else}}—{{end}}</div></div>
+            <div class="odm-customer-field"><div class="odm-customer-field-label">销售区域</div><div class="odm-customer-field-value">{{with index .DictLabels "sales_region"}}{{index . $.Customer.SalesRegion}}{{else}}—{{end}}</div></div>
+          </div>
+        </section>
         <section class="odm-customer-card" aria-labelledby="odm-customer-brands">
-          <h2 id="odm-customer-brands">{{svg "octicon-tag"}} 品牌 <span class="ui mini label">共 {{len .CustomerBrands}} 个</span></h2>
-          {{if .CustomerBrands}}
-            <div class="odm-customer-table-scroll" role="region" tabindex="0" aria-label="客户品牌表格">
+          <h2 id="odm-customer-brands">{{svg "octicon-tag"}} 关联品牌 <span class="ui mini label">共 {{len .CustomerBrandRelations}} 条合作关系</span></h2>
+          {{if .CustomerBrandRelations}}
+            <div class="odm-customer-table-scroll" role="region" tabindex="0" aria-label="客户品牌合作关系表格">
               <table class="ui very basic unstackable table odm-customer-table">
-                <thead><tr><th scope="col">品牌名称</th><th scope="col">状态</th><th scope="col">更新时间</th><th scope="col" class="right aligned">操作</th></tr></thead>
+                <thead><tr><th scope="col">品牌</th><th scope="col">关系类型</th><th scope="col">经营区域</th><th scope="col">状态</th>{{if .CanManageBrandRelation}}<th scope="col" class="right aligned">操作</th>{{end}}</tr></thead>
                 <tbody>
-                  {{range $brand := .CustomerBrands}}
+                  {{range $view := .CustomerBrandRelations}}
+                    {{$relation := $view.Relation}}
+                    {{$brand := $view.Brand}}
                     <tr>
                       <td>
-                        <a href="{{AppSubUrl}}/odm/brands/{{$brand.ID}}"><strong>{{$brand.BrandName}}</strong></a>
-                        {{if $brand.Description}}<div class="tw-mt-1 odm-customer-brand-desc">{{$brand.Description}}</div>{{end}}
+                        {{if $brand}}
+                          <a href="{{AppSubUrl}}/odm/brands/{{$brand.ID}}"><strong>{{$brand.BrandName}}</strong></a>
+                          {{if $brand.BrandCode}}<div class="tw-mt-1"><code>{{$brand.BrandCode}}</code></div>{{end}}
+                        {{else}}—{{end}}
                       </td>
-                      <td><span class="ui mini label{{if ne $brand.Status "enabled"}} basic{{end}}">{{if eq $brand.Status "enabled"}}启用{{else}}停用{{end}}</span></td>
-                      <td>{{DateUtils.TimeSince $brand.UpdatedAt}}</td>
-                      <td class="right aligned">
-                        <a href="{{AppSubUrl}}/odm/brands/{{$brand.ID}}">详情</a>
-                        {{if $.CanManageBrand}} · <a href="{{AppSubUrl}}/odm/brands/{{$brand.ID}}/edit">编辑</a>{{end}}
-                      </td>
+                      <td>{{index $.RelationTypeLabels $relation.RelationType}}</td>
+                      <td>{{if $relation.Region}}{{$relation.Region}}{{else}}—{{end}}</td>
+                      <td><span class="ui mini label{{if ne $relation.Status "enabled"}} basic{{end}}">{{if eq $relation.Status "enabled"}}启用{{else}}停用{{end}}</span></td>
+                      {{if $.CanManageBrandRelation}}
+                        <td class="right aligned">
+                          <details>
+                            <summary>编辑</summary>
+                            <form class="ui form odm-customer-brand-form" method="post" action="{{AppSubUrl}}/odm/customers/{{$.Customer.ID}}/brand-relations/{{$relation.ID}}/edit">
+                              {{$.CsrfTokenHtml}}
+                              <input type="hidden" name="brand_id" value="{{$relation.BrandID}}">
+                              <div class="field">
+                                <label>关系类型</label>
+                                <select name="relation_type">
+                                  {{range $type := $.BrandRelationTypes}}
+                                    <option value="{{$type.Type}}" {{if eq $relation.RelationType $type.Type}}selected{{end}}>{{$type.Label}}</option>
+                                  {{end}}
+                                </select>
+                              </div>
+                              <div class="field"><label>经营区域</label><input type="text" name="region" maxlength="100" value="{{$relation.Region}}"></div>
+                              <div class="field"><label>备注</label><textarea name="remark" rows="2" maxlength="500">{{$relation.Remark}}</textarea></div>
+                              <div class="field">
+                                <label>状态</label>
+                                <select name="status">
+                                  <option value="enabled" {{if eq $relation.Status "enabled"}}selected{{end}}>启用</option>
+                                  <option value="disabled" {{if eq $relation.Status "disabled"}}selected{{end}}>停用</option>
+                                </select>
+                              </div>
+                              <button class="ui tiny primary button" type="submit">保存</button>
+                            </form>
+                          </details>
+                          <form method="post" action="{{AppSubUrl}}/odm/customers/{{$.Customer.ID}}/brand-relations/{{$relation.ID}}/status">
+                            {{$.CsrfTokenHtml}}
+                            {{if eq $relation.Status "enabled"}}
+                              <input type="hidden" name="status" value="disabled">
+                              <button type="submit" class="ui tiny basic button">停用</button>
+                            {{else}}
+                              <input type="hidden" name="status" value="enabled">
+                              <button type="submit" class="ui tiny basic button">启用</button>
+                            {{end}}
+                          </form>
+                          <form method="post" action="{{AppSubUrl}}/odm/customers/{{$.Customer.ID}}/brand-relations/{{$relation.ID}}/delete">
+                            {{$.CsrfTokenHtml}}
+                            <button type="submit" class="ui tiny basic red button">删除</button>
+                          </form>
+                        </td>
+                      {{end}}
                     </tr>
                   {{end}}
                 </tbody>
               </table>
             </div>
           {{else}}
-            <div class="odm-customer-empty"><strong>暂无品牌</strong>该客户暂未建立品牌资料，可在此直接新增。</div>
+            <div class="odm-customer-empty"><strong>暂无关联品牌</strong>该客户暂未建立任何品牌合作关系。</div>
+          {{end}}
+
+          {{if .CanManageBrandRelation}}
+            <details class="odm-customer-brand-create">
+              <summary>新增品牌合作关系</summary>
+              <form class="ui form odm-customer-brand-form" method="post" action="{{AppSubUrl}}/odm/customers/{{.Customer.ID}}/brand-relations">
+                {{.CsrfTokenHtml}}
+                <div class="field">
+                  <label for="odm-customer-relation-brand">品牌 <span class="odm-project-new-required" aria-hidden="true">*</span></label>
+                  <select id="odm-customer-relation-brand" name="brand_id" class="ui fluid search dropdown" required>
+                    <option value="">请选择品牌</option>
+                    {{range .BrandOptions}}<option value="{{.ID}}">{{.BrandName}}{{if .BrandCode}} · {{.BrandCode}}{{end}}</option>{{end}}
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="odm-customer-relation-type">关系类型</label>
+                  <select id="odm-customer-relation-type" name="relation_type">
+                    {{range .BrandRelationTypes}}<option value="{{.Type}}">{{.Label}}</option>{{end}}
+                  </select>
+                </div>
+                <div class="field"><label for="odm-customer-relation-region">经营区域</label><input id="odm-customer-relation-region" type="text" name="region" maxlength="100" placeholder="例如：华东、华南，可留空"></div>
+                <div class="field"><label for="odm-customer-relation-remark">备注</label><textarea id="odm-customer-relation-remark" name="remark" rows="2" maxlength="500"></textarea></div>
+                <div class="field">
+                  <label for="odm-customer-relation-status">状态</label>
+                  <select id="odm-customer-relation-status" name="status">
+                    <option value="enabled" selected>启用</option>
+                    <option value="disabled">停用</option>
+                  </select>
+                </div>
+                <p class="odm-customer-brand-hint">同一客户与品牌的相同关系类型只能存在一条。停用的关系不会被机会点新选，但历史机会点仍保留。</p>
+                <button class="ui primary button" type="submit">{{svg "octicon-plus"}} 新增合作关系</button>
+              </form>
+            </details>
           {{end}}
 
           {{if .CanCreateBrand}}
@@ -124,18 +219,12 @@
               <form class="ui form odm-customer-brand-form" method="post" action="{{AppSubUrl}}/odm/customers/{{.Customer.ID}}/brands">
                 {{.CsrfTokenHtml}}
                 <div class="field">
-                  <label for="odm-customer-brand-name">品牌名称 <span class="odm-project-new-required" aria-hidden="true">*</span></label>
-                  <input id="odm-customer-brand-name" type="text" name="brand_name" maxlength="255" required>
+                  <label for="odm-customer-brand-code">品牌编号</label>
+                  <input id="odm-customer-brand-code" type="text" name="brand_code" maxlength="64" placeholder="留空自动生成，填写后全系统唯一">
                 </div>
                 <div class="field">
-                  <label for="odm-customer-brand-positioning">品牌定位</label>
-                  <select id="odm-customer-brand-positioning" name="positioning">
-                    <option value="">未填写</option>
-                    <option value="大众">大众</option>
-                    <option value="中端">中端</option>
-                    <option value="高端">高端</option>
-                    <option value="奢华">奢华</option>
-                  </select>
+                  <label for="odm-customer-brand-name">品牌名称 <span class="odm-project-new-required" aria-hidden="true">*</span></label>
+                  <input id="odm-customer-brand-name" type="text" name="brand_name" maxlength="255" required>
                 </div>
                 <div class="field">
                   <label for="odm-customer-brand-logo">品牌 Logo 地址</label>
@@ -152,7 +241,7 @@
                   <label for="odm-customer-brand-description">品牌描述</label>
                   <textarea id="odm-customer-brand-description" name="description" rows="3" maxlength="2000"></textarea>
                 </div>
-                <p class="odm-customer-brand-hint">品牌归属于当前客户，同一客户下品牌名称不可重复。</p>
+                <p class="odm-customer-brand-hint">新增品牌会同时建立与当前客户的「品牌所有者」关系，之后可在品牌详情中维护更多客户关系。</p>
                 <button class="ui primary button" type="submit">{{svg "octicon-plus"}} 新增品牌</button>
               </form>
             </details>
@@ -232,11 +321,15 @@
           <h2 id="odm-customer-basic">{{svg "octicon-organization"}} 基本信息</h2>
           <div class="odm-customer-fields">
             <div class="odm-customer-field"><div class="odm-customer-field-label">客户编码</div><div class="odm-customer-field-value"><code>{{.Customer.CustomerCode}}</code></div></div>
+            <div class="odm-customer-field"><div class="odm-customer-field-label">客户简称</div><div class="odm-customer-field-value">{{if .Customer.CustomerShortName}}{{.Customer.CustomerShortName}}{{else}}<span class="odm-customer-muted">未填写</span>{{end}}</div></div>
+            <div class="odm-customer-field"><div class="odm-customer-field-label">客户类型</div><div class="odm-customer-field-value">{{with index .DictLabels "customer_type"}}{{index . $.Customer.CustomerType}}{{else}}—{{end}}</div></div>
+            <div class="odm-customer-field"><div class="odm-customer-field-label">客户性质</div><div class="odm-customer-field-value">{{with index .DictLabels "customer_nature"}}{{index . $.Customer.CustomerNature}}{{else}}—{{end}}</div></div>
+            <div class="odm-customer-field"><div class="odm-customer-field-label">客户等级</div><div class="odm-customer-field-value">{{with index .DictLabels "customer_level"}}{{index . $.Customer.CustomerLevel}}{{else}}—{{end}}</div></div>
+            <div class="odm-customer-field"><div class="odm-customer-field-label">所属行业</div><div class="odm-customer-field-value">{{with index .DictLabels "industry"}}{{index . $.Customer.Industry}}{{else}}—{{end}}</div></div>
+            <div class="odm-customer-field"><div class="odm-customer-field-label">上级客户</div><div class="odm-customer-field-value">{{if .CustomerParentName}}{{.CustomerParentName}}{{else}}<span class="odm-customer-muted">无</span>{{end}}</div></div>
             <div class="odm-customer-field"><div class="odm-customer-field-label">国家 / 地区</div><div class="odm-customer-field-value">{{if .Customer.Country}}{{.Customer.Country}}{{else}}<span class="odm-customer-muted">未填写</span>{{end}}</div></div>
-            <div class="odm-customer-field"><div class="odm-customer-field-label">客户类型</div><div class="odm-customer-field-value">{{if .Customer.CustomerType}}{{.Customer.CustomerType}}{{else}}<span class="odm-customer-muted">未填写</span>{{end}}</div></div>
-            <div class="odm-customer-field"><div class="odm-customer-field-label">合作状态</div><div class="odm-customer-field-value">{{if .Customer.CooperationStatus}}{{.Customer.CooperationStatus}}{{else}}<span class="odm-customer-muted">未填写</span>{{end}}</div></div>
-            <div class="odm-customer-field"><div class="odm-customer-field-label">所属市场</div><div class="odm-customer-field-value">{{if .Customer.Market}}{{.Customer.Market}}{{else}}<span class="odm-customer-muted">未填写</span>{{end}}</div></div>
-            <div class="odm-customer-field"><div class="odm-customer-field-label">规模</div><div class="odm-customer-field-value">{{if .Customer.Scale}}{{.Customer.Scale}}{{else}}<span class="odm-customer-muted">未填写</span>{{end}}</div></div>
+            <div class="odm-customer-field"><div class="odm-customer-field-label">省份 / 城市</div><div class="odm-customer-field-value">{{if .Customer.Province}}{{.Customer.Province}}{{if .Customer.City}} · {{.Customer.City}}{{end}}{{else if .Customer.City}}{{.Customer.City}}{{else}}<span class="odm-customer-muted">未填写</span>{{end}}</div></div>
+            <div class="odm-customer-field"><div class="odm-customer-field-label">公司网址</div><div class="odm-customer-field-value">{{if .Customer.Website}}<a href="{{.Customer.Website}}" target="_blank" rel="noopener noreferrer">{{.Customer.Website}}</a>{{else}}<span class="odm-customer-muted">未填写</span>{{end}}</div></div>
           </div>
         </section>
         <section class="odm-customer-card" aria-labelledby="odm-customer-contact">
@@ -292,6 +385,4 @@
 </dialog>
 {{end}}
 {{template "base/footer" .}}
-
-
 

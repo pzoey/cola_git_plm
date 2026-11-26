@@ -588,15 +588,34 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 	m.Get("/odm/materials/{id}", reqSignIn, odm.FrontMaterialDetail)
 	m.Get("/odm/customers", reqSignIn, odm.FrontCustomerList)
 	m.Get("/odm/customers/search", reqSignIn, odm.CustomerSearchCandidates)
+
+	// Customer import wizard: upload -> preview -> execute -> result.
+	// These paths must be registered before /odm/customers/{id}, otherwise the
+	// id route would swallow "import" as a customer id.
+	m.Get("/odm/customers/import", reqSignIn, odm.CustomerImportPage)
+	m.Post("/odm/customers/import", reqSignIn, odm.CustomerImportUpload)
+	m.Get("/odm/customers/import/{batchNo}", reqSignIn, odm.CustomerImportPreviewPage)
+	m.Post("/odm/customers/import/{batchNo}/mapping", reqSignIn, odm.CustomerImportMappingSave)
+	m.Post("/odm/customers/import/{batchNo}/execute", reqSignIn, odm.CustomerImportExecute)
+	m.Get("/odm/customers/import/{batchNo}/result", reqSignIn, odm.CustomerImportResultPage)
+
 	m.Get("/odm/customers/{id}", reqSignIn, odm.FrontCustomerDetail)
 	m.Post("/odm/customers/{id}/owner", reqSignIn, odm.CustomerOwnerUpdate)
 	m.Post("/odm/customers/{id}/team/members", reqSignIn, odm.CustomerTeamMemberAdd)
 	m.Post("/odm/customers/{id}/team/members/{user_id}/remove", reqSignIn, odm.CustomerTeamMemberRemove)
+	m.Post("/odm/customers/{id}/brand-relations", reqSignIn, odm.CustomerBrandRelationCreate)
+	m.Post("/odm/customers/{id}/brand-relations/{relationID}/edit", reqSignIn, odm.CustomerBrandRelationUpdate)
+	m.Post("/odm/customers/{id}/brand-relations/{relationID}/status", reqSignIn, odm.CustomerBrandRelationStatus)
+	m.Post("/odm/customers/{id}/brand-relations/{relationID}/delete", reqSignIn, odm.CustomerBrandRelationDelete)
 
 	// Brand library (customer-scoped master data)
 	m.Get("/odm/brands", reqSignIn, odm.BrandList)
 	m.Post("/odm/brands/new", reqSignIn, odm.BrandInlineCreate)
 	m.Post("/odm/customers/{id}/brands", reqSignIn, odm.CustomerBrandCreate)
+	m.Post("/odm/brands/{id}/customer-relations", reqSignIn, odm.BrandCustomerRelationCreate)
+	m.Post("/odm/brands/{id}/customer-relations/{relationID}/edit", reqSignIn, odm.BrandCustomerRelationUpdate)
+	m.Post("/odm/brands/{id}/customer-relations/{relationID}/status", reqSignIn, odm.BrandCustomerRelationStatus)
+	m.Post("/odm/brands/{id}/customer-relations/{relationID}/delete", reqSignIn, odm.BrandCustomerRelationDelete)
 	m.Get("/odm/brands/{id}", reqSignIn, odm.BrandDetail)
 	m.Get("/odm/brands/{id}/edit", reqSignIn, odm.BrandEdit)
 	m.Post("/odm/brands/{id}/edit", reqSignIn, odm.BrandUpdate)
@@ -1149,6 +1168,12 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 		m.Post("/brands/{id}/edit", odm.AdminBrandUpdate)
 		m.Post("/brands/{id}/status", odm.AdminBrandUpdateStatus)
 		m.Post("/brands/{id}/delete", odm.AdminBrandDelete)
+
+		// Dictionary maintenance
+		m.Get("/dicts", odm.AdminODMDicts)
+		m.Post("/dicts/new", odm.AdminODMDictItemCreate)
+		m.Post("/dicts/{id}/edit", odm.AdminODMDictItemUpdate)
+		m.Post("/dicts/{id}/delete", odm.AdminODMDictItemDelete)
 
 		// Supplier management
 		m.Get("/suppliers", odm.SupplierList)

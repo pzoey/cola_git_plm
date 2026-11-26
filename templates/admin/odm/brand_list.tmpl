@@ -32,6 +32,14 @@
 					<option value="enabled" {{if eq .Status "enabled"}}selected{{end}}>启用</option>
 					<option value="disabled" {{if eq .Status "disabled"}}selected{{end}}>停用</option>
 				</select>
+				<select name="brand_type" class="ui dropdown">
+					<option value="">全部类型</option>
+					{{range index .DictOptions "brand_type"}}<option value="{{.ItemKey}}" {{if eq $.BrandType .ItemKey}}selected{{end}}>{{.ItemName}}</option>{{end}}
+				</select>
+				<select name="brand_level" class="ui dropdown">
+					<option value="">全部档次</option>
+					{{range index .DictOptions "brand_level"}}<option value="{{.ItemKey}}" {{if eq $.BrandLevel .ItemKey}}selected{{end}}>{{.ItemName}}</option>{{end}}
+				</select>
 				<button class="ui button" type="submit">查询</button>
 				<a class="ui button" href="{{AppSubUrl}}/-/admin/odm/brands">重置</a>
 			</div>
@@ -43,8 +51,11 @@
 			<thead>
 				<tr>
 					<th>ID</th>
+					<th>品牌编号</th>
 					<th>品牌名称</th>
-					<th>所属客户</th>
+					<th>英文名称</th>
+					<th>类型 / 档次</th>
+					<th>关联客户</th>
 					<th>状态</th>
 					<th>更新时间</th>
 					<th class="right aligned">操作</th>
@@ -54,17 +65,21 @@
 				{{range .Brands}}
 				<tr>
 					<td>{{.ID}}</td>
+					<td>{{if .BrandCode}}<code>{{.BrandCode}}</code>{{else}}—{{end}}</td>
 					<td>
 						<a href="{{AppSubUrl}}/odm/brands/{{.ID}}"><strong>{{.BrandName}}</strong></a>
 						{{if .Description}}<div class="text grey tw-text-sm">{{.Description}}</div>{{end}}
 					</td>
 					<td>
-						{{$customerID := .CustomerID}}
-						{{with index $.CustomerNames $customerID}}
-							<a href="{{AppSubUrl}}/odm/customers/{{$customerID}}">{{.}}</a>
-						{{else}}
-							—
-						{{end}}
+						{{if .BrandNameEn}}{{.BrandNameEn}}{{else}}—{{end}}
+					</td>
+					<td>
+						{{$typeLabels := index $.DictLabels "brand_type"}}
+						{{$levelLabels := index $.DictLabels "brand_level"}}
+						{{if .BrandType}}{{index $typeLabels .BrandType}}{{else}}—{{end}} / {{if .BrandLevel}}{{index $levelLabels .BrandLevel}}{{else}}—{{end}}
+					</td>
+					<td>
+						{{index $.CustomerCounts .ID}} 家
 					</td>
 					<td>
 						{{if eq .Status "enabled"}}
@@ -101,7 +116,7 @@
 				</tr>
 				{{else}}
 				<tr>
-					<td colspan="6" class="center aligned">暂无品牌</td>
+					<td colspan="9" class="center aligned">暂无品牌</td>
 				</tr>
 				{{end}}
 			</tbody>

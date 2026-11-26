@@ -1,0 +1,104 @@
+
+{{template "admin/layout_head" (dict "pageClass" "admin odm")}}
+
+<div class="admin-setting-content">
+
+	<h4 class="ui top attached header">
+		数据字典
+		<div class="ui right">
+			<span class="text grey tw-text-sm">客户与品牌的固定枚举值集中维护，键值一旦被业务数据引用请勿修改。</span>
+		</div>
+	</h4>
+
+	<div class="ui attached segment">
+		{{range .Groups}}
+			<details class="tw-mb-4" {{if eq .Type "customer_type"}}open{{end}}>
+				<summary class="tw-font-medium tw-cursor-pointer">
+					{{.Label}}
+					<span class="ui mini label">{{len .Items}} 项</span>
+					<code class="tw-ml-2">{{.Type}}</code>
+				</summary>
+
+				<table class="ui very basic compact table tw-mt-2">
+					<thead>
+						<tr>
+							<th style="width:60px;">排序</th>
+							<th style="width:180px;">键值</th>
+							<th>显示名称</th>
+							<th style="width:90px;">状态</th>
+							<th style="width:220px;" class="right aligned">操作</th>
+						</tr>
+					</thead>
+					<tbody>
+						{{range .Items}}
+							<tr>
+								<td>{{.SortOrder}}</td>
+								<td><code>{{.ItemKey}}</code></td>
+								<td>
+									<form class="ui form" method="post" action="{{AppSubUrl}}/-/admin/odm/dicts/{{.ID}}/edit" style="display:flex;gap:8px;align-items:center;">
+										{{$.CsrfTokenHtml}}
+										<input type="text" name="item_name" value="{{.ItemName}}" maxlength="100" required style="flex:1;">
+										<input type="number" name="sort_order" value="{{.SortOrder}}" style="width:80px;">
+										<input type="hidden" name="enabled" value="{{if .Enabled}}true{{else}}false{{end}}">
+										<button class="ui tiny button" type="submit">保存</button>
+									</form>
+								</td>
+								<td>
+									{{if .Enabled}}<span class="ui green label">启用</span>{{else}}<span class="ui grey label">停用</span>{{end}}
+								</td>
+								<td class="right aligned">
+									<form method="post" action="{{AppSubUrl}}/-/admin/odm/dicts/{{.ID}}/edit" style="display:inline;">
+										{{$.CsrfTokenHtml}}
+										<input type="hidden" name="item_name" value="{{.ItemName}}">
+										<input type="hidden" name="sort_order" value="{{.SortOrder}}">
+										<input type="hidden" name="enabled" value="{{if .Enabled}}false{{else}}true{{end}}">
+										<button class="ui tiny basic button" type="submit">{{if .Enabled}}停用{{else}}启用{{end}}</button>
+									</form>
+									<form method="post" action="{{AppSubUrl}}/-/admin/odm/dicts/{{.ID}}/delete" style="display:inline;" onsubmit="return confirm('确定删除该字典项吗？已被业务数据引用时删除会失败。');">
+										{{$.CsrfTokenHtml}}
+										<button class="ui tiny basic red button" type="submit">删除</button>
+									</form>
+								</td>
+							</tr>
+						{{else}}
+							<tr><td colspan="5" class="center aligned text grey">该字典暂无选项</td></tr>
+						{{end}}
+					</tbody>
+					<tfoot>
+						<tr>
+							<td colspan="5">
+								<form class="ui form" method="post" action="{{AppSubUrl}}/-/admin/odm/dicts/new">
+									{{$.CsrfTokenHtml}}
+									<input type="hidden" name="dict_type" value="{{.Type}}">
+									<div style="display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap;">
+										<div class="field" style="margin:0;width:180px;">
+											<label>键值</label>
+											<input type="text" name="item_key" maxlength="100" required placeholder="例如 key_a">
+										</div>
+										<div class="field" style="margin:0;flex:1;min-width:200px;">
+											<label>显示名称</label>
+											<input type="text" name="item_name" maxlength="100" required>
+										</div>
+										<div class="field" style="margin:0;width:100px;">
+											<label>排序</label>
+											<input type="number" name="sort_order" value="0">
+										</div>
+										<input type="hidden" name="enabled" value="true">
+										<button class="ui tiny primary button" type="submit">新增选项</button>
+									</div>
+								</form>
+							</td>
+						</tr>
+					</tfoot>
+				</table>
+			</details>
+		{{end}}
+	</div>
+
+	<div class="ui bottom attached secondary segment">
+		字典值存储于 odm_dict_item，业务表只保存键值；修改显示名称不会影响历史数据。
+	</div>
+
+</div>
+
+{{template "admin/layout_footer" .}}
