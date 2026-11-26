@@ -38,10 +38,25 @@
 						<div class="odm-pre">{{if .Lead.SalesExpectation}}{{.Lead.SalesExpectation}}{{else}}<span class="odm-requirement-empty">尚未补充销售预期说明</span>{{end}}</div>
 					</div>
 					<div class="odm-stat-grid tw-mt-3">
-						<div class="ui segment odm-stat-card"><div class="odm-stat-label">目标数量</div><div class="odm-stat-value">{{.Lead.TargetQuantity}}</div></div>
+						<div class="ui segment odm-stat-card"><div class="odm-stat-label">首批订单量</div><div class="odm-stat-value">{{.Lead.FirstOrderQuantity}}</div></div>
+						<div class="ui segment odm-stat-card"><div class="odm-stat-label">预估年采购量</div><div class="odm-stat-value">{{if .Lead.AnnualQuantity}}{{.Lead.AnnualQuantity}}{{else}}{{.Lead.TargetQuantity}}{{end}}</div></div>
 						<div class="ui segment odm-stat-card"><div class="odm-stat-label">预计金额</div><div class="odm-stat-value">{{.Lead.ExpectedAmountText}}</div></div>
+						<div class="ui segment odm-stat-card"><div class="odm-stat-label">转化概率</div><div class="odm-stat-value">{{.Lead.ConversionRate}}%</div></div>
+						<div class="ui segment odm-stat-card"><div class="odm-stat-label">加权销售目标</div><div class="odm-stat-value">{{.Lead.WeightedAmountText}}</div></div>
 						<div class="ui segment odm-stat-card"><div class="odm-stat-label">预计成交时间</div><div class="odm-stat-value">{{if .Lead.ExpectedCloseAtText}}{{.Lead.ExpectedCloseAtText}}{{else}}—{{end}}</div></div>
 					</div>
+					<div class="odm-stat-grid tw-mt-3">
+						<div class="ui segment odm-stat-card"><div class="odm-stat-label">目标零售价</div><div class="odm-stat-value">{{if .Lead.TargetRetailPriceText}}￥{{.Lead.TargetRetailPriceText}}{{else}}—{{end}}</div></div>
+						<div class="ui segment odm-stat-card"><div class="odm-stat-label">出厂价</div><div class="odm-stat-value">{{if .Lead.FactoryPriceText}}￥{{.Lead.FactoryPriceText}}{{else}}—{{end}}</div></div>
+						<div class="ui segment odm-stat-card"><div class="odm-stat-label">合作方式</div><div class="odm-stat-value">{{if .Lead.CooperationMode}}{{.Lead.CooperationMode}}{{else}}—{{end}}</div></div>
+					</div>
+					{{if or .Lead.PaymentTerms .Lead.DeliveryRequirement .Lead.MOQRequirement}}
+						<div class="tw-mt-3 tw-text-sm">
+							{{if .Lead.PaymentTerms}}<div>付款方式：{{.Lead.PaymentTerms}}</div>{{end}}
+							{{if .Lead.DeliveryRequirement}}<div>交期要求：{{.Lead.DeliveryRequirement}}</div>{{end}}
+							{{if .Lead.MOQRequirement}}<div>MOQ 要求：{{.Lead.MOQRequirement}}</div>{{end}}
+						</div>
+					{{end}}
 				</section>
 
 				<section class="ui segment odm-panel odm-requirement-panel">
@@ -62,6 +77,13 @@
 								<label>下一步计划</label>
 								<textarea name="next_step" rows="2"></textarea>
 							</div>
+							<div class="field">
+								<label>转化概率（%）</label>
+								<input type="number" name="conversion_rate" min="0" max="100" step="1" placeholder="留空表示不修改，当前 {{.Lead.ConversionRate}}%">
+								<div class="text grey tw-text-xs tw-mt-1">填写 0 表示 0%。只有在这里或编辑线索时修改，才会回写到线索。</div>
+							</div>
+						</div>
+						<div class="two fields">
 							<div class="required field">
 								<label>变更后状态</label>
 								<select name="status_after" required>
@@ -85,6 +107,7 @@
 								<div class="text grey tw-text-xs tw-mb-2">状态：{{if .StatusBeforeLabel}}{{.StatusBeforeLabel}}{{else}}{{.StatusBefore}}{{end}} → {{if .StatusAfterLabel}}{{.StatusAfterLabel}}{{else}}{{.StatusAfter}}{{end}}</div>
 								<div class="odm-pre">{{.Content}}</div>
 								{{if .NextStep}}<div class="tw-mt-2 tw-text-sm"><span class="text grey">下一步计划：</span>{{.NextStep}}</div>{{end}}
+								{{if ge .ConversionRate 0}}<div class="tw-mt-1 tw-text-sm"><span class="text grey">转化概率改为：</span>{{.ConversionRate}}%</div>{{end}}
 							</article>
 						{{else}}
 							<div class="odm-empty"><div class="odm-empty-title">暂无进展记录</div><div class="odm-empty-desc">首次跟进后，线索状态将随进展记录一起更新。</div></div>
@@ -112,6 +135,10 @@
 						<div class="odm-requirement-side-value">{{if .Lead.ProjectID}}<a href="{{AppSubUrl}}/odm/projects/{{.Lead.ProjectID}}">{{if .Lead.ProjectName}}{{.Lead.ProjectName}}{{else}}机会点 #{{.Lead.ProjectID}}{{end}}</a>{{if .Lead.ProjectCode}}<div class="text grey tw-text-xs tw-mt-1"><code>{{.Lead.ProjectCode}}</code></div>{{end}}{{else}}<span class="text grey">尚未归属机会点</span>{{end}}</div>
 					</div>
 					<div class="odm-requirement-side-row">
+						<div class="odm-requirement-side-label">产品品类</div>
+						<div class="odm-requirement-side-value">{{if .Lead.ProductCategory}}{{.Lead.ProductCategory}}{{else}}<span class="text grey">未填写</span>{{end}}</div>
+					</div>
+					<div class="odm-requirement-side-row">
 						<div class="odm-requirement-side-label">产品版本</div>
 						<div class="odm-requirement-side-value">
 							{{if .Lead.ProductVersionID}}
@@ -132,6 +159,21 @@
 						<div class="odm-requirement-side-value">{{DateUtils.AbsoluteShort .Lead.UpdatedAt}}</div>
 					</div>
 				</section>
+				{{if .Lead.Requirement}}
+				<section class="ui segment odm-panel odm-requirement-panel">
+					<div class="odm-panel-header"><h2 class="odm-panel-title">关联需求中的产品细节</h2></div>
+					<p class="text grey tw-text-xs">这些信息来自关联需求，仅在此只读展示，不在线索上单独保存。</p>
+					{{with .Lead.Requirement}}
+						{{if .ProductForm}}<div class="odm-requirement-side-row"><div class="odm-requirement-side-label">产品形态</div><div class="odm-requirement-side-value">{{.ProductForm}}</div></div>{{end}}
+						{{if .CapacitySpec}}<div class="odm-requirement-side-row"><div class="odm-requirement-side-label">容量/克重</div><div class="odm-requirement-side-value">{{.CapacitySpec}}</div></div>{{end}}
+						{{if .Texture}}<div class="odm-requirement-side-row"><div class="odm-requirement-side-label">质地/肤感</div><div class="odm-requirement-side-value">{{.Texture}}</div></div>{{end}}
+						{{if .Color}}<div class="odm-requirement-side-row"><div class="odm-requirement-side-label">颜色</div><div class="odm-requirement-side-value">{{.Color}}</div></div>{{end}}
+						{{if .Efficacy}}<div class="odm-requirement-side-row"><div class="odm-requirement-side-label">功效</div><div class="odm-requirement-side-value">{{.Efficacy}}</div></div>{{end}}
+						{{if .IngredientPreference}}<div class="odm-requirement-side-row"><div class="odm-requirement-side-label">成分偏好/禁忌</div><div class="odm-requirement-side-value">{{.IngredientPreference}}</div></div>{{end}}
+						{{if .Packaging}}<div class="odm-requirement-side-row"><div class="odm-requirement-side-label">包材</div><div class="odm-requirement-side-value">{{.Packaging}}</div></div>{{end}}
+					{{end}}
+				</section>
+				{{end}}
 				<section class="ui segment odm-panel odm-requirement-panel">
 					<div class="odm-panel-header"><h2 class="odm-panel-title">删除线索</h2></div>
 					<p class="text grey tw-text-sm">若线索已关联工作任务，则不能删除。解除关联或删除任务后方可删除线索。</p>
@@ -145,3 +187,5 @@
 	</div>
 </div>
 {{template "base/footer" .}}
+
+

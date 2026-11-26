@@ -40,6 +40,28 @@ type ProjectRequirement struct {
 	ExpectedResult        string    `xorm:"TEXT"`
 	AcceptanceCriteria    string    `xorm:"TEXT"`
 	RequirementType       string    `xorm:"VARCHAR(100) INDEX"`
+	BrandID               int64     `xorm:"NOT NULL DEFAULT 0 INDEX"`
+	BrandPositionNote     string    `xorm:"TEXT"`
+	ProductCategory       string    `xorm:"VARCHAR(50) NOT NULL DEFAULT '' INDEX"`
+	ProductForm           string    `xorm:"VARCHAR(255) NOT NULL DEFAULT ''"`
+	CapacitySpec          string    `xorm:"VARCHAR(255) NOT NULL DEFAULT ''"`
+	Texture               string    `xorm:"VARCHAR(255) NOT NULL DEFAULT ''"`
+	Color                 string    `xorm:"VARCHAR(255) NOT NULL DEFAULT ''"`
+	Efficacy              string    `xorm:"TEXT"`
+	IngredientPreference  string    `xorm:"TEXT"`
+	Packaging             string    `xorm:"TEXT"`
+	TargetMarket          string    `xorm:"VARCHAR(255) NOT NULL DEFAULT ''"`
+	TargetConsumer        string    `xorm:"VARCHAR(255) NOT NULL DEFAULT ''"`
+	SalesChannel          string    `xorm:"VARCHAR(255) NOT NULL DEFAULT ''"`
+	CompetitorBenchmark   string    `xorm:"TEXT"`
+	UsageScenario         string    `xorm:"TEXT"`
+	LaunchMilestone       string    `xorm:"VARCHAR(255) NOT NULL DEFAULT ''"`
+	MarketingSupport      string    `xorm:"TEXT"`
+	WhyChangeSupplier     string    `xorm:"TEXT"`
+	DecisionFocus         string    `xorm:"TEXT"`
+	BusinessChallenge     string    `xorm:"TEXT"`
+	WhyChooseUs           string    `xorm:"TEXT"`
+	DecisionProcess       string    `xorm:"TEXT"`
 	OwnerID               int64     `xorm:"NOT NULL INDEX"`
 	Status                string    `xorm:"VARCHAR(30) NOT NULL INDEX"`
 	InternalReviewStatus  string    `xorm:"VARCHAR(30) NOT NULL DEFAULT 'not_started'"`

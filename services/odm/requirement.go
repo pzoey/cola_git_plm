@@ -14,20 +14,42 @@ import (
 )
 
 type RequirementInput struct {
-	CustomerID          int64
-	ProjectID           int64
-	ProductVersionID    int64
-	Title               string
-	Description         string
-	DescriptionFormat   string
-	ExpectedResult      string
-	AcceptanceCriteria  string
-	RequirementType     string
-	OwnerID             int64
-	CreatedBy           int64
-	SourceType          string
-	SourceMailMessageID int64
-	SourceNote          string
+	CustomerID           int64
+	ProjectID            int64
+	ProductVersionID     int64
+	Title                string
+	Description          string
+	DescriptionFormat    string
+	ExpectedResult       string
+	AcceptanceCriteria   string
+	RequirementType      string
+	OwnerID              int64
+	CreatedBy            int64
+	SourceType           string
+	SourceMailMessageID  int64
+	SourceNote           string
+	BrandID              int64
+	BrandPositionNote    string
+	ProductCategory      string
+	ProductForm          string
+	CapacitySpec         string
+	Texture              string
+	Color                string
+	Efficacy             string
+	IngredientPreference string
+	Packaging            string
+	TargetMarket         string
+	TargetConsumer       string
+	SalesChannel         string
+	CompetitorBenchmark  string
+	UsageScenario        string
+	LaunchMilestone      string
+	MarketingSupport     string
+	WhyChangeSupplier    string
+	DecisionFocus        string
+	BusinessChallenge    string
+	WhyChooseUs          string
+	DecisionProcess      string
 	// SubmitToken is the rendered form token; it makes a double submit a single
 	// approval instance.
 	SubmitToken string
@@ -97,6 +119,17 @@ func CreateRequirement(ctx context.Context, input RequirementInput) (*odm_model.
 				OwnerID: input.OwnerID, Status: odm_model.RequirementStatusOpen,
 				InternalReviewStatus: "not_started", CustomerConfirmStatus: "unconfirmed",
 				SourceType: sourceType, SourceMailMessageID: input.SourceMailMessageID, SourceNote: strings.TrimSpace(input.SourceNote),
+				BrandID: input.BrandID, BrandPositionNote: strings.TrimSpace(input.BrandPositionNote),
+				ProductCategory: strings.TrimSpace(input.ProductCategory), ProductForm: strings.TrimSpace(input.ProductForm),
+				CapacitySpec: strings.TrimSpace(input.CapacitySpec), Texture: strings.TrimSpace(input.Texture),
+				Color: strings.TrimSpace(input.Color), Efficacy: strings.TrimSpace(input.Efficacy),
+				IngredientPreference: strings.TrimSpace(input.IngredientPreference), Packaging: strings.TrimSpace(input.Packaging),
+				TargetMarket: strings.TrimSpace(input.TargetMarket), TargetConsumer: strings.TrimSpace(input.TargetConsumer),
+				SalesChannel: strings.TrimSpace(input.SalesChannel), CompetitorBenchmark: strings.TrimSpace(input.CompetitorBenchmark),
+				UsageScenario: strings.TrimSpace(input.UsageScenario), LaunchMilestone: strings.TrimSpace(input.LaunchMilestone),
+				MarketingSupport: strings.TrimSpace(input.MarketingSupport), WhyChangeSupplier: strings.TrimSpace(input.WhyChangeSupplier),
+				DecisionFocus: strings.TrimSpace(input.DecisionFocus), BusinessChallenge: strings.TrimSpace(input.BusinessChallenge),
+				WhyChooseUs: strings.TrimSpace(input.WhyChooseUs), DecisionProcess: strings.TrimSpace(input.DecisionProcess),
 				IsApproved: !pending,
 				CreatedBy:  input.CreatedBy,
 			}
@@ -176,4 +209,27 @@ func addRequirementFollowup(ctx context.Context, requirementID, actorID, followu
 		}
 		return nil
 	})
+}
+
+func validateRequirementCommercialFields(ctx context.Context, input RequirementInput) error {
+	if !odm_model.IsValidProductCategory(input.ProductCategory) {
+		return fmt.Errorf("产品品类不正确")
+	}
+	if input.BrandID < 0 {
+		return fmt.Errorf("品牌参数不正确")
+	}
+	if input.BrandID == 0 {
+		return nil
+	}
+	if input.CustomerID <= 0 {
+		return fmt.Errorf("请先选择客户")
+	}
+	brand, err := odm_model.GetBrandByID(ctx, input.BrandID)
+	if err != nil {
+		return fmt.Errorf("品牌不存在")
+	}
+	if brand.CustomerID != input.CustomerID {
+		return fmt.Errorf("所选品牌不属于该需求的客户")
+	}
+	return nil
 }

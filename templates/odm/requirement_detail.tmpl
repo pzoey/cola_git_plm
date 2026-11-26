@@ -83,6 +83,44 @@
 					</div>
 				</section>
 
+				{{if or .Requirement.ProductCategory .Requirement.ProductForm .Requirement.CapacitySpec .Requirement.Texture .Requirement.Color .Requirement.Efficacy .Requirement.IngredientPreference .Requirement.Packaging}}
+				<section class="ui segment odm-panel odm-requirement-panel">
+					<div class="odm-panel-header"><h2 class="odm-panel-title">产品细节</h2></div>
+					{{if .Requirement.ProductCategory}}<div class="odm-requirement-content-block"><div class="odm-requirement-content-label">产品品类</div><div>{{.Requirement.ProductCategory}}</div></div>{{end}}
+					{{if .Requirement.ProductForm}}<div class="odm-requirement-content-block"><div class="odm-requirement-content-label">产品形态</div><div>{{.Requirement.ProductForm}}</div></div>{{end}}
+					{{if .Requirement.CapacitySpec}}<div class="odm-requirement-content-block"><div class="odm-requirement-content-label">容量/克重</div><div>{{.Requirement.CapacitySpec}}</div></div>{{end}}
+					{{if .Requirement.Texture}}<div class="odm-requirement-content-block"><div class="odm-requirement-content-label">质地/肤感</div><div>{{.Requirement.Texture}}</div></div>{{end}}
+					{{if .Requirement.Color}}<div class="odm-requirement-content-block"><div class="odm-requirement-content-label">颜色</div><div>{{.Requirement.Color}}</div></div>{{end}}
+					{{if .Requirement.Efficacy}}<div class="odm-requirement-content-block"><div class="odm-requirement-content-label">功效</div><div class="odm-pre">{{.Requirement.Efficacy}}</div></div>{{end}}
+					{{if .Requirement.IngredientPreference}}<div class="odm-requirement-content-block"><div class="odm-requirement-content-label">成分偏好/禁忌</div><div class="odm-pre">{{.Requirement.IngredientPreference}}</div></div>{{end}}
+					{{if .Requirement.Packaging}}<div class="odm-requirement-content-block"><div class="odm-requirement-content-label">包材</div><div class="odm-pre">{{.Requirement.Packaging}}</div></div>{{end}}
+				</section>
+				{{end}}
+
+				{{if or .Requirement.TargetMarket .Requirement.TargetConsumer .Requirement.SalesChannel .Requirement.CompetitorBenchmark .Requirement.UsageScenario .Requirement.LaunchMilestone .Requirement.MarketingSupport}}
+				<section class="ui segment odm-panel odm-requirement-panel">
+					<div class="odm-panel-header"><h2 class="odm-panel-title">市场信息</h2></div>
+					{{if .Requirement.TargetMarket}}<div class="odm-requirement-content-block"><div class="odm-requirement-content-label">目标市场/国家</div><div>{{.Requirement.TargetMarket}}</div></div>{{end}}
+					{{if .Requirement.TargetConsumer}}<div class="odm-requirement-content-block"><div class="odm-requirement-content-label">目标消费群体</div><div>{{.Requirement.TargetConsumer}}</div></div>{{end}}
+					{{if .Requirement.SalesChannel}}<div class="odm-requirement-content-block"><div class="odm-requirement-content-label">销售渠道</div><div>{{.Requirement.SalesChannel}}</div></div>{{end}}
+					{{if .Requirement.LaunchMilestone}}<div class="odm-requirement-content-block"><div class="odm-requirement-content-label">上市节点</div><div>{{.Requirement.LaunchMilestone}}</div></div>{{end}}
+					{{if .Requirement.CompetitorBenchmark}}<div class="odm-requirement-content-block"><div class="odm-requirement-content-label">竞品对标</div><div class="odm-pre">{{.Requirement.CompetitorBenchmark}}</div></div>{{end}}
+					{{if .Requirement.UsageScenario}}<div class="odm-requirement-content-block"><div class="odm-requirement-content-label">使用场景</div><div class="odm-pre">{{.Requirement.UsageScenario}}</div></div>{{end}}
+					{{if .Requirement.MarketingSupport}}<div class="odm-requirement-content-block"><div class="odm-requirement-content-label">营销支持</div><div class="odm-pre">{{.Requirement.MarketingSupport}}</div></div>{{end}}
+				</section>
+				{{end}}
+
+				{{if or .Requirement.WhyChangeSupplier .Requirement.DecisionFocus .Requirement.BusinessChallenge .Requirement.WhyChooseUs .Requirement.DecisionProcess}}
+				<section class="ui segment odm-panel odm-requirement-panel">
+					<div class="odm-panel-header"><h2 class="odm-panel-title">隐性需求</h2></div>
+					{{if .Requirement.WhyChangeSupplier}}<div class="odm-requirement-content-block"><div class="odm-requirement-content-label">为何换供应商</div><div class="odm-pre">{{.Requirement.WhyChangeSupplier}}</div></div>{{end}}
+					{{if .Requirement.DecisionFocus}}<div class="odm-requirement-content-block"><div class="odm-requirement-content-label">决策层关注点</div><div class="odm-pre">{{.Requirement.DecisionFocus}}</div></div>{{end}}
+					{{if .Requirement.BusinessChallenge}}<div class="odm-requirement-content-block"><div class="odm-requirement-content-label">业务挑战</div><div class="odm-pre">{{.Requirement.BusinessChallenge}}</div></div>{{end}}
+					{{if .Requirement.WhyChooseUs}}<div class="odm-requirement-content-block"><div class="odm-requirement-content-label">为何选我们</div><div class="odm-pre">{{.Requirement.WhyChooseUs}}</div></div>{{end}}
+					{{if .Requirement.DecisionProcess}}<div class="odm-requirement-content-block"><div class="odm-requirement-content-label">决策流程与时间表</div><div class="odm-pre">{{.Requirement.DecisionProcess}}</div></div>{{end}}
+				</section>
+				{{end}}
+
                 <section class="ui segment odm-panel odm-requirement-panel" aria-labelledby="odm-requirement-attachments-title">
                     <div class="odm-panel-header"><h2 class="odm-panel-title" id="odm-requirement-attachments-title">需求附件</h2><a href="{{AppSubUrl}}/odm/requirements/{{.Requirement.ID}}/edit">管理附件</a></div>
                     {{if .RequirementAttachments}}
@@ -99,13 +137,15 @@
 					{{if .Leads}}
 						<div class="odm-table-wrap">
 							<table class="ui very basic table">
-								<thead><tr><th>线索</th><th>机会点</th><th>产品版本</th><th>状态</th></tr></thead>
+								<thead><tr><th>线索</th><th>产品品类</th><th>机会点</th><th>预计金额</th><th>转化概率</th><th>状态</th></tr></thead>
 								<tbody>
 									{{range $item := .Leads}}
 										<tr>
 											<td><a href="{{AppSubUrl}}/odm/leads/{{$item.ID}}">{{$item.Name}}</a><div class="text grey tw-text-xs"><code>{{$item.LeadCode}}</code></div></td>
+											<td>{{if $item.ProductCategory}}{{$item.ProductCategory}}{{else}}未填写{{end}}</td>
 											<td>{{if $item.ProjectID}}<a href="{{AppSubUrl}}/odm/projects/{{$item.ProjectID}}">{{if $item.ProjectName}}{{$item.ProjectName}}{{else}}机会点 #{{$item.ProjectID}}{{end}}</a>{{else}}未归属{{end}}</td>
-											<td>{{if $item.ProductVersionID}}{{if $item.ProductName}}{{$item.ProductName}} · {{end}}{{if $item.VersionName}}{{$item.VersionName}}{{else}}{{$item.VersionCode}}{{end}}{{else}}未选择{{end}}</td>
+											<td>{{$item.ExpectedAmountText}}</td>
+											<td>{{$item.ConversionRate}}%</td>
 											<td>{{$item.StatusLabel}}</td>
 										</tr>
 									{{end}}
@@ -202,7 +242,11 @@
 					<div class="odm-panel-header"><h2 class="odm-panel-title" id="odm-requirement-ownership-title">归属信息</h2></div>
 					<div class="odm-requirement-side-row">
 						<div class="odm-requirement-side-label">客户</div>
-						<div class="odm-requirement-side-value">{{if .Customer}}{{.Customer.CustomerName}}{{else}}<span class="text grey">未关联客户</span>{{end}}</div>
+						<div class="odm-requirement-side-value">{{if .Customer}}{{.Customer.CustomerName}}{{if .Customer.CustomerType}} · {{.Customer.CustomerType}}{{end}}{{if .Customer.CooperationStatus}} · {{.Customer.CooperationStatus}}{{end}}{{if .Customer.Market}} · {{.Customer.Market}}{{end}}{{if .Customer.Scale}} · {{.Customer.Scale}}{{end}}{{else}}<span class="text grey">未关联客户</span>{{end}}</div>
+					</div>
+					<div class="odm-requirement-side-row">
+						<div class="odm-requirement-side-label">品牌</div>
+						<div class="odm-requirement-side-value">{{if .Brand}}<a href="{{AppSubUrl}}/odm/brands/{{.Brand.ID}}">{{.Brand.BrandName}}</a>{{if .Brand.Positioning}} · {{.Brand.Positioning}}{{end}}{{else}}<span class="text grey">未指定品牌</span>{{end}}{{if .Requirement.BrandPositionNote}}<div class="text grey tw-text-xs tw-mt-1">{{.Requirement.BrandPositionNote}}</div>{{end}}</div>
 					</div>
 					<div class="odm-requirement-side-row">
 						<div class="odm-requirement-side-label">关联机会点</div>
@@ -235,6 +279,10 @@
 						<div class="odm-requirement-side-label">需求类型</div>
 						<div class="odm-requirement-side-value">{{if .Requirement.RequirementType}}{{.Requirement.RequirementType}}{{else}}<span class="text grey">未分类</span>{{end}}</div>
 					</div>
+					<div class="odm-requirement-side-row">
+						<div class="odm-requirement-side-label">产品品类</div>
+						<div class="odm-requirement-side-value">{{if .Requirement.ProductCategory}}{{.Requirement.ProductCategory}}{{else}}<span class="text grey">未填写</span>{{end}}</div>
+					</div>
 				</section>
 			</aside>
 		</div>
@@ -242,5 +290,7 @@
 </div>
 
 {{template "base/footer" .}}
+
+
 
 

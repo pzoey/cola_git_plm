@@ -101,6 +101,11 @@ func ProjectCreate(ctx *context.Context) {
 		renderProjectFields(ctx, nil, input)
 		return
 	}
+	if syncErr := odm_service.SyncOpportunityCategoryLeads(ctx, ctx.Doer, project, input.ProductCategories); syncErr != nil {
+		ctx.Flash.Warning("机会点已创建，但部分品类线索未创建：" + syncErr.Error())
+		projectRedirect(ctx, project.ID, "")
+		return
+	}
 	reportApprovalStatus(ctx, "机会点已创建", project.IsApproved)
 	projectRedirect(ctx, project.ID, "")
 }

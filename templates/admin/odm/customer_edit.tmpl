@@ -1,4 +1,3 @@
-
 {{template "admin/layout_head" (dict "pageClass" "admin odm")}}
 
 <div class="admin-setting-content">
@@ -84,6 +83,27 @@
 					maxlength="500">
 			</div>
 
+			<div class="two fields">
+				<div class="field">
+					<label>客户类型</label>
+					<input type="text" name="customer_type" value="{{.CustomerForm.CustomerType}}" maxlength="100" placeholder="可选">
+				</div>
+				<div class="field">
+					<label>合作状态</label>
+					<input type="text" name="cooperation_status" value="{{.CustomerForm.CooperationStatus}}" maxlength="100" placeholder="可选">
+				</div>
+			</div>
+			<div class="two fields">
+				<div class="field">
+					<label>所属市场</label>
+					<input type="text" name="market" value="{{.CustomerForm.Market}}" maxlength="100" placeholder="可选">
+				</div>
+				<div class="field">
+					<label>规模</label>
+					<input type="text" name="scale" value="{{.CustomerForm.Scale}}" maxlength="100" placeholder="可选">
+				</div>
+			</div>
+
 			<div class="field">
 				<label>备注</label>
 				<textarea name="remark" rows="4">{{.CustomerForm.Remark}}</textarea>
@@ -111,5 +131,7 @@
 </div>
 
 {{template "admin/layout_footer" .}}
+
+
 
 

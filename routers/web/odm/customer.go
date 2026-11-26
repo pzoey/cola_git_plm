@@ -173,17 +173,21 @@ func readCustomerInput(ctx *context.Context) odm_service.CustomerInput {
 		}
 	}
 	return odm_service.CustomerInput{
-		CustomerCode: ctx.FormTrim("customer_code"),
-		CustomerName: ctx.FormTrim("customer_name"),
-		Country:      ctx.FormTrim("country"),
-		ContactName:  ctx.FormTrim("contact_name"),
-		ContactPhone: ctx.FormTrim("contact_phone"),
-		ContactEmail: ctx.FormTrim("contact_email"),
-		Address:      ctx.FormTrim("address"),
-		OwnerID:      ownerID,
-		Status:       ctx.FormTrim("status"),
-		Remark:       ctx.FormTrim("remark"),
-		SubmitToken:  ctx.FormString("submit_token"),
+		CustomerCode:      ctx.FormTrim("customer_code"),
+		CustomerName:      ctx.FormTrim("customer_name"),
+		Country:           ctx.FormTrim("country"),
+		ContactName:       ctx.FormTrim("contact_name"),
+		ContactPhone:      ctx.FormTrim("contact_phone"),
+		ContactEmail:      ctx.FormTrim("contact_email"),
+		Address:           ctx.FormTrim("address"),
+		OwnerID:           ownerID,
+		Status:            ctx.FormTrim("status"),
+		Remark:            ctx.FormTrim("remark"),
+		CustomerType:      ctx.FormTrim("customer_type"),
+		CooperationStatus: ctx.FormTrim("cooperation_status"),
+		Market:            ctx.FormTrim("market"),
+		Scale:             ctx.FormTrim("scale"),
+		SubmitToken:       ctx.FormString("submit_token"),
 	}
 }
 

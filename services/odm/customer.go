@@ -14,16 +14,20 @@ import (
 )
 
 type CustomerInput struct {
-	CustomerCode string
-	CustomerName string
-	Country      string
-	ContactName  string
-	ContactPhone string
-	ContactEmail string
-	Address      string
-	OwnerID      int64
-	Status       string
-	Remark       string
+	CustomerCode      string
+	CustomerName      string
+	Country           string
+	ContactName       string
+	ContactPhone      string
+	ContactEmail      string
+	Address           string
+	OwnerID           int64
+	Status            string
+	Remark            string
+	CustomerType      string
+	CooperationStatus string
+	Market            string
+	Scale             string
 	// SubmitToken is the rendered form token; it makes a double submit a single
 	// approval instance and is never trusted as an approval decision.
 	SubmitToken string
@@ -226,6 +230,10 @@ func (input *CustomerInput) normalize() {
 	input.Address = strings.TrimSpace(input.Address)
 	input.Status = strings.TrimSpace(input.Status)
 	input.Remark = strings.TrimSpace(input.Remark)
+	input.CustomerType = strings.TrimSpace(input.CustomerType)
+	input.CooperationStatus = strings.TrimSpace(input.CooperationStatus)
+	input.Market = strings.TrimSpace(input.Market)
+	input.Scale = strings.TrimSpace(input.Scale)
 	if input.Status == "" {
 		input.Status = "enabled"
 	}
@@ -249,16 +257,20 @@ func (input CustomerInput) Validate(requireCode bool) error {
 
 func (input CustomerInput) toModel(id int64) *odm_model.Customer {
 	return &odm_model.Customer{
-		ID:           id,
-		CustomerCode: input.CustomerCode,
-		CustomerName: input.CustomerName,
-		Country:      input.Country,
-		ContactName:  input.ContactName,
-		ContactPhone: input.ContactPhone,
-		ContactEmail: input.ContactEmail,
-		Address:      input.Address,
-		OwnerID:      input.OwnerID,
-		Status:       input.Status,
-		Remark:       input.Remark,
+		ID:                id,
+		CustomerCode:      input.CustomerCode,
+		CustomerName:      input.CustomerName,
+		Country:           input.Country,
+		ContactName:       input.ContactName,
+		ContactPhone:      input.ContactPhone,
+		ContactEmail:      input.ContactEmail,
+		Address:           input.Address,
+		OwnerID:           input.OwnerID,
+		Status:            input.Status,
+		Remark:            input.Remark,
+		CustomerType:      input.CustomerType,
+		CooperationStatus: input.CooperationStatus,
+		Market:            input.Market,
+		Scale:             input.Scale,
 	}
 }

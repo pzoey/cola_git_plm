@@ -53,17 +53,27 @@ func LeadList(ctx *context.Context) {
 
 func readLeadFields(ctx *context.Context) odm_service.LeadInput {
 	return odm_service.LeadInput{
-		Name:             ctx.FormTrim("name"),
-		CustomerID:       ctx.FormInt64("customer_id"),
-		RequirementID:    ctx.FormInt64("requirement_id"),
-		ProjectID:        ctx.FormInt64("project_id"),
-		ProductVersionID: ctx.FormInt64("product_version_id"),
-		SalesExpectation: ctx.FormTrim("sales_expectation"),
-		TargetQuantity:   ctx.FormInt("target_quantity"),
-		ExpectedAmount:   ctx.FormTrim("expected_amount"),
-		ExpectedCloseAt:  ctx.FormTrim("expected_close_at"),
-		CreatedBy:        ctx.Doer.ID,
-		SubmitToken:      ctx.FormString("submit_token"),
+		Name:                ctx.FormTrim("name"),
+		CustomerID:          ctx.FormInt64("customer_id"),
+		RequirementID:       ctx.FormInt64("requirement_id"),
+		ProjectID:           ctx.FormInt64("project_id"),
+		ProductVersionID:    ctx.FormInt64("product_version_id"),
+		SalesExpectation:    ctx.FormTrim("sales_expectation"),
+		TargetQuantity:      ctx.FormInt("target_quantity"),
+		ProductCategory:     ctx.FormTrim("product_category"),
+		FirstOrderQuantity:  ctx.FormInt("first_order_quantity"),
+		AnnualQuantity:      ctx.FormInt("annual_quantity"),
+		TargetRetailPrice:   ctx.FormTrim("target_retail_price"),
+		FactoryPrice:        ctx.FormTrim("factory_price"),
+		PaymentTerms:        ctx.FormTrim("payment_terms"),
+		DeliveryRequirement: ctx.FormTrim("delivery_requirement"),
+		MOQRequirement:      ctx.FormTrim("moq_requirement"),
+		CooperationMode:     ctx.FormTrim("cooperation_mode"),
+		ConversionRate:      ctx.FormInt("conversion_rate"),
+		ExpectedAmount:      ctx.FormTrim("expected_amount"),
+		ExpectedCloseAt:     ctx.FormTrim("expected_close_at"),
+		CreatedBy:           ctx.Doer.ID,
+		SubmitToken:         ctx.FormString("submit_token"),
 	}
 }
 
@@ -114,6 +124,10 @@ func renderLeadFields(ctx *context.Context, item *odm_model.Lead, input odm_serv
 	ctx.Data["FormOwnerName"] = ownerName
 	ctx.Data["FormExpectedAmount"] = input.ExpectedAmount
 	ctx.Data["FormExpectedCloseAt"] = input.ExpectedCloseAt
+	ctx.Data["FormTargetRetailPrice"] = input.TargetRetailPrice
+	ctx.Data["FormFactoryPrice"] = input.FactoryPrice
+	ctx.Data["ProductCategories"] = odm_model.ProductCategories
+	ctx.Data["CooperationModes"] = odm_model.CooperationModes
 	if item == nil {
 		ctx.Data["ApprovalSubmitToken"] = odm_service.NewApprovalTraceID()
 	}
@@ -254,16 +268,26 @@ func LeadEdit(ctx *context.Context) {
 		return
 	}
 	input := odm_service.LeadInput{
-		Name:             view.Name,
-		CustomerID:       view.CustomerID,
-		RequirementID:    view.RequirementID,
-		ProjectID:        view.ProjectID,
-		ProductVersionID: view.ProductVersionID,
-		SalesExpectation: view.SalesExpectation,
-		TargetQuantity:   view.TargetQuantity,
-		ExpectedAmount:   strings.ReplaceAll(view.ExpectedAmountText, ",", ""),
-		OwnerID:          view.OwnerID,
-		CreatedBy:        view.CreatedBy,
+		Name:                view.Name,
+		CustomerID:          view.CustomerID,
+		RequirementID:       view.RequirementID,
+		ProjectID:           view.ProjectID,
+		ProductVersionID:    view.ProductVersionID,
+		SalesExpectation:    view.SalesExpectation,
+		TargetQuantity:      view.TargetQuantity,
+		ProductCategory:     view.ProductCategory,
+		FirstOrderQuantity:  view.FirstOrderQuantity,
+		AnnualQuantity:      view.AnnualQuantity,
+		TargetRetailPrice:   strings.ReplaceAll(view.TargetRetailPriceText, ",", ""),
+		FactoryPrice:        strings.ReplaceAll(view.FactoryPriceText, ",", ""),
+		PaymentTerms:        view.PaymentTerms,
+		DeliveryRequirement: view.DeliveryRequirement,
+		MOQRequirement:      view.MOQRequirement,
+		CooperationMode:     view.CooperationMode,
+		ConversionRate:      view.ConversionRate,
+		ExpectedAmount:      strings.ReplaceAll(view.ExpectedAmountText, ",", ""),
+		OwnerID:             view.OwnerID,
+		CreatedBy:           view.CreatedBy,
 	}
 	if view.ExpectedCloseAt != nil && !view.ExpectedCloseAt.IsZero() {
 		input.ExpectedCloseAt = view.ExpectedCloseAt.Format("2006-01-02")
@@ -304,7 +328,17 @@ func LeadFollowupCreate(ctx *context.Context) {
 		ctx.NotFound()
 		return
 	}
-	err := odm_service.AddLeadFollowup(ctx, ctx.Doer, id, ctx.FormTrim("content"), ctx.FormTrim("next_step"), ctx.FormTrim("status_after"))
+	conversionRate := -1
+	if raw := ctx.FormTrim("conversion_rate"); raw != "" {
+		parsed, convErr := strconv.Atoi(raw)
+		if convErr != nil {
+			ctx.Flash.Error("转化概率格式不正确")
+			ctx.Redirect(leadPath(id))
+			return
+		}
+		conversionRate = parsed
+	}
+	err := odm_service.AddLeadFollowup(ctx, ctx.Doer, id, ctx.FormTrim("content"), ctx.FormTrim("next_step"), ctx.FormTrim("status_after"), conversionRate)
 	if err != nil {
 		ctx.Flash.Error(err.Error())
 	} else {

@@ -49,27 +49,35 @@ const (
 type Project struct {
 	ID int64 `xorm:"pk autoincr"`
 
-	ProjectCode       string    `xorm:"VARCHAR(64) NOT NULL UNIQUE"`
-	ProjectTypeID     int64     `xorm:"NOT NULL DEFAULT 0 INDEX"`
-	ProjectName       string    `xorm:"VARCHAR(255) NOT NULL"`
-	CustomerID        int64     `xorm:"NOT NULL DEFAULT 0 INDEX"`
-	CustomerName      string    `xorm:"VARCHAR(255) NOT NULL"`
-	BrandID           int64     `xorm:"NOT NULL DEFAULT 0 INDEX"`
-	OwnerID           int64     `xorm:"NOT NULL INDEX"`
-	ProjectStatus     string    `xorm:"VARCHAR(30) NOT NULL INDEX"`
-	ProjectStage      string    `xorm:"VARCHAR(30) NOT NULL DEFAULT 'demand' INDEX"`
-	ProjectState      string    `xorm:"VARCHAR(30) NOT NULL DEFAULT 'active' INDEX"`
-	StageUpdatedAt    time.Time `xorm:"DATETIME"`
-	Description       string    `xorm:"TEXT"`
-	TargetQuantity    int64     `xorm:"NOT NULL DEFAULT 0"`
-	TargetAmountFen   int64     `xorm:"NOT NULL DEFAULT 0"`
-	CustomerConfirmed bool      `xorm:"NOT NULL DEFAULT false"`
-	PlanStartAt       time.Time `xorm:"DATETIME"`
-	PlanEndAt         time.Time `xorm:"DATETIME"`
-	IsApproved        bool      `xorm:"NOT NULL DEFAULT true"`
-	CreatedBy         int64     `xorm:"NOT NULL"`
-	CreatedAt         time.Time `xorm:"created"`
-	UpdatedAt         time.Time `xorm:"updated"`
+	ProjectCode             string    `xorm:"VARCHAR(64) NOT NULL UNIQUE"`
+	ProjectTypeID           int64     `xorm:"NOT NULL DEFAULT 0 INDEX"`
+	ProjectName             string    `xorm:"VARCHAR(255) NOT NULL"`
+	CustomerID              int64     `xorm:"NOT NULL DEFAULT 0 INDEX"`
+	CustomerName            string    `xorm:"VARCHAR(255) NOT NULL"`
+	BrandID                 int64     `xorm:"NOT NULL DEFAULT 0 INDEX"`
+	OwnerID                 int64     `xorm:"NOT NULL INDEX"`
+	ProjectStatus           string    `xorm:"VARCHAR(30) NOT NULL INDEX"`
+	ProjectStage            string    `xorm:"VARCHAR(30) NOT NULL DEFAULT 'demand' INDEX"`
+	ProjectState            string    `xorm:"VARCHAR(30) NOT NULL DEFAULT 'active' INDEX"`
+	StageUpdatedAt          time.Time `xorm:"DATETIME"`
+	Description             string    `xorm:"TEXT"`
+	TargetQuantity          int64     `xorm:"NOT NULL DEFAULT 0"`
+	TargetAmountFen         int64     `xorm:"NOT NULL DEFAULT 0"`
+	OpportunityType         string    `xorm:"VARCHAR(100) NOT NULL DEFAULT ''"`
+	KickoffAt               time.Time `xorm:"DATETIME"`
+	CustomerPainPoints      string    `xorm:"TEXT"`
+	AnnualPurchaseAmountFen int64     `xorm:"NOT NULL DEFAULT 0"`
+	ExpectedGrossMarginBp   int       `xorm:"NOT NULL DEFAULT 0"`
+	TargetLaunchAt          time.Time `xorm:"DATETIME"`
+	CooperationBackground   string    `xorm:"TEXT"`
+	CloseReason             string    `xorm:"TEXT"`
+	CustomerConfirmed       bool      `xorm:"NOT NULL DEFAULT false"`
+	PlanStartAt             time.Time `xorm:"DATETIME"`
+	PlanEndAt               time.Time `xorm:"DATETIME"`
+	IsApproved              bool      `xorm:"NOT NULL DEFAULT true"`
+	CreatedBy               int64     `xorm:"NOT NULL"`
+	CreatedAt               time.Time `xorm:"created"`
+	UpdatedAt               time.Time `xorm:"updated"`
 }
 
 func (Project) TableName() string { return "odm_project" }

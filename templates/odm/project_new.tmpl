@@ -13,7 +13,7 @@
 		<header class="odm-project-new-heading">
 			<div>
 				<h1 class="odm-page-title" id="odm-project-new-title">{{if .IsEdit}}编辑机会点资料{{else}}新增机会点{{end}}</h1>
-				<p>填写客户、负责人和销售目标，建立机会点。</p>
+				<p>填写客户、品牌和合作信息，建立机会点。勾选产品品类后，系统会为尚未建立的品类创建对应线索。</p>
 			</div>
 			<a class="odm-project-secondary-button" href="{{AppSubUrl}}/odm/projects">{{svg "octicon-arrow-left"}} 返回机会点列表</a>
 		</header>
@@ -42,15 +42,15 @@
  {{end}}
  </div>
  <div class="field">
- <label for="odm-new-project-brand">品牌</label>
+ <label for="odm-new-project-brand">品牌 <span class="odm-project-new-required" aria-hidden="true">*</span></label>
  <div class="odm-brand-picker">
- <select id="odm-new-project-brand" name="brand_id" data-current="{{.Form.BrandID}}" aria-describedby="odm-new-project-brand-hint">
- <option value="0">不关联品牌</option>
+ <select id="odm-new-project-brand" name="brand_id" required data-current="{{.Form.BrandID}}" aria-describedby="odm-new-project-brand-hint">
+ <option value="">请选择品牌</option>
  {{range .Brands}}<option value="{{.ID}}" data-customer-id="{{.CustomerID}}" {{if eq $.Form.BrandID .ID}}selected{{end}}>{{.BrandName}}{{if ne .Status "enabled"}}（已停用）{{end}}</option>{{end}}
  </select>
  {{if .CanCreateBrand}}<button type="button" class="odm-project-secondary-button" id="odm-new-project-brand-create">新增品牌</button>{{end}}
  </div>
- <div id="odm-new-project-brand-hint" class="odm-project-new-help">品牌必须属于所选客户，停用品牌不会出现在可选列表。</div>
+ <div id="odm-new-project-brand-hint" class="odm-project-new-help">必须选择属于当前客户的品牌。已有机会点若尚未填写品牌，编辑时需要补全。</div>
  </div>
  <div class="field"><label>机会点负责人{{if not .IsEdit}} *{{end}}</label>
  <input name="owner_name" value="{{.Form.OwnerName}}" required><div class="odm-project-new-help">{{if .IsEdit}}填写系统用户名，负责人同步加入机会点团队。{{else}}填写系统用户名，默认当前用户。{{end}}</div>
@@ -86,14 +86,46 @@
 						<div id="odm-new-project-date-hint" class="odm-project-new-help">日期可留空。两项都填时，结束日期不得早于开始日期。</div>
 					</div>
 					<div class="field">
-						<label for="odm-new-project-quantity">销售数量目标</label>
-						<input id="odm-new-project-quantity" type="number" name="target_quantity" min="0" step="1" value="{{.Form.TargetQuantity}}" aria-describedby="odm-new-project-quantity-hint">
-						<div id="odm-new-project-quantity-hint" class="odm-project-new-help">按整数填写，未设目标可保留 0。</div>
+						<label for="odm-new-project-opportunity-type">机会类型</label>
+						<input id="odm-new-project-opportunity-type" type="text" name="opportunity_type" value="{{.Form.OpportunityType}}" maxlength="100" placeholder="例如 年度合作、主题项目">
 					</div>
 					<div class="field">
-						<label for="odm-new-project-amount">销售金额目标（元）</label>
-						<input id="odm-new-project-amount" type="text" name="target_amount" value="{{.Form.TargetAmount}}" inputmode="decimal" placeholder="例如 120000.00" aria-describedby="odm-new-project-amount-hint">
-						<div id="odm-new-project-amount-hint" class="odm-project-new-help">以元为单位，未设目标可留空。</div>
+						<label for="odm-new-project-kickoff">立项日期</label>
+						<input id="odm-new-project-kickoff" type="date" name="kickoff_at" value="{{.Form.KickoffDate}}">
+					</div>
+					<div class="field">
+						<label for="odm-new-project-annual">预估年度采购额（元）</label>
+						<input id="odm-new-project-annual" type="text" name="annual_purchase_amount" value="{{.Form.AnnualPurchaseAmount}}" inputmode="decimal" placeholder="例如 120000.00">
+						<div class="odm-project-new-help">这是合作层面的采购额，不必按品类再填一遍金额。</div>
+					</div>
+					<div class="field">
+						<label for="odm-new-project-margin">预期毛利率（%）</label>
+						<input id="odm-new-project-margin" type="text" name="expected_gross_margin" value="{{.Form.ExpectedGrossMargin}}" inputmode="decimal" placeholder="例如 30.00">
+					</div>
+					<div class="field">
+						<label for="odm-new-project-launch">目标上市时间</label>
+						<input id="odm-new-project-launch" type="date" name="target_launch_at" value="{{.Form.TargetLaunchDate}}">
+					</div>
+					<div class="field odm-project-new-wide">
+						<label>产品品类</label>
+						<div class="odm-category-options">
+							{{range .ProductCategories}}
+								<label class="odm-category-option"><input type="checkbox" name="product_categories" value="{{.}}" {{if index $.SelectedCategories .}}checked{{end}}> {{.}}</label>
+							{{end}}
+						</div>
+						<div class="odm-project-new-help">勾选后，系统会为尚未创建的品类自动生成一条线索。取消勾选不会删除已有线索。</div>
+					</div>
+					<div class="field odm-project-new-wide">
+						<label for="odm-new-project-pain">客户痛点</label>
+						<textarea id="odm-new-project-pain" name="customer_pain_points" rows="3">{{.Form.CustomerPainPoints}}</textarea>
+					</div>
+					<div class="field odm-project-new-wide">
+						<label for="odm-new-project-background">合作背景</label>
+						<textarea id="odm-new-project-background" name="cooperation_background" rows="3">{{.Form.CooperationBackground}}</textarea>
+					</div>
+					<div class="field odm-project-new-wide">
+						<label for="odm-new-project-close-reason">结项原因</label>
+						<textarea id="odm-new-project-close-reason" name="close_reason" rows="2" placeholder="成单、丢单或暂缓时补充原因，状态仍使用现有阶段与执行状态">{{.Form.CloseReason}}</textarea>
 					</div>
 				</div>
 			</section>
@@ -102,7 +134,7 @@
 				<h2 id="odm-project-new-notes">{{svg "octicon-note" 16}} 机会点说明</h2>
 				<div class="field">
 					<label for="odm-new-project-description">机会点描述</label>
-					<textarea id="odm-new-project-description" name="description" rows="4" placeholder="说明机会点背景、范围和交付要求">{{.Form.Description}}</textarea>
+					<textarea id="odm-new-project-description" name="description" rows="4" placeholder="说明机会点范围和交付要求，合作背景请写在上一栏">{{.Form.Description}}</textarea>
 				</div>
 			</section>
 
@@ -125,6 +157,16 @@
 					<input id="odm-brand-create-name" type="text" name="brand_name" maxlength="255" required>
 				</div>
 				<div class="field">
+					<label for="odm-brand-create-positioning">品牌定位</label>
+					<select id="odm-brand-create-positioning" name="positioning">
+						<option value="">未填写</option>
+						<option value="大众">大众</option>
+						<option value="中端">中端</option>
+						<option value="高端">高端</option>
+						<option value="奢华">奢华</option>
+					</select>
+				</div>
+				<div class="field">
 					<label for="odm-brand-create-logo">品牌 Logo 地址</label>
 					<input id="odm-brand-create-logo" type="text" name="logo_url" maxlength="500" placeholder="https:// 开头的图片地址，可留空">
 				</div>
@@ -145,6 +187,8 @@
 </main>
 
 <style>
+.odm-category-options { display: flex; flex-wrap: wrap; gap: 10px 16px; }
+.odm-category-option { display: inline-flex; align-items: center; gap: 6px; font-weight: 400; }
 .odm-brand-picker { display: flex; gap: 8px; align-items: center; }
 .odm-brand-picker select { flex: 1 1 auto; min-width: 0; }
 .odm-brand-picker .odm-project-secondary-button { white-space: nowrap; }
@@ -179,7 +223,7 @@
 			option.disabled = !visible;
 			if (visible && option.selected) { selectedVisible = true; }
 		});
-		if (resetSelection || !selectedVisible) { brandSelect.value = '0'; }
+		if (resetSelection || !selectedVisible) { brandSelect.value = ''; }
 	};
 
 	filterBrands(false);
@@ -265,4 +309,6 @@
 </script>
 
 {{template "base/footer" .}}
+
+
 

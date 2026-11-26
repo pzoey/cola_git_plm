@@ -24,6 +24,17 @@ func readRequirementFields(ctx *context.Context) odm_service.RequirementInput {
 		Description: ctx.FormTrim("description"), DescriptionFormat: ctx.FormTrim("description_format"), ExpectedResult: ctx.FormTrim("expected_result"),
 		AcceptanceCriteria: ctx.FormTrim("acceptance_criteria"), RequirementType: ctx.FormTrim("requirement_type"),
 		SourceType: ctx.FormTrim("source_type"), CreatedBy: ctx.Doer.ID,
+		BrandID: ctx.FormInt64("brand_id"), BrandPositionNote: ctx.FormTrim("brand_position_note"),
+		ProductCategory: ctx.FormTrim("product_category"), ProductForm: ctx.FormTrim("product_form"),
+		CapacitySpec: ctx.FormTrim("capacity_spec"), Texture: ctx.FormTrim("texture"),
+		Color: ctx.FormTrim("color"), Efficacy: ctx.FormTrim("efficacy"),
+		IngredientPreference: ctx.FormTrim("ingredient_preference"), Packaging: ctx.FormTrim("packaging"),
+		TargetMarket: ctx.FormTrim("target_market"), TargetConsumer: ctx.FormTrim("target_consumer"),
+		SalesChannel: ctx.FormTrim("sales_channel"), CompetitorBenchmark: ctx.FormTrim("competitor_benchmark"),
+		UsageScenario: ctx.FormTrim("usage_scenario"), LaunchMilestone: ctx.FormTrim("launch_milestone"),
+		MarketingSupport: ctx.FormTrim("marketing_support"), WhyChangeSupplier: ctx.FormTrim("why_change_supplier"),
+		DecisionFocus: ctx.FormTrim("decision_focus"), BusinessChallenge: ctx.FormTrim("business_challenge"),
+		WhyChooseUs: ctx.FormTrim("why_choose_us"), DecisionProcess: ctx.FormTrim("decision_process"),
 		SubmitToken: ctx.FormString("submit_token"),
 	}
 }
@@ -123,6 +134,10 @@ func renderRequirementFields(ctx *context.Context, item *odm_model.ProjectRequir
 	ctx.Data["Requirement"], ctx.Data["IsEdit"] = item, item != nil
 	ctx.Data["Form"], ctx.Data["FormOwnerName"] = input, ownerName
 	ctx.Data["Customers"], ctx.Data["Projects"], ctx.Data["ProductVersions"] = customers, visibleProjects, versions
+	ctx.Data["ProductCategories"] = odm_model.ProductCategories
+	if brands, err := odm_service.ListBrandOptions(ctx); err == nil {
+		ctx.Data["Brands"] = brands
+	}
 	if item == nil {
 		ctx.Data["ApprovalSubmitToken"] = odm_service.NewApprovalTraceID()
 	}
@@ -157,6 +172,15 @@ func RequirementEdit(ctx *context.Context) {
 		Title: item.Title, Description: item.Description, DescriptionFormat: item.DescriptionFormat, ExpectedResult: item.ExpectedResult,
 		AcceptanceCriteria: item.AcceptanceCriteria, RequirementType: item.RequirementType, OwnerID: item.OwnerID,
 		SourceType: item.SourceType, SourceMailMessageID: item.SourceMailMessageID, SourceNote: item.SourceNote,
+		BrandID: item.BrandID, BrandPositionNote: item.BrandPositionNote,
+		ProductCategory: item.ProductCategory, ProductForm: item.ProductForm, CapacitySpec: item.CapacitySpec,
+		Texture: item.Texture, Color: item.Color, Efficacy: item.Efficacy,
+		IngredientPreference: item.IngredientPreference, Packaging: item.Packaging,
+		TargetMarket: item.TargetMarket, TargetConsumer: item.TargetConsumer, SalesChannel: item.SalesChannel,
+		CompetitorBenchmark: item.CompetitorBenchmark, UsageScenario: item.UsageScenario,
+		LaunchMilestone: item.LaunchMilestone, MarketingSupport: item.MarketingSupport,
+		WhyChangeSupplier: item.WhyChangeSupplier, DecisionFocus: item.DecisionFocus,
+		BusinessChallenge: item.BusinessChallenge, WhyChooseUs: item.WhyChooseUs, DecisionProcess: item.DecisionProcess,
 	}, ownerName)
 }
 
@@ -195,7 +219,16 @@ func readProjectFields(ctx *context.Context) odm_service.CreateProjectInput {
 		TargetQuantity: ctx.FormInt64("target_quantity"), TargetAmount: ctx.FormTrim("target_amount"),
 		PlanStartDate: ctx.FormTrim("plan_start_at"), PlanEndDate: ctx.FormTrim("plan_end_at"),
 		BrandID: ctx.FormInt64("brand_id"), CreatedBy: ctx.Doer.ID,
-		SubmitToken: ctx.FormString("submit_token"),
+		OpportunityType:       ctx.FormTrim("opportunity_type"),
+		KickoffDate:           ctx.FormTrim("kickoff_at"),
+		CustomerPainPoints:    ctx.FormTrim("customer_pain_points"),
+		AnnualPurchaseAmount:  ctx.FormTrim("annual_purchase_amount"),
+		ExpectedGrossMargin:   ctx.FormTrim("expected_gross_margin"),
+		TargetLaunchDate:      ctx.FormTrim("target_launch_at"),
+		CooperationBackground: ctx.FormTrim("cooperation_background"),
+		CloseReason:           ctx.FormTrim("close_reason"),
+		ProductCategories:     formStringValues(ctx, "product_categories"),
+		SubmitToken:           ctx.FormString("submit_token"),
 	}
 }
 
@@ -229,6 +262,23 @@ func renderProjectFields(ctx *context.Context, item *odm_model.Project, input od
 	ctx.Data["Project"], ctx.Data["IsEdit"] = item, item != nil
 	ctx.Data["Form"], ctx.Data["Customers"], ctx.Data["ProjectTypes"] = input, customers, types
 	ctx.Data["Brands"], ctx.Data["CanCreateBrand"] = brands, odm_service.CanCreateBrand(ctx.Doer)
+	ctx.Data["ProductCategories"] = odm_model.ProductCategories
+	selected := map[string]bool{}
+	for _, category := range input.ProductCategories {
+		if category != "" {
+			selected[category] = true
+		}
+	}
+	if item != nil {
+		if leads, _, err := odm_model.ListLeads(ctx, odm_model.LeadListOptions{ProjectID: item.ID, Page: 1, PageSize: 1000}); err == nil {
+			for _, lead := range leads {
+				if lead.ProductCategory != "" {
+					selected[lead.ProductCategory] = true
+				}
+			}
+		}
+	}
+	ctx.Data["SelectedCategories"] = selected
 	if item == nil {
 		// A fresh token per rendered form keeps a double submit on the same
 		// approval instance instead of creating a second one.
@@ -258,11 +308,24 @@ func ProjectEdit(ctx *context.Context) {
 	if owner, err := user_model.GetUserByID(ctx, item.OwnerID); err == nil {
 		ownerName = owner.Name
 	}
+	kickoff, launch := "", ""
+	if !item.KickoffAt.IsZero() {
+		kickoff = item.KickoffAt.Format("2006-01-02")
+	}
+	if !item.TargetLaunchAt.IsZero() {
+		launch = item.TargetLaunchAt.Format("2006-01-02")
+	}
 	renderProjectFields(ctx, item, odm_service.CreateProjectInput{
 		OwnerName:   ownerName,
 		ProjectCode: item.ProjectCode, ProjectName: item.ProjectName, ProjectTypeID: item.ProjectTypeID,
 		ProjectStatus: item.ProjectStatus, Description: item.Description, TargetQuantity: item.TargetQuantity,
 		TargetAmount: strings.ReplaceAll(odm_service.FormatFen(item.TargetAmountFen), ",", ""), PlanStartDate: start, PlanEndDate: end,
+		BrandID:         item.BrandID,
+		OpportunityType: item.OpportunityType, KickoffDate: kickoff,
+		CustomerPainPoints:   item.CustomerPainPoints,
+		AnnualPurchaseAmount: strings.ReplaceAll(odm_service.FormatFen(item.AnnualPurchaseAmountFen), ",", ""),
+		ExpectedGrossMargin:  odm_service.FormatBasisPoints(item.ExpectedGrossMarginBp),
+		TargetLaunchDate:     launch, CooperationBackground: item.CooperationBackground, CloseReason: item.CloseReason,
 	})
 }
 
@@ -281,6 +344,13 @@ func ProjectUpdate(ctx *context.Context) {
 		ctx.Data["ErrorMsg"] = err.Error()
 		renderProjectFields(ctx, item, input)
 		return
+	}
+	if item, err = odm_model.GetProjectByID(ctx, id); err == nil {
+		if syncErr := odm_service.SyncOpportunityCategoryLeads(ctx, ctx.Doer, item, input.ProductCategories); syncErr != nil {
+			ctx.Flash.Warning("机会点资料已更新，但部分品类线索未创建：" + syncErr.Error())
+			projectRedirect(ctx, id, "")
+			return
+		}
 	}
 	ctx.Flash.Success("机会点资料已更新")
 	projectRedirect(ctx, id, "")
@@ -307,4 +377,14 @@ func ProjectTypeSave(ctx *context.Context) {
 		ctx.Flash.Success("机会点类型已保存")
 	}
 	ctx.Redirect(setting.AppSubURL + "/-/admin/odm/project-types")
+}
+
+func formStringValues(ctx *context.Context, name string) []string {
+	if ctx.Req == nil {
+		return nil
+	}
+	if ctx.Req.Form == nil {
+		_ = ctx.Req.ParseForm()
+	}
+	return ctx.Req.Form[name]
 }

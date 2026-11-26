@@ -194,6 +194,11 @@ func RequirementDetail(ctx *context.Context) {
 	ctx.Data["Requirement"] = item
 	ctx.Data["Customer"] = customer
 	ctx.Data["Project"] = project
+	if item.BrandID > 0 {
+		if brand, brandErr := odm_model.GetBrandByID(ctx, item.BrandID); brandErr == nil {
+			ctx.Data["Brand"] = brand
+		}
+	}
 	ctx.Data["Followups"] = followups
 	ctx.Data["RequirementFollowupTypes"] = followupTypes
 	ctx.Data["Leads"] = odm_service.DecorateLeads(ctx, ctx.Doer, leads)

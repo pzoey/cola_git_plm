@@ -108,13 +108,58 @@
 				</div>
 				<div class="odm-project-new-grid">
 					<div class="field">
-						<label for="odm-lead-quantity">目标数量</label>
-						<input id="odm-lead-quantity" type="number" name="target_quantity" min="0" step="1" value="{{.Form.TargetQuantity}}">
+						<label for="odm-lead-category">产品品类</label>
+						<select id="odm-lead-category" name="product_category">
+							<option value="">未填写</option>
+							{{range .ProductCategories}}<option value="{{.}}" {{if eq $.Form.ProductCategory .}}selected{{end}}>{{.}}</option>{{end}}
+						</select>
+						<div class="odm-project-new-help">若关联了已填写品类的需求，保存时会自动带入空缺的品类。</div>
+					</div>
+					<div class="field">
+						<label for="odm-lead-first-qty">首批订单量</label>
+						<input id="odm-lead-first-qty" type="number" name="first_order_quantity" min="0" step="1" value="{{.Form.FirstOrderQuantity}}">
+					</div>
+					<div class="field">
+						<label for="odm-lead-annual-qty">预估年采购量</label>
+						<input id="odm-lead-annual-qty" type="number" name="annual_quantity" min="0" step="1" value="{{if .Form.AnnualQuantity}}{{.Form.AnnualQuantity}}{{else}}{{.Form.TargetQuantity}}{{end}}">
+						<div class="odm-project-new-help">历史「目标数量」会迁移到预估年采购量，不再单独填写。</div>
+					</div>
+					<div class="field">
+						<label for="odm-lead-retail">目标零售价（元）</label>
+						<input id="odm-lead-retail" type="text" name="target_retail_price" value="{{.FormTargetRetailPrice}}" inputmode="decimal" placeholder="例如 99.00">
+					</div>
+					<div class="field">
+						<label for="odm-lead-factory">出厂价（元）</label>
+						<input id="odm-lead-factory" type="text" name="factory_price" value="{{.FormFactoryPrice}}" inputmode="decimal" placeholder="例如 35.00">
 					</div>
 					<div class="field">
 						<label for="odm-lead-amount">预计金额（元）</label>
 						<input id="odm-lead-amount" type="text" name="expected_amount" value="{{.FormExpectedAmount}}" placeholder="例如 120000.00">
-						<div class="odm-project-new-help">界面按元填写，系统按分存储，规则与机会点金额一致。</div>
+						<div class="odm-project-new-help">请手工填写预计金额。出厂价乘以数量仅供参考，不会自动覆盖这里的数字。</div>
+					</div>
+					<div class="field">
+						<label for="odm-lead-rate">转化概率（%）</label>
+						<input id="odm-lead-rate" type="number" name="conversion_rate" min="0" max="100" step="1" value="{{.Form.ConversionRate}}">
+					</div>
+					<div class="field">
+						<label for="odm-lead-mode">合作方式</label>
+						<select id="odm-lead-mode" name="cooperation_mode">
+							<option value="">未填写</option>
+							{{range .CooperationModes}}<option value="{{.}}" {{if eq $.Form.CooperationMode .}}selected{{end}}>{{.}}</option>{{end}}
+						</select>
+					</div>
+					<div class="field">
+						<label for="odm-lead-payment">付款方式</label>
+						<input id="odm-lead-payment" type="text" name="payment_terms" value="{{.Form.PaymentTerms}}" maxlength="255">
+					</div>
+					<div class="field">
+						<label for="odm-lead-delivery">交期要求</label>
+						<input id="odm-lead-delivery" type="text" name="delivery_requirement" value="{{.Form.DeliveryRequirement}}" maxlength="255">
+						<div class="odm-project-new-help">这是交期说明，与预计成交时间不是同一项。</div>
+					</div>
+					<div class="field">
+						<label for="odm-lead-moq">MOQ 要求</label>
+						<input id="odm-lead-moq" type="text" name="moq_requirement" value="{{.Form.MOQRequirement}}" maxlength="255">
 					</div>
 					<div class="field">
 						<label for="odm-lead-close">预计成交时间</label>
@@ -184,3 +229,5 @@
 })();
 </script>
 {{template "base/footer" .}}
+
+

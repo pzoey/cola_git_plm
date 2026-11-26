@@ -48,6 +48,13 @@
 					<input id="odm-brand-edit-name" type="text" name="brand_name" value="{{.BrandForm.BrandName}}" maxlength="255" required>
 				</div>
 				<div class="field">
+					<label for="odm-brand-edit-positioning">品牌定位</label>
+					<select id="odm-brand-edit-positioning" name="positioning">
+						<option value="">未填写</option>
+						{{range .BrandPositionings}}<option value="{{.}}" {{if eq $.BrandForm.Positioning .}}selected{{end}}>{{.}}</option>{{end}}
+					</select>
+				</div>
+				<div class="field">
 					<label for="odm-brand-edit-logo">品牌 Logo 地址</label>
 					<input id="odm-brand-edit-logo" type="text" name="logo_url" value="{{.BrandForm.LogoURL}}" maxlength="500" placeholder="https:// 开头的图片地址，可留空">
 				</div>
@@ -73,3 +80,5 @@
 </main>
 
 {{template "base/footer" .}}
+
+

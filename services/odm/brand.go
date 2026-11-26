@@ -25,6 +25,7 @@ type BrandInput struct {
 	BrandName   string
 	Description string
 	LogoURL     string
+	Positioning string
 	Status      string
 	// SubmitToken is the rendered form token; it makes a double submit a single
 	// approval instance.
@@ -35,6 +36,7 @@ func (input *BrandInput) normalize() {
 	input.BrandName = strings.TrimSpace(input.BrandName)
 	input.Description = strings.TrimSpace(input.Description)
 	input.LogoURL = strings.TrimSpace(input.LogoURL)
+	input.Positioning = strings.TrimSpace(input.Positioning)
 	input.Status = strings.TrimSpace(input.Status)
 	if input.Status == "" {
 		input.Status = odm_model.BrandStatusEnabled
@@ -56,6 +58,9 @@ func (input BrandInput) Validate() error {
 	}
 	if !odm_model.IsValidBrandStatus(input.Status) {
 		return fmt.Errorf("品牌状态不正确")
+	}
+	if !odm_model.IsValidBrandPositioning(input.Positioning) {
+		return fmt.Errorf("品牌定位不正确")
 	}
 	if input.LogoURL != "" {
 		if utf8.RuneCountInString(input.LogoURL) > 500 {
@@ -211,6 +216,7 @@ func CreateBrand(ctx context.Context, actor *user_model.User, input BrandInput) 
 				BrandName:   input.BrandName,
 				Description: input.Description,
 				LogoURL:     input.LogoURL,
+				Positioning: input.Positioning,
 				Status:      input.Status,
 				IsApproved:  !pending,
 				CreatedBy:   actor.ID,
@@ -283,6 +289,7 @@ func UpdateBrand(ctx context.Context, actor *user_model.User, id int64, input Br
 		brand.BrandName = input.BrandName
 		brand.Description = input.Description
 		brand.LogoURL = input.LogoURL
+		brand.Positioning = input.Positioning
 		brand.Status = input.Status
 		return odm_model.UpdateBrand(ctx, brand)
 	})

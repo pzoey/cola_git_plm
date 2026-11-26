@@ -59,6 +59,10 @@
 					<div class="odm-brand-detail-value"><a href="{{AppSubUrl}}/odm/customers/{{.BrandCustomer.ID}}">{{.BrandCustomer.CustomerName}}</a></div>
 				</div>
 				<div>
+					<div class="odm-brand-detail-label">品牌定位</div>
+					<div class="odm-brand-detail-value">{{if .Brand.Positioning}}{{.Brand.Positioning}}{{else}}未填写{{end}}</div>
+				</div>
+				<div>
 					<div class="odm-brand-detail-label">品牌状态</div>
 					<div class="odm-brand-detail-value">{{if eq .Brand.Status "enabled"}}启用{{else}}停用{{end}}</div>
 				</div>
@@ -93,3 +97,5 @@
 </main>
 
 {{template "base/footer" .}}
+
+

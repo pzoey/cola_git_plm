@@ -494,6 +494,7 @@ func prepareMigrationTasks() []*migration {
 		newMigration(414, "Add ODM approval task", v30.AddODMApprovalTask),
 		newMigration(415, "Add ODM approval record", v30.AddODMApprovalRecord),
 		newMigration(416, "Add ODM business change record", v30.AddODMBusinessChangeRecord),
+		newMigration(417, "Add ODM opportunity requirement lead commercial fields", v30.AddODMOpportunityCommercialFields),
 	}
 	return preparedMigrations
 }

@@ -14,7 +14,7 @@
 			<div class="odm-project-list-heading-main">
 				<div class="odm-project-list-eyebrow"><span aria-hidden="true"></span> 销售业务 · 线索</div>
 				<h1 class="odm-page-title">线索</h1>
-				<p class="odm-page-desc">记录客户针对产品版本的销售预期、目标数量与预计成交安排。产品版本可在创建后再补充。</p>
+				<p class="odm-page-desc">记录客户针对产品品类的销售预期、转化概率与预计成交安排。产品版本可在创建后再补充。</p>
 			</div>
 			<div class="odm-page-actions">
 				<a class="odm-project-primary-button" href="{{AppSubUrl}}/odm/leads/new">{{svg "octicon-plus"}} 新建线索</a>
@@ -67,8 +67,11 @@
 								<th scope="col">客户</th>
 								<th scope="col">关联需求</th>
 								<th scope="col">机会点</th>
+								<th scope="col">产品品类</th>
 								<th scope="col">产品版本</th>
 								<th scope="col">预计金额</th>
+								<th scope="col">转化概率</th>
+								<th scope="col">加权目标</th>
 								<th scope="col">状态</th>
 								<th scope="col">最近更新</th>
 							</tr>
@@ -85,8 +88,11 @@
 									</td>
 									<td>{{if $item.RequirementID}}<a href="{{AppSubUrl}}/odm/requirements/{{$item.RequirementID}}">{{if $item.RequirementTitle}}{{$item.RequirementTitle}}{{else}}需求 #{{$item.RequirementID}}{{end}}</a>{{else}}<span class="odm-project-unset">未关联</span>{{end}}</td>
 									<td>{{if $item.ProjectID}}<a href="{{AppSubUrl}}/odm/projects/{{$item.ProjectID}}">{{if $item.ProjectName}}{{$item.ProjectName}}{{else}}机会点 #{{$item.ProjectID}}{{end}}</a>{{else}}<span class="odm-project-unset">未归属</span>{{end}}</td>
+									<td>{{if $item.ProductCategory}}{{$item.ProductCategory}}{{else}}<span class="odm-project-unset">未填写</span>{{end}}</td>
 									<td>{{if $item.ProductVersionID}}{{if $item.ProductName}}{{$item.ProductName}} · {{end}}{{if $item.VersionName}}{{$item.VersionName}}{{else}}{{$item.VersionCode}}{{end}}{{else}}<span class="odm-project-unset">未选择</span>{{end}}</td>
 									<td>{{$item.ExpectedAmountText}}</td>
+									<td>{{$item.ConversionRate}}%</td>
+									<td>{{$item.WeightedAmountText}}</td>
 									<td><span class="ui mini label">{{$item.StatusLabel}}</span></td>
 									<td>{{DateUtils.TimeSince $item.UpdatedAt}}</td>
 								</tr>
@@ -104,3 +110,5 @@
 	</div>
 </main>
 {{template "base/footer" .}}
+
+

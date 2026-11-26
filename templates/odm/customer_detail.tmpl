@@ -128,6 +128,16 @@
                   <input id="odm-customer-brand-name" type="text" name="brand_name" maxlength="255" required>
                 </div>
                 <div class="field">
+                  <label for="odm-customer-brand-positioning">品牌定位</label>
+                  <select id="odm-customer-brand-positioning" name="positioning">
+                    <option value="">未填写</option>
+                    <option value="大众">大众</option>
+                    <option value="中端">中端</option>
+                    <option value="高端">高端</option>
+                    <option value="奢华">奢华</option>
+                  </select>
+                </div>
+                <div class="field">
                   <label for="odm-customer-brand-logo">品牌 Logo 地址</label>
                   <input id="odm-customer-brand-logo" type="text" name="logo_url" maxlength="500" placeholder="https:// 开头的图片地址，可留空">
                 </div>
@@ -223,6 +233,10 @@
           <div class="odm-customer-fields">
             <div class="odm-customer-field"><div class="odm-customer-field-label">客户编码</div><div class="odm-customer-field-value"><code>{{.Customer.CustomerCode}}</code></div></div>
             <div class="odm-customer-field"><div class="odm-customer-field-label">国家 / 地区</div><div class="odm-customer-field-value">{{if .Customer.Country}}{{.Customer.Country}}{{else}}<span class="odm-customer-muted">未填写</span>{{end}}</div></div>
+            <div class="odm-customer-field"><div class="odm-customer-field-label">客户类型</div><div class="odm-customer-field-value">{{if .Customer.CustomerType}}{{.Customer.CustomerType}}{{else}}<span class="odm-customer-muted">未填写</span>{{end}}</div></div>
+            <div class="odm-customer-field"><div class="odm-customer-field-label">合作状态</div><div class="odm-customer-field-value">{{if .Customer.CooperationStatus}}{{.Customer.CooperationStatus}}{{else}}<span class="odm-customer-muted">未填写</span>{{end}}</div></div>
+            <div class="odm-customer-field"><div class="odm-customer-field-label">所属市场</div><div class="odm-customer-field-value">{{if .Customer.Market}}{{.Customer.Market}}{{else}}<span class="odm-customer-muted">未填写</span>{{end}}</div></div>
+            <div class="odm-customer-field"><div class="odm-customer-field-label">规模</div><div class="odm-customer-field-value">{{if .Customer.Scale}}{{.Customer.Scale}}{{else}}<span class="odm-customer-muted">未填写</span>{{end}}</div></div>
           </div>
         </section>
         <section class="odm-customer-card" aria-labelledby="odm-customer-contact">
@@ -278,4 +292,6 @@
 </dialog>
 {{end}}
 {{template "base/footer" .}}
+
+
 

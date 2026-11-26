@@ -16,17 +16,27 @@ import (
 )
 
 type LeadInput struct {
-	Name             string
-	CustomerID       int64
-	RequirementID    int64
-	ProjectID        int64
-	ProductVersionID int64
-	SalesExpectation string
-	TargetQuantity   int
-	ExpectedAmount   string
-	ExpectedCloseAt  string
-	OwnerID          int64
-	CreatedBy        int64
+	Name                string
+	CustomerID          int64
+	RequirementID       int64
+	ProjectID           int64
+	ProductVersionID    int64
+	SalesExpectation    string
+	TargetQuantity      int
+	ProductCategory     string
+	FirstOrderQuantity  int
+	AnnualQuantity      int
+	TargetRetailPrice   string
+	FactoryPrice        string
+	PaymentTerms        string
+	DeliveryRequirement string
+	MOQRequirement      string
+	CooperationMode     string
+	ConversionRate      int
+	ExpectedAmount      string
+	ExpectedCloseAt     string
+	OwnerID             int64
+	CreatedBy           int64
 	// SubmitToken is the rendered form token; it makes a double submit a single
 	// approval instance.
 	SubmitToken string
@@ -34,20 +44,24 @@ type LeadInput struct {
 
 type LeadView struct {
 	*odm_model.Lead
-	StatusLabel         string
-	OwnerName           string
-	CustomerName        string
-	CustomerCode        string
-	RequirementTitle    string
-	RequirementCode     string
-	ProjectName         string
-	ProjectCode         string
-	ProductID           int64
-	ProductName         string
-	VersionCode         string
-	VersionName         string
-	ExpectedAmountText  string
-	ExpectedCloseAtText string
+	StatusLabel           string
+	OwnerName             string
+	CustomerName          string
+	CustomerCode          string
+	RequirementTitle      string
+	RequirementCode       string
+	ProjectName           string
+	ProjectCode           string
+	ProductID             int64
+	ProductName           string
+	VersionCode           string
+	VersionName           string
+	ExpectedAmountText    string
+	ExpectedCloseAtText   string
+	TargetRetailPriceText string
+	FactoryPriceText      string
+	WeightedAmountText    string
+	Requirement           *odm_model.ProjectRequirement
 }
 
 // CanReadLead delegates to the unified data scope of the lead object, so the
@@ -82,7 +96,7 @@ func GetReadableLead(ctx context.Context, doer *user_model.User, id int64) (*odm
 	return lead, nil
 }
 
-func validateLeadAssociations(ctx context.Context, input LeadInput) error {
+func validateLeadAssociations(ctx context.Context, input *LeadInput) error {
 	if input.CustomerID <= 0 {
 		return fmt.Errorf("请选择客户")
 	}
@@ -96,6 +110,9 @@ func validateLeadAssociations(ctx context.Context, input LeadInput) error {
 		}
 		if requirement.CustomerID != input.CustomerID {
 			return fmt.Errorf("关联需求必须属于同一客户")
+		}
+		if strings.TrimSpace(input.ProductCategory) == "" && requirement.ProductCategory != "" {
+			input.ProductCategory = requirement.ProductCategory
 		}
 	}
 	if input.ProjectID > 0 {
@@ -124,8 +141,26 @@ func normalizeLeadInput(input *LeadInput) (int64, *time.Time, error) {
 	if utf8.RuneCountInString(input.Name) > 255 {
 		return 0, nil, fmt.Errorf("线索名称须为 1 至 255 字")
 	}
-	if input.TargetQuantity < 0 {
-		return 0, nil, fmt.Errorf("目标数量不能为负数")
+	input.ProductCategory = strings.TrimSpace(input.ProductCategory)
+	input.PaymentTerms = strings.TrimSpace(input.PaymentTerms)
+	input.DeliveryRequirement = strings.TrimSpace(input.DeliveryRequirement)
+	input.MOQRequirement = strings.TrimSpace(input.MOQRequirement)
+	input.CooperationMode = strings.TrimSpace(input.CooperationMode)
+	if input.AnnualQuantity == 0 && input.TargetQuantity > 0 {
+		input.AnnualQuantity = input.TargetQuantity
+	}
+	input.TargetQuantity = input.AnnualQuantity
+	if input.FirstOrderQuantity < 0 || input.AnnualQuantity < 0 || input.TargetQuantity < 0 {
+		return 0, nil, fmt.Errorf("订单数量不能为负数")
+	}
+	if !odm_model.IsValidProductCategory(input.ProductCategory) {
+		return 0, nil, fmt.Errorf("产品品类不正确")
+	}
+	if !odm_model.IsValidCooperationMode(input.CooperationMode) {
+		return 0, nil, fmt.Errorf("合作方式不正确")
+	}
+	if input.ConversionRate < 0 || input.ConversionRate > 100 {
+		return 0, nil, fmt.Errorf("转化概率须在 0 至 100 之间")
 	}
 	if input.OwnerID <= 0 || input.CreatedBy <= 0 {
 		return 0, nil, fmt.Errorf("线索负责人不正确")
@@ -159,7 +194,11 @@ func CreateLead(ctx context.Context, doer *user_model.User, input LeadInput) (*o
 	if err != nil {
 		return nil, err
 	}
-	if err := validateLeadAssociations(ctx, input); err != nil {
+	if err := validateLeadAssociations(ctx, &input); err != nil {
+		return nil, err
+	}
+	retailFen, factoryFen, err := parseLeadPrices(&input)
+	if err != nil {
 		return nil, err
 	}
 	if input.ProjectID > 0 {
@@ -180,20 +219,30 @@ func CreateLead(ctx context.Context, doer *user_model.User, input LeadInput) (*o
 		SubmitToken:  input.SubmitToken,
 		Store: func(ctx context.Context, pending bool) (int64, string, error) {
 			lead := &odm_model.Lead{
-				LeadCode:          fmt.Sprintf("LEAD-%d", time.Now().UnixNano()),
-				Name:              input.Name,
-				CustomerID:        input.CustomerID,
-				RequirementID:     input.RequirementID,
-				ProjectID:         input.ProjectID,
-				ProductVersionID:  input.ProductVersionID,
-				SalesExpectation:  input.SalesExpectation,
-				TargetQuantity:    input.TargetQuantity,
-				ExpectedAmountFen: amountFen,
-				ExpectedCloseAt:   closeAt,
-				OwnerID:           input.OwnerID,
-				Status:            odm_model.LeadStatusOpen,
-				IsApproved:        !pending,
-				CreatedBy:         input.CreatedBy,
+				LeadCode:             fmt.Sprintf("LEAD-%d", time.Now().UnixNano()),
+				Name:                 input.Name,
+				CustomerID:           input.CustomerID,
+				RequirementID:        input.RequirementID,
+				ProjectID:            input.ProjectID,
+				ProductVersionID:     input.ProductVersionID,
+				SalesExpectation:     input.SalesExpectation,
+				TargetQuantity:       input.TargetQuantity,
+				ProductCategory:      input.ProductCategory,
+				FirstOrderQuantity:   input.FirstOrderQuantity,
+				AnnualQuantity:       input.AnnualQuantity,
+				TargetRetailPriceFen: retailFen,
+				FactoryPriceFen:      factoryFen,
+				PaymentTerms:         input.PaymentTerms,
+				DeliveryRequirement:  input.DeliveryRequirement,
+				MOQRequirement:       input.MOQRequirement,
+				CooperationMode:      input.CooperationMode,
+				ConversionRate:       input.ConversionRate,
+				ExpectedAmountFen:    amountFen,
+				ExpectedCloseAt:      closeAt,
+				OwnerID:              input.OwnerID,
+				Status:               odm_model.LeadStatusOpen,
+				IsApproved:           !pending,
+				CreatedBy:            input.CreatedBy,
 			}
 			if _, err := db.GetEngine(ctx).Insert(lead); err != nil {
 				return 0, "", fmt.Errorf("创建线索失败：%w", err)
@@ -226,7 +275,11 @@ func UpdateLead(ctx context.Context, doer *user_model.User, id int64, input Lead
 	if err != nil {
 		return err
 	}
-	if err := validateLeadAssociations(ctx, input); err != nil {
+	if err := validateLeadAssociations(ctx, &input); err != nil {
+		return err
+	}
+	retailFen, factoryFen, err := parseLeadPrices(&input)
+	if err != nil {
 		return err
 	}
 	if input.ProjectID > 0 && input.ProjectID != lead.ProjectID {
@@ -246,12 +299,25 @@ func UpdateLead(ctx context.Context, doer *user_model.User, id int64, input Lead
 	lead.ProductVersionID = input.ProductVersionID
 	lead.SalesExpectation = input.SalesExpectation
 	lead.TargetQuantity = input.TargetQuantity
+	lead.ProductCategory = input.ProductCategory
+	lead.FirstOrderQuantity = input.FirstOrderQuantity
+	lead.AnnualQuantity = input.AnnualQuantity
+	lead.TargetRetailPriceFen = retailFen
+	lead.FactoryPriceFen = factoryFen
+	lead.PaymentTerms = input.PaymentTerms
+	lead.DeliveryRequirement = input.DeliveryRequirement
+	lead.MOQRequirement = input.MOQRequirement
+	lead.CooperationMode = input.CooperationMode
+	lead.ConversionRate = input.ConversionRate
 	lead.ExpectedAmountFen = amountFen
 	lead.ExpectedCloseAt = closeAt
 	lead.OwnerID = input.OwnerID
 	_, err = db.GetEngine(ctx).ID(id).Cols(
 		"name", "customer_id", "requirement_id", "project_id", "product_version_id",
-		"sales_expectation", "target_quantity", "expected_amount_fen", "expected_close_at", "owner_id",
+		"sales_expectation", "target_quantity", "product_category", "first_order_quantity", "annual_quantity",
+		"target_retail_price_fen", "factory_price_fen", "payment_terms", "delivery_requirement",
+		"moq_requirement", "cooperation_mode", "conversion_rate",
+		"expected_amount_fen", "expected_close_at", "owner_id",
 	).Update(lead)
 	if err != nil {
 		return fmt.Errorf("更新线索失败：%w", err)
@@ -259,7 +325,7 @@ func UpdateLead(ctx context.Context, doer *user_model.User, id int64, input Lead
 	return nil
 }
 
-func AddLeadFollowup(ctx context.Context, doer *user_model.User, leadID int64, content, nextStep, statusAfter string) error {
+func AddLeadFollowup(ctx context.Context, doer *user_model.User, leadID int64, content, nextStep, statusAfter string, conversionRate int) error {
 	content = strings.TrimSpace(content)
 	if content == "" {
 		return fmt.Errorf("进展内容不能为空")
@@ -275,19 +341,29 @@ func AddLeadFollowup(ctx context.Context, doer *user_model.User, leadID int64, c
 		if err != nil {
 			return err
 		}
+		if conversionRate < -1 || conversionRate > 100 {
+			return fmt.Errorf("转化概率须在 0 至 100 之间，留空表示不修改")
+		}
 		record := &odm_model.LeadFollowup{
-			LeadID:       leadID,
-			Content:      content,
-			NextStep:     strings.TrimSpace(nextStep),
-			StatusBefore: lead.Status,
-			StatusAfter:  statusAfter,
-			CreatedBy:    doer.ID,
+			LeadID:         leadID,
+			Content:        content,
+			NextStep:       strings.TrimSpace(nextStep),
+			ConversionRate: conversionRate,
+			StatusBefore:   lead.Status,
+			StatusAfter:    statusAfter,
+			CreatedBy:      doer.ID,
 		}
 		if _, err := db.GetEngine(ctx).Insert(record); err != nil {
 			return fmt.Errorf("保存线索进展失败：%w", err)
 		}
+		leadUpdate := &odm_model.Lead{Status: statusAfter, UpdatedAt: time.Now()}
+		cols := []string{"status", "updated_at"}
+		if conversionRate >= 0 {
+			leadUpdate.ConversionRate = conversionRate
+			cols = append(cols, "conversion_rate")
+		}
 		affected, err := db.GetEngine(ctx).ID(leadID).Where("status = ?", lead.Status).
-			Cols("status", "updated_at").Update(&odm_model.Lead{Status: statusAfter, UpdatedAt: time.Now()})
+			Cols(cols...).Update(leadUpdate)
 		if err != nil {
 			return fmt.Errorf("更新线索状态失败：%w", err)
 		}
@@ -333,10 +409,17 @@ func DeleteLead(ctx context.Context, doer *user_model.User, id int64) error {
 
 func decorateLead(ctx context.Context, doer *user_model.User, lead *odm_model.Lead) *LeadView {
 	view := &LeadView{
-		Lead:               lead,
-		StatusLabel:        odm_model.LeadStatusLabel(lead.Status),
-		ExpectedAmountText: FormatFen(lead.ExpectedAmountFen),
-		OwnerName:          resolveUserDisplayName(ctx, lead.OwnerID),
+		Lead:                  lead,
+		StatusLabel:           odm_model.LeadStatusLabel(lead.Status),
+		ExpectedAmountText:    FormatFen(lead.ExpectedAmountFen),
+		TargetRetailPriceText: FormatFen(lead.TargetRetailPriceFen),
+		FactoryPriceText:      FormatFen(lead.FactoryPriceFen),
+		OwnerName:             resolveUserDisplayName(ctx, lead.OwnerID),
+	}
+	if lead.ExpectedAmountFen > 0 && lead.ConversionRate > 0 {
+		view.WeightedAmountText = FormatFen(lead.ExpectedAmountFen * int64(lead.ConversionRate) / 100)
+	} else {
+		view.WeightedAmountText = FormatFen(0)
 	}
 	if lead.ExpectedCloseAt != nil && !lead.ExpectedCloseAt.IsZero() {
 		view.ExpectedCloseAtText = lead.ExpectedCloseAt.Format("2006-01-02")
@@ -349,6 +432,7 @@ func decorateLead(ctx context.Context, doer *user_model.User, lead *odm_model.Le
 		if requirement, err := odm_model.GetProjectRequirementByID(ctx, lead.RequirementID); err == nil {
 			view.RequirementTitle = requirement.Title
 			view.RequirementCode = requirement.RequirementCode
+			view.Requirement = requirement
 		}
 	}
 	if lead.ProjectID > 0 {
@@ -395,4 +479,56 @@ func GetLeadView(ctx context.Context, doer *user_model.User, id int64) (*LeadVie
 		return nil, err
 	}
 	return decorateLead(ctx, doer, lead), nil
+}
+
+func parseLeadPrices(input *LeadInput) (retailFen, factoryFen int64, err error) {
+	retailFen, err = ParseYuanToFen(input.TargetRetailPrice)
+	if err != nil {
+		return 0, 0, fmt.Errorf("目标零售价格式不正确")
+	}
+	factoryFen, err = ParseYuanToFen(input.FactoryPrice)
+	if err != nil {
+		return 0, 0, fmt.Errorf("出厂价格式不正确")
+	}
+	return retailFen, factoryFen, nil
+}
+
+// SyncOpportunityCategoryLeads creates a lead for each selected product category
+// that does not already exist on the opportunity. Existing leads are left in place.
+func SyncOpportunityCategoryLeads(ctx context.Context, doer *user_model.User, project *odm_model.Project, categories []string) error {
+	if doer == nil || project == nil || project.ID <= 0 {
+		return fmt.Errorf("机会点或当前用户无效")
+	}
+	categories = odm_model.NormalizeProductCategories(categories)
+	if len(categories) == 0 {
+		return nil
+	}
+	existing, _, err := odm_model.ListLeads(ctx, odm_model.LeadListOptions{ProjectID: project.ID, Page: 1, PageSize: 1000})
+	if err != nil {
+		return err
+	}
+	have := make(map[string]bool, len(existing))
+	for _, lead := range existing {
+		if lead.ProductCategory != "" {
+			have[lead.ProductCategory] = true
+		}
+	}
+	var firstErr error
+	for _, category := range categories {
+		if have[category] {
+			continue
+		}
+		_, err := CreateLead(ctx, doer, LeadInput{
+			Name:            project.ProjectName + " · " + category,
+			CustomerID:      project.CustomerID,
+			ProjectID:       project.ID,
+			ProductCategory: category,
+			OwnerID:         project.OwnerID,
+			CreatedBy:       doer.ID,
+		})
+		if err != nil && firstErr == nil {
+			firstErr = fmt.Errorf("创建品类「%s」线索失败：%w", category, err)
+		}
+	}
+	return firstErr
 }

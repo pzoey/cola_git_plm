@@ -52,23 +52,33 @@ func LeadStatusLabel(status string) string {
 }
 
 type Lead struct {
-	ID                int64      `xorm:"pk autoincr"`
-	LeadCode          string     `xorm:"VARCHAR(100) NOT NULL UNIQUE"`
-	Name              string     `xorm:"VARCHAR(255) NOT NULL"`
-	CustomerID        int64      `xorm:"NOT NULL INDEX"`
-	RequirementID     int64      `xorm:"NOT NULL DEFAULT 0 INDEX"`
-	ProjectID         int64      `xorm:"NOT NULL DEFAULT 0 INDEX"`
-	ProductVersionID  int64      `xorm:"NOT NULL DEFAULT 0 INDEX"`
-	SalesExpectation  string     `xorm:"TEXT"`
-	TargetQuantity    int        `xorm:"NOT NULL DEFAULT 0"`
-	ExpectedAmountFen int64      `xorm:"NOT NULL DEFAULT 0"`
-	ExpectedCloseAt   *time.Time `xorm:"DATETIME"`
-	OwnerID           int64      `xorm:"NOT NULL INDEX"`
-	Status            string     `xorm:"VARCHAR(30) NOT NULL INDEX"`
-	IsApproved        bool       `xorm:"NOT NULL DEFAULT true"`
-	CreatedBy         int64      `xorm:"NOT NULL INDEX"`
-	CreatedAt         time.Time  `xorm:"created"`
-	UpdatedAt         time.Time  `xorm:"updated"`
+	ID                   int64      `xorm:"pk autoincr"`
+	LeadCode             string     `xorm:"VARCHAR(100) NOT NULL UNIQUE"`
+	Name                 string     `xorm:"VARCHAR(255) NOT NULL"`
+	CustomerID           int64      `xorm:"NOT NULL INDEX"`
+	RequirementID        int64      `xorm:"NOT NULL DEFAULT 0 INDEX"`
+	ProjectID            int64      `xorm:"NOT NULL DEFAULT 0 INDEX"`
+	ProductVersionID     int64      `xorm:"NOT NULL DEFAULT 0 INDEX"`
+	SalesExpectation     string     `xorm:"TEXT"`
+	TargetQuantity       int        `xorm:"NOT NULL DEFAULT 0"`
+	ProductCategory      string     `xorm:"VARCHAR(50) NOT NULL DEFAULT '' INDEX"`
+	FirstOrderQuantity   int        `xorm:"NOT NULL DEFAULT 0"`
+	AnnualQuantity       int        `xorm:"NOT NULL DEFAULT 0"`
+	TargetRetailPriceFen int64      `xorm:"NOT NULL DEFAULT 0"`
+	FactoryPriceFen      int64      `xorm:"NOT NULL DEFAULT 0"`
+	PaymentTerms         string     `xorm:"VARCHAR(255) NOT NULL DEFAULT ''"`
+	DeliveryRequirement  string     `xorm:"TEXT"`
+	MOQRequirement       string     `xorm:"VARCHAR(255) NOT NULL DEFAULT ''"`
+	CooperationMode      string     `xorm:"VARCHAR(30) NOT NULL DEFAULT ''"`
+	ConversionRate       int        `xorm:"NOT NULL DEFAULT 0"`
+	ExpectedAmountFen    int64      `xorm:"NOT NULL DEFAULT 0"`
+	ExpectedCloseAt      *time.Time `xorm:"DATETIME"`
+	OwnerID              int64      `xorm:"NOT NULL INDEX"`
+	Status               string     `xorm:"VARCHAR(30) NOT NULL INDEX"`
+	IsApproved           bool       `xorm:"NOT NULL DEFAULT true"`
+	CreatedBy            int64      `xorm:"NOT NULL INDEX"`
+	CreatedAt            time.Time  `xorm:"created"`
+	UpdatedAt            time.Time  `xorm:"updated"`
 }
 
 func (Lead) TableName() string { return "odm_lead" }
@@ -78,6 +88,7 @@ type LeadFollowup struct {
 	LeadID            int64     `xorm:"NOT NULL INDEX"`
 	Content           string    `xorm:"TEXT NOT NULL"`
 	NextStep          string    `xorm:"TEXT"`
+	ConversionRate    int       `xorm:"NOT NULL DEFAULT -1"`
 	StatusBefore      string    `xorm:"VARCHAR(30) NOT NULL DEFAULT ''"`
 	StatusAfter       string    `xorm:"VARCHAR(30) NOT NULL DEFAULT ''"`
 	CreatedBy         int64     `xorm:"NOT NULL INDEX"`
@@ -287,4 +298,36 @@ func FindCustomersByContactEmail(ctx context.Context, email string) ([]*Customer
 		return nil, fmt.Errorf("按联系邮箱查找客户失败: %w", err)
 	}
 	return items, nil
+}
+
+// LeadProjectTotal is the rolled-up commercial amount of leads under one opportunity.
+type LeadProjectTotal struct {
+	ProjectID   int64
+	LeadCount   int64
+	AmountFen   int64
+	WeightedFen int64
+}
+
+// SumLeadsByProjectIDs aggregates expected amount and weighted sales target
+// (expected amount × conversion rate / 100) for each opportunity.
+func SumLeadsByProjectIDs(ctx context.Context, projectIDs []int64) (map[int64]LeadProjectTotal, error) {
+	result := make(map[int64]LeadProjectTotal, len(projectIDs))
+	if len(projectIDs) == 0 {
+		return result, nil
+	}
+	var leads []Lead
+	if err := db.GetEngine(ctx).In("project_id", projectIDs).Where("project_id > ?", 0).Find(&leads); err != nil {
+		return nil, err
+	}
+	for _, lead := range leads {
+		item := result[lead.ProjectID]
+		item.ProjectID = lead.ProjectID
+		item.LeadCount++
+		item.AmountFen += lead.ExpectedAmountFen
+		if lead.ConversionRate > 0 && lead.ExpectedAmountFen > 0 {
+			item.WeightedFen += lead.ExpectedAmountFen * int64(lead.ConversionRate) / 100
+		}
+		result[lead.ProjectID] = item
+	}
+	return result, nil
 }

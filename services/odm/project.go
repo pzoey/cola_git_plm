@@ -72,7 +72,18 @@ type ProjectSummary struct {
 	HasAmountTarget   bool
 	// Brand is filled for the opportunity detail view; it stays nil when the
 	// opportunity has no brand.
-	Brand *odm_model.Brand
+	Brand                    *odm_model.Brand
+	BrandName                string
+	AnnualPurchaseAmountText string
+	ExpectedGrossMarginText  string
+	KickoffAtText            string
+	TargetLaunchAtText       string
+	LeadCount                int64
+	LeadAmountFen            int64
+	LeadAmountText           string
+	WeightedAmountFen        int64
+	WeightedAmountText       string
+	HasLeadAmount            bool
 }
 
 // ProjectOrderView is an order with formatted display fields.
@@ -289,6 +300,30 @@ func FormatFen(fen int64) string {
 	return fmt.Sprintf("%s%s.%02d", negative, b.String(), cents)
 }
 
+// ParsePercentToBp converts a percent such as "30" or "30.00" or "30%" into
+// basis points. 30.00% is stored as 3000. An empty value is 0.
+func ParsePercentToBp(input string) (int, error) {
+	input = strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(input), "%"))
+	if input == "" {
+		return 0, nil
+	}
+	value, err := strconv.ParseFloat(input, 64)
+	if err != nil {
+		return 0, fmt.Errorf("预期毛利率格式不正确")
+	}
+	if value < 0 || value > 100 {
+		return 0, fmt.Errorf("预期毛利率须在 0 至 100 之间")
+	}
+	return int(math.Round(value * 100)), nil
+}
+
+func FormatBasisPoints(bp int) string {
+	if bp == 0 {
+		return ""
+	}
+	return fmt.Sprintf("%.2f", float64(bp)/100.0)
+}
+
 func ParseDate(input string) (time.Time, error) {
 	input = strings.TrimSpace(input)
 	if input == "" {
@@ -328,19 +363,27 @@ func fillProjectSummary(
 	orderCount, orderQuantity, orderAmountFen int64,
 ) *ProjectSummary {
 	item := &ProjectSummary{
-		Project:           project,
-		StatusLabel:       ProjectStatusLabel(project.ProjectStatus),
-		StageLabel:        ResolveProjectStageLabel(ctx, project.ProjectStage),
-		StateLabel:        projectStateLabels[project.ProjectState],
-		OrderCount:        orderCount,
-		OrderQuantity:     orderQuantity,
-		OrderAmountFen:    orderAmountFen,
-		TargetAmountText:  FormatFen(project.TargetAmountFen),
-		OrderAmountText:   FormatFen(orderAmountFen),
-		HasQuantityTarget: project.TargetQuantity > 0,
-		HasAmountTarget:   project.TargetAmountFen > 0,
-		QuantityProgress:  progressPercent(orderQuantity, project.TargetQuantity),
-		AmountProgress:    progressPercent(orderAmountFen, project.TargetAmountFen),
+		Project:                  project,
+		StatusLabel:              ProjectStatusLabel(project.ProjectStatus),
+		StageLabel:               ResolveProjectStageLabel(ctx, project.ProjectStage),
+		StateLabel:               projectStateLabels[project.ProjectState],
+		OrderCount:               orderCount,
+		OrderQuantity:            orderQuantity,
+		OrderAmountFen:           orderAmountFen,
+		TargetAmountText:         FormatFen(project.TargetAmountFen),
+		OrderAmountText:          FormatFen(orderAmountFen),
+		HasQuantityTarget:        project.TargetQuantity > 0,
+		HasAmountTarget:          project.TargetAmountFen > 0,
+		AnnualPurchaseAmountText: FormatFen(project.AnnualPurchaseAmountFen),
+		ExpectedGrossMarginText:  FormatBasisPoints(project.ExpectedGrossMarginBp),
+		QuantityProgress:         progressPercent(orderQuantity, project.TargetQuantity),
+		AmountProgress:           progressPercent(orderAmountFen, project.TargetAmountFen),
+	}
+	if !project.KickoffAt.IsZero() {
+		item.KickoffAtText = project.KickoffAt.Format("2006-01-02")
+	}
+	if !project.TargetLaunchAt.IsZero() {
+		item.TargetLaunchAtText = project.TargetLaunchAt.Format("2006-01-02")
 	}
 	if project.OwnerID > 0 {
 		if user, err := user_model.GetUserByID(ctx, project.OwnerID); err == nil {
@@ -361,10 +404,45 @@ func attachOrderTotals(ctx context.Context, projects []*odm_model.Project) ([]*P
 	if err != nil {
 		return nil, err
 	}
+	leadTotals, err := odm_model.SumLeadsByProjectIDs(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	brandIDs := make([]int64, 0, len(projects))
+	for _, project := range projects {
+		if project.BrandID > 0 {
+			brandIDs = append(brandIDs, project.BrandID)
+		}
+	}
+	brands := map[int64]*odm_model.Brand{}
+	for _, brandID := range brandIDs {
+		if brands[brandID] != nil {
+			continue
+		}
+		if brand, err := odm_model.GetBrandByID(ctx, brandID); err == nil {
+			brands[brandID] = brand
+		}
+	}
 	items := make([]*ProjectSummary, 0, len(projects))
 	for _, project := range projects {
 		total := totals[project.ID]
-		items = append(items, fillProjectSummary(ctx, project, total.Count, total.Quantity, total.AmountFen))
+		item := fillProjectSummary(ctx, project, total.Count, total.Quantity, total.AmountFen)
+		if lead := leadTotals[project.ID]; lead.LeadCount > 0 || lead.AmountFen > 0 || lead.WeightedFen > 0 {
+			item.LeadCount = lead.LeadCount
+			item.LeadAmountFen = lead.AmountFen
+			item.LeadAmountText = FormatFen(lead.AmountFen)
+			item.WeightedAmountFen = lead.WeightedFen
+			item.WeightedAmountText = FormatFen(lead.WeightedFen)
+			item.HasLeadAmount = lead.AmountFen > 0 || lead.WeightedFen > 0
+		} else {
+			item.LeadAmountText = FormatFen(0)
+			item.WeightedAmountText = FormatFen(0)
+		}
+		if brand := brands[project.BrandID]; brand != nil {
+			item.Brand = brand
+			item.BrandName = brand.BrandName
+		}
+		items = append(items, item)
 	}
 	return items, nil
 }
@@ -385,20 +463,29 @@ func nextSerialCode(ctx context.Context, prefix string) (string, error) {
 
 // CreateProjectInput is the form payload for a new sales project.
 type CreateProjectInput struct {
-	ProjectTypeID  int64
-	ProjectCode    string
-	ProjectName    string
-	CustomerID     int64
-	CustomerName   string
-	OwnerName      string
-	ProjectStatus  string
-	Description    string
-	TargetQuantity int64
-	TargetAmount   string
-	PlanStartDate  string
-	PlanEndDate    string
-	BrandID        int64
-	CreatedBy      int64
+	ProjectTypeID         int64
+	ProjectCode           string
+	ProjectName           string
+	CustomerID            int64
+	CustomerName          string
+	OwnerName             string
+	ProjectStatus         string
+	Description           string
+	TargetQuantity        int64
+	TargetAmount          string
+	PlanStartDate         string
+	PlanEndDate           string
+	BrandID               int64
+	OpportunityType       string
+	KickoffDate           string
+	CustomerPainPoints    string
+	AnnualPurchaseAmount  string
+	ExpectedGrossMargin   string
+	TargetLaunchDate      string
+	CooperationBackground string
+	CloseReason           string
+	ProductCategories     []string
+	CreatedBy             int64
 	// SubmitToken is the rendered form token; it makes a double submit a single
 	// approval instance.
 	SubmitToken string
@@ -431,11 +518,19 @@ func CreateProject(ctx context.Context, input CreateProjectInput) (*odm_model.Pr
 	if input.CustomerID <= 0 || input.CustomerName == "" {
 		return nil, fmt.Errorf("请选择客户")
 	}
+	if input.BrandID <= 0 {
+		return nil, fmt.Errorf("请选择品牌")
+	}
 	// A brand may only be attached when it belongs to the same customer; a
 	// disabled brand cannot be chosen for a new opportunity.
 	if _, err := ResolveProjectBrand(ctx, input.CustomerID, input.BrandID, 0); err != nil {
 		return nil, err
 	}
+	input.OpportunityType = strings.TrimSpace(input.OpportunityType)
+	input.CustomerPainPoints = strings.TrimSpace(input.CustomerPainPoints)
+	input.CooperationBackground = strings.TrimSpace(input.CooperationBackground)
+	input.CloseReason = strings.TrimSpace(input.CloseReason)
+	input.ProductCategories = odm_model.NormalizeProductCategories(input.ProductCategories)
 	if input.ProjectStatus == "" {
 		input.ProjectStatus = odm_model.ProjectStatusNotStarted
 	}
@@ -460,6 +555,22 @@ func CreateProject(ctx context.Context, input CreateProjectInput) (*odm_model.Pr
 	}
 	if !planStart.IsZero() && !planEnd.IsZero() && planEnd.Before(planStart) {
 		return nil, fmt.Errorf("计划结束日期不能早于开始日期")
+	}
+	annualFen, err := ParseYuanToFen(input.AnnualPurchaseAmount)
+	if err != nil {
+		return nil, fmt.Errorf("预估年度采购额格式不正确")
+	}
+	marginBp, err := ParsePercentToBp(input.ExpectedGrossMargin)
+	if err != nil {
+		return nil, err
+	}
+	kickoffAt, err := ParseDate(input.KickoffDate)
+	if err != nil {
+		return nil, fmt.Errorf("立项日期格式不正确")
+	}
+	targetLaunchAt, err := ParseDate(input.TargetLaunchDate)
+	if err != nil {
+		return nil, fmt.Errorf("目标上市时间格式不正确")
 	}
 
 	if input.ProjectCode == "" {
@@ -504,24 +615,32 @@ func CreateProject(ctx context.Context, input CreateProjectInput) (*odm_model.Pr
 		SubmitToken:  input.SubmitToken,
 		Store: func(ctx context.Context, pending bool) (int64, string, error) {
 			item := &odm_model.Project{
-				ProjectTypeID:   input.ProjectTypeID,
-				ProjectCode:     input.ProjectCode,
-				ProjectName:     input.ProjectName,
-				CustomerID:      input.CustomerID,
-				CustomerName:    input.CustomerName,
-				BrandID:         input.BrandID,
-				OwnerID:         ownerID,
-				ProjectStatus:   input.ProjectStatus,
-				ProjectStage:    odm_model.ProjectStageDemand,
-				ProjectState:    odm_model.ProjectStateActive,
-				StageUpdatedAt:  time.Now(),
-				Description:     input.Description,
-				TargetQuantity:  input.TargetQuantity,
-				TargetAmountFen: amountFen,
-				PlanStartAt:     planStart,
-				PlanEndAt:       planEnd,
-				IsApproved:      !pending,
-				CreatedBy:       input.CreatedBy,
+				ProjectTypeID:           input.ProjectTypeID,
+				ProjectCode:             input.ProjectCode,
+				ProjectName:             input.ProjectName,
+				CustomerID:              input.CustomerID,
+				CustomerName:            input.CustomerName,
+				BrandID:                 input.BrandID,
+				OwnerID:                 ownerID,
+				ProjectStatus:           input.ProjectStatus,
+				ProjectStage:            odm_model.ProjectStageDemand,
+				ProjectState:            odm_model.ProjectStateActive,
+				StageUpdatedAt:          time.Now(),
+				Description:             input.Description,
+				TargetQuantity:          input.TargetQuantity,
+				TargetAmountFen:         amountFen,
+				PlanStartAt:             planStart,
+				PlanEndAt:               planEnd,
+				OpportunityType:         input.OpportunityType,
+				KickoffAt:               kickoffAt,
+				CustomerPainPoints:      input.CustomerPainPoints,
+				AnnualPurchaseAmountFen: annualFen,
+				ExpectedGrossMarginBp:   marginBp,
+				TargetLaunchAt:          targetLaunchAt,
+				CooperationBackground:   input.CooperationBackground,
+				CloseReason:             input.CloseReason,
+				IsApproved:              !pending,
+				CreatedBy:               input.CreatedBy,
 			}
 			if err := odm_model.InsertProject(ctx, item); err != nil {
 				return 0, "", err

@@ -41,6 +41,7 @@ func readBrandInput(ctx *context.Context) odm_service.BrandInput {
 		Description: ctx.FormTrim("description"),
 		LogoURL:     ctx.FormTrim("logo_url"),
 		Status:      ctx.FormTrim("status"),
+		Positioning: ctx.FormTrim("positioning"),
 		SubmitToken: ctx.FormString("submit_token"),
 	}
 }
@@ -178,6 +179,7 @@ func BrandEdit(ctx *context.Context) {
 		Description: brand.Description,
 		LogoURL:     brand.LogoURL,
 		Status:      brand.Status,
+		Positioning: brand.Positioning,
 	}, "")
 }
 
@@ -288,6 +290,7 @@ func AdminBrandEdit(ctx *context.Context) {
 		Description: brand.Description,
 		LogoURL:     brand.LogoURL,
 		Status:      brand.Status,
+		Positioning: brand.Positioning,
 	}, "")
 }
 
@@ -352,5 +355,6 @@ func renderBrandEditPage(ctx *context.Context, tpl templates.TplName, brand *odm
 	if !loadBrandCustomers(ctx, input.CustomerID) {
 		return
 	}
+	ctx.Data["BrandPositionings"] = odm_model.BrandPositionings
 	ctx.HTML(http.StatusOK, tpl)
 }

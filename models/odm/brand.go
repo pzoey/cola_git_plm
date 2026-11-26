@@ -29,6 +29,7 @@ type Brand struct {
 	BrandName   string `xorm:"VARCHAR(255) NOT NULL UNIQUE(customer_brand_name)"`
 	Description string `xorm:"TEXT"`
 	LogoURL     string `xorm:"VARCHAR(500)"`
+	Positioning string `xorm:"VARCHAR(30) NOT NULL DEFAULT ''"`
 
 	Status string `xorm:"VARCHAR(20) NOT NULL DEFAULT 'enabled' INDEX"`
 
@@ -183,7 +184,7 @@ func UpdateBrand(ctx context.Context, brand *Brand) error {
 	}
 	_, err := db.GetEngine(ctx).
 		ID(brand.ID).
-		Cols("customer_id", "brand_name", "description", "logo_url", "status").
+		Cols("customer_id", "brand_name", "description", "logo_url", "positioning", "status").
 		Update(brand)
 	if err != nil {
 		if isDuplicatedBrandNameError(err) {

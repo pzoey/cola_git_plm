@@ -29,6 +29,11 @@ type Customer struct {
 	Status string `xorm:"VARCHAR(20) NOT NULL"`
 	Remark string `xorm:"TEXT"`
 
+	CustomerType      string `xorm:"VARCHAR(100) NOT NULL DEFAULT ''"`
+	CooperationStatus string `xorm:"VARCHAR(100) NOT NULL DEFAULT ''"`
+	Market            string `xorm:"VARCHAR(255) NOT NULL DEFAULT ''"`
+	Scale             string `xorm:"VARCHAR(100) NOT NULL DEFAULT ''"`
+
 	// IsApproved is owned by the approval service: a create starts unapproved
 	// while an approval flow is enabled and becomes visible once approved.
 	IsApproved bool `xorm:"NOT NULL DEFAULT true"`
@@ -176,6 +181,10 @@ func UpdateCustomer(ctx context.Context, customer *Customer) error {
 			"owner_id",
 			"status",
 			"remark",
+			"customer_type",
+			"cooperation_status",
+			"market",
+			"scale",
 		).
 		Update(customer)
 	if err != nil {
