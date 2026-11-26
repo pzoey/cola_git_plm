@@ -13,17 +13,43 @@ import (
 	user_model "gitea.dev/models/user"
 )
 
+// CustomerInput carries every editable customer field. Money values are in the
+// smallest currency unit (分) and dictionary values are odm_dict_item item keys.
 type CustomerInput struct {
-	CustomerCode string
-	CustomerName string
-	Country      string
-	ContactName  string
-	ContactPhone string
-	ContactEmail string
-	Address      string
-	OwnerID      int64
-	Status       string
-	Remark       string
+	CustomerCode      string
+	CustomerName      string
+	CustomerShortName string
+	Country           string
+	Province          string
+	City              string
+	Address           string
+	Website           string
+	ContactName       string
+	ContactPhone      string
+	ContactEmail      string
+
+	CustomerType    string
+	CustomerNature  string
+	Industry        string
+	CustomerLevel   string
+	EnterpriseScale string
+	Source          string
+	SalesRegion     string
+
+	AnnualRevenueFen        int64
+	EmployeeCount           int64
+	AnnualPurchaseAmountFen int64
+	AnnualPurchaseQuantity  int64
+	CooperationYears        int64
+
+	MajorSuppliers          string
+	MajorPurchaseCategories string
+
+	OwnerID  int64
+	ParentID int64
+
+	Status string
+	Remark string
 	// SubmitToken is the rendered form token; it makes a double submit a single
 	// approval instance and is never trusted as an approval decision.
 	SubmitToken string
@@ -67,6 +93,11 @@ func CreateCustomer(ctx context.Context, actor *user_model.User, input CustomerI
 	}
 	if err := validateCustomerOwner(ctx, input.OwnerID); err != nil {
 		return nil, err
+	}
+	if input.ParentID > 0 {
+		if _, err := odm_model.GetCustomerByID(ctx, input.ParentID); err != nil {
+			return nil, fmt.Errorf("上级客户不存在")
+		}
 	}
 
 	exists, err := customerCodeExists(ctx, input.CustomerCode, 0)
@@ -112,6 +143,9 @@ func UpdateCustomer(ctx context.Context, actor *user_model.User, id int64, input
 	if err := validateCustomerOwner(ctx, input.OwnerID); err != nil {
 		return err
 	}
+	if err := validateCustomerParent(ctx, id, input.ParentID); err != nil {
+		return err
+	}
 
 	before := *customer
 	updated := input.toModel(customer.ID)
@@ -134,6 +168,20 @@ func UpdateCustomer(ctx context.Context, actor *user_model.User, id int64, input
 			After:        after,
 		})
 	})
+}
+
+// SetCustomerParent only changes the hierarchy link, guarded against cycles.
+func SetCustomerParent(ctx context.Context, actor *user_model.User, id, parentID int64) error {
+	if err := EnsureBusinessWritable(ctx, "customer", id); err != nil {
+		return err
+	}
+	if _, err := GetCustomerForUser(ctx, actor, id); err != nil {
+		return err
+	}
+	if err := validateCustomerParent(ctx, id, parentID); err != nil {
+		return err
+	}
+	return odm_model.SetCustomerParent(ctx, id, parentID)
 }
 
 func SetCustomerStatus(ctx context.Context, id int64, status string) error {
@@ -187,6 +235,20 @@ func RemoveCustomer(ctx context.Context, actor *user_model.User, id int64) error
 		if count > 0 {
 			return fmt.Errorf("该客户下已有品牌资料，不能删除，请停用客户")
 		}
+		count, err = odm_model.CountBrandRelationsByCustomer(ctx, id)
+		if err != nil {
+			return err
+		}
+		if count > 0 {
+			return fmt.Errorf("该客户已关联品牌合作关系，不能删除，请停用客户")
+		}
+		count, err = db.GetEngine(ctx).Where("parent_id = ?", id).Count(new(odm_model.Customer))
+		if err != nil {
+			return err
+		}
+		if count > 0 {
+			return fmt.Errorf("该客户存在下级客户，不能删除，请先调整下级客户")
+		}
 		if err := odm_model.DeleteCustomer(ctx, id); err != nil {
 			return err
 		}
@@ -216,14 +278,45 @@ func customerCodeExists(ctx context.Context, code string, excludeID int64) (bool
 	return query.Exist(new(odm_model.Customer))
 }
 
+// validateCustomerParent rejects a self reference and a direct cycle.
+func validateCustomerParent(ctx context.Context, id, parentID int64) error {
+	if parentID <= 0 {
+		return nil
+	}
+	if parentID == id {
+		return fmt.Errorf("上级客户不能是客户自身")
+	}
+	parent, err := odm_model.GetCustomerByID(ctx, parentID)
+	if err != nil {
+		return fmt.Errorf("上级客户不存在")
+	}
+	if parent.ParentID == id {
+		return fmt.Errorf("上级客户与当前客户互为上级，请调整后再保存")
+	}
+	return nil
+}
+
 func (input *CustomerInput) normalize() {
 	input.CustomerCode = strings.TrimSpace(input.CustomerCode)
 	input.CustomerName = strings.TrimSpace(input.CustomerName)
+	input.CustomerShortName = strings.TrimSpace(input.CustomerShortName)
 	input.Country = strings.TrimSpace(input.Country)
+	input.Province = strings.TrimSpace(input.Province)
+	input.City = strings.TrimSpace(input.City)
+	input.Address = strings.TrimSpace(input.Address)
+	input.Website = strings.TrimSpace(input.Website)
 	input.ContactName = strings.TrimSpace(input.ContactName)
 	input.ContactPhone = strings.TrimSpace(input.ContactPhone)
 	input.ContactEmail = strings.TrimSpace(input.ContactEmail)
-	input.Address = strings.TrimSpace(input.Address)
+	input.CustomerType = strings.TrimSpace(input.CustomerType)
+	input.CustomerNature = strings.TrimSpace(input.CustomerNature)
+	input.Industry = strings.TrimSpace(input.Industry)
+	input.CustomerLevel = strings.TrimSpace(input.CustomerLevel)
+	input.EnterpriseScale = strings.TrimSpace(input.EnterpriseScale)
+	input.Source = strings.TrimSpace(input.Source)
+	input.SalesRegion = strings.TrimSpace(input.SalesRegion)
+	input.MajorSuppliers = strings.TrimSpace(input.MajorSuppliers)
+	input.MajorPurchaseCategories = odm_model.NormalizeMultiValue(input.MajorPurchaseCategories)
 	input.Status = strings.TrimSpace(input.Status)
 	input.Remark = strings.TrimSpace(input.Remark)
 	if input.Status == "" {
@@ -241,24 +334,60 @@ func (input CustomerInput) Validate(requireCode bool) error {
 	if input.OwnerID < 0 {
 		return fmt.Errorf("客户负责人不正确")
 	}
+	if input.ParentID < 0 {
+		return fmt.Errorf("上级客户不正确")
+	}
 	if input.Status != "enabled" && input.Status != "disabled" {
 		return fmt.Errorf("客户状态不正确")
+	}
+	for _, amount := range []struct {
+		label string
+		value int64
+	}{
+		{"年营业额", input.AnnualRevenueFen},
+		{"年采购金额", input.AnnualPurchaseAmountFen},
+		{"员工人数", input.EmployeeCount},
+		{"年采购数量", input.AnnualPurchaseQuantity},
+		{"合作年限", input.CooperationYears},
+	} {
+		if amount.value < 0 {
+			return fmt.Errorf("%s不能为负数", amount.label)
+		}
 	}
 	return nil
 }
 
 func (input CustomerInput) toModel(id int64) *odm_model.Customer {
 	return &odm_model.Customer{
-		ID:           id,
-		CustomerCode: input.CustomerCode,
-		CustomerName: input.CustomerName,
-		Country:      input.Country,
-		ContactName:  input.ContactName,
-		ContactPhone: input.ContactPhone,
-		ContactEmail: input.ContactEmail,
-		Address:      input.Address,
-		OwnerID:      input.OwnerID,
-		Status:       input.Status,
-		Remark:       input.Remark,
+		ID:                      id,
+		CustomerCode:            input.CustomerCode,
+		CustomerName:            input.CustomerName,
+		CustomerShortName:       input.CustomerShortName,
+		Country:                 input.Country,
+		Province:                input.Province,
+		City:                    input.City,
+		Address:                 input.Address,
+		Website:                 input.Website,
+		ContactName:             input.ContactName,
+		ContactPhone:            input.ContactPhone,
+		ContactEmail:            input.ContactEmail,
+		CustomerType:            input.CustomerType,
+		CustomerNature:          input.CustomerNature,
+		Industry:                input.Industry,
+		CustomerLevel:           input.CustomerLevel,
+		EnterpriseScale:         input.EnterpriseScale,
+		Source:                  input.Source,
+		SalesRegion:             input.SalesRegion,
+		AnnualRevenueFen:        input.AnnualRevenueFen,
+		EmployeeCount:           input.EmployeeCount,
+		AnnualPurchaseAmountFen: input.AnnualPurchaseAmountFen,
+		AnnualPurchaseQuantity:  input.AnnualPurchaseQuantity,
+		CooperationYears:        input.CooperationYears,
+		MajorSuppliers:          input.MajorSuppliers,
+		MajorPurchaseCategories: input.MajorPurchaseCategories,
+		OwnerID:                 input.OwnerID,
+		ParentID:                input.ParentID,
+		Status:                  input.Status,
+		Remark:                  input.Remark,
 	}
 }

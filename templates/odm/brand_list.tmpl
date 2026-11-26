@@ -14,32 +14,44 @@
 			<div class="odm-project-list-heading-main">
 				<div class="odm-project-list-eyebrow"><span aria-hidden="true"></span> 业务资料 · 品牌管理</div>
 				<h1 class="odm-page-title" id="odm-brand-list-title">品牌库</h1>
-				<p class="odm-page-desc">品牌归属于客户，用于记录客户经营或委托开发的品牌信息；机会点可关联同客户下的品牌。</p>
+				<p class="odm-page-desc">品牌是独立的商业主体，可与多个客户建立所有者、运营方、代理、经销等合作关系；机会点只可关联与客户存在有效关系的品牌。</p>
 			</div>
 			{{if .CanCreateBrand}}
-				<a class="odm-project-primary-button" href="{{AppSubUrl}}/odm/customers">{{svg "octicon-plus"}} 新增品牌（按客户）</a>
+				<div class="odm-project-list-heading-actions">
+					<a class="odm-project-primary-button" href="{{AppSubUrl}}/odm/customers">{{svg "octicon-plus"}} 新增品牌（按客户）</a>
+				</div>
 			{{end}}
 		</header>
 
 		<form method="get" action="{{AppSubUrl}}/odm/brands" class="odm-project-filter-panel" role="search" aria-label="筛选品牌">
 			<div class="odm-project-filter-heading">
 				<div class="odm-project-filter-title">{{svg "octicon-filter"}} 筛选品牌</div>
-				{{if or .Keyword .Status .SelectedCustomerID}}
+				{{if or .Keyword .Status .SelectedCustomerID .BrandType .BrandLevel}}
 					<a class="odm-project-clear-link" href="{{AppSubUrl}}/odm/brands">{{svg "octicon-x-circle"}} 清除筛选</a>
 				{{end}}
 			</div>
 			<div class="odm-project-filter-controls">
 				<div class="odm-project-search">
-					<label class="tw-sr-only" for="odm-brand-keyword">按品牌名称搜索</label>
+					<label class="tw-sr-only" for="odm-brand-keyword">按品牌名称、编号或英文名搜索</label>
 					{{svg "octicon-search"}}
-					<input id="odm-brand-keyword" type="search" name="q" value="{{.Keyword}}" placeholder="搜索品牌名称">
+					<input id="odm-brand-keyword" type="search" name="q" value="{{.Keyword}}" placeholder="搜索品牌名称、编号或英文名">
 				</div>
-				<label class="tw-sr-only" for="odm-brand-customer">按所属客户筛选</label>
+				<label class="tw-sr-only" for="odm-brand-customer">按关联客户筛选</label>
 				<select id="odm-brand-customer" name="customer_id">
 					<option value="0">全部客户</option>
 					{{range .BrandCustomers}}
 						<option value="{{.ID}}" {{if eq $.SelectedCustomerID .ID}}selected{{end}}>{{.CustomerName}}</option>
 					{{end}}
+				</select>
+				<label class="tw-sr-only" for="odm-brand-type">按品牌类型筛选</label>
+				<select id="odm-brand-type" name="brand_type">
+					<option value="">全部类型</option>
+					{{range index .DictOptions "brand_type"}}<option value="{{.ItemKey}}" {{if eq $.BrandType .ItemKey}}selected{{end}}>{{.ItemName}}</option>{{end}}
+				</select>
+				<label class="tw-sr-only" for="odm-brand-level">按品牌档次筛选</label>
+				<select id="odm-brand-level" name="brand_level">
+					<option value="">全部档次</option>
+					{{range index .DictOptions "brand_level"}}<option value="{{.ItemKey}}" {{if eq $.BrandLevel .ItemKey}}selected{{end}}>{{.ItemName}}</option>{{end}}
 				</select>
 				<label class="tw-sr-only" for="odm-brand-status">按状态筛选</label>
 				<select id="odm-brand-status" name="status">
@@ -54,8 +66,8 @@
 		<section class="odm-project-table-card" aria-labelledby="odm-brand-results-title">
 			<div class="odm-project-table-heading">
 				<div>
-					<h2 id="odm-brand-results-title">{{if or .Keyword .Status .SelectedCustomerID}}筛选结果{{else}}品牌清单{{end}}</h2>
-					<p>停用品牌不再出现在机会点新建选择中，历史机会点仍可查看。</p>
+					<h2 id="odm-brand-results-title">{{if or .Keyword .Status .SelectedCustomerID .BrandType .BrandLevel}}筛选结果{{else}}品牌清单{{end}}</h2>
+					<p>停用品牌及停用关系不再出现在机会点选择中，历史机会点仍可查看。</p>
 				</div>
 				<div class="odm-project-total"><strong>{{.Total}}</strong><span>个品牌</span></div>
 			</div>
@@ -65,28 +77,30 @@
 					<table class="ui unstackable table odm-project-table" aria-label="品牌清单">
 						<thead>
 							<tr>
+								<th scope="col">品牌编号</th>
 								<th scope="col">品牌名称</th>
-								<th scope="col">所属客户</th>
+								<th scope="col">英文名称</th>
+								<th scope="col">品牌类型</th>
+								<th scope="col">品牌档次</th>
+								<th scope="col">关联客户</th>
 								<th scope="col">状态</th>
-								<th scope="col">更新时间</th>
 							</tr>
 						</thead>
 						<tbody>
+							{{$typeLabels := index .DictLabels "brand_type"}}
+							{{$levelLabels := index .DictLabels "brand_level"}}
 							{{range $brand := .Brands}}
 								<tr>
+									<td>{{if $brand.BrandCode}}<code class="odm-project-code">{{$brand.BrandCode}}</code>{{else}}—{{end}}</td>
 									<td>
 										<a class="odm-project-name" href="{{AppSubUrl}}/odm/brands/{{$brand.ID}}" title="{{$brand.BrandName}}">{{$brand.BrandName}}</a>
-										{{if $brand.Description}}<div class="text grey tw-text-xs tw-mt-1">{{$brand.Description}}</div>{{end}}
+										{{if $brand.BrandPositioning}}<div class="odm-project-desc">{{$brand.BrandPositioning}}</div>{{end}}
 									</td>
-									<td>
-										{{with index $.CustomerNames $brand.CustomerID}}
-											<a href="{{AppSubUrl}}/odm/customers/{{$brand.CustomerID}}">{{.}}</a>
-										{{else}}
-											—
-										{{end}}
-									</td>
+									<td>{{if $brand.BrandNameEn}}{{$brand.BrandNameEn}}{{else}}—{{end}}</td>
+									<td>{{if $brand.BrandType}}{{index $typeLabels $brand.BrandType}}{{else}}—{{end}}</td>
+									<td>{{if $brand.BrandLevel}}{{index $levelLabels $brand.BrandLevel}}{{else}}—{{end}}</td>
+									<td><span class="odm-project-count">{{index $.CustomerCounts $brand.ID}}</span> 个客户</td>
 									<td><span class="ui mini label{{if ne $brand.Status "enabled"}} basic{{end}}">{{if eq $brand.Status "enabled"}}启用{{else}}停用{{end}}</span></td>
-									<td>{{DateUtils.TimeSince $brand.UpdatedAt}}</td>
 								</tr>
 							{{end}}
 						</tbody>
@@ -99,9 +113,9 @@
 						<h3>当前页没有品牌</h3>
 						<p>列表可能已更新，请返回第一页继续查看。</p>
 						<a class="odm-project-secondary-button" href="{{AppSubUrl}}/odm/brands">返回第一页</a>
-					{{else if or .Keyword .Status .SelectedCustomerID}}
+					{{else if or .Keyword .Status .SelectedCustomerID .BrandType .BrandLevel}}
 						<h3>没有匹配的品牌</h3>
-						<p>请调整品牌名称、所属客户或状态筛选条件。</p>
+						<p>请调整品牌名称、关联客户、类型、档次或状态筛选条件。</p>
 						<a class="odm-project-secondary-button" href="{{AppSubUrl}}/odm/brands">清除筛选</a>
 					{{else}}
 						<h3>暂无品牌</h3>

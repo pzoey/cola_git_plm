@@ -1,10 +1,13 @@
 {{template "base/head" .}}
 
 <style>
-.odm-brand-edit .odm-brand-edit-card { background: var(--color-box-body); border: 1px solid var(--color-secondary); border-radius: 8px; padding: 20px; max-width: 720px; }
+.odm-brand-edit .odm-brand-edit-card { background: var(--color-box-body); border: 1px solid var(--color-secondary); border-radius: 8px; padding: 20px; max-width: 860px; }
 .odm-brand-edit .odm-brand-edit-card h2 { font-size: 16px; margin: 0 0 6px; }
 .odm-brand-edit .odm-brand-edit-help { color: var(--color-text-light); font-size: 12px; margin: 0 0 16px; }
 .odm-brand-edit .odm-brand-edit-actions { display: flex; gap: 8px; margin-top: 18px; }
+.odm-brand-edit .odm-brand-edit-checks { display: flex; flex-wrap: wrap; gap: 10px 20px; }
+.odm-brand-edit .odm-brand-edit-checks label { display: inline-flex; align-items: center; gap: 6px; font-weight: 400; }
+.odm-brand-edit .odm-brand-edit-owner { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-weight: 500; }
 </style>
 
 <main class="page-content odm-page odm-brand-edit" aria-labelledby="odm-brand-edit-title">
@@ -23,7 +26,7 @@
 		<header class="odm-project-list-heading">
 			<div class="odm-project-list-heading-main">
 				<h1 class="odm-page-title" id="odm-brand-edit-title">维护品牌{{if .Brand}} · {{.Brand.BrandName}}{{end}}</h1>
-				<p class="odm-page-desc">品牌归属于当前客户；已被机会点引用的品牌不能更换所属客户。</p>
+				<p class="odm-page-desc">品牌可与多个客户建立合作关系；在此仅维护品牌自身资料，客户关系请在品牌详情或客户详情中调整。</p>
 			</div>
 		</header>
 
@@ -31,26 +34,115 @@
 
 		<section class="odm-brand-edit-card">
 			<h2>品牌资料</h2>
-			<p class="odm-brand-edit-help">同一客户下品牌名称不可重复，不同客户允许同名。</p>
+			<p class="odm-brand-edit-help">品牌名称在当前归属客户下不可重复；不同客户允许同名品牌。</p>
 			<form class="ui form" method="post" action="{{AppSubUrl}}/odm/brands/{{.Brand.ID}}/edit">
 				{{.CsrfTokenHtml}}
+
 				<div class="field">
-					<label for="odm-brand-edit-customer">所属客户 <span class="odm-project-new-required" aria-hidden="true">*</span></label>
-					<select id="odm-brand-edit-customer" name="customer_id" required>
-						<option value="0">请选择客户</option>
-						{{range .BrandCustomers}}
-							<option value="{{.ID}}" {{if eq $.BrandForm.CustomerID .ID}}selected{{end}}>{{.CustomerName}}{{if ne .Status "enabled"}}（已停用）{{end}}</option>
+					<label>品牌编号</label>
+					<input type="text" name="brand_code" value="{{.BrandForm.BrandCode}}" maxlength="100" placeholder="留空自动生成，填写后全系统唯一">
+					<div class="odm-brand-edit-help">品牌编号全局唯一，可用于对外单据标识。</div>
+				</div>
+
+				<div class="two fields">
+					<div class="required field">
+						<label for="odm-brand-edit-name">品牌名称</label>
+						<input id="odm-brand-edit-name" type="text" name="brand_name" value="{{.BrandForm.BrandName}}" maxlength="255" required>
+					</div>
+					<div class="field">
+						<label for="odm-brand-edit-name-en">英文名称</label>
+						<input id="odm-brand-edit-name-en" type="text" name="brand_name_en" value="{{.BrandForm.BrandNameEn}}" maxlength="255">
+					</div>
+				</div>
+
+				<div class="field">
+					<label>归属客户（兼容字段）</label>
+					<div class="odm-brand-edit-owner">
+						{{if .Brand.CustomerID}}
+							<a href="{{AppSubUrl}}/odm/customers/{{.Brand.CustomerID}}">客户 #{{.Brand.CustomerID}}</a>
+						{{else}}
+							<span class="text grey">未设置</span>
 						{{end}}
-					</select>
+						<span class="ui mini basic label">客户合作关系在「关联客户」中维护</span>
+					</div>
+					<div class="odm-brand-edit-help">该字段仅用于兼容历史数据，不再决定品牌归属；新增/停用客户关系不影响此处。</div>
 				</div>
+
+				<div class="two fields">
+					<div class="field">
+						<label for="odm-brand-edit-logo">品牌 Logo 地址</label>
+						<input id="odm-brand-edit-logo" type="text" name="logo_url" value="{{.BrandForm.LogoURL}}" maxlength="500" placeholder="https:// 开头的图片地址，可留空">
+					</div>
+					<div class="field">
+						<label for="odm-brand-edit-website">品牌官网</label>
+						<input id="odm-brand-edit-website" type="text" name="website" value="{{.BrandForm.Website}}" maxlength="255" placeholder="https://">
+					</div>
+				</div>
+
+				<div class="three fields">
+					<div class="field">
+						<label for="odm-brand-edit-country">所属国家/地区</label>
+						<input id="odm-brand-edit-country" type="text" name="country" value="{{.BrandForm.Country}}" maxlength="100">
+					</div>
+					<div class="field">
+						<label for="odm-brand-edit-type">品牌类型</label>
+						<select id="odm-brand-edit-type" name="brand_type">
+							<option value="">未填写</option>
+							{{$value := .BrandForm.BrandType}}
+							{{range index .DictOptions "brand_type"}}<option value="{{.ItemKey}}" {{if eq $value .ItemKey}}selected{{end}}>{{.ItemName}}</option>{{end}}
+						</select>
+					</div>
+					<div class="field">
+						<label for="odm-brand-edit-level">品牌档次</label>
+						<select id="odm-brand-edit-level" name="brand_level">
+							<option value="">未填写</option>
+							{{$value := .BrandForm.BrandLevel}}
+							{{range index .DictOptions "brand_level"}}<option value="{{.ItemKey}}" {{if eq $value .ItemKey}}selected{{end}}>{{.ItemName}}</option>{{end}}
+						</select>
+					</div>
+				</div>
+
 				<div class="field">
-					<label for="odm-brand-edit-name">品牌名称 <span class="odm-project-new-required" aria-hidden="true">*</span></label>
-					<input id="odm-brand-edit-name" type="text" name="brand_name" value="{{.BrandForm.BrandName}}" maxlength="255" required>
+					<label for="odm-brand-edit-positioning">品牌定位</label>
+					<textarea id="odm-brand-edit-positioning" name="brand_positioning" rows="2" maxlength="500">{{.BrandForm.BrandPositioning}}</textarea>
 				</div>
+
 				<div class="field">
-					<label for="odm-brand-edit-logo">品牌 Logo 地址</label>
-					<input id="odm-brand-edit-logo" type="text" name="logo_url" value="{{.BrandForm.LogoURL}}" maxlength="500" placeholder="https:// 开头的图片地址，可留空">
+					<label>主要产品类别</label>
+					<div class="odm-brand-edit-checks">
+						{{range index .DictOptions "product_category"}}
+							<label><input type="checkbox" name="product_categories" value="{{.ItemKey}}" {{if index $.SelectedProductCategories .ItemKey}}checked{{end}}> {{.ItemName}}</label>
+						{{end}}
+					</div>
 				</div>
+
+				<div class="field">
+					<label>目标市场</label>
+					<div class="odm-brand-edit-checks">
+						{{range index .DictOptions "target_market"}}
+							<label><input type="checkbox" name="target_markets" value="{{.ItemKey}}" {{if index $.SelectedTargetMarkets .ItemKey}}checked{{end}}> {{.ItemName}}</label>
+						{{end}}
+					</div>
+				</div>
+
+				<div class="field">
+					<label>目标消费群体</label>
+					<div class="odm-brand-edit-checks">
+						{{range index .DictOptions "target_consumer"}}
+							<label><input type="checkbox" name="target_consumers" value="{{.ItemKey}}" {{if index $.SelectedTargetConsumers .ItemKey}}checked{{end}}> {{.ItemName}}</label>
+						{{end}}
+					</div>
+				</div>
+
+				<div class="field">
+					<label>主要销售渠道</label>
+					<div class="odm-brand-edit-checks">
+						{{range index .DictOptions "sales_channel"}}
+							<label><input type="checkbox" name="sales_channels" value="{{.ItemKey}}" {{if index $.SelectedSalesChannels .ItemKey}}checked{{end}}> {{.ItemName}}</label>
+						{{end}}
+					</div>
+				</div>
+
 				<div class="field">
 					<label for="odm-brand-edit-status">品牌状态</label>
 					<select id="odm-brand-edit-status" name="status">
@@ -59,10 +151,12 @@
 					</select>
 					<div class="odm-brand-edit-help">停用后不影响已有机会点的品牌展示，但新建机会点时不再可选。</div>
 				</div>
+
 				<div class="field">
-					<label for="odm-brand-edit-description">品牌描述</label>
+					<label for="odm-brand-edit-description">品牌介绍</label>
 					<textarea id="odm-brand-edit-description" name="description" rows="4" maxlength="2000">{{.BrandForm.Description}}</textarea>
 				</div>
+
 				<div class="odm-brand-edit-actions">
 					<button class="ui primary button" type="submit">保存品牌</button>
 					<a class="ui button" href="{{AppSubUrl}}/odm/brands{{if .Brand}}/{{.Brand.ID}}{{end}}">取消</a>

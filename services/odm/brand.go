@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -18,13 +19,28 @@ import (
 
 var ErrBrandPermission = errors.New("无权维护品牌资料")
 
-// BrandInput is the form payload of a brand. The customer scope is always
-// resolved on the server; a brand never belongs to several customers.
+// BrandInput is the form payload of a brand. CustomerID is only used when the
+// brand is created: the initial owner customer which gets an "owner" relation.
+// Later customer relations are managed through the customer brand relation UI,
+// so editing a brand never silently moves it to another customer.
 type BrandInput struct {
 	CustomerID  int64
+	BrandCode   string
 	BrandName   string
-	Description string
+	BrandNameEn string
 	LogoURL     string
+	Website     string
+	Country     string
+
+	BrandPositioning  string
+	BrandLevel        string
+	BrandType         string
+	ProductCategories string
+	TargetConsumers   string
+	TargetMarkets     string
+	SalesChannels     string
+
+	Description string
 	Status      string
 	// SubmitToken is the rendered form token; it makes a double submit a single
 	// approval instance.
@@ -32,9 +48,20 @@ type BrandInput struct {
 }
 
 func (input *BrandInput) normalize() {
+	input.BrandCode = strings.TrimSpace(input.BrandCode)
 	input.BrandName = strings.TrimSpace(input.BrandName)
-	input.Description = strings.TrimSpace(input.Description)
+	input.BrandNameEn = strings.TrimSpace(input.BrandNameEn)
 	input.LogoURL = strings.TrimSpace(input.LogoURL)
+	input.Website = strings.TrimSpace(input.Website)
+	input.Country = strings.TrimSpace(input.Country)
+	input.BrandPositioning = strings.TrimSpace(input.BrandPositioning)
+	input.BrandLevel = strings.TrimSpace(input.BrandLevel)
+	input.BrandType = strings.TrimSpace(input.BrandType)
+	input.ProductCategories = odm_model.NormalizeMultiValue(input.ProductCategories)
+	input.TargetConsumers = odm_model.NormalizeMultiValue(input.TargetConsumers)
+	input.TargetMarkets = odm_model.NormalizeMultiValue(input.TargetMarkets)
+	input.SalesChannels = odm_model.NormalizeMultiValue(input.SalesChannels)
+	input.Description = strings.TrimSpace(input.Description)
 	input.Status = strings.TrimSpace(input.Status)
 	if input.Status == "" {
 		input.Status = odm_model.BrandStatusEnabled
@@ -42,31 +69,63 @@ func (input *BrandInput) normalize() {
 }
 
 func (input BrandInput) Validate() error {
-	if input.CustomerID <= 0 {
-		return fmt.Errorf("请选择所属客户")
-	}
 	if input.BrandName == "" {
 		return fmt.Errorf("品牌名称不能为空")
 	}
 	if utf8.RuneCountInString(input.BrandName) > 255 {
 		return fmt.Errorf("品牌名称不能超过 255 个字符")
 	}
+	if utf8.RuneCountInString(input.BrandCode) > 100 {
+		return fmt.Errorf("品牌编号不能超过 100 个字符")
+	}
+	if utf8.RuneCountInString(input.BrandNameEn) > 255 {
+		return fmt.Errorf("品牌英文名称不能超过 255 个字符")
+	}
 	if utf8.RuneCountInString(input.Description) > 2000 {
 		return fmt.Errorf("品牌描述不能超过 2000 个字符")
+	}
+	if utf8.RuneCountInString(input.TargetConsumers) > 500 || utf8.RuneCountInString(input.TargetMarkets) > 500 {
+		return fmt.Errorf("目标消费群体和目标市场不能超过 500 个字符")
 	}
 	if !odm_model.IsValidBrandStatus(input.Status) {
 		return fmt.Errorf("品牌状态不正确")
 	}
-	if input.LogoURL != "" {
-		if utf8.RuneCountInString(input.LogoURL) > 500 {
-			return fmt.Errorf("品牌 Logo 地址不能超过 500 个字符")
-		}
-		if !strings.HasPrefix(input.LogoURL, "/") {
-			parsed, err := url.Parse(input.LogoURL)
-			if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
-				return fmt.Errorf("品牌 Logo 请填写 http(s) 图片地址")
-			}
-		}
+	if err := validateImageURL(input.LogoURL, "品牌 Logo"); err != nil {
+		return err
+	}
+	if err := validateWebURL(input.Website, "品牌官网"); err != nil {
+		return err
+	}
+	return nil
+}
+
+func validateImageURL(raw, label string) error {
+	if raw == "" {
+		return nil
+	}
+	if utf8.RuneCountInString(raw) > 500 {
+		return fmt.Errorf("%s地址不能超过 500 个字符", label)
+	}
+	if strings.HasPrefix(raw, "/") {
+		return nil
+	}
+	parsed, err := url.Parse(raw)
+	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
+		return fmt.Errorf("%s请填写 http(s) 图片地址", label)
+	}
+	return nil
+}
+
+func validateWebURL(raw, label string) error {
+	if raw == "" {
+		return nil
+	}
+	if utf8.RuneCountInString(raw) > 255 {
+		return fmt.Errorf("%s不能超过 255 个字符", label)
+	}
+	parsed, err := url.Parse(raw)
+	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
+		return fmt.Errorf("%s请填写 http(s) 网址", label)
 	}
 	return nil
 }
@@ -146,28 +205,60 @@ func ListBrandOptions(ctx context.Context) ([]*odm_model.Brand, error) {
 	return odm_model.ListSelectableBrands(ctx)
 }
 
-// ListProjectBrandOptions keeps a disabled brand selectable only as the brand
-// already stored on the edited opportunity, so saving an unrelated field does
-// not silently drop the historical brand.
+// ListProjectBrandOptions returns the brands an opportunity may select: the
+// enabled brands that have an enabled relation with the opportunity's customer.
+// The brand already stored on the edited opportunity stays in the list even when
+// its relation has been disabled, so editing another field keeps history intact.
 func ListProjectBrandOptions(ctx context.Context, project *odm_model.Project) ([]*odm_model.Brand, error) {
-	brands, err := odm_model.ListSelectableBrands(ctx)
+	if project == nil || project.CustomerID <= 0 {
+		return []*odm_model.Brand{}, nil
+	}
+	relations, err := odm_model.ListCustomerBrandViews(ctx, project.CustomerID)
 	if err != nil {
 		return nil, err
 	}
-	if project == nil || project.BrandID <= 0 {
-		return brands, nil
+	brands := make([]*odm_model.Brand, 0, len(relations))
+	seen := make(map[int64]bool, len(relations))
+	for _, view := range relations {
+		brand := view.Brand
+		if brand == nil || seen[brand.ID] {
+			continue
+		}
+		if brand.Status != odm_model.BrandStatusEnabled {
+			continue
+		}
+		if view.Relation.Status != odm_model.CustomerBrandStatusEnabled {
+			continue
+		}
+		seen[brand.ID] = true
+		brands = append(brands, brand)
 	}
-	for _, brand := range brands {
-		if brand.ID == project.BrandID {
-			return brands, nil
+	if project.BrandID > 0 && !seen[project.BrandID] {
+		current, err := odm_model.GetBrandByID(ctx, project.BrandID)
+		if err == nil {
+			brands = append(brands, current)
 		}
 	}
-	current, err := odm_model.GetBrandByID(ctx, project.BrandID)
+	return brands, nil
+}
+
+// BrandCustomerOptions exposes brand options annotated with the customers that
+// have an enabled relation with the brand, so a brand picker can stay in sync
+// with the selected customer in the form.
+func BrandCustomerOptions(ctx context.Context) (map[int64]string, error) {
+	byBrand, err := odm_model.BrandCustomerIDsByBrand(ctx)
 	if err != nil {
-		// The brand was removed outside this flow; the selector simply drops it.
-		return brands, nil
+		return nil, err
 	}
-	return append(brands, current), nil
+	result := make(map[int64]string, len(byBrand))
+	for brandID, customerIDs := range byBrand {
+		parts := make([]string, 0, len(customerIDs))
+		for _, id := range customerIDs {
+			parts = append(parts, strconv.FormatInt(id, 10))
+		}
+		result[brandID] = strings.Join(parts, ",")
+	}
+	return result, nil
 }
 
 // BrandCustomerNames exposes customer names for brand lists.
@@ -175,10 +266,14 @@ func BrandCustomerNames(ctx context.Context, brands []*odm_model.Brand) (map[int
 	return odm_model.BrandCustomerNames(ctx, brands)
 }
 
-// CreateBrand stores a brand for an existing, enabled customer.
+// CreateBrand stores a brand for an existing, enabled customer and links it with
+// an "owner" relation, so the brand is immediately visible to that customer.
 func CreateBrand(ctx context.Context, actor *user_model.User, input BrandInput) (*odm_model.Brand, error) {
 	if err := ensureCanCreateBrand(ctx, actor); err != nil {
 		return nil, err
+	}
+	if input.CustomerID <= 0 {
+		return nil, fmt.Errorf("请选择所属客户")
 	}
 	input.normalize()
 	if err := input.Validate(); err != nil {
@@ -206,16 +301,37 @@ func CreateBrand(ctx context.Context, actor *user_model.User, input BrandInput) 
 			if exists {
 				return 0, "", fmt.Errorf("该客户下已存在同名品牌")
 			}
+			codeExists, err := odm_model.BrandCodeExists(ctx, input.BrandCode, 0)
+			if err != nil {
+				return 0, "", err
+			}
+			if codeExists {
+				return 0, "", fmt.Errorf("品牌编号已经存在")
+			}
 			brand := &odm_model.Brand{
-				CustomerID:  input.CustomerID,
-				BrandName:   input.BrandName,
-				Description: input.Description,
-				LogoURL:     input.LogoURL,
-				Status:      input.Status,
-				IsApproved:  !pending,
-				CreatedBy:   actor.ID,
+				CustomerID:        input.CustomerID,
+				BrandCode:         input.BrandCode,
+				BrandName:         input.BrandName,
+				BrandNameEn:       input.BrandNameEn,
+				LogoURL:           input.LogoURL,
+				Website:           input.Website,
+				Country:           input.Country,
+				BrandPositioning:  input.BrandPositioning,
+				BrandLevel:        input.BrandLevel,
+				BrandType:         input.BrandType,
+				ProductCategories: input.ProductCategories,
+				TargetConsumers:   input.TargetConsumers,
+				TargetMarkets:     input.TargetMarkets,
+				SalesChannels:     input.SalesChannels,
+				Description:       input.Description,
+				Status:            input.Status,
+				IsApproved:        !pending,
+				CreatedBy:         actor.ID,
 			}
 			if err := odm_model.CreateBrand(ctx, brand); err != nil {
+				return 0, "", err
+			}
+			if err := odm_model.EnsureOwnerRelation(ctx, input.CustomerID, brand.ID, actor.ID); err != nil {
 				return 0, "", err
 			}
 			*created = *brand
@@ -233,8 +349,9 @@ func CreateBrand(ctx context.Context, actor *user_model.User, input BrandInput) 
 	return created, nil
 }
 
-// UpdateBrand changes brand fields. The owning customer may only change while
-// the brand is not referenced by any opportunity.
+// UpdateBrand changes the brand profile. The owner customer is not editable
+// here: customer relations are maintained on the customer / brand relation
+// panel, so an edit can never silently move a brand away from a customer.
 func UpdateBrand(ctx context.Context, actor *user_model.User, id int64, input BrandInput) error {
 	if !CanManageBrand(actor) {
 		return ErrBrandPermission
@@ -246,43 +363,43 @@ func UpdateBrand(ctx context.Context, actor *user_model.User, id int64, input Br
 	if err != nil {
 		return err
 	}
-	if input.CustomerID <= 0 {
-		input.CustomerID = brand.CustomerID
+	if input.CustomerID > 0 && input.CustomerID != brand.CustomerID {
+		return fmt.Errorf("所属客户请在客户品牌关系中调整")
 	}
 	input.normalize()
 	if err := input.Validate(); err != nil {
 		return err
 	}
 
-	if input.CustomerID != brand.CustomerID {
-		references, err := odm_model.CountProjectsByBrand(ctx, brand.ID)
-		if err != nil {
-			return err
-		}
-		if references > 0 {
-			return fmt.Errorf("该品牌已被机会点引用，不能更换所属客户")
-		}
-		customer, err := odm_model.GetCustomerByID(ctx, input.CustomerID)
-		if err != nil {
-			return fmt.Errorf("所属客户不存在")
-		}
-		if customer.Status != "enabled" {
-			return fmt.Errorf("目标客户已停用，不能迁入品牌")
-		}
-	}
-
 	return db.WithTx(ctx, func(ctx context.Context) error {
-		exists, err := odm_model.BrandNameExists(ctx, input.CustomerID, input.BrandName, brand.ID)
+		exists, err := odm_model.BrandNameExists(ctx, brand.CustomerID, input.BrandName, brand.ID)
 		if err != nil {
 			return err
 		}
 		if exists {
 			return fmt.Errorf("该客户下已存在同名品牌")
 		}
-		brand.CustomerID = input.CustomerID
+		codeExists, err := odm_model.BrandCodeExists(ctx, input.BrandCode, brand.ID)
+		if err != nil {
+			return err
+		}
+		if codeExists {
+			return fmt.Errorf("品牌编号已经存在")
+		}
+		brand.BrandCode = input.BrandCode
 		brand.BrandName = input.BrandName
-		brand.Description = input.Description
+		brand.BrandNameEn = input.BrandNameEn
 		brand.LogoURL = input.LogoURL
+		brand.Website = input.Website
+		brand.Country = input.Country
+		brand.BrandPositioning = input.BrandPositioning
+		brand.BrandLevel = input.BrandLevel
+		brand.BrandType = input.BrandType
+		brand.ProductCategories = input.ProductCategories
+		brand.TargetConsumers = input.TargetConsumers
+		brand.TargetMarkets = input.TargetMarkets
+		brand.SalesChannels = input.SalesChannels
+		brand.Description = input.Description
 		brand.Status = input.Status
 		return odm_model.UpdateBrand(ctx, brand)
 	})
@@ -325,14 +442,20 @@ func RemoveBrand(ctx context.Context, actor *user_model.User, id int64) error {
 		if references > 0 {
 			return fmt.Errorf("该品牌已被 %d 个机会点引用，不能删除，请停用品牌", references)
 		}
+		_, err = db.GetEngine(ctx).Where("brand_id = ?", brand.ID).Delete(new(odm_model.CustomerBrand))
+		if err != nil {
+			return err
+		}
 		return odm_model.DeleteBrand(ctx, brand.ID)
 	})
 }
 
-// ResolveProjectBrand validates the brand / opportunity customer consistency.
-// previousBrandID is the brand already stored on the opportunity: keeping a
-// once enabled brand that has since been disabled stays allowed, while choosing
-// a disabled brand or another customer's brand is rejected.
+// ResolveProjectBrand validates the brand of an opportunity.
+//
+// A new selection needs an enabled relation between the opportunity's customer
+// and the brand. Editing keeps a previously stored brand even when its relation
+// or the brand itself has since been disabled, so history is never rewritten;
+// switching to a different disabled brand is rejected.
 func ResolveProjectBrand(ctx context.Context, customerID, brandID, previousBrandID int64) (*odm_model.Brand, error) {
 	if brandID < 0 {
 		return nil, fmt.Errorf("品牌参数不正确")
@@ -347,11 +470,19 @@ func ResolveProjectBrand(ctx context.Context, customerID, brandID, previousBrand
 	if customerID <= 0 {
 		return nil, fmt.Errorf("请先选择客户")
 	}
-	if brand.CustomerID != customerID {
-		return nil, fmt.Errorf("所选品牌不属于该机会点的客户")
-	}
 	if brand.Status != odm_model.BrandStatusEnabled && brand.ID != previousBrandID {
 		return nil, fmt.Errorf("品牌已停用，请选择其他品牌")
 	}
-	return brand, nil
+
+	active, err := odm_model.HasActiveCustomerBrandRelation(ctx, customerID, brandID)
+	if err != nil {
+		return nil, err
+	}
+	if active {
+		return brand, nil
+	}
+	if brand.ID == previousBrandID {
+		return brand, nil
+	}
+	return nil, fmt.Errorf("所选品牌与该客户没有有效的合作关系，请先在客户品牌关系中建立关联")
 }

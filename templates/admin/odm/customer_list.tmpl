@@ -21,6 +21,21 @@
 						value="{{.Keyword}}"
 						placeholder="搜索客户名称、编码、国家或联系人">
 				</div>
+				<select name="customer_type" class="ui dropdown">
+					<option value="">全部类型</option>
+					{{$type := index .Filters "customer_type"}}
+					{{range index .DictOptions "customer_type"}}<option value="{{.ItemKey}}" {{if eq $type .ItemKey}}selected{{end}}>{{.ItemName}}</option>{{end}}
+				</select>
+				<select name="customer_level" class="ui dropdown">
+					<option value="">全部等级</option>
+					{{$level := index .Filters "customer_level"}}
+					{{range index .DictOptions "customer_level"}}<option value="{{.ItemKey}}" {{if eq $level .ItemKey}}selected{{end}}>{{.ItemName}}</option>{{end}}
+				</select>
+				<select name="industry" class="ui dropdown">
+					<option value="">全部行业</option>
+					{{$industry := index .Filters "industry"}}
+					{{range index .DictOptions "industry"}}<option value="{{.ItemKey}}" {{if eq $industry .ItemKey}}selected{{end}}>{{.ItemName}}</option>{{end}}
+				</select>
 				<select name="status" class="ui dropdown">
 					<option value="">全部状态</option>
 					<option value="enabled" {{if eq .Status "enabled"}}selected{{end}}>启用</option>
@@ -39,21 +54,33 @@
 					<th>ID</th>
 					<th>客户编码</th>
 					<th>客户名称</th>
-					<th>国家/地区</th>
+					<th>简称</th>
+					<th>类型 / 等级</th>
+					<th>国家 / 地区</th>
+					<th>行业</th>
 					<th>联系人</th>
 					<th>状态</th>
 					<th class="right aligned">操作</th>
 				</tr>
 			</thead>
 			<tbody>
+				{{$typeLabels := index .DictLabels "customer_type"}}
+				{{$levelLabels := index .DictLabels "customer_level"}}
+				{{$industryLabels := index .DictLabels "industry"}}
 				{{range .Customers}}
 				<tr>
 					<td>{{.ID}}</td>
-					<td><code>{{.CustomerCode}}</code></td>
+					<td>{{if .CustomerCode}}<code>{{.CustomerCode}}</code>{{else}}—{{end}}</td>
 					<td><a href="{{AppSubUrl}}/odm/customers/{{.ID}}"><strong>{{.CustomerName}}</strong></a></td>
-					<td>{{.Country}}</td>
+					<td>{{if .CustomerShortName}}{{.CustomerShortName}}{{else}}—{{end}}</td>
 					<td>
-						{{.ContactName}}
+						{{if .CustomerType}}{{index $typeLabels .CustomerType}}{{else}}—{{end}} /
+						{{if .CustomerLevel}}{{index $levelLabels .CustomerLevel}}{{else}}—{{end}}
+					</td>
+					<td>{{if .Country}}{{.Country}}{{else}}—{{end}}</td>
+					<td>{{if .Industry}}{{index $industryLabels .Industry}}{{else}}—{{end}}</td>
+					<td>
+						{{if .ContactName}}{{.ContactName}}{{else}}—{{end}}
 						{{if .ContactPhone}}
 							<div class="text grey tw-text-sm">{{.ContactPhone}}</div>
 						{{end}}
@@ -92,7 +119,7 @@
 				</tr>
 				{{else}}
 				<tr>
-					<td colspan="7" class="center aligned">暂无客户</td>
+					<td colspan="10" class="center aligned">暂无客户</td>
 				</tr>
 				{{end}}
 			</tbody>
@@ -106,4 +133,3 @@
 </div>
 
 {{template "admin/layout_footer" .}}
-

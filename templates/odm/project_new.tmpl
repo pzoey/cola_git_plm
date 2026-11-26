@@ -46,11 +46,11 @@
  <div class="odm-brand-picker">
  <select id="odm-new-project-brand" name="brand_id" data-current="{{.Form.BrandID}}" aria-describedby="odm-new-project-brand-hint">
  <option value="0">不关联品牌</option>
- {{range .Brands}}<option value="{{.ID}}" data-customer-id="{{.CustomerID}}" {{if eq $.Form.BrandID .ID}}selected{{end}}>{{.BrandName}}{{if ne .Status "enabled"}}（已停用）{{end}}</option>{{end}}
+ {{range .Brands}}<option value="{{.ID}}" data-customers="{{index $.BrandCustomerIDs .ID}}" {{if eq $.Form.BrandID .ID}}selected{{end}}>{{.BrandName}}{{if ne .Status "enabled"}}（已停用）{{end}}</option>{{end}}
  </select>
  {{if .CanCreateBrand}}<button type="button" class="odm-project-secondary-button" id="odm-new-project-brand-create">新增品牌</button>{{end}}
  </div>
- <div id="odm-new-project-brand-hint" class="odm-project-new-help">品牌必须属于所选客户，停用品牌不会出现在可选列表。</div>
+ <div id="odm-new-project-brand-hint" class="odm-project-new-help">仅可选择与所选客户存在有效合作关系的品牌，停用的品牌或关系不会出现在可选列表。</div>
  </div>
  <div class="field"><label>机会点负责人{{if not .IsEdit}} *{{end}}</label>
  <input name="owner_name" value="{{.Form.OwnerName}}" required><div class="odm-project-new-help">{{if .IsEdit}}填写系统用户名，负责人同步加入机会点团队。{{else}}填写系统用户名，默认当前用户。{{end}}</div>
@@ -171,10 +171,15 @@
 
 	const filterBrands = (resetSelection) => {
 		const customerID = currentCustomerID();
+		// The brand stored on the opportunity stays selectable even when its
+		// customer relation has been disabled, so editing cannot silently drop it.
+		const preservedID = String(brandSelect.dataset.current || '0');
 		let selectedVisible = false;
 		Array.from(brandSelect.options).forEach((option) => {
-			if (!option.dataset.customerId) { return; } // placeholder row
-			const visible = customerID > 0 && Number(option.dataset.customerId) === customerID;
+			if (option.dataset.customers === undefined) { return; } // placeholder row
+			const customerIDs = (option.dataset.customers || '').split(',').filter(Boolean).map(Number);
+			const preserved = preservedID !== '0' && option.value === preservedID;
+			const visible = preserved || (customerID > 0 && customerIDs.includes(customerID));
 			option.hidden = !visible;
 			option.disabled = !visible;
 			if (visible && option.selected) { selectedVisible = true; }
@@ -248,6 +253,9 @@
 			const option = document.createElement('option');
 			option.value = String(brand.id);
 			option.dataset.customerId = String(brand.customer_id);
+			// Same contract as the server-rendered options: a comma separated list
+			// of customer ids the brand has an active relation with.
+			option.dataset.customers = String(brand.customer_id);
 			option.textContent = brand.name;
 			brandSelect.appendChild(option);
 			filterBrands(false);

@@ -18,47 +18,127 @@
 			{{if not .Brand}}<input type="hidden" name="submit_token" value="{{.ApprovalSubmitToken}}">{{end}}
 			{{if .ErrorMsg}}<div class="ui negative message">{{.ErrorMsg}}</div>{{end}}
 
+			<h4 class="ui dividing header">基础信息</h4>
+			<div class="two fields">
+				<div class="{{if not .Brand}}required {{end}}field">
+					<label>归属客户（兼容字段）</label>
+					{{if .Brand}}
+						<input type="text" value="客户 #{{.Brand.CustomerID}}" readonly>
+						<div class="help">编辑品牌不会迁移客户归属；客户合作关系请在品牌详情或客户详情中维护。</div>
+					{{else}}
+						<select name="customer_id" required>
+							<option value="0">请选择客户</option>
+							{{range .BrandCustomers}}
+								<option value="{{.ID}}" {{if eq $.BrandForm.CustomerID .ID}}selected{{end}}>{{.CustomerName}}{{if ne .Status "enabled"}}（已停用）{{end}}</option>
+							{{end}}
+						</select>
+						<div class="help">新增品牌时会同时建立与所选客户的「品牌所有者」关系。</div>
+					{{end}}
+				</div>
+				<div class="field">
+					<label>品牌编号</label>
+					<input type="text" name="brand_code" value="{{.BrandForm.BrandCode}}" maxlength="100" placeholder="留空自动生成，填写后全系统唯一">
+				</div>
+			</div>
+
 			<div class="two fields">
 				<div class="required field">
-					<label>所属客户</label>
-					<select name="customer_id" required>
-						<option value="0">请选择客户</option>
-						{{range .BrandCustomers}}
-							<option value="{{.ID}}" {{if eq $.BrandForm.CustomerID .ID}}selected{{end}}>{{.CustomerName}}{{if ne .Status "enabled"}}（已停用）{{end}}</option>
-						{{end}}
-					</select>
-					<div class="help">品牌必须归属于唯一客户；已被机会点引用的品牌不能更换所属客户。</div>
-				</div>
-				<div class="required field">
 					<label>品牌名称</label>
-					<input type="text" name="brand_name"
-						value="{{.BrandForm.BrandName}}"
-						maxlength="255" required>
+					<input type="text" name="brand_name" value="{{.BrandForm.BrandName}}" maxlength="255" required>
 					<div class="help">同一客户下不可重名，不同客户允许同名。</div>
+				</div>
+				<div class="field">
+					<label>英文名称</label>
+					<input type="text" name="brand_name_en" value="{{.BrandForm.BrandNameEn}}" maxlength="255">
+				</div>
+			</div>
+
+			<div class="two fields">
+				<div class="field">
+					<label>品牌 Logo 地址</label>
+					<input type="text" name="logo_url" value="{{.BrandForm.LogoURL}}" maxlength="500" placeholder="https:// 开头的图片地址，可留空">
+				</div>
+				<div class="field">
+					<label>品牌官网</label>
+					<input type="text" name="website" value="{{.BrandForm.Website}}" maxlength="255" placeholder="https://">
+				</div>
+			</div>
+
+			<div class="three fields">
+				<div class="field">
+					<label>所属国家/地区</label>
+					<input type="text" name="country" value="{{.BrandForm.Country}}" maxlength="100">
+				</div>
+				<div class="field">
+					<label>品牌类型</label>
+					<select name="brand_type" class="ui dropdown">
+						<option value="">未填写</option>
+						{{$value := .BrandForm.BrandType}}
+						{{range index .DictOptions "brand_type"}}<option value="{{.ItemKey}}" {{if eq $value .ItemKey}}selected{{end}}>{{.ItemName}}</option>{{end}}
+					</select>
+				</div>
+				<div class="field">
+					<label>品牌档次</label>
+					<select name="brand_level" class="ui dropdown">
+						<option value="">未填写</option>
+						{{$value := .BrandForm.BrandLevel}}
+						{{range index .DictOptions "brand_level"}}<option value="{{.ItemKey}}" {{if eq $value .ItemKey}}selected{{end}}>{{.ItemName}}</option>{{end}}
+					</select>
+				</div>
+			</div>
+
+			<div class="field">
+				<label>品牌定位</label>
+				<textarea name="brand_positioning" rows="2" maxlength="500">{{.BrandForm.BrandPositioning}}</textarea>
+			</div>
+
+			<h4 class="ui dividing header">品牌画像</h4>
+			<div class="field">
+				<label>主要产品类别</label>
+				<div style="display:flex;flex-wrap:wrap;gap:10px 20px;">
+					{{range index .DictOptions "product_category"}}
+						<label style="display:inline-flex;align-items:center;gap:6px;font-weight:400;"><input type="checkbox" name="product_categories" value="{{.ItemKey}}" {{if index $.SelectedProductCategories .ItemKey}}checked{{end}}> {{.ItemName}}</label>
+					{{end}}
+				</div>
+			</div>
+			<div class="field">
+				<label>目标市场</label>
+				<div style="display:flex;flex-wrap:wrap;gap:10px 20px;">
+					{{range index .DictOptions "target_market"}}
+						<label style="display:inline-flex;align-items:center;gap:6px;font-weight:400;"><input type="checkbox" name="target_markets" value="{{.ItemKey}}" {{if index $.SelectedTargetMarkets .ItemKey}}checked{{end}}> {{.ItemName}}</label>
+					{{end}}
+				</div>
+			</div>
+			<div class="field">
+				<label>目标消费群体</label>
+				<div style="display:flex;flex-wrap:wrap;gap:10px 20px;">
+					{{range index .DictOptions "target_consumer"}}
+						<label style="display:inline-flex;align-items:center;gap:6px;font-weight:400;"><input type="checkbox" name="target_consumers" value="{{.ItemKey}}" {{if index $.SelectedTargetConsumers .ItemKey}}checked{{end}}> {{.ItemName}}</label>
+					{{end}}
+				</div>
+			</div>
+			<div class="field">
+				<label>主要销售渠道</label>
+				<div style="display:flex;flex-wrap:wrap;gap:10px 20px;">
+					{{range index .DictOptions "sales_channel"}}
+						<label style="display:inline-flex;align-items:center;gap:6px;font-weight:400;"><input type="checkbox" name="sales_channels" value="{{.ItemKey}}" {{if index $.SelectedSalesChannels .ItemKey}}checked{{end}}> {{.ItemName}}</label>
+					{{end}}
 				</div>
 			</div>
 
 			<div class="two fields">
 				<div class="field">
 					<label>品牌状态</label>
-					<select name="status">
+					<select name="status" class="ui dropdown">
 						<option value="enabled" {{if eq .BrandForm.Status "enabled"}}selected{{end}}>启用</option>
 						<option value="disabled" {{if eq .BrandForm.Status "disabled"}}selected{{end}}>停用</option>
 					</select>
 					<div class="help">停用品牌不会出现在机会点新建选择中，历史关联仍保留。</div>
 				</div>
 				<div class="field">
-					<label>品牌 Logo 地址</label>
-					<input type="text" name="logo_url"
-						value="{{.BrandForm.LogoURL}}"
-						maxlength="500"
-						placeholder="https://开头的图片地址，可留空">
+					<label>品牌介绍</label>
+					<textarea name="description" rows="3" maxlength="2000">{{.BrandForm.Description}}</textarea>
 				</div>
-			</div>
-
-			<div class="field">
-				<label>品牌描述</label>
-				<textarea name="description" rows="4" maxlength="2000">{{.BrandForm.Description}}</textarea>
 			</div>
 
 			<button class="ui primary button" type="submit">保存</button>

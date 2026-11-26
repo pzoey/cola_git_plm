@@ -210,7 +210,17 @@ func renderProjectFields(ctx *context.Context, item *odm_model.Project, input od
 		ctx.ServerErrorAuto(err)
 		return
 	}
-	brands, err := odm_service.ListProjectBrandOptions(ctx, item)
+	var brands []*odm_model.Brand
+	if item != nil && item.CustomerID > 0 {
+		brands, err = odm_service.ListProjectBrandOptions(ctx, item)
+	} else {
+		brands, err = odm_service.ListBrandOptions(ctx)
+	}
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+	brandCustomers, err := odm_service.BrandCustomerOptions(ctx)
 	if err != nil {
 		ctx.ServerErrorAuto(err)
 		return
@@ -229,6 +239,7 @@ func renderProjectFields(ctx *context.Context, item *odm_model.Project, input od
 	ctx.Data["Project"], ctx.Data["IsEdit"] = item, item != nil
 	ctx.Data["Form"], ctx.Data["Customers"], ctx.Data["ProjectTypes"] = input, customers, types
 	ctx.Data["Brands"], ctx.Data["CanCreateBrand"] = brands, odm_service.CanCreateBrand(ctx.Doer)
+	ctx.Data["BrandCustomerIDs"] = brandCustomers
 	if item == nil {
 		// A fresh token per rendered form keeps a double submit on the same
 		// approval instance instead of creating a second one.
