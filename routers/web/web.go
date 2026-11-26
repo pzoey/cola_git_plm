@@ -595,6 +595,8 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 
 	// Brand library (customer-scoped master data)
 	m.Get("/odm/brands", reqSignIn, odm.BrandList)
+	m.Get("/odm/brands/new", reqSignIn, odm.BrandNew)
+	m.Post("/odm/brands", reqSignIn, odm.BrandCreate)
 	m.Post("/odm/brands/new", reqSignIn, odm.BrandInlineCreate)
 	m.Post("/odm/customers/{id}/brands", reqSignIn, odm.CustomerBrandCreate)
 	m.Get("/odm/brands/{id}", reqSignIn, odm.BrandDetail)

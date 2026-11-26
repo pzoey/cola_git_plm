@@ -46,7 +46,7 @@ func readBrandInput(ctx *context.Context) odm_service.BrandInput {
 	}
 }
 
-// loadBrandCustomers provides the customer selector of brand forms and filters.
+// loadBrandCustomers provides the customer selector of brand list filters.
 func loadBrandCustomers(ctx *context.Context, customerID int64) bool {
 	customers, _, err := odm_service.ListCustomersForUser(ctx, ctx.Doer, odm_model.CustomerListOptions{
 		Page: 1, PageSize: 1000,
@@ -56,6 +56,35 @@ func loadBrandCustomers(ctx *context.Context, customerID int64) bool {
 		return false
 	}
 	ctx.Data["BrandCustomers"], ctx.Data["SelectedCustomerID"] = customers, customerID
+	return true
+}
+
+// loadBrandFormCustomers lists enabled customers for create and edit forms, and
+// keeps the currently selected customer even if it is disabled so an edit form
+// can still display it.
+func loadBrandFormCustomers(ctx *context.Context, selectedID int64) bool {
+	customers, _, err := odm_service.ListCustomersForUser(ctx, ctx.Doer, odm_model.CustomerListOptions{
+		Page: 1, PageSize: 1000, Status: "enabled",
+	})
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return false
+	}
+	if selectedID > 0 {
+		found := false
+		for _, customer := range customers {
+			if customer.ID == selectedID {
+				found = true
+				break
+			}
+		}
+		if !found {
+			if current, err := odm_service.GetCustomerForUser(ctx, ctx.Doer, selectedID); err == nil {
+				customers = append([]*odm_model.Customer{current}, customers...)
+			}
+		}
+	}
+	ctx.Data["BrandCustomers"], ctx.Data["SelectedCustomerID"] = customers, selectedID
 	return true
 }
 
@@ -166,7 +195,7 @@ func loadBrandForView(ctx *context.Context) (*odm_model.Brand, bool) {
 func BrandEdit(ctx *context.Context) {
 	if !odm_service.CanManageBrand(ctx.Doer) {
 		ctx.Flash.Error(odm_service.ErrBrandPermission.Error(), true)
-		ctx.Redirect(setting.AppSubURL + "/odm/customers")
+		ctx.Redirect(setting.AppSubURL + "/odm/brands")
 		return
 	}
 	brand, ok := loadBrandForView(ctx)
@@ -193,7 +222,7 @@ func BrandUpdate(ctx *context.Context) {
 	if err := odm_service.UpdateBrand(ctx, ctx.Doer, brand.ID, input); err != nil {
 		if errors.Is(err, odm_service.ErrBrandPermission) {
 			ctx.Flash.Error(err.Error(), true)
-			ctx.Redirect(setting.AppSubURL + "/odm/customers")
+			ctx.Redirect(setting.AppSubURL + "/odm/brands")
 			return
 		}
 		renderBrandEditPage(ctx, tplBrandEdit, brand, input, err.Error())
@@ -203,23 +232,49 @@ func BrandUpdate(ctx *context.Context) {
 	ctx.Redirect(setting.AppSubURL + "/odm/brands/" + strconv.FormatInt(brand.ID, 10))
 }
 
-// CustomerBrandCreate adds a brand from the customer detail page.
+// BrandNew renders the front-office brand create form.
+func BrandNew(ctx *context.Context) {
+	if !odm_service.CanCreateBrand(ctx.Doer) {
+		ctx.Flash.Error(odm_service.ErrBrandPermission.Error(), true)
+		ctx.Redirect(setting.AppSubURL + "/odm/brands")
+		return
+	}
+	renderBrandEditPage(ctx, tplBrandEdit, nil, odm_service.BrandInput{
+		CustomerID: ctx.FormInt64("customer_id"),
+		Status:     odm_model.BrandStatusEnabled,
+	}, "")
+}
+
+// BrandCreate saves a brand from the front-office create form.
+func BrandCreate(ctx *context.Context) {
+	input := readBrandInput(ctx)
+	brand, err := odm_service.CreateBrand(ctx, ctx.Doer, input)
+	if err != nil {
+		if errors.Is(err, odm_service.ErrBrandPermission) {
+			ctx.Flash.Error(err.Error(), true)
+			ctx.Redirect(setting.AppSubURL + "/odm/brands")
+			return
+		}
+		renderBrandEditPage(ctx, tplBrandEdit, nil, input, err.Error())
+		return
+	}
+	reportApprovalStatus(ctx, "品牌「"+brand.BrandName+"」已新增", brand.IsApproved)
+	if brand.ID <= 0 {
+		ctx.Redirect(setting.AppSubURL + "/odm/brands")
+		return
+	}
+	ctx.Redirect(setting.AppSubURL + "/odm/brands/" + strconv.FormatInt(brand.ID, 10))
+}
+
+// CustomerBrandCreate keeps the old customer-scoped create URL working by
+// sending the caller to the brand create page with that customer preselected.
 func CustomerBrandCreate(ctx *context.Context) {
 	customerID := ctx.PathParamInt64("id")
 	if customerID <= 0 {
 		ctx.NotFound()
 		return
 	}
-	input := readBrandInput(ctx)
-	input.CustomerID = customerID
-	brand, err := odm_service.CreateBrand(ctx, ctx.Doer, input)
-	if err != nil {
-		ctx.Flash.Error(err.Error(), true)
-		ctx.Redirect(setting.AppSubURL + "/odm/customers/" + strconv.FormatInt(customerID, 10))
-		return
-	}
-	reportApprovalStatus(ctx, "品牌「"+brand.BrandName+"」已新增", brand.IsApproved)
-	ctx.Redirect(setting.AppSubURL + "/odm/customers/" + strconv.FormatInt(customerID, 10))
+	ctx.Redirect(setting.AppSubURL + "/odm/brands/new?customer_id=" + strconv.FormatInt(customerID, 10))
 }
 
 // BrandInlineCreate backs the "新增品牌" dialog of the opportunity form. It
@@ -247,26 +302,14 @@ func BrandInlineCreate(ctx *context.Context) {
 }
 
 func AdminBrandNew(ctx *context.Context) {
-	if !loadBrandCustomers(ctx, 0) {
-		return
-	}
-	ctx.Data["Title"], ctx.Data["PageIsAdminODMBrands"] = "新增品牌", true
-	ctx.Data["BrandForm"] = odm_service.BrandInput{Status: odm_model.BrandStatusEnabled}
-	ctx.Data["ApprovalSubmitToken"] = odm_service.NewApprovalTraceID()
-	ctx.HTML(http.StatusOK, tplAdminBrandEdit)
+	renderBrandEditPage(ctx, tplAdminBrandEdit, nil, odm_service.BrandInput{Status: odm_model.BrandStatusEnabled}, "")
 }
 
 func AdminBrandCreate(ctx *context.Context) {
 	input := readBrandInput(ctx)
 	brand, err := odm_service.CreateBrand(ctx, ctx.Doer, input)
 	if err != nil {
-		ctx.Data["Title"], ctx.Data["PageIsAdminODMBrands"] = "新增品牌", true
-		ctx.Data["BrandForm"], ctx.Data["ErrorMsg"] = input, err.Error()
-		ctx.Data["ApprovalSubmitToken"] = odm_service.NewApprovalTraceID()
-		if !loadBrandCustomers(ctx, input.CustomerID) {
-			return
-		}
-		ctx.HTML(http.StatusOK, tplAdminBrandEdit)
+		renderBrandEditPage(ctx, tplAdminBrandEdit, nil, input, err.Error())
 		return
 	}
 	reportApprovalStatus(ctx, "品牌「"+brand.BrandName+"」创建成功", brand.IsApproved)
@@ -344,17 +387,25 @@ func AdminBrandDelete(ctx *context.Context) {
 func renderBrandEditPage(ctx *context.Context, tpl templates.TplName, brand *odm_model.Brand, input odm_service.BrandInput, errorMsg string) {
 	ctx.Data["Brand"], ctx.Data["BrandForm"], ctx.Data["ErrorMsg"] = brand, input, errorMsg
 	ctx.Data["PageIsODMBrands"] = true
+	ctx.Data["BrandPositionings"] = odm_model.BrandPositionings
 	if tpl == tplAdminBrandEdit {
-		ctx.Data["Title"], ctx.Data["PageIsAdminODMBrands"] = "维护品牌", true
-	} else {
-		ctx.Data["Title"] = "维护品牌"
+		ctx.Data["PageIsAdminODMBrands"] = true
 	}
 	if brand != nil {
 		ctx.Data["Title"] = "维护品牌 · " + brand.BrandName
+		references, err := odm_model.CountProjectsByBrand(ctx, brand.ID)
+		if err != nil {
+			ctx.ServerErrorAuto(err)
+			return
+		}
+		ctx.Data["BrandProjectCount"] = references
+		ctx.Data["BrandCustomerLocked"] = references > 0
+	} else {
+		ctx.Data["Title"] = "新增品牌"
+		ctx.Data["ApprovalSubmitToken"] = odm_service.NewApprovalTraceID()
 	}
-	if !loadBrandCustomers(ctx, input.CustomerID) {
+	if !loadBrandFormCustomers(ctx, input.CustomerID) {
 		return
 	}
-	ctx.Data["BrandPositionings"] = odm_model.BrandPositionings
 	ctx.HTML(http.StatusOK, tpl)
 }

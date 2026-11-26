@@ -20,13 +20,24 @@
 			<div class="two fields">
 				<div class="required field">
 					<label>所属客户</label>
-					<select name="customer_id" required>
-						<option value="0">请选择客户</option>
-						{{range .BrandCustomers}}
-							<option value="{{.ID}}" {{if eq $.BrandForm.CustomerID .ID}}selected{{end}}>{{.CustomerName}}{{if ne .Status "enabled"}}（已停用）{{end}}</option>
-						{{end}}
-					</select>
-					<div class="help">品牌必须归属于唯一客户；已被机会点引用的品牌不能更换所属客户。</div>
+					{{if .BrandCustomerLocked}}
+						<input type="hidden" name="customer_id" value="{{.BrandForm.CustomerID}}">
+						<select disabled>
+							<option value="0">请选择客户</option>
+							{{range .BrandCustomers}}
+								<option value="{{.ID}}" {{if eq $.BrandForm.CustomerID .ID}}selected{{end}}>{{.CustomerName}}{{if ne .Status "enabled"}}（已停用）{{end}}</option>
+							{{end}}
+						</select>
+						<div class="help">该品牌已被机会点引用，不能更换所属客户。</div>
+					{{else}}
+						<select name="customer_id" required>
+							<option value="0">请选择客户</option>
+							{{range .BrandCustomers}}
+								<option value="{{.ID}}" {{if eq $.BrandForm.CustomerID .ID}}selected{{end}}>{{.CustomerName}}{{if ne .Status "enabled"}}（已停用）{{end}}</option>
+							{{end}}
+						</select>
+						<div class="help">品牌必须归属于唯一客户；已被机会点引用的品牌不能更换所属客户。</div>
+					{{end}}
 				</div>
 				<div class="required field">
 					<label>品牌名称</label>

@@ -17,7 +17,7 @@
 				<p class="odm-page-desc">品牌归属于客户，用于记录客户经营或委托开发的品牌信息；机会点可关联同客户下的品牌。</p>
 			</div>
 			{{if .CanCreateBrand}}
-				<a class="odm-project-primary-button" href="{{AppSubUrl}}/odm/customers">{{svg "octicon-plus"}} 新增品牌（按客户）</a>
+				<a class="odm-project-primary-button" href="{{AppSubUrl}}/odm/brands/new">{{svg "octicon-plus"}} 新增品牌</a>
 			{{end}}
 		</header>
 
@@ -105,8 +105,10 @@
 						<a class="odm-project-secondary-button" href="{{AppSubUrl}}/odm/brands">清除筛选</a>
 					{{else}}
 						<h3>暂无品牌</h3>
-						<p>可进入客户详情页为客户新增品牌。</p>
-						<a class="odm-project-secondary-button" href="{{AppSubUrl}}/odm/customers">前往客户库</a>
+						<p>可在品牌库直接新增品牌，并选择所属客户。</p>
+						{{if $.CanCreateBrand}}
+							<a class="odm-project-secondary-button" href="{{AppSubUrl}}/odm/brands/new">{{svg "octicon-plus"}} 新增品牌</a>
+						{{end}}
 					{{end}}
 				</div>
 			{{end}}

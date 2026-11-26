@@ -28,10 +28,6 @@
 .odm-customer-dialog .content{overflow:visible}
 .odm-customer-dialog .odm-customer-dialog-context{overflow-wrap:anywhere;margin-bottom:16px;color:var(--color-text-light)}
 .odm-customer-detail .odm-customer-brand-desc{font-size:12px;color:var(--color-text-light);max-width:420px;overflow-wrap:anywhere}
-.odm-customer-detail .odm-customer-brand-create{margin-top:16px;border-top:1px dashed var(--color-secondary);padding-top:14px}
-.odm-customer-detail .odm-customer-brand-create>summary{cursor:pointer;font-weight:600;color:var(--color-primary)}
-.odm-customer-detail .odm-customer-brand-form{max-width:520px;margin-top:14px}
-.odm-customer-detail .odm-customer-brand-hint{font-size:12px;color:var(--color-text-light);margin-bottom:12px}
 @media(max-width:767px){.odm-customer-detail .odm-customer-heading{flex-direction:column;gap:12px}.odm-customer-detail .odm-customer-title{font-size:21px}.odm-customer-detail .odm-customer-card{padding:16px}.odm-customer-detail .odm-customer-fields{grid-template-columns:1fr}}
 </style>
 
@@ -115,47 +111,7 @@
               </table>
             </div>
           {{else}}
-            <div class="odm-customer-empty"><strong>暂无品牌</strong>该客户暂未建立品牌资料，可在此直接新增。</div>
-          {{end}}
-
-          {{if .CanCreateBrand}}
-            <details class="odm-customer-brand-create">
-              <summary>新增品牌</summary>
-              <form class="ui form odm-customer-brand-form" method="post" action="{{AppSubUrl}}/odm/customers/{{.Customer.ID}}/brands">
-                {{.CsrfTokenHtml}}
-                <div class="field">
-                  <label for="odm-customer-brand-name">品牌名称 <span class="odm-project-new-required" aria-hidden="true">*</span></label>
-                  <input id="odm-customer-brand-name" type="text" name="brand_name" maxlength="255" required>
-                </div>
-                <div class="field">
-                  <label for="odm-customer-brand-positioning">品牌定位</label>
-                  <select id="odm-customer-brand-positioning" name="positioning">
-                    <option value="">未填写</option>
-                    <option value="大众">大众</option>
-                    <option value="中端">中端</option>
-                    <option value="高端">高端</option>
-                    <option value="奢华">奢华</option>
-                  </select>
-                </div>
-                <div class="field">
-                  <label for="odm-customer-brand-logo">品牌 Logo 地址</label>
-                  <input id="odm-customer-brand-logo" type="text" name="logo_url" maxlength="500" placeholder="https:// 开头的图片地址，可留空">
-                </div>
-                <div class="field">
-                  <label for="odm-customer-brand-status">状态</label>
-                  <select id="odm-customer-brand-status" name="status">
-                    <option value="enabled" selected>启用</option>
-                    <option value="disabled">停用</option>
-                  </select>
-                </div>
-                <div class="field">
-                  <label for="odm-customer-brand-description">品牌描述</label>
-                  <textarea id="odm-customer-brand-description" name="description" rows="3" maxlength="2000"></textarea>
-                </div>
-                <p class="odm-customer-brand-hint">品牌归属于当前客户，同一客户下品牌名称不可重复。</p>
-                <button class="ui primary button" type="submit">{{svg "octicon-plus"}} 新增品牌</button>
-              </form>
-            </details>
+            <div class="odm-customer-empty"><strong>暂无品牌</strong>该客户暂未建立品牌资料，请到品牌库新增并选择该客户。</div>
           {{end}}
         </section>
         <section class="odm-customer-card" aria-labelledby="odm-customer-projects">
