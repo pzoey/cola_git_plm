@@ -300,6 +300,8 @@ func init() {
 	registerSubObject("project_order", "机会点订单", "机会点对应的销售订单", new(odm_model.ProjectOrder), 340, "project")
 	registerSubObject("project_order_delivery", "订单交付", "订单的交付记录", new(odm_model.ProjectOrderDelivery), 341, "project")
 	registerSubObject("project_order_payment", "订单回款", "订单的回款记录", new(odm_model.ProjectOrderPayment), 342, "project")
+	registerSubObject("project_order_line", "订单明细", "订单商品、赠品、样品及价格数量", new(odm_model.ProjectOrderLine), 343, "project")
+	registerSubObject("project_order_shipment_plan", "订单发货计划", "明细的分批发货安排", new(odm_model.ProjectOrderShipmentPlan), 344, "project")
 	registerSubObject("project_product", "机会点产品", "机会点关联的产品与版本", new(odm_model.ProjectProduct), 350, "project")
 	registerSubObject("project_milestone", "机会点里程碑", "机会点的阶段里程碑", new(odm_model.ProjectMilestone), 351, "project")
 	registerSubObject("project_log", "机会点日志", "机会点的客户沟通记录", new(odm_model.ProjectLog), 352, "project")
@@ -436,3 +438,4 @@ func registerSubObject(code, name, description string, model any, sortOrder int,
 		Model:            model,
 	})
 }
+

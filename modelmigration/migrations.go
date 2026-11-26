@@ -495,6 +495,7 @@ func prepareMigrationTasks() []*migration {
 		newMigration(415, "Add ODM approval record", v30.AddODMApprovalRecord),
 		newMigration(416, "Add ODM business change record", v30.AddODMBusinessChangeRecord),
 		newMigration(417, "Add ODM opportunity requirement lead commercial fields", v30.AddODMOpportunityCommercialFields),
+		newMigration(418, "Add ODM order commercial fields, lines and shipment plans", v30.AddODMOrderDetailsAndShipmentPlans),
 	}
 	return preparedMigrations
 }
@@ -628,3 +629,4 @@ Please try upgrading to a lower version first (suggested v1.6.4), then upgrade t
 	}
 	return nil
 }
+

@@ -1059,6 +1059,7 @@ func buildLogViews(ctx context.Context, logs []*odm_model.ProjectLog) ([]*Projec
 }
 
 type CreateOrderInput struct {
+	OrderCommercialInput
 	ProjectID   int64
 	OrderCode   string
 	OrderName   string
@@ -1071,10 +1072,7 @@ type CreateOrderInput struct {
 }
 
 func CreateProjectOrder(ctx context.Context, input CreateOrderInput) error {
-	if err := ensureProjectMemberID(ctx, input.ProjectID, input.CreatedBy); err != nil {
-		return err
-	}
-	if _, err := odm_model.GetProjectByID(ctx, input.ProjectID); err != nil {
+	if err := ensureOrderProjectWritable(ctx, input.ProjectID, input.CreatedBy); err != nil {
 		return err
 	}
 	input.OrderCode = strings.ToUpper(strings.TrimSpace(input.OrderCode))
@@ -1091,10 +1089,10 @@ func CreateProjectOrder(ctx context.Context, input CreateOrderInput) error {
 	if input.OrderName == "" {
 		input.OrderName = input.OrderCode
 	}
-	if input.Quantity < 0 {
-		return fmt.Errorf("订单数量不能为负数")
+	if input.Quantity < 0 || input.Quantity > 1000000000 {
+		return fmt.Errorf("订单数量必须在0至10亿之间")
 	}
-	amountFen, err := ParseYuanToFen(input.Amount)
+	amountFen, err := orderDecimal(input.Amount, 2)
 	if err != nil {
 		return err
 	}
@@ -1111,57 +1109,77 @@ func CreateProjectOrder(ctx context.Context, input CreateOrderInput) error {
 	if orderedAt.IsZero() {
 		orderedAt = time.Now()
 	}
-	return odm_model.InsertProjectOrder(ctx, &odm_model.ProjectOrder{
-		ProjectID:   input.ProjectID,
-		OrderCode:   input.OrderCode,
-		OrderName:   input.OrderName,
-		Quantity:    input.Quantity,
-		AmountFen:   amountFen,
-		OrderStatus: input.OrderStatus,
-		OrderedAt:   orderedAt,
-		Remark:      input.Remark,
-		CreatedBy:   input.CreatedBy,
-	})
+	project, err := odm_model.GetProjectByID(ctx, input.ProjectID)
+	if err != nil { return err }
+	if input.OrderStatus == odm_model.ProjectOrderStatusDelivered { return fmt.Errorf("新订单不能直接标记已交付") }
+	order := &odm_model.ProjectOrder{
+		ProjectID: input.ProjectID, OrderCode: input.OrderCode, OrderName: input.OrderName,
+		Quantity: input.Quantity, AmountFen: amountFen, CurrencyAmountFen: amountFen,
+		OrderStatus: input.OrderStatus, OrderedAt: orderedAt, Remark: input.Remark, CreatedBy: input.CreatedBy,
+		CustomerID: project.CustomerID, CustomerName: project.CustomerName,
+	}
+	if len([]rune(order.OrderCode)) > 64 || len([]rune(order.OrderName)) > 255 || len([]rune(order.Remark)) > 500 { return fmt.Errorf("订单编号、名称或备注过长") }
+	if err := applyOrderCommercial(order, input.OrderCommercialInput); err != nil { return err }
+	order.AmountFen, err = orderMultiply(order.CurrencyAmountFen, order.ExchangeRateMicros, 1000000)
+	if err != nil { return err }
+	return odm_model.InsertProjectOrder(ctx, order)
 }
 
 type CreateOrderDeliveryInput struct {
 	ProjectID, OrderID, Quantity, CreatedBy int64
-	DeliveryNo, DeliveryAt, Status, Remark  string
+	OrderLineID, ShipmentPlanID int64
+	DeliveryNo, DeliveryAt, Status, Remark string
 }
 
 func CreateProjectOrderDelivery(ctx context.Context, input CreateOrderDeliveryInput) error {
-	if err := ensureProjectMemberID(ctx, input.ProjectID, input.CreatedBy); err != nil {
-		return err
-	}
-	order, err := odm_model.GetProjectOrderByID(ctx, input.OrderID)
-	if err != nil {
-		return err
-	}
-	if order.ProjectID != input.ProjectID {
-		return fmt.Errorf("订单不属于当前机会点")
-	}
-	if input.Quantity <= 0 {
-		return fmt.Errorf("本次出货数量必须大于零")
-	}
-	at, err := ParseDate(input.DeliveryAt)
-	if err != nil {
-		return err
-	}
-	if at.IsZero() {
-		at = time.Now()
-	}
-	status := strings.TrimSpace(input.Status)
-	if status == "" {
-		status = "shipped"
-	}
-	if status != "shipped" && status != "accepted" {
-		return fmt.Errorf("交付状态无效")
-	}
-	item := &odm_model.ProjectOrderDelivery{OrderID: order.ID, DeliveryNo: strings.TrimSpace(input.DeliveryNo), Quantity: input.Quantity, DeliveryAt: at, DeliveryStatus: status, Remark: strings.TrimSpace(input.Remark), CreatedBy: input.CreatedBy}
-	if status == "accepted" {
-		item.AcceptedAt = at
-	}
-	return odm_model.InsertOrderDelivery(ctx, item)
+	return mutateProjectOrder(ctx, input.ProjectID, input.OrderID, input.CreatedBy, -1, func(tx context.Context, order *odm_model.ProjectOrder) error {
+		if order.OrderStatus == odm_model.ProjectOrderStatusCancelled || order.OrderStatus == odm_model.ProjectOrderStatusDraft { return fmt.Errorf("草稿或已取消订单不能发货") }
+		if input.Quantity <= 0 || input.Quantity > 1000000000 { return fmt.Errorf("本次发货数量必须大于零且不超过10亿") }
+		lines, err := odm_model.ListProjectOrderLines(tx, order.ID)
+		if err != nil { return err }
+		plans, err := odm_model.ListProjectOrderShipmentPlans(tx, order.ID)
+		if err != nil { return err }
+		var plan *odm_model.ProjectOrderShipmentPlan
+		if input.ShipmentPlanID > 0 {
+			for _, item := range plans { if item.ID == input.ShipmentPlanID { plan = item; break } }
+			if plan == nil { return fmt.Errorf("发货计划不属于当前订单") }
+			if input.OrderLineID != 0 && input.OrderLineID != plan.OrderLineID { return fmt.Errorf("计划和明细不一致") }
+			input.OrderLineID = plan.OrderLineID
+		}
+		var line *odm_model.ProjectOrderLine
+		for _, item := range lines { if item.ID == input.OrderLineID { line = item; break } }
+		if len(lines) > 0 && line == nil { return fmt.Errorf("请选择订单明细或发货计划") }
+		if len(lines) == 0 && (input.OrderLineID != 0 || input.ShipmentPlanID != 0) { return fmt.Errorf("历史订单没有该明细或计划") }
+		deliveries, err := odm_model.ListOrderDeliveries(tx, []int64{order.ID})
+		if err != nil { return err }
+		var totalShipped, lineShipped, planShipped, directShipped int64
+		for _, item := range deliveries[order.ID] {
+			totalShipped += item.Quantity
+			if item.OrderLineID == input.OrderLineID { lineShipped += item.Quantity; if item.ShipmentPlanID == 0 { directShipped += item.Quantity } }
+			if plan != nil && item.ShipmentPlanID == plan.ID { planShipped += item.Quantity }
+		}
+		if input.Quantity > order.Quantity-totalShipped { return fmt.Errorf("累计实际发货不能超过订单数量") }
+		if line != nil && input.Quantity > line.Quantity-lineShipped { return fmt.Errorf("累计实际发货不能超过明细数量") }
+		if plan != nil && input.Quantity > plan.Quantity-planShipped { return fmt.Errorf("累计实际发货不能超过计划数量") }
+		if line != nil && plan == nil {
+			var allocated int64
+			for _, p := range plans { if p.OrderLineID == line.ID { allocated += p.Quantity } }
+			if input.Quantity > line.Quantity-allocated-directShipped { return fmt.Errorf("该数量已分配发货计划，请从对应计划登记发货") }
+		}
+		at, err := ParseDate(input.DeliveryAt)
+		if err != nil { return err }
+		if at.IsZero() { at = time.Now() }
+		status := strings.TrimSpace(input.Status)
+		if status == "" { status = "shipped" }
+		if status != "shipped" && status != "accepted" { return fmt.Errorf("交付状态无效") }
+		no, err := orderText(input.DeliveryNo, 64)
+		if err != nil { return err }
+		remark, err := orderText(input.Remark, 5000)
+		if err != nil { return err }
+		item := &odm_model.ProjectOrderDelivery{OrderID: order.ID, OrderLineID: input.OrderLineID, ShipmentPlanID: input.ShipmentPlanID, DeliveryNo: no, Quantity: input.Quantity, DeliveryAt: at, DeliveryStatus: status, Remark: remark, CreatedBy: input.CreatedBy}
+		if status == "accepted" { item.AcceptedAt = at }
+		return odm_model.InsertOrderDelivery(tx, item)
+	})
 }
 
 type CreateOrderPaymentInput struct {
@@ -1170,31 +1188,27 @@ type CreateOrderPaymentInput struct {
 }
 
 func CreateProjectOrderPayment(ctx context.Context, input CreateOrderPaymentInput) error {
-	if err := ensureProjectMemberID(ctx, input.ProjectID, input.CreatedBy); err != nil {
-		return err
-	}
-	order, err := odm_model.GetProjectOrderByID(ctx, input.OrderID)
-	if err != nil {
-		return err
-	}
-	if order.ProjectID != input.ProjectID {
-		return fmt.Errorf("订单不属于当前机会点")
-	}
-	amount, err := ParseYuanToFen(input.Amount)
-	if err != nil {
-		return err
-	}
-	if amount <= 0 {
-		return fmt.Errorf("收款金额必须大于零")
-	}
-	at, err := ParseDate(input.PaidAt)
-	if err != nil {
-		return err
-	}
-	if at.IsZero() {
-		at = time.Now()
-	}
-	return odm_model.InsertOrderPayment(ctx, &odm_model.ProjectOrderPayment{OrderID: order.ID, AmountFen: amount, PaidAt: at, PaymentMethod: strings.TrimSpace(input.Method), ReferenceNo: strings.TrimSpace(input.ReferenceNo), Remark: strings.TrimSpace(input.Remark), CreatedBy: input.CreatedBy})
+	return mutateProjectOrder(ctx, input.ProjectID, input.OrderID, input.CreatedBy, -1, func(tx context.Context, order *odm_model.ProjectOrder) error {
+		if order.OrderStatus == odm_model.ProjectOrderStatusCancelled { return fmt.Errorf("已取消订单不能收款") }
+		amount, err := orderDecimal(input.Amount, 2)
+		if err != nil { return err }
+		if amount <= 0 { return fmt.Errorf("收款金额必须大于零") }
+		payments, err := odm_model.ListOrderPayments(tx, []int64{order.ID})
+		if err != nil { return err }
+		var received int64
+		for _, p := range payments[order.ID] { received += p.AmountFen }
+		if amount > order.AmountFen-received { return fmt.Errorf("本次收款不能超过订单本币未收金额") }
+		at, err := ParseDate(input.PaidAt)
+		if err != nil { return err }
+		if at.IsZero() { at = time.Now() }
+		method, err := orderText(input.Method, 40)
+		if err != nil { return err }
+		ref, err := orderText(input.ReferenceNo, 100)
+		if err != nil { return err }
+		remark, err := orderText(input.Remark, 5000)
+		if err != nil { return err }
+		return odm_model.InsertOrderPayment(tx, &odm_model.ProjectOrderPayment{OrderID: order.ID, AmountFen: amount, PaidAt: at, PaymentMethod: method, ReferenceNo: ref, Remark: remark, CreatedBy: input.CreatedBy})
+	})
 }
 
 func AddProjectProduct(ctx context.Context, doer *user_model.User, projectID, productID int64) error {
@@ -1377,3 +1391,4 @@ func GetWorkbenchData(ctx context.Context, doer *user_model.User) (*WorkbenchDat
 		RecentLogs:         logViews,
 	}, nil
 }
+

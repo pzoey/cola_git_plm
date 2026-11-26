@@ -557,6 +557,12 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 	m.Post("/odm/projects/{id}/attachments", reqSignIn, odm.ProjectAttachmentCreate)
 	m.Get("/odm/projects/{id}/attachments/{attachmentID}", reqSignIn, odm.ProjectAttachmentDownload)
 	m.Post("/odm/projects/{id}/orders", reqSignIn, odm.ProjectOrderCreate)
+	m.Get("/odm/projects/{id}/orders/{order_id}", reqSignIn, odm.ProjectOrderDetail)
+	m.Post("/odm/projects/{id}/orders/{order_id}/edit", reqSignIn, odm.ProjectOrderUpdate)
+	m.Post("/odm/projects/{id}/orders/{order_id}/lines", reqSignIn, odm.ProjectOrderLineSave)
+	m.Post("/odm/projects/{id}/orders/{order_id}/lines/{line_id}", reqSignIn, odm.ProjectOrderLineSave)
+	m.Post("/odm/projects/{id}/orders/{order_id}/shipment-plans", reqSignIn, odm.ProjectOrderShipmentPlanSave)
+	m.Post("/odm/projects/{id}/orders/{order_id}/shipment-plans/{plan_id}", reqSignIn, odm.ProjectOrderShipmentPlanSave)
 	m.Post("/odm/projects/{id}/orders/{order_id}/deliveries", reqSignIn, odm.ProjectOrderDeliveryCreate)
 	m.Post("/odm/projects/{id}/orders/{order_id}/payments", reqSignIn, odm.ProjectOrderPaymentCreate)
 	m.Post("/odm/projects/{id}/products", reqSignIn, odm.ProjectProductAdd)
@@ -2219,3 +2225,4 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 		ctx.NotFound()
 	})
 }
+

@@ -178,6 +178,7 @@ func ProjectDetail(ctx *context.Context) {
 	ctx.Data["Project"] = detail.Project
 	ctx.Data["ActiveTab"] = tab
 	ctx.Data["Orders"] = detail.Orders
+	ctx.Data["OrderForm"] = newOrderForm()
 	ctx.Data["Products"] = detail.Products
 	ctx.Data["ProjectTasks"] = detail.Tasks
 	ctx.Data["ProjectTaskTotal"] = detail.TaskTotal
@@ -266,6 +267,7 @@ func ProjectOrderCreate(ctx *context.Context) {
 		return
 	}
 	err := odm_service.CreateProjectOrder(ctx, odm_service.CreateOrderInput{
+		OrderCommercialInput: orderCommercialForm(ctx),
 		ProjectID:   projectID,
 		OrderCode:   ctx.FormTrim("order_code"),
 		OrderName:   ctx.FormTrim("order_name"),
@@ -291,6 +293,7 @@ func ProjectOrderDeliveryCreate(ctx *context.Context) {
 	}
 	err := odm_service.CreateProjectOrderDelivery(ctx, odm_service.CreateOrderDeliveryInput{
 		ProjectID: projectID, OrderID: orderID, Quantity: ctx.FormInt64("quantity"),
+		OrderLineID: ctx.FormInt64("order_line_id"), ShipmentPlanID: ctx.FormInt64("shipment_plan_id"),
 		DeliveryNo: ctx.FormTrim("delivery_no"), DeliveryAt: ctx.FormTrim("delivery_at"),
 		Status: ctx.FormTrim("delivery_status"), Remark: ctx.FormTrim("remark"), CreatedBy: ctx.Doer.ID,
 	})
@@ -299,7 +302,7 @@ func ProjectOrderDeliveryCreate(ctx *context.Context) {
 	} else {
 		ctx.Flash.Success("订单交付记录已保存")
 	}
-	projectRedirect(ctx, projectID, "orders")
+	projectOrderRedirect(ctx, projectID, orderID)
 }
 func ProjectOrderPaymentCreate(ctx *context.Context) {
 	projectID, orderID := ctx.PathParamInt64("id"), ctx.PathParamInt64("order_id")
@@ -316,7 +319,7 @@ func ProjectOrderPaymentCreate(ctx *context.Context) {
 	} else {
 		ctx.Flash.Success("收款记录已保存")
 	}
-	projectRedirect(ctx, projectID, "orders")
+	projectOrderRedirect(ctx, projectID, orderID)
 }
 
 // ProjectProductAdd links a product to a project.
@@ -475,3 +478,4 @@ func ProjectMilestoneComplete(ctx *context.Context) {
 	}
 	projectRedirect(ctx, projectID, "")
 }
+

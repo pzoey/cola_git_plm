@@ -294,116 +294,17 @@
 
 				{{if eq .ActiveTab "orders"}}
 				<div class="ui bottom attached segment" id="project-orders">
-					<div class="odm-panel-header">
-						<div><h3 class="odm-panel-title">订单清单</h3><div class="odm-project-panel-hint">当前机会点关联的销售订单，含交付与回款归纳</div></div>
-					</div>
-					{{if .Orders}}
-						<div class="odm-table-wrap">
-							<table class="ui very basic table">
-								<thead>
-									<tr>
-										<th>订单编号</th>
-										<th>订单名称</th>
-										<th class="right aligned">数量</th>
-										<th class="right aligned">金额</th>
-										<th>交付状态</th>
-										<th>回款状态</th>
-									</tr>
-								</thead>
-								<tbody>
-									{{range $order := .Orders}}
-										<tr>
-											<td><code>{{$order.OrderCode}}</code></td>
-											<td>{{if $order.OrderName}}{{$order.OrderName}}{{else}}—{{end}}</td>
-											<td class="right aligned">{{$order.Quantity}}</td>
-											<td class="right aligned">{{$order.AmountText}}</td>
-											<td><span class="ui mini label">{{$order.DeliveryStatusLabel}}</span></td>
-											<td><span class="ui mini label">{{$order.PaymentStatusLabel}}</span></td>
-										</tr>
-										<tr><td colspan="6">
-											<div class="tw-flex tw-flex-wrap tw-gap-4 tw-text-sm tw-mb-2">
-												<span>订单状态：{{$order.StatusLabel}}</span>
-												<strong>累计收款：{{$order.ReceivedAmountText}}</strong>
-												<span>待收金额：{{$order.OutstandingAmountText}}</span>
-											</div>
-											{{if $order.Deliveries}}<div class="tw-text-sm tw-mb-2">交付记录：{{range $delivery := $order.Deliveries}}<span class="ui mini label">{{$delivery.DeliveryNo}} · {{$delivery.Quantity}} 件 · {{if eq $delivery.DeliveryStatus "accepted"}}客户已验收{{else}}已发货{{end}}</span>{{end}}</div>{{end}}
-											{{if $order.Payments}}<div class="tw-text-sm tw-mb-2">收款记录：{{range $payment := $order.Payments}}<span class="ui mini label">{{$payment.AmountText}} · {{if $payment.PaidAt.IsZero}}—{{else}}{{$payment.PaidAt.Format "2006-01-02"}}{{end}}</span>{{end}}</div>{{end}}
-											{{if ne $order.OrderStatus "cancelled"}}
-											<div class="tw-flex tw-flex-wrap tw-gap-3">
-												<details class="odm-project-maintenance odm-project-inline-maintenance"><summary>登记交付</summary><form class="ui mini form" method="post" action="{{AppSubUrl}}/odm/projects/{{$.Project.ID}}/orders/{{$order.ID}}/deliveries">
-													{{$.CsrfTokenHtml}}<strong>登记交付</strong>
-													<input class="tw-mt-1" type="text" name="delivery_no" placeholder="出货单号">
-													<input class="tw-mt-1" type="number" name="quantity" min="1" required placeholder="出货数量">
-													<input class="tw-mt-1" type="date" name="delivery_at">
-													<select class="tw-mt-1" name="delivery_status"><option value="shipped">已发货</option><option value="accepted">客户已验收</option></select>
-													<input class="tw-mt-1" type="text" name="remark" placeholder="备注">
-													<button class="ui mini button tw-mt-1" type="submit">保存交付</button>
-												</form></details>
-												<details class="odm-project-maintenance odm-project-inline-maintenance"><summary>登记收款</summary><form class="ui mini form" method="post" action="{{AppSubUrl}}/odm/projects/{{$.Project.ID}}/orders/{{$order.ID}}/payments">
-													{{$.CsrfTokenHtml}}<strong>登记收款</strong>
-													<input class="tw-mt-1" type="text" name="amount" required placeholder="收款金额（元）">
-													<input class="tw-mt-1" type="date" name="paid_at">
-													<input class="tw-mt-1" type="text" name="payment_method" placeholder="收款方式">
-													<input class="tw-mt-1" type="text" name="reference_no" placeholder="流水号">
-													<input class="tw-mt-1" type="text" name="remark" placeholder="备注">
-													<button class="ui mini button tw-mt-1" type="submit">保存收款</button>
-												</form></details>
-											</div>
-											{{end}}
-										</td></tr>
-									{{end}}
-								</tbody>
-							</table>
-						</div>
-						{{if and .Page .Page.Paginator (gt .Page.Paginator.TotalPages 1)}}
-							<nav class="odm-project-pagination" aria-label="订单清单分页">{{template "base/paginate" .}}</nav>
-						{{end}}
-					{{else}}
-						<div class="text grey tw-mb-3">还没有关联订单。</div>
-					{{end}}
-					<details class="odm-project-maintenance odm-project-create-maintenance"><summary>新增订单</summary><form class="ui form" method="post" action="{{AppSubUrl}}/odm/projects/{{.Project.ID}}/orders">
-						{{.CsrfTokenHtml}}
-						<h4>新增订单</h4>
-						<div class="fields">
-							<div class="required eight wide field">
-								<label>订单编号</label>
-								<input type="text" name="order_code" required>
-							</div>
-							<div class="eight wide field">
-								<label>订单名称</label>
-								<input type="text" name="order_name">
-							</div>
-						</div>
-						<div class="fields">
-							<div class="required eight wide field">
-								<label>数量</label>
-								<input type="number" name="quantity" min="0" required>
-							</div>
-							<div class="required eight wide field">
-								<label>金额（元）</label>
-								<input type="text" name="amount" required>
-							</div>
-						</div>
-						<div class="fields">
-							<div class="eight wide field">
-								<label>订单状态</label>
-								<select name="order_status">
-									<option value="draft">草稿</option>
-									<option value="confirmed">已确认</option>
-									<option value="delivered">已交付</option>
-								</select>
-							</div>
-							<div class="eight wide field">
-								<label>下单日期</label>
-								<input type="date" name="ordered_at">
-							</div>
-						</div>
-						<div class="field">
-							<label>备注</label>
-							<input type="text" name="remark">
-						</div>
-						<button class="ui primary button" type="submit">添加订单</button>
-					</form></details>
+				 <div class="odm-panel-header"><div><h3 class="odm-panel-title">订单清单</h3><div class="odm-project-panel-hint">进入订单查看业务信息、订单明细、分批发货计划及实际交付。金额汇总以人民币计。</div></div></div>
+				 {{if .Orders}}<div class="odm-table-wrap"><table class="ui very basic table"><thead><tr><th>订单编号 / 名称</th><th>客户单号</th><th>币种</th><th>总数量（件）</th><th>金额（CNY）</th><th>状态</th><th>交付 / 回款</th></tr></thead><tbody>
+				 {{range .Orders}}<tr><td><a href="{{AppSubUrl}}/odm/projects/{{$.Project.ID}}/orders/{{.ID}}"><code>{{.OrderCode}}</code><div>{{.OrderName}}</div></a></td><td>{{.CustomerPO}}</td><td>{{.Currency}}</td><td>{{.Quantity}}</td><td>{{.AmountText}}</td><td>{{.StatusLabel}}</td><td>{{.DeliveryStatusLabel}} / {{.PaymentStatusLabel}}</td></tr>{{end}}
+				 </tbody></table></div>{{if and .Page .Page.Paginator (gt .Page.Paginator.TotalPages 1)}}<nav class="odm-project-pagination" aria-label="订单清单分页">{{template "base/paginate" .}}</nav>{{end}}
+				 {{else}}<div class="text grey tw-mb-3">还没有关联订单。</div>{{end}}
+				 {{if .Project.IsApproved}}<details class="odm-project-maintenance odm-project-create-maintenance"><summary>新增订单</summary>
+				 <form class="ui form" method="post" action="{{AppSubUrl}}/odm/projects/{{.Project.ID}}/orders">{{.CsrfTokenHtml}}
+				  <div class="field"><label>订单编号</label><input name="order_code" maxlength="64" placeholder="留空自动生成"></div>
+				  {{template "odm/order_header_fields" .}}
+				  <p class="text grey">客户沿用当前机会点。保存后进入订单详情添加明细，数量与金额自动汇总。</p><button class="ui primary button" type="submit">添加订单</button>
+				 </form></details>{{end}}
 				</div>
 				{{end}}
 
@@ -702,5 +603,6 @@
 </script>
 
 {{template "base/footer" .}}
+
 
 
