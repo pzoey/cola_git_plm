@@ -217,9 +217,20 @@ func ListOpenProjectTasksByProductVersion(
 	return tasks, nil
 }
 
-// UpdateProjectTaskStatus updates the task state.
+// UpdateProjectTaskStatus updates the task state without a known operator.
 func UpdateProjectTaskStatus(
 	ctx context.Context,
+	taskID int64,
+	status string,
+) error {
+	return ChangeProjectTaskStatus(ctx, nil, taskID, status)
+}
+
+// ChangeProjectTaskStatus updates the task state. Cancelling a task records
+// the T05 "task cancelled" event in the same transaction.
+func ChangeProjectTaskStatus(
+	ctx context.Context,
+	doer *user_model.User,
 	taskID int64,
 	status string,
 ) error {
@@ -237,41 +248,61 @@ func UpdateProjectTaskStatus(
 		return fmt.Errorf("任务不能退回计划中")
 	}
 	if status == odm_model.ProjectTaskStatusCompleted {
-		return CompleteProjectTask(ctx, taskID)
+		return CompleteProjectTaskBy(ctx, doer, taskID)
 	}
 
-	task, err := GetProjectTaskByID(ctx, taskID)
+	err := db.WithTx(ctx, func(ctx context.Context) error {
+		task, err := GetProjectTaskByID(ctx, taskID)
+		if err != nil {
+			return err
+		}
+		if task.TaskStatus == odm_model.ProjectTaskStatusPlanned && status != odm_model.ProjectTaskStatusCancelled {
+			return fmt.Errorf("计划中的任务需先正式下达，才能开始执行")
+		}
+		previous := task.TaskStatus
+
+		task.TaskStatus = status
+		task.UpdatedAt = time.Now()
+		if status == odm_model.ProjectTaskStatusInProgress && task.StartedAt.IsZero() {
+			task.StartedAt = task.UpdatedAt
+		}
+
+		if status == odm_model.ProjectTaskStatusRejected ||
+			status == odm_model.ProjectTaskStatusCancelled {
+			task.CompletedAt = time.Now()
+		} else {
+			task.CompletedAt = time.Time{}
+		}
+
+		// The previous status is part of the condition, so two concurrent
+		// changes cannot both pass and report the same transition twice.
+		affected, err := db.GetEngine(ctx).
+			Where("id = ? AND task_status = ?", task.ID, previous).
+			Cols("task_status", "started_at", "completed_at", "updated_at").
+			Update(task)
+		if err != nil {
+			return fmt.Errorf("更新ODM任务状态失败: %w", err)
+		}
+		if affected == 0 {
+			return fmt.Errorf("任务状态未发生更新，请刷新后重试")
+		}
+		if status == odm_model.ProjectTaskStatusCancelled && previous != odm_model.ProjectTaskStatusCancelled {
+			return emitTaskFinished(ctx, task, odm_model.BusinessEventTaskCancelled, operatorIDOf(doer))
+		}
+		return nil
+	})
 	if err != nil {
 		return err
 	}
-	if task.TaskStatus == odm_model.ProjectTaskStatusPlanned && status != odm_model.ProjectTaskStatusCancelled {
-		return fmt.Errorf("计划中的任务需先正式下达，才能开始执行")
-	}
-
-	task.TaskStatus = status
-	task.UpdatedAt = time.Now()
-	if status == odm_model.ProjectTaskStatusInProgress && task.StartedAt.IsZero() {
-		task.StartedAt = task.UpdatedAt
-	}
-
-	if status == odm_model.ProjectTaskStatusRejected ||
-		status == odm_model.ProjectTaskStatusCancelled {
-		task.CompletedAt = time.Now()
-	} else {
-		task.CompletedAt = time.Time{}
-	}
-
-	affected, err := db.GetEngine(ctx).
-		ID(task.ID).
-		Cols("task_status", "started_at", "completed_at", "updated_at").
-		Update(task)
-	if err != nil {
-		return fmt.Errorf("更新ODM任务状态失败: %w", err)
-	}
-	if affected == 0 {
-		return fmt.Errorf("任务状态未发生更新")
-	}
+	KickBusinessEventDispatch()
 	return nil
+}
+
+func operatorIDOf(doer *user_model.User) int64 {
+	if doer == nil {
+		return 0
+	}
+	return doer.ID
 }
 
 // UpdateProjectTaskInput describes editable task fields.
@@ -454,44 +485,66 @@ func AssignProjectTask(
 	return nil
 }
 
-// CompleteProjectTask marks a task completed after checking open issues.
+// CompleteProjectTask marks a task completed without a known operator.
 func CompleteProjectTask(
 	ctx context.Context,
 	taskID int64,
 ) error {
-	task, err := GetProjectTaskByID(ctx, taskID)
+	return CompleteProjectTaskBy(ctx, nil, taskID)
+}
+
+// CompleteProjectTaskBy marks a released task completed after checking open
+// issues, and records the T05 "task completed" event with the task's
+// requirement, status and result in the same transaction.
+func CompleteProjectTaskBy(
+	ctx context.Context,
+	doer *user_model.User,
+	taskID int64,
+) error {
+	err := db.WithTx(ctx, func(ctx context.Context) error {
+		task, err := GetProjectTaskByID(ctx, taskID)
+		if err != nil {
+			return err
+		}
+		if task.TaskStatus == odm_model.ProjectTaskStatusPlanned {
+			return fmt.Errorf("计划中的任务需先正式下达，才能完成")
+		}
+		if task.TaskStatus != odm_model.ProjectTaskStatusPending && task.TaskStatus != odm_model.ProjectTaskStatusInProgress {
+			return fmt.Errorf("任务当前状态为「%s」，不能完成", projectTaskStatusLabel(task.TaskStatus))
+		}
+
+		summary, err := GetProjectTaskIssueSummary(ctx, task.ID)
+		if err != nil {
+			return err
+		}
+		if summary.Open > 0 {
+			return fmt.Errorf(
+				"仍有 %d 个未关闭的工程工单，不能完成任务",
+				summary.Open,
+			)
+		}
+
+		previous := task.TaskStatus
+		task.TaskStatus = odm_model.ProjectTaskStatusCompleted
+		task.CompletedAt = time.Now()
+		task.UpdatedAt = task.CompletedAt
+
+		affected, err := db.GetEngine(ctx).
+			Where("id = ? AND task_status = ?", task.ID, previous).
+			Cols("task_status", "completed_at", "updated_at").
+			Update(task)
+		if err != nil {
+			return fmt.Errorf("更新ODM任务状态失败: %w", err)
+		}
+		if affected == 0 {
+			return fmt.Errorf("任务状态已变化，请刷新后重试")
+		}
+		return emitTaskFinished(ctx, task, odm_model.BusinessEventTaskCompleted, operatorIDOf(doer))
+	})
 	if err != nil {
 		return err
 	}
-	if task.TaskStatus == odm_model.ProjectTaskStatusPlanned {
-		return fmt.Errorf("计划中的任务需先正式下达，才能完成")
-	}
-
-	summary, err := GetProjectTaskIssueSummary(ctx, task.ID)
-	if err != nil {
-		return err
-	}
-	if summary.Open > 0 {
-		return fmt.Errorf(
-			"仍有 %d 个未关闭的工程工单，不能完成任务",
-			summary.Open,
-		)
-	}
-
-	task.TaskStatus = odm_model.ProjectTaskStatusCompleted
-	task.CompletedAt = time.Now()
-	task.UpdatedAt = task.CompletedAt
-
-	affected, err := db.GetEngine(ctx).
-		ID(task.ID).
-		Cols("task_status", "completed_at", "updated_at").
-		Update(task)
-	if err != nil {
-		return fmt.Errorf("更新ODM任务状态失败: %w", err)
-	}
-	if affected == 0 {
-		return fmt.Errorf("任务状态未发生更新")
-	}
+	KickBusinessEventDispatch()
 	return nil
 }
 

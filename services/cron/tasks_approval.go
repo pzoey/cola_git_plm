@@ -42,3 +42,20 @@ func registerApprovalExecutionRetry() {
 			return nil
 		})
 }
+
+// T05 business events are delivered right after their business change commits;
+// this job picks up deliveries that were not kicked (nested transactions, a
+// restart) and failed deliveries whose automatic retry time has come.
+func registerBusinessEventDispatch() {
+	RegisterTaskFatal("odm_business_event_dispatch", &BaseConfig{Enabled: true, RunAtStart: true, Schedule: "@every 1m"},
+		func(ctx context.Context, _ *user_model.User, _ *BaseConfig) error {
+			processed, err := odm.DispatchDueBusinessEvents(ctx, 100)
+			if err != nil {
+				return err
+			}
+			if processed > 0 {
+				log.Info("Dispatched %d business event deliveries", processed)
+			}
+			return nil
+		})
+}

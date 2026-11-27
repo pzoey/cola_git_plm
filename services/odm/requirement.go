@@ -134,6 +134,13 @@ func CreateRequirement(ctx context.Context, input RequirementInput) (*odm_model.
 			if _, err := db.GetEngine(ctx).Insert(requirement); err != nil {
 				return 0, "", fmt.Errorf("创建需求失败：%w", err)
 			}
+			// Without an approval flow the requirement is effective at once;
+			// the T05 event is written in the same transaction.
+			if !pending {
+				if err := emitRequirementEffective(ctx, requirement.ID, input.CreatedBy, ""); err != nil {
+					return 0, "", err
+				}
+			}
 			*item = *requirement
 			return requirement.ID, requirement.Title, nil
 		},
@@ -146,6 +153,7 @@ func CreateRequirement(ctx context.Context, input RequirementInput) (*odm_model.
 			item = loaded
 		}
 	}
+	KickBusinessEventDispatch()
 	return item, nil
 }
 

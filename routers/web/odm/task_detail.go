@@ -363,7 +363,7 @@ func TaskComplete(ctx *context.Context) {
 		ctx.Redirect(taskDetailPath(detail.Task.ID))
 		return
 	}
-	if err := odm_service.CompleteProjectTask(ctx, detail.Task.ID); err != nil {
+	if err := odm_service.CompleteProjectTaskBy(ctx, ctx.Doer, detail.Task.ID); err != nil {
 		ctx.Flash.Error(err.Error())
 		ctx.Redirect(taskDetailPath(detail.Task.ID))
 		return
@@ -383,7 +383,7 @@ func TaskCancel(ctx *context.Context) {
 		ctx.Redirect(taskDetailPath(detail.Task.ID))
 		return
 	}
-	if err := odm_service.UpdateProjectTaskStatus(ctx, detail.Task.ID, odm_model.ProjectTaskStatusCancelled); err != nil {
+	if err := odm_service.ChangeProjectTaskStatus(ctx, ctx.Doer, detail.Task.ID, odm_model.ProjectTaskStatusCancelled); err != nil {
 		ctx.Flash.Error(err.Error())
 		ctx.Redirect(taskDetailPath(detail.Task.ID))
 		return

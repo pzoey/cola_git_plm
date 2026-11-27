@@ -107,7 +107,7 @@
 		<a class="{{if .PageIsAdminNotices}}active {{end}}item" href="{{AppSubUrl}}/-/admin/notices">
 			{{ctx.Locale.Tr "admin.notices"}}
 		</a>
-		<details class="item" {{if or .PageIsAdminAIOperations .PageIsAdminAILogs .PageIsAdminMonitorAudit .PageIsAdminMonitorStats .PageIsAdminMonitorCron .PageIsAdminMonitorQueue .PageIsAdminMonitorTrace}}open{{end}}>
+		<details class="item" {{if or .PageIsAdminAIOperations .PageIsAdminAILogs .PageIsAdminMonitorAudit .PageIsAdminMonitorStats .PageIsAdminMonitorCron .PageIsAdminMonitorQueue .PageIsAdminMonitorTrace .PageIsAdminODMBusinessEvents}}open{{end}}>
 			<summary>{{ctx.Locale.Tr "admin.monitor"}}</summary>
 			<div class="menu">
 				<a class="{{if .PageIsAdminAIOperations}}active {{end}}item" href="{{AppSubUrl}}/-/admin/monitor/ai_operations">AI 操作配置</a>
@@ -127,6 +127,7 @@
 				<a class="{{if .PageIsAdminMonitorTrace}}active {{end}}item" href="{{AppSubUrl}}/-/admin/monitor/stacktrace">
 					{{ctx.Locale.Tr "admin.monitor.trace"}}
 				</a>
+				<a class="{{if .PageIsAdminODMBusinessEvents}}active {{end}}item" href="{{AppSubUrl}}/-/admin/odm/business-events">业务事件分发</a>
 			</div>
 		</details>
 	</div>

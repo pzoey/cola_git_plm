@@ -164,6 +164,7 @@ func initBasicTasks() {
 	registerDingTalkOrganization()
 	registerBusinessChangeHistoryCleanup()
 	registerApprovalExecutionRetry()
+	registerBusinessEventDispatch()
 	if setting.Mirror.Enabled {
 		registerUpdateMirrorTask()
 	}

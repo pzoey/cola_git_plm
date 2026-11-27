@@ -1,0 +1,117 @@
+{{template "admin/layout_head" (dict "pageClass" "admin odm")}}
+<div class="admin-setting-content">
+	<h4 class="ui top attached header">业务事件分发</h4>
+	<div class="ui attached segment">
+		{{template "base/alert" .}}
+		<p>需求生效、需求更新、任务完成、任务取消四类事件与业务变更在同一事务中写入，提交成功后按执行器逐个分发（详设 §24.6）。每个执行器一条执行记录，按幂等键只成功处理一次；失败会按 1分钟、5分钟、15分钟、30分钟、1小时、2小时、4小时 自动重试，共 {{.MaxAutoAttempts}} 次，之后等待管理员手工重试。定时任务 odm_business_event_dispatch 每分钟补发一次。</p>
+		<h5 class="ui header">已注册执行器</h5>
+		<table class="ui very basic compact table">
+			<thead><tr><th>执行器标识</th><th>名称</th><th>状态</th></tr></thead>
+			<tbody>
+				{{range .Executors}}
+				<tr><td><code>{{.Key}}</code></td><td>{{.Name}}</td><td>{{if .Enabled}}<span class="ui green label">启用</span>{{else}}<span class="ui label">未启用（[odm] EVENT_EXECUTORS 未包含）</span>{{end}}</td></tr>
+				{{else}}
+				<tr><td colspan="3">没有注册的执行器。</td></tr>
+				{{end}}
+			</tbody>
+		</table>
+		<form class="ui form" method="post" action="{{AppSubUrl}}/-/admin/odm/business-events/dispatch">
+			{{.CsrfTokenHtml}}
+			<button class="ui small button" type="submit">立即分发到期记录</button>
+		</form>
+	</div>
+
+	<div class="ui attached segment">
+		<form class="ui form" method="get" action="{{AppSubUrl}}/-/admin/odm/business-events">
+			<div class="fields">
+				<div class="three wide field"><label>执行状态</label>
+					<select name="status">
+						<option value="">全部</option>
+						{{range .StatusOptions}}<option value="{{.Value}}" {{if eq .Value $.Filter.Status}}selected{{end}}>{{.Label}}</option>{{end}}
+					</select>
+				</div>
+				<div class="three wide field"><label>事件类型</label>
+					<select name="event_type">
+						<option value="">全部</option>
+						{{range .EventTypeOptions}}<option value="{{.Value}}" {{if eq .Value $.Filter.EventType}}selected{{end}}>{{.Label}}</option>{{end}}
+					</select>
+				</div>
+				<div class="three wide field"><label>执行器</label>
+					<select name="executor">
+						<option value="">全部</option>
+						{{range .Executors}}<option value="{{.Key}}" {{if eq .Key $.Filter.ExecutorKey}}selected{{end}}>{{.Key}}</option>{{end}}
+					</select>
+				</div>
+				<div class="two wide field"><label>需求ID</label><input type="number" min="0" name="requirement_id" value="{{if .Filter.RequirementID}}{{.Filter.RequirementID}}{{end}}"></div>
+				<div class="two wide field"><label>任务ID</label><input type="number" min="0" name="task_id" value="{{if .Filter.TaskID}}{{.Filter.TaskID}}{{end}}"></div>
+				<div class="three wide field"><label>&nbsp;</label><button class="ui primary button" type="submit">筛选</button></div>
+			</div>
+		</form>
+	</div>
+
+	<div class="ui attached segment">
+		<table class="ui celled compact table">
+			<thead>
+				<tr>
+					<th>记录</th><th>事件</th><th>需求 / 任务</th><th>执行器 / 幂等键</th><th>执行状态</th><th>次数</th><th>结果 / 失败原因</th><th>下次重试</th><th>操作</th>
+				</tr>
+			</thead>
+			<tbody>
+				{{range .Rows}}
+				<tr>
+					<td>#{{.Delivery.ID}}<br><span class="text grey">{{DateUtils.FullTime .Delivery.CreatedAt}}</span></td>
+					<td>
+						{{if .Event}}
+						{{.EventTypeLabel}}<br><code class="text small">{{.Event.EventKey}}</code>
+						{{if .Event.Status}}<br>状态：{{.Event.Status}}{{end}}
+						{{if .Event.ResultText}}<br>结果：{{.Event.ResultText}}{{end}}
+						{{else}}事件 #{{.Delivery.EventID}} 不存在{{end}}
+					</td>
+					<td>
+						{{if .Event}}
+						{{if .Event.RequirementID}}<a href="{{AppSubUrl}}/odm/requirements/{{.Event.RequirementID}}">需求 #{{.Event.RequirementID}}</a>{{end}}
+						{{if .Event.TaskID}}<br><a href="{{AppSubUrl}}/odm/tasks/{{.Event.TaskID}}">任务 #{{.Event.TaskID}}</a>{{end}}
+						{{end}}
+					</td>
+					<td><code>{{.Delivery.ExecutorKey}}</code><br><code class="text small">{{.Delivery.IdempotencyKey}}</code></td>
+					<td>{{if eq .Delivery.Status "failed"}}<span class="ui red label">{{.StatusLabel}}</span>{{else if eq .Delivery.Status "succeeded"}}<span class="ui green label">{{.StatusLabel}}</span>{{else}}<span class="ui label">{{.StatusLabel}}</span>{{end}}</td>
+					<td>{{.Delivery.Attempts}}</td>
+					<td>
+						{{if .Delivery.ResultText}}{{.Delivery.ResultText}}{{end}}
+						{{if .Delivery.LastError}}<div class="text red">{{.Delivery.LastError}}</div>{{end}}
+					</td>
+					<td>
+						{{if eq .Delivery.Status "failed"}}
+							{{if .Delivery.NextRetryAt}}{{DateUtils.FullTime .Delivery.NextRetryAt}}{{else}}已停止自动重试，需手工重试{{end}}
+						{{else if eq .Delivery.Status "succeeded"}}
+							{{if .Delivery.ProcessedAt}}完成于 {{DateUtils.FullTime .Delivery.ProcessedAt}}{{end}}
+						{{end}}
+					</td>
+					<td>
+						{{if .CanRetry}}
+						<form method="post" action="{{AppSubUrl}}/-/admin/odm/business-events/deliveries/{{.Delivery.ID}}/retry">
+							{{$.CsrfTokenHtml}}
+							<input type="hidden" name="redirect_to" value="{{$.CurrentURL}}">
+							<button class="ui tiny button" type="submit">重试</button>
+						</form>
+						{{end}}
+					</td>
+				</tr>
+				{{else}}
+				<tr><td colspan="9" class="center aligned">没有符合条件的执行记录。</td></tr>
+				{{end}}
+			</tbody>
+		</table>
+	</div>
+
+	<div class="ui bottom attached secondary segment">
+		<div class="flex-text-block" style="justify-content:space-between;flex-wrap:wrap;">
+			<span>共 {{.Total}} 条执行记录</span>
+			<span class="flex-text-block">
+				{{if .PrevURL}}<a class="ui tiny button" href="{{.PrevURL}}">上一页</a>{{end}}
+				{{if .NextURL}}<a class="ui tiny button" href="{{.NextURL}}">下一页</a>{{end}}
+			</span>
+		</div>
+	</div>
+</div>
+{{template "admin/layout_footer" .}}

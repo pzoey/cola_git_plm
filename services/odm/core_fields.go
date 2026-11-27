@@ -118,14 +118,26 @@ func UpdateRequirement(ctx context.Context, doer *user_model.User, id int64, inp
 	}
 	item.SourceType = sourceType
 
-	if _, err := db.GetEngine(ctx).ID(id).Cols(
-		"title", "description", "description_format", "expected_result", "acceptance_criteria",
-		"owner_id", "product_version_id", "source_type",
-		"priority", "expected_completion_at", "ext_json", "updated_by",
-	).Update(item); err != nil {
+	// The update, its change record and the T05 "requirement updated" event
+	// commit together.
+	err = db.WithTx(ctx, func(ctx context.Context) error {
+		if _, err := db.GetEngine(ctx).ID(id).Cols(
+			"title", "description", "description_format", "expected_result", "acceptance_criteria",
+			"owner_id", "product_version_id", "source_type",
+			"priority", "expected_completion_at", "ext_json", "updated_by",
+		).Update(item); err != nil {
+			return err
+		}
+		if err := recordRequirementUpdate(ctx, doer, &before, item); err != nil {
+			return err
+		}
+		return emitRequirementUpdated(ctx, &before, item, doer.ID)
+	})
+	if err != nil {
 		return err
 	}
-	return recordRequirementUpdate(ctx, doer, &before, item)
+	KickBusinessEventDispatch()
+	return nil
 }
 
 func validateRequirementInput(ctx context.Context, input RequirementInput, previousOwner, previousVersion int64) error {

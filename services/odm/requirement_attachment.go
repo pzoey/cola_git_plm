@@ -159,6 +159,8 @@ func SaveRequirementContent(ctx context.Context, doer *user_model.User, id int64
 	}
 	// Delete old bytes only after commit; a rollback must keep old attachments.
 	cleanupRequirementObjects(removed)
+	// Requirement events written in this transaction are committed now.
+	KickBusinessEventDispatch()
 	return item, nil
 }
 

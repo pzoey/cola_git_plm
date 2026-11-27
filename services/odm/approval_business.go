@@ -80,8 +80,10 @@ func approvalTableName(code string) (string, error) {
 }
 
 // markBusinessRecordApproved flips is_approved for one record. It is the only
-// writer of that column, so no request payload can approve a record.
-func markBusinessRecordApproved(ctx context.Context, businessType string, businessID int64) error {
+// writer of that column, so no request payload can approve a record. It runs
+// in the approval decision transaction; a requirement taking effect records
+// its T05 event in the same transaction.
+func markBusinessRecordApproved(ctx context.Context, businessType string, businessID, operatorID int64, traceID string) error {
 	table, err := approvalTableName(businessType)
 	if err != nil {
 		return err
@@ -91,6 +93,9 @@ func markBusinessRecordApproved(ctx context.Context, businessType string, busine
 	}
 	if _, err := db.GetEngine(ctx).Exec("UPDATE "+table+" SET is_approved = ? WHERE id = ?", true, businessID); err != nil {
 		return fmt.Errorf("更新业务对象审批状态失败: %w", err)
+	}
+	if businessType == "requirement" {
+		return emitRequirementEffective(ctx, businessID, operatorID, traceID)
 	}
 	return nil
 }

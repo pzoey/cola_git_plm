@@ -491,7 +491,7 @@ func advanceApprovalInstance(ctx context.Context, instance *odm_model.ApprovalIn
 	if err := odm_model.UpdateApprovalInstanceProgress(ctx, instance); err != nil {
 		return err
 	}
-	return markBusinessRecordApproved(ctx, instance.BusinessType, instance.BusinessID)
+	return markBusinessRecordApproved(ctx, instance.BusinessType, instance.BusinessID, input.Actor.ID, instance.TraceID)
 }
 
 // AdminApproveApproval lets an administrator approve a running instance without
@@ -577,7 +577,7 @@ func adminDecideApproval(ctx context.Context, actor *user_model.User, instanceID
 		if err := odm_model.UpdateApprovalInstanceProgress(ctx, locked); err != nil {
 			return err
 		}
-		return markBusinessRecordApproved(ctx, locked.BusinessType, locked.BusinessID)
+		return markBusinessRecordApproved(ctx, locked.BusinessType, locked.BusinessID, actor.ID, locked.TraceID)
 	})
 	if err != nil {
 		return nil, err
@@ -602,6 +602,9 @@ func afterApprovalDecision(ctx context.Context, instance *odm_model.ApprovalInst
 			log.Warn("Approval %d finalize failed: %v", instance.ID, err)
 		}
 		notifyApprovalResult(ctx, instance)
+		// A requirement that took effect recorded a T05 event in the decision
+		// transaction; deliver it now that the decision is committed.
+		KickBusinessEventDispatch()
 	}
 }
 

@@ -1070,6 +1070,10 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 		m.Post("/approvals/flows/{id}/status", odm.AdminApprovalFlowStatus)
 		m.Get("/approvals/{id}", odm.AdminApprovalDetail)
 		m.Post("/approvals/{id}/decide", odm.AdminApprovalDecide)
+		// T05 business event deliveries: list, dispatch due records, retry.
+		m.Get("/business-events", odm.AdminBusinessEvents)
+		m.Post("/business-events/dispatch", odm.AdminBusinessEventDispatch)
+		m.Post("/business-events/deliveries/{id}/retry", odm.AdminBusinessEventRetry)
 		m.Get("/data-rights", odm.AdminDataRightList)
 		m.Post("/data-rights/{id}", odm.AdminDataRightSave)
 
