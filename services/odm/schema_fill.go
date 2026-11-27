@@ -586,7 +586,7 @@ func resolveRelationFillValue(ctx context.Context, fill *SchemaFillContext, fiel
 		return nil, fmt.Errorf("关联路径匹配到多条来源记录，请按来源分别生成")
 	}
 	end := parsed.Segments[len(parsed.Segments)-1]
-	return records[0][end], nil
+	return records[0].Values[end], nil
 }
 
 type fillRecord struct {
