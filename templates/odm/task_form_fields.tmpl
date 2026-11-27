@@ -69,7 +69,7 @@
 	{{end}}
 </div>
 {{if not .IsTaskEdit}}
-<script>
+<script nonce="{{ctx.CspScriptNonce}}">
 (function(){
 	// Only the selected category's block is enabled and submitted; the server
 	// validates it against that category's active schema version.

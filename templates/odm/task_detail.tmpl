@@ -17,7 +17,9 @@
 			</div>
 			<div class="odm-page-actions" aria-label="任务操作">
 				<a class="ui button" href="{{AppSubUrl}}/odm/tasks">返回任务列表</a>
-				{{if and .CanReleaseTask .TaskStartCheck (not .TaskStartCheck.Ready)}}
+				{{if and .CanReleaseTask .TaskRequirementNotApproved}}
+					{{/* the requirement approval takes precedence over the start conditions */}}
+				{{else if and .CanReleaseTask .TaskStartCheck (not .TaskStartCheck.Ready)}}
 					<button class="ui disabled button" type="button" disabled title="启动条件未满足，暂不能下达">正式下达</button>
 				{{else if .CanReleaseTask}}
 					<form method="post" action="{{AppSubUrl}}/odm/tasks/{{.Task.ID}}/release" onsubmit="return confirm('确定正式下达该任务？下达后进入处理人的待办。');">
@@ -59,7 +61,9 @@
 						{{if or .TaskProcess.CompleteTaskFields .TaskProcess.CompleteRequirementFields}}<div class="tw-text-sm">完成必填：{{range $i, $f := .TaskProcess.CompleteTaskFields}}{{if $i}}、{{end}}任务·{{$f.Label}}{{end}}{{if and .TaskProcess.CompleteTaskFields .TaskProcess.CompleteRequirementFields}}、{{end}}{{range $i, $f := .TaskProcess.CompleteRequirementFields}}{{if $i}}、{{end}}需求·{{$f.Label}}{{end}}</div>{{end}}
 					</div>
 				{{end}}
-				{{if .TaskStartCheck}}
+				{{if .TaskRequirementNotApproved}}
+					<div class="ui warning message" role="status">需求未审批通过，暂不能下达。{{if .TaskStartCheck}}{{if not .TaskStartCheck.Ready}}启动条件未满足：{{range $i, $r := .TaskStartCheck.Unmet}}{{if $i}}；{{end}}{{$r.Text}}{{end}}。{{end}}{{end}}</div>
+				{{else if .TaskStartCheck}}
 					{{if .TaskStartCheck.Ready}}
 					<div class="ui positive message" role="status">启动条件已满足，可以正式下达。</div>
 					{{else}}
@@ -87,7 +91,7 @@
 					</section>
 				{{end}}
 				{{if .IsTaskPlanned}}
-					<div class="ui info message" role="status">该任务处于「计划中」，尚未进入处理人的待办。可调整处理人和时间，{{if .CanReleaseTask}}确认后点击「正式下达」{{else}}由需求负责人、任务发起人或管理员正式下达{{end}}。</div>
+					<div class="ui info message" role="status">该任务处于「计划中」，尚未进入处理人的待办。可调整处理人和时间，{{if .TaskRequirementNotApproved}}需求审批通过后才能正式下达{{else if .CanReleaseTask}}确认后点击「正式下达」{{else}}由需求负责人、任务发起人或管理员正式下达{{end}}。</div>
 				{{end}}
 				{{if eq .ActiveTab "info"}}
 					<div class="odm-task-body">

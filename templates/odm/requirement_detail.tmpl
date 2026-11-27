@@ -135,7 +135,9 @@
 											<td class="right aligned">
 												{{if eq $t.TaskStatus "planned"}}
 													<a class="ui mini basic button" href="{{AppSubUrl}}/odm/tasks/{{$t.ID}}/edit">调整计划</a>
-													{{if and $t.CanRelease $t.StartCheck (not $t.StartCheck.Ready)}}
+													{{if $t.RequirementNotApproved}}
+														<span class="text orange tw-text-xs">需求未审批通过，暂不能下达</span>
+													{{else if and $t.CanRelease $t.StartCheck (not $t.StartCheck.Ready)}}
 														<button class="ui mini disabled button" type="button" disabled title="启动条件未满足，暂不能下达">正式下达</button>
 													{{else if $t.CanRelease}}
 														<form class="tw-inline" method="post" action="{{AppSubUrl}}/odm/tasks/{{$t.ID}}/release?from=requirement" onsubmit="return confirm('确定正式下达该任务？下达后进入处理人的待办。');">

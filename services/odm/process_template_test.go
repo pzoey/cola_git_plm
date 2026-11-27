@@ -463,11 +463,16 @@ func TestProcessGenerationWithRequirementApproval(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, pending)
 	require.Len(t, tasks, 2)
+	// The requirement approval takes precedence over the start conditions:
+	// no release button, and the server rejects with the approval message
+	// even for an item whose start conditions are unmet.
 	for _, task := range tasks {
 		assert.Equal(t, odm_model.ProjectTaskStatusPlanned, task.TaskStatus)
+		assert.True(t, task.RequirementNotApproved)
+		err = ReleaseProjectTask(ctx, env.Doer, task.ID)
+		require.Error(t, err, "tasks of a pending requirement are released only after approval")
+		assert.Contains(t, err.Error(), RequirementNotApprovedForRelease)
 	}
-	err = ReleaseProjectTask(ctx, env.Doer, tasks[0].ID)
-	require.Error(t, err, "tasks of a pending requirement are released only after approval")
 }
 
 // TestProcessCompletionPermission checks that completing needs the doer's own

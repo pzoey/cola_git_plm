@@ -102,7 +102,7 @@ func TestReleaseProjectTaskChecksPermissionAndApproval(t *testing.T) {
 	require.NoError(t, err)
 	err = ReleaseProjectTask(ctx, env.Doer, task.ID)
 	require.Error(t, err)
-	assert.Contains(t, err.Error(), "需求尚未生效")
+	assert.Contains(t, err.Error(), RequirementNotApprovedForRelease)
 
 	saved, err := GetProjectTaskByID(ctx, task.ID)
 	require.NoError(t, err)

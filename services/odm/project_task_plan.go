@@ -5,6 +5,7 @@ package odm
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
@@ -126,10 +127,16 @@ func ReleaseProjectTask(ctx context.Context, doer *user_model.User, taskID int64
 		if !CanReleaseProjectTask(doer, task, requirement) {
 			return fmt.Errorf("只有需求负责人、任务发起人或管理员可以下达任务")
 		}
-		if err := ensureApprovedForRelease(ctx, "project_task", task.ID, task.IsApproved, "任务"); err != nil {
+		// The requirement must be approved first; this takes precedence over
+		// the task's own approval and its start conditions.
+		approved, err := IsRequirementApprovedForRelease(ctx, requirement)
+		if err != nil {
 			return err
 		}
-		if err := ensureApprovedForRelease(ctx, "requirement", requirement.ID, requirement.IsApproved, "需求"); err != nil {
+		if !approved {
+			return errors.New(RequirementNotApprovedForRelease)
+		}
+		if err := ensureApprovedForRelease(ctx, "project_task", task.ID, task.IsApproved, "任务"); err != nil {
 			return err
 		}
 		if err := EnsureCanReadRequirement(ctx, doer, requirement); err != nil {
@@ -189,6 +196,23 @@ func ReleaseProjectTask(ctx context.Context, doer *user_model.User, taskID int64
 	})
 }
 
+// RequirementNotApprovedForRelease is shown instead of the release button while
+// the task's requirement is not approved.
+const RequirementNotApprovedForRelease = "需求未审批通过，暂不能下达"
+
+// IsRequirementApprovedForRelease reports whether tasks of the requirement may
+// be released: it has taken effect and has no running approval.
+func IsRequirementApprovedForRelease(ctx context.Context, requirement *odm_model.ProjectRequirement) (bool, error) {
+	if requirement == nil || !requirement.IsApproved {
+		return false, nil
+	}
+	pending, err := odm_model.GetPendingApprovalInstanceByBusiness(ctx, "requirement", requirement.ID)
+	if err != nil {
+		return false, err
+	}
+	return pending == nil, nil
+}
+
 // ensureApprovedForRelease blocks release while the record has not taken
 // effect or still has a running approval.
 func ensureApprovedForRelease(ctx context.Context, businessType string, businessID int64, isApproved bool, label string) error {
@@ -209,6 +233,9 @@ func ensureApprovedForRelease(ctx context.Context, businessType string, business
 type RequirementTaskItem struct {
 	*ProjectTaskItem
 	CanRelease bool
+	// RequirementNotApproved hides the release button: the requirement is not
+	// approved yet, which takes precedence over the start conditions.
+	RequirementNotApproved bool
 	// StartCheck is the start condition evaluation of a planned action item
 	// generated from a template (T07); nil for other tasks.
 	StartCheck *ProcessStartCheck
@@ -230,11 +257,16 @@ func ListRequirementTasks(ctx context.Context, doer *user_model.User, requiremen
 	if err != nil {
 		return nil, err
 	}
+	approved, err := IsRequirementApprovedForRelease(ctx, requirement)
+	if err != nil {
+		return nil, err
+	}
 	result := make([]*RequirementTaskItem, 0, len(items))
 	for _, item := range items {
 		row := &RequirementTaskItem{
-			ProjectTaskItem: item,
-			CanRelease:      item.TaskStatus == odm_model.ProjectTaskStatusPlanned && CanReleaseProjectTask(doer, item.ProjectTask, requirement),
+			ProjectTaskItem:        item,
+			CanRelease:             item.TaskStatus == odm_model.ProjectTaskStatusPlanned && CanReleaseProjectTask(doer, item.ProjectTask, requirement),
+			RequirementNotApproved: !approved,
 		}
 		if item.ProcessConfigJSON != "" {
 			if cfg, err := ParseProcessTaskConfig(item.ProcessConfigJSON); err == nil && cfg != nil {

@@ -80,6 +80,13 @@ func assignTaskPageData(ctx *context.Context, detail *odm_service.ProjectTaskDet
 	ctx.Data["IsTaskPlanned"] = detail.Task.TaskStatus == odm_model.ProjectTaskStatusPlanned
 	ctx.Data["CanReleaseTask"] = detail.Task.TaskStatus == odm_model.ProjectTaskStatusPlanned &&
 		odm_service.CanReleaseProjectTask(ctx.Doer, detail.Task, detail.Requirement)
+	// An unapproved requirement blocks release before the start conditions:
+	// the button is not rendered and the reason is shown instead.
+	if detail.Task.TaskStatus == odm_model.ProjectTaskStatusPlanned && detail.Requirement != nil {
+		// On a lookup error the button stays hidden; the server checks again.
+		approved, _ := odm_service.IsRequirementApprovedForRelease(ctx, detail.Requirement)
+		ctx.Data["TaskRequirementNotApproved"] = !approved
+	}
 	ctx.Data["ActiveTab"] = tab
 	assignTaskProcessData(ctx, detail)
 	ctx.Data["WorkspaceHistory"] = []odm_service.WorkspaceHistoryItem{}
