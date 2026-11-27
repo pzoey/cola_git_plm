@@ -17,6 +17,13 @@ type ProjectTaskDetailData struct {
 	IssueSummary   *ProjectTaskIssueSummary
 	CanMutate      bool
 	CanCreateIssue bool
+	// CanComplete is false for planned tasks: they must be released first.
+	CanComplete bool
+	// Requirement is the requirement the task belongs to (nil for a
+	// historical task that is not linked yet).
+	Requirement  *odm_model.ProjectRequirement
+	CategoryName string
+	Ext          *RequirementExtView
 }
 
 // GetProjectTaskDetail loads a task and the related display data.
@@ -53,7 +60,15 @@ func GetProjectTaskDetail(
 		IssueSummary: summary,
 		CanMutate:    canMutateProjectTask(task),
 	}
-	data.CanCreateIssue = data.CanMutate && task.ProductID > 0
+	data.CanComplete = canExecuteProjectTask(task)
+	data.CanCreateIssue = data.CanComplete && task.ProductID > 0
+	data.CategoryName = TaskCategoryName(ctx, task)
+	data.Ext = TaskExtForDisplay(ctx, task)
+	if task.RequirementID > 0 {
+		if requirement, err := odm_model.GetProjectRequirementByID(ctx, task.RequirementID); err == nil {
+			data.Requirement = requirement
+		}
+	}
 
 	if task.ProjectID > 0 {
 		project, err := odm_model.GetProjectByID(ctx, task.ProjectID)
@@ -73,9 +88,18 @@ func canMutateProjectTask(task *odm_model.ProjectTask) bool {
 		return false
 	}
 	switch task.TaskStatus {
-	case odm_model.ProjectTaskStatusPending, odm_model.ProjectTaskStatusInProgress:
+	case odm_model.ProjectTaskStatusPlanned, odm_model.ProjectTaskStatusPending, odm_model.ProjectTaskStatusInProgress:
 		return true
 	default:
 		return false
 	}
+}
+
+// canExecuteProjectTask reports whether the task is released and open, so it
+// can be completed or get engineering issues.
+func canExecuteProjectTask(task *odm_model.ProjectTask) bool {
+	if task == nil {
+		return false
+	}
+	return task.TaskStatus == odm_model.ProjectTaskStatusPending || task.TaskStatus == odm_model.ProjectTaskStatusInProgress
 }

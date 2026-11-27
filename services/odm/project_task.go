@@ -3,6 +3,7 @@ package odm
 import (
 	"context"
 	"fmt"
+	"net/url"
 	"strings"
 	"time"
 
@@ -13,12 +14,25 @@ import (
 	"xorm.io/builder"
 )
 
-// CreateProjectTask creates a unified ODM task.
-// A task may belong to a lead and/or an opportunity, and no longer requires an opportunity.
+// CreateProjectTask creates a unified ODM task without extension fields.
 func CreateProjectTask(
 	ctx context.Context,
 	doer *user_model.User,
 	task *odm_model.ProjectTask,
+) error {
+	return CreateProjectTaskWithExt(ctx, doer, task, nil)
+}
+
+// CreateProjectTaskWithExt creates a task (T04 action item). Every new task
+// belongs to a readable requirement, uses an enabled task category whose
+// active schema validates extForm, and starts as planned (计划中): it only
+// reaches the assignee's to-do list after ReleaseProjectTask. Lead,
+// opportunity and product stay optional context.
+func CreateProjectTaskWithExt(
+	ctx context.Context,
+	doer *user_model.User,
+	task *odm_model.ProjectTask,
+	extForm url.Values,
 ) error {
 	if task == nil {
 		return fmt.Errorf("任务对象不能为空")
@@ -37,9 +51,11 @@ func CreateProjectTask(
 	if task.TaskTitle == "" {
 		return fmt.Errorf("任务标题不能为空")
 	}
-	if err := validateTaskType(task.TaskType); err != nil {
+	category, err := resolveNewTaskCategory(ctx, task.TaskTypeID, task.TaskType)
+	if err != nil {
 		return err
 	}
+	task.TaskTypeID, task.TaskType = category.ID, category.Code
 	if task.InitiatorID <= 0 {
 		task.InitiatorID = doer.ID
 	}
@@ -49,16 +65,26 @@ func CreateProjectTask(
 	if err := applyLeadToTask(ctx, doer, task); err != nil {
 		return err
 	}
-	if err := validateProjectTaskRelations(
-		ctx,
-		doer,
-		task.LeadID,
-		task.ProjectID,
-		task.ProductID,
-		task.ProductVersionID,
-	); err != nil {
+	requirement, err := loadTaskRequirement(ctx, doer, task.RequirementID)
+	if err != nil {
 		return err
 	}
+	if err := applyRequirementToTask(ctx, doer, task, requirement); err != nil {
+		return err
+	}
+	if err := validateTaskContext(ctx, doer, task.RequirementID, task.LeadID, task.ProjectID, task.ProductID, task.ProductVersionID); err != nil {
+		return err
+	}
+
+	doc, version, err := activeTaskSchema(ctx, category.ID)
+	if err != nil {
+		return err
+	}
+	ext, err := buildTaskExt(doc, category.ID, extForm)
+	if err != nil {
+		return err
+	}
+	task.SchemaVersion, task.ExtJSON = version, ext
 
 	if task.ProductVersionID > 0 && task.BranchName == "" {
 		version, err := odm_model.GetProductVersionByID(ctx, task.ProductVersionID)
@@ -75,17 +101,18 @@ func CreateProjectTask(
 	} else if task.LeadID > 0 {
 		task.BusinessType = "lead"
 		task.BusinessID = task.LeadID
-	} else {
+	} else if task.ProductID > 0 {
 		task.BusinessType = "product"
 		task.BusinessID = task.ProductID
+	} else {
+		task.BusinessType = "requirement"
+		task.BusinessID = task.RequirementID
 	}
 
-	if task.TaskStatus == "" {
-		task.TaskStatus = odm_model.ProjectTaskStatusPending
-	}
-	if err := validateTaskStatus(task.TaskStatus); err != nil {
-		return err
-	}
+	// Planning and execution are separate: a new task is always planned and
+	// enters execution (pending) only through ReleaseProjectTask.
+	task.TaskStatus = odm_model.ProjectTaskStatusPlanned
+	task.ReleasedAt, task.ReleasedBy = time.Time{}, 0
 
 	if task.TaskCode == "" {
 		task.TaskCode = fmt.Sprintf(
@@ -102,7 +129,7 @@ func CreateProjectTask(
 
 	// The insert runs inside the approval request: with an enabled flow the row
 	// is stored unapproved and becomes visible only after the approval passes.
-	_, err := CreateBusinessWithApproval(ctx, ApprovalCreateRequest{
+	_, err = CreateBusinessWithApproval(ctx, ApprovalCreateRequest{
 		BusinessType: "project_task",
 		Title:        task.TaskTitle,
 		Initiator:    doer,
@@ -206,6 +233,9 @@ func UpdateProjectTaskStatus(
 		return err
 	}
 
+	if status == odm_model.ProjectTaskStatusPlanned {
+		return fmt.Errorf("任务不能退回计划中")
+	}
 	if status == odm_model.ProjectTaskStatusCompleted {
 		return CompleteProjectTask(ctx, taskID)
 	}
@@ -213,6 +243,9 @@ func UpdateProjectTaskStatus(
 	task, err := GetProjectTaskByID(ctx, taskID)
 	if err != nil {
 		return err
+	}
+	if task.TaskStatus == odm_model.ProjectTaskStatusPlanned && status != odm_model.ProjectTaskStatusCancelled {
+		return fmt.Errorf("计划中的任务需先正式下达，才能开始执行")
 	}
 
 	task.TaskStatus = status
@@ -244,9 +277,17 @@ func UpdateProjectTaskStatus(
 // UpdateProjectTaskInput describes editable task fields.
 // Project ownership cannot be changed here.
 type UpdateProjectTaskInput struct {
-	StartedAt          *time.Time
-	TaskTitle          string
-	TaskType           string
+	StartedAt *time.Time
+	TaskTitle string
+	// TaskType is only checked: the category is locked after creation, so a
+	// different value is rejected. Empty keeps the stored category.
+	TaskType string
+	// RequirementID links a historical task (requirement_id = 0) to its
+	// confirmed requirement. A linked requirement cannot be changed.
+	RequirementID int64
+	// ExtForm is the posted form with the extension fields; nil keeps the
+	// stored extension values.
+	ExtForm            url.Values
 	LeadID             int64
 	ProductID          int64
 	ProductVersionID   int64
@@ -279,8 +320,28 @@ func UpdateProjectTask(
 		return fmt.Errorf("任务标题不能为空")
 	}
 	taskType := strings.TrimSpace(input.TaskType)
-	if err := validateTaskType(taskType); err != nil {
-		return err
+	if taskType != "" && taskType != task.TaskType {
+		return fmt.Errorf("任务分类创建后不可修改")
+	}
+	if input.RequirementID > 0 && task.RequirementID > 0 && input.RequirementID != task.RequirementID {
+		return fmt.Errorf("任务所属需求不可更换")
+	}
+	if input.RequirementID > 0 && task.RequirementID == 0 {
+		requirement, err := loadTaskRequirement(ctx, doer, input.RequirementID)
+		if err != nil {
+			return err
+		}
+		task.RequirementID = requirement.ID
+	}
+	extJSON := task.ExtJSON
+	if input.ExtForm != nil {
+		doc, err := TaskSchemaDocument(ctx, task)
+		if err != nil {
+			return fmt.Errorf("读取任务分类 Schema 失败：%w", err)
+		}
+		if extJSON, err = buildTaskExt(doc, task.TaskTypeID, input.ExtForm); err != nil {
+			return err
+		}
 	}
 
 	productID := input.ProductID
@@ -293,15 +354,17 @@ func UpdateProjectTask(
 	if err := applyLeadToTask(ctx, doer, task); err != nil {
 		return err
 	}
-	if err := validateProjectTaskRelations(
-		ctx,
-		doer,
-		task.LeadID,
-		task.ProjectID,
-		productID,
-		versionID,
-	); err != nil {
+	if err := validateTaskContext(ctx, doer, task.RequirementID, task.LeadID, task.ProjectID, productID, versionID); err != nil {
 		return err
+	}
+	if task.RequirementID > 0 {
+		requirement, err := odm_model.GetProjectRequirementByID(ctx, task.RequirementID)
+		if err != nil {
+			return err
+		}
+		if err := ensureTaskMatchesRequirement(ctx, doer, task, requirement); err != nil {
+			return err
+		}
 	}
 
 	branchName := strings.TrimSpace(input.BranchName)
@@ -318,7 +381,7 @@ func UpdateProjectTask(
 	task.WorkGoal = strings.TrimSpace(input.WorkGoal)
 	task.AcceptanceCriteria = strings.TrimSpace(input.AcceptanceCriteria)
 	task.ResultText = strings.TrimSpace(input.ResultText)
-	task.TaskType = taskType
+	task.ExtJSON = extJSON
 	task.ProductID = productID
 	task.ProductVersionID = versionID
 	task.BranchName = branchName
@@ -341,7 +404,8 @@ func UpdateProjectTask(
 			"acceptance_criteria",
 			"result_text",
 			"started_at",
-			"task_type",
+			"requirement_id",
+			"ext_json",
 			"lead_id",
 			"project_id",
 			"product_id",
@@ -398,6 +462,9 @@ func CompleteProjectTask(
 	task, err := GetProjectTaskByID(ctx, taskID)
 	if err != nil {
 		return err
+	}
+	if task.TaskStatus == odm_model.ProjectTaskStatusPlanned {
+		return fmt.Errorf("计划中的任务需先正式下达，才能完成")
 	}
 
 	summary, err := GetProjectTaskIssueSummary(ctx, task.ID)
@@ -558,21 +625,29 @@ func ListProjectTasks(
 		opts.PageSize = 20
 	}
 
+	// A planned task is not released yet: its assignee does not see it in
+	// "my tasks"; only its initiator sees it (and the requirement detail).
+	assignedCond := builder.And(
+		builder.Eq{"assignee_id": opts.UserID},
+		builder.Neq{"task_status": odm_model.ProjectTaskStatusPlanned},
+	)
 	cond := builder.NewCond()
 	switch opts.Scope {
 	case "initiated":
 		cond = cond.And(builder.Eq{"initiator_id": opts.UserID})
 	case "all":
 		cond = cond.And(builder.Or(
-			builder.Eq{"assignee_id": opts.UserID},
+			assignedCond,
 			builder.Eq{"initiator_id": opts.UserID},
 		))
 	default:
 		opts.Scope = "assigned"
-		cond = cond.And(builder.Eq{"assignee_id": opts.UserID})
+		cond = cond.And(assignedCond)
 	}
 
 	switch opts.Status {
+	case "planned":
+		cond = cond.And(builder.Eq{"task_status": odm_model.ProjectTaskStatusPlanned})
 	case "done":
 		cond = cond.And(builder.In(
 			"task_status",
@@ -814,6 +889,8 @@ func displayUserName(names map[int64]string, userID int64, empty string) string 
 
 func projectTaskStatusLabel(status string) string {
 	switch status {
+	case odm_model.ProjectTaskStatusPlanned:
+		return "计划中"
 	case odm_model.ProjectTaskStatusPending:
 		return "待处理"
 	case odm_model.ProjectTaskStatusInProgress:
@@ -843,20 +920,10 @@ func projectTaskTypeLabel(taskType string) string {
 	}
 }
 
-func validateTaskType(taskType string) error {
-	switch taskType {
-	case odm_model.ProjectTaskTypeWork, odm_model.ProjectTaskTypeApproval:
-		return nil
-	case "":
-		return fmt.Errorf("任务类型不能为空")
-	default:
-		return fmt.Errorf("不支持的任务类型")
-	}
-}
-
 func validateTaskStatus(status string) error {
 	switch status {
-	case odm_model.ProjectTaskStatusPending,
+	case odm_model.ProjectTaskStatusPlanned,
+		odm_model.ProjectTaskStatusPending,
 		odm_model.ProjectTaskStatusInProgress,
 		odm_model.ProjectTaskStatusCompleted,
 		odm_model.ProjectTaskStatusRejected,

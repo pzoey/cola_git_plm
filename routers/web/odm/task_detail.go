@@ -3,6 +3,7 @@ package odm
 import (
 	"fmt"
 	"net/http"
+	"net/url"
 	"strings"
 
 	odm_model "gitea.dev/models/odm"
@@ -30,7 +31,14 @@ func loadTaskDetail(ctx *context.Context) *odm_service.ProjectTaskDetailData {
 		ctx.NotFound()
 		return nil
 	}
-	if !requireProjectMembership(ctx, task.ProjectID) {
+	if task.ProjectID > 0 {
+		if !requireProjectMembership(ctx, task.ProjectID) {
+			return nil
+		}
+	} else if err := odm_service.EnsureProjectTaskDataVisible(ctx, ctx.Doer, task.ID); err != nil {
+		// Tasks without an opportunity (lead-only or requirement-only, T04)
+		// use the task data scope, which includes requirement visibility.
+		ctx.NotFound()
 		return nil
 	}
 	detail, err := odm_service.GetProjectTaskDetail(ctx, taskID)
@@ -61,6 +69,13 @@ func assignTaskPageData(ctx *context.Context, detail *odm_service.ProjectTaskDet
 	ctx.Data["IssueSummary"] = detail.IssueSummary
 	ctx.Data["CanMutate"] = detail.CanMutate
 	ctx.Data["CanCreateIssue"] = detail.CanCreateIssue
+	ctx.Data["CanComplete"] = detail.CanComplete
+	ctx.Data["TaskRequirement"] = detail.Requirement
+	ctx.Data["TaskCategoryName"] = detail.CategoryName
+	ctx.Data["TaskExt"] = detail.Ext
+	ctx.Data["IsTaskPlanned"] = detail.Task.TaskStatus == odm_model.ProjectTaskStatusPlanned
+	ctx.Data["CanReleaseTask"] = detail.Task.TaskStatus == odm_model.ProjectTaskStatusPlanned &&
+		odm_service.CanReleaseProjectTask(ctx.Doer, detail.Task, detail.Requirement)
 	ctx.Data["ActiveTab"] = tab
 	ctx.Data["WorkspaceHistory"] = []odm_service.WorkspaceHistoryItem{}
 	if ctx.Data["IssueTitle"] == nil {
@@ -127,9 +142,6 @@ func TaskEdit(ctx *context.Context) {
 	if ctx.Data["FormTitle"] == nil {
 		ctx.Data["FormTitle"] = detail.Task.TaskTitle
 	}
-	if ctx.Data["FormType"] == nil {
-		ctx.Data["FormType"] = detail.Task.TaskType
-	}
 	if ctx.Data["FormDueAt"] == nil {
 		if detail.Task.DueAt.IsZero() {
 			ctx.Data["FormDueAt"] = ""
@@ -155,6 +167,29 @@ func TaskEdit(ctx *context.Context) {
 	ctx.Data["TaskView"] = detail.View
 	ctx.Data["Project"] = detail.Project
 	ctx.Data["FormLockedProject"] = true
+	ctx.Data["IsTaskEdit"] = true
+	ctx.Data["TaskRequirement"] = detail.Requirement
+	ctx.Data["TaskCategoryName"] = detail.CategoryName
+	if detail.Requirement == nil {
+		// Historical task: its requirement can be linked once confirmed.
+		options, err := odm_service.ListTaskRequirementOptions(ctx, ctx.Doer, detail.Task.LeadID, detail.Task.ProjectID)
+		if err != nil {
+			ctx.ServerErrorAuto(err)
+			return
+		}
+		ctx.Data["RequirementOptions"] = options
+		if ctx.Data["FormRequirementID"] == nil {
+			ctx.Data["FormRequirementID"] = int64(0)
+		}
+	}
+	var posted url.Values
+	if ctx.Req.Method == http.MethodPost {
+		posted = ctx.Req.PostForm
+	}
+	fieldErrs, _ := ctx.Data["TaskExtFieldErrors"].(odm_service.FieldErrors)
+	if section := odm_service.TaskExtFormForEdit(ctx, detail.Task, detail.CategoryName, posted, fieldErrs); section != nil {
+		ctx.Data["TaskExtSections"] = []*odm_service.RequirementExtFormSection{section}
+	}
 	ctx.HTML(http.StatusOK, tplTaskEdit)
 }
 
@@ -184,10 +219,15 @@ func TaskUpdate(ctx *context.Context) {
 		AcceptanceCriteria: ctx.FormTrim("acceptance_criteria"),
 		ResultText:         ctx.FormTrim("result_text"),
 		TaskType:           taskType,
+		RequirementID:      ctx.FormInt64("requirement_id"),
 		LeadID:             leadID,
 		ProductID:          productID,
 		ProductVersionID:   versionID,
 	}
+	if detail.Task.SchemaVersion > 0 {
+		input.ExtForm = ctx.Req.PostForm
+	}
+	ctx.Data["FormRequirementID"] = input.RequirementID
 	ctx.Data["FormStartedAt"] = ctx.FormTrim("started_at")
 	started, startedErr := odm_service.ParseTaskStartedAt(ctx.FormTrim("started_at"))
 	if startedErr != nil {
@@ -224,7 +264,7 @@ func TaskUpdate(ctx *context.Context) {
 	}
 
 	if err := odm_service.UpdateProjectTask(ctx, ctx.Doer, detail.Task.ID, input); err != nil {
-		ctx.Data["ErrorMsg"] = err.Error()
+		setTaskSaveError(ctx, err)
 		ctx.Data["FormTitle"] = title
 		ctx.Data["FormDescription"] = input.Description
 		ctx.Data["FormWorkGoal"] = input.WorkGoal
@@ -312,8 +352,8 @@ func TaskComplete(ctx *context.Context) {
 	if detail == nil {
 		return
 	}
-	if !detail.CanMutate {
-		ctx.Flash.Error("当前状态不允许完成任务")
+	if !detail.CanComplete {
+		ctx.Flash.Error("当前状态不允许完成任务（计划中的任务需先正式下达）")
 		ctx.Redirect(taskDetailPath(detail.Task.ID))
 		return
 	}
@@ -344,6 +384,26 @@ func TaskCancel(ctx *context.Context) {
 	}
 	ctx.Flash.Success("任务已取消")
 	ctx.Redirect(taskDetailPath(detail.Task.ID))
+}
+
+// TaskRelease formally releases a planned task (计划中 → 待处理), after which
+// it appears in the assignee's to-do list.
+func TaskRelease(ctx *context.Context) {
+	detail := loadTaskDetail(ctx)
+	if detail == nil {
+		return
+	}
+	target := taskDetailPath(detail.Task.ID)
+	if ctx.FormTrim("from") == "requirement" && detail.Task.RequirementID > 0 {
+		target = fmt.Sprintf("%s/odm/requirements/%d#odm-requirement-tasks", setting.AppSubURL, detail.Task.RequirementID)
+	}
+	if err := odm_service.ReleaseProjectTask(ctx, ctx.Doer, detail.Task.ID); err != nil {
+		ctx.Flash.Error(err.Error())
+		ctx.Redirect(target)
+		return
+	}
+	ctx.Flash.Success(fmt.Sprintf("任务「%s」已正式下达，已进入处理人的待办", detail.Task.TaskTitle))
+	ctx.Redirect(target)
 }
 
 // TaskIssueCreate creates a Gitea Issue and links it to the task.

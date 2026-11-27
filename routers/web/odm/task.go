@@ -4,8 +4,10 @@
 package odm
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"strings"
 
 	"gitea.dev/models/db"
@@ -91,9 +93,6 @@ func TaskNew(ctx *context.Context) {
 	if ctx.Data["FormTitle"] == nil {
 		ctx.Data["FormTitle"] = ""
 	}
-	if ctx.Data["FormType"] == nil {
-		ctx.Data["FormType"] = odm_model.ProjectTaskTypeWork
-	}
 	if ctx.Data["FormDueAt"] == nil {
 		ctx.Data["FormDueAt"] = ""
 	}
@@ -131,13 +130,85 @@ func TaskNew(ctx *context.Context) {
 	if ctx.Data["FormLockedProject"] == nil {
 		ctx.Data["FormLockedProject"] = ctx.FormInt64("project_id") > 0 && ctx.FormInt64("lead_id") == 0
 	}
+	if !loadTaskNewRequirementAndCategory(ctx) {
+		return
+	}
 
 	ctx.Data["Title"] = "创建任务"
 	ctx.Data["ApprovalSubmitToken"] = odm_service.NewApprovalTraceID()
 	ctx.HTML(http.StatusOK, tplTaskNew)
 }
 
-// TaskCreate creates an ODM work item from the top-nav form.
+// loadTaskNewRequirementAndCategory prepares the requirement picker (T04:
+// every new task belongs to a requirement) and the task category picker with
+// the extension field blocks of each category's active schema.
+func loadTaskNewRequirementAndCategory(ctx *context.Context) bool {
+	requirementID, _ := ctx.Data["FormRequirementID"].(int64)
+	if ctx.Data["FormRequirementID"] == nil {
+		requirementID = ctx.FormInt64("requirement_id")
+		ctx.Data["FormRequirementID"] = requirementID
+		ctx.Data["FormLockedRequirement"] = requirementID > 0
+	}
+	if locked, _ := ctx.Data["FormLockedRequirement"].(bool); locked && requirementID > 0 {
+		requirement, err := odm_model.GetProjectRequirementByID(ctx, requirementID)
+		if err != nil || odm_service.EnsureCanReadRequirement(ctx, ctx.Doer, requirement) != nil {
+			ctx.NotFound()
+			return false
+		}
+		ctx.Data["FormRequirement"] = requirement
+	} else {
+		leadID, _ := ctx.Data["FormLeadID"].(int64)
+		projectID, _ := ctx.Data["FormProjectID"].(int64)
+		options, err := odm_service.ListTaskRequirementOptions(ctx, ctx.Doer, leadID, projectID)
+		if err != nil {
+			ctx.ServerErrorAuto(err)
+			return false
+		}
+		ctx.Data["RequirementOptions"] = options
+		newRequirementURL := setting.AppSubURL + "/odm/requirements/new"
+		if projectID > 0 {
+			newRequirementURL += fmt.Sprintf("?project_id=%d", projectID)
+		}
+		ctx.Data["NewRequirementURL"] = newRequirementURL
+	}
+
+	types, err := odm_service.ListEnabledTaskTypes(ctx)
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return false
+	}
+	selected, _ := ctx.Data["FormTaskTypeID"].(int64)
+	if selected <= 0 {
+		for _, typ := range types {
+			if typ.Code == odm_model.ProjectTaskTypeWork {
+				selected = typ.ID
+			}
+		}
+		if selected <= 0 && len(types) > 0 {
+			selected = types[0].ID
+		}
+	}
+	var posted url.Values
+	if ctx.Req.Method == http.MethodPost {
+		posted = ctx.Req.PostForm
+	}
+	fieldErrs, _ := ctx.Data["TaskExtFieldErrors"].(odm_service.FieldErrors)
+	ctx.Data["TaskTypes"] = types
+	ctx.Data["FormTaskTypeID"] = selected
+	ctx.Data["TaskExtSections"] = odm_service.TaskExtFormsForNew(ctx, types, selected, posted, fieldErrs)
+	return true
+}
+
+func setTaskSaveError(ctx *context.Context, err error) {
+	ctx.Data["ErrorMsg"] = err.Error()
+	var fieldErrs odm_service.FieldErrors
+	if errors.As(err, &fieldErrs) {
+		ctx.Data["TaskExtFieldErrors"] = fieldErrs
+	}
+}
+
+// TaskCreate creates an ODM task. It is saved as planned (计划中) and enters
+// the assignee's to-do list only after it is formally released.
 func TaskCreate(ctx *context.Context) {
 	title := ctx.FormTrim("task_title")
 	taskType := ctx.FormTrim("task_type")
@@ -148,9 +219,14 @@ func TaskCreate(ctx *context.Context) {
 	versionID := ctx.FormInt64("product_version_id")
 	assigneeName := ctx.FormTrim("assignee_name")
 
+	requirementID := ctx.FormInt64("requirement_id")
+	taskTypeID := ctx.FormInt64("task_type_id")
 	task, err := createManualProjectTask(ctx, title, taskType, dueAt, leadID, projectID, productID, versionID, assigneeName)
 	if err != nil {
-		ctx.Data["ErrorMsg"] = err.Error()
+		setTaskSaveError(ctx, err)
+		ctx.Data["FormRequirementID"] = requirementID
+		ctx.Data["FormLockedRequirement"] = ctx.FormBool("lock_requirement")
+		ctx.Data["FormTaskTypeID"] = taskTypeID
 		ctx.Data["FormTitle"] = title
 		ctx.Data["FormDescription"] = ctx.FormTrim("description")
 		ctx.Data["FormWorkGoal"] = ctx.FormTrim("work_goal")
@@ -170,7 +246,11 @@ func TaskCreate(ctx *context.Context) {
 		return
 	}
 
-	reportApprovalStatus(ctx, "任务已创建", task.IsApproved)
+	reportApprovalStatus(ctx, "任务已保存为「计划中」，确认负责人和时间后请正式下达", task.IsApproved)
+	if ctx.FormBool("lock_requirement") {
+		ctx.Redirect(fmt.Sprintf("%s/odm/requirements/%d#odm-requirement-tasks", setting.AppSubURL, task.RequirementID))
+		return
+	}
 	ctx.Redirect(fmt.Sprintf("%s/odm/tasks/%d", setting.AppSubURL, task.ID))
 }
 
@@ -231,12 +311,11 @@ func createManualProjectTask(
 	if title == "" {
 		return nil, fmt.Errorf("任务标题不能为空")
 	}
-	if taskType == "" {
-		taskType = odm_model.ProjectTaskTypeWork
+	if ctx.FormInt64("requirement_id") <= 0 {
+		return nil, fmt.Errorf("任务必须关联一个需求，请先选择或新建需求")
 	}
-	if taskType != odm_model.ProjectTaskTypeWork &&
-		taskType != odm_model.ProjectTaskTypeApproval {
-		return nil, fmt.Errorf("不支持的任务类型")
+	if ctx.FormInt64("task_type_id") <= 0 && taskType == "" {
+		return nil, fmt.Errorf("请选择任务分类")
 	}
 	if assigneeName == "" {
 		return nil, fmt.Errorf("请选择处理人")
@@ -257,13 +336,15 @@ func createManualProjectTask(
 		AcceptanceCriteria: ctx.FormTrim("acceptance_criteria"),
 		ResultText:         ctx.FormTrim("result_text"),
 		TaskType:           taskType,
+		TaskTypeID:         ctx.FormInt64("task_type_id"),
+		RequirementID:      ctx.FormInt64("requirement_id"),
 		LeadID:             leadID,
 		ProjectID:          projectID,
 		ProductID:          productID,
 		ProductVersionID:   versionID,
 		InitiatorID:        ctx.Doer.ID,
 		AssigneeID:         assignee.ID,
-		TaskStatus:         odm_model.ProjectTaskStatusPending,
+		TaskStatus:         odm_model.ProjectTaskStatusPlanned,
 	}
 
 	if dueAt != "" {
@@ -282,7 +363,7 @@ func createManualProjectTask(
 	// The task is built from form fields, so the rendered submit token travels
 	// on the context instead of the model.
 	taskCtx := odm_service.WithApprovalSubmitToken(ctx, ctx.FormString("submit_token"))
-	if err := odm_service.CreateProjectTask(taskCtx, ctx.Doer, task); err != nil {
+	if err := odm_service.CreateProjectTaskWithExt(taskCtx, ctx.Doer, task, ctx.Req.PostForm); err != nil {
 		return nil, err
 	}
 	return task, nil

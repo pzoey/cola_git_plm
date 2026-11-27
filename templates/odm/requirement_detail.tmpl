@@ -112,6 +112,40 @@
                     {{else}}<p class="odm-requirement-empty">暂无需求附件，可通过编辑需求添加。</p>{{end}}
                 </section>
 
+				<section class="ui segment odm-panel odm-requirement-panel" id="odm-requirement-tasks" aria-labelledby="odm-requirement-tasks-title">
+					<div class="odm-panel-header"><h2 class="odm-panel-title" id="odm-requirement-tasks-title">行动项（工作任务）</h2>{{if .CanAddRequirementTask}}<a href="{{AppSubUrl}}/odm/tasks/new?requirement_id={{.Requirement.ID}}">添加行动项</a>{{end}}</div>
+					<p class="text grey tw-text-sm">新添加的行动项为「计划中」，不会进入处理人的待办；可调整处理人和时间，确认后「正式下达」，任务转为「待处理」并进入处理人的待办。</p>
+					{{if .RequirementTasks}}
+						<div class="odm-table-wrap">
+							<table class="ui very basic table">
+								<thead><tr><th>任务</th><th>分类</th><th>处理人</th><th>开始 / 截止</th><th>状态</th><th></th></tr></thead>
+								<tbody>
+									{{range $t := .RequirementTasks}}
+										<tr>
+											<td><a href="{{AppSubUrl}}/odm/tasks/{{$t.ID}}">{{$t.TaskTitle}}</a><div class="text grey tw-text-xs"><code>{{$t.TaskCode}}</code></div></td>
+											<td>{{$t.TypeLabel}}</td>
+											<td>{{$t.AssigneeName}}</td>
+											<td>{{if $t.StartedAt.IsZero}}—{{else}}{{$t.StartedAt.Format "2006-01-02"}}{{end}} / {{if $t.DueAt.IsZero}}—{{else}}{{$t.DueAt.Format "2006-01-02"}}{{end}}</td>
+											<td>{{$t.StatusLabel}}{{if not $t.IsApproved}}<div class="text grey tw-text-xs">创建审批中</div>{{end}}</td>
+											<td class="right aligned">
+												{{if eq $t.TaskStatus "planned"}}
+													<a class="ui mini basic button" href="{{AppSubUrl}}/odm/tasks/{{$t.ID}}/edit">调整计划</a>
+													{{if $t.CanRelease}}
+														<form class="tw-inline" method="post" action="{{AppSubUrl}}/odm/tasks/{{$t.ID}}/release?from=requirement" onsubmit="return confirm('确定正式下达该任务？下达后进入处理人的待办。');">
+															{{$.CsrfTokenHtml}}
+															<button class="ui mini primary button" type="submit">正式下达</button>
+														</form>
+													{{end}}
+												{{end}}
+											</td>
+										</tr>
+									{{end}}
+								</tbody>
+							</table>
+						</div>
+					{{else}}<p class="odm-requirement-empty">该需求还没有行动项。{{if .CanAddRequirementTask}}点击「添加行动项」安排第一项工作。{{end}}</p>{{end}}
+				</section>
+
 				<section class="ui segment odm-panel odm-requirement-panel" aria-labelledby="odm-requirement-leads-title">
 					<div class="odm-panel-header"><h2 class="odm-panel-title" id="odm-requirement-leads-title">关联线索</h2><a href="{{AppSubUrl}}/odm/leads/new?requirement_id={{.Requirement.ID}}">新建线索</a></div>
 					{{if .Leads}}
@@ -138,7 +172,7 @@
 								</tbody>
 							</table>
 						</div>
-					{{else}}<p class="odm-requirement-empty">该需求尚未关联线索。需求不直接产生工作任务，可按销售需要新建线索或关联已有线索。</p>{{end}}
+					{{else}}<p class="odm-requirement-empty">该需求尚未关联线索。可按销售需要新建线索或关联已有线索。</p>{{end}}
 					{{if .LinkableLeads}}
 						<form class="ui form tw-mt-3" method="post" action="{{AppSubUrl}}/odm/requirements/{{.Requirement.ID}}/leads">
 							{{.CsrfTokenHtml}}

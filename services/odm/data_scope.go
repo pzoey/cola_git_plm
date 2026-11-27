@@ -605,6 +605,12 @@ func projectTaskTeamCond(userID int64) builder.Cond {
 			builder.Gt{"product_version_id": 0},
 			builder.In("product_version_id", productTeamVersionIDsCond(userID)),
 		),
+		// T04: a task belongs to a requirement; whoever may read the
+		// requirement in team scope sees its tasks (action items).
+		builder.And(
+			builder.Gt{"requirement_id": 0},
+			builder.In("requirement_id", builder.Select("id").From("odm_project_requirement").Where(requirementTeamCond(userID))),
+		),
 		builder.And(
 			builder.Eq{"project_id": 0},
 			builder.Eq{"lead_id": 0},

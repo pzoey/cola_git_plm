@@ -124,7 +124,7 @@ func requirementCommonFields() []*FieldCatalogEntry {
 func taskCommonFields() []*FieldCatalogEntry {
 	statusOptions := make([]SchemaOption, 0)
 	for _, status := range []string{
-		odm_model.ProjectTaskStatusPending, odm_model.ProjectTaskStatusInProgress, odm_model.ProjectTaskStatusCompleted,
+		odm_model.ProjectTaskStatusPlanned, odm_model.ProjectTaskStatusPending, odm_model.ProjectTaskStatusInProgress, odm_model.ProjectTaskStatusCompleted,
 		odm_model.ProjectTaskStatusRejected, odm_model.ProjectTaskStatusCancelled,
 	} {
 		statusOptions = append(statusOptions, SchemaOption{Value: status, Label: projectTaskStatusLabel(status)})
@@ -155,7 +155,7 @@ var schemaReservedKeys = map[string][]string{
 		"task_type", "task_type_id", "requirement_id", "project_id", "lead_id", "product_id", "product_version_id",
 		"branch_name", "business_type", "business_id", "initiator_id", "assignee_id", "task_status",
 		"workflow_instance_id", "started_at", "due_at", "completed_at", "is_approved", "created_at", "updated_at",
-		"ext_json", "schema_version", "priority", "approval_status",
+		"ext_json", "schema_version", "priority", "approval_status", "released_at", "released_by",
 	},
 }
 

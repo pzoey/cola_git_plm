@@ -128,3 +128,11 @@ SELECT 'TARGET-T03-REQ-CATEGORY-FIELDS' AS check_id,
 SELECT 'TARGET-T03-REQ-CATEGORY-UNMATCHED' AS check_id,
  CASE WHEN COUNT(*)=0 THEN 'READY_FOR_REVIEW' ELSE 'REVIEW_LEGACY_ROWS' END AS result
  FROM odm_project_requirement WHERE requirement_type_id=0;
+
+-- Migration 422 (T04): task requirement, task category ID, schema version, extension JSON, release info.
+SELECT 'TARGET-T04-TASK-FIELDS' AS check_id,
+ CASE WHEN (SELECT COUNT(DISTINCT column_name) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='odm_project_task'
+  AND column_name IN ('requirement_id','task_type_id','schema_version','ext_json','released_at','released_by'))=6 THEN 'READY_FOR_REVIEW' ELSE 'BLOCKED_SCHEMA' END AS result;
+SELECT 'TARGET-T04-TASK-LEGACY-NO-REQUIREMENT' AS check_id,
+ CASE WHEN COUNT(*)=0 THEN 'READY_FOR_REVIEW' ELSE 'REVIEW_LEGACY_ROWS' END AS result
+ FROM odm_project_task WHERE requirement_id=0;

@@ -222,6 +222,13 @@ func RequirementDetail(ctx *context.Context) {
 		return
 	}
 	ctx.Data["RequirementChanges"] = changes
+	tasks, err := odm_service.ListRequirementTasks(ctx, ctx.Doer, item)
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+	ctx.Data["RequirementTasks"] = tasks
+	ctx.Data["CanAddRequirementTask"] = item.Status != odm_model.RequirementStatusClosed
 	ctx.HTML(http.StatusOK, tplRequirementDetail)
 }
 

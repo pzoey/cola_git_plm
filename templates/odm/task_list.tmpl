@@ -44,6 +44,7 @@
 					<label class="tw-sr-only" for="odm-task-status">任务状态</label>
 					<select id="odm-task-status" name="status" onchange="this.form.submit()">
 						<option value="open" {{if eq .Status "open"}}selected{{end}}>进行中</option>
+						<option value="planned" {{if eq .Status "planned"}}selected{{end}}>计划中（未下达）</option>
 						<option value="done" {{if eq .Status "done"}}selected{{end}}>已结束</option>
 						<option value="all" {{if eq .Status "all"}}selected{{end}}>全部状态</option>
 					</select>
@@ -117,7 +118,7 @@
 									<span class="text grey">未关联产品</span>
 								{{end}}
 							</td>
-							<td><span class="odm-project-status {{if eq $item.TaskStatus "pending"}}is-pending{{else if eq $item.TaskStatus "in_progress"}}is-progress{{else if eq $item.TaskStatus "completed"}}is-completed{{else if eq $item.TaskStatus "cancelled"}}is-cancelled{{else}}is-neutral{{end}}">{{$item.StatusLabel}}</span></td>
+							<td><span class="odm-project-status {{if eq $item.TaskStatus "pending"}}is-pending{{else if eq $item.TaskStatus "planned"}}is-neutral{{else if eq $item.TaskStatus "in_progress"}}is-progress{{else if eq $item.TaskStatus "completed"}}is-completed{{else if eq $item.TaskStatus "cancelled"}}is-cancelled{{else}}is-neutral{{end}}">{{$item.StatusLabel}}</span></td>
 							<td>{{$item.AssigneeName}}</td>
 							<td>{{$item.InitiatorName}}</td>
 							<td>{{DateUtils.AbsoluteShort $item.CreatedAt}}</td>

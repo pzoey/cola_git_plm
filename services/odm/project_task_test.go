@@ -22,6 +22,8 @@ type taskTestEnv struct {
 	Version  *odm_model.ProductVersion
 	Product2 *odm_model.Product
 	Version2 *odm_model.ProductVersion
+	// Requirement is the requirement new tasks belong to (T04).
+	Requirement *odm_model.ProjectRequirement
 }
 
 func setupTaskTestEnv(t *testing.T) *taskTestEnv {
@@ -44,7 +46,51 @@ func setupTaskTestEnv(t *testing.T) *taskTestEnv {
 
 	env.Product2 = insertTestProduct(t, 2, "PD-P2-2", "P2未关联产品", env.Doer.ID)
 	env.Version2 = insertTestVersionAndTeam(t, env.Product2.ID, env.Doer.ID, env.User2.ID, "v2")
+	ensureTestTaskTypes(t)
+	env.Requirement = insertTestTaskRequirement(t, env, "REQ-T04-1", env.Project.ID)
 	return env
+}
+
+// ensureTestTaskTypes seeds the two standard task categories of migration
+// v420, which the unit test fixtures do not contain.
+func ensureTestTaskTypes(t *testing.T) {
+	t.Helper()
+	for i, code := range []string{odm_model.ProjectTaskTypeApproval, odm_model.ProjectTaskTypeWork} {
+		found, err := odm_model.GetTaskTypeByCode(t.Context(), code)
+		require.NoError(t, err)
+		if found != nil {
+			continue
+		}
+		_, err = db.GetEngine(t.Context()).Insert(&odm_model.TaskType{Code: code, Name: code, Enabled: true, SortOrder: i, ApprovalTrigger: odm_model.TaskTypeApprovalTriggerNone})
+		require.NoError(t, err)
+	}
+}
+
+func insertTestTaskRequirement(t *testing.T, env *taskTestEnv, code string, projectID int64) *odm_model.ProjectRequirement {
+	t.Helper()
+	item := &odm_model.ProjectRequirement{
+		RequirementCode: code,
+		ProjectID:       projectID,
+		Title:           "T04 测试需求 " + code,
+		Priority:        odm_model.RequirementPriorityNormal,
+		OwnerID:         env.Doer.ID,
+		Status:          odm_model.RequirementStatusOpen,
+		IsApproved:      true,
+		CreatedBy:       env.Doer.ID,
+	}
+	_, err := db.GetEngine(t.Context()).Insert(item)
+	require.NoError(t, err)
+	return item
+}
+
+// createReleasedTask creates a task (saved as planned) and releases it, the
+// way a task reaches execution since T04.
+func createReleasedTask(t *testing.T, env *taskTestEnv, task *odm_model.ProjectTask) {
+	t.Helper()
+	require.NoError(t, CreateProjectTask(t.Context(), env.Doer, task))
+	require.Equal(t, odm_model.ProjectTaskStatusPlanned, task.TaskStatus)
+	require.NoError(t, ReleaseProjectTask(t.Context(), env.Doer, task.ID))
+	task.TaskStatus = odm_model.ProjectTaskStatusPending
 }
 
 func insertTestProject(t *testing.T, code, name string, ownerID int64) *odm_model.Project {
@@ -126,12 +172,15 @@ func uniqueIDs(ids ...int64) []int64 {
 
 func newWorkTask(env *taskTestEnv, title string) *odm_model.ProjectTask {
 	return &odm_model.ProjectTask{
-		TaskTitle:   title,
-		TaskType:    odm_model.ProjectTaskTypeWork,
-		ProjectID:   env.Project.ID,
-		InitiatorID: env.Doer.ID,
-		AssigneeID:  env.User2.ID,
-		TaskStatus:  odm_model.ProjectTaskStatusPending,
+		TaskTitle:     title,
+		TaskType:      odm_model.ProjectTaskTypeWork,
+		ProjectID:     env.Project.ID,
+		InitiatorID:   env.Doer.ID,
+		AssigneeID:    env.User2.ID,
+		RequirementID: env.Requirement.ID,
+		// Only used by tests that insert rows directly; CreateProjectTask
+		// always saves a new task as planned.
+		TaskStatus: odm_model.ProjectTaskStatusPending,
 	}
 }
 
@@ -139,12 +188,24 @@ func TestCreateProjectTaskRequiresProject(t *testing.T) {
 	env := setupTaskTestEnv(t)
 	ctx := t.Context()
 
-	t.Run("MissingProject", func(t *testing.T) {
-		task := newWorkTask(env, "无项目任务")
-		task.ProjectID = 0
+	t.Run("MissingRequirement", func(t *testing.T) {
+		task := newWorkTask(env, "无需求任务")
+		task.RequirementID = 0
 		err := CreateProjectTask(ctx, env.Doer, task)
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), "至少需要关联线索、机会点或产品之一")
+		assert.Contains(t, err.Error(), "必须关联一个需求")
+	})
+
+	t.Run("InheritsRequirementProject", func(t *testing.T) {
+		task := newWorkTask(env, "继承需求机会点")
+		task.ProjectID = 0
+		require.NoError(t, CreateProjectTask(ctx, env.Doer, task))
+		saved, err := GetProjectTaskByID(ctx, task.ID)
+		require.NoError(t, err)
+		assert.Equal(t, env.Project.ID, saved.ProjectID)
+		assert.Equal(t, env.Requirement.ID, saved.RequirementID)
+		assert.Equal(t, odm_model.ProjectTaskStatusPlanned, saved.TaskStatus)
+		assert.NotZero(t, saved.TaskTypeID)
 	})
 
 	t.Run("ProjectNotFound", func(t *testing.T) {
@@ -157,7 +218,7 @@ func TestCreateProjectTaskRequiresProject(t *testing.T) {
 
 	t.Run("ValidProject", func(t *testing.T) {
 		task := newWorkTask(env, "仅关联项目")
-		require.NoError(t, CreateProjectTask(ctx, env.Doer, task))
+		createReleasedTask(t, env, task)
 		require.NotZero(t, task.ID)
 
 		saved, err := GetProjectTaskByID(ctx, task.ID)
@@ -203,7 +264,7 @@ func TestCreateProjectTaskProductAndVersion(t *testing.T) {
 		task := newWorkTask(env, "完整关联")
 		task.ProductID = env.Product.ID
 		task.ProductVersionID = env.Version.ID
-		require.NoError(t, CreateProjectTask(ctx, env.Doer, task))
+		createReleasedTask(t, env, task)
 		saved, err := GetProjectTaskByID(ctx, task.ID)
 		require.NoError(t, err)
 		assert.Equal(t, env.Project.ID, saved.ProjectID)
@@ -218,7 +279,7 @@ func TestUpdateAndAssignProjectTask(t *testing.T) {
 	ctx := t.Context()
 
 	task := newWorkTask(env, "待更新任务")
-	require.NoError(t, CreateProjectTask(ctx, env.Doer, task))
+	createReleasedTask(t, env, task)
 
 	require.NoError(t, UpdateProjectTask(ctx, env.Doer, task.ID, UpdateProjectTaskInput{
 		TaskTitle:        "已更新标题",
@@ -271,10 +332,10 @@ func TestProjectTaskIssueLinkAndComplete(t *testing.T) {
 	taskA := newWorkTask(env, "任务A")
 	taskA.ProductID = env.Product.ID
 	taskA.ProductVersionID = env.Version.ID
-	require.NoError(t, CreateProjectTask(ctx, env.Doer, taskA))
+	createReleasedTask(t, env, taskA)
 
 	taskB := newWorkTask(env, "任务B")
-	require.NoError(t, CreateProjectTask(ctx, env.Doer, taskB))
+	createReleasedTask(t, env, taskB)
 
 	link, err := LinkProjectTaskIssue(ctx, taskA.ID, 1, env.Doer.ID)
 	require.NoError(t, err)
@@ -310,7 +371,7 @@ func TestProjectTaskIssueLinkAndComplete(t *testing.T) {
 
 	// Closing is not done here; complete a task that only has a closed issue.
 	closedOnly := newWorkTask(env, "只有已关闭工单")
-	require.NoError(t, CreateProjectTask(ctx, env.Doer, closedOnly))
+	createReleasedTask(t, env, closedOnly)
 	_, err = LinkProjectTaskIssue(ctx, closedOnly.ID, 4, env.Doer.ID)
 	require.NoError(t, err)
 	require.NoError(t, CompleteProjectTask(ctx, closedOnly.ID))
@@ -326,7 +387,7 @@ func TestCreateProjectTaskIssue(t *testing.T) {
 	ctx := t.Context()
 
 	noProduct := newWorkTask(env, "无产品不能建工单")
-	require.NoError(t, CreateProjectTask(ctx, env.Doer, noProduct))
+	createReleasedTask(t, env, noProduct)
 	_, _, err := CreateProjectTaskIssue(ctx, env.User2, CreateProjectTaskIssueInput{
 		TaskID: noProduct.ID,
 		Title:  "不应创建",
@@ -337,7 +398,7 @@ func TestCreateProjectTaskIssue(t *testing.T) {
 	task := newWorkTask(env, "可建工单的任务")
 	task.ProductID = env.Product.ID
 	task.ProductVersionID = env.Version.ID
-	require.NoError(t, CreateProjectTask(ctx, env.Doer, task))
+	createReleasedTask(t, env, task)
 
 	issue, link, err := CreateProjectTaskIssue(ctx, env.User2, CreateProjectTaskIssueInput{
 		TaskID:     task.ID,
@@ -369,7 +430,7 @@ func TestListProjectTasksIncludesProjectAndIssueCount(t *testing.T) {
 
 	task := newWorkTask(env, "列表展示任务")
 	task.ProductID = env.Product.ID
-	require.NoError(t, CreateProjectTask(ctx, env.Doer, task))
+	createReleasedTask(t, env, task)
 	_, err := LinkProjectTaskIssue(ctx, task.ID, 1, env.Doer.ID)
 	require.NoError(t, err)
 
@@ -402,7 +463,7 @@ func TestListProjectTasksByProjectIDAndIssueLookup(t *testing.T) {
 	ctx := t.Context()
 
 	task := newWorkTask(env, "项目汇总任务")
-	require.NoError(t, CreateProjectTask(ctx, env.Doer, task))
+	createReleasedTask(t, env, task)
 	_, err := LinkProjectTaskIssue(ctx, task.ID, 1, env.Doer.ID)
 	require.NoError(t, err)
 

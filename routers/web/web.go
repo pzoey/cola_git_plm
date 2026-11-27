@@ -621,6 +621,7 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 	m.Post("/odm/tasks/{id}/assign", reqSignIn, odm.TaskAssign)
 	m.Post("/odm/tasks/{id}/complete", reqSignIn, odm.TaskComplete)
 	m.Post("/odm/tasks/{id}/cancel", reqSignIn, odm.TaskCancel)
+	m.Post("/odm/tasks/{id}/release", reqSignIn, odm.TaskRelease)
 	m.Post("/odm/tasks/{id}/issues", reqSignIn, odm.TaskIssueCreate)
 	m.Get("/odm/tasks/{id}", reqSignIn, odm.TaskDetail)
 

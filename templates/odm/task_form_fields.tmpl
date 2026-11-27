@@ -3,23 +3,96 @@
 {{end}}
 {{.CsrfTokenHtml}}
 {{if .ApprovalSubmitToken}}<input type="hidden" name="submit_token" value="{{.ApprovalSubmitToken}}">{{end}}
+<div class="{{if not (and .IsTaskEdit (not .TaskRequirement))}}required {{end}}field">
+	<label>所属需求</label>
+	{{if .IsTaskEdit}}
+		{{if .TaskRequirement}}
+			<input type="text" value="{{.TaskRequirement.Title}}（{{.TaskRequirement.RequirementCode}}）" readonly>
+			<div class="text grey tw-text-sm tw-mt-1">任务所属需求创建后不可更换。</div>
+		{{else}}
+			<select name="requirement_id">
+				<option value="0">暂不关联（历史任务）</option>
+				{{range .RequirementOptions}}
+					<option value="{{.ID}}"{{if eq $.FormRequirementID .ID}} selected{{end}}>{{.Title}}（{{.RequirementCode}}）</option>
+				{{end}}
+			</select>
+			<div class="text grey tw-text-sm tw-mt-1">这是尚未关联需求的历史任务。确认归属后可在此补充关联；关联后不可更换。</div>
+		{{end}}
+	{{else if .FormLockedRequirement}}
+		<input type="hidden" name="requirement_id" value="{{.FormRequirementID}}">
+		<input type="hidden" name="lock_requirement" value="1">
+		{{if .FormRequirement}}<input type="text" value="{{.FormRequirement.Title}}（{{.FormRequirement.RequirementCode}}）" readonly>{{end}}
+		<div class="text grey tw-text-sm tw-mt-1">从需求详情添加的行动项，保存后为「计划中」，在需求详情中正式下达。</div>
+	{{else}}
+		<select name="requirement_id" required>
+			<option value="">请选择需求</option>
+			{{range .RequirementOptions}}
+				<option value="{{.ID}}"{{if eq $.FormRequirementID .ID}} selected{{end}}>{{.Title}}（{{.RequirementCode}}）</option>
+			{{end}}
+		</select>
+		<div class="text grey tw-text-sm tw-mt-1">每条新任务必须关联一个需求。{{if not .RequirementOptions}}当前入口下还没有可选的需求，{{end}}可先<a href="{{.NewRequirementURL}}" target="_blank" rel="noopener">新建需求</a>（并关联线索），再刷新本页选择。</div>
+	{{end}}
+</div>
 <div class="required field">
 	<label>任务标题</label>
 	<input type="text" name="task_title" value="{{.FormTitle}}" placeholder="例如跟进样品确认、整理工程资料" required>
 </div>
 <div class="two fields">
 	<div class="required field">
-		<label>任务类型</label>
-		<select name="task_type">
-			<option value="work"{{if or (eq .FormType "work") (not .FormType)}} selected{{end}}>业务任务</option>
-			<option value="approval"{{if eq .FormType "approval"}} selected{{end}}>审批任务</option>
-		</select>
+		<label>任务分类</label>
+		{{if .IsTaskEdit}}
+			<input type="hidden" name="task_type" value="{{.Task.TaskType}}">
+			<input type="text" value="{{.TaskCategoryName}}" readonly>
+			<div class="text grey tw-text-sm tw-mt-1">任务分类创建后锁定，不可修改。</div>
+		{{else}}
+			<select name="task_type_id" required data-task-category>
+				{{range .TaskTypes}}
+					<option value="{{.ID}}"{{if eq $.FormTaskTypeID .ID}} selected{{end}}>{{.Name}}</option>
+				{{end}}
+			</select>
+			<div class="text grey tw-text-sm tw-mt-1">分类保存后锁定；扩展字段按该分类当前启用的 Schema 版本填写。</div>
+		{{end}}
 	</div>
 	<div class="field">
 		<label>截止日期</label>
 		<input type="date" name="due_at" value="{{.FormDueAt}}">
 	</div>
 </div>
+{{if .TaskExtSections}}
+<div class="field odm-task-ext-card" data-task-ext-card>
+	<label>分类扩展字段</label>
+	{{range .TaskExtSections}}
+		<fieldset class="odm-task-ext-section" data-task-ext-category="{{.CategoryID}}" style="border:0;padding:0;margin:0 0 12px;min-width:0" {{if and (not $.IsTaskEdit) (ne .CategoryID $.FormTaskTypeID)}}disabled hidden{{end}}>
+			<legend class="text grey tw-text-sm">{{.CategoryName}} · Schema v{{.SchemaVersion}}</legend>
+			{{if .LoadError}}<div class="ui warning message" role="alert">该分类的 Schema 版本 v{{.SchemaVersion}} 无法读取，暂不能保存：{{.LoadError}}。请联系管理员检查任务分类 Schema。</div>{{else}}{{template "odm/schema/form_fields" (dict "Fields" .Fields)}}{{end}}
+		</fieldset>
+	{{end}}
+</div>
+{{if not .IsTaskEdit}}
+<script>
+(function(){
+	// Only the selected category's block is enabled and submitted; the server
+	// validates it against that category's active schema version.
+	const select=document.querySelector('[data-task-category]');
+	const card=document.querySelector('[data-task-ext-card]');
+	if(!select||!card)return;
+	const sections=card.querySelectorAll('[data-task-ext-category]');
+	const sync=function(){
+		let shown=false;
+		sections.forEach(function(section){
+			const active=section.getAttribute('data-task-ext-category')===select.value;
+			section.disabled=!active;
+			section.hidden=!active;
+			shown=shown||active;
+		});
+		card.hidden=!shown;
+	};
+	select.addEventListener('change',sync);
+	sync();
+})();
+</script>
+{{end}}
+{{end}}
 <div class="field">
 	<label>关联线索</label>
 	{{if .FormLockedLead}}
@@ -88,6 +161,6 @@
 <div class="field"><label>完成标准</label><textarea name="acceptance_criteria" rows="3">{{.FormAcceptanceCriteria}}</textarea></div>
 
 
-<div class="field"><label>结果说明</label><textarea name="result_text" rows="3">{{.FormResultText}}</textarea><div class="text grey tw-text-sm">记录工作结果与交付说明，选填。</div></div>
+<div class="field"><label>执行结果</label><textarea name="result_text" rows="3">{{.FormResultText}}</textarea><div class="text grey tw-text-sm">记录工作结果与交付说明，选填。</div></div>
 
 <div class="field"><label>开始时间</label><input type="datetime-local" name="started_at" value="{{.FormStartedAt}}"></div>

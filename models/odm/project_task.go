@@ -10,6 +10,11 @@ const (
 	ProjectTaskTypeApproval = "approval"
 	ProjectTaskTypeWork     = "work"
 
+	// ProjectTaskStatusPlanned (计划中) is a task that is arranged on its
+	// requirement but not released yet: it never shows up in anyone's to-do
+	// list, and its assignee and times may still be adjusted. Releasing it
+	// moves it to pending (待处理).
+	ProjectTaskStatusPlanned    = "planned"
 	ProjectTaskStatusPending    = "pending"
 	ProjectTaskStatusInProgress = "in_progress"
 	ProjectTaskStatusCompleted  = "completed"
@@ -27,7 +32,18 @@ type ProjectTask struct {
 	WorkGoal           string `xorm:"TEXT"`
 	AcceptanceCriteria string `xorm:"TEXT"`
 	ResultText         string `xorm:"TEXT"`
-	TaskType           string `xorm:"VARCHAR(30) NOT NULL INDEX"`
+	// TaskType is the code of the task category, kept for existing queries
+	// and labels; TaskTypeID is the stable category (odm_task_type.id).
+	TaskType   string `xorm:"VARCHAR(30) NOT NULL INDEX"`
+	TaskTypeID int64  `xorm:"NOT NULL DEFAULT 0 INDEX"`
+	// SchemaVersion is the task category schema version the extension fields
+	// were saved with; 0 means the task has no extension fields.
+	SchemaVersion int    `xorm:"NOT NULL DEFAULT 0"`
+	ExtJSON       string `xorm:"TEXT"`
+
+	// RequirementID is the requirement the task belongs to (T04). Every new
+	// task has one; historical tasks keep 0 until their owner is confirmed.
+	RequirementID int64 `xorm:"NOT NULL DEFAULT 0 INDEX"`
 
 	// Business context
 	// ProjectID is the owning sales opportunity. 0 means not yet mapped.
@@ -53,6 +69,11 @@ type ProjectTask struct {
 	StartedAt   time.Time `xorm:"DATETIME"`
 	DueAt       time.Time `xorm:"DATETIME"`
 	CompletedAt time.Time `xorm:"DATETIME"`
+
+	// ReleasedAt/ReleasedBy record when and by whom a planned task was
+	// formally released into execution.
+	ReleasedAt time.Time `xorm:"DATETIME"`
+	ReleasedBy int64     `xorm:"NOT NULL DEFAULT 0"`
 
 	IsApproved bool `xorm:"NOT NULL DEFAULT true"`
 

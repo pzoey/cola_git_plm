@@ -19,7 +19,7 @@ func TestCoreTaskTextFieldRoundTrip(t *testing.T) {
 	task := newWorkTask(env, "完整字段任务")
 	task.Description, task.WorkGoal, task.AcceptanceCriteria = "任务说明", "工作目标", "完成标准"
 	task.ResultText = "初始结果说明"
-	require.NoError(t, CreateProjectTask(t.Context(), env.Doer, task))
+	createReleasedTask(t, env, task)
 	saved, err := GetProjectTaskByID(t.Context(), task.ID)
 	require.NoError(t, err)
 	require.Equal(t, task.Description, saved.Description)

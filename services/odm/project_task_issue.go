@@ -357,6 +357,9 @@ func prepareCreateProjectTaskIssue(
 	if task.ProductID <= 0 {
 		return nil, nil, permission, fmt.Errorf("没有关联产品的任务不能创建工程工单")
 	}
+	if task.TaskStatus == odm_model.ProjectTaskStatusPlanned {
+		return nil, nil, permission, fmt.Errorf("计划中的任务需先正式下达，才能创建工程工单")
+	}
 	if err := validateProjectTaskRelations(
 		ctx,
 		doer,

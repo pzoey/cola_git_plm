@@ -499,6 +499,7 @@ func prepareMigrationTasks() []*migration {
 		newMigration(419, "Move ODM requirement product brief fields to lead and add requirement lead links", v30.MoveRequirementBriefToLead),
 		newMigration(420, "Add ODM category codes, task types and versioned category schemas", v30.AddODMCategorySchemas),
 		newMigration(421, "Add ODM requirement category ID, schema version, extension JSON and priority", v30.AddODMRequirementCategoryFields),
+		newMigration(422, "Add ODM task requirement, task category schema fields and release info", v30.AddODMProjectTaskRequirementFields),
 	}
 	return preparedMigrations
 }
