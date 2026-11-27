@@ -35,8 +35,10 @@ import (
 const (
 	ProcessFormTemplate = "process.template_id"
 	ProcessFormKeys     = "process.keys"
-	processManualRows   = 3
-	processFirstRound   = 1
+	// ProcessManualLimit is the most manual action items one requirement
+	// may add on the form; the 「+」 button is disabled at the limit.
+	ProcessManualLimit = 3
+	processFirstRound  = 1
 )
 
 // RequirementProcessItemInput is one confirmed row of the action item card.
@@ -72,7 +74,20 @@ func (s *RequirementProcessSelection) Item(key string) *RequirementProcessItemIn
 	return nil
 }
 
-func processManualKey(index int) string { return fmt.Sprintf("manual_%d", index) }
+// processManualIndex returns N of a manual row key "manual_N", or 0 when the
+// key is not a manual key. Rows are added and removed on the page, so the
+// indexes need not be contiguous.
+func processManualIndex(key string) int {
+	rest, ok := strings.CutPrefix(key, "manual_")
+	if !ok {
+		return 0
+	}
+	index, err := strconv.Atoi(rest)
+	if err != nil || index <= 0 || strconv.Itoa(index) != rest {
+		return 0
+	}
+	return index
+}
 
 // ReadRequirementProcessSelection reads the action item card; nil when the
 // form has no card (a category without a template).
@@ -85,7 +100,7 @@ func ReadRequirementProcessSelection(form url.Values) *RequirementProcessSelecti
 	seen := map[string]bool{}
 	for _, key := range form[ProcessFormKeys] {
 		key = strings.TrimSpace(key)
-		if key == "" || seen[key] {
+		if key == "" || seen[key] || (strings.HasPrefix(key, "manual_") && processManualIndex(key) == 0) {
 			continue
 		}
 		seen[key] = true
@@ -137,6 +152,13 @@ type ProcessFormSection struct {
 	Name       string
 	Rows       []*ProcessFormRow
 	TaskTypes  []*odm_model.TaskType
+	// ManualCount, ManualLimit and NextManualIndex drive the 「+」 button:
+	// manual rows are added on the page with key manual_<NextManualIndex>.
+	ManualCount     int
+	ManualLimit     int
+	NextManualIndex int
+	// Today is the default plan date of an added manual row.
+	Today string
 }
 
 // ProcessAssigneeRuleLabel describes a default assignee rule.
@@ -178,7 +200,10 @@ func BuildRequirementProcessForm(ctx context.Context, types []*odm_model.Require
 		if err != nil {
 			return nil, err
 		}
-		section := &ProcessFormSection{CategoryID: typ.ID, TemplateID: tpl.ID, Version: tpl.Version, Name: tpl.Name, TaskTypes: enabledTypes}
+		section := &ProcessFormSection{
+			CategoryID: typ.ID, TemplateID: tpl.ID, Version: tpl.Version, Name: tpl.Name, TaskTypes: enabledTypes,
+			ManualLimit: ProcessManualLimit, NextManualIndex: 1, Today: today.Format("2006-01-02"),
+		}
 		usePosted := posted != nil && posted.TemplateID == tpl.ID
 		for _, item := range cfg.Items {
 			row := &ProcessFormRow{
@@ -208,17 +233,24 @@ func BuildRequirementProcessForm(ctx context.Context, types []*odm_model.Require
 			}
 			section.Rows = append(section.Rows, row)
 		}
-		for i := 1; i <= processManualRows; i++ {
-			key := processManualKey(i)
-			row := &ProcessFormRow{
-				Key: key, Manual: true, AssigneeRule: ProcessAssigneeRuleLabel(ProcessAssigneeRequirementOwner),
-				SortOrder: (len(cfg.Items) + i) * 10, StartDate: today.Format("2006-01-02"), DueDate: today.Format("2006-01-02"),
+		// Manual rows are not shown by default; after a failed save the rows
+		// the creator added are shown again in their posted order.
+		if usePosted {
+			for _, input := range posted.Items {
+				index := processManualIndex(input.Key)
+				if !input.Manual || index == 0 {
+					continue
+				}
+				section.Rows = append(section.Rows, &ProcessFormRow{
+					Key: input.Key, Manual: true, Include: input.Include, Title: input.Title, TaskTypeID: input.TaskTypeID,
+					AssigneeRule: ProcessAssigneeRuleLabel(ProcessAssigneeRequirementOwner), AssigneeName: input.AssigneeName,
+					StartDate: input.StartDate, DueDate: input.DueDate, SortOrder: input.SortOrder,
+				})
+				section.ManualCount++
+				if index >= section.NextManualIndex {
+					section.NextManualIndex = index + 1
+				}
 			}
-			if input := posted.Item(key); usePosted && input != nil {
-				row.Include, row.Title, row.TaskTypeID, row.AssigneeName = input.Include, input.Title, input.TaskTypeID, input.AssigneeName
-				row.StartDate, row.DueDate, row.SortOrder = input.StartDate, input.DueDate, input.SortOrder
-			}
-			section.Rows = append(section.Rows, row)
 		}
 		sections = append(sections, section)
 	}
@@ -385,9 +417,14 @@ func resolveProcessItems(
 		}
 		items = append(items, item)
 	}
+	manualCount := 0
 	for _, input := range sel.Items {
 		if !input.Manual || !input.Include {
 			continue
+		}
+		manualCount++
+		if manualCount > ProcessManualLimit {
+			return nil, fmt.Errorf("手工行动项最多 %d 项", ProcessManualLimit)
 		}
 		if utf8.RuneCountInString(input.Title) > 100 {
 			return nil, fmt.Errorf("手工行动项「%s」的标题不能超过 100 字", input.Title)

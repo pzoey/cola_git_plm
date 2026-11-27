@@ -531,3 +531,72 @@ func TestProcessCompletionPermission(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, odm_model.ProjectTaskStatusCompleted, done.TaskStatus)
 }
+
+// TestProcessManualRows covers the 「+」/「-」 card: no manual rows by default,
+// non-contiguous manual keys after a middle row is removed, the posted rows
+// shown again after a failed save, and the manual item limit.
+func TestProcessManualRows(t *testing.T) {
+	env := setupProcessTestEnv(t)
+	ctx := t.Context()
+
+	sections, err := BuildRequirementProcessForm(ctx, []*odm_model.RequirementType{env.Category}, nil)
+	require.NoError(t, err)
+	require.Len(t, sections, 1)
+	for _, row := range sections[0].Rows {
+		assert.False(t, row.Manual, "manual rows are added with 「+」, not shown by default")
+	}
+	assert.Len(t, sections[0].Rows, 2)
+	assert.Equal(t, 1, sections[0].NextManualIndex)
+	assert.Equal(t, ProcessManualLimit, sections[0].ManualLimit)
+
+	work, err := odm_model.GetTaskTypeByCode(ctx, odm_model.ProjectTaskTypeWork)
+	require.NoError(t, err)
+	form := url.Values{ProcessFormTemplate: {itoa64(env.Template.ID)}}
+	form.Add(ProcessFormKeys, "confirm_spec")
+	form.Add(ProcessFormKeys, "supplier_quote")
+	form.Set("process.include.confirm_spec", "1")
+	form.Set("process.include.supplier_quote", "1")
+	// manual_2 was removed on the page; manual_x is not a manual key.
+	for _, key := range []string{"manual_1", "manual_3", "manual_x"} {
+		form.Add(ProcessFormKeys, key)
+		form.Set("process.title."+key, "手工 "+key)
+		form.Set("process.type."+key, itoa64(work.ID))
+	}
+	sel := ReadRequirementProcessSelection(form)
+	require.NotNil(t, sel)
+	assert.NotNil(t, sel.Item("manual_3"))
+	assert.Nil(t, sel.Item("manual_x"))
+
+	sections, err = BuildRequirementProcessForm(ctx, []*odm_model.RequirementType{env.Category}, sel)
+	require.NoError(t, err)
+	manual := make([]string, 0)
+	for _, row := range sections[0].Rows {
+		if row.Manual {
+			manual = append(manual, row.Key)
+		}
+	}
+	assert.Equal(t, []string{"manual_1", "manual_3"}, manual, "the added rows are shown again after a failed save")
+	assert.Equal(t, 2, sections[0].ManualCount)
+	assert.Equal(t, 4, sections[0].NextManualIndex)
+
+	requirement, err := CreateRequirement(ctx, RequirementInput{
+		CustomerID: env.Customer.ID, OwnerID: env.Doer.ID, CreatedBy: env.Doer.ID, Title: "T07 非连续手工项",
+		RequirementTypeID: env.Category.ID, ExtForm: url.Values{}, Process: sel,
+	})
+	require.NoError(t, err)
+	tasks, err := ListRequirementTasks(ctx, env.Doer, requirement)
+	require.NoError(t, err)
+	assert.Len(t, tasks, 4)
+
+	for _, key := range []string{"manual_4", "manual_9"} {
+		form.Add(ProcessFormKeys, key)
+		form.Set("process.title."+key, "手工 "+key)
+		form.Set("process.type."+key, itoa64(work.ID))
+	}
+	_, err = CreateRequirement(ctx, RequirementInput{
+		CustomerID: env.Customer.ID, OwnerID: env.Doer.ID, CreatedBy: env.Doer.ID, Title: "T07 手工项超限",
+		RequirementTypeID: env.Category.ID, ExtForm: url.Values{}, Process: ReadRequirementProcessSelection(form),
+	})
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "手工行动项最多")
+}

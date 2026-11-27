@@ -144,21 +144,21 @@
 			{{if and (not .IsEdit) .RequirementProcessSections}}
 			<section class="odm-project-new-card" aria-labelledby="odm-requirement-new-process" data-requirement-process-card hidden>
 				<h2 id="odm-requirement-new-process">{{svg "octicon-tasklist" 16}} 行动项</h2>
-				<p class="odm-project-new-help">保存需求时按下列行动项生成「计划中」任务。可取消勾选不需要的行动项、补充手工行动项，并调整顺序、负责人和计划日期；负责人留空时按默认规则分配。启动条件和完成必填字段按模板执行，生成后不随模板新版本变化。</p>
+				<p class="odm-project-new-help">保存需求时按下列行动项生成「计划中」任务。模板带出的行动项不能删除，可取消勾选不生成；点「+」添加手工行动项，点「-」删除该行；可调整顺序、负责人和计划日期；负责人留空时按默认规则分配。启动条件和完成必填字段按模板执行，生成后不随模板新版本变化。</p>
 				{{range .RequirementProcessSections}}
-				<fieldset class="odm-requirement-ext-section" data-requirement-process-category="{{.CategoryID}}" {{if ne .CategoryID $.Form.RequirementTypeID}}disabled hidden{{end}}>
+				<fieldset class="odm-requirement-ext-section" data-requirement-process-category="{{.CategoryID}}" data-process-section data-manual-limit="{{.ManualLimit}}" data-next-manual-index="{{.NextManualIndex}}" {{if ne .CategoryID $.Form.RequirementTypeID}}disabled hidden{{end}}>
 					<legend class="odm-project-new-help">{{if .Name}}{{.Name}} · {{end}}行动项模板 v{{.Version}}</legend>
 					<input type="hidden" name="process.template_id" value="{{.TemplateID}}">
 					<div class="odm-requirement-process-table-wrap">
 					<table class="ui very basic compact table odm-requirement-process-table">
 						<thead><tr><th>生成</th><th>顺序</th><th>行动项</th><th>负责人</th><th>计划开始</th><th>计划截止</th><th>启动条件 / 完成必填</th></tr></thead>
-						<tbody>
+						<tbody data-process-rows>
 						{{$section := .}}
 						{{range .Rows}}
-						<tr>
+						<tr {{if .Manual}}data-process-manual-row{{end}}>
 							<td>
 								<input type="hidden" name="process.keys" value="{{.Key}}">
-								{{if .Manual}}<span class="odm-project-new-help">手工</span>{{else}}<input type="checkbox" name="process.include.{{.Key}}" value="1" aria-label="生成 {{.Title}}" {{if .Include}}checked{{end}}>{{end}}
+								{{if .Manual}}<button type="button" class="ui mini basic icon button" data-process-remove title="删除该手工行动项" aria-label="删除该手工行动项">-</button>{{else}}<input type="checkbox" class="odm-requirement-process-check" name="process.include.{{.Key}}" value="1" aria-label="生成 {{.Title}}" {{if .Include}}checked{{end}}>{{end}}
 							</td>
 							<td><input type="number" name="process.order.{{.Key}}" value="{{.SortOrder}}" min="0" max="9999" step="1" aria-label="顺序" class="odm-requirement-process-order"></td>
 							<td>
@@ -187,6 +187,28 @@
 						</tbody>
 					</table>
 					</div>
+					<button type="button" class="ui small basic button" data-process-add {{if ge .ManualCount .ManualLimit}}disabled{{end}}>+ 添加手工行动项</button>
+					<span class="odm-project-new-help">手工行动项最多 {{.ManualLimit}} 项，填写标题和任务分类后生成。</span>
+					<template data-process-manual-template>
+						<tr data-process-manual-row>
+							<td>
+								<input type="hidden" name="process.keys" value="__KEY__">
+								<button type="button" class="ui mini basic icon button" data-process-remove title="删除该手工行动项" aria-label="删除该手工行动项">-</button>
+							</td>
+							<td><input type="number" name="process.order.__KEY__" value="" min="0" max="9999" step="1" aria-label="顺序" class="odm-requirement-process-order"></td>
+							<td>
+								<input type="text" name="process.title.__KEY__" value="" maxlength="100" placeholder="填写手工行动项标题" aria-label="手工行动项标题">
+								<select name="process.type.__KEY__" aria-label="任务分类">
+									<option value="">任务分类</option>
+									{{range .TaskTypes}}<option value="{{.ID}}">{{.Name}}</option>{{end}}
+								</select>
+							</td>
+							<td><input type="text" name="process.assignee.__KEY__" value="" placeholder="默认：需求负责人" aria-label="负责人用户名"></td>
+							<td><input type="date" name="process.start.__KEY__" value="{{.Today}}" aria-label="计划开始"></td>
+							<td><input type="date" name="process.due.__KEY__" value="{{.Today}}" aria-label="计划截止"></td>
+							<td class="odm-project-new-help">—</td>
+						</tr>
+					</template>
 				</fieldset>
 				{{end}}
 			</section>
@@ -231,7 +253,8 @@
 .odm-requirement-new-page .odm-requirement-ext-section{margin:0;padding:0;border:0;min-width:0}
 .odm-requirement-new-page .odm-requirement-ext-section legend{padding:0;margin:0 0 10px}
 .odm-requirement-new-page .odm-requirement-process-table-wrap{overflow-x:auto}
-.odm-requirement-new-page .odm-requirement-process-table input,.odm-requirement-new-page .odm-requirement-process-table select{min-width:0;width:100%}
+.odm-requirement-new-page .odm-requirement-process-table input:not([type=checkbox]),.odm-requirement-new-page .odm-requirement-process-table select{min-width:0;width:100%}
+.odm-requirement-new-page .odm-requirement-process-table input.odm-requirement-process-check{-webkit-appearance:checkbox;appearance:auto;width:16px;min-width:16px;height:16px;padding:0;margin:0;border:0;vertical-align:middle;box-shadow:none}
 .odm-requirement-new-page .odm-requirement-process-order{max-width:72px}
 @media(max-width:767px){
 	.odm-requirement-new-page .odm-project-new-card{padding:15px}
@@ -279,6 +302,52 @@
 	};
 	select.addEventListener('change',sync);
 	sync();
+})();
+(function(){
+	// T07: 「+」 adds a manual action item row cloned from the section's
+	// <template>; 「-」 removes it. Template rows have no 「-」.
+	document.querySelectorAll('[data-process-section]').forEach(function(section){
+		const rows=section.querySelector('[data-process-rows]');
+		const add=section.querySelector('[data-process-add]');
+		const tpl=section.querySelector('[data-process-manual-template]');
+		if(!rows||!add||!tpl)return;
+		const limit=Number(section.getAttribute('data-manual-limit'))||0;
+		let next=Number(section.getAttribute('data-next-manual-index'))||1;
+		const refresh=function(){
+			add.disabled=rows.querySelectorAll('[data-process-manual-row]').length>=limit;
+		};
+		const nextOrder=function(){
+			let max=0;
+			rows.querySelectorAll('input[name^="process.order."]').forEach(function(input){
+				const value=Number(input.value);
+				if(value>max)max=value;
+			});
+			return Math.min(max+10,9999);
+		};
+		add.addEventListener('click',function(){
+			if(rows.querySelectorAll('[data-process-manual-row]').length>=limit)return;
+			const key='manual_'+next;
+			next++;
+			const row=tpl.content.firstElementChild.cloneNode(true);
+			row.querySelectorAll('[name]').forEach(function(input){
+				input.name=input.name.replace('__KEY__',key);
+			});
+			row.querySelector('input[name="process.keys"]').value=key;
+			row.querySelector('input[name^="process.order."]').value=nextOrder();
+			rows.appendChild(row);
+			refresh();
+			const title=row.querySelector('input[name^="process.title."]');
+			if(title)title.focus();
+		});
+		rows.addEventListener('click',function(event){
+			const button=event.target instanceof Element?event.target.closest('[data-process-remove]'):null;
+			if(!button)return;
+			const row=button.closest('[data-process-manual-row]');
+			if(row)row.remove();
+			refresh();
+		});
+		refresh();
+	});
 })();
 </script>
 {{end}}
