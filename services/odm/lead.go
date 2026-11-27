@@ -16,8 +16,11 @@ import (
 )
 
 type LeadInput struct {
-	Name                string
-	CustomerID          int64
+	Name       string
+	CustomerID int64
+	// RequirementID optionally links one requirement when the lead is created
+	// (for example from the requirement page). Later links are maintained with
+	// LinkRequirementToLead / UnlinkRequirementFromLead; updates ignore it.
 	RequirementID       int64
 	ProjectID           int64
 	ProductVersionID    int64
@@ -40,6 +43,114 @@ type LeadInput struct {
 	// SubmitToken is the rendered form token; it makes a double submit a single
 	// approval instance.
 	SubmitToken string
+
+	LeadBriefInput
+}
+
+// LeadBriefInput carries the product brief fields that moved from the
+// requirement to the lead in v419. ProductCategory stays on LeadInput because
+// the lead already had that column.
+type LeadBriefInput struct {
+	BrandID              int64
+	BrandPositionNote    string
+	ProductForm          string
+	CapacitySpec         string
+	Texture              string
+	Color                string
+	Efficacy             string
+	IngredientPreference string
+	Packaging            string
+	TargetMarket         string
+	TargetConsumer       string
+	SalesChannel         string
+	CompetitorBenchmark  string
+	UsageScenario        string
+	LaunchMilestone      string
+	MarketingSupport     string
+	WhyChangeSupplier    string
+	DecisionFocus        string
+	BusinessChallenge    string
+	WhyChooseUs          string
+	DecisionProcess      string
+}
+
+// normalize trims the brief and checks the VARCHAR(255) columns; the other
+// brief columns are TEXT.
+func (b *LeadBriefInput) normalize() error {
+	for _, field := range []*string{
+		&b.BrandPositionNote, &b.ProductForm, &b.CapacitySpec, &b.Texture, &b.Color,
+		&b.Efficacy, &b.IngredientPreference, &b.Packaging, &b.TargetMarket,
+		&b.TargetConsumer, &b.SalesChannel, &b.CompetitorBenchmark, &b.UsageScenario,
+		&b.LaunchMilestone, &b.MarketingSupport, &b.WhyChangeSupplier, &b.DecisionFocus,
+		&b.BusinessChallenge, &b.WhyChooseUs, &b.DecisionProcess,
+	} {
+		*field = strings.TrimSpace(*field)
+	}
+	for _, field := range []string{
+		b.ProductForm, b.CapacitySpec, b.Texture, b.Color,
+		b.TargetMarket, b.TargetConsumer, b.SalesChannel, b.LaunchMilestone,
+	} {
+		if utf8.RuneCountInString(field) > 255 {
+			return fmt.Errorf("产品形态、容量规格、质地、颜色、目标市场、目标人群、销售渠道、上市节点均不能超过 255 字")
+		}
+	}
+	if b.BrandID < 0 {
+		return fmt.Errorf("品牌参数不正确")
+	}
+	return nil
+}
+
+// applyTo copies the normalized brief onto the lead row.
+func (b *LeadBriefInput) applyTo(lead *odm_model.Lead) {
+	lead.BrandID = b.BrandID
+	lead.BrandPositionNote = b.BrandPositionNote
+	lead.ProductForm = b.ProductForm
+	lead.CapacitySpec = b.CapacitySpec
+	lead.Texture = b.Texture
+	lead.Color = b.Color
+	lead.Efficacy = b.Efficacy
+	lead.IngredientPreference = b.IngredientPreference
+	lead.Packaging = b.Packaging
+	lead.TargetMarket = b.TargetMarket
+	lead.TargetConsumer = b.TargetConsumer
+	lead.SalesChannel = b.SalesChannel
+	lead.CompetitorBenchmark = b.CompetitorBenchmark
+	lead.UsageScenario = b.UsageScenario
+	lead.LaunchMilestone = b.LaunchMilestone
+	lead.MarketingSupport = b.MarketingSupport
+	lead.WhyChangeSupplier = b.WhyChangeSupplier
+	lead.DecisionFocus = b.DecisionFocus
+	lead.BusinessChallenge = b.BusinessChallenge
+	lead.WhyChooseUs = b.WhyChooseUs
+	lead.DecisionProcess = b.DecisionProcess
+}
+
+// LeadBriefFromLead reads the brief of a stored lead, used to prefill the edit form.
+func LeadBriefFromLead(lead *odm_model.Lead) LeadBriefInput {
+	if lead == nil {
+		return LeadBriefInput{}
+	}
+	return LeadBriefInput{
+		BrandID: lead.BrandID, BrandPositionNote: lead.BrandPositionNote,
+		ProductForm: lead.ProductForm, CapacitySpec: lead.CapacitySpec,
+		Texture: lead.Texture, Color: lead.Color, Efficacy: lead.Efficacy,
+		IngredientPreference: lead.IngredientPreference, Packaging: lead.Packaging,
+		TargetMarket: lead.TargetMarket, TargetConsumer: lead.TargetConsumer,
+		SalesChannel: lead.SalesChannel, CompetitorBenchmark: lead.CompetitorBenchmark,
+		UsageScenario: lead.UsageScenario, LaunchMilestone: lead.LaunchMilestone,
+		MarketingSupport: lead.MarketingSupport, WhyChangeSupplier: lead.WhyChangeSupplier,
+		DecisionFocus: lead.DecisionFocus, BusinessChallenge: lead.BusinessChallenge,
+		WhyChooseUs: lead.WhyChooseUs, DecisionProcess: lead.DecisionProcess,
+	}
+}
+
+// leadBriefColumns are the brief columns written by UpdateLead.
+var leadBriefColumns = []string{
+	"brand_id", "brand_position_note", "product_form", "capacity_spec", "texture", "color",
+	"efficacy", "ingredient_preference", "packaging", "target_market", "target_consumer",
+	"sales_channel", "competitor_benchmark", "usage_scenario", "launch_milestone",
+	"marketing_support", "why_change_supplier", "decision_focus", "business_challenge",
+	"why_choose_us", "decision_process",
 }
 
 type LeadView struct {
@@ -48,8 +159,7 @@ type LeadView struct {
 	OwnerName             string
 	CustomerName          string
 	CustomerCode          string
-	RequirementTitle      string
-	RequirementCode       string
+	RequirementCount      int
 	ProjectName           string
 	ProjectCode           string
 	ProductID             int64
@@ -61,7 +171,9 @@ type LeadView struct {
 	TargetRetailPriceText string
 	FactoryPriceText      string
 	WeightedAmountText    string
-	Requirement           *odm_model.ProjectRequirement
+	BrandName             string
+	// Requirements are the requirements linked through odm_requirement_lead.
+	Requirements []*odm_model.ProjectRequirement
 }
 
 // CanReadLead delegates to the unified data scope of the lead object, so the
@@ -96,12 +208,37 @@ func GetReadableLead(ctx context.Context, doer *user_model.User, id int64) (*odm
 	return lead, nil
 }
 
+// validateLeadAssociations checks the opportunity, brand, optional initial
+// requirement and product version. A lead always belongs to an opportunity:
+// the independent lead mode is not offered.
 func validateLeadAssociations(ctx context.Context, input *LeadInput) error {
+	if input.ProjectID <= 0 {
+		return fmt.Errorf("请选择所属机会点")
+	}
+	project, err := odm_model.GetProjectByID(ctx, input.ProjectID)
+	if err != nil {
+		return fmt.Errorf("所属机会点无效：%w", err)
+	}
+	if input.CustomerID <= 0 && project.CustomerID > 0 {
+		input.CustomerID = project.CustomerID
+	}
 	if input.CustomerID <= 0 {
 		return fmt.Errorf("请选择客户")
 	}
 	if _, err := odm_model.GetCustomerByID(ctx, input.CustomerID); err != nil {
 		return fmt.Errorf("客户无效：%w", err)
+	}
+	if project.CustomerID > 0 && project.CustomerID != input.CustomerID {
+		return fmt.Errorf("所属机会点必须属于同一客户")
+	}
+	if input.BrandID > 0 {
+		brand, err := odm_model.GetBrandByID(ctx, input.BrandID)
+		if err != nil {
+			return fmt.Errorf("品牌不存在")
+		}
+		if brand.CustomerID != input.CustomerID {
+			return fmt.Errorf("所选品牌不属于该机会点的客户")
+		}
 	}
 	if input.RequirementID > 0 {
 		requirement, err := odm_model.GetProjectRequirementByID(ctx, input.RequirementID)
@@ -110,18 +247,6 @@ func validateLeadAssociations(ctx context.Context, input *LeadInput) error {
 		}
 		if requirement.CustomerID != input.CustomerID {
 			return fmt.Errorf("关联需求必须属于同一客户")
-		}
-		if strings.TrimSpace(input.ProductCategory) == "" && requirement.ProductCategory != "" {
-			input.ProductCategory = requirement.ProductCategory
-		}
-	}
-	if input.ProjectID > 0 {
-		project, err := odm_model.GetProjectByID(ctx, input.ProjectID)
-		if err != nil {
-			return fmt.Errorf("关联机会点无效：%w", err)
-		}
-		if project.CustomerID > 0 && project.CustomerID != input.CustomerID {
-			return fmt.Errorf("关联机会点必须属于同一客户")
 		}
 	}
 	if input.ProductVersionID > 0 {
@@ -162,6 +287,9 @@ func normalizeLeadInput(input *LeadInput) (int64, *time.Time, error) {
 	if input.ConversionRate < 0 || input.ConversionRate > 100 {
 		return 0, nil, fmt.Errorf("转化概率须在 0 至 100 之间")
 	}
+	if err := input.LeadBriefInput.normalize(); err != nil {
+		return 0, nil, err
+	}
 	if input.OwnerID <= 0 || input.CreatedBy <= 0 {
 		return 0, nil, fmt.Errorf("线索负责人不正确")
 	}
@@ -201,13 +329,16 @@ func CreateLead(ctx context.Context, doer *user_model.User, input LeadInput) (*o
 	if err != nil {
 		return nil, err
 	}
-	if input.ProjectID > 0 {
-		if err := EnsureCanReadProject(ctx, doer, input.ProjectID); err != nil {
-			return nil, err
-		}
+	if err := EnsureCanReadProject(ctx, doer, input.ProjectID); err != nil {
+		return nil, err
 	}
 	if input.ProductVersionID > 0 {
 		if err := EnsureUserCanReadProductVersion(ctx, doer, input.ProductVersionID); err != nil {
+			return nil, err
+		}
+	}
+	if input.RequirementID > 0 {
+		if err := ensureRequirementLinkable(ctx, doer, input.RequirementID); err != nil {
 			return nil, err
 		}
 	}
@@ -222,7 +353,6 @@ func CreateLead(ctx context.Context, doer *user_model.User, input LeadInput) (*o
 				LeadCode:             fmt.Sprintf("LEAD-%d", time.Now().UnixNano()),
 				Name:                 input.Name,
 				CustomerID:           input.CustomerID,
-				RequirementID:        input.RequirementID,
 				ProjectID:            input.ProjectID,
 				ProductVersionID:     input.ProductVersionID,
 				SalesExpectation:     input.SalesExpectation,
@@ -244,8 +374,14 @@ func CreateLead(ctx context.Context, doer *user_model.User, input LeadInput) (*o
 				IsApproved:           !pending,
 				CreatedBy:            input.CreatedBy,
 			}
+			input.LeadBriefInput.applyTo(lead)
 			if _, err := db.GetEngine(ctx).Insert(lead); err != nil {
 				return 0, "", fmt.Errorf("创建线索失败：%w", err)
+			}
+			if input.RequirementID > 0 {
+				if _, err := odm_model.InsertRequirementLead(ctx, input.RequirementID, lead.ID, doer.ID); err != nil {
+					return 0, "", err
+				}
 			}
 			*item = *lead
 			return lead.ID, lead.Name, nil
@@ -271,6 +407,8 @@ func UpdateLead(ctx context.Context, doer *user_model.User, id int64, input Lead
 		return err
 	}
 	input.CreatedBy = lead.CreatedBy
+	// Requirement links are maintained through the link actions, not the form.
+	input.RequirementID = 0
 	amountFen, closeAt, err := normalizeLeadInput(&input)
 	if err != nil {
 		return err
@@ -278,11 +416,21 @@ func UpdateLead(ctx context.Context, doer *user_model.User, id int64, input Lead
 	if err := validateLeadAssociations(ctx, &input); err != nil {
 		return err
 	}
+	if input.CustomerID != lead.CustomerID {
+		// Requirement links require the same customer on both sides.
+		linkedIDs, err := odm_model.ListRequirementIDsByLead(ctx, id)
+		if err != nil {
+			return err
+		}
+		if len(linkedIDs) > 0 {
+			return fmt.Errorf("线索已关联需求，不能改到其他客户的机会点；请先解除需求关联")
+		}
+	}
 	retailFen, factoryFen, err := parseLeadPrices(&input)
 	if err != nil {
 		return err
 	}
-	if input.ProjectID > 0 && input.ProjectID != lead.ProjectID {
+	if input.ProjectID != lead.ProjectID {
 		if err := EnsureCanReadProject(ctx, doer, input.ProjectID); err != nil {
 			return err
 		}
@@ -294,7 +442,6 @@ func UpdateLead(ctx context.Context, doer *user_model.User, id int64, input Lead
 	}
 	lead.Name = input.Name
 	lead.CustomerID = input.CustomerID
-	lead.RequirementID = input.RequirementID
 	lead.ProjectID = input.ProjectID
 	lead.ProductVersionID = input.ProductVersionID
 	lead.SalesExpectation = input.SalesExpectation
@@ -312,13 +459,15 @@ func UpdateLead(ctx context.Context, doer *user_model.User, id int64, input Lead
 	lead.ExpectedAmountFen = amountFen
 	lead.ExpectedCloseAt = closeAt
 	lead.OwnerID = input.OwnerID
-	_, err = db.GetEngine(ctx).ID(id).Cols(
-		"name", "customer_id", "requirement_id", "project_id", "product_version_id",
+	input.LeadBriefInput.applyTo(lead)
+	cols := []string{
+		"name", "customer_id", "project_id", "product_version_id",
 		"sales_expectation", "target_quantity", "product_category", "first_order_quantity", "annual_quantity",
 		"target_retail_price_fen", "factory_price_fen", "payment_terms", "delivery_requirement",
 		"moq_requirement", "cooperation_mode", "conversion_rate",
 		"expected_amount_fen", "expected_close_at", "owner_id",
-	).Update(lead)
+	}
+	_, err = db.GetEngine(ctx).ID(id).Cols(append(cols, leadBriefColumns...)...).Update(lead)
 	if err != nil {
 		return fmt.Errorf("更新线索失败：%w", err)
 	}
@@ -396,6 +545,9 @@ func DeleteLead(ctx context.Context, doer *user_model.User, id int64) error {
 		if _, err := db.GetEngine(ctx).Where("lead_id = ?", id).Delete(new(odm_model.LeadFollowup)); err != nil {
 			return fmt.Errorf("删除线索进展失败：%w", err)
 		}
+		if err := odm_model.DeleteRequirementLeadsByLead(ctx, id); err != nil {
+			return err
+		}
 		affected, err := db.GetEngine(ctx).ID(id).Delete(new(odm_model.Lead))
 		if err != nil {
 			return fmt.Errorf("删除线索失败：%w", err)
@@ -428,11 +580,13 @@ func decorateLead(ctx context.Context, doer *user_model.User, lead *odm_model.Le
 		view.CustomerName = customer.CustomerName
 		view.CustomerCode = customer.CustomerCode
 	}
-	if lead.RequirementID > 0 {
-		if requirement, err := odm_model.GetProjectRequirementByID(ctx, lead.RequirementID); err == nil {
-			view.RequirementTitle = requirement.Title
-			view.RequirementCode = requirement.RequirementCode
-			view.Requirement = requirement
+	if requirements, err := odm_model.ListRequirementsByLead(ctx, lead.ID); err == nil {
+		view.Requirements = requirements
+		view.RequirementCount = len(requirements)
+	}
+	if lead.BrandID > 0 {
+		if brand, err := odm_model.GetBrandByID(ctx, lead.BrandID); err == nil {
+			view.BrandName = brand.BrandName
 		}
 	}
 	if lead.ProjectID > 0 {

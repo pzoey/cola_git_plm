@@ -93,37 +93,9 @@ func UpdateRequirement(ctx context.Context, doer *user_model.User, id int64, inp
 	}
 	item.SourceType = sourceType
 
-	item.BrandID = input.BrandID
-	item.BrandPositionNote = strings.TrimSpace(input.BrandPositionNote)
-	item.ProductCategory = strings.TrimSpace(input.ProductCategory)
-	item.ProductForm = strings.TrimSpace(input.ProductForm)
-	item.CapacitySpec = strings.TrimSpace(input.CapacitySpec)
-	item.Texture = strings.TrimSpace(input.Texture)
-	item.Color = strings.TrimSpace(input.Color)
-	item.Efficacy = strings.TrimSpace(input.Efficacy)
-	item.IngredientPreference = strings.TrimSpace(input.IngredientPreference)
-	item.Packaging = strings.TrimSpace(input.Packaging)
-	item.TargetMarket = strings.TrimSpace(input.TargetMarket)
-	item.TargetConsumer = strings.TrimSpace(input.TargetConsumer)
-	item.SalesChannel = strings.TrimSpace(input.SalesChannel)
-	item.CompetitorBenchmark = strings.TrimSpace(input.CompetitorBenchmark)
-	item.UsageScenario = strings.TrimSpace(input.UsageScenario)
-	item.LaunchMilestone = strings.TrimSpace(input.LaunchMilestone)
-	item.MarketingSupport = strings.TrimSpace(input.MarketingSupport)
-	item.WhyChangeSupplier = strings.TrimSpace(input.WhyChangeSupplier)
-	item.DecisionFocus = strings.TrimSpace(input.DecisionFocus)
-	item.BusinessChallenge = strings.TrimSpace(input.BusinessChallenge)
-	item.WhyChooseUs = strings.TrimSpace(input.WhyChooseUs)
-	item.DecisionProcess = strings.TrimSpace(input.DecisionProcess)
-
 	_, err = db.GetEngine(ctx).ID(id).Cols(
 		"title", "description", "description_format", "expected_result", "acceptance_criteria",
 		"requirement_type", "owner_id", "product_version_id", "source_type",
-		"brand_id", "brand_position_note", "product_category", "product_form", "capacity_spec",
-		"texture", "color", "efficacy", "ingredient_preference", "packaging",
-		"target_market", "target_consumer", "sales_channel", "competitor_benchmark",
-		"usage_scenario", "launch_milestone", "marketing_support",
-		"why_change_supplier", "decision_focus", "business_challenge", "why_choose_us", "decision_process",
 	).Update(item)
 	return err
 }
@@ -149,9 +121,6 @@ func validateRequirementInput(ctx context.Context, input RequirementInput, previ
 		if _, err := odm_model.GetProductVersionByID(ctx, input.ProductVersionID); err != nil {
 			return fmt.Errorf("产品版本无效")
 		}
-	}
-	if err := validateRequirementCommercialFields(ctx, input); err != nil {
-		return err
 	}
 	return nil
 }

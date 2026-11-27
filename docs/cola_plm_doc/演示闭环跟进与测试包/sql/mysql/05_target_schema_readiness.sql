@@ -101,3 +101,22 @@ SELECT 'TARGET-TASK-LEAD' AS check_id,
 SELECT 'TARGET-LEAD-CODE-KEY' AS check_id,
  CASE WHEN COUNT(*)>=1 THEN 'READY_FOR_REVIEW' ELSE 'BLOCKED_SCHEMA' END AS result
  FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='odm_lead' AND non_unique=0 AND column_name='lead_code';
+
+
+-- Migration 419 (T01): requirement product brief moved to lead; requirement-lead links are many-to-many.
+SELECT 'TARGET-T01-REQ-LEAD-TABLE' AS check_id,
+ CASE WHEN (SELECT COUNT(DISTINCT column_name) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='odm_requirement_lead'
+  AND column_name IN ('id','requirement_id','lead_id','created_by','created_at'))=5 THEN 'READY_FOR_REVIEW' ELSE 'BLOCKED_SCHEMA' END AS result;
+SELECT 'TARGET-T01-REQ-LEAD-UNIQUE' AS check_id,
+ CASE WHEN EXISTS (
+  SELECT INDEX_NAME FROM information_schema.STATISTICS
+  WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='odm_requirement_lead' AND NON_UNIQUE=0
+  GROUP BY INDEX_NAME
+  HAVING COUNT(DISTINCT CASE WHEN COLUMN_NAME IN ('requirement_id','lead_id') THEN COLUMN_NAME END)=2 AND COUNT(*)=2
+ ) THEN 'READY_FOR_REVIEW' ELSE 'BLOCKED_SCHEMA' END AS result;
+SELECT 'TARGET-T01-LEAD-BRIEF-FIELDS' AS check_id,
+ CASE WHEN (SELECT COUNT(DISTINCT column_name) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='odm_lead'
+  AND column_name IN ('brand_id','brand_position_note','product_category','product_form','capacity_spec','texture','color','efficacy','ingredient_preference','packaging','target_market','target_consumer','sales_channel','competitor_benchmark','usage_scenario','launch_milestone','marketing_support','why_change_supplier','decision_focus','business_challenge','why_choose_us','decision_process'))=22 THEN 'READY_FOR_REVIEW' ELSE 'BLOCKED_SCHEMA' END AS result;
+SELECT 'TARGET-T01-REQ-BRIEF-DROPPED' AS check_id,
+ CASE WHEN (SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='odm_project_requirement'
+  AND column_name IN ('brand_id','brand_position_note','product_category','product_form','capacity_spec','texture','color','efficacy','ingredient_preference','packaging','target_market','target_consumer','sales_channel','competitor_benchmark','usage_scenario','launch_milestone','marketing_support','why_change_supplier','decision_focus','business_challenge','why_choose_us','decision_process'))=0 THEN 'READY_FOR_REVIEW' ELSE 'BLOCKED_SCHEMA' END AS result;

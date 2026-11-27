@@ -118,7 +118,7 @@
 											<td><code>{{$item.LeadCode}}</code></td>
 											<td><a href="{{AppSubUrl}}/odm/leads/{{$item.ID}}">{{$item.Name}}</a></td>
 											<td>{{if $item.ProductCategory}}{{$item.ProductCategory}}{{else}}未填写{{end}}</td>
-											<td>{{if $item.RequirementID}}<a href="{{AppSubUrl}}/odm/requirements/{{$item.RequirementID}}">{{if $item.RequirementTitle}}{{$item.RequirementTitle}}{{else}}需求 #{{$item.RequirementID}}{{end}}</a>{{else}}未关联{{end}}</td>
+											<td>{{if $item.Requirements}}{{with index $item.Requirements 0}}<a href="{{AppSubUrl}}/odm/requirements/{{.ID}}">{{.Title}}</a>{{end}}{{if gt $item.RequirementCount 1}} <span class="text grey">等 {{$item.RequirementCount}} 条</span>{{end}}{{else}}未关联{{end}}</td>
 											<td>{{if $item.ProductVersionID}}{{if $item.ProductName}}{{$item.ProductName}} · {{end}}{{if $item.VersionName}}{{$item.VersionName}}{{else}}{{$item.VersionCode}}{{end}}{{else}}未选择{{end}}</td>
 											<td>{{$item.ExpectedAmountText}}</td>
 											<td>{{$item.ConversionRate}}%</td>

@@ -38,3 +38,12 @@ MySQL版本要求8.0.16+、CHECK可执行、业务表InnoDB；本次只生成并
 | CONS-01 / CONS-02 / REC-01 / REC-02 | 测试目录中存在，尚未执行 |
 
 本次只读取用户提供的 schema 导出并静态复核 SQL，没有在 MySQL 实例执行预检、种子脚本、应用迁移或业务断言。W03 的字段核对不能替代 W08—W10 行为测试。
+
+## T01 需求线索字段迁移（迁移 419，2026-11-27）
+
+| 脚本 | 新增检查 |
+|---|---|
+| mysql、sqlite/05_target_schema_readiness.sql | TARGET-T01-REQ-LEAD-TABLE、TARGET-T01-REQ-LEAD-UNIQUE、TARGET-T01-LEAD-BRIEF-FIELDS、TARGET-T01-REQ-BRIEF-DROPPED |
+| mysql、sqlite/04_current_db_checks.sql | DB-T01-REQ-LEAD-ORPHAN、DB-T01-REQ-LEAD-CUSTOMER、DB-T01-LEAD-PROJECT、DB-T01-LEAD-BRAND-CUSTOMER、DB-T01-LEGACY-LINK-BACKFILL，以及每条需求的关联线索数 |
+
+这些检查只做了静态编写，尚未在 MySQL 或 SQLite 上执行。MANIFEST.json 中的 sha256 和字节数未随本次修改更新。

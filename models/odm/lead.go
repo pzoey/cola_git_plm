@@ -51,6 +51,9 @@ func LeadStatusLabel(status string) string {
 	}
 }
 
+// Lead.RequirementID is deprecated: it was the legacy single-requirement link.
+// Since v419 requirement links live in odm_requirement_lead and the column is
+// no longer written or read by the application.
 type Lead struct {
 	ID                   int64      `xorm:"pk autoincr"`
 	LeadCode             string     `xorm:"VARCHAR(100) NOT NULL UNIQUE"`
@@ -79,6 +82,30 @@ type Lead struct {
 	CreatedBy            int64      `xorm:"NOT NULL INDEX"`
 	CreatedAt            time.Time  `xorm:"created"`
 	UpdatedAt            time.Time  `xorm:"updated"`
+
+	// Product brief fields moved from the requirement in v419 (PRD §24.1).
+	// ProductCategory above is the reused synonym column.
+	BrandID              int64  `xorm:"NOT NULL DEFAULT 0 INDEX"`
+	BrandPositionNote    string `xorm:"TEXT"`
+	ProductForm          string `xorm:"VARCHAR(255) NOT NULL DEFAULT ''"`
+	CapacitySpec         string `xorm:"VARCHAR(255) NOT NULL DEFAULT ''"`
+	Texture              string `xorm:"VARCHAR(255) NOT NULL DEFAULT ''"`
+	Color                string `xorm:"VARCHAR(255) NOT NULL DEFAULT ''"`
+	Efficacy             string `xorm:"TEXT"`
+	IngredientPreference string `xorm:"TEXT"`
+	Packaging            string `xorm:"TEXT"`
+	TargetMarket         string `xorm:"VARCHAR(255) NOT NULL DEFAULT ''"`
+	TargetConsumer       string `xorm:"VARCHAR(255) NOT NULL DEFAULT ''"`
+	SalesChannel         string `xorm:"VARCHAR(255) NOT NULL DEFAULT ''"`
+	CompetitorBenchmark  string `xorm:"TEXT"`
+	UsageScenario        string `xorm:"TEXT"`
+	LaunchMilestone      string `xorm:"VARCHAR(255) NOT NULL DEFAULT ''"`
+	MarketingSupport     string `xorm:"TEXT"`
+	WhyChangeSupplier    string `xorm:"TEXT"`
+	DecisionFocus        string `xorm:"TEXT"`
+	BusinessChallenge    string `xorm:"TEXT"`
+	WhyChooseUs          string `xorm:"TEXT"`
+	DecisionProcess      string `xorm:"TEXT"`
 }
 
 func (Lead) TableName() string { return "odm_lead" }
@@ -141,8 +168,9 @@ func applyLeadListFilters(countQuery, listQuery db.Engine, opts LeadListOptions)
 		listQuery = listQuery.Where("customer_id = ?", opts.CustomerID)
 	}
 	if opts.RequirementID > 0 {
-		countQuery = countQuery.Where("requirement_id = ?", opts.RequirementID)
-		listQuery = listQuery.Where("requirement_id = ?", opts.RequirementID)
+		condition := "id IN (SELECT lead_id FROM odm_requirement_lead WHERE requirement_id = ?)"
+		countQuery = countQuery.Where(condition, opts.RequirementID)
+		listQuery = listQuery.Where(condition, opts.RequirementID)
 	}
 	if opts.ProjectID > 0 {
 		countQuery = countQuery.Where("project_id = ?", opts.ProjectID)
@@ -214,7 +242,7 @@ func CountLeadsByRequirement(ctx context.Context, requirementID int64) (int64, e
 	if requirementID <= 0 {
 		return 0, nil
 	}
-	return db.GetEngine(ctx).Where("requirement_id = ?", requirementID).Count(new(Lead))
+	return db.GetEngine(ctx).Where("requirement_id = ?", requirementID).Count(new(RequirementLead))
 }
 
 func CountLeadsByProject(ctx context.Context, projectID int64) (int64, error) {
@@ -262,7 +290,8 @@ func ListLeadFollowups(ctx context.Context, leadID int64, page, pageSize int) ([
 }
 
 // ListRequirementsForOpportunity returns historical project-owned requirements
-// unioned with requirements linked through leads of the same opportunity.
+// unioned with requirements linked (odm_requirement_lead) to leads of the same
+// opportunity.
 func ListRequirementsForOpportunity(ctx context.Context, projectID int64, page, pageSize int) ([]*ProjectRequirement, int64, error) {
 	if projectID <= 0 {
 		return nil, 0, fmt.Errorf("机会点ID无效")
@@ -273,7 +302,7 @@ func ListRequirementsForOpportunity(ctx context.Context, projectID int64, page, 
 	if pageSize <= 0 {
 		pageSize = 20
 	}
-	condition := "project_id = ? OR id IN (SELECT requirement_id FROM odm_lead WHERE project_id = ? AND requirement_id > 0)"
+	condition := "project_id = ? OR id IN (SELECT rl.requirement_id FROM odm_requirement_lead rl INNER JOIN odm_lead l ON l.id = rl.lead_id WHERE l.project_id = ?)"
 	total, err := db.GetEngine(ctx).Table("odm_project_requirement").Where(condition, projectID, projectID).Count(new(ProjectRequirement))
 	if err != nil {
 		return nil, 0, fmt.Errorf("统计机会点需求失败: %w", err)

@@ -113,70 +113,6 @@
 				</div>
 			</section>
 
-			<section class="odm-project-new-card">
-				<h2>{{svg "octicon-tag" 16}} 品牌与产品品类</h2>
-				<div class="odm-project-new-grid">
-					<div class="field">
-						<label for="odm-requirement-brand">品牌（可选）</label>
-						<select id="odm-requirement-brand" name="brand_id" data-current="{{.Form.BrandID}}">
-							<option value="0">不指定品牌</option>
-							{{range .Brands}}<option value="{{.ID}}" data-customer-id="{{.CustomerID}}" {{if eq $.Form.BrandID .ID}}selected{{end}}>{{.BrandName}}</option>{{end}}
-						</select>
-						<div class="odm-project-new-help">仅可选择属于当前客户的品牌。</div>
-					</div>
-					<div class="field">
-						<label for="odm-requirement-category">产品品类</label>
-						<select id="odm-requirement-category" name="product_category">
-							<option value="">未填写</option>
-							{{range .ProductCategories}}<option value="{{.}}" {{if eq $.Form.ProductCategory .}}selected{{end}}>{{.}}</option>{{end}}
-						</select>
-						<div class="odm-project-new-help">需求类型仍由后台配置维护，与产品品类不是同一项。一条需求对应一个主品类。</div>
-					</div>
-					<div class="field odm-project-new-wide">
-						<label for="odm-requirement-brand-note">品牌定位补充说明</label>
-						<textarea id="odm-requirement-brand-note" name="brand_position_note" rows="2">{{.Form.BrandPositionNote}}</textarea>
-					</div>
-				</div>
-			</section>
-
-			<section class="odm-project-new-card">
-				<h2>{{svg "octicon-package" 16}} 产品细节</h2>
-				<div class="odm-project-new-grid">
-					<div class="field"><label for="odm-req-form">产品形态</label><input id="odm-req-form" type="text" name="product_form" value="{{.Form.ProductForm}}" maxlength="255"></div>
-					<div class="field"><label for="odm-req-capacity">容量/克重</label><input id="odm-req-capacity" type="text" name="capacity_spec" value="{{.Form.CapacitySpec}}" maxlength="255"></div>
-					<div class="field"><label for="odm-req-texture">质地/肤感</label><input id="odm-req-texture" type="text" name="texture" value="{{.Form.Texture}}" maxlength="255"></div>
-					<div class="field"><label for="odm-req-color">颜色</label><input id="odm-req-color" type="text" name="color" value="{{.Form.Color}}" maxlength="255"></div>
-					<div class="field odm-project-new-wide"><label for="odm-req-efficacy">功效</label><textarea id="odm-req-efficacy" name="efficacy" rows="2">{{.Form.Efficacy}}</textarea></div>
-					<div class="field odm-project-new-wide"><label for="odm-req-ingredient">成分偏好/禁忌</label><textarea id="odm-req-ingredient" name="ingredient_preference" rows="2">{{.Form.IngredientPreference}}</textarea></div>
-					<div class="field odm-project-new-wide"><label for="odm-req-packaging">包材</label><textarea id="odm-req-packaging" name="packaging" rows="2">{{.Form.Packaging}}</textarea></div>
-				</div>
-				<div class="odm-project-new-help">参考样请作为需求附件上传，不另设字段。</div>
-			</section>
-
-			<section class="odm-project-new-card">
-				<h2>{{svg "octicon-globe" 16}} 市场信息</h2>
-				<div class="odm-project-new-grid">
-					<div class="field"><label for="odm-req-market">目标市场/国家</label><input id="odm-req-market" type="text" name="target_market" value="{{.Form.TargetMarket}}" maxlength="255"></div>
-					<div class="field"><label for="odm-req-consumer">目标消费群体</label><input id="odm-req-consumer" type="text" name="target_consumer" value="{{.Form.TargetConsumer}}" maxlength="255"></div>
-					<div class="field"><label for="odm-req-channel">销售渠道</label><input id="odm-req-channel" type="text" name="sales_channel" value="{{.Form.SalesChannel}}" maxlength="255"></div>
-					<div class="field"><label for="odm-req-launch">上市节点</label><input id="odm-req-launch" type="text" name="launch_milestone" value="{{.Form.LaunchMilestone}}" maxlength="255"></div>
-					<div class="field odm-project-new-wide"><label for="odm-req-competitor">竞品对标</label><textarea id="odm-req-competitor" name="competitor_benchmark" rows="2">{{.Form.CompetitorBenchmark}}</textarea></div>
-					<div class="field odm-project-new-wide"><label for="odm-req-scenario">使用场景</label><textarea id="odm-req-scenario" name="usage_scenario" rows="2">{{.Form.UsageScenario}}</textarea></div>
-					<div class="field odm-project-new-wide"><label for="odm-req-marketing">营销支持</label><textarea id="odm-req-marketing" name="marketing_support" rows="2">{{.Form.MarketingSupport}}</textarea></div>
-				</div>
-			</section>
-
-			<section class="odm-project-new-card">
-				<h2>{{svg "octicon-comment-discussion" 16}} 隐性需求（可选）</h2>
-				<div class="odm-project-new-grid">
-					<div class="field odm-project-new-wide"><label for="odm-req-why-change">为何换供应商</label><textarea id="odm-req-why-change" name="why_change_supplier" rows="2">{{.Form.WhyChangeSupplier}}</textarea></div>
-					<div class="field odm-project-new-wide"><label for="odm-req-decision">决策层关注点</label><textarea id="odm-req-decision" name="decision_focus" rows="2">{{.Form.DecisionFocus}}</textarea></div>
-					<div class="field odm-project-new-wide"><label for="odm-req-challenge">业务挑战</label><textarea id="odm-req-challenge" name="business_challenge" rows="2">{{.Form.BusinessChallenge}}</textarea></div>
-					<div class="field odm-project-new-wide"><label for="odm-req-why-us">为何选我们</label><textarea id="odm-req-why-us" name="why_choose_us" rows="2">{{.Form.WhyChooseUs}}</textarea></div>
-					<div class="field odm-project-new-wide"><label for="odm-req-process">决策流程与时间表</label><textarea id="odm-req-process" name="decision_process" rows="2">{{.Form.DecisionProcess}}</textarea></div>
-				</div>
-			</section>
-
             <section class="odm-project-new-card" aria-labelledby="odm-requirement-attachments-title">
                 <h2 id="odm-requirement-attachments-title">需求附件</h2>
                 {{if .RequirementAttachments}}
@@ -220,33 +156,6 @@
 }
 </style>
 
-<script>
-(function () {
-	const brandSelect = document.getElementById('odm-requirement-brand');
-	const customerSelect = document.getElementById('odm-requirement-customer');
-	if (!brandSelect) { return; }
-	const currentCustomerID = () => {
-		if (customerSelect && !customerSelect.disabled) { return Number(customerSelect.value) || 0; }
-		const hidden = document.querySelector('input[type="hidden"][name="customer_id"]');
-		if (hidden) { return Number(hidden.value) || 0; }
-		return Number(customerSelect && customerSelect.value) || 0;
-	};
-	const filterBrands = () => {
-		const customerID = currentCustomerID();
-		let selectedVisible = false;
-		Array.from(brandSelect.options).forEach((option) => {
-			if (!option.dataset.customerId) { return; }
-			const visible = customerID > 0 && Number(option.dataset.customerId) === customerID;
-			option.hidden = !visible;
-			option.disabled = !visible;
-			if (visible && option.selected) { selectedVisible = true; }
-		});
-		if (!selectedVisible) { brandSelect.value = '0'; }
-	};
-	filterBrands();
-	if (customerSelect) { customerSelect.addEventListener('change', filterBrands); }
-})();
-</script>
 
 {{template "base/footer" .}}
 

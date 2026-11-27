@@ -194,11 +194,12 @@ func RequirementDetail(ctx *context.Context) {
 	ctx.Data["Requirement"] = item
 	ctx.Data["Customer"] = customer
 	ctx.Data["Project"] = project
-	if item.BrandID > 0 {
-		if brand, brandErr := odm_model.GetBrandByID(ctx, item.BrandID); brandErr == nil {
-			ctx.Data["Brand"] = brand
-		}
+	linkableLeads, err := odm_service.ListLinkableLeadsForRequirement(ctx, ctx.Doer, item)
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
 	}
+	ctx.Data["LinkableLeads"] = linkableLeads
 	ctx.Data["Followups"] = followups
 	ctx.Data["RequirementFollowupTypes"] = followupTypes
 	ctx.Data["Leads"] = odm_service.DecorateLeads(ctx, ctx.Doer, leads)
@@ -238,6 +239,28 @@ func RequirementFollowupCreate(ctx *context.Context) {
 		ctx.Flash.Error(err.Error())
 	} else {
 		ctx.Flash.Success("需求跟进已记录")
+	}
+	ctx.Redirect(setting.AppSubURL + "/odm/requirements/" + strconv.FormatInt(id, 10))
+}
+
+// RequirementLeadLink links a lead of the same customer to the requirement.
+func RequirementLeadLink(ctx *context.Context) {
+	id := ctx.PathParamInt64("id")
+	if err := odm_service.LinkRequirementToLead(ctx, ctx.Doer, id, ctx.FormInt64("lead_id")); err != nil {
+		ctx.Flash.Error(err.Error())
+	} else {
+		ctx.Flash.Success("已关联线索")
+	}
+	ctx.Redirect(setting.AppSubURL + "/odm/requirements/" + strconv.FormatInt(id, 10))
+}
+
+// RequirementLeadUnlink removes the link between the requirement and a lead.
+func RequirementLeadUnlink(ctx *context.Context) {
+	id := ctx.PathParamInt64("id")
+	if err := odm_service.UnlinkRequirementFromLead(ctx, ctx.Doer, id, ctx.PathParamInt64("lead_id")); err != nil {
+		ctx.Flash.Error(err.Error())
+	} else {
+		ctx.Flash.Success("已解除与线索的关联")
 	}
 	ctx.Redirect(setting.AppSubURL + "/odm/requirements/" + strconv.FormatInt(id, 10))
 }

@@ -496,6 +496,7 @@ func prepareMigrationTasks() []*migration {
 		newMigration(416, "Add ODM business change record", v30.AddODMBusinessChangeRecord),
 		newMigration(417, "Add ODM opportunity requirement lead commercial fields", v30.AddODMOpportunityCommercialFields),
 		newMigration(418, "Add ODM order commercial fields, lines and shipment plans", v30.AddODMOrderDetailsAndShipmentPlans),
+		newMigration(419, "Move ODM requirement product brief fields to lead and add requirement lead links", v30.MoveRequirementBriefToLead),
 	}
 	return preparedMigrations
 }

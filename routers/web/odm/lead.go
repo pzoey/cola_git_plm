@@ -74,6 +74,24 @@ func readLeadFields(ctx *context.Context) odm_service.LeadInput {
 		ExpectedCloseAt:     ctx.FormTrim("expected_close_at"),
 		CreatedBy:           ctx.Doer.ID,
 		SubmitToken:         ctx.FormString("submit_token"),
+		LeadBriefInput:      readLeadBriefFields(ctx),
+	}
+}
+
+// readLeadBriefFields reads the product brief fields that moved from the
+// requirement to the lead in v419.
+func readLeadBriefFields(ctx *context.Context) odm_service.LeadBriefInput {
+	return odm_service.LeadBriefInput{
+		BrandID: ctx.FormInt64("brand_id"), BrandPositionNote: ctx.FormTrim("brand_position_note"),
+		ProductForm: ctx.FormTrim("product_form"), CapacitySpec: ctx.FormTrim("capacity_spec"),
+		Texture: ctx.FormTrim("texture"), Color: ctx.FormTrim("color"), Efficacy: ctx.FormTrim("efficacy"),
+		IngredientPreference: ctx.FormTrim("ingredient_preference"), Packaging: ctx.FormTrim("packaging"),
+		TargetMarket: ctx.FormTrim("target_market"), TargetConsumer: ctx.FormTrim("target_consumer"),
+		SalesChannel: ctx.FormTrim("sales_channel"), CompetitorBenchmark: ctx.FormTrim("competitor_benchmark"),
+		UsageScenario: ctx.FormTrim("usage_scenario"), LaunchMilestone: ctx.FormTrim("launch_milestone"),
+		MarketingSupport: ctx.FormTrim("marketing_support"), WhyChangeSupplier: ctx.FormTrim("why_change_supplier"),
+		DecisionFocus: ctx.FormTrim("decision_focus"), BusinessChallenge: ctx.FormTrim("business_challenge"),
+		WhyChooseUs: ctx.FormTrim("why_choose_us"), DecisionProcess: ctx.FormTrim("decision_process"),
 	}
 }
 
@@ -128,6 +146,9 @@ func renderLeadFields(ctx *context.Context, item *odm_model.Lead, input odm_serv
 	ctx.Data["FormFactoryPrice"] = input.FactoryPrice
 	ctx.Data["ProductCategories"] = odm_model.ProductCategories
 	ctx.Data["CooperationModes"] = odm_model.CooperationModes
+	if brands, err := odm_service.ListBrandOptions(ctx); err == nil {
+		ctx.Data["Brands"] = brands
+	}
 	if item == nil {
 		ctx.Data["ApprovalSubmitToken"] = odm_service.NewApprovalTraceID()
 	}
@@ -181,6 +202,11 @@ func LeadNew(ctx *context.Context) {
 			if err := odm_service.EnsureCanReadRequirement(ctx, ctx.Doer, requirement); err == nil {
 				input.RequirementID = requirement.ID
 				input.CustomerID = requirement.CustomerID
+				// A lead always belongs to an opportunity; preselect the
+				// requirement's historical opportunity when it has one.
+				if requirement.ProjectID > 0 {
+					input.ProjectID = requirement.ProjectID
+				}
 			}
 		}
 	}
@@ -250,6 +276,12 @@ func LeadDetail(ctx *context.Context) {
 			}
 		}
 	}
+	linkableRequirements, err := odm_service.ListLinkableRequirementsForLead(ctx, ctx.Doer, view.Lead)
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+	ctx.Data["LinkableRequirements"] = linkableRequirements
 	ctx.Data["Title"] = view.Name
 	ctx.Data["PageIsODMLeads"] = true
 	ctx.Data["Lead"] = view
@@ -270,7 +302,6 @@ func LeadEdit(ctx *context.Context) {
 	input := odm_service.LeadInput{
 		Name:                view.Name,
 		CustomerID:          view.CustomerID,
-		RequirementID:       view.RequirementID,
 		ProjectID:           view.ProjectID,
 		ProductVersionID:    view.ProductVersionID,
 		SalesExpectation:    view.SalesExpectation,
@@ -288,6 +319,7 @@ func LeadEdit(ctx *context.Context) {
 		ExpectedAmount:      strings.ReplaceAll(view.ExpectedAmountText, ",", ""),
 		OwnerID:             view.OwnerID,
 		CreatedBy:           view.CreatedBy,
+		LeadBriefInput:      odm_service.LeadBriefFromLead(view.Lead),
 	}
 	if view.ExpectedCloseAt != nil && !view.ExpectedCloseAt.IsZero() {
 		input.ExpectedCloseAt = view.ExpectedCloseAt.Format("2006-01-02")
@@ -356,4 +388,26 @@ func LeadDelete(ctx *context.Context) {
 	}
 	ctx.Flash.Success("线索已删除")
 	ctx.Redirect(setting.AppSubURL + "/odm/leads")
+}
+
+// LeadRequirementLink links a requirement of the same customer to the lead.
+func LeadRequirementLink(ctx *context.Context) {
+	id := ctx.PathParamInt64("id")
+	if err := odm_service.LinkRequirementToLead(ctx, ctx.Doer, ctx.FormInt64("requirement_id"), id); err != nil {
+		ctx.Flash.Error(err.Error())
+	} else {
+		ctx.Flash.Success("已关联需求")
+	}
+	ctx.Redirect(leadPath(id))
+}
+
+// LeadRequirementUnlink removes the link between the lead and a requirement.
+func LeadRequirementUnlink(ctx *context.Context) {
+	id := ctx.PathParamInt64("id")
+	if err := odm_service.UnlinkRequirementFromLead(ctx, ctx.Doer, ctx.PathParamInt64("requirement_id"), id); err != nil {
+		ctx.Flash.Error(err.Error())
+	} else {
+		ctx.Flash.Success("已解除与需求的关联")
+	}
+	ctx.Redirect(leadPath(id))
 }

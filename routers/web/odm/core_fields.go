@@ -24,17 +24,6 @@ func readRequirementFields(ctx *context.Context) odm_service.RequirementInput {
 		Description: ctx.FormTrim("description"), DescriptionFormat: ctx.FormTrim("description_format"), ExpectedResult: ctx.FormTrim("expected_result"),
 		AcceptanceCriteria: ctx.FormTrim("acceptance_criteria"), RequirementType: ctx.FormTrim("requirement_type"),
 		SourceType: ctx.FormTrim("source_type"), CreatedBy: ctx.Doer.ID,
-		BrandID: ctx.FormInt64("brand_id"), BrandPositionNote: ctx.FormTrim("brand_position_note"),
-		ProductCategory: ctx.FormTrim("product_category"), ProductForm: ctx.FormTrim("product_form"),
-		CapacitySpec: ctx.FormTrim("capacity_spec"), Texture: ctx.FormTrim("texture"),
-		Color: ctx.FormTrim("color"), Efficacy: ctx.FormTrim("efficacy"),
-		IngredientPreference: ctx.FormTrim("ingredient_preference"), Packaging: ctx.FormTrim("packaging"),
-		TargetMarket: ctx.FormTrim("target_market"), TargetConsumer: ctx.FormTrim("target_consumer"),
-		SalesChannel: ctx.FormTrim("sales_channel"), CompetitorBenchmark: ctx.FormTrim("competitor_benchmark"),
-		UsageScenario: ctx.FormTrim("usage_scenario"), LaunchMilestone: ctx.FormTrim("launch_milestone"),
-		MarketingSupport: ctx.FormTrim("marketing_support"), WhyChangeSupplier: ctx.FormTrim("why_change_supplier"),
-		DecisionFocus: ctx.FormTrim("decision_focus"), BusinessChallenge: ctx.FormTrim("business_challenge"),
-		WhyChooseUs: ctx.FormTrim("why_choose_us"), DecisionProcess: ctx.FormTrim("decision_process"),
 		SubmitToken: ctx.FormString("submit_token"),
 	}
 }
@@ -134,10 +123,6 @@ func renderRequirementFields(ctx *context.Context, item *odm_model.ProjectRequir
 	ctx.Data["Requirement"], ctx.Data["IsEdit"] = item, item != nil
 	ctx.Data["Form"], ctx.Data["FormOwnerName"] = input, ownerName
 	ctx.Data["Customers"], ctx.Data["Projects"], ctx.Data["ProductVersions"] = customers, visibleProjects, versions
-	ctx.Data["ProductCategories"] = odm_model.ProductCategories
-	if brands, err := odm_service.ListBrandOptions(ctx); err == nil {
-		ctx.Data["Brands"] = brands
-	}
 	if item == nil {
 		ctx.Data["ApprovalSubmitToken"] = odm_service.NewApprovalTraceID()
 	}
@@ -172,15 +157,6 @@ func RequirementEdit(ctx *context.Context) {
 		Title: item.Title, Description: item.Description, DescriptionFormat: item.DescriptionFormat, ExpectedResult: item.ExpectedResult,
 		AcceptanceCriteria: item.AcceptanceCriteria, RequirementType: item.RequirementType, OwnerID: item.OwnerID,
 		SourceType: item.SourceType, SourceMailMessageID: item.SourceMailMessageID, SourceNote: item.SourceNote,
-		BrandID: item.BrandID, BrandPositionNote: item.BrandPositionNote,
-		ProductCategory: item.ProductCategory, ProductForm: item.ProductForm, CapacitySpec: item.CapacitySpec,
-		Texture: item.Texture, Color: item.Color, Efficacy: item.Efficacy,
-		IngredientPreference: item.IngredientPreference, Packaging: item.Packaging,
-		TargetMarket: item.TargetMarket, TargetConsumer: item.TargetConsumer, SalesChannel: item.SalesChannel,
-		CompetitorBenchmark: item.CompetitorBenchmark, UsageScenario: item.UsageScenario,
-		LaunchMilestone: item.LaunchMilestone, MarketingSupport: item.MarketingSupport,
-		WhyChangeSupplier: item.WhyChangeSupplier, DecisionFocus: item.DecisionFocus,
-		BusinessChallenge: item.BusinessChallenge, WhyChooseUs: item.WhyChooseUs, DecisionProcess: item.DecisionProcess,
 	}, ownerName)
 }
 

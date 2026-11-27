@@ -16,7 +16,7 @@
 		<header class="odm-project-new-heading">
 			<div>
 				<h1 class="odm-page-title">{{if .IsEdit}}编辑线索{{else}}新建线索{{end}}</h1>
-				<p>线索用于管理某个客户的销售预期。需求、机会点和产品版本均可选；产品版本可在产品创建后再补充。</p>
+				<p>线索用于管理某个客户在所属机会点下的销售预期，并记录产品需求要点。机会点必填；需求和产品版本可选，产品版本可在产品创建后再补充。</p>
 			</div>
 			<a class="odm-project-secondary-button" href="{{if .IsEdit}}{{AppSubUrl}}/odm/leads/{{.Lead.ID}}{{else}}{{AppSubUrl}}/odm/leads{{end}}">{{svg "octicon-arrow-left"}} 返回</a>
 		</header>
@@ -43,6 +43,7 @@
 						<label for="odm-lead-name">线索名称 <span class="odm-project-new-required">*</span></label>
 						<input id="odm-lead-name" type="text" name="name" value="{{.Form.Name}}" maxlength="255" required placeholder="例如某客户某系列产品的年度意向">
 					</div>
+					{{if not .IsEdit}}
 					<div class="field">
 						<label for="odm-lead-requirement">关联需求（可选）</label>
 						<select id="odm-lead-requirement" name="requirement_id">
@@ -51,22 +52,23 @@
 								<option value="{{.ID}}" data-customer-id="{{.CustomerID}}" {{if eq $.Form.RequirementID .ID}}selected{{end}}>{{.Title}}（{{.RequirementCode}}）</option>
 							{{end}}
 						</select>
-						<div class="odm-project-new-help">仅显示所选客户的需求。线索也可以先独立创建，之后再关联需求。</div>
+						<div class="odm-project-new-help">仅显示所选客户的需求。一条线索可关联多条需求，保存后可在线索详情页继续关联或解除。</div>
 					</div>
-					<div class="field">
-						<label for="odm-lead-project">关联机会点（可选）</label>
+					{{end}}
+					<div class="required field">
+						<label for="odm-lead-project">所属机会点 <span class="odm-project-new-required">*</span></label>
 						{{if .ProjectLocked}}
 							<input type="hidden" name="project_id" value="{{.Form.ProjectID}}">
 							{{range .Projects}}{{if eq $.Form.ProjectID .ID}}<input type="text" value="{{.ProjectName}}（{{.ProjectCode}}）" readonly>{{end}}{{end}}
 							<div class="odm-project-new-help">已从当前机会点带入，归属机会点不可更改。</div>
 						{{else}}
-							<select id="odm-lead-project" name="project_id">
-								<option value="0">暂不归属机会点</option>
+							<select id="odm-lead-project" name="project_id" required>
+								<option value="">选择所属机会点</option>
 								{{range .Projects}}
 									<option value="{{.ID}}" data-customer-id="{{.CustomerID}}" {{if eq $.Form.ProjectID .ID}}selected{{end}}>{{.ProjectName}}（{{.ProjectCode}}）</option>
 								{{end}}
 							</select>
-							<div class="odm-project-new-help">线索可以独立存在，不必强制归属机会点。选项按所选客户过滤。</div>
+							<div class="odm-project-new-help">线索必须归属一个机会点，选项按所选客户过滤。</div>
 						{{end}}
 					</div>
 				</div>
@@ -113,7 +115,6 @@
 							<option value="">未填写</option>
 							{{range .ProductCategories}}<option value="{{.}}" {{if eq $.Form.ProductCategory .}}selected{{end}}>{{.}}</option>{{end}}
 						</select>
-						<div class="odm-project-new-help">若关联了已填写品类的需求，保存时会自动带入空缺的品类。</div>
 					</div>
 					<div class="field">
 						<label for="odm-lead-first-qty">首批订单量</label>
@@ -173,6 +174,62 @@
 				</div>
 			</section>
 
+			<section class="odm-project-new-card">
+				<h2>{{svg "octicon-tag" 16}} 品牌</h2>
+				<div class="odm-project-new-grid">
+					<div class="field">
+						<label for="odm-lead-brand">所属品牌（可选）</label>
+						<select id="odm-lead-brand" name="brand_id">
+							<option value="0">不指定品牌</option>
+							{{range .Brands}}<option value="{{.ID}}" data-customer-id="{{.CustomerID}}" {{if eq $.Form.BrandID .ID}}selected{{end}}>{{.BrandName}}</option>{{end}}
+						</select>
+						<div class="odm-project-new-help">仅可选择属于该机会点客户的品牌。</div>
+					</div>
+					<div class="field odm-project-new-wide">
+						<label for="odm-lead-brand-note">品牌定位说明</label>
+						<textarea id="odm-lead-brand-note" name="brand_position_note" rows="2">{{.Form.BrandPositionNote}}</textarea>
+					</div>
+				</div>
+			</section>
+
+			<section class="odm-project-new-card">
+				<h2>{{svg "octicon-package" 16}} 产品细节</h2>
+				<div class="odm-project-new-grid">
+					<div class="field"><label for="odm-lead-form-field">产品形态</label><input id="odm-lead-form-field" type="text" name="product_form" value="{{.Form.ProductForm}}" maxlength="255"></div>
+					<div class="field"><label for="odm-lead-capacity">容量规格</label><input id="odm-lead-capacity" type="text" name="capacity_spec" value="{{.Form.CapacitySpec}}" maxlength="255"></div>
+					<div class="field"><label for="odm-lead-texture">质地</label><input id="odm-lead-texture" type="text" name="texture" value="{{.Form.Texture}}" maxlength="255"></div>
+					<div class="field"><label for="odm-lead-color">颜色</label><input id="odm-lead-color" type="text" name="color" value="{{.Form.Color}}" maxlength="255"></div>
+					<div class="field odm-project-new-wide"><label for="odm-lead-efficacy">功效</label><textarea id="odm-lead-efficacy" name="efficacy" rows="2">{{.Form.Efficacy}}</textarea></div>
+					<div class="field odm-project-new-wide"><label for="odm-lead-ingredient">成分偏好</label><textarea id="odm-lead-ingredient" name="ingredient_preference" rows="2">{{.Form.IngredientPreference}}</textarea></div>
+					<div class="field odm-project-new-wide"><label for="odm-lead-packaging">包材要求</label><textarea id="odm-lead-packaging" name="packaging" rows="2">{{.Form.Packaging}}</textarea></div>
+				</div>
+				<div class="odm-project-new-help">产品品类在“销售预期”中填写。参考样请作为需求附件上传。</div>
+			</section>
+
+			<section class="odm-project-new-card">
+				<h2>{{svg "octicon-globe" 16}} 市场信息</h2>
+				<div class="odm-project-new-grid">
+					<div class="field"><label for="odm-lead-market">目标市场</label><input id="odm-lead-market" type="text" name="target_market" value="{{.Form.TargetMarket}}" maxlength="255"></div>
+					<div class="field"><label for="odm-lead-consumer">目标人群</label><input id="odm-lead-consumer" type="text" name="target_consumer" value="{{.Form.TargetConsumer}}" maxlength="255"></div>
+					<div class="field"><label for="odm-lead-channel">销售渠道</label><input id="odm-lead-channel" type="text" name="sales_channel" value="{{.Form.SalesChannel}}" maxlength="255"></div>
+					<div class="field"><label for="odm-lead-launch">上市节点</label><input id="odm-lead-launch" type="text" name="launch_milestone" value="{{.Form.LaunchMilestone}}" maxlength="255"></div>
+					<div class="field odm-project-new-wide"><label for="odm-lead-competitor">竞品对标</label><textarea id="odm-lead-competitor" name="competitor_benchmark" rows="2">{{.Form.CompetitorBenchmark}}</textarea></div>
+					<div class="field odm-project-new-wide"><label for="odm-lead-scenario">使用场景</label><textarea id="odm-lead-scenario" name="usage_scenario" rows="2">{{.Form.UsageScenario}}</textarea></div>
+					<div class="field odm-project-new-wide"><label for="odm-lead-marketing">营销支持</label><textarea id="odm-lead-marketing" name="marketing_support" rows="2">{{.Form.MarketingSupport}}</textarea></div>
+				</div>
+			</section>
+
+			<section class="odm-project-new-card">
+				<h2>{{svg "octicon-comment-discussion" 16}} 隐性需求（可选）</h2>
+				<div class="odm-project-new-grid">
+					<div class="field odm-project-new-wide"><label for="odm-lead-why-change">为什么换供应商</label><textarea id="odm-lead-why-change" name="why_change_supplier" rows="2">{{.Form.WhyChangeSupplier}}</textarea></div>
+					<div class="field odm-project-new-wide"><label for="odm-lead-decision">决策关注点</label><textarea id="odm-lead-decision" name="decision_focus" rows="2">{{.Form.DecisionFocus}}</textarea></div>
+					<div class="field odm-project-new-wide"><label for="odm-lead-challenge">经营挑战</label><textarea id="odm-lead-challenge" name="business_challenge" rows="2">{{.Form.BusinessChallenge}}</textarea></div>
+					<div class="field odm-project-new-wide"><label for="odm-lead-why-us">为什么选我们</label><textarea id="odm-lead-why-us" name="why_choose_us" rows="2">{{.Form.WhyChooseUs}}</textarea></div>
+					<div class="field odm-project-new-wide"><label for="odm-lead-process">决策流程</label><textarea id="odm-lead-process" name="decision_process" rows="2">{{.Form.DecisionProcess}}</textarea></div>
+				</div>
+			</section>
+
 			<div class="odm-project-new-actions">
 				<a class="odm-project-secondary-button" href="{{if .IsEdit}}{{AppSubUrl}}/odm/leads/{{.Lead.ID}}{{else}}{{AppSubUrl}}/odm/leads{{end}}">取消</a>
 				<button class="odm-project-primary-button" type="submit">{{svg "octicon-check"}} 保存线索</button>
@@ -191,6 +248,7 @@
 	const customer=document.getElementById('odm-lead-customer');
 	const requirement=document.getElementById('odm-lead-requirement');
 	const project=document.getElementById('odm-lead-project');
+	const brand=document.getElementById('odm-lead-brand');
 	const product=document.getElementById('odm-lead-product');
 	const version=document.getElementById('odm-lead-version');
 	function filterByCustomer(select){
@@ -221,8 +279,8 @@
 		});
 	}
 	if(customer){
-		customer.addEventListener('change',function(){filterByCustomer(requirement);filterByCustomer(project);});
-		filterByCustomer(requirement);filterByCustomer(project);
+		customer.addEventListener('change',function(){filterByCustomer(requirement);filterByCustomer(project);filterByCustomer(brand);});
+		filterByCustomer(requirement);filterByCustomer(project);filterByCustomer(brand);
 	}
 	if(product){product.addEventListener('change',filterVersions);}
 	if(version){version.addEventListener('change',syncProductFromVersion);syncProductFromVersion();}

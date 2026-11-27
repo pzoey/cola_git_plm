@@ -314,6 +314,7 @@ func init() {
 	registerSubObject("requirement_followup", "需求跟进", "需求的跟进与状态变更记录", new(odm_model.RequirementFollowup), 370, "requirement")
 	registerSubObject("requirement_confirmation", "需求确认", "需求内部评审与客户确认记录", new(odm_model.RequirementConfirmation), 371, "requirement")
 	registerSubObject("requirement_attachment", "需求附件", "需求正文与邮件转换带来的附件", new(odm_model.RequirementAttachment), 372, "requirement")
+	registerSubObject("requirement_lead", "需求线索关联", "需求与线索的多对多关联", new(odm_model.RequirementLead), 373, "requirement")
 
 	registerSubObject("product_team", "产品团队", "产品研发团队", new(odm_model.ProductTeam), 380, "product")
 	registerSubObject("product_team_member", "产品团队成员", "产品团队与用户的关系", new(odm_model.ProductTeamMember), 381, "product")

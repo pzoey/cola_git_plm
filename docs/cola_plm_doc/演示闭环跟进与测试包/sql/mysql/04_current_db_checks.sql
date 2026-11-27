@@ -59,3 +59,12 @@ SELECT 'DB-CORE-PROJECT-TYPE' AS check_id, CASE WHEN EXISTS(SELECT 1 FROM odm_pr
 
 -- Migration 387: classification configuration status (does not invalidate unconfigured historical requirement strings).
 SELECT 'DB-REQ-TYPE-STATUS' AS check_id, CASE WHEN EXISTS(SELECT 1 FROM odm_requirement_type WHERE status NOT IN ('enabled','disabled')) THEN 'FAIL' ELSE 'PASS_DB' END AS result;
+
+
+-- Migration 419 (T01): requirement-lead link integrity (portable SQL, MySQL and SQLite).
+SELECT 'DB-T01-REQ-LEAD-ORPHAN' AS check_id, CASE WHEN EXISTS(SELECT 1 FROM odm_requirement_lead rl LEFT JOIN odm_project_requirement r ON r.id=rl.requirement_id LEFT JOIN odm_lead l ON l.id=rl.lead_id WHERE r.id IS NULL OR l.id IS NULL) THEN 'FAIL' ELSE 'PASS_DB' END AS result;
+SELECT 'DB-T01-REQ-LEAD-CUSTOMER' AS check_id, CASE WHEN EXISTS(SELECT 1 FROM odm_requirement_lead rl JOIN odm_project_requirement r ON r.id=rl.requirement_id JOIN odm_lead l ON l.id=rl.lead_id WHERE r.customer_id<>l.customer_id) THEN 'FAIL' ELSE 'PASS_DB' END AS result;
+SELECT 'DB-T01-LEAD-PROJECT' AS check_id, CASE WHEN EXISTS(SELECT 1 FROM odm_lead WHERE project_id IS NULL OR project_id=0) THEN 'FAIL' ELSE 'PASS_DB' END AS result;
+SELECT 'DB-T01-LEAD-BRAND-CUSTOMER' AS check_id, CASE WHEN EXISTS(SELECT 1 FROM odm_lead l JOIN odm_brand b ON b.id=l.brand_id WHERE l.brand_id<>0 AND b.customer_id<>l.customer_id) THEN 'FAIL' ELSE 'PASS_DB' END AS result;
+SELECT 'DB-T01-LEGACY-LINK-BACKFILL' AS check_id, CASE WHEN EXISTS(SELECT 1 FROM odm_lead l JOIN odm_project_requirement r ON r.id=l.requirement_id WHERE l.requirement_id<>0 AND NOT EXISTS(SELECT 1 FROM odm_requirement_lead rl WHERE rl.lead_id=l.id AND rl.requirement_id=l.requirement_id)) THEN 'FAIL' ELSE 'PASS_DB' END AS result;
+SELECT r.id AS requirement_id, r.requirement_code, COUNT(rl.lead_id) AS linked_lead_count FROM odm_project_requirement r LEFT JOIN odm_requirement_lead rl ON rl.requirement_id=r.id GROUP BY r.id, r.requirement_code ORDER BY r.id;

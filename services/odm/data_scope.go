@@ -196,6 +196,7 @@ var subObjectParentFK = map[string]string{
 	"requirement_followup":      "requirement_id",
 	"requirement_confirmation":  "requirement_id",
 	"requirement_attachment":    "requirement_id",
+	"requirement_lead":          "requirement_id",
 	"material_inquiry_supplier": "inquiry_id",
 	"material_attachment":       "material_id",
 }
