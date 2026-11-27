@@ -48,7 +48,7 @@ func RequirementList(ctx *context.Context) {
 }
 
 func RequirementNew(ctx *context.Context) {
-	input := odm_service.RequirementInput{OwnerID: ctx.Doer.ID}
+	input := odm_service.RequirementInput{OwnerID: ctx.Doer.ID, RequirementTypeID: ctx.FormInt64("requirement_type_id")}
 	if projectID := ctx.FormInt64("project_id"); projectID > 0 {
 		if !requireProjectMembership(ctx, projectID) {
 			return
@@ -87,7 +87,7 @@ func RequirementCreate(ctx *context.Context) {
 		item, err = odm_service.SaveRequirementContent(ctx, ctx.Doer, 0, input, files, removeIDs)
 	}
 	if err != nil {
-		ctx.Data["ErrorMsg"] = err.Error()
+		setRequirementSaveError(ctx, err)
 		if ctx.FormString("project_locked") == "1" {
 			ctx.Data["ProjectLocked"] = true
 		}
@@ -204,6 +204,18 @@ func RequirementDetail(ctx *context.Context) {
 	ctx.Data["RequirementFollowupTypes"] = followupTypes
 	ctx.Data["Leads"] = odm_service.DecorateLeads(ctx, ctx.Doer, leads)
 	ctx.Data["RequirementSourceLabel"] = odm_model.RequirementSourceLabel(item.SourceType)
+	if item.RequirementTypeID > 0 {
+		if category, err := odm_model.GetRequirementTypeByID(ctx, item.RequirementTypeID); err == nil {
+			ctx.Data["RequirementCategory"] = category
+		}
+	}
+	ctx.Data["RequirementExt"] = odm_service.RequirementExtForDisplay(ctx, item)
+	changes, err := odm_service.ListRequirementChanges(ctx, item.ID, 20)
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+	ctx.Data["RequirementChanges"] = changes
 	ctx.HTML(http.StatusOK, tplRequirementDetail)
 }
 

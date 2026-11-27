@@ -83,6 +83,24 @@
 					</div>
 				</section>
 
+				{{if .RequirementExt.SchemaVersion}}
+				<section class="ui segment odm-panel odm-requirement-panel" aria-labelledby="odm-requirement-ext-title">
+					<div class="odm-panel-header"><h2 class="odm-panel-title" id="odm-requirement-ext-title">分类扩展字段</h2><span class="text grey tw-text-xs">Schema v{{.RequirementExt.SchemaVersion}}</span></div>
+					{{if .RequirementExt.Error}}
+						<p class="ui warning message" role="alert">扩展字段的 Schema 版本无法读取：{{.RequirementExt.Error}}</p>
+					{{else}}
+						{{range .RequirementExt.Fields}}
+							<div class="odm-requirement-side-row">
+								<div class="odm-requirement-side-label">{{.Label}}</div>
+								<div class="odm-requirement-side-value odm-pre">{{if .Value}}{{.Value}}{{else}}<span class="odm-requirement-empty">未填写</span>{{end}}</div>
+							</div>
+						{{else}}
+							<p class="odm-requirement-empty">该 Schema 版本没有扩展字段。</p>
+						{{end}}
+					{{end}}
+				</section>
+				{{end}}
+
                 <section class="ui segment odm-panel odm-requirement-panel" aria-labelledby="odm-requirement-attachments-title">
                     <div class="odm-panel-header"><h2 class="odm-panel-title" id="odm-requirement-attachments-title">需求附件</h2><a href="{{AppSubUrl}}/odm/requirements/{{.Requirement.ID}}/edit">管理附件</a></div>
                     {{if .RequirementAttachments}}
@@ -218,6 +236,27 @@
 					</div>
 				</section>
 
+				<section class="ui segment odm-panel odm-requirement-panel" aria-labelledby="odm-requirement-changes-title">
+					<div class="odm-panel-header">
+						<div>
+							<h2 class="odm-panel-title" id="odm-requirement-changes-title">变更记录</h2>
+							<div class="text grey tw-text-xs tw-mt-1">创建、编辑及线索关联的字段变更，最近 20 条</div>
+						</div>
+					</div>
+					{{range .RequirementChanges}}
+						<article class="odm-requirement-feed">
+							<div class="odm-requirement-feed-meta">
+								<span>{{DateUtils.AbsoluteShort .CreatedAt}}</span>
+								<span>{{.OperatorName}}</span>
+								<span>{{.Operation}}</span>
+							</div>
+							{{if .Fields}}<div class="tw-text-sm">变更字段：{{range $i, $f := .Fields}}{{if $i}}、{{end}}{{$f}}{{end}}</div>{{end}}
+						</article>
+					{{else}}
+						<p class="odm-requirement-empty">暂无变更记录。</p>
+					{{end}}
+				</section>
+
 			</div>
 
 			<aside class="odm-layout-side">
@@ -255,8 +294,23 @@
 				<section class="ui segment odm-panel odm-requirement-panel" aria-labelledby="odm-requirement-status-title">
 					<div class="odm-panel-header"><h2 class="odm-panel-title" id="odm-requirement-status-title">需求信息</h2></div>
 					<div class="odm-requirement-side-row">
-						<div class="odm-requirement-side-label">需求类型</div>
-						<div class="odm-requirement-side-value">{{if .Requirement.RequirementType}}{{.Requirement.RequirementType}}{{else}}<span class="text grey">未分类</span>{{end}}</div>
+						<div class="odm-requirement-side-label">需求分类</div>
+						<div class="odm-requirement-side-value">
+							{{if .RequirementCategory}}{{.RequirementCategory.Name}} <code>{{.RequirementCategory.Code}}</code>{{else if .Requirement.RequirementType}}{{.Requirement.RequirementType}}{{else}}<span class="text grey">未分类</span>{{end}}
+							<div class="text grey tw-text-xs tw-mt-1">创建后不可修改{{if .Requirement.SchemaVersion}} · Schema v{{.Requirement.SchemaVersion}}{{else}} · 无扩展字段版本{{end}}</div>
+						</div>
+					</div>
+					<div class="odm-requirement-side-row">
+						<div class="odm-requirement-side-label">优先级</div>
+						<div class="odm-requirement-side-value">{{.Requirement.PriorityLabel}}</div>
+					</div>
+					<div class="odm-requirement-side-row">
+						<div class="odm-requirement-side-label">期望完成日期</div>
+						<div class="odm-requirement-side-value">{{if .Requirement.ExpectedCompletionDate}}{{.Requirement.ExpectedCompletionDate}}{{else}}<span class="text grey">未填写</span>{{end}}</div>
+					</div>
+					<div class="odm-requirement-side-row">
+						<div class="odm-requirement-side-label">审批状态</div>
+						<div class="odm-requirement-side-value">{{if .Requirement.IsApproved}}已生效{{else}}审批中{{end}}</div>
 					</div>
 				</section>
 			</aside>

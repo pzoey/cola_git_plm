@@ -60,9 +60,15 @@ func UpdateRequirement(ctx context.Context, doer *user_model.User, id int64, inp
 		return err
 	}
 	input.CustomerID, input.ProjectID = item.CustomerID, item.ProjectID
-	if err := ValidateRequirementType(ctx, input.RequirementType, item.RequirementType); err != nil {
-		return err
+	// The category is fixed after creation (PRD §24.2): a wrong category is
+	// closed and registered again, so tasks and history keep one meaning.
+	if input.RequirementTypeID > 0 && input.RequirementTypeID != item.RequirementTypeID {
+		return fmt.Errorf("需求分类创建后不可修改；如选错分类，请关闭该需求后按正确分类重新登记")
 	}
+	if name := strings.TrimSpace(input.RequirementType); input.RequirementTypeID == 0 && name != "" && name != item.RequirementType {
+		return fmt.Errorf("需求分类创建后不可修改；如选错分类，请关闭该需求后按正确分类重新登记")
+	}
+	input.RequirementType, input.RequirementTypeID = item.RequirementType, item.RequirementTypeID
 	if err := validateRequirementInput(ctx, input, item.OwnerID, item.ProductVersionID); err != nil {
 		return err
 	}
@@ -71,13 +77,32 @@ func UpdateRequirement(ctx context.Context, doer *user_model.User, id int64, inp
 			return err
 		}
 	}
+	priority, expectedAt, err := normalizeRequirementCommon(input, item.Priority)
+	if err != nil {
+		return err
+	}
+	// Existing records are edited with the schema version they were saved with,
+	// even when the category has a newer active version (SDD §26.6).
+	extJSON := item.ExtJSON
+	if requirementExtProvided(input) {
+		doc, err := RequirementSchemaDocument(ctx, item)
+		if err != nil {
+			return fmt.Errorf("读取该需求的分类 Schema 版本失败：%w", err)
+		}
+		extJSON, err = buildRequirementExt(doc, item.RequirementTypeID, input)
+		if err != nil {
+			return err
+		}
+	}
+	before := *item
 	item.Title = strings.TrimSpace(input.Title)
 	item.Description = strings.TrimSpace(input.Description)
 	item.DescriptionFormat = input.DescriptionFormat
 	item.ExpectedResult = strings.TrimSpace(input.ExpectedResult)
 	item.AcceptanceCriteria = strings.TrimSpace(input.AcceptanceCriteria)
-	item.RequirementType = strings.TrimSpace(input.RequirementType)
 	item.OwnerID, item.ProductVersionID = input.OwnerID, input.ProductVersionID
+	item.Priority, item.ExpectedCompletionAt, item.ExtJSON = priority, expectedAt, extJSON
+	item.UpdatedBy = doer.ID
 	sourceType := strings.TrimSpace(input.SourceType)
 	if sourceType == "" {
 		sourceType = item.SourceType
@@ -93,11 +118,14 @@ func UpdateRequirement(ctx context.Context, doer *user_model.User, id int64, inp
 	}
 	item.SourceType = sourceType
 
-	_, err = db.GetEngine(ctx).ID(id).Cols(
+	if _, err := db.GetEngine(ctx).ID(id).Cols(
 		"title", "description", "description_format", "expected_result", "acceptance_criteria",
-		"requirement_type", "owner_id", "product_version_id", "source_type",
-	).Update(item)
-	return err
+		"owner_id", "product_version_id", "source_type",
+		"priority", "expected_completion_at", "ext_json", "updated_by",
+	).Update(item); err != nil {
+		return err
+	}
+	return recordRequirementUpdate(ctx, doer, &before, item)
 }
 
 func validateRequirementInput(ctx context.Context, input RequirementInput, previousOwner, previousVersion int64) error {

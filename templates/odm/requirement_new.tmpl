@@ -57,16 +57,33 @@
  </select><div class="odm-project-new-help">产品版本可选。线索创建时会再单独选择或补充产品版本。</div>
  </div>
  <div class="required field">
-						<label for="odm-requirement-type">需求类型 <span class="odm-project-new-required" aria-hidden="true">*</span></label>
-						<select id="odm-requirement-type" name="requirement_type" required>
-							<option value="">请选择需求类型</option>
-							{{range .RequirementTypes}}
-								{{if or (eq .Status "enabled") (eq .Name $.Form.RequirementType)}}
-									<option value="{{.Name}}" {{if eq .Name $.Form.RequirementType}}selected{{end}}>{{.Name}}{{if eq .Status "disabled"}}（已停用，仅保留历史）{{else if eq .Status "legacy"}}（历史类型，未配置）{{end}}</option>
+						<label for="odm-requirement-type">需求分类 <span class="odm-project-new-required" aria-hidden="true">*</span></label>
+						{{if .IsEdit}}
+							<input id="odm-requirement-type" type="text" value="{{if .RequirementCategory}}{{.RequirementCategory.Name}}{{else if .Form.RequirementType}}{{.Form.RequirementType}}{{else}}未分类{{end}}" disabled>
+							<input type="hidden" name="requirement_type_id" value="{{.Form.RequirementTypeID}}">
+							<div class="odm-project-new-help">需求分类创建后不可修改。如选错分类，请关闭该需求后按正确分类重新登记。{{if .Requirement.SchemaVersion}}扩展字段按创建时的 Schema 版本 v{{.Requirement.SchemaVersion}} 显示和校验。{{end}}</div>
+						{{else}}
+							<select id="odm-requirement-type" name="requirement_type_id" required data-requirement-category>
+								<option value="">请选择需求分类</option>
+								{{range .RequirementTypes}}
+									<option value="{{.ID}}" {{if eq .ID $.Form.RequirementTypeID}}selected{{end}}>{{.Name}}</option>
 								{{end}}
+							</select>
+							<div class="odm-project-new-help">分类决定扩展字段，保存后不可修改。{{if .NoActiveRequirementTypes}}当前没有启用的需求分类，请联系管理员在后台基础配置中维护。{{end}}</div>
+						{{end}}
+					</div>
+					<div class="field">
+						<label for="odm-requirement-priority">优先级</label>
+						<select id="odm-requirement-priority" name="priority">
+							{{$priority := .Form.Priority}}{{if not $priority}}{{$priority = "normal"}}{{end}}
+							{{range .RequirementPriorities}}
+								<option value="{{.Value}}" {{if eq .Value $priority}}selected{{end}}>{{.Label}}</option>
 							{{end}}
 						</select>
-						{{if .NoActiveRequirementTypes}}<div class="odm-project-new-help">当前没有启用的需求类型，请联系管理员在后台基础配置中维护。{{if .IsEdit}}原有类型可保留不变。{{end}}</div>{{end}}
+					</div>
+					<div class="field">
+						<label for="odm-requirement-expected-completion">期望完成日期</label>
+						<input id="odm-requirement-expected-completion" type="date" name="expected_completion_date" value="{{.Form.ExpectedCompletionDate}}">
 					</div>
 					<div class="required field">
 						<label for="odm-requirement-source">需求来源 <span class="odm-project-new-required" aria-hidden="true">*</span></label>
@@ -99,6 +116,17 @@
 					<label for="odm-requirement-description">需求描述</label>
 					{{template "odm/requirement_editor" .}}
 				</div>
+			</section>
+
+			<section class="odm-project-new-card" aria-labelledby="odm-requirement-new-ext" data-requirement-ext-card {{if not .RequirementExtSections}}{{if not .RequirementExtLoadError}}hidden{{end}}{{end}}>
+				<h2 id="odm-requirement-new-ext">{{svg "octicon-list-unordered" 16}} 分类扩展字段</h2>
+				{{if .RequirementExtLoadError}}<p class="ui warning message" role="alert">该需求的分类 Schema 版本无法读取，扩展字段暂不能编辑：{{.RequirementExtLoadError}}</p>{{end}}
+				{{range .RequirementExtSections}}
+					<fieldset class="odm-requirement-ext-section" data-requirement-ext-category="{{.CategoryID}}" {{if and (not $.IsEdit) (ne .CategoryID $.Form.RequirementTypeID)}}disabled hidden{{end}}>
+						<legend class="odm-project-new-help">{{.CategoryName}} · Schema v{{.SchemaVersion}}</legend>
+						{{template "odm/schema/form_fields" (dict "Fields" .Fields)}}
+					</fieldset>
+				{{end}}
 			</section>
 
 			<section class="odm-project-new-card" aria-labelledby="odm-requirement-new-expectation">
@@ -149,12 +177,38 @@
 .odm-requirement-new-page .odm-project-new-actions .button{margin:0}
 .odm-requirement-new-page .odm-project-new-help{margin-top:6px;color:#7b8798;font-size:12px;line-height:1.5}
 .odm-requirement-new-page .odm-project-new-required{color:#b42318}
+.odm-requirement-new-page .odm-requirement-ext-section{margin:0;padding:0;border:0;min-width:0}
+.odm-requirement-new-page .odm-requirement-ext-section legend{padding:0;margin:0 0 10px}
 @media(max-width:767px){
 	.odm-requirement-new-page .odm-project-new-card{padding:15px}
 	.odm-requirement-new-page .odm-project-new-grid{grid-template-columns:minmax(0,1fr)}
 	.odm-requirement-new-page .odm-project-new-actions{flex-wrap:wrap}
 }
 </style>
+{{if not .IsEdit}}
+<script>
+(function(){
+	// Only the selected category's extension block is enabled and submitted;
+	// the server validates it against that category's active schema version.
+	const select=document.querySelector('[data-requirement-category]');
+	const card=document.querySelector('[data-requirement-ext-card]');
+	if(!select||!card)return;
+	const sections=card.querySelectorAll('[data-requirement-ext-category]');
+	const sync=function(){
+		let shown=false;
+		sections.forEach(function(section){
+			const active=section.getAttribute('data-requirement-ext-category')===select.value;
+			section.disabled=!active;
+			section.hidden=!active;
+			shown=shown||active;
+		});
+		card.hidden=!shown;
+	};
+	select.addEventListener('change',sync);
+	sync();
+})();
+</script>
+{{end}}
 
 
 {{template "base/footer" .}}

@@ -89,8 +89,8 @@ func (c *FieldCatalog) Field(key string) *FieldCatalogEntry {
 
 // requirementCommonFields are the requirement columns a start condition may
 // reference. Rich text, identifiers and user/customer references are left out:
-// they have no type in the eight-control whitelist. T03 adds new common
-// columns (priority, expected date, ...) here.
+// they have no type in the eight-control whitelist. T03 added priority and
+// the expected completion date.
 func requirementCommonFields() []*FieldCatalogEntry {
 	statusOptions := []SchemaOption{
 		{Value: odm_model.RequirementStatusOpen, Label: "待跟进"},
@@ -104,10 +104,16 @@ func requirementCommonFields() []*FieldCatalogEntry {
 	} {
 		sourceOptions = append(sourceOptions, SchemaOption{Value: source, Label: odm_model.RequirementSourceLabel(source)})
 	}
+	priorityOptions := make([]SchemaOption, 0, len(odm_model.RequirementPriorities))
+	for _, priority := range odm_model.RequirementPriorities {
+		priorityOptions = append(priorityOptions, SchemaOption{Value: priority, Label: odm_model.RequirementPriorityLabel(priority)})
+	}
 	return []*FieldCatalogEntry{
 		{Key: "title", Label: "需求标题", Type: SchemaControlText},
 		{Key: "status", Label: "需求状态", Type: SchemaControlSelect, Options: statusOptions},
 		{Key: "source_type", Label: "需求来源", Type: SchemaControlSelect, Options: sourceOptions},
+		{Key: "priority", Label: "优先级", Type: SchemaControlSelect, Options: priorityOptions},
+		{Key: "expected_completion_at", Label: "期望完成日期", Type: SchemaControlDate, Nullable: true},
 		{Key: "expected_result", Label: "预期结果", Type: SchemaControlTextarea, Nullable: true},
 		{Key: "acceptance_criteria", Label: "验收标准", Type: SchemaControlTextarea, Nullable: true},
 		{Key: "created_at", Label: "创建时间", Type: SchemaControlDatetime},
@@ -142,7 +148,7 @@ var schemaReservedKeys = map[string][]string{
 		"description_format", "expected_result", "acceptance_criteria", "requirement_type", "requirement_type_id",
 		"owner_id", "status", "internal_review_status", "customer_confirm_status", "source_type",
 		"source_mail_message_id", "source_note", "is_approved", "created_by", "created_at", "updated_at",
-		"ext_json", "schema_version", "priority", "expected_completion_at", "approval_status",
+		"ext_json", "schema_version", "priority", "expected_completion_at", "approval_status", "updated_by",
 	},
 	odm_model.SchemaObjectTask: {
 		"id", "task_code", "task_title", "description", "work_goal", "acceptance_criteria", "result_text",

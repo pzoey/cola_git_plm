@@ -151,7 +151,8 @@ func colaRequirementSummary(row *odm_model.ProjectRequirement) map[string]any {
 	return map[string]any{
 		"id": row.ID, "code": row.RequirementCode, "title": row.Title,
 		"customer_id": row.CustomerID, "project_id": row.ProjectID, "owner_id": row.OwnerID,
-		"requirement_type": row.RequirementType, "status": row.Status, "url": colaDetailURL("requirements", row.ID),
+		"requirement_type": row.RequirementType, "requirement_type_id": row.RequirementTypeID, "schema_version": row.SchemaVersion,
+		"priority": row.Priority, "status": row.Status, "url": colaDetailURL("requirements", row.ID),
 	}
 }
 
@@ -297,6 +298,13 @@ type colaRequirementInput struct {
 	ExpectedResult     string `json:"expected_result"`
 	AcceptanceCriteria string `json:"acceptance_criteria"`
 	RequirementType    string `json:"requirement_type"`
+	// RequirementTypeID picks the category by ID; requirement_type (name) is
+	// still accepted. Ext holds the category extension fields, validated
+	// against the category's active schema version.
+	RequirementTypeID      int64          `json:"requirement_type_id"`
+	Priority               string         `json:"priority"`
+	ExpectedCompletionDate string         `json:"expected_completion_date"`
+	Ext                    map[string]any `json:"ext"`
 }
 
 func colaCreateRequirement(ctx *webctx.APIContext) {
@@ -321,6 +329,8 @@ func colaCreateRequirement(ctx *webctx.APIContext) {
 			CustomerID: input.CustomerID, ProjectID: input.ProjectID, OwnerID: ownerID,
 			Title: input.Title, Description: input.Description, ExpectedResult: input.ExpectedResult,
 			AcceptanceCriteria: input.AcceptanceCriteria, RequirementType: input.RequirementType,
+			RequirementTypeID: input.RequirementTypeID, Priority: input.Priority,
+			ExpectedCompletionDate: input.ExpectedCompletionDate, ExtValues: input.Ext,
 		}, nil, nil)
 		if err != nil {
 			return 0, err

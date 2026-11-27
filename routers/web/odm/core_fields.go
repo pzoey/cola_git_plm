@@ -4,8 +4,10 @@
 package odm
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 
@@ -22,9 +24,36 @@ func readRequirementFields(ctx *context.Context) odm_service.RequirementInput {
 		CustomerID: ctx.FormInt64("customer_id"), ProjectID: ctx.FormInt64("project_id"),
 		ProductVersionID: ctx.FormInt64("product_version_id"), Title: ctx.FormTrim("title"),
 		Description: ctx.FormTrim("description"), DescriptionFormat: ctx.FormTrim("description_format"), ExpectedResult: ctx.FormTrim("expected_result"),
-		AcceptanceCriteria: ctx.FormTrim("acceptance_criteria"), RequirementType: ctx.FormTrim("requirement_type"),
+		AcceptanceCriteria: ctx.FormTrim("acceptance_criteria"), RequirementTypeID: ctx.FormInt64("requirement_type_id"),
+		Priority: ctx.FormTrim("priority"), ExpectedCompletionDate: ctx.FormTrim("expected_completion_date"),
 		SourceType: ctx.FormTrim("source_type"), CreatedBy: ctx.Doer.ID,
 		SubmitToken: ctx.FormString("submit_token"),
+		ExtForm:     requirementPostedForm(ctx),
+	}
+}
+
+// requirementPostedForm returns the posted form values, including multipart
+// values, so the service reads the category extension fields from it.
+func requirementPostedForm(ctx *context.Context) url.Values {
+	if ctx.Req == nil {
+		return url.Values{}
+	}
+	if ctx.Req.Form == nil {
+		_ = ctx.Req.ParseForm()
+	}
+	if ctx.Req.Form == nil {
+		return url.Values{}
+	}
+	return ctx.Req.Form
+}
+
+// setRequirementSaveError shows the save error and, for extension field
+// errors, the message next to each field.
+func setRequirementSaveError(ctx *context.Context, err error) {
+	ctx.Data["ErrorMsg"] = err.Error()
+	var fieldErrs odm_service.FieldErrors
+	if errors.As(err, &fieldErrs) {
+		ctx.Data["RequirementExtFieldErrors"] = fieldErrs
 	}
 }
 
@@ -97,23 +126,44 @@ func renderRequirementFields(ctx *context.Context, item *odm_model.ProjectRequir
 		ctx.ServerErrorAuto(err)
 		return
 	}
-	activeTypeCount, hasCurrentType := 0, input.RequirementType == ""
+	activeTypes := make([]*odm_model.RequirementType, 0, len(types))
 	for _, typ := range types {
 		if typ.Status == "enabled" {
-			activeTypeCount++
-		}
-		if typ.Name == input.RequirementType {
-			hasCurrentType = true
+			activeTypes = append(activeTypes, typ)
 		}
 	}
-	if item != nil && input.RequirementType != "" && !hasCurrentType {
-		types = append(types, &odm_model.RequirementType{Name: input.RequirementType, Status: "legacy"})
+	fieldErrs, _ := ctx.Data["RequirementExtFieldErrors"].(odm_service.FieldErrors)
+	var posted url.Values
+	if ctx.Req != nil && ctx.Req.Method == http.MethodPost {
+		posted = input.ExtForm
 	}
+	if item != nil {
+		// The category and its schema version are fixed on an existing record.
+		section, err := odm_service.RequirementExtFormForEdit(ctx, item, posted, fieldErrs)
+		if err != nil {
+			ctx.Data["RequirementExtLoadError"] = err.Error()
+		} else if section != nil {
+			ctx.Data["RequirementExtSections"] = []*odm_service.RequirementExtFormSection{section}
+		}
+		if item.RequirementTypeID > 0 {
+			if typ, err := odm_model.GetRequirementTypeByID(ctx, item.RequirementTypeID); err == nil {
+				ctx.Data["RequirementCategory"] = typ
+			}
+		}
+	} else {
+		sections, err := odm_service.RequirementExtFormsForNew(ctx, activeTypes, input.RequirementTypeID, posted, fieldErrs)
+		if err != nil {
+			ctx.ServerErrorAuto(err)
+			return
+		}
+		ctx.Data["RequirementExtSections"] = sections
+	}
+	ctx.Data["RequirementPriorities"] = requirementPriorityOptions()
 	if !addRequirementContentFields(ctx, item, input) {
 		return
 	}
-	ctx.Data["RequirementTypes"] = types
-	ctx.Data["NoActiveRequirementTypes"] = activeTypeCount == 0
+	ctx.Data["RequirementTypes"] = activeTypes
+	ctx.Data["NoActiveRequirementTypes"] = len(activeTypes) == 0
 	ctx.Data["HasRequirementVersionOption"] = hasCurrentVersion
 	ctx.Data["Title"] = "登记客户需求"
 	if item != nil {
@@ -156,6 +206,7 @@ func RequirementEdit(ctx *context.Context) {
 		CustomerID: item.CustomerID, ProjectID: item.ProjectID, ProductVersionID: item.ProductVersionID,
 		Title: item.Title, Description: item.Description, DescriptionFormat: item.DescriptionFormat, ExpectedResult: item.ExpectedResult,
 		AcceptanceCriteria: item.AcceptanceCriteria, RequirementType: item.RequirementType, OwnerID: item.OwnerID,
+		RequirementTypeID: item.RequirementTypeID, Priority: item.Priority, ExpectedCompletionDate: item.ExpectedCompletionDate(),
 		SourceType: item.SourceType, SourceMailMessageID: item.SourceMailMessageID, SourceNote: item.SourceNote,
 	}, ownerName)
 }
@@ -178,7 +229,7 @@ func RequirementUpdate(ctx *context.Context) {
 		_, err = odm_service.SaveRequirementContent(ctx, ctx.Doer, item.ID, input, files, removeIDs)
 	}
 	if err != nil {
-		ctx.Data["ErrorMsg"] = err.Error()
+		setRequirementSaveError(ctx, err)
 		renderRequirementFields(ctx, item, input, ownerName)
 		return
 	}
@@ -363,4 +414,18 @@ func formStringValues(ctx *context.Context, name string) []string {
 		_ = ctx.Req.ParseForm()
 	}
 	return ctx.Req.Form[name]
+}
+
+// requirementPriorityOption is one option of the requirement priority select.
+type requirementPriorityOption struct {
+	Value string
+	Label string
+}
+
+func requirementPriorityOptions() []requirementPriorityOption {
+	options := make([]requirementPriorityOption, 0, len(odm_model.RequirementPriorities))
+	for _, priority := range odm_model.RequirementPriorities {
+		options = append(options, requirementPriorityOption{Value: priority, Label: odm_model.RequirementPriorityLabel(priority)})
+	}
+	return options
 }

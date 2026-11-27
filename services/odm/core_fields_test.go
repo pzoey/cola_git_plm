@@ -112,7 +112,9 @@ func TestCoreRequirementRoundTripAndAccess(t *testing.T) {
 	item, err := CreateRequirement(ctx, RequirementInput{CustomerID: customer.ID, OwnerID: env.Doer.ID, CreatedBy: env.Doer.ID,
 		Title: "原始需求", Description: "描述", ExpectedResult: "预期结果", AcceptanceCriteria: "验收标准", RequirementType: "原类型"})
 	require.NoError(t, err)
-	input := RequirementInput{OwnerID: env.Doer.ID, Title: "更新后的需求", ExpectedResult: "更新后的预期", RequirementType: "新类型"}
+	// T03: the category is fixed after creation.
+	require.Error(t, UpdateRequirement(ctx, env.Doer, item.ID, RequirementInput{OwnerID: env.Doer.ID, Title: "更新后的需求", RequirementType: "新类型"}))
+	input := RequirementInput{OwnerID: env.Doer.ID, Title: "更新后的需求", ExpectedResult: "更新后的预期"}
 	require.Error(t, UpdateRequirement(ctx, env.User2, item.ID, input))
 	require.NoError(t, UpdateRequirement(ctx, env.Doer, item.ID, input))
 	saved, err := odm_model.GetProjectRequirementByID(ctx, item.ID)
@@ -122,7 +124,7 @@ func TestCoreRequirementRoundTripAndAccess(t *testing.T) {
 	require.Equal(t, "更新后的预期", saved.ExpectedResult)
 	require.Empty(t, saved.Description)
 	require.Empty(t, saved.AcceptanceCriteria)
-	require.Equal(t, "新类型", saved.RequirementType)
+	require.Equal(t, "原类型", saved.RequirementType)
 	items, _, err := odm_model.ListProjectRequirements(ctx, odm_model.RequirementListOptions{Keyword: "更新后的需求", UserID: env.Doer.ID})
 	require.NoError(t, err)
 	require.Len(t, items, 1)

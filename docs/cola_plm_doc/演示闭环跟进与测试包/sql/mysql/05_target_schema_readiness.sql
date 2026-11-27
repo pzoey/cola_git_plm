@@ -120,3 +120,11 @@ SELECT 'TARGET-T01-LEAD-BRIEF-FIELDS' AS check_id,
 SELECT 'TARGET-T01-REQ-BRIEF-DROPPED' AS check_id,
  CASE WHEN (SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='odm_project_requirement'
   AND column_name IN ('brand_id','brand_position_note','product_category','product_form','capacity_spec','texture','color','efficacy','ingredient_preference','packaging','target_market','target_consumer','sales_channel','competitor_benchmark','usage_scenario','launch_milestone','marketing_support','why_change_supplier','decision_focus','business_challenge','why_choose_us','decision_process'))=0 THEN 'READY_FOR_REVIEW' ELSE 'BLOCKED_SCHEMA' END AS result;
+
+-- Migration 421 (T03): requirement category ID, schema version, extension JSON, priority, expected completion date, last editor.
+SELECT 'TARGET-T03-REQ-CATEGORY-FIELDS' AS check_id,
+ CASE WHEN (SELECT COUNT(DISTINCT column_name) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='odm_project_requirement'
+  AND column_name IN ('requirement_type_id','schema_version','ext_json','priority','expected_completion_at','updated_by'))=6 THEN 'READY_FOR_REVIEW' ELSE 'BLOCKED_SCHEMA' END AS result;
+SELECT 'TARGET-T03-REQ-CATEGORY-UNMATCHED' AS check_id,
+ CASE WHEN COUNT(*)=0 THEN 'READY_FOR_REVIEW' ELSE 'REVIEW_LEGACY_ROWS' END AS result
+ FROM odm_project_requirement WHERE requirement_type_id=0;

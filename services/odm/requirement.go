@@ -6,6 +6,7 @@ package odm
 import (
 	"context"
 	"fmt"
+	"net/url"
 	"strings"
 	"time"
 
@@ -14,15 +15,29 @@ import (
 )
 
 type RequirementInput struct {
-	CustomerID          int64
-	ProjectID           int64
-	ProductVersionID    int64
-	Title               string
-	Description         string
-	DescriptionFormat   string
-	ExpectedResult      string
-	AcceptanceCriteria  string
-	RequirementType     string
+	CustomerID         int64
+	ProjectID          int64
+	ProductVersionID   int64
+	Title              string
+	Description        string
+	DescriptionFormat  string
+	ExpectedResult     string
+	AcceptanceCriteria string
+	// RequirementType is the category name used by mail conversion and the
+	// API; the web form sends RequirementTypeID. Either one picks the category
+	// of a new requirement; an existing requirement keeps its category.
+	RequirementType   string
+	RequirementTypeID int64
+	// Priority is low/normal/high/urgent; empty keeps the current value
+	// (normal for a new requirement).
+	Priority string
+	// ExpectedCompletionDate is YYYY-MM-DD or empty.
+	ExpectedCompletionDate string
+	// ExtForm is the posted web form; extension fields are read with
+	// RequirementExtPrefix. ExtValues is the extension data of API callers.
+	// When both are nil an edit keeps the stored extension data.
+	ExtForm             url.Values
+	ExtValues           map[string]any
 	OwnerID             int64
 	CreatedBy           int64
 	SourceType          string
@@ -37,10 +52,24 @@ func CreateRequirement(ctx context.Context, input RequirementInput) (*odm_model.
 	if err := normalizeRequirementDescription(&input); err != nil {
 		return nil, err
 	}
-	if err := ValidateRequirementType(ctx, input.RequirementType, ""); err != nil {
+	if _, err := resolveNewRequirementCategory(ctx, &input); err != nil {
 		return nil, err
 	}
 	if err := validateRequirementInput(ctx, input, 0, 0); err != nil {
+		return nil, err
+	}
+	priority, expectedAt, err := normalizeRequirementCommon(input, "")
+	if err != nil {
+		return nil, err
+	}
+	// New requirements use the category's active schema version; the version
+	// is stored on the record and never follows later versions.
+	schemaDoc, schemaVersion, err := activeRequirementSchema(ctx, input.RequirementTypeID)
+	if err != nil {
+		return nil, err
+	}
+	extJSON, err := buildRequirementExt(schemaDoc, input.RequirementTypeID, input)
+	if err != nil {
 		return nil, err
 	}
 	input.Title = strings.TrimSpace(input.Title)
@@ -94,6 +123,8 @@ func CreateRequirement(ctx context.Context, input RequirementInput) (*odm_model.
 				CustomerID:      input.CustomerID, ProjectID: input.ProjectID, ProductVersionID: input.ProductVersionID,
 				Title: input.Title, Description: input.Description, DescriptionFormat: input.DescriptionFormat, ExpectedResult: input.ExpectedResult,
 				AcceptanceCriteria: input.AcceptanceCriteria, RequirementType: input.RequirementType,
+				RequirementTypeID: input.RequirementTypeID, SchemaVersion: schemaVersion, ExtJSON: extJSON,
+				Priority: priority, ExpectedCompletionAt: expectedAt,
 				OwnerID: input.OwnerID, Status: odm_model.RequirementStatusOpen,
 				InternalReviewStatus: "not_started", CustomerConfirmStatus: "unconfirmed",
 				SourceType: sourceType, SourceMailMessageID: input.SourceMailMessageID, SourceNote: strings.TrimSpace(input.SourceNote),
@@ -167,7 +198,7 @@ func addRequirementFollowup(ctx context.Context, requirementID, actorID, followu
 			return fmt.Errorf("保存需求跟进失败：%w", err)
 		}
 		affected, err := db.GetEngine(ctx).ID(requirementID).Where("status = ?", item.Status).
-			Cols("status", "updated_at").Update(&odm_model.ProjectRequirement{Status: statusAfter, UpdatedAt: time.Now()})
+			Cols("status", "updated_by", "updated_at").Update(&odm_model.ProjectRequirement{Status: statusAfter, UpdatedBy: actorID, UpdatedAt: time.Now()})
 		if err != nil {
 			return fmt.Errorf("更新需求状态失败：%w", err)
 		}

@@ -1,0 +1,410 @@
+// Copyright 2026 The Gitea Authors. All rights reserved.
+// SPDX-License-Identifier: MIT
+
+package odm
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/url"
+	"sort"
+	"strconv"
+	"strings"
+	"time"
+
+	odm_model "gitea.dev/models/odm"
+	user_model "gitea.dev/models/user"
+)
+
+// T03: a requirement has common columns plus the extension fields of its
+// category schema (PRD §24.2, SDD §24.2/§26). The category is chosen once at
+// creation; the record keeps the schema version it was saved with, so later
+// schema versions never change how an existing requirement is shown or edited.
+
+// RequirementExtPrefix is the form-name prefix of the extension fields of one
+// requirement category. The category ID is part of the name, so fields of a
+// category that was not selected can never be read as the selected one's.
+func RequirementExtPrefix(categoryID int64) string {
+	return SchemaFormPrefix + strconv.FormatInt(categoryID, 10) + "."
+}
+
+// resolveNewRequirementCategory picks the category of a new requirement by ID
+// (web form) or by name (mail conversion, API). Only enabled categories may be
+// assigned to a new requirement.
+func resolveNewRequirementCategory(ctx context.Context, input *RequirementInput) (*odm_model.RequirementType, error) {
+	var item *odm_model.RequirementType
+	if input.RequirementTypeID > 0 {
+		found, err := odm_model.GetRequirementTypeByID(ctx, input.RequirementTypeID)
+		if err != nil {
+			return nil, fmt.Errorf("请选择有效的需求分类")
+		}
+		item = found
+	} else {
+		name := strings.TrimSpace(input.RequirementType)
+		if name == "" {
+			return nil, fmt.Errorf("请选择需求分类")
+		}
+		found, err := odm_model.GetRequirementTypeByName(ctx, name)
+		if err != nil {
+			return nil, err
+		}
+		if found == nil {
+			return nil, fmt.Errorf("需求分类不存在，请选择后台启用的分类")
+		}
+		item = found
+	}
+	if item.Status != "enabled" {
+		return nil, fmt.Errorf("需求分类「%s」已停用，请选择后台启用的分类", item.Name)
+	}
+	input.RequirementTypeID, input.RequirementType = item.ID, item.Name
+	return item, nil
+}
+
+// requirementExtProvided reports whether the caller sent extension data at all.
+func requirementExtProvided(input RequirementInput) bool {
+	return input.ExtForm != nil || input.ExtValues != nil
+}
+
+// requirementExtValues collects the raw extension values of the category from
+// the web form or the API map. Posted names of another category or outside the
+// schema are rejected instead of silently dropped.
+func requirementExtValues(doc *SchemaDocument, categoryID int64, input RequirementInput) (map[string]any, error) {
+	if input.ExtForm == nil {
+		values := make(map[string]any, len(input.ExtValues))
+		for key, value := range input.ExtValues {
+			values[key] = value
+		}
+		return values, nil
+	}
+	prefix := RequirementExtPrefix(categoryID)
+	for name := range input.ExtForm {
+		if strings.HasPrefix(name, SchemaFormPrefix) && !strings.HasPrefix(name, prefix) {
+			return nil, fmt.Errorf("提交的扩展字段不属于当前需求分类，请刷新页面后重试")
+		}
+	}
+	if doc == nil {
+		values := map[string]any{}
+		for name, items := range input.ExtForm {
+			if key, ok := strings.CutPrefix(name, prefix); ok && strings.TrimSpace(strings.Join(items, "")) != "" {
+				values[key] = items
+			}
+		}
+		return values, nil
+	}
+	if unknown := doc.UnknownFormKeys(input.ExtForm, prefix); len(unknown) > 0 {
+		sort.Strings(unknown)
+		return nil, fmt.Errorf("扩展字段 %s 不属于该需求分类的 Schema 版本", strings.Join(unknown, "、"))
+	}
+	return doc.ReadForm(input.ExtForm, prefix), nil
+}
+
+// buildRequirementExt validates the extension values against the schema
+// version on the server and returns the JSON to store. A category without an
+// active schema has no extension fields: the record stores version 0 and an
+// empty ext_json, and any posted extension value is rejected.
+func buildRequirementExt(doc *SchemaDocument, categoryID int64, input RequirementInput) (string, error) {
+	values, err := requirementExtValues(doc, categoryID, input)
+	if err != nil {
+		return "", err
+	}
+	if doc == nil {
+		if len(values) > 0 {
+			return "", fmt.Errorf("该需求的分类 Schema 版本没有扩展字段，不能保存扩展数据")
+		}
+		return "", nil
+	}
+	normalized, err := doc.ValidateData(values)
+	if err != nil {
+		return "", err
+	}
+	encoded, err := json.Marshal(normalized)
+	if err != nil {
+		return "", fmt.Errorf("序列化扩展字段失败：%w", err)
+	}
+	return string(encoded), nil
+}
+
+// activeRequirementSchema returns the schema new requirements of the category
+// use, or nil and version 0 when the category has no active schema yet.
+func activeRequirementSchema(ctx context.Context, categoryID int64) (*SchemaDocument, int, error) {
+	doc, version, err := LoadActiveSchema(ctx, odm_model.SchemaObjectRequirement, categoryID)
+	if errors.Is(err, ErrSchemaNotActive) {
+		return nil, 0, nil
+	}
+	if err != nil {
+		return nil, 0, fmt.Errorf("读取需求分类 Schema 失败：%w", err)
+	}
+	return doc, version, nil
+}
+
+// RequirementSchemaDocument returns the schema version stored on the record,
+// including a disabled version, or nil for version 0.
+func RequirementSchemaDocument(ctx context.Context, item *odm_model.ProjectRequirement) (*SchemaDocument, error) {
+	if item == nil || item.SchemaVersion <= 0 || item.RequirementTypeID <= 0 {
+		return nil, nil
+	}
+	doc, _, err := LoadSchemaDocument(ctx, odm_model.SchemaObjectRequirement, item.RequirementTypeID, item.SchemaVersion)
+	if err != nil {
+		return nil, err
+	}
+	return doc, nil
+}
+
+// normalizeRequirementCommon checks priority and expected completion date.
+// An empty priority keeps previous (or normal for a new record).
+func normalizeRequirementCommon(input RequirementInput, previousPriority string) (string, time.Time, error) {
+	priority := strings.TrimSpace(input.Priority)
+	if priority == "" {
+		priority = previousPriority
+	}
+	if priority == "" {
+		priority = odm_model.RequirementPriorityNormal
+	}
+	if !odm_model.IsValidRequirementPriority(priority) {
+		return "", time.Time{}, fmt.Errorf("需求优先级不正确")
+	}
+	expected, err := ParseDate(input.ExpectedCompletionDate)
+	if err != nil {
+		return "", time.Time{}, fmt.Errorf("期望完成日期格式不正确，请使用 YYYY-MM-DD")
+	}
+	return priority, expected, nil
+}
+
+// decodeRequirementExt decodes stored ext_json for display and form values.
+func decodeRequirementExt(raw string) map[string]any {
+	values := map[string]any{}
+	if strings.TrimSpace(raw) == "" {
+		return values
+	}
+	if err := json.Unmarshal([]byte(raw), &values); err != nil {
+		return map[string]any{}
+	}
+	return values
+}
+
+// RequirementExtFormSection is the extension field block of one category on
+// the requirement form.
+type RequirementExtFormSection struct {
+	CategoryID    int64
+	CategoryName  string
+	SchemaVersion int
+	Fields        []*SchemaFormField
+}
+
+// requirementFormFields builds the view models with the category prefix and
+// IDs unique per category, so several category blocks can be on one page.
+func requirementFormFields(doc *SchemaDocument, categoryID int64, values map[string]any, errs FieldErrors) []*SchemaFormField {
+	fields := doc.FormFields(RequirementExtPrefix(categoryID), values, errs)
+	for _, field := range fields {
+		field.ID = fmt.Sprintf("odm-req-ext-%d-%s", categoryID, strings.ReplaceAll(field.Key, "_", "-"))
+	}
+	return fields
+}
+
+// RequirementExtFormForEdit returns the block of the version stored on the
+// record. posted holds the submitted form after a failed save; otherwise the
+// stored values are shown.
+func RequirementExtFormForEdit(ctx context.Context, item *odm_model.ProjectRequirement, posted url.Values, errs FieldErrors) (*RequirementExtFormSection, error) {
+	doc, err := RequirementSchemaDocument(ctx, item)
+	if err != nil || doc == nil {
+		return nil, err
+	}
+	values := decodeRequirementExt(item.ExtJSON)
+	if posted != nil {
+		values = doc.ReadForm(posted, RequirementExtPrefix(item.RequirementTypeID))
+	}
+	return &RequirementExtFormSection{
+		CategoryID: item.RequirementTypeID, CategoryName: item.RequirementType, SchemaVersion: item.SchemaVersion,
+		Fields: requirementFormFields(doc, item.RequirementTypeID, values, errs),
+	}, nil
+}
+
+// RequirementExtFormsForNew returns one block per enabled category that has an
+// active schema. Values and errors are only applied to the selected category.
+func RequirementExtFormsForNew(ctx context.Context, types []*odm_model.RequirementType, selectedID int64, posted url.Values, errs FieldErrors) ([]*RequirementExtFormSection, error) {
+	sections := make([]*RequirementExtFormSection, 0)
+	for _, typ := range types {
+		if typ.ID <= 0 || typ.Status != "enabled" || typ.ActiveSchemaVersion <= 0 {
+			continue
+		}
+		doc, version, err := activeRequirementSchema(ctx, typ.ID)
+		if err != nil {
+			return nil, err
+		}
+		if doc == nil {
+			continue
+		}
+		values, fieldErrs := map[string]any{}, FieldErrors(nil)
+		if typ.ID == selectedID {
+			if posted != nil {
+				values = doc.ReadForm(posted, RequirementExtPrefix(typ.ID))
+			}
+			fieldErrs = errs
+		}
+		sections = append(sections, &RequirementExtFormSection{
+			CategoryID: typ.ID, CategoryName: typ.Name, SchemaVersion: version,
+			Fields: requirementFormFields(doc, typ.ID, values, fieldErrs),
+		})
+	}
+	return sections, nil
+}
+
+// RequirementExtValue is one extension field shown on the detail page.
+type RequirementExtValue struct {
+	Label string
+	Value string
+}
+
+// RequirementExtView is the read-only extension block of a requirement.
+type RequirementExtView struct {
+	SchemaVersion int
+	Fields        []*RequirementExtValue
+	// Error is set when the stored schema version cannot be read; the page
+	// still renders the common fields.
+	Error string
+}
+
+// RequirementExtForDisplay renders the stored values with the record's own
+// schema version: option labels instead of values, 是/否 for booleans.
+func RequirementExtForDisplay(ctx context.Context, item *odm_model.ProjectRequirement) *RequirementExtView {
+	view := &RequirementExtView{SchemaVersion: item.SchemaVersion}
+	if item.SchemaVersion <= 0 {
+		return view
+	}
+	doc, err := RequirementSchemaDocument(ctx, item)
+	if err != nil {
+		view.Error = err.Error()
+		return view
+	}
+	if doc == nil {
+		view.Error = "需求分类缺失，无法读取扩展字段"
+		return view
+	}
+	values := decodeRequirementExt(item.ExtJSON)
+	for _, field := range doc.Fields {
+		view.Fields = append(view.Fields, &RequirementExtValue{Label: field.Label, Value: requirementExtDisplayValue(field, values[field.Key])})
+	}
+	return view
+}
+
+func requirementExtDisplayValue(field *SchemaField, value any) string {
+	if isEmptySchemaValue(value) {
+		return ""
+	}
+	optionLabel := func(v string) string {
+		for _, option := range field.Options {
+			if option.Value == v {
+				return option.Label
+			}
+		}
+		return v
+	}
+	switch field.Control {
+	case SchemaControlBoolean:
+		if b, ok := value.(bool); ok {
+			if b {
+				return "是"
+			}
+			return "否"
+		}
+	case SchemaControlSelect:
+		return optionLabel(schemaDisplayString(value))
+	case SchemaControlMultiSelect:
+		list, err := schemaStringList(value)
+		if err != nil {
+			return schemaDisplayString(value)
+		}
+		labels := make([]string, 0, len(list))
+		for _, item := range list {
+			labels = append(labels, optionLabel(item))
+		}
+		return strings.Join(labels, "、")
+	case SchemaControlDatetime:
+		text := schemaDisplayString(value)
+		if parsed, err := time.Parse(time.RFC3339, text); err == nil {
+			return parsed.In(time.Local).Format("2006-01-02 15:04")
+		}
+		return text
+	}
+	return schemaDisplayString(value)
+}
+
+// requirementChangeFieldLabels names the requirement fields in the change log.
+var requirementChangeFieldLabels = map[string]string{
+	"RequirementCode": "需求编号", "CustomerID": "客户", "ProjectID": "机会点", "ProductVersionID": "产品版本",
+	"Title": "需求标题", "Description": "需求描述", "DescriptionFormat": "描述格式", "ExpectedResult": "预期结果",
+	"AcceptanceCriteria": "验收标准", "RequirementType": "需求分类", "RequirementTypeID": "需求分类 ID",
+	"SchemaVersion": "Schema 版本", "ExtJSON": "分类扩展字段", "Priority": "优先级",
+	"ExpectedCompletionAt": "期望完成日期", "OwnerID": "负责人", "Status": "需求状态",
+	"InternalReviewStatus": "内部评审状态", "CustomerConfirmStatus": "客户确认状态", "SourceType": "需求来源",
+	"SourceMailMessageID": "来源邮件", "SourceNote": "来源说明", "IsApproved": "审批状态", "CreatedBy": "创建人",
+	"linked_lead_ids": "关联线索",
+}
+
+// RequirementChangeEntry is one change record shown on the detail page.
+type RequirementChangeEntry struct {
+	CreatedAt    time.Time
+	OperatorName string
+	Operation    string
+	Fields       []string
+}
+
+// ListRequirementChanges returns the latest change records of a requirement
+// (create, edit, lead links) with field names in Chinese. Records follow the
+// generic change-history retention.
+func ListRequirementChanges(ctx context.Context, requirementID int64, limit int) ([]*RequirementChangeEntry, error) {
+	records, _, err := odm_model.ListBusinessChangeRecords(ctx, odm_model.BusinessChangeListOptions{
+		BusinessType: "requirement", BusinessID: requirementID, Page: 1, PageSize: limit,
+	})
+	if err != nil {
+		return nil, err
+	}
+	entries := make([]*RequirementChangeEntry, 0, len(records))
+	for _, record := range records {
+		entry := &RequirementChangeEntry{CreatedAt: record.CreatedAt, OperatorName: record.OperatorName}
+		switch record.Operation {
+		case odm_model.BusinessChangeCreate:
+			entry.Operation = "创建"
+		case odm_model.BusinessChangeDelete:
+			entry.Operation = "删除"
+		default:
+			entry.Operation = "修改"
+		}
+		if entry.OperatorName == "" {
+			entry.OperatorName = "系统"
+		}
+		if record.Operation != odm_model.BusinessChangeCreate {
+			changed := map[string]json.RawMessage{}
+			if err := json.Unmarshal([]byte(record.ChangedFields), &changed); err == nil {
+				for name := range changed {
+					if name == "UpdatedBy" {
+						continue
+					}
+					label := requirementChangeFieldLabels[name]
+					if label == "" {
+						label = name
+					}
+					entry.Fields = append(entry.Fields, label)
+				}
+				sort.Strings(entry.Fields)
+			}
+		}
+		entries = append(entries, entry)
+	}
+	return entries, nil
+}
+
+// recordRequirementUpdate writes the field-level history of an edit.
+func recordRequirementUpdate(ctx context.Context, doer *user_model.User, before, after *odm_model.ProjectRequirement) error {
+	return RecordBusinessChange(ctx, BusinessChangeRequest{
+		BusinessType: "requirement",
+		BusinessID:   after.ID,
+		Operation:    odm_model.BusinessChangeUpdate,
+		Operator:     doer,
+		TraceID:      NewApprovalTraceID(),
+		Before:       before,
+		After:        after,
+	})
+}

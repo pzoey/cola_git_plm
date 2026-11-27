@@ -26,20 +26,42 @@ const (
 	RequirementSourceVisit      = "visit"
 	RequirementSourceExhibition = "exhibition"
 	RequirementSourceOther      = "other"
+
+	RequirementPriorityLow    = "low"
+	RequirementPriorityNormal = "normal"
+	RequirementPriorityHigh   = "high"
+	RequirementPriorityUrgent = "urgent"
 )
 
+// RequirementPriorities lists the priority values in display order.
+var RequirementPriorities = []string{RequirementPriorityLow, RequirementPriorityNormal, RequirementPriorityHigh, RequirementPriorityUrgent}
+
 type ProjectRequirement struct {
-	ID                    int64     `xorm:"pk autoincr"`
-	RequirementCode       string    `xorm:"VARCHAR(100) NOT NULL UNIQUE"`
-	CustomerID            int64     `xorm:"NOT NULL INDEX"`
-	ProjectID             int64     `xorm:"NOT NULL DEFAULT 0 INDEX"`
-	ProductVersionID      int64     `xorm:"NOT NULL DEFAULT 0 INDEX"`
-	Title                 string    `xorm:"VARCHAR(255) NOT NULL"`
-	Description           string    `xorm:"TEXT"`
-	DescriptionFormat     string    `xorm:"VARCHAR(16) NOT NULL DEFAULT 'plain'"`
-	ExpectedResult        string    `xorm:"TEXT"`
-	AcceptanceCriteria    string    `xorm:"TEXT"`
-	RequirementType       string    `xorm:"VARCHAR(100) INDEX"`
+	ID                 int64  `xorm:"pk autoincr"`
+	RequirementCode    string `xorm:"VARCHAR(100) NOT NULL UNIQUE"`
+	CustomerID         int64  `xorm:"NOT NULL INDEX"`
+	ProjectID          int64  `xorm:"NOT NULL DEFAULT 0 INDEX"`
+	ProductVersionID   int64  `xorm:"NOT NULL DEFAULT 0 INDEX"`
+	Title              string `xorm:"VARCHAR(255) NOT NULL"`
+	Description        string `xorm:"TEXT"`
+	DescriptionFormat  string `xorm:"VARCHAR(16) NOT NULL DEFAULT 'plain'"`
+	ExpectedResult     string `xorm:"TEXT"`
+	AcceptanceCriteria string `xorm:"TEXT"`
+	// RequirementType keeps the category name for existing readers; the
+	// stable category reference is RequirementTypeID (T03).
+	RequirementType string `xorm:"VARCHAR(100) INDEX"`
+	// RequirementTypeID is the requirement category (odm_requirement_type.id).
+	// It is fixed after creation (PRD §24.2).
+	RequirementTypeID int64 `xorm:"NOT NULL DEFAULT 0 INDEX"`
+	// SchemaVersion is the category schema version ExtJSON was saved with; 0
+	// means the category had no active schema and the record has no extension
+	// fields. A record keeps its version for display and edit.
+	SchemaVersion int `xorm:"NOT NULL DEFAULT 0"`
+	// ExtJSON holds the category extension fields, validated on the server
+	// against SchemaVersion.
+	ExtJSON               string    `xorm:"TEXT"`
+	Priority              string    `xorm:"VARCHAR(20) NOT NULL DEFAULT 'normal' INDEX"`
+	ExpectedCompletionAt  time.Time `xorm:"DATETIME"`
 	OwnerID               int64     `xorm:"NOT NULL INDEX"`
 	Status                string    `xorm:"VARCHAR(30) NOT NULL INDEX"`
 	InternalReviewStatus  string    `xorm:"VARCHAR(30) NOT NULL DEFAULT 'not_started'"`
@@ -49,11 +71,48 @@ type ProjectRequirement struct {
 	SourceNote            string    `xorm:"VARCHAR(500)"`
 	IsApproved            bool      `xorm:"NOT NULL DEFAULT true"`
 	CreatedBy             int64     `xorm:"NOT NULL INDEX"`
+	UpdatedBy             int64     `xorm:"NOT NULL DEFAULT 0"`
 	CreatedAt             time.Time `xorm:"created"`
 	UpdatedAt             time.Time `xorm:"updated"`
 }
 
 func (ProjectRequirement) TableName() string { return "odm_project_requirement" }
+
+// PriorityLabel returns the Chinese label of the requirement priority.
+func (r *ProjectRequirement) PriorityLabel() string { return RequirementPriorityLabel(r.Priority) }
+
+// ExpectedCompletionDate returns the expected completion date as YYYY-MM-DD,
+// or an empty string when it is not set.
+func (r *ProjectRequirement) ExpectedCompletionDate() string {
+	if r.ExpectedCompletionAt.IsZero() {
+		return ""
+	}
+	return r.ExpectedCompletionAt.Format("2006-01-02")
+}
+
+func IsValidRequirementPriority(priority string) bool {
+	for _, item := range RequirementPriorities {
+		if item == priority {
+			return true
+		}
+	}
+	return false
+}
+
+func RequirementPriorityLabel(priority string) string {
+	switch priority {
+	case RequirementPriorityLow:
+		return "低"
+	case RequirementPriorityHigh:
+		return "高"
+	case RequirementPriorityUrgent:
+		return "紧急"
+	case RequirementPriorityNormal, "":
+		return "中"
+	default:
+		return priority
+	}
+}
 
 type RequirementFollowup struct {
 	ID                  int64     `xorm:"pk autoincr"`
