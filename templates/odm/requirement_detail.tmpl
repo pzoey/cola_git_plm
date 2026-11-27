@@ -310,7 +310,7 @@
 					</div>
 					<div class="odm-requirement-side-row">
 						<div class="odm-requirement-side-label">审批状态</div>
-						<div class="odm-requirement-side-value">{{if .Requirement.IsApproved}}已生效{{else}}审批中{{end}}</div>
+						<div class="odm-requirement-side-value">{{if .RequirementApproval}}{{if .RequirementApproval.InstanceID}}<a href="{{AppSubUrl}}/-/approvals/{{.RequirementApproval.InstanceID}}">{{.RequirementApproval.Label}}</a>{{else}}{{.RequirementApproval.Label}}{{end}}{{end}}<div class="text grey tw-text-xs tw-mt-1">记录{{if .Requirement.IsApproved}}已生效{{else}}未生效{{end}}</div></div>
 					</div>
 				</section>
 			</aside>

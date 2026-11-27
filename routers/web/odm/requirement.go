@@ -210,6 +210,12 @@ func RequirementDetail(ctx *context.Context) {
 		}
 	}
 	ctx.Data["RequirementExt"] = odm_service.RequirementExtForDisplay(ctx, item)
+	approval, err := odm_service.BusinessApprovalStatus(ctx, "requirement", item.ID, item.IsApproved)
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+	ctx.Data["RequirementApproval"] = approval
 	changes, err := odm_service.ListRequirementChanges(ctx, item.ID, 20)
 	if err != nil {
 		ctx.ServerErrorAuto(err)

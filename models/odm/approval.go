@@ -644,3 +644,23 @@ func ListApprovalRecordsByInstance(ctx context.Context, instanceID int64) ([]*Ap
 	}
 	return items, nil
 }
+
+// GetLatestApprovalInstanceByBusiness returns the newest approval instance of
+// one business record, or nil when the record never entered an approval flow.
+func GetLatestApprovalInstanceByBusiness(ctx context.Context, businessType string, businessID int64) (*ApprovalInstance, error) {
+	if businessID <= 0 {
+		return nil, nil
+	}
+	item := new(ApprovalInstance)
+	has, err := db.GetEngine(ctx).
+		Where("business_type = ? AND business_id = ?", businessType, businessID).
+		OrderBy("id DESC").
+		Get(item)
+	if err != nil {
+		return nil, fmt.Errorf("查询审批实例失败: %w", err)
+	}
+	if !has {
+		return nil, nil
+	}
+	return item, nil
+}

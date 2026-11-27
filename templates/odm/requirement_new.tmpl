@@ -124,7 +124,7 @@
 				{{range .RequirementExtSections}}
 					<fieldset class="odm-requirement-ext-section" data-requirement-ext-category="{{.CategoryID}}" {{if and (not $.IsEdit) (ne .CategoryID $.Form.RequirementTypeID)}}disabled hidden{{end}}>
 						<legend class="odm-project-new-help">{{.CategoryName}} · Schema v{{.SchemaVersion}}</legend>
-						{{template "odm/schema/form_fields" (dict "Fields" .Fields)}}
+						{{if .LoadError}}<p class="ui warning message" role="alert">该分类已配置当前 Schema 版本 v{{.SchemaVersion}}，但无法读取，暂不能保存：{{.LoadError}}。请联系管理员检查分类 Schema。</p>{{else}}{{template "odm/schema/form_fields" (dict "Fields" .Fields)}}{{end}}
 					</fieldset>
 				{{end}}
 			</section>

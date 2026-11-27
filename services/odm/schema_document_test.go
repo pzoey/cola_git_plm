@@ -213,6 +213,7 @@ func TestStandardSchemaFilesAreValid(t *testing.T) {
 	}
 	assert.True(t, codes["task/approval"])
 	assert.True(t, codes["task/work"])
+	assert.True(t, codes["requirement/material_inquiry"])
 }
 
 func TestOperatorsForFieldTypeReturnsCopy(t *testing.T) {

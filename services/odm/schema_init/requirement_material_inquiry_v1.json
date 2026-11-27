@@ -1,0 +1,16 @@
+{
+  "object_type": "requirement",
+  "category_code": "material_inquiry",
+  "version": 1,
+  "note": "试点：物料询价 V1。记录询价目的；逐物料、逐供应商报价明细归 T09。仅在后台已建编码为 material_inquiry 的需求分类时导入。",
+  "schema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "title": "物料询价",
+    "additionalProperties": false,
+    "required": ["inquiry_type"],
+    "properties": {
+      "inquiry_type": {"title": "询价类型", "x-control": "select", "type": "string", "enum": ["first", "repeat"], "x-enum-labels": ["首次询价", "重新询价"]}
+    }
+  }
+}

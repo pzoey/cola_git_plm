@@ -127,7 +127,10 @@ func buildRequirementExt(doc *SchemaDocument, categoryID int64, input Requiremen
 }
 
 // activeRequirementSchema returns the schema new requirements of the category
-// use, or nil and version 0 when the category has no active schema yet.
+// use, or nil and version 0 when the category has no active schema yet. When
+// an active version is configured but cannot be loaded (missing, unpublished
+// or unparsable) it returns an error, so the save fails instead of silently
+// storing version 0.
 func activeRequirementSchema(ctx context.Context, categoryID int64) (*SchemaDocument, int, error) {
 	doc, version, err := LoadActiveSchema(ctx, odm_model.SchemaObjectRequirement, categoryID)
 	if errors.Is(err, ErrSchemaNotActive) {
@@ -191,6 +194,9 @@ type RequirementExtFormSection struct {
 	CategoryName  string
 	SchemaVersion int
 	Fields        []*SchemaFormField
+	// LoadError is set when the category's active version is configured but
+	// cannot be loaded; saving such a requirement is rejected.
+	LoadError string
 }
 
 // requirementFormFields builds the view models with the category prefix and
@@ -231,7 +237,12 @@ func RequirementExtFormsForNew(ctx context.Context, types []*odm_model.Requireme
 		}
 		doc, version, err := activeRequirementSchema(ctx, typ.ID)
 		if err != nil {
-			return nil, err
+			// A configured but unreadable version is a configuration fault, not
+			// "no schema": show it on the form; the save is rejected as well.
+			sections = append(sections, &RequirementExtFormSection{
+				CategoryID: typ.ID, CategoryName: typ.Name, SchemaVersion: typ.ActiveSchemaVersion, LoadError: err.Error(),
+			})
+			continue
 		}
 		if doc == nil {
 			continue

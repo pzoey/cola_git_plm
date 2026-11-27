@@ -105,6 +105,12 @@ func TestRequirementCategorySchemaVersionAndExt(t *testing.T) {
 	require.NoError(t, err)
 	require.Error(t, UpdateRequirement(ctx, env.Doer, item.ID, RequirementInput{OwnerID: env.Doer.ID, Title: "x", RequirementTypeID: other.ID}))
 
+	// A configured active version that cannot be loaded is an error, never
+	// treated as "no schema".
+	require.NoError(t, setCategoryActiveVersion(ctx, odm_model.SchemaObjectRequirement, category.ID, 99))
+	_, err = CreateRequirement(ctx, base)
+	require.Error(t, err)
+
 	changes, err := ListRequirementChanges(ctx, item.ID, 20)
 	require.NoError(t, err)
 	require.NotEmpty(t, changes)
