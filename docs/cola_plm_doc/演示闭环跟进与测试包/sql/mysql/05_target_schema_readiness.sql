@@ -143,7 +143,7 @@ SELECT 'TARGET-T05-EVENT-TABLE' AS check_id,
   AND column_name IN ('id','event_key','event_type','requirement_id','task_id','status','result_text','payload_json','operator_id','trace_id','created_at'))=11 THEN 'READY_FOR_REVIEW' ELSE 'BLOCKED_SCHEMA' END AS result;
 SELECT 'TARGET-T05-DELIVERY-TABLE' AS check_id,
  CASE WHEN (SELECT COUNT(DISTINCT column_name) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='odm_business_event_delivery'
-  AND column_name IN ('id','event_id','executor_key','idempotency_key','status','attempts','result_text','last_error','next_retry_at','locked_until','processed_at','created_at','updated_at'))=13 THEN 'READY_FOR_REVIEW' ELSE 'BLOCKED_SCHEMA' END AS result;
+  AND column_name IN ('id','event_id','executor_key','idempotency_key','status','claim_token','attempts','result_text','last_error','next_retry_at','locked_until','processed_at','created_at','updated_at'))=14 THEN 'READY_FOR_REVIEW' ELSE 'BLOCKED_SCHEMA' END AS result;
 SELECT 'TARGET-T05-UNIQUE-KEYS' AS check_id,
  CASE WHEN (SELECT COUNT(DISTINCT CONCAT(TABLE_NAME,'.',COLUMN_NAME)) FROM information_schema.STATISTICS
   WHERE TABLE_SCHEMA=DATABASE() AND NON_UNIQUE=0

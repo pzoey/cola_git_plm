@@ -101,9 +101,13 @@ type BusinessEventDelivery struct {
 	ExecutorKey    string `xorm:"VARCHAR(64) NOT NULL INDEX"`
 	IdempotencyKey string `xorm:"VARCHAR(255) NOT NULL UNIQUE"`
 	Status         string `xorm:"VARCHAR(20) NOT NULL INDEX"`
-	Attempts       int    `xorm:"NOT NULL DEFAULT 0"`
-	ResultText     string `xorm:"TEXT"`
-	LastError      string `xorm:"TEXT"`
+	// ClaimToken identifies the current claim. A write-back is accepted only
+	// when this value still matches, so a late return from an expired
+	// worker cannot overwrite a newer claim.
+	ClaimToken string `xorm:"VARCHAR(64) NOT NULL DEFAULT ''"`
+	Attempts   int    `xorm:"NOT NULL DEFAULT 0"`
+	ResultText string `xorm:"TEXT"`
+	LastError  string `xorm:"TEXT"`
 	// NextRetryAt is when the delivery may run (again); 0 means it waits for
 	// a manual retry. LockedUntil is the lease of the worker processing it.
 	// Unix timestamps keep the comparison independent of database time zones.

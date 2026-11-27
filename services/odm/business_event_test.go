@@ -199,7 +199,7 @@ func TestBusinessEventExhaustedAttemptsWaitForManualRetry(t *testing.T) {
 	event := loadBusinessEvents(t, "event_key = ?", "task.completed:unit-3")[0]
 	delivery := deliveryOf(t, event.ID, "test.recorder")
 	executor.fail.Store(true)
-	for i := 0; i < businessEventMaxAttempts; i++ {
+	for i := 0; i < businessEventMaxAttempts; i++ { // 8 automatic attempts, including the first
 		// Make the delivery due again without waiting for the backoff.
 		_, err := db.GetEngine(ctx).ID(delivery.ID).Cols("next_retry_at").
 			Update(&odm_model.BusinessEventDelivery{NextRetryAt: timeutil.TimeStampNow()})
@@ -284,4 +284,51 @@ func TestRequirementEffectiveAndUpdatedEvents(t *testing.T) {
 	// Saving without changes records nothing.
 	require.NoError(t, UpdateRequirement(ctx, env.Doer, item.ID, input))
 	assert.Len(t, loadBusinessEvents(t, "requirement_id = ? AND event_type = ?", item.ID, odm_model.BusinessEventRequirementUpdated), 1)
+}
+
+func TestBusinessEventStaleClaimDoesNotOverwrite(t *testing.T) {
+	env := setupTaskTestEnv(t)
+	registerTestBusinessEventExecutor()
+	ctx := t.Context()
+
+	_, err := EnqueueBusinessEvent(ctx, BusinessEventInput{
+		EventKey: "task.completed:unit-stale", EventType: odm_model.BusinessEventTaskCompleted,
+		RequirementID: env.Requirement.ID, TaskID: 996,
+	})
+	require.NoError(t, err)
+	event := loadBusinessEvents(t, "event_key = ?", "task.completed:unit-stale")[0]
+	delivery := deliveryOf(t, event.ID, "test.recorder")
+
+	first, claimed, err := claimBusinessEventDelivery(ctx, delivery.ID)
+	require.NoError(t, err)
+	require.True(t, claimed)
+	require.NotEmpty(t, first.ClaimToken)
+
+	// Expire the lease so another worker can claim the same delivery.
+	_, err = db.GetEngine(ctx).ID(delivery.ID).Cols("locked_until").
+		Update(&odm_model.BusinessEventDelivery{LockedUntil: 1})
+	require.NoError(t, err)
+
+	second, claimed, err := claimBusinessEventDelivery(ctx, delivery.ID)
+	require.NoError(t, err)
+	require.True(t, claimed)
+	require.NotEmpty(t, second.ClaimToken)
+	require.NotEqual(t, first.ClaimToken, second.ClaimToken)
+	assert.Equal(t, 2, second.Attempts)
+
+	require.NoError(t, recordBusinessEventResult(ctx, second, "new worker ok", nil))
+	saved, err := odm_model.GetBusinessEventDeliveryByID(ctx, delivery.ID)
+	require.NoError(t, err)
+	assert.Equal(t, odm_model.BusinessEventDeliverySucceeded, saved.Status)
+	assert.Equal(t, "new worker ok", saved.ResultText)
+	assert.Equal(t, second.ClaimToken, saved.ClaimToken)
+
+	// The first worker returns late; its write-back must be discarded.
+	require.NoError(t, recordBusinessEventResult(ctx, first, "old worker stale", errors.New("旧处理者晚返回")))
+	saved, err = odm_model.GetBusinessEventDeliveryByID(ctx, delivery.ID)
+	require.NoError(t, err)
+	assert.Equal(t, odm_model.BusinessEventDeliverySucceeded, saved.Status)
+	assert.Equal(t, "new worker ok", saved.ResultText)
+	assert.Empty(t, saved.LastError)
+	assert.Equal(t, second.ClaimToken, saved.ClaimToken)
 }

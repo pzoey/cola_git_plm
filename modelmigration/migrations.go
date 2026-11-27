@@ -501,6 +501,7 @@ func prepareMigrationTasks() []*migration {
 		newMigration(421, "Add ODM requirement category ID, schema version, extension JSON and priority", v30.AddODMRequirementCategoryFields),
 		newMigration(422, "Add ODM task requirement, task category schema fields and release info", v30.AddODMProjectTaskRequirementFields),
 		newMigration(423, "Add ODM business event outbox and executor delivery tables", v30.AddODMBusinessEventTables),
+		newMigration(424, "Add ODM business event delivery claim token", v30.AddODMBusinessEventDeliveryClaimToken),
 	}
 	return preparedMigrations
 }

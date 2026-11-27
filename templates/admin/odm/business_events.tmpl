@@ -3,7 +3,7 @@
 	<h4 class="ui top attached header">业务事件分发</h4>
 	<div class="ui attached segment">
 		{{template "base/alert" .}}
-		<p>需求生效、需求更新、任务完成、任务取消四类事件与业务变更在同一事务中写入，提交成功后按执行器逐个分发（详设 §24.6）。每个执行器一条执行记录，按幂等键只成功处理一次；失败会按 1分钟、5分钟、15分钟、30分钟、1小时、2小时、4小时 自动重试，共 {{.MaxAutoAttempts}} 次，之后等待管理员手工重试。定时任务 odm_business_event_dispatch 每分钟补发一次。</p>
+		<p>需求生效、需求更新、任务完成、任务取消四类事件与业务变更在同一事务中写入，提交成功后按执行器逐个分发（详设 §24.6）。每个执行器一条执行记录，按幂等键只成功处理一次；失败会按 1分钟、5分钟、15分钟、30分钟、1小时、2小时、4小时 退避，最多自动尝试 {{.MaxAutoAttempts}} 次（含首次执行），之后等待管理员手工重试。定时任务 odm_business_event_dispatch 每分钟补发一次。</p>
 		<h5 class="ui header">已注册执行器</h5>
 		<table class="ui very basic compact table">
 			<thead><tr><th>执行器标识</th><th>名称</th><th>状态</th></tr></thead>

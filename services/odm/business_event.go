@@ -5,6 +5,8 @@ package odm
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -37,10 +39,14 @@ import (
 // Delivery: after the business call returns, KickBusinessEventDispatch starts
 // a background pass; the Gitea cron job "odm_business_event_dispatch" picks up
 // anything the kick missed and retries failures. A delivery is claimed with a
-// conditional update (one winner per delivery), so a duplicate delivery runs
-// once, and a succeeded delivery is never run again. Failures keep the reason,
-// the attempt count and the next retry time; after the automatic attempts are
-// used up the delivery waits for a manual retry on the admin page.
+// conditional update (one winner per delivery) and a new claim token; a
+// write-back is accepted only when the token still matches and the row is
+// still processing, so a late return from an expired worker cannot overwrite
+// a newer claim. A duplicate delivery runs once, and a succeeded delivery is
+// never run again. Failures keep the reason, the attempt count and the next
+// retry time; after the automatic attempts (8, including the first
+// execution) are used up the delivery waits for a manual retry on the admin
+// page.
 //
 // Enterprise behaviour lives in executors registered from their own package
 // (for example an MYExec package), never in this core:
@@ -211,8 +217,8 @@ func BusinessEventIdempotencyKey(eventKey, executorKey string) string {
 }
 
 const (
-	// businessEventMaxAttempts is the number of automatic attempts; later
-	// retries are manual.
+	// businessEventMaxAttempts is the maximum number of automatic attempts,
+	// including the first execution. Later retries are manual.
 	businessEventMaxAttempts = 8
 	// businessEventLeaseSeconds is how long a worker owns a delivery.
 	businessEventLeaseSeconds = 300
@@ -256,32 +262,61 @@ func DispatchDueBusinessEvents(ctx context.Context, limit int) (int, error) {
 
 // DispatchBusinessEventDelivery claims and processes one delivery. It returns
 // false without error when the delivery is not due or another worker owns it.
-// The returned error is the executor failure, already recorded on the row.
+// The returned error is the executor failure, already recorded on the row
+// when the claim is still current.
 func DispatchBusinessEventDelivery(ctx context.Context, deliveryID int64) (bool, error) {
-	now := timeutil.TimeStampNow()
-	affected, err := db.GetEngine(ctx).
-		Where(builder.Eq{"id": deliveryID}.And(odm_model.DueBusinessEventDeliveryCond(now))).
-		Incr("attempts").
-		Cols("status", "locked_until").
-		Update(&odm_model.BusinessEventDelivery{
-			Status:      odm_model.BusinessEventDeliveryProcessing,
-			LockedUntil: now + businessEventLeaseSeconds,
-		})
+	delivery, claimed, err := claimBusinessEventDelivery(ctx, deliveryID)
 	if err != nil {
-		return false, fmt.Errorf("领取事件执行记录失败: %w", err)
+		return false, err
 	}
-	if affected == 0 {
+	if !claimed {
 		return false, nil
-	}
-	delivery, err := odm_model.GetBusinessEventDeliveryByID(ctx, deliveryID)
-	if err != nil {
-		return true, err
 	}
 	result, handleErr := runBusinessEventExecutor(ctx, delivery)
 	if recordErr := recordBusinessEventResult(ctx, delivery, result, handleErr); recordErr != nil {
 		return true, recordErr
 	}
 	return true, handleErr
+}
+
+// newBusinessEventClaimToken is the identifier of one processing pass.
+func newBusinessEventClaimToken() string {
+	buf := make([]byte, 16)
+	if _, err := rand.Read(buf); err != nil {
+		return fmt.Sprintf("%d", time.Now().UnixNano())
+	}
+	return hex.EncodeToString(buf)
+}
+
+// claimBusinessEventDelivery takes a due delivery and writes a new claim
+// token. Manual retry and a re-claim after the lease expires both get a
+// fresh token, so a later write-back from the previous claim is rejected.
+func claimBusinessEventDelivery(ctx context.Context, deliveryID int64) (*odm_model.BusinessEventDelivery, bool, error) {
+	now := timeutil.TimeStampNow()
+	token := newBusinessEventClaimToken()
+	affected, err := db.GetEngine(ctx).
+		Where(builder.Eq{"id": deliveryID}.And(odm_model.DueBusinessEventDeliveryCond(now))).
+		Incr("attempts").
+		Cols("status", "locked_until", "claim_token").
+		Update(&odm_model.BusinessEventDelivery{
+			Status:      odm_model.BusinessEventDeliveryProcessing,
+			LockedUntil: now + businessEventLeaseSeconds,
+			ClaimToken:  token,
+		})
+	if err != nil {
+		return nil, false, fmt.Errorf("领取事件执行记录失败: %w", err)
+	}
+	if affected == 0 {
+		return nil, false, nil
+	}
+	delivery, err := odm_model.GetBusinessEventDeliveryByID(ctx, deliveryID)
+	if err != nil {
+		return nil, true, err
+	}
+	// Keep the token this call wrote; a concurrent Get is not expected, but
+	// the write-back must use the token of this claim, not a later one.
+	delivery.ClaimToken = token
+	return delivery, true, nil
 }
 
 func runBusinessEventExecutor(ctx context.Context, delivery *odm_model.BusinessEventDelivery) (result string, err error) {
@@ -314,6 +349,10 @@ func runBusinessEventExecutor(ctx context.Context, delivery *odm_model.BusinessE
 }
 
 func recordBusinessEventResult(ctx context.Context, delivery *odm_model.BusinessEventDelivery, result string, handleErr error) error {
+	if delivery == nil || delivery.ClaimToken == "" {
+		log.Warn("Business event delivery result discarded: missing claim token")
+		return nil
+	}
 	now := timeutil.TimeStampNow()
 	update := &odm_model.BusinessEventDelivery{ResultText: result}
 	if handleErr == nil {
@@ -331,11 +370,16 @@ func recordBusinessEventResult(ctx context.Context, delivery *odm_model.Business
 		}
 	}
 	cols := []string{"status", "result_text", "last_error", "next_retry_at", "locked_until", "processed_at"}
-	if _, err := db.GetEngine(ctx).
-		Where("id = ? AND status = ?", delivery.ID, odm_model.BusinessEventDeliveryProcessing).
+	affected, err := db.GetEngine(ctx).
+		Where("id = ? AND claim_token = ? AND status = ?", delivery.ID, delivery.ClaimToken, odm_model.BusinessEventDeliveryProcessing).
 		Cols(cols...).
-		Update(update); err != nil {
+		Update(update)
+	if err != nil {
 		return fmt.Errorf("记录事件执行结果失败: %w", err)
+	}
+	if affected == 0 {
+		log.Warn("Business event delivery %d claim %s is no longer current; discarded result", delivery.ID, delivery.ClaimToken)
+		return nil
 	}
 	return nil
 }
@@ -434,6 +478,7 @@ func init() {
 	RegisterBusinessEventExecutor(defaultBusinessEventExecutor{})
 }
 
-// BusinessEventMaxAutoAttempts is the number of automatic attempts before a
-// failed delivery waits for a manual retry.
+// BusinessEventMaxAutoAttempts is the maximum number of automatic attempts,
+// including the first execution, before a failed delivery waits for a
+// manual retry.
 func BusinessEventMaxAutoAttempts() int { return businessEventMaxAttempts }
