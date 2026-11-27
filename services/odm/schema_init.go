@@ -1,0 +1,141 @@
+// Copyright 2026 The Gitea Authors. All rights reserved.
+// SPDX-License-Identifier: MIT
+
+package odm
+
+import (
+	"bytes"
+	"context"
+	"embed"
+	"encoding/json"
+	"fmt"
+	"path"
+	"sort"
+	"time"
+
+	"gitea.dev/models/db"
+	odm_model "gitea.dev/models/odm"
+	"gitea.dev/modules/log"
+)
+
+//go:embed schema_init/*.json
+var standardSchemaFiles embed.FS
+
+// StandardSchemaFile is one repository initialization file.
+type StandardSchemaFile struct {
+	Name         string          `json:"-"`
+	ObjectType   string          `json:"object_type"`
+	CategoryCode string          `json:"category_code"`
+	Version      int             `json:"version"`
+	Note         string          `json:"note"`
+	Schema       json.RawMessage `json:"schema"`
+}
+
+// LoadStandardSchemaFiles reads and validates every embedded file.
+func LoadStandardSchemaFiles() ([]*StandardSchemaFile, error) {
+	entries, err := standardSchemaFiles.ReadDir("schema_init")
+	if err != nil {
+		return nil, err
+	}
+	names := make([]string, 0, len(entries))
+	for _, entry := range entries {
+		if !entry.IsDir() && path.Ext(entry.Name()) == ".json" {
+			names = append(names, entry.Name())
+		}
+	}
+	sort.Strings(names)
+	files := make([]*StandardSchemaFile, 0, len(names))
+	for _, name := range names {
+		data, err := standardSchemaFiles.ReadFile("schema_init/" + name)
+		if err != nil {
+			return nil, err
+		}
+		file := &StandardSchemaFile{Name: name}
+		dec := json.NewDecoder(bytes.NewReader(data))
+		dec.DisallowUnknownFields()
+		if err := dec.Decode(file); err != nil {
+			return nil, fmt.Errorf("初始化文件 %s 格式错误：%w", name, err)
+		}
+		if !odm_model.IsValidSchemaObjectType(file.ObjectType) || file.CategoryCode == "" || file.Version <= 0 {
+			return nil, fmt.Errorf("初始化文件 %s 缺少对象类型、分类编码或版本号", name)
+		}
+		if _, _, _, err := ValidateSchemaJSON(file.ObjectType, string(file.Schema)); err != nil {
+			return nil, fmt.Errorf("初始化文件 %s 的 Schema 无效：%w", name, err)
+		}
+		files = append(files, file)
+	}
+	return files, nil
+}
+
+// StandardSchemaResult summarizes one initialization run.
+type StandardSchemaResult struct {
+	Inserted []string
+	Skipped  []string
+}
+
+// InitializeStandardSchemas adds missing standard versions from the
+// repository files. It never updates or deletes an existing version and never
+// creates a category, so customer configuration is not overwritten.
+func InitializeStandardSchemas(ctx context.Context) error {
+	result, err := ApplyStandardSchemas(ctx, 0)
+	if err != nil {
+		log.Error("初始化分类 Schema 失败：%v", err)
+		return nil
+	}
+	for _, item := range result.Inserted {
+		log.Info("已补齐分类 Schema 标准版本：%s", item)
+	}
+	return nil
+}
+
+// ApplyStandardSchemas is the shared body of the startup hook and the admin
+// action; operatorID is recorded as creator (0 for startup).
+func ApplyStandardSchemas(ctx context.Context, operatorID int64) (*StandardSchemaResult, error) {
+	files, err := LoadStandardSchemaFiles()
+	if err != nil {
+		return nil, err
+	}
+	result := &StandardSchemaResult{}
+	for _, file := range files {
+		label := fmt.Sprintf("%s/%s v%d", file.ObjectType, file.CategoryCode, file.Version)
+		err := db.WithTx(ctx, func(ctx context.Context) error {
+			category, err := getSchemaCategoryByCode(ctx, file.ObjectType, file.CategoryCode)
+			if err != nil {
+				return err
+			}
+			if category == nil {
+				result.Skipped = append(result.Skipped, label+"（分类不存在）")
+				return nil
+			}
+			existing, err := odm_model.GetSchemaDefinition(ctx, file.ObjectType, category.ID, file.Version)
+			if err != nil {
+				return err
+			}
+			if existing != nil {
+				result.Skipped = append(result.Skipped, label+"（版本已存在，不覆盖）")
+				return nil
+			}
+			canonical, hash, err := CanonicalSchemaJSON(file.Schema)
+			if err != nil {
+				return err
+			}
+			if err := odm_model.InsertSchemaDefinition(ctx, &odm_model.SchemaDefinition{
+				ObjectType: file.ObjectType, CategoryID: category.ID, Version: file.Version,
+				Status: odm_model.SchemaStatusPublished, Enabled: true, SchemaJSON: canonical, ContentHash: hash,
+				Source: odm_model.SchemaSourceInit, Note: file.Note, CreatedBy: operatorID, UpdatedBy: operatorID,
+				PublishedBy: operatorID, PublishedAt: time.Now(),
+			}); err != nil {
+				return err
+			}
+			result.Inserted = append(result.Inserted, label)
+			if category.ActiveVersion == 0 {
+				return setCategoryActiveVersion(ctx, file.ObjectType, category.ID, file.Version)
+			}
+			return nil
+		})
+		if err != nil {
+			return result, fmt.Errorf("%s：%w", label, err)
+		}
+	}
+	return result, nil
+}

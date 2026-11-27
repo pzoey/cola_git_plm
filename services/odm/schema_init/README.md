@@ -1,0 +1,54 @@
+# 分类 Schema 标准初始化文件
+
+本目录的 `*.json` 在服务启动时，以及在后台「分类 Schema」页点击「补齐标准初始化版本」时加载。数据库是运行时权威，这些文件只是标准基线。
+
+加载规则：
+
+- 按 `object_type` 和 `category_code` 找分类。分类不存在时跳过，不自动创建分类。
+- 该分类已存在相同版本号时跳过。即使内容不同，也不覆盖数据库中的客户配置。
+- 缺失的版本以「已发布、启用、来源 init」写入。分类尚无当前版本时，设为当前版本。
+
+当前只有任务分类 `approval`、`work` 的 v1 空基线，不含扩展字段。需求分类清单和字段由业务确认后提供，本目录暂不放需求分类文件。
+
+## 文件格式
+
+```json
+{
+  "object_type": "requirement 或 task",
+  "category_code": "分类稳定编码",
+  "version": 1,
+  "note": "版本说明",
+  "schema": { "受控 JSON Schema，见下文": "" }
+}
+```
+
+## Schema 写法（示例，非正式配置）
+
+下面的字段只演示 8 种控件的写法，不是业务字段，不要直接作为正式配置发布。
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["sample_text"],
+  "properties": {
+    "sample_text": {"title": "示例单行文本", "x-control": "text", "type": "string", "maxLength": 100},
+    "sample_note": {"title": "示例多行文本", "x-control": "textarea", "type": "string", "maxLength": 2000},
+    "sample_qty": {"title": "示例数量", "x-control": "number", "type": "integer", "minimum": 0},
+    "sample_date": {"title": "示例日期", "x-control": "date", "type": "string", "format": "date"},
+    "sample_time": {"title": "示例日期时间", "x-control": "datetime", "type": "string", "format": "date-time"},
+    "sample_flag": {"title": "示例是否", "x-control": "boolean", "type": "boolean"},
+    "sample_level": {"title": "示例单选", "x-control": "select", "type": "string", "enum": ["a", "b"], "x-enum-labels": ["选项A", "选项B"]},
+    "sample_tags": {"title": "示例多选", "x-control": "multi_select", "type": "array", "uniqueItems": true, "items": {"type": "string", "enum": ["x", "y"]}, "x-enum-labels": ["标签X", "标签Y"]}
+  }
+}
+```
+
+规则：
+
+- 顶层只允许 `$schema`、`type`、`title`、`description`、`additionalProperties`、`required`、`properties`；`type` 必须为 `object`，`additionalProperties` 必须为 `false`。
+- 字段 key 以小写字母开头，只含小写字母、数字、下划线，最长 64 个字符，且不得与对象公共字段重名。
+- 每个字段必须有 `title` 和 `x-control`，控件只有 text、textarea、number、date、datetime、boolean、select、multi_select 8 种，每种控件只接受上例中出现的关键字。
+- 文本中不允许 HTML、脚本或控制字符。不支持 `$ref`、`pattern`、`default`、条件组合等其他 JSON Schema 关键字。
+- 同一分类中，已发布版本里出现过的 key 不能改为其他控件类型；需要不同类型时使用新 key。

@@ -145,6 +145,9 @@ func InitWebInstalled(ctx context.Context) {
 	mustInitCtx(ctx, odm_service.CheckSystemOrg)
 	mustInitCtx(ctx, odm_service.SyncBusinessObjects)
 	mustInitCtx(ctx, odm_service.InitializeDataRightConfigs)
+	// Adds missing standard category schema versions; never overwrites the
+	// versions an administrator has configured.
+	mustInitCtx(ctx, odm_service.InitializeStandardSchemas)
 	// Menus come from the source registry, then the built-in roles are seeded. Role
 	// menu grants and user role assignments are never overwritten, so a restart can
 	// not drop what an administrator has configured.

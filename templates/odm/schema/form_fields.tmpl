@@ -1,0 +1,57 @@
+{{/*
+Shared dynamic form for category extension fields (T02).
+Input: dict "Fields" []*odm_service.SchemaFormField, optional "Disabled" bool.
+Fields come from SchemaDocument.FormFields; posted values are read back with
+SchemaDocument.ReadForm and checked on the server with ValidateData.
+Only the eight controls of the schema subset are rendered; labels and options
+are plain text and escaped by the template engine.
+*/}}
+<div class="odm-schema-form">
+	{{range .Fields}}
+		<div class="{{if .Required}}required {{end}}field{{if .Error}} error{{end}} odm-schema-field{{if eq .Control "textarea" "multi_select"}} odm-schema-field-wide{{end}}" data-schema-key="{{.Key}}" data-schema-control="{{.Control}}">
+			{{if eq .Control "boolean"}}
+				<label for="{{.ID}}">{{.Label}}</label>
+				<select id="{{.ID}}" name="{{.Name}}" {{if .Required}}required{{end}} {{if $.Disabled}}disabled{{end}}>
+					<option value="">未填写</option>
+					{{range .Options}}<option value="{{.Value}}" {{if .Selected}}selected{{end}}>{{.Label}}</option>{{end}}
+				</select>
+			{{else if eq .Control "select"}}
+				<label for="{{.ID}}">{{.Label}}</label>
+				<select id="{{.ID}}" name="{{.Name}}" {{if .Required}}required{{end}} {{if $.Disabled}}disabled{{end}}>
+					<option value="">请选择</option>
+					{{range .Options}}<option value="{{.Value}}" {{if .Selected}}selected{{end}}>{{.Label}}</option>{{end}}
+				</select>
+			{{else if eq .Control "multi_select"}}
+				<label>{{.Label}}</label>
+				<div class="odm-schema-options" role="group" aria-label="{{.Label}}">
+					{{$field := .}}
+					{{range $i, $option := .Options}}
+						<label class="odm-schema-option">
+							<input type="checkbox" name="{{$field.Name}}" value="{{$option.Value}}" {{if $option.Selected}}checked{{end}} {{if $.Disabled}}disabled{{end}}>
+							<span>{{$option.Label}}</span>
+						</label>
+					{{end}}
+				</div>
+			{{else if eq .Control "textarea"}}
+				<label for="{{.ID}}">{{.Label}}</label>
+				<textarea id="{{.ID}}" name="{{.Name}}" rows="3" maxlength="{{.MaxLength}}" {{if .Placeholder}}placeholder="{{.Placeholder}}"{{end}} {{if .Required}}required{{end}} {{if $.Disabled}}disabled{{end}}>{{.Value}}</textarea>
+			{{else if eq .Control "number"}}
+				<label for="{{.ID}}">{{.Label}}</label>
+				<input id="{{.ID}}" type="number" name="{{.Name}}" value="{{.Value}}" step="{{.Step}}" {{if .Min}}min="{{.Min}}"{{end}} {{if .Max}}max="{{.Max}}"{{end}} {{if .Placeholder}}placeholder="{{.Placeholder}}"{{end}} {{if .Required}}required{{end}} {{if $.Disabled}}disabled{{end}}>
+			{{else if eq .Control "date"}}
+				<label for="{{.ID}}">{{.Label}}</label>
+				<input id="{{.ID}}" type="date" name="{{.Name}}" value="{{.Value}}" {{if .Required}}required{{end}} {{if $.Disabled}}disabled{{end}}>
+			{{else if eq .Control "datetime"}}
+				<label for="{{.ID}}">{{.Label}}</label>
+				<input id="{{.ID}}" type="datetime-local" name="{{.Name}}" value="{{.Value}}" {{if .Required}}required{{end}} {{if $.Disabled}}disabled{{end}}>
+			{{else}}
+				<label for="{{.ID}}">{{.Label}}</label>
+				<input id="{{.ID}}" type="text" name="{{.Name}}" value="{{.Value}}" maxlength="{{.MaxLength}}" {{if .Placeholder}}placeholder="{{.Placeholder}}"{{end}} {{if .Required}}required{{end}} {{if $.Disabled}}disabled{{end}}>
+			{{end}}
+			{{if .Description}}<div class="odm-schema-help">{{.Description}}</div>{{end}}
+			{{if .Error}}<div class="odm-schema-error" role="alert">{{.Error}}</div>{{end}}
+		</div>
+	{{else}}
+		<p class="odm-schema-help">该版本没有扩展字段。</p>
+	{{end}}
+</div>

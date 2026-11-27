@@ -1,0 +1,164 @@
+{{template "admin/layout_head" (dict "pageClass" "admin odm")}}
+<div class="admin-setting-content">
+	<h4 class="ui top attached header">
+		<div class="flex-text-block">
+			<a href="{{AppSubUrl}}/-/admin/odm/schemas">分类 Schema</a> / {{.ObjectLabel}} / {{.Category.Name}} <code class="tw-text-sm">{{.Category.Code}}</code>
+		</div>
+		<div class="ui right">
+			<form class="tw-inline" method="post" action="{{.CategoryURL}}/drafts">
+				{{.CsrfTokenHtml}}
+				{{if .Selected}}<input type="hidden" name="from_version" value="{{.Selected.Version}}">{{end}}
+				<button class="ui tiny primary button" type="submit">{{if .Selected}}基于 v{{.Selected.Version}} 新建草稿{{else}}新建草稿{{end}}</button>
+			</form>
+		</div>
+	</h4>
+	<div class="ui attached segment">
+		{{template "base/alert" .}}
+		{{if .State.SchemaErrors}}
+			<div class="ui negative message" role="alert">
+				<div class="header">未通过校验</div>
+				<ul class="list">{{range .State.SchemaErrors}}<li>{{.}}</li>{{end}}</ul>
+			</div>
+		{{end}}
+		{{if .State.CheckPassed}}
+			<div class="ui positive message">
+				<div class="header">校验通过，可以发布</div>
+				{{if .State.Warnings}}<ul class="list">{{range .State.Warnings}}<li>{{.}}</li>{{end}}</ul>{{end}}
+			</div>
+		{{end}}
+		{{if .StoredSchemaErrors}}
+			<div class="ui warning message">
+				<div class="header">该版本内容不符合当前 Schema 规则</div>
+				<ul class="list">{{range .StoredSchemaErrors}}<li>{{.}}</li>{{end}}</ul>
+			</div>
+		{{end}}
+
+		<div class="odm-schema-layout">
+			<div>
+				{{if not .Selected}}
+					<p class="text grey">该分类还没有 Schema 版本。新建草稿后编辑扩展字段，校验通过再发布。</p>
+				{{else}}
+					{{$sel := .Selected}}
+					<h5 class="ui header">
+						版本 v{{$sel.Version}}
+						{{if $sel.IsPublished}}<span class="ui mini green label">已发布</span>{{else}}<span class="ui mini yellow label">草稿</span>{{end}}
+						{{if $sel.IsPublished}}{{if $sel.Enabled}}<span class="ui mini basic label">启用</span>{{else}}<span class="ui mini basic grey label">停用</span>{{end}}{{end}}
+						{{if eq $sel.Version .Category.ActiveVersion}}<span class="ui mini blue label">当前版本</span>{{end}}
+						{{if eq $sel.Source "init"}}<span class="ui mini basic label">标准初始化</span>{{end}}
+					</h5>
+					{{if $sel.Note}}<p class="odm-schema-help">说明：{{$sel.Note}}</p>{{end}}
+
+					{{if $sel.IsPublished}}
+						<div class="flex-text-block tw-mb-4">
+							{{if ne $sel.Version .Category.ActiveVersion}}
+								{{if $sel.Enabled}}
+									<form method="post" action="{{.CategoryURL}}/versions/{{$sel.Version}}/activate">{{.CsrfTokenHtml}}<button class="ui small button" type="submit">设为当前版本</button></form>
+								{{end}}
+								<form method="post" action="{{.CategoryURL}}/versions/{{$sel.Version}}/status">
+									{{.CsrfTokenHtml}}
+									<input type="hidden" name="enabled" value="{{if $sel.Enabled}}0{{else}}1{{end}}">
+									<button class="ui small basic button" type="submit">{{if $sel.Enabled}}停用此版本{{else}}启用此版本{{end}}</button>
+								</form>
+							{{else}}
+								<span class="odm-schema-help">当前版本不能停用。先把其他已发布版本设为当前版本。</span>
+							{{end}}
+						</div>
+						<div class="ui form">
+							<div class="field">
+								<label>Schema JSON（已发布，只读）</label>
+								<textarea class="odm-schema-editor" rows="18" readonly>{{.EditorJSON}}</textarea>
+							</div>
+						</div>
+					{{else}}
+						<form class="ui form" method="post" action="{{.CategoryURL}}/versions/{{$sel.Version}}/save">
+							{{.CsrfTokenHtml}}
+							<div class="field">
+								<label for="odm-schema-json">Schema JSON（草稿）</label>
+								<textarea id="odm-schema-json" class="odm-schema-editor" name="schema_json" rows="22" spellcheck="false">{{.EditorJSON}}</textarea>
+								<div class="odm-schema-help">只支持 {{StringUtils.Join .SchemaControls "、"}} 八种控件。不支持脚本、$ref、条件规则和未知关键字；字段键不能与公共字段重名；已发布过的字段键不能改控件类型。</div>
+							</div>
+							<div class="field">
+								<label for="odm-schema-note">版本说明</label>
+								<input id="odm-schema-note" name="note" maxlength="500" value="{{$sel.Note}}">
+							</div>
+							<button class="ui primary button" type="submit" name="action" value="save">保存草稿</button>
+							<button class="ui button" type="submit" name="action" value="check">只校验不保存</button>
+						</form>
+						<div class="ui divider"></div>
+						<div class="flex-text-block">
+							<form class="flex-text-inline" method="post" action="{{.CategoryURL}}/versions/{{$sel.Version}}/publish">
+								{{.CsrfTokenHtml}}
+								<label class="flex-text-inline"><input type="checkbox" name="activate" value="1" checked> 发布后设为当前版本</label>
+								<button class="ui green button" type="submit">发布已保存的草稿</button>
+							</form>
+							<form method="post" action="{{.CategoryURL}}/versions/{{$sel.Version}}/delete">
+								{{.CsrfTokenHtml}}
+								<button class="ui red basic button" type="submit">删除草稿</button>
+							</form>
+						</div>
+						<p class="odm-schema-help">发布使用已保存的内容。发布后不能修改或删除。</p>
+					{{end}}
+
+					<h5 class="ui dividing header">表单预览（按已保存内容）</h5>
+					{{if .State.PreviewOK}}
+						<div class="ui positive message">
+							<div class="header">示例数据通过服务端校验，未保存</div>
+							<pre class="odm-schema-catalog">{{.State.PreviewJSON}}</pre>
+						</div>
+					{{end}}
+					{{if not .StoredSchemaErrors}}
+						<form class="ui form" method="post" action="{{.CategoryURL}}/versions/{{$sel.Version}}/preview">
+							{{.CsrfTokenHtml}}
+							{{template "odm/schema/form_fields" (dict "Fields" .PreviewFields)}}
+							{{if .PreviewFieldCount}}<button class="ui small button tw-mt-2" type="submit">用示例数据校验</button>{{end}}
+						</form>
+					{{end}}
+
+					<h5 class="ui dividing header">字段目录（v{{$sel.Version}}）</h5>
+					{{if .CatalogError}}
+						<div class="ui warning message">{{.CatalogError}}</div>
+					{{else if .Catalog}}
+						<p class="odm-schema-help">后续启动条件只能引用下列字段和运算符（详设 §26.2、§26.3）。</p>
+						<table class="ui very basic compact table">
+							<thead><tr><th>键</th><th>名称</th><th>类型</th><th>来源</th><th>可空</th><th>选项</th><th>运算符</th></tr></thead>
+							<tbody>
+								{{range .Catalog.Fields}}
+									<tr>
+										<td><code>{{.Key}}</code></td>
+										<td>{{.Label}}</td>
+										<td>{{.Type}}</td>
+										<td>{{if eq .Source "common"}}公共{{else}}扩展{{end}}</td>
+										<td>{{if .Nullable}}是{{else}}否{{end}}</td>
+										<td>{{range $i, $o := .Options}}{{if $i}}、{{end}}{{$o.Label}}{{end}}</td>
+										<td>{{StringUtils.Join .Operators ", "}}</td>
+									</tr>
+								{{end}}
+							</tbody>
+						</table>
+						<details>
+							<summary>字段目录 JSON</summary>
+							<pre class="odm-schema-catalog">{{.CatalogJSON}}</pre>
+						</details>
+					{{end}}
+				{{end}}
+			</div>
+
+			<div class="ui segment">
+				<h5 class="ui header">版本</h5>
+				<div class="ui relaxed list odm-schema-versions">
+					{{range .Versions}}
+						<a class="item{{if and $.Selected (eq .Version $.Selected.Version)}} active{{end}}" href="{{$.CategoryURL}}?version={{.Version}}">
+							v{{.Version}}
+							{{if .IsPublished}}{{if .Enabled}}已发布{{else}}已停用{{end}}{{else}}草稿{{end}}
+							{{if eq .Version $.Category.ActiveVersion}}· 当前{{end}}
+							{{if .IsPublished}}<div class="odm-schema-help">{{.PublishedAt.Format "2006-01-02 15:04"}}</div>{{end}}
+						</a>
+					{{else}}
+						<div class="item text grey">暂无版本</div>
+					{{end}}
+				</div>
+			</div>
+		</div>
+	</div>
+</div>
+{{template "admin/layout_footer" .}}

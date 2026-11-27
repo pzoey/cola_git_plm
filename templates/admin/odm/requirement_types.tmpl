@@ -3,13 +3,14 @@
 	<h4 class="ui top attached header">需求类型</h4>
 	<div class="ui attached segment">
 		{{template "base/alert" .}}
-		<p>统一维护需求分类。停用后不再供新需求选择，历史需求仍显示原类型；修改类型名称将同步更新已使用该类型的需求。</p>
+		<p>统一维护需求分类。分类编码是稳定标识，创建后不能修改，留空时系统自动生成。停用后不再供新需求选择，历史需求仍显示原类型；修改类型名称将同步更新已使用该类型的需求。扩展字段在 <a href="{{AppSubUrl}}/-/admin/odm/schemas">分类 Schema</a> 中维护。</p>
 		<form class="ui form" method="post" action="{{AppSubUrl}}/-/admin/odm/requirement-types">
 			{{.CsrfTokenHtml}}
 			<input type="hidden" name="id" value="0">
 			<div class="fields">
-				<div class="six wide required field"><label>类型名称</label><input name="name" maxlength="100" required></div>
-				<div class="six wide field"><label>说明</label><input name="description" maxlength="1000"></div>
+				<div class="three wide field"><label>分类编码</label><input name="code" maxlength="64" pattern="[a-z][a-z0-9_]{1,63}" placeholder="如 inquiry，留空自动生成"></div>
+				<div class="four wide required field"><label>类型名称</label><input name="name" maxlength="100" required></div>
+				<div class="five wide field"><label>说明</label><input name="description" maxlength="1000"></div>
 				<div class="two wide field"><label>排序</label><input type="number" name="sort_order" value="0"></div>
 				<div class="two wide field"><label>状态</label><select name="status"><option value="enabled">启用</option><option value="disabled">停用</option></select></div>
 			</div>
@@ -21,8 +22,9 @@
 				{{$.CsrfTokenHtml}}
 				<input type="hidden" name="id" value="{{.ID}}">
 				<div class="fields">
-					<div class="six wide required field"><label>类型名称</label><input name="name" maxlength="100" value="{{.Name}}" required></div>
-					<div class="six wide field"><label>说明</label><input name="description" maxlength="1000" value="{{.Description}}"></div>
+					<div class="three wide field"><label>分类编码</label><input value="{{.Code}}" readonly aria-readonly="true"></div>
+					<div class="four wide required field"><label>类型名称</label><input name="name" maxlength="100" value="{{.Name}}" required></div>
+					<div class="five wide field"><label>说明</label><input name="description" maxlength="1000" value="{{.Description}}"></div>
 					<div class="two wide field"><label>排序</label><input type="number" name="sort_order" value="{{.SortOrder}}"></div>
 					<div class="two wide field"><label>状态</label><select name="status"><option value="enabled" {{if eq .Status "enabled"}}selected{{end}}>启用</option><option value="disabled" {{if eq .Status "disabled"}}selected{{end}}>停用</option></select></div>
 				</div>

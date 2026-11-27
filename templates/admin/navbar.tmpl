@@ -46,7 +46,7 @@
 				</a>
 			</div>
 		</details>
-		<details class="item" {{if or .PageIsAdminConfig .PageIsAdminAIService .PageIsAdminODMAttributes .PageIsAdminODMProjectTypes .PageIsAdminODMProjectStages .PageIsAdminODMRequirementTypes .PageIsAdminODMRequirementFollowupTypes .PageIsAdminODMMaterials .PageIsAdminODMSuppliers .PageIsAdminODMCustomers .PageIsAdminODMBrands .PageIsAdminODMBusinessObjects .PageIsAdminODMCategories .PageIsAdminPortalCategories .PageIsAdminPortalMappings}}open{{end}}>
+		<details class="item" {{if or .PageIsAdminConfig .PageIsAdminAIService .PageIsAdminODMAttributes .PageIsAdminODMProjectTypes .PageIsAdminODMProjectStages .PageIsAdminODMRequirementTypes .PageIsAdminODMRequirementFollowupTypes .PageIsAdminODMTaskTypes .PageIsAdminODMSchemas .PageIsAdminODMMaterials .PageIsAdminODMSuppliers .PageIsAdminODMCustomers .PageIsAdminODMBrands .PageIsAdminODMBusinessObjects .PageIsAdminODMCategories .PageIsAdminPortalCategories .PageIsAdminPortalMappings}}open{{end}}>
 			<summary>{{ctx.Locale.Tr "admin.config"}}</summary>
 			<div class="menu">
 				<a class="{{if .PageIsAdminAIService}}active {{end}}item" href="{{AppSubUrl}}/-/admin/config/ai">AI 服务设置</a>
@@ -58,6 +58,8 @@
 				</a>
 				<a class="{{if .PageIsAdminODMRequirementTypes}}active {{end}}item" href="{{AppSubUrl}}/-/admin/odm/requirement-types">需求类型</a>
 				<a class="{{if .PageIsAdminODMRequirementFollowupTypes}}active {{end}}item" href="{{AppSubUrl}}/-/admin/odm/requirement-followup-types">需求跟进类型</a>
+				<a class="{{if .PageIsAdminODMTaskTypes}}active {{end}}item" href="{{AppSubUrl}}/-/admin/odm/task-types">任务分类</a>
+				<a class="{{if .PageIsAdminODMSchemas}}active {{end}}item" href="{{AppSubUrl}}/-/admin/odm/schemas">分类 Schema</a>
 				<a class="{{if .PageIsAdminODMProjectTypes}}active {{end}}item" href="{{AppSubUrl}}/-/admin/odm/project-types">机会点类型</a>
 				<a class="{{if .PageIsAdminODMProjectStages}}active {{end}}item" href="{{AppSubUrl}}/-/admin/odm/project-stages">机会点阶段配置</a>
 				<a class="{{if .PageIsAdminODMAttributes}}active {{end}}item"

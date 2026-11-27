@@ -1,0 +1,14 @@
+{
+  "object_type": "task",
+  "category_code": "work",
+  "version": 1,
+  "note": "标准初始化：业务任务空基线，不含扩展字段。具体字段待业务确认后在后台发布新版本。",
+  "schema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "title": "业务任务",
+    "additionalProperties": false,
+    "required": [],
+    "properties": {}
+  }
+}

@@ -26,7 +26,7 @@ func RequirementTypes(ctx *context.Context) {
 }
 
 func RequirementTypeSave(ctx *context.Context) {
-	err := odm_service.SaveRequirementType(ctx, ctx.FormInt64("id"), ctx.FormTrim("name"),
+	err := odm_service.SaveRequirementTypeWithCode(ctx, ctx.FormInt64("id"), ctx.FormTrim("code"), ctx.FormTrim("name"),
 		ctx.FormTrim("description"), ctx.FormTrim("status"), ctx.FormInt("sort_order"))
 	if err != nil {
 		ctx.Flash.Error(err.Error())

@@ -2462,3 +2462,76 @@ a.odm-stat-card.ui.segment:hover {
     grid-template-columns: 1fr;
   }
 }
+
+/* Category schema: shared dynamic form (templates/odm/schema/form_fields.tmpl) and admin editor */
+
+.odm-schema-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 16px;
+}
+
+.odm-schema-form .odm-schema-field-wide {
+  grid-column: 1 / -1;
+}
+
+.odm-schema-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  padding-top: 4px;
+}
+
+.odm-schema-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: var(--font-weight-normal);
+}
+
+.odm-schema-help {
+  margin-top: 4px;
+  color: var(--color-text-light-2);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.odm-schema-error {
+  margin-top: 4px;
+  color: var(--color-red);
+  font-size: 12px;
+}
+
+.odm-schema-editor {
+  font-family: var(--fonts-monospace);
+  font-size: 12px;
+  line-height: 1.5;
+  min-height: 360px;
+  tab-size: 2;
+}
+
+.odm-schema-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.odm-schema-versions .item.active {
+  font-weight: var(--font-weight-semibold);
+}
+
+.odm-schema-catalog {
+  max-height: 320px;
+  overflow: auto;
+  font-family: var(--fonts-monospace);
+  font-size: 12px;
+  white-space: pre;
+}
+
+@media (width <= 900px) {
+  .odm-schema-form,
+  .odm-schema-layout {
+    grid-template-columns: 1fr;
+  }
+}

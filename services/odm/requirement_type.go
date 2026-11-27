@@ -46,7 +46,22 @@ func ValidateRequirementType(ctx context.Context, name, previous string) error {
 
 // SaveRequirementType reuses the project-type maintenance pattern. Renaming a
 // configured type updates string-based requirement references in one transaction.
+// A new type gets a generated stable code; use SaveRequirementTypeWithCode to
+// choose it.
 func SaveRequirementType(ctx context.Context, id int64, name, description, status string, sortOrder int) error {
+	return SaveRequirementTypeWithCode(ctx, id, "", name, description, status, sortOrder)
+}
+
+// SaveRequirementTypeWithCode also sets the stable category code on creation.
+// The code of an existing type is never changed (SDD §26.1); code is ignored
+// on update.
+func SaveRequirementTypeWithCode(ctx context.Context, id int64, code, name, description, status string, sortOrder int) error {
+	code = strings.TrimSpace(code)
+	if id == 0 && code != "" {
+		if err := validateCategoryCode(code); err != nil {
+			return err
+		}
+	}
 	name = strings.TrimSpace(name)
 	description = strings.TrimSpace(description)
 	if name == "" || utf8.RuneCountInString(name) > 100 {
@@ -77,7 +92,16 @@ func SaveRequirementType(ctx context.Context, id int64, name, description, statu
 		if exists {
 			return fmt.Errorf("需求类型名称已存在")
 		}
-		item := &odm_model.RequirementType{ID: id, Name: name, Description: description, Status: status, SortOrder: sortOrder}
+		if id == 0 && code != "" {
+			existing, err := odm_model.GetRequirementTypeByCode(ctx, code)
+			if err != nil {
+				return err
+			}
+			if existing != nil {
+				return fmt.Errorf("需求分类编码已存在")
+			}
+		}
+		item := &odm_model.RequirementType{ID: id, Code: code, Name: name, Description: description, Status: status, SortOrder: sortOrder}
 		if id == 0 {
 			_, err = db.GetEngine(ctx).Insert(item)
 		} else {

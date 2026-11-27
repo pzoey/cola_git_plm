@@ -285,6 +285,8 @@ func init() {
 	registerMainObject("project_stage", "机会点阶段配置", "机会点阶段、条件与推进字段配置", new(odm_model.ProjectStageConfig), 180, "")
 	registerMainObject("requirement_type", "需求类型", "需求类型字典", new(odm_model.RequirementType), 190, "")
 	registerMainObject("requirement_followup_type", "需求跟进类型", "需求跟进的类型字典", new(odm_model.RequirementFollowupType), 200, "")
+	registerMainObject("task_type", "任务分类", "工作任务分类字典", new(odm_model.TaskType), 201, "")
+	registerMainObject("schema_definition", "分类 Schema", "需求与任务分类的扩展字段 Schema 版本", new(odm_model.SchemaDefinition), 202, "")
 
 	registerMainObject("digital_employee", "数字员工", "AI 数字员工及其交互记录的业务主体", new(odm_model.DigitalEmployee), 210, "")
 	registerMainObject("department", "部门", "组织架构中的部门", new(odm_model.Department), 220, "")
