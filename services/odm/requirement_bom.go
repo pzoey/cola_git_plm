@@ -7,7 +7,9 @@ import (
 	"context"
 	"fmt"
 	"sort"
+	"strings"
 
+	"gitea.dev/models/db"
 	odm_model "gitea.dev/models/odm"
 	user_model "gitea.dev/models/user"
 )
@@ -22,10 +24,15 @@ import (
 // auto-fill path under requirement.bom, template generation groups the
 // chosen lines by material and creates one inquiry task per material
 // (source_object = "material", source_id = material ID), titled
-// "模板项标题-物料名". One material may have only one open inquiry: a
-// material with an open inquiry task (not completed, cancelled or rejected)
-// or a legacy standalone inquiry still processing cannot be chosen again,
-// checked under the material row lock in the create transaction.
+// "模板项标题-物料名".
+//
+// The inquiry itself (suppliers, quote revisions, comparison, effective unit
+// price) is the engineering-side material inquiry (odm_material_inquiry);
+// a material has at most one processing inquiry. An inquiry task only refers
+// to it (odm_project_task.material_inquiry_id): generation links the
+// material's processing inquiry, or creates one when there is none, so tasks
+// of several requirements may refer to the same inquiry. A task completes
+// only after its inquiry is completed with an effective unit price.
 
 // requirementBOMMaxLines limits the lines one requirement may choose.
 const requirementBOMMaxLines = 500
@@ -43,11 +50,8 @@ type InquiryBOMRow struct {
 	InquiryStatus      string
 	InquiryStatusLabel string
 	Checked            bool
-	// Blocked: the material already has an open inquiry task (TaskID) or a
-	// processing legacy inquiry (InquiryID); the row cannot be chosen.
-	Blocked     bool
-	TaskID      int64
-	TaskCode    string
+	// InquiryID/InquiryCode: the material's processing inquiry, which the
+	// generated task will refer to instead of creating a new one.
 	InquiryID   int64
 	InquiryCode string
 }
@@ -122,10 +126,6 @@ func ListLeadInquiryBOM(ctx context.Context, doer *user_model.User, lead *odm_mo
 	if err != nil {
 		return nil, err
 	}
-	openTasks, err := odm_model.FindActiveMaterialInquiryTasks(ctx, materialIDs)
-	if err != nil {
-		return nil, err
-	}
 	openInquiries, err := odm_model.FindProcessingMaterialInquiries(ctx, materialIDs)
 	if err != nil {
 		return nil, err
@@ -140,12 +140,10 @@ func ListLeadInquiryBOM(ctx context.Context, doer *user_model.User, lead *odm_mo
 				row.MaterialCode, row.MaterialName = material.MaterialCode, material.MaterialName
 				row.InquiryStatus, row.InquiryStatusLabel = material.InquiryStatus, material.InquiryStatusLabel()
 			}
-			if task := openTasks[line.MaterialID]; task != nil {
-				row.Blocked, row.TaskID, row.TaskCode = true, task.ID, task.TaskCode
-			} else if inquiry := openInquiries[line.MaterialID]; inquiry != nil {
-				row.Blocked, row.InquiryID, row.InquiryCode = true, inquiry.ID, inquiry.InquiryCode
+			if inquiry := openInquiries[line.MaterialID]; inquiry != nil {
+				row.InquiryID, row.InquiryCode = inquiry.ID, inquiry.InquiryCode
 			}
-			row.Checked = !row.Blocked && (checked[line.ID] || (preselectPending && row.InquiryStatus == odm_model.MaterialInquiryPending))
+			row.Checked = checked[line.ID] || (preselectPending && row.InquiryStatus == odm_model.MaterialInquiryPending)
 			options.Rows = append(options.Rows, row)
 		}
 	}
@@ -214,32 +212,14 @@ func resolveRequirementInquiryBOMs(ctx context.Context, doer *user_model.User, l
 // attachRequirementBOMsOnCreate saves the chosen lines inside the requirement
 // create transaction, after the lead link and before action items are
 // generated, so generation reads them as the requirement.bom source set.
-// The materials are locked in ascending ID order (the same lock as legacy
-// inquiries), then a material with an open inquiry task or a processing
-// legacy inquiry is rejected.
+// A material that already has an inquiry is not rejected: its task will
+// refer to that inquiry.
 func attachRequirementBOMsOnCreate(ctx context.Context, doer *user_model.User, requirement *odm_model.ProjectRequirement, lines []*odm_model.BOM) error {
 	if len(lines) == 0 {
 		return nil
 	}
 	if requirement == nil || requirement.ID <= 0 || doer == nil {
 		return fmt.Errorf("需求参数无效")
-	}
-	materialIDs := make([]int64, 0, len(lines))
-	seen := map[int64]bool{}
-	for _, line := range lines {
-		if line.MaterialID > 0 && !seen[line.MaterialID] {
-			seen[line.MaterialID] = true
-			materialIDs = append(materialIDs, line.MaterialID)
-		}
-	}
-	sort.Slice(materialIDs, func(i, j int) bool { return materialIDs[i] < materialIDs[j] })
-	for _, id := range materialIDs {
-		if err := lockInquiryMaterial(ctx, id); err != nil {
-			return err
-		}
-	}
-	if err := ensureNoOpenMaterialInquiry(ctx, materialIDs); err != nil {
-		return err
 	}
 	for _, line := range lines {
 		item := &odm_model.RequirementBOM{
@@ -253,28 +233,65 @@ func attachRequirementBOMsOnCreate(ctx context.Context, doer *user_model.User, r
 	return nil
 }
 
-// ensureNoOpenMaterialInquiry rejects materials that already have an open
-// inquiry task or a processing legacy inquiry. Callers hold the material
-// row locks.
-func ensureNoOpenMaterialInquiry(ctx context.Context, materialIDs []int64) error {
-	if len(materialIDs) == 0 {
+// linkTaskMaterialInquiry returns the inquiry a new inquiry task of the
+// material refers to: the material's processing inquiry, or a new inquiry
+// (no suppliers yet, subject = the task title) when there is none. It runs
+// in the generation transaction under the material row lock, the same lock
+// that guards "one processing inquiry per material".
+func linkTaskMaterialInquiry(ctx context.Context, doer *user_model.User, materialID int64, subject string) (int64, error) {
+	if doer == nil || doer.ID <= 0 || materialID <= 0 {
+		return 0, fmt.Errorf("询价物料参数无效")
+	}
+	if err := lockInquiryMaterial(ctx, materialID); err != nil {
+		return 0, err
+	}
+	if _, err := odm_model.GetMaterialByID(ctx, materialID); err != nil {
+		return 0, fmt.Errorf("询价物料 #%d 不存在", materialID)
+	}
+	open, err := odm_model.FindProcessingMaterialInquiries(ctx, []int64{materialID})
+	if err != nil {
+		return 0, err
+	}
+	if inquiry := open[materialID]; inquiry != nil {
+		return inquiry.ID, nil
+	}
+	subject = strings.TrimSpace(subject)
+	if subject == "" {
+		subject = inquiryMaterialLabel(ctx, materialID) + " 询价"
+	}
+	if runes := []rune(subject); len(runes) > 255 {
+		subject = string(runes[:255])
+	}
+	inquiry := &odm_model.MaterialInquiry{
+		InquiryCode: newInquiryCode(), MaterialID: materialID, Subject: subject,
+		Status: odm_model.MaterialInquiryProcessing, CreatedBy: doer.ID,
+	}
+	if _, err := db.GetEngine(ctx).Insert(inquiry); err != nil {
+		return 0, fmt.Errorf("创建物料询价单失败: %w", err)
+	}
+	if err := setMaterialInquiryStatusFromInquiry(ctx, materialID, odm_model.MaterialInquiryProcessing); err != nil {
+		return 0, err
+	}
+	return inquiry.ID, nil
+}
+
+// ensureTaskInquiryCompleted is the completion check of an inquiry task:
+// the referenced inquiry must be completed with an effective unit price.
+// Both completion paths (with or without completion fields) call it.
+func ensureTaskInquiryCompleted(ctx context.Context, task *odm_model.ProjectTask) error {
+	if task == nil || task.MaterialInquiryID <= 0 {
 		return nil
 	}
-	openTasks, err := odm_model.FindActiveMaterialInquiryTasks(ctx, materialIDs)
+	inquiry := new(odm_model.MaterialInquiry)
+	has, err := db.GetEngine(ctx).ID(task.MaterialInquiryID).Get(inquiry)
 	if err != nil {
-		return err
+		return fmt.Errorf("读取关联询价单失败: %w", err)
 	}
-	openInquiries, err := odm_model.FindProcessingMaterialInquiries(ctx, materialIDs)
-	if err != nil {
-		return err
+	if !has {
+		return fmt.Errorf("关联的询价单不存在，不能完成任务")
 	}
-	for _, id := range materialIDs {
-		if task := openTasks[id]; task != nil {
-			return fmt.Errorf("物料 %s 已有进行中的询价任务（%s）", inquiryMaterialLabel(ctx, id), task.TaskCode)
-		}
-		if inquiry := openInquiries[id]; inquiry != nil {
-			return fmt.Errorf("物料 %s 已有进行中的询价单（%s）", inquiryMaterialLabel(ctx, id), inquiry.InquiryCode)
-		}
+	if inquiry.Status != odm_model.MaterialInquiryCompleted || inquiry.EffectiveQuoteID <= 0 {
+		return fmt.Errorf("关联的询价单 %s 尚未完成或未选定有效单价，请在询价单中完成询价后再完成任务", inquiry.InquiryCode)
 	}
 	return nil
 }
@@ -308,6 +325,9 @@ type TaskSourceMaterialView struct {
 	MaterialCode string
 	MaterialName string
 	Lines        []*TaskSourceBOMLine
+	// Inquiry is the referenced material inquiry with its effective quote;
+	// nil when the task has none or it cannot be read.
+	Inquiry *odm_model.MaterialInquiry
 }
 
 // GetTaskSourceMaterial returns the source material and BOM lines of a task
@@ -320,6 +340,11 @@ func GetTaskSourceMaterial(ctx context.Context, doer *user_model.User, task *odm
 	view := &TaskSourceMaterialView{MaterialID: task.SourceID, Lines: []*TaskSourceBOMLine{}}
 	if material, err := odm_model.GetMaterialByID(ctx, task.SourceID); err == nil {
 		view.MaterialCode, view.MaterialName = material.MaterialCode, material.MaterialName
+	}
+	if task.MaterialInquiryID > 0 {
+		if inquiry, err := GetMaterialInquiry(ctx, doer, task.MaterialInquiryID); err == nil {
+			view.Inquiry = inquiry
+		}
 	}
 	rows, err := odm_model.ListRequirementBOMsByMaterial(ctx, task.RequirementID, task.SourceID)
 	if err != nil {

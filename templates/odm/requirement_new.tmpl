@@ -167,7 +167,7 @@
 			{{if and (not .IsEdit) .InquiryBOM}}
 			<section class="odm-project-new-card" aria-labelledby="odm-requirement-new-bom">
 				<h2 id="odm-requirement-new-bom">{{svg "octicon-package" 16}} 待询价 BOM 明细</h2>
-				<p class="odm-project-new-help">勾选需要询价的 BOM 明细，范围为所属线索绑定的产品仓库中你有权查看的配置版本。保存后，任务分类 Schema 中按 <code>requirement.bom</code> 默认填入的行动项按物料生成任务：同一物料在多个版本中被勾选也只生成一个任务，标题为「行动项标题-物料名」；其余行动项不受影响。已有进行中询价任务或询价单的物料不能勾选。不勾选则不拆分。</p>
+				<p class="odm-project-new-help">勾选需要询价的 BOM 明细，范围为所属线索绑定的产品仓库中你有权查看的配置版本。保存后，任务分类 Schema 中按 <code>requirement.bom</code> 默认填入的行动项按物料生成任务：同一物料在多个版本中被勾选也只生成一个任务，标题为「行动项标题-物料名」；其余行动项不受影响。任务只关联物料询价单：物料已有进行中的询价单时关联该询价单，没有时自动新建一张；报价在询价单中录入。不勾选则不拆分。</p>
 				{{if .InquiryBOM.Rows}}
 				<div class="odm-requirement-process-table-wrap">
 				<table class="ui very basic compact table">
@@ -175,11 +175,11 @@
 					<tbody>
 					{{range .InquiryBOM.Rows}}
 						<tr>
-							<td><input type="checkbox" name="inquiry_bom_ids" value="{{.BOMID}}" aria-label="询价 {{.MaterialName}}" {{if .Blocked}}disabled{{else if .Checked}}checked{{end}}></td>
+							<td><input type="checkbox" name="inquiry_bom_ids" value="{{.BOMID}}" aria-label="询价 {{.MaterialName}}" {{if .Checked}}checked{{end}}></td>
 							<td>{{.VersionLabel}}</td>
 							<td>{{if .MaterialName}}{{.MaterialName}}{{else}}物料 #{{.MaterialID}}{{end}}{{if .MaterialCode}}<div class="odm-project-new-help">{{.MaterialCode}}</div>{{end}}</td>
 							<td>{{.Quantity}} {{.Unit}}</td>
-							<td>{{if .InquiryStatusLabel}}{{.InquiryStatusLabel}}{{else}}—{{end}}{{if .TaskID}}<div class="odm-project-new-help">已有进行中的询价任务 <a href="{{AppSubUrl}}/odm/tasks/{{.TaskID}}">{{.TaskCode}}</a></div>{{else if .InquiryID}}<div class="odm-project-new-help">已有进行中的询价单 <a href="{{AppSubUrl}}/odm/inquiries/{{.InquiryID}}">{{.InquiryCode}}</a></div>{{end}}</td>
+							<td>{{if .InquiryStatusLabel}}{{.InquiryStatusLabel}}{{else}}—{{end}}{{if .InquiryID}}<div class="odm-project-new-help">将关联已有询价单 <a href="{{AppSubUrl}}/odm/inquiries/{{.InquiryID}}">{{.InquiryCode}}</a></div>{{end}}</td>
 						</tr>
 					{{end}}
 					</tbody>

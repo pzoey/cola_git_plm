@@ -38,12 +38,17 @@ type MaterialInquiry struct {
 	ExpectedQuoteDate string                     `xorm:"VARCHAR(10)"`
 	Remark            string                     `xorm:"TEXT"`
 	Status            string                     `xorm:"VARCHAR(20) NOT NULL DEFAULT 'processing' INDEX"`
+	EffectiveQuoteID  int64                      `xorm:"NOT NULL DEFAULT 0"`
 	IsApproved        bool                       `xorm:"NOT NULL DEFAULT true"`
 	CreatedBy         int64                      `xorm:"NOT NULL INDEX"`
 	CreatedAt         time.Time                  `xorm:"created"`
 	UpdatedAt         time.Time                  `xorm:"updated"`
 	Quotes            []*MaterialInquirySupplier `xorm:"-"`
-	Attachments       []*MaterialAttachment      `xorm:"-"`
+	// Latest is the newest quoted revision of each supplier, cheapest first
+	// (for comparison); Effective is the chosen effective quote.
+	Latest      []*MaterialInquirySupplier `xorm:"-"`
+	Effective   *MaterialInquirySupplier   `xorm:"-"`
+	Attachments []*MaterialAttachment      `xorm:"-"`
 }
 
 func (MaterialInquiry) TableName() string { return "odm_material_inquiry" }

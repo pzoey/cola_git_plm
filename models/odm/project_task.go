@@ -62,6 +62,11 @@ type ProjectTask struct {
 	SourceObject string `xorm:"VARCHAR(40) NOT NULL DEFAULT '' INDEX"`
 	SourceID     int64  `xorm:"NOT NULL DEFAULT 0"`
 
+	// MaterialInquiryID is the material inquiry a T09 inquiry task refers
+	// to. The quotes live in the inquiry; tasks of several requirements may
+	// refer to the same inquiry.
+	MaterialInquiryID int64 `xorm:"NOT NULL DEFAULT 0 INDEX"`
+
 	// Business context
 	// ProjectID is the owning sales opportunity. 0 means not yet mapped.
 	ProjectID        int64  `xorm:"NOT NULL DEFAULT 0 INDEX"`

@@ -178,7 +178,7 @@ func MaterialInquiryCreate(ctx *context.Context) {
 			ctx.HTTPError(http.StatusBadRequest, err.Error())
 			return
 		}
-		inputs = append(inputs, odm_service.MaterialInquiryInput{MaterialID: id, Subject: ctx.FormTrim("subject"), Description: ctx.FormString("description"), ExpectedQuoteDate: ctx.FormTrim("expected_quote_date"), Remark: ctx.FormString("remark"), SupplierIDs: suppliers, AcknowledgeOngoing: ctx.FormBool(fmt.Sprintf("acknowledge_%d", id))})
+		inputs = append(inputs, odm_service.MaterialInquiryInput{MaterialID: id, Subject: ctx.FormTrim("subject"), Description: ctx.FormString("description"), ExpectedQuoteDate: ctx.FormTrim("expected_quote_date"), Remark: ctx.FormString("remark"), SupplierIDs: suppliers})
 	}
 	var inquiries []*odm_model.MaterialInquiry
 	if productID > 0 {
@@ -208,6 +208,12 @@ func MaterialInquiryDetail(ctx *context.Context) {
 		ctx.NotFound()
 		return
 	}
+	suppliers, _, err := odm_service.ListSuppliersForUser(ctx, ctx.Doer, odm_model.SupplierListOptions{Status: "enabled", Page: 1, PageSize: 10000})
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+	ctx.Data["Suppliers"] = suppliers
 	ctx.Data["Title"] = inquiry.Subject
 	ctx.Data["Inquiry"] = inquiry
 	ctx.Data["Inquiries"] = []*odm_model.MaterialInquiry{inquiry}
@@ -227,6 +233,27 @@ func MaterialQuoteCreate(ctx *context.Context) {
 	}
 	ctx.Redirect(fmt.Sprintf("%s/odm/inquiries/%d", setting.AppSubURL, id))
 }
+
+// MaterialInquirySupplierAdd adds a supplier to a processing inquiry.
+func MaterialInquirySupplierAdd(ctx *context.Context) {
+	id := ctx.PathParamInt64("inquiryID")
+	if err := odm_service.AddInquirySupplier(ctx, ctx.Doer, id, ctx.FormInt64("supplier_id")); err != nil {
+		ctx.Flash.Error(err.Error())
+	}
+	ctx.Redirect(fmt.Sprintf("%s/odm/inquiries/%d", setting.AppSubURL, id))
+}
+
+// MaterialInquiryEffective chooses the effective unit price of an inquiry.
+func MaterialInquiryEffective(ctx *context.Context) {
+	id := ctx.PathParamInt64("inquiryID")
+	if err := odm_service.SetInquiryEffectiveQuote(ctx, ctx.Doer, id, ctx.FormInt64("quote_id")); err != nil {
+		ctx.Flash.Error(err.Error())
+	} else {
+		ctx.Flash.Success("已选定有效单价")
+	}
+	ctx.Redirect(fmt.Sprintf("%s/odm/inquiries/%d", setting.AppSubURL, id))
+}
+
 func MaterialInquiryUpdate(ctx *context.Context) {
 	id := ctx.PathParamInt64("inquiryID")
 	status := ctx.FormTrim("status")
@@ -235,8 +262,7 @@ func MaterialInquiryUpdate(ctx *context.Context) {
 		return
 	}
 	if err := odm_service.ChangeInquiryStatus(ctx, ctx.Doer, id, status); err != nil {
-		ctx.HTTPError(http.StatusBadRequest, err.Error())
-		return
+		ctx.Flash.Error(err.Error())
 	}
 	ctx.Redirect(fmt.Sprintf("%s/odm/inquiries/%d", setting.AppSubURL, id))
 }

@@ -319,6 +319,10 @@ func completeProcessTask(ctx context.Context, doer *user_model.User, taskID int6
 	if summary.Open > 0 {
 		return fmt.Errorf("仍有 %d 个未关闭的工程工单，不能完成任务", summary.Open)
 	}
+	// T09: same inquiry check as CompleteProjectTaskBy.
+	if err := ensureTaskInquiryCompleted(ctx, task); err != nil {
+		return err
+	}
 
 	// 2. Lock and re-read the requirement when the task backfills it.
 	var requirement *odm_model.ProjectRequirement

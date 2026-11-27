@@ -206,5 +206,15 @@ SELECT 'TARGET-T09-BOM-TASK-SOURCE' AS check_id,
  CASE WHEN (SELECT COUNT(*) FROM odm_project_task t LEFT JOIN odm_requirement_bom rb ON rb.requirement_id=t.requirement_id AND rb.material_id=t.source_id
   WHERE t.source_object='material' AND rb.id IS NULL)=0 THEN 'READY_FOR_REVIEW' ELSE 'REVIEW_SOURCE' END AS result;
 SELECT 'TARGET-T09-MATERIAL-SINGLE-OPEN-INQUIRY' AS check_id,
- CASE WHEN (SELECT COUNT(*) FROM (SELECT source_id FROM odm_project_task WHERE source_object='material'
-  AND task_status NOT IN ('completed','cancelled','rejected') GROUP BY source_id HAVING COUNT(*)>1) d)=0 THEN 'READY_FOR_REVIEW' ELSE 'REVIEW_DUPLICATE' END AS result;
+ CASE WHEN (SELECT COUNT(*) FROM (SELECT material_id FROM odm_material_inquiry WHERE status='processing'
+  GROUP BY material_id HAVING COUNT(*)>1) d)=0 THEN 'READY_FOR_REVIEW' ELSE 'REVIEW_DUPLICATE' END AS result;
+SELECT 'TARGET-T09-TASK-INQUIRY-COLUMNS' AS check_id,
+ CASE WHEN (SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE()
+  AND ((table_name='odm_project_task' AND column_name='material_inquiry_id') OR (table_name='odm_material_inquiry' AND column_name='effective_quote_id')))=2
+ THEN 'READY_FOR_REVIEW' ELSE 'BLOCKED_SCHEMA' END AS result;
+SELECT 'TARGET-T09-TASK-INQUIRY-LINK' AS check_id,
+ CASE WHEN (SELECT COUNT(*) FROM odm_project_task t LEFT JOIN odm_material_inquiry i ON i.id=t.material_inquiry_id
+  WHERE t.source_object='material' AND (i.id IS NULL OR i.material_id<>t.source_id))=0 THEN 'READY_FOR_REVIEW' ELSE 'REVIEW_LINK' END AS result;
+SELECT 'TARGET-T09-COMPLETED-TASK-INQUIRY' AS check_id,
+ CASE WHEN (SELECT COUNT(*) FROM odm_project_task t JOIN odm_material_inquiry i ON i.id=t.material_inquiry_id
+  WHERE t.task_status='completed' AND (i.status<>'completed' OR i.effective_quote_id=0))=0 THEN 'READY_FOR_REVIEW' ELSE 'REVIEW_COMPLETION' END AS result;

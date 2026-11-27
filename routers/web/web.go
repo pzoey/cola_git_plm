@@ -583,6 +583,8 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 	m.Get("/odm/inquiries/{inquiryID}", reqSignIn, odm.MaterialInquiryDetail)
 	m.Post("/odm/inquiries/{inquiryID}/status", reqSignIn, odm.MaterialInquiryUpdate)
 	m.Post("/odm/inquiries/{inquiryID}/suppliers/{supplierID}/quotes", reqSignIn, odm.MaterialQuoteCreate)
+	m.Post("/odm/inquiries/{inquiryID}/suppliers", reqSignIn, odm.MaterialInquirySupplierAdd)
+	m.Post("/odm/inquiries/{inquiryID}/effective-quote", reqSignIn, odm.MaterialInquiryEffective)
 	m.Get("/odm/materials/new", reqSignIn, odm.FrontMaterialForm)
 	m.Post("/odm/materials/new", reqSignIn, odm.FrontMaterialSave)
 	m.Get("/odm/materials/{id}/edit", reqSignIn, odm.FrontMaterialForm)

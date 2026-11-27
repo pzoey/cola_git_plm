@@ -580,6 +580,11 @@ func CompleteProjectTaskBy(
 				summary.Open,
 			)
 		}
+		// T09: an inquiry task completes only after its inquiry is completed
+		// with an effective unit price.
+		if err := ensureTaskInquiryCompleted(ctx, task); err != nil {
+			return err
+		}
 
 		previous := task.TaskStatus
 		task.TaskStatus = odm_model.ProjectTaskStatusCompleted

@@ -6,6 +6,7 @@ import (
 	"mime/multipart"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -19,7 +20,6 @@ type MaterialInquiryInput struct {
 	MaterialID                                      int64
 	Subject, Description, ExpectedQuoteDate, Remark string
 	SupplierIDs                                     []int64
-	AcknowledgeOngoing                              bool
 }
 
 func validInquiryDate(value string) bool {
@@ -32,6 +32,31 @@ func validInquiryDate(value string) bool {
 func lockInquiryMaterial(ctx context.Context, id int64) error {
 	_, err := db.GetEngine(ctx).Exec("UPDATE odm_material SET material_name = material_name WHERE id = ?", id)
 	return err
+}
+
+func newInquiryCode() string { return "RFQ-" + strings.ToUpper(uuid.NewString()) }
+
+// setMaterialInquiryStatusFromInquiry makes the material's inquiry status
+// follow its inquiry: a processing inquiry sets 询价中, a completed one
+// 已完成. Callers hold the material row lock.
+func setMaterialInquiryStatusFromInquiry(ctx context.Context, materialID int64, status string) error {
+	_, err := db.GetEngine(ctx).ID(materialID).Cols("inquiry_status").Update(&odm_model.Material{InquiryStatus: status})
+	return err
+}
+
+// ensureNoOtherProcessingInquiry enforces one processing inquiry per
+// material. exceptID is the inquiry being reopened (0 for a new one).
+// Callers hold the material row lock.
+func ensureNoOtherProcessingInquiry(ctx context.Context, materialID, exceptID int64) error {
+	other := new(odm_model.MaterialInquiry)
+	has, err := db.GetEngine(ctx).Where("material_id = ? AND status = ? AND id <> ?", materialID, odm_model.MaterialInquiryProcessing, exceptID).Asc("id").Get(other)
+	if err != nil {
+		return err
+	}
+	if has {
+		return fmt.Errorf("物料 %s 已有进行中的询价单（%s），请在该询价单中继续录入报价", inquiryMaterialLabel(ctx, materialID), other.InquiryCode)
+	}
+	return nil
 }
 
 // Every selected material creates its own inquiry and supplier participation.
@@ -89,22 +114,12 @@ func createMaterialInquiries(ctx context.Context, doer *user_model.User, product
 			if len(input.SupplierIDs) == 0 || len(input.SupplierIDs) > 100 {
 				return fmt.Errorf("请选择供应商，最多 100 个")
 			}
-			ongoing, err := db.GetEngine(tx).Where("material_id = ? AND status = ?", input.MaterialID, "processing").Exist(new(odm_model.MaterialInquiry))
+			// One processing inquiry per material, checked under the lock.
+			err := ensureNoOtherProcessingInquiry(tx, input.MaterialID, 0)
 			if err != nil {
 				return err
 			}
-			if ongoing && !input.AcknowledgeOngoing {
-				return fmt.Errorf("物料 #%d 已有进行中的询价，请明确确认后再次发起", input.MaterialID)
-			}
-			// T09: a material with an open inquiry task gets no new inquiry.
-			openTasks, err := odm_model.FindActiveMaterialInquiryTasks(tx, []int64{input.MaterialID})
-			if err != nil {
-				return err
-			}
-			if task := openTasks[input.MaterialID]; task != nil {
-				return fmt.Errorf("物料 %s 已有进行中的询价任务（%s）", inquiryMaterialLabel(tx, input.MaterialID), task.TaskCode)
-			}
-			inquiry := &odm_model.MaterialInquiry{InquiryCode: "RFQ-" + strings.ToUpper(uuid.NewString()), MaterialID: input.MaterialID, Subject: input.Subject, Description: strings.TrimSpace(input.Description), ExpectedQuoteDate: input.ExpectedQuoteDate, Remark: strings.TrimSpace(input.Remark), Status: "processing", CreatedBy: doer.ID}
+			inquiry := &odm_model.MaterialInquiry{InquiryCode: newInquiryCode(), MaterialID: input.MaterialID, Subject: input.Subject, Description: strings.TrimSpace(input.Description), ExpectedQuoteDate: input.ExpectedQuoteDate, Remark: strings.TrimSpace(input.Remark), Status: "processing", CreatedBy: doer.ID}
 			if _, err = db.GetEngine(tx).Insert(inquiry); err != nil {
 				return err
 			}
@@ -135,7 +150,7 @@ func createMaterialInquiries(ctx context.Context, doer *user_model.User, product
 					return err
 				}
 			}
-			if _, err = db.GetEngine(tx).ID(input.MaterialID).Cols("inquiry_status").Update(&odm_model.Material{InquiryStatus: "processing"}); err != nil {
+			if err = setMaterialInquiryStatusFromInquiry(tx, input.MaterialID, odm_model.MaterialInquiryProcessing); err != nil {
 				return err
 			}
 			result = append(result, inquiry)
@@ -192,6 +207,13 @@ func RecordMaterialQuote(ctx context.Context, doer *user_model.User, inquiryID, 
 		if _, err = db.GetEngine(tx).Insert(quote); err != nil {
 			return err
 		}
+		// A new revision of the supplier whose quote was chosen supersedes
+		// it: the effective unit price has to be chosen again.
+		if inquiry.Effective != nil && inquiry.Effective.SupplierID == supplierID {
+			if _, err = db.GetEngine(tx).Table("odm_material_inquiry").ID(inquiryID).Update(map[string]any{"effective_quote_id": 0}); err != nil {
+				return err
+			}
+		}
 		added, err = storeMaterialFiles(files, doer.ID, false)
 		if err != nil {
 			return err
@@ -228,6 +250,7 @@ func GetMaterialInquiry(ctx context.Context, doer *user_model.User, id int64) (*
 	if err = db.GetEngine(ctx).Where("inquiry_id = ?", id).Asc("supplier_id").Desc("revision").Find(&item.Quotes); err != nil {
 		return nil, err
 	}
+	item.Latest, item.Effective = compareInquiryQuotes(item.Quotes, item.EffectiveQuoteID)
 	for _, q := range item.Quotes {
 		q.Attachments, err = ListMaterialFiles(ctx, item.MaterialID, id, q.ID)
 		if err != nil {
@@ -276,7 +299,134 @@ func ChangeInquiryStatus(ctx context.Context, doer *user_model.User, id int64, s
 		if err = lockInquiryMaterial(tx, item.MaterialID); err != nil {
 			return err
 		}
-		_, err = db.GetEngine(tx).ID(id).Cols("status").Update(&odm_model.MaterialInquiry{Status: status})
+		// Reload under the lock.
+		if item, err = GetMaterialInquiry(tx, doer, id); err != nil {
+			return err
+		}
+		if status == odm_model.MaterialInquiryCompleted && item.Effective == nil {
+			return fmt.Errorf("请先选定有效单价，再完成询价单")
+		}
+		if status == odm_model.MaterialInquiryProcessing && item.Status != odm_model.MaterialInquiryProcessing {
+			if err = ensureNoOtherProcessingInquiry(tx, item.MaterialID, item.ID); err != nil {
+				return err
+			}
+		}
+		if _, err = db.GetEngine(tx).ID(id).Cols("status").Update(&odm_model.MaterialInquiry{Status: status}); err != nil {
+			return err
+		}
+		// The material's inquiry status follows its inquiry.
+		return setMaterialInquiryStatusFromInquiry(tx, item.MaterialID, status)
+	})
+}
+
+// compareInquiryQuotes returns the newest quoted revision of each supplier,
+// cheapest first, and the effective quote when it is still such a revision.
+func compareInquiryQuotes(quotes []*odm_model.MaterialInquirySupplier, effectiveID int64) ([]*odm_model.MaterialInquirySupplier, *odm_model.MaterialInquirySupplier) {
+	newest := map[int64]*odm_model.MaterialInquirySupplier{}
+	for _, q := range quotes {
+		if q.Revision <= 0 {
+			continue
+		}
+		if prior := newest[q.SupplierID]; prior == nil || q.Revision > prior.Revision {
+			newest[q.SupplierID] = q
+		}
+	}
+	latest := make([]*odm_model.MaterialInquirySupplier, 0, len(newest))
+	var effective *odm_model.MaterialInquirySupplier
+	for _, q := range newest {
+		latest = append(latest, q)
+		if effectiveID > 0 && q.ID == effectiveID {
+			effective = q
+		}
+	}
+	sort.Slice(latest, func(i, j int) bool {
+		a, _ := strconv.ParseFloat(latest[i].Price, 64)
+		b, _ := strconv.ParseFloat(latest[j].Price, 64)
+		if latest[i].Currency != latest[j].Currency {
+			return latest[i].Currency < latest[j].Currency
+		}
+		if a != b {
+			return a < b
+		}
+		return latest[i].SupplierID < latest[j].SupplierID
+	})
+	return latest, effective
+}
+
+// effectiveQuoteCurrency is the only currency an effective unit price may
+// have: product cost is calculated in CNY (PRD §24.3) and conversion rules
+// are not confirmed yet.
+const effectiveQuoteCurrency = "CNY"
+
+// SetInquiryEffectiveQuote chooses a supplier's newest quote revision as the
+// effective unit price of a processing inquiry.
+func SetInquiryEffectiveQuote(ctx context.Context, doer *user_model.User, inquiryID, quoteID int64) error {
+	return db.WithTx(ctx, func(tx context.Context) error {
+		item, err := GetMaterialInquiry(tx, doer, inquiryID)
+		if err != nil {
+			return err
+		}
+		if err = lockInquiryMaterial(tx, item.MaterialID); err != nil {
+			return err
+		}
+		if item, err = GetMaterialInquiry(tx, doer, inquiryID); err != nil {
+			return err
+		}
+		if item.Status != odm_model.MaterialInquiryProcessing {
+			return fmt.Errorf("已完成询价不能更改有效单价，请先重新开启")
+		}
+		var chosen *odm_model.MaterialInquirySupplier
+		for _, q := range item.Latest {
+			if q.ID == quoteID {
+				chosen = q
+			}
+		}
+		if chosen == nil {
+			return fmt.Errorf("只能选择各供应商最新的一次报价作为有效单价")
+		}
+		if chosen.Currency != effectiveQuoteCurrency {
+			return fmt.Errorf("有效单价须为 %s 报价", effectiveQuoteCurrency)
+		}
+		if price, err := strconv.ParseFloat(chosen.Price, 64); err != nil || price <= 0 {
+			return fmt.Errorf("报价金额须大于 0 才能作为有效单价")
+		}
+		if chosen.ValidUntil != "" && chosen.ValidUntil < time.Now().Format("2006-01-02") {
+			return fmt.Errorf("该报价已过有效期，不能作为有效单价")
+		}
+		_, err = db.GetEngine(tx).ID(inquiryID).Cols("effective_quote_id").Update(&odm_model.MaterialInquiry{EffectiveQuoteID: chosen.ID})
+		return err
+	})
+}
+
+// AddInquirySupplier adds an enabled supplier to a processing inquiry
+// (revision 0, awaiting a quote). Inquiries created for inquiry tasks start
+// without suppliers.
+func AddInquirySupplier(ctx context.Context, doer *user_model.User, inquiryID, supplierID int64) error {
+	return db.WithTx(ctx, func(tx context.Context) error {
+		item, err := GetMaterialInquiry(tx, doer, inquiryID)
+		if err != nil {
+			return err
+		}
+		if err = lockInquiryMaterial(tx, item.MaterialID); err != nil {
+			return err
+		}
+		if item, err = GetMaterialInquiry(tx, doer, inquiryID); err != nil {
+			return err
+		}
+		if item.Status != odm_model.MaterialInquiryProcessing {
+			return fmt.Errorf("已完成询价不能添加供应商，请先重新开启")
+		}
+		for _, q := range item.Quotes {
+			if q.SupplierID == supplierID {
+				return fmt.Errorf("该供应商已在本询价单中")
+			}
+		}
+		supplier, err := odm_model.GetSupplierByID(tx, supplierID)
+		if err != nil || supplier.Status != "enabled" {
+			return fmt.Errorf("供应商不存在或已停用")
+		}
+		quote := &odm_model.MaterialInquirySupplier{InquiryID: inquiryID, SupplierID: supplierID, SupplierName: supplier.SupplierName, Price: "0", Revision: 0, CreatedBy: doer.ID}
+		_, err = db.GetEngine(tx).Insert(quote)
 		return err
 	})
 }

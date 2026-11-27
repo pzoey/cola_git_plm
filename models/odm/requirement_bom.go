@@ -111,33 +111,9 @@ func ListRequirementBOMsByMaterial(ctx context.Context, requirementID, materialI
 // source is the material and source_id is the material ID.
 const InquiryTaskSourceObject = "material"
 
-// FindActiveMaterialInquiryTasks returns, per material, the oldest material
-// inquiry task that is still open (not completed, cancelled or rejected).
-func FindActiveMaterialInquiryTasks(ctx context.Context, materialIDs []int64) (map[int64]*ProjectTask, error) {
-	result := make(map[int64]*ProjectTask, len(materialIDs))
-	if len(materialIDs) == 0 {
-		return result, nil
-	}
-	items := make([]*ProjectTask, 0)
-	err := db.GetEngine(ctx).
-		Where("source_object = ?", InquiryTaskSourceObject).
-		In("source_id", materialIDs).
-		NotIn("task_status", ProjectTaskStatusCompleted, ProjectTaskStatusCancelled, ProjectTaskStatusRejected).
-		Asc("id").
-		Find(&items)
-	if err != nil {
-		return nil, fmt.Errorf("读取物料询价任务失败: %w", err)
-	}
-	for _, item := range items {
-		if _, ok := result[item.SourceID]; !ok {
-			result[item.SourceID] = item
-		}
-	}
-	return result, nil
-}
-
-// FindProcessingMaterialInquiries returns, per material, the oldest legacy
-// standalone inquiry whose status is still processing (询价中).
+// FindProcessingMaterialInquiries returns, per material, the inquiry whose
+// status is still processing (询价中). The server allows at most one per
+// material; the oldest is returned if older data has more.
 func FindProcessingMaterialInquiries(ctx context.Context, materialIDs []int64) (map[int64]*MaterialInquiry, error) {
 	result := make(map[int64]*MaterialInquiry, len(materialIDs))
 	if len(materialIDs) == 0 {

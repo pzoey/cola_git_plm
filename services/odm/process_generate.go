@@ -323,8 +323,8 @@ func generateRequirementProcess(ctx context.Context, initiator *user_model.User,
 	fill := &SchemaFillContext{Doer: initiator, Requirement: requirement}
 	generated := 0
 	kept := make([]*ProcessInstanceItem, 0, len(items))
-	// T09: one material has one inquiry task, so only one item of a
-	// requirement may be split by the chosen BOM lines (per material).
+	// T09: one material has one inquiry task per requirement, so only one
+	// item of a requirement may be split by the chosen BOM lines.
 	materialItem := ""
 	for _, item := range items {
 		sources, err := sourcesForProcessItem(ctx, fill, item)
@@ -336,7 +336,7 @@ func generateRequirementProcess(ctx context.Context, initiator *user_model.User,
 		}
 		if sources[0].Object == FillObjectMaterial {
 			if materialItem != "" {
-				return fmt.Errorf("行动项「%s」和「%s」都按 BOM 明细拆分；同一物料只能有一个询价任务，请在模板中只保留一个按 requirement.bom 默认填入的行动项", materialItem, item.Title)
+				return fmt.Errorf("行动项「%s」和「%s」都按 BOM 明细拆分；同一需求中一个物料只能有一个询价任务，请在模板中只保留一个按 requirement.bom 默认填入的行动项", materialItem, item.Title)
 			}
 			materialItem = item.Title
 		}
@@ -363,6 +363,15 @@ func generateRequirementProcess(ctx context.Context, initiator *user_model.User,
 			}
 			if source.Object == FillObjectLead && source.ID > 0 && task.LeadID == 0 {
 				task.LeadID = source.ID
+			}
+			// T09: an inquiry task refers to the material's processing
+			// inquiry, or to a new one created here.
+			if source.Object == FillObjectMaterial && source.ID > 0 {
+				inquiryID, err := linkTaskMaterialInquiry(ctx, initiator, source.ID, task.TaskTitle)
+				if err != nil {
+					return fmt.Errorf("生成行动项「%s」失败：%w", item.Title, err)
+				}
+				task.MaterialInquiryID = inquiryID
 			}
 			if item.Config != nil {
 				data, err := json.Marshal(item.Config)
