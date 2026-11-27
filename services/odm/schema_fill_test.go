@@ -5,7 +5,9 @@ package odm
 
 import (
 	"net/url"
+	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"gitea.dev/models/db"
 	odm_model "gitea.dev/models/odm"
@@ -124,6 +126,24 @@ func TestApplySchemaDefaultsKeepsFilledValues(t *testing.T) {
 	assert.Equal(t, false, empty["default_flag"])
 	_, hasNote := empty["note"]
 	assert.False(t, hasNote)
+}
+
+func TestJoinProcessSourceTaskTitle(t *testing.T) {
+	assert.Equal(t, "询价任务-物料A", joinProcessSourceTaskTitle("询价任务", "物料A"))
+	assert.Equal(t, "询价任务", joinProcessSourceTaskTitle("询价任务", ""))
+	assert.Equal(t, "线索甲", fillSourceFallback("线索甲", "LEAD-1", 9))
+	assert.Equal(t, "LEAD-1", fillSourceFallback("  ", "LEAD-1", 9))
+	assert.Equal(t, "9", fillSourceFallback("", "", 9))
+	assert.Equal(t, "9", fillSourceDisplayName(t.Context(), "unknown", 9), "unknown objects fall back to the id")
+
+	longBase := strings.Repeat("询", projectTaskTitleMaxRunes)
+	got := joinProcessSourceTaskTitle(longBase, "物料A")
+	assert.Equal(t, projectTaskTitleMaxRunes, utf8.RuneCountInString(got))
+	assert.Equal(t, strings.Repeat("询", projectTaskTitleMaxRunes-2)+"-物", got, "the template title is clipped so the separator and the start of the source name still fit")
+}
+
+func TestProcessSourceTaskTitleKeepsUnsplitTitle(t *testing.T) {
+	assert.Equal(t, "确认包材规格", processSourceTaskTitle(t.Context(), "确认包材规格", SchemaFillSourceRef{}))
 }
 
 func publishTaskTestSchema(t *testing.T, env *taskTestEnv, raw string) int {
@@ -276,7 +296,9 @@ func TestProcessGenerateSplitsByLeadSources(t *testing.T) {
 	oneTasks, err := ListRequirementTasks(ctx, env.Doer, one)
 	require.NoError(t, err)
 	require.Len(t, oneTasks, 2, "one source record still yields one task per template item")
+	oneTitles := make([]string, 0, len(oneTasks))
 	for _, task := range oneTasks {
+		oneTitles = append(oneTitles, task.TaskTitle)
 		assert.Equal(t, FillObjectLead, task.SourceObject)
 		assert.Equal(t, lead1.ID, task.SourceID)
 		assert.Equal(t, lead1.ID, task.LeadID)
@@ -284,6 +306,7 @@ func TestProcessGenerateSplitsByLeadSources(t *testing.T) {
 		assert.Equal(t, "线索甲", decodeRequirementExt(task.ExtJSON)["source_lead_name"])
 		assert.Equal(t, env.Version.ID, extNumber(t, task.ExtJSON, "source_version_id"))
 	}
+	assert.ElementsMatch(t, []string{"确认包材规格-线索甲", "联系供应商询价-线索甲"}, oneTitles, "a single matched many-source still appends the source name")
 
 	// Three already linked leads produce three tasks per template item.
 	requirement, err := CreateRequirement(ctx, RequirementInput{
@@ -301,12 +324,19 @@ func TestProcessGenerateSplitsByLeadSources(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, tasks, 6, "two template items times three source records")
 	byLead := map[int64]int{}
+	titles := make([]string, 0, len(tasks))
 	for _, task := range tasks {
+		titles = append(titles, task.TaskTitle)
 		assert.Equal(t, FillObjectLead, task.SourceObject)
 		byLead[task.SourceID]++
 		assert.Equal(t, task.SourceID, extNumber(t, task.ExtJSON, "source_lead_id"))
 		assert.Equal(t, task.SourceID, task.LeadID)
 	}
+	assert.ElementsMatch(t, []string{
+		"确认包材规格-线索甲", "联系供应商询价-线索甲",
+		"确认包材规格-线索乙", "联系供应商询价-线索乙",
+		"确认包材规格-线索丙", "联系供应商询价-线索丙",
+	}, titles, "split titles only include the source object that caused the split")
 	assert.Equal(t, 2, byLead[lead1.ID])
 	assert.Equal(t, 2, byLead[lead2.ID])
 	assert.Equal(t, 2, byLead[lead3.ID])

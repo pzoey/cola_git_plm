@@ -344,7 +344,7 @@ func generateRequirementProcess(ctx context.Context, initiator *user_model.User,
 			due, _ := ParseDate(item.DueDate)
 			task := &odm_model.ProjectTask{
 				TaskCode:   fmt.Sprintf("ODM-TASK-%d", time.Now().UnixNano()+int64(generated)),
-				TaskTitle:  item.Title,
+				TaskTitle:  processSourceTaskTitle(ctx, item.Title, source),
 				TaskTypeID: item.TaskTypeID, WorkGoal: item.WorkGoal, AcceptanceCriteria: item.AcceptanceCriteria,
 				RequirementID: requirement.ID, InitiatorID: initiator.ID, AssigneeID: item.AssigneeID,
 				StartedAt: start, DueAt: due,

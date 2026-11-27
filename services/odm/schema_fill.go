@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	odm_model "gitea.dev/models/odm"
 	user_model "gitea.dev/models/user"
@@ -36,6 +37,13 @@ const (
 	FillObjectProduct        = "product"
 	FillObjectProductVersion = "product_version"
 	FillObjectBrand          = "brand"
+	// FillObjectMaterial is registered for display names so T09 can reuse it
+	// when BOM or material paths are added. It is not in the first-version
+	// relation catalog.
+	FillObjectMaterial = "material"
+
+	projectTaskTitleMaxRunes  = 255
+	processTaskTitleSeparator = "-"
 )
 
 // SchemaRelationField is a readable terminal field of a relation object.
@@ -913,4 +921,155 @@ func encodeExtJSON(values map[string]any) (string, error) {
 		return "", fmt.Errorf("序列化扩展字段失败：%w", err)
 	}
 	return string(encoded), nil
+}
+
+// processSourceTaskTitle builds the title of a generated action item. When
+// the item is expanded from a many-relation source (even if only one record
+// matched), the title is "模板项标题-来源对象显示名". Only the object that
+// caused the split is appended; other related objects are not. Items without
+// a many-relation keep the original title. The result is clipped to the task
+// title column length.
+func processSourceTaskTitle(ctx context.Context, itemTitle string, source SchemaFillSourceRef) string {
+	itemTitle = strings.TrimSpace(itemTitle)
+	if source.Object == "" || source.ID <= 0 {
+		return clipRunes(itemTitle, projectTaskTitleMaxRunes)
+	}
+	return joinProcessSourceTaskTitle(itemTitle, fillSourceDisplayName(ctx, source.Object, source.ID))
+}
+
+func joinProcessSourceTaskTitle(itemTitle, sourceName string) string {
+	itemTitle = strings.TrimSpace(itemTitle)
+	sourceName = strings.TrimSpace(sourceName)
+	if sourceName == "" {
+		return clipRunes(itemTitle, projectTaskTitleMaxRunes)
+	}
+	// Keep as much of the template title as possible, then "-", then as much
+	// of the source name as still fits. Reserve one rune for the separator
+	// and one for the name.
+	if utf8.RuneCountInString(itemTitle)+utf8.RuneCountInString(processTaskTitleSeparator)+utf8.RuneCountInString(sourceName) <= projectTaskTitleMaxRunes {
+		return itemTitle + processTaskTitleSeparator + sourceName
+	}
+	maxBase := projectTaskTitleMaxRunes - utf8.RuneCountInString(processTaskTitleSeparator) - 1
+	if maxBase < 0 {
+		maxBase = 0
+	}
+	itemTitle = clipRunes(itemTitle, maxBase)
+	remain := projectTaskTitleMaxRunes - utf8.RuneCountInString(itemTitle) - utf8.RuneCountInString(processTaskTitleSeparator)
+	if remain < 0 {
+		remain = 0
+	}
+	return itemTitle + processTaskTitleSeparator + clipRunes(sourceName, remain)
+}
+
+func clipRunes(text string, max int) string {
+	if max <= 0 || text == "" {
+		return ""
+	}
+	if utf8.RuneCountInString(text) <= max {
+		return text
+	}
+	runes := []rune(text)
+	return string(runes[:max])
+}
+
+type schemaFillSourceNamer func(ctx context.Context, id int64) (name, code string, err error)
+
+func fillSourceFallback(name, code string, id int64) string {
+	if label := strings.TrimSpace(name); label != "" {
+		return label
+	}
+	if label := strings.TrimSpace(code); label != "" {
+		return label
+	}
+	if id > 0 {
+		return strconv.FormatInt(id, 10)
+	}
+	return ""
+}
+
+// fillSourceNamers maps a source object to its display name and business
+// number. T09 can add or replace the material namer when BOM inquiry lands.
+var fillSourceNamers = map[string]schemaFillSourceNamer{
+	FillObjectLead:           fillLeadSourceName,
+	FillObjectCustomer:       fillCustomerSourceName,
+	FillObjectProject:        fillProjectSourceName,
+	FillObjectProduct:        fillProductSourceName,
+	FillObjectProductVersion: fillProductVersionSourceName,
+	FillObjectBrand:          fillBrandSourceName,
+	FillObjectMaterial:       fillMaterialSourceName,
+}
+
+func fillSourceDisplayName(ctx context.Context, object string, id int64) string {
+	if id <= 0 {
+		return ""
+	}
+	if namer := fillSourceNamers[object]; namer != nil {
+		name, code, err := namer(ctx, id)
+		if err == nil {
+			if label := fillSourceFallback(name, code, 0); label != "" {
+				return label
+			}
+		}
+	}
+	return fillSourceFallback("", "", id)
+}
+
+func fillLeadSourceName(ctx context.Context, id int64) (string, string, error) {
+	lead, err := odm_model.GetLeadByID(ctx, id)
+	if err != nil {
+		return "", "", err
+	}
+	return lead.Name, lead.LeadCode, nil
+}
+
+func fillCustomerSourceName(ctx context.Context, id int64) (string, string, error) {
+	customer, err := odm_model.GetCustomerByID(ctx, id)
+	if err != nil {
+		return "", "", err
+	}
+	return customer.CustomerName, customer.CustomerCode, nil
+}
+
+func fillProjectSourceName(ctx context.Context, id int64) (string, string, error) {
+	project, err := odm_model.GetProjectByID(ctx, id)
+	if err != nil {
+		return "", "", err
+	}
+	return project.ProjectName, project.ProjectCode, nil
+}
+
+func fillProductSourceName(ctx context.Context, id int64) (string, string, error) {
+	product, err := odm_model.GetProductByID(ctx, id)
+	if err != nil {
+		return "", "", err
+	}
+	return product.ProductName, product.ProductCode, nil
+}
+
+func fillProductVersionSourceName(ctx context.Context, id int64) (string, string, error) {
+	version, err := odm_model.GetProductVersionByID(ctx, id)
+	if err != nil {
+		return "", "", err
+	}
+	name := version.VersionName
+	if strings.TrimSpace(name) == "" {
+		name = version.VersionCode
+	}
+	return name, version.VersionCode, nil
+}
+
+func fillBrandSourceName(ctx context.Context, id int64) (string, string, error) {
+	brand, err := odm_model.GetBrandByID(ctx, id)
+	if err != nil {
+		return "", "", err
+	}
+	return brand.BrandName, "", nil
+}
+
+func fillMaterialSourceName(ctx context.Context, id int64) (string, string, error) {
+	material, err := odm_model.GetMaterialByID(ctx, id)
+	if err != nil {
+		return "", "", err
+	}
+	return material.MaterialName, material.MaterialCode, nil
 }
