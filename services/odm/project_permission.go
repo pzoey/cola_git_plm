@@ -47,3 +47,30 @@ func EnsureCanReadProject(ctx context.Context, doer *user_model.User, projectID 
 	}
 	return nil
 }
+
+// CanReadProjectTask checks task visibility without assuming an opportunity.
+// Since T04 a task may hang only on a requirement or a lead (project_id = 0),
+// so such tasks use the project_task data scope, which also covers requirement
+// visibility. Tasks with an opportunity keep the project gate used by detail.
+func CanReadProjectTask(ctx context.Context, doer *user_model.User, task *odm_model.ProjectTask) (bool, error) {
+	if task == nil || doer == nil || doer.ID <= 0 {
+		return false, nil
+	}
+	if task.ProjectID > 0 {
+		return CanReadProject(ctx, doer, task.ProjectID)
+	}
+	return CanReadData(ctx, doer, "project_task", task.ID)
+}
+
+// EnsureCanReadProjectTask returns ErrDataScopeDenied for an invisible task,
+// so callers can render 403/404 or degrade instead of a server error.
+func EnsureCanReadProjectTask(ctx context.Context, doer *user_model.User, task *odm_model.ProjectTask) error {
+	ok, err := CanReadProjectTask(ctx, doer, task)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return ErrDataScopeDenied
+	}
+	return nil
+}

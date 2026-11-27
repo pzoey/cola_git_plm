@@ -1,6 +1,7 @@
 package odm
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -98,8 +99,13 @@ func TaskDetail(ctx *context.Context) {
 	assignTaskPageData(ctx, detail)
 	history, err := odm_service.TaskWorkspaceHistory(ctx, ctx.Doer, detail.Task.ID)
 	if err != nil {
-		ctx.ServerErrorAuto(err)
-		return
+		if !errors.Is(err, odm_service.ErrDataScopeDenied) {
+			ctx.ServerErrorAuto(err)
+			return
+		}
+		// The page itself is already authorized by loadTaskDetail; a denied
+		// history panel just stays empty instead of failing the whole page.
+		history = []odm_service.WorkspaceHistoryItem{}
 	}
 	ctx.Data["WorkspaceHistory"] = history
 	ctx.HTML(http.StatusOK, tplTaskDetail)

@@ -24,7 +24,7 @@ func ProductWorkbenchTasks(ctx context.Context, doer *user_model.User, versionID
 	}
 	visible := tasks[:0]
 	for _, task := range tasks {
-		ok, err := CanReadProject(ctx, doer, task.ProjectID)
+		ok, err := CanReadProjectTask(ctx, doer, task)
 		if err != nil {
 			return nil, err
 		}
@@ -116,7 +116,7 @@ func decorateWorkspaceHistory(ctx context.Context, doer *user_model.User, w *odm
 	}
 	if w.TaskID > 0 {
 		if task, err := GetProjectTaskByID(ctx, w.TaskID); err == nil {
-			ok, err := CanReadProject(ctx, doer, task.ProjectID)
+			ok, err := CanReadProjectTask(ctx, doer, task)
 			if err != nil {
 				return WorkspaceHistoryItem{}, err
 			}
@@ -141,7 +141,7 @@ func TaskWorkspaceHistory(ctx context.Context, doer *user_model.User, taskID int
 	if err != nil {
 		return nil, err
 	}
-	if err := EnsureCanReadProject(ctx, doer, task.ProjectID); err != nil {
+	if err := EnsureCanReadProjectTask(ctx, doer, task); err != nil {
 		return nil, err
 	}
 	rows := make([]*odm_model.CommitWorkspace, 0)

@@ -64,3 +64,25 @@ func TestTaskWorkspaceHistoryVisibilityAndDrafts(t *testing.T) {
 		require.Equal(t, env.Version.ID, item.Workspace.ProductVersionID)
 	}
 }
+
+// A task without an opportunity (project_id = 0, T04) must not turn the
+// workspace history into a server error; it uses the task data scope.
+func TestTaskWorkspaceHistoryWithoutProject(t *testing.T) {
+	env := setupTaskTestEnv(t)
+	ctx := t.Context()
+	task := newWorkTask(env, "无机会点任务")
+	task.TaskCode = "HISTORY-NOPROJECT"
+	task.ProjectID = 0
+	_, err := db.GetEngine(ctx).Insert(task)
+	require.NoError(t, err)
+
+	_, err = TaskWorkspaceHistory(ctx, nil, task.ID)
+	require.ErrorIs(t, err, ErrDataScopeDenied)
+
+	history, err := TaskWorkspaceHistory(ctx, env.Doer, task.ID)
+	if err != nil {
+		require.ErrorIs(t, err, ErrDataScopeDenied)
+	} else {
+		require.Empty(t, history)
+	}
+}

@@ -226,7 +226,7 @@ func LinkWorkspaceTask(ctx context.Context, doer *user_model.User, productID, ve
 		if err != nil {
 			return err
 		}
-		if err := EnsureCanReadProject(tx, doer, task.ProjectID); err != nil {
+		if err := EnsureCanReadProjectTask(tx, doer, task); err != nil {
 			return err
 		}
 		if task.ProductVersionID != versionID || task.ProductID != productID {
