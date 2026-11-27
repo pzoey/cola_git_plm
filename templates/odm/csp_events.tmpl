@@ -1,0 +1,43 @@
+{{/* ODM inline event replacements. The page CSP only runs scripts with a
+nonce, so inline on* attributes are ignored by the browser; elements carry
+data attributes instead and this script binds them by delegation:
+- data-odm-confirm="text" on a form (submit) or a button/link (click): ask first
+- data-odm-autosubmit on a select: submit its form on change ("request" uses requestSubmit)
+- data-odm-remove-parent on a button: remove its parent element on click */}}
+<script nonce="{{ctx.CspScriptNonce}}">
+(function () {
+	if (window.odmCspEventsBound) return;
+	window.odmCspEventsBound = true;
+	document.addEventListener('submit', function (event) {
+		const form = event.target;
+		if (!(form instanceof HTMLFormElement) || !form.hasAttribute('data-odm-confirm')) return;
+		if (!window.confirm(form.getAttribute('data-odm-confirm'))) {
+			event.preventDefault();
+			event.stopImmediatePropagation();
+		}
+	}, true);
+	document.addEventListener('click', function (event) {
+		const target = event.target instanceof Element ? event.target : null;
+		if (!target) return;
+		const confirmEl = target.closest('button[data-odm-confirm],a[data-odm-confirm],input[data-odm-confirm]');
+		if (confirmEl && !window.confirm(confirmEl.getAttribute('data-odm-confirm'))) {
+			event.preventDefault();
+			event.stopImmediatePropagation();
+			return;
+		}
+		const removeEl = target.closest('[data-odm-remove-parent]');
+		if (removeEl && removeEl.parentElement) {
+			removeEl.parentElement.remove();
+		}
+	}, true);
+	document.addEventListener('change', function (event) {
+		const select = event.target;
+		if (!(select instanceof Element) || !select.hasAttribute('data-odm-autosubmit') || !select.form) return;
+		if (select.getAttribute('data-odm-autosubmit') === 'request' && select.form.requestSubmit) {
+			select.form.requestSubmit();
+		} else {
+			select.form.submit();
+		}
+	});
+})();
+</script>

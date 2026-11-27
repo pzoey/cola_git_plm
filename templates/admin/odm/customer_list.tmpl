@@ -84,7 +84,7 @@
 						<form method="post"
 							action="{{AppSubUrl}}/-/admin/odm/customers/{{.ID}}/delete"
 							style="display:inline;"
-							onsubmit="return confirm('确定删除该客户吗？');">
+							data-odm-confirm="确定删除该客户吗？">
 							{{$.CsrfTokenHtml}}
 							<button class="ui tiny basic red button" type="submit">删除</button>
 						</form>

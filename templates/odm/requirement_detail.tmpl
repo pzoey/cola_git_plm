@@ -140,7 +140,7 @@
 													{{else if and $t.CanRelease $t.StartCheck (not $t.StartCheck.Ready)}}
 														<button class="ui mini disabled button" type="button" disabled title="启动条件未满足，暂不能下达">正式下达</button>
 													{{else if $t.CanRelease}}
-														<form class="tw-inline" method="post" action="{{AppSubUrl}}/odm/tasks/{{$t.ID}}/release?from=requirement" onsubmit="return confirm('确定正式下达该任务？下达后进入处理人的待办。');">
+														<form class="tw-inline" method="post" action="{{AppSubUrl}}/odm/tasks/{{$t.ID}}/release?from=requirement" data-odm-confirm="确定正式下达该任务？下达后进入处理人的待办。">
 															{{$.CsrfTokenHtml}}
 															<button class="ui mini primary button" type="submit">正式下达</button>
 														</form>
@@ -171,7 +171,7 @@
 											<td>{{$item.ConversionRate}}%</td>
 											<td>{{$item.StatusLabel}}</td>
 											<td class="right aligned">
-												<form method="post" action="{{AppSubUrl}}/odm/requirements/{{$.Requirement.ID}}/leads/{{$item.ID}}/unlink" onsubmit="return confirm('确认解除该线索与需求的关联？');">
+												<form method="post" action="{{AppSubUrl}}/odm/requirements/{{$.Requirement.ID}}/leads/{{$item.ID}}/unlink" data-odm-confirm="确认解除该线索与需求的关联？">
 													{{$.CsrfTokenHtml}}
 													<button class="ui mini basic button" type="submit">解除关联</button>
 												</form>

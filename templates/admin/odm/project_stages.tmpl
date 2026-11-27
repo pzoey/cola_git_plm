@@ -42,7 +42,7 @@
 				<button class="ui button" type="submit">保存阶段</button>
 			</form>
 			{{if $stage.CanDelete}}
-			<form class="ui form tw-mt-2" method="post" action="{{AppSubUrl}}/-/admin/odm/project-stages/{{$stage.ID}}/delete" onsubmit="return confirm('确定删除该阶段？');">
+			<form class="ui form tw-mt-2" method="post" action="{{AppSubUrl}}/-/admin/odm/project-stages/{{$stage.ID}}/delete" data-odm-confirm="确定删除该阶段？">
 				{{$.CsrfTokenHtml}}
 				<button class="ui red button" type="submit">删除阶段</button>
 			</form>

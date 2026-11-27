@@ -22,7 +22,7 @@
 				{{else if and .CanReleaseTask .TaskStartCheck (not .TaskStartCheck.Ready)}}
 					<button class="ui disabled button" type="button" disabled title="启动条件未满足，暂不能下达">正式下达</button>
 				{{else if .CanReleaseTask}}
-					<form method="post" action="{{AppSubUrl}}/odm/tasks/{{.Task.ID}}/release" onsubmit="return confirm('确定正式下达该任务？下达后进入处理人的待办。');">
+					<form method="post" action="{{AppSubUrl}}/odm/tasks/{{.Task.ID}}/release" data-odm-confirm="确定正式下达该任务？下达后进入处理人的待办。">
 						{{.CsrfTokenHtml}}<button class="ui primary button" type="submit">正式下达</button>
 					</form>
 				{{end}}
@@ -33,12 +33,12 @@
 					{{if .TaskCompletion}}
 					<a class="ui primary button" href="#odm-task-complete">完成任务</a>
 					{{else}}
-					<form method="post" action="{{AppSubUrl}}/odm/tasks/{{.Task.ID}}/complete" onsubmit="return confirm('确定完成该任务？');">
+					<form method="post" action="{{AppSubUrl}}/odm/tasks/{{.Task.ID}}/complete" data-odm-confirm="确定完成该任务？">
 						{{.CsrfTokenHtml}}<button class="ui primary button" type="submit">完成任务</button>
 					</form>
 					{{end}}
 					{{end}}
-					<form method="post" action="{{AppSubUrl}}/odm/tasks/{{.Task.ID}}/cancel" onsubmit="return confirm('确定取消该任务？');">
+					<form method="post" action="{{AppSubUrl}}/odm/tasks/{{.Task.ID}}/cancel" data-odm-confirm="确定取消该任务？">
 						{{.CsrfTokenHtml}}<button class="ui button" type="submit">取消任务</button>
 					</form>
 				{{end}}

@@ -99,7 +99,7 @@
 										<td>{{if eq .Status "open"}}待跟进{{else if eq .Status "in_progress"}}处理中{{else if eq .Status "closed"}}已关闭{{else}}{{.Status}}{{end}}</td>
 										<td>{{DateUtils.AbsoluteShort .UpdatedAt}}</td>
 										<td class="right aligned">
-											<form method="post" action="{{AppSubUrl}}/odm/leads/{{$.Lead.ID}}/requirements/{{.ID}}/unlink" onsubmit="return confirm('确认解除该需求与线索的关联？');">
+											<form method="post" action="{{AppSubUrl}}/odm/leads/{{$.Lead.ID}}/requirements/{{.ID}}/unlink" data-odm-confirm="确认解除该需求与线索的关联？">
 												{{$.CsrfTokenHtml}}
 												<button class="ui mini basic button" type="submit">解除关联</button>
 											</form>
@@ -231,7 +231,7 @@
 				<section class="ui segment odm-panel odm-requirement-panel">
 					<div class="odm-panel-header"><h2 class="odm-panel-title">删除线索</h2></div>
 					<p class="text grey tw-text-sm">若线索已关联工作任务，则不能删除。解除关联或删除任务后方可删除线索。</p>
-					<form method="post" action="{{AppSubUrl}}/odm/leads/{{.Lead.ID}}/delete" onsubmit="return confirm('\u786e\u8ba4\u5220\u9664\u8be5\u7ebf\u7d22\uff1f\u8fdb\u5c55\u8bb0\u5f55\u5c06\u4e00\u5e76\u5220\u9664\u3002');">
+					<form method="post" action="{{AppSubUrl}}/odm/leads/{{.Lead.ID}}/delete" data-odm-confirm="确认删除该线索？进展记录将一并删除。">
 						{{.CsrfTokenHtml}}
 						<button class="ui basic red button" type="submit">删除线索</button>
 					</form>

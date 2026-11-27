@@ -473,7 +473,7 @@
                                                     <input type="hidden" name="user_id" value="{{$member.UserID}}">
                                                     <button class="ui mini basic button"
                                                         type="submit"
-                                                        onclick="return confirm('确定将该成员设为团队负责人？');">
+                                                        data-odm-confirm="确定将该成员设为团队负责人？">
                                                         设为负责人
                                                     </button>
                                                 </form>
@@ -484,7 +484,7 @@
                                                     <input type="hidden" name="version_id" value="{{$.CurrentVersionID}}">
                                                     <button class="ui mini basic red button"
                                                         type="submit"
-                                                        onclick="return confirm('确定移除该团队成员？');">
+                                                        data-odm-confirm="确定移除该团队成员？">
                                                         移除
                                                     </button>
                                                 </form>
@@ -612,11 +612,11 @@
                                             <div class="tw-flex tw-gap-2 tw-flex-wrap">
                                                 <form method="post" action="{{AppSubUrl}}/odm/products/{{$.Product.ID}}/releases/{{.ID}}/approve">
                                                     <input type="hidden" name="_csrf" value="{{$.CsrfToken}}">
-                                                    <button class="ui mini primary button" type="submit" onclick="return confirm('确认审批通过并创建正式发布标签？');">通过</button>
+                                                    <button class="ui mini primary button" type="submit" data-odm-confirm="确认审批通过并创建正式发布标签？">通过</button>
                                                 </form>
                                                 <form method="post" action="{{AppSubUrl}}/odm/products/{{$.Product.ID}}/releases/{{.ID}}/reject">
                                                     <input type="hidden" name="_csrf" value="{{$.CsrfToken}}">
-                                                    <button class="ui mini button" type="submit" onclick="return confirm('确认拒绝本次发版？');">拒绝</button>
+                                                    <button class="ui mini button" type="submit" data-odm-confirm="确认拒绝本次发版？">拒绝</button>
                                                 </form>
                                             </div>
                                         {{end}}

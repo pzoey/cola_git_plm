@@ -62,7 +62,6 @@
 				<label>数据类型</label>
 				<select name="data_type"
 					id="attribute-data-type"
-					onchange="updateAttributeType()"
 					{{if .Attribute}}disabled{{end}}
 					required>
 					<option value="">请选择数据类型</option>
@@ -110,7 +109,7 @@
 									value="{{.Label}}" placeholder="显示名称">
 								<button type="button"
 									class="ui icon basic button"
-									onclick="this.parentElement.remove()">
+									data-odm-remove-parent>
 									{{svg "octicon-trash"}}
 								</button>
 							</div>
@@ -120,7 +119,7 @@
 					</div>
 
 					<button type="button" class="ui small basic button"
-						onclick="addAttributeOption()">
+						data-attribute-add-option>
 						{{svg "octicon-plus"}}
 						添加选项
 					</button>
@@ -262,7 +261,7 @@ function addAttributeOption() {
 		<input type="text" name="option_value[]" placeholder="选项值">
 		<input type="text" name="option_label[]" placeholder="显示名称">
 		<button type="button" class="ui icon basic button"
-			onclick="this.parentElement.remove()">
+			data-odm-remove-parent>
 			<svg class="svg octicon-trash" width="16" height="16"
 				aria-hidden="true"></svg>
 		</button>
@@ -271,6 +270,8 @@ function addAttributeOption() {
 	container.appendChild(row);
 }
 
+document.getElementById('attribute-data-type').addEventListener('change', updateAttributeType);
+document.querySelector('[data-attribute-add-option]').addEventListener('click', addAttributeOption);
 document.addEventListener('DOMContentLoaded', updateAttributeType);
 </script>
 

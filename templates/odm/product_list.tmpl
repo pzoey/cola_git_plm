@@ -37,7 +37,7 @@
 				</div>
 				<div class="odm-project-filter-select">
 					<label class="tw-sr-only" for="odm-product-sort">排序</label>
-					<select id="odm-product-sort" name="sort" onchange="this.form.requestSubmit()">
+					<select id="odm-product-sort" name="sort" data-odm-autosubmit="request">
 						<option value="recentupdate" {{if eq .SortType "recentupdate"}}selected{{end}}>最近更新</option>
 						<option value="newest" {{if eq .SortType "newest"}}selected{{end}}>创建时间</option>
 						<option value="alphabetically" {{if eq .SortType "alphabetically"}}selected{{end}}>名称</option>

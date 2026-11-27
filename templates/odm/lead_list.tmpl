@@ -37,7 +37,7 @@
 				</div>
 				<div class="odm-project-filter-select">
 					<label class="tw-sr-only" for="odm-lead-status">线索状态</label>
-					<select id="odm-lead-status" name="status" onchange="this.form.submit()">
+					<select id="odm-lead-status" name="status" data-odm-autosubmit>
 						<option value="" {{if eq .Status ""}}selected{{end}}>全部状态</option>
 						<option value="open" {{if eq .Status "open"}}selected{{end}}>待跟进</option>
 						<option value="in_progress" {{if eq .Status "in_progress"}}selected{{end}}>推进中</option>

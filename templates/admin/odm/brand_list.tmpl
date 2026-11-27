@@ -93,7 +93,7 @@
 						<form method="post"
 							action="{{AppSubUrl}}/-/admin/odm/brands/{{.ID}}/delete"
 							style="display:inline;"
-							onsubmit="return confirm('确定删除该品牌吗？已被机会点引用的品牌将无法删除。');">
+							data-odm-confirm="确定删除该品牌吗？已被机会点引用的品牌将无法删除。">
 							{{$.CsrfTokenHtml}}
 							<button class="ui tiny basic red button" type="submit">删除</button>
 						</form>

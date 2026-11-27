@@ -42,7 +42,7 @@
 				</div>
 				<div class="odm-project-filter-select">
 					<label class="tw-sr-only" for="odm-task-status">任务状态</label>
-					<select id="odm-task-status" name="status" onchange="this.form.submit()">
+					<select id="odm-task-status" name="status" data-odm-autosubmit>
 						<option value="open" {{if eq .Status "open"}}selected{{end}}>进行中</option>
 						<option value="planned" {{if eq .Status "planned"}}selected{{end}}>计划中（未下达）</option>
 						<option value="done" {{if eq .Status "done"}}selected{{end}}>已结束</option>

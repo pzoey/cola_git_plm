@@ -37,7 +37,7 @@
 				</div>
 				<div class="odm-project-filter-select">
 					<label class="tw-sr-only" for="odm-project-stage">业务阶段</label>
-					<select id="odm-project-stage" name="stage" onchange="this.form.submit()">
+					<select id="odm-project-stage" name="stage" data-odm-autosubmit>
 						<option value="" {{if eq .Stage ""}}selected{{end}}>全部业务阶段</option>
 						<option value="demand" {{if eq .Stage "demand"}}selected{{end}}>客户需求</option>
 						<option value="assessment" {{if eq .Stage "assessment"}}selected{{end}}>评估评审</option>
@@ -51,7 +51,7 @@
 				</div>
 				<div class="odm-project-filter-select">
 					<label class="tw-sr-only" for="odm-project-status">机会点执行状态</label>
-					<select id="odm-project-status" name="status" onchange="this.form.submit()">
+					<select id="odm-project-status" name="status" data-odm-autosubmit>
 						<option value="" {{if eq .Status ""}}selected{{end}}>全部执行状态</option>
 						<option value="pending_followup" {{if eq .Status "pending_followup"}}selected{{end}}>待跟进</option>
 						<option value="not_started" {{if eq .Status "not_started"}}selected{{end}}>未开始</option>

@@ -108,14 +108,14 @@
 								<input type="hidden" name="status" value="disabled">
 								<button type="submit"
 									class="ui mini basic button"
-									onclick="return confirm('确定停用该属性吗？')">
+									data-odm-confirm="确定停用该属性吗？">
 									停用
 								</button>
 							{{else}}
 								<input type="hidden" name="status" value="enabled">
 								<button type="submit"
 									class="ui mini basic button"
-									onclick="return confirm('确定启用该属性吗？')">
+									data-odm-confirm="确定启用该属性吗？">
 									启用
 								</button>
 							{{end}}
