@@ -82,6 +82,43 @@ type TaskCompletionForm struct {
 	RequirementVersion string
 }
 
+// EnsureCanCompleteProjectTask checks who may complete a task: its assignee
+// or a site administrator, who must also be able to read the requirement the
+// task belongs to. The task template only limits which requirement fields a
+// completion may write; it never grants the right to complete. requirement
+// may be nil; it is then loaded from the task.
+func EnsureCanCompleteProjectTask(ctx context.Context, doer *user_model.User, task *odm_model.ProjectTask, requirement *odm_model.ProjectRequirement) error {
+	if doer == nil || doer.ID <= 0 {
+		return fmt.Errorf("当前用户无效")
+	}
+	if task == nil {
+		return fmt.Errorf("ODM任务不存在")
+	}
+	if !doer.IsAdmin && doer.ID != task.AssigneeID {
+		return fmt.Errorf("只有任务处理人或管理员可以完成任务")
+	}
+	if task.RequirementID <= 0 {
+		return nil
+	}
+	if requirement == nil || requirement.ID != task.RequirementID {
+		loaded, err := odm_model.GetProjectRequirementByID(ctx, task.RequirementID)
+		if err != nil {
+			return fmt.Errorf("任务所属需求不存在")
+		}
+		requirement = loaded
+	}
+	if err := EnsureCanReadRequirement(ctx, doer, requirement); err != nil {
+		return fmt.Errorf("无权读取任务所属需求，不能完成任务")
+	}
+	return nil
+}
+
+// CanCompleteProjectTask reports EnsureCanCompleteProjectTask as a boolean
+// for pages.
+func CanCompleteProjectTask(ctx context.Context, doer *user_model.User, task *odm_model.ProjectTask, requirement *odm_model.ProjectRequirement) bool {
+	return EnsureCanCompleteProjectTask(ctx, doer, task, requirement) == nil
+}
+
 // HasProcessCompletion reports whether a task completes with required fields.
 func HasProcessCompletion(cfg *ProcessTaskConfig) bool {
 	return cfg != nil && (len(cfg.CompleteTaskFields) > 0 || len(cfg.CompleteRequirementFields) > 0)
@@ -268,6 +305,9 @@ func completeProcessTask(ctx context.Context, doer *user_model.User, taskID int6
 	}
 	if task.TaskStatus != odm_model.ProjectTaskStatusPending && task.TaskStatus != odm_model.ProjectTaskStatusInProgress {
 		return fmt.Errorf("任务当前状态为「%s」，不能完成", projectTaskStatusLabel(task.TaskStatus))
+	}
+	if err := EnsureCanCompleteProjectTask(ctx, doer, task, nil); err != nil {
+		return err
 	}
 	if err := EnsureBusinessWritable(ctx, "project_task", task.ID); err != nil {
 		return err

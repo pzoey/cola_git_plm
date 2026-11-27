@@ -442,3 +442,87 @@ func TestProcessTemplateNewVersionKeepsSnapshot(t *testing.T) {
 	require.NoError(t, err)
 	assert.Empty(t, newCfg.CompleteRequirementFields)
 }
+
+// TestProcessGenerationWithRequirementApproval covers a requirement that
+// enters an approval flow: the approval instance is created before the
+// action items, so the initiator can read the pending requirement when its
+// planned tasks are generated in the same transaction.
+func TestProcessGenerationWithRequirementApproval(t *testing.T) {
+	env := setupProcessTestEnv(t)
+	ctx := t.Context()
+	_, err := db.GetEngine(ctx).Insert(&odm_model.ApprovalDefinition{
+		Code: "t07_requirement_flow", BusinessObjectCode: "requirement", Name: "T07 需求审批",
+		DefinitionJSON: `{"steps":[{"name":"审批","approver":{"type":"user","user_ids":[2]}}]}`,
+		Version:        1, Enabled: true, CreatedBy: env.Doer.ID,
+	})
+	require.NoError(t, err)
+
+	requirement, tasks := createProcessRequirement(t, env, "T07 审批中生成")
+	assert.False(t, requirement.IsApproved, "the requirement waits for approval")
+	pending, err := odm_model.GetPendingApprovalInstanceByBusiness(ctx, "requirement", requirement.ID)
+	require.NoError(t, err)
+	require.NotNil(t, pending)
+	require.Len(t, tasks, 2)
+	for _, task := range tasks {
+		assert.Equal(t, odm_model.ProjectTaskStatusPlanned, task.TaskStatus)
+	}
+	err = ReleaseProjectTask(ctx, env.Doer, tasks[0].ID)
+	require.Error(t, err, "tasks of a pending requirement are released only after approval")
+}
+
+// TestProcessCompletionPermission checks that completing needs the doer's own
+// permission (assignee or administrator) and read access to the requirement;
+// the template only limits the fields.
+func TestProcessCompletionPermission(t *testing.T) {
+	env := setupProcessTestEnv(t)
+	ctx := t.Context()
+	requirement, tasks := createProcessRequirement(t, env, "T07 完成权限")
+	confirm := tasks[0]
+	require.NoError(t, ReleaseProjectTask(ctx, env.Doer, confirm.ID))
+	env.User2.IsAdmin = false
+
+	requirement, err := odm_model.GetProjectRequirementByID(ctx, requirement.ID)
+	require.NoError(t, err)
+	form := url.Values{
+		ProcessCompleteVersionName:                  {completionRequirementVersion(requirement)},
+		ProcessCompleteTaskPrefix + "result_text":   {"已确认"},
+		ProcessCompleteReqPrefix + "packaging_spec": {"300g 白卡"},
+	}
+
+	// Not the assignee.
+	task, err := GetProjectTaskByID(ctx, confirm.ID)
+	require.NoError(t, err)
+	assert.False(t, CanCompleteProjectTask(ctx, env.User2, task, requirement))
+	err = CompleteProjectTaskWithFields(ctx, env.User2, confirm.ID, form)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "只有任务处理人或管理员")
+
+	// The assignee without read access to the requirement.
+	_, err = db.GetEngine(ctx).ID(confirm.ID).Cols("assignee_id").Update(&odm_model.ProjectTask{AssigneeID: env.User2.ID})
+	require.NoError(t, err)
+	_, err = db.GetEngine(ctx).Where("object_code = ?", "requirement").Delete(new(odm_model.DataRightConfig))
+	require.NoError(t, err)
+	_, err = db.GetEngine(ctx).Insert(&odm_model.DataRightConfig{ObjectCode: "requirement", Visibility: odm_model.DataVisibilityManagement, Enabled: true})
+	require.NoError(t, err)
+	task, err = GetProjectTaskByID(ctx, confirm.ID)
+	require.NoError(t, err)
+	assert.False(t, CanCompleteProjectTask(ctx, env.User2, task, requirement))
+	err = CompleteProjectTaskWithFields(ctx, env.User2, confirm.ID, form)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "无权读取任务所属需求")
+	unchanged, err := odm_model.GetProjectRequirementByID(ctx, requirement.ID)
+	require.NoError(t, err)
+	assert.Equal(t, requirement.ExtJSON, unchanged.ExtJSON)
+	saved, err := GetProjectTaskByID(ctx, confirm.ID)
+	require.NoError(t, err)
+	assert.Equal(t, odm_model.ProjectTaskStatusPending, saved.TaskStatus)
+
+	// With read access the assignee completes.
+	_, err = db.GetEngine(ctx).Where("object_code = ?", "requirement").Delete(new(odm_model.DataRightConfig))
+	require.NoError(t, err)
+	assert.True(t, CanCompleteProjectTask(ctx, env.User2, task, requirement))
+	require.NoError(t, CompleteProjectTaskWithFields(ctx, env.User2, confirm.ID, form))
+	done, err := GetProjectTaskByID(ctx, confirm.ID)
+	require.NoError(t, err)
+	assert.Equal(t, odm_model.ProjectTaskStatusCompleted, done.TaskStatus)
+}

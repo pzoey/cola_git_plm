@@ -144,15 +144,18 @@ func CreateRequirement(ctx context.Context, input RequirementInput) (*odm_model.
 					return 0, "", err
 				}
 			}
-			// T07: the confirmed action items become planned tasks in the
-			// same transaction; without a selection the existing flow applies.
-			if input.Process != nil {
-				if err := generateRequirementProcess(ctx, initiator, requirement, input.Process); err != nil {
-					return 0, "", err
-				}
-			}
 			*item = *requirement
 			return requirement.ID, requirement.Title, nil
+		},
+		// T07: the confirmed action items become planned tasks in the same
+		// transaction, after the requirement's approval instance exists, so
+		// the initiator can read a pending requirement when its tasks are
+		// created. Without a selection the existing flow applies.
+		AfterCreate: func(ctx context.Context, businessID int64, pending bool) error {
+			if input.Process == nil {
+				return nil
+			}
+			return generateRequirementProcess(ctx, initiator, item, input.Process)
 		},
 	})
 	if err != nil {

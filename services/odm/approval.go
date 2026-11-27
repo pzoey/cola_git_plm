@@ -31,6 +31,12 @@ type ApprovalCreateRequest struct {
 	SubmitToken      string
 	ParentInstanceID int64
 	Store            func(ctx context.Context, pending bool) (businessID int64, title string, err error)
+	// AfterCreate runs in the same transaction after the business row, its
+	// approval instance (when a flow is enabled) and the create record are
+	// written. Work that reads the new row through the data scope, such as
+	// generating a requirement's action items (T07), belongs here: a pending
+	// row is only visible to its initiator once the instance exists.
+	AfterCreate func(ctx context.Context, businessID int64, pending bool) error
 }
 
 // ApprovalCreateResult reports what the create actually did. Pending means the
@@ -144,7 +150,13 @@ func CreateBusinessWithApproval(ctx context.Context, req ApprovalCreateRequest) 
 				return err
 			}
 			businessID = id
-			return recordBusinessCreate(ctx, businessType, id, req.Initiator, traceID)
+			if err := recordBusinessCreate(ctx, businessType, id, req.Initiator, traceID); err != nil {
+				return err
+			}
+			if req.AfterCreate != nil {
+				return req.AfterCreate(ctx, id, false)
+			}
+			return nil
 		})
 		if err != nil {
 			return nil, err
@@ -186,7 +198,13 @@ func CreateBusinessWithApproval(ctx context.Context, req ApprovalCreateRequest) 
 		}
 		result.InstanceID = instance.ID
 		result.IsApproved = false
-		return recordBusinessCreate(ctx, businessType, businessID, req.Initiator, traceID)
+		if err := recordBusinessCreate(ctx, businessType, businessID, req.Initiator, traceID); err != nil {
+			return err
+		}
+		if req.AfterCreate != nil {
+			return req.AfterCreate(ctx, businessID, true)
+		}
+		return nil
 	})
 	if err != nil {
 		if existing, dupErr := existingApprovalInstance(ctx, submitKey); dupErr == nil && existing != nil {

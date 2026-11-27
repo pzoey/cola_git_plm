@@ -70,7 +70,10 @@ func assignTaskPageData(ctx *context.Context, detail *odm_service.ProjectTaskDet
 	ctx.Data["IssueSummary"] = detail.IssueSummary
 	ctx.Data["CanMutate"] = detail.CanMutate
 	ctx.Data["CanCreateIssue"] = detail.CanCreateIssue
-	ctx.Data["CanComplete"] = detail.CanComplete
+	// Completing needs the right state and the doer's own permission: the
+	// assignee or an administrator who can read the task's requirement.
+	ctx.Data["CanComplete"] = detail.CanComplete &&
+		odm_service.CanCompleteProjectTask(ctx, ctx.Doer, detail.Task, detail.Requirement)
 	ctx.Data["TaskRequirement"] = detail.Requirement
 	ctx.Data["TaskCategoryName"] = detail.CategoryName
 	ctx.Data["TaskExt"] = detail.Ext
@@ -111,7 +114,10 @@ func assignTaskProcessData(ctx *context.Context, detail *odm_service.ProjectTask
 			ctx.Data["TaskStartCheck"] = check
 		}
 	}
-	if detail.CanComplete && odm_service.HasProcessCompletion(cfg) {
+	// The completion form shows requirement values, so it is rendered only
+	// for a doer who may complete the task and read its requirement.
+	canComplete, _ := ctx.Data["CanComplete"].(bool)
+	if canComplete && odm_service.HasProcessCompletion(cfg) {
 		posted, _ := ctx.Data["TaskCompletionPosted"].(url.Values)
 		failure, _ := ctx.Data["TaskCompletionError"].(*odm_service.TaskCompletionError)
 		form, err := odm_service.BuildTaskCompletionForm(ctx, detail.Task, detail.Requirement, posted, failure)
@@ -397,6 +403,11 @@ func TaskComplete(ctx *context.Context) {
 	}
 	if !detail.CanComplete {
 		ctx.Flash.Error("当前状态不允许完成任务（计划中的任务需先正式下达）")
+		ctx.Redirect(taskDetailPath(detail.Task.ID))
+		return
+	}
+	if err := odm_service.EnsureCanCompleteProjectTask(ctx, ctx.Doer, detail.Task, detail.Requirement); err != nil {
+		ctx.Flash.Error(err.Error())
 		ctx.Redirect(taskDetailPath(detail.Task.ID))
 		return
 	}

@@ -538,6 +538,13 @@ func CompleteProjectTaskBy(
 		if task.TaskStatus != odm_model.ProjectTaskStatusPending && task.TaskStatus != odm_model.ProjectTaskStatusInProgress {
 			return fmt.Errorf("任务当前状态为「%s」，不能完成", projectTaskStatusLabel(task.TaskStatus))
 		}
+		// A user completes only as the assignee or an administrator with read
+		// access to the requirement; a nil doer is an internal call.
+		if doer != nil {
+			if err := EnsureCanCompleteProjectTask(ctx, doer, task, nil); err != nil {
+				return err
+			}
+		}
 		// T07: a generated task with completion fields completes only through
 		// CompleteProjectTaskWithFields.
 		if cfg, err := ParseProcessTaskConfig(task.ProcessConfigJSON); err != nil {
