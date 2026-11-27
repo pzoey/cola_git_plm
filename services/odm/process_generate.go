@@ -323,6 +323,9 @@ func generateRequirementProcess(ctx context.Context, initiator *user_model.User,
 	fill := &SchemaFillContext{Doer: initiator, Requirement: requirement}
 	generated := 0
 	kept := make([]*ProcessInstanceItem, 0, len(items))
+	// T09: one material has one inquiry task, so only one item of a
+	// requirement may be split by the chosen BOM lines (per material).
+	materialItem := ""
 	for _, item := range items {
 		sources, err := sourcesForProcessItem(ctx, fill, item)
 		if err != nil {
@@ -330,6 +333,12 @@ func generateRequirementProcess(ctx context.Context, initiator *user_model.User,
 		}
 		if len(sources) == 0 {
 			continue
+		}
+		if sources[0].Object == FillObjectMaterial {
+			if materialItem != "" {
+				return fmt.Errorf("行动项「%s」和「%s」都按 BOM 明细拆分；同一物料只能有一个询价任务，请在模板中只保留一个按 requirement.bom 默认填入的行动项", materialItem, item.Title)
+			}
+			materialItem = item.Title
 		}
 		for sourceIndex, source := range sources {
 			row := &odm_model.RequirementProcessItem{

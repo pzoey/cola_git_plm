@@ -118,8 +118,8 @@ func createProjectTask(
 		fill = &cloned
 	}
 	// A generated task reads its defaults from its own source record: one
-	// lead (T02) or one chosen BOM line (T09).
-	if (task.SourceObject == FillObjectLead || task.SourceObject == FillObjectBOM) && task.SourceID > 0 {
+	// lead (T02) or one material of the chosen BOM lines (T09).
+	if (task.SourceObject == FillObjectLead || task.SourceObject == FillObjectMaterial) && task.SourceID > 0 {
 		fill.Pinned = &SchemaFillSourceRef{Object: task.SourceObject, ID: task.SourceID}
 	}
 	ext, err := buildTaskExt(ctx, fill, doc, category.ID, extForm, opts.DeferExtValidation)

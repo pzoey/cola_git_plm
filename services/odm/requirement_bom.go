@@ -19,9 +19,13 @@ import (
 // repository) bound to the lead; a lead that only has the legacy single
 // version offers that version. The chosen lines are saved with the
 // requirement in odm_requirement_bom. When a task category schema has an
-// auto-fill path under requirement.bom, template generation creates one
-// task per chosen line (source_object = "bom"), titled
-// "模板项标题-物料名", and each task reads its defaults from its own line.
+// auto-fill path under requirement.bom, template generation groups the
+// chosen lines by material and creates one inquiry task per material
+// (source_object = "material", source_id = material ID), titled
+// "模板项标题-物料名". One material may have only one open inquiry: a
+// material with an open inquiry task (not completed, cancelled or rejected)
+// or a legacy standalone inquiry still processing cannot be chosen again,
+// checked under the material row lock in the create transaction.
 
 // requirementBOMMaxLines limits the lines one requirement may choose.
 const requirementBOMMaxLines = 500
@@ -39,6 +43,13 @@ type InquiryBOMRow struct {
 	InquiryStatus      string
 	InquiryStatusLabel string
 	Checked            bool
+	// Blocked: the material already has an open inquiry task (TaskID) or a
+	// processing legacy inquiry (InquiryID); the row cannot be chosen.
+	Blocked     bool
+	TaskID      int64
+	TaskCode    string
+	InquiryID   int64
+	InquiryCode string
 }
 
 // InquiryBOMOptions is the「待询价 BOM 明细」card of a new requirement.
@@ -111,6 +122,14 @@ func ListLeadInquiryBOM(ctx context.Context, doer *user_model.User, lead *odm_mo
 	if err != nil {
 		return nil, err
 	}
+	openTasks, err := odm_model.FindActiveMaterialInquiryTasks(ctx, materialIDs)
+	if err != nil {
+		return nil, err
+	}
+	openInquiries, err := odm_model.FindProcessingMaterialInquiries(ctx, materialIDs)
+	if err != nil {
+		return nil, err
+	}
 	for _, group := range groups {
 		for _, line := range group.lines {
 			row := &InquiryBOMRow{
@@ -121,7 +140,12 @@ func ListLeadInquiryBOM(ctx context.Context, doer *user_model.User, lead *odm_mo
 				row.MaterialCode, row.MaterialName = material.MaterialCode, material.MaterialName
 				row.InquiryStatus, row.InquiryStatusLabel = material.InquiryStatus, material.InquiryStatusLabel()
 			}
-			row.Checked = checked[line.ID] || (preselectPending && row.InquiryStatus == odm_model.MaterialInquiryPending)
+			if task := openTasks[line.MaterialID]; task != nil {
+				row.Blocked, row.TaskID, row.TaskCode = true, task.ID, task.TaskCode
+			} else if inquiry := openInquiries[line.MaterialID]; inquiry != nil {
+				row.Blocked, row.InquiryID, row.InquiryCode = true, inquiry.ID, inquiry.InquiryCode
+			}
+			row.Checked = !row.Blocked && (checked[line.ID] || (preselectPending && row.InquiryStatus == odm_model.MaterialInquiryPending))
 			options.Rows = append(options.Rows, row)
 		}
 	}
@@ -190,12 +214,32 @@ func resolveRequirementInquiryBOMs(ctx context.Context, doer *user_model.User, l
 // attachRequirementBOMsOnCreate saves the chosen lines inside the requirement
 // create transaction, after the lead link and before action items are
 // generated, so generation reads them as the requirement.bom source set.
+// The materials are locked in ascending ID order (the same lock as legacy
+// inquiries), then a material with an open inquiry task or a processing
+// legacy inquiry is rejected.
 func attachRequirementBOMsOnCreate(ctx context.Context, doer *user_model.User, requirement *odm_model.ProjectRequirement, lines []*odm_model.BOM) error {
 	if len(lines) == 0 {
 		return nil
 	}
 	if requirement == nil || requirement.ID <= 0 || doer == nil {
 		return fmt.Errorf("需求参数无效")
+	}
+	materialIDs := make([]int64, 0, len(lines))
+	seen := map[int64]bool{}
+	for _, line := range lines {
+		if line.MaterialID > 0 && !seen[line.MaterialID] {
+			seen[line.MaterialID] = true
+			materialIDs = append(materialIDs, line.MaterialID)
+		}
+	}
+	sort.Slice(materialIDs, func(i, j int) bool { return materialIDs[i] < materialIDs[j] })
+	for _, id := range materialIDs {
+		if err := lockInquiryMaterial(ctx, id); err != nil {
+			return err
+		}
+	}
+	if err := ensureNoOpenMaterialInquiry(ctx, materialIDs); err != nil {
+		return err
 	}
 	for _, line := range lines {
 		item := &odm_model.RequirementBOM{
@@ -209,58 +253,94 @@ func attachRequirementBOMsOnCreate(ctx context.Context, doer *user_model.User, r
 	return nil
 }
 
-// TaskSourceBOMView is the source BOM line shown on a generated task.
-type TaskSourceBOMView struct {
+// ensureNoOpenMaterialInquiry rejects materials that already have an open
+// inquiry task or a processing legacy inquiry. Callers hold the material
+// row locks.
+func ensureNoOpenMaterialInquiry(ctx context.Context, materialIDs []int64) error {
+	if len(materialIDs) == 0 {
+		return nil
+	}
+	openTasks, err := odm_model.FindActiveMaterialInquiryTasks(ctx, materialIDs)
+	if err != nil {
+		return err
+	}
+	openInquiries, err := odm_model.FindProcessingMaterialInquiries(ctx, materialIDs)
+	if err != nil {
+		return err
+	}
+	for _, id := range materialIDs {
+		if task := openTasks[id]; task != nil {
+			return fmt.Errorf("物料 %s 已有进行中的询价任务（%s）", inquiryMaterialLabel(ctx, id), task.TaskCode)
+		}
+		if inquiry := openInquiries[id]; inquiry != nil {
+			return fmt.Errorf("物料 %s 已有进行中的询价单（%s）", inquiryMaterialLabel(ctx, id), inquiry.InquiryCode)
+		}
+	}
+	return nil
+}
+
+func inquiryMaterialLabel(ctx context.Context, id int64) string {
+	name, code, err := fillMaterialSourceName(ctx, id)
+	if err != nil {
+		return fillSourceFallback("", "", id)
+	}
+	return fillSourceFallback(name, code, id)
+}
+
+// TaskSourceBOMLine is one chosen BOM line of a material inquiry task.
+type TaskSourceBOMLine struct {
 	BOMID           int64
 	VersionID       int64
 	VersionLabel    string
 	VersionReadable bool
 	ProductID       int64
-	MaterialID      int64
-	MaterialCode    string
-	MaterialName    string
 	Quantity        string
 	Unit            string
-	// Removed reports that the formal BOM line no longer exists; version,
-	// material and quantity then come from the snapshot of the requirement.
+	// Removed reports that the formal BOM line no longer exists; version
+	// and quantity come from the snapshot saved with the requirement.
 	Removed bool
 }
 
-// GetTaskSourceBOM returns the source BOM line of a task generated from
-// requirement.bom, or nil for other tasks. Version data (label, quantity)
-// is only shown when the doer may read the version.
-func GetTaskSourceBOM(ctx context.Context, doer *user_model.User, task *odm_model.ProjectTask) *TaskSourceBOMView {
-	if task == nil || task.SourceObject != FillObjectBOM || task.SourceID <= 0 {
+// TaskSourceMaterialView is the source of a material inquiry task: the
+// material and every chosen BOM line of it in the task's requirement.
+type TaskSourceMaterialView struct {
+	MaterialID   int64
+	MaterialCode string
+	MaterialName string
+	Lines        []*TaskSourceBOMLine
+}
+
+// GetTaskSourceMaterial returns the source material and BOM lines of a task
+// generated from requirement.bom, or nil for other tasks. Version data
+// (label, quantity, unit) is only shown when the doer may read the version.
+func GetTaskSourceMaterial(ctx context.Context, doer *user_model.User, task *odm_model.ProjectTask) *TaskSourceMaterialView {
+	if task == nil || task.SourceObject != FillObjectMaterial || task.SourceID <= 0 {
 		return nil
 	}
-	view := &TaskSourceBOMView{BOMID: task.SourceID}
-	if row, err := odm_model.GetRequirementBOM(ctx, task.RequirementID, task.SourceID); err == nil && row != nil {
-		view.VersionID, view.MaterialID, view.Quantity, view.Unit = row.ProductVersionID, row.MaterialID, row.Quantity, row.Unit
+	view := &TaskSourceMaterialView{MaterialID: task.SourceID, Lines: []*TaskSourceBOMLine{}}
+	if material, err := odm_model.GetMaterialByID(ctx, task.SourceID); err == nil {
+		view.MaterialCode, view.MaterialName = material.MaterialCode, material.MaterialName
 	}
-	if line, err := odm_model.GetBOMByID(ctx, task.SourceID); err == nil {
-		if view.VersionID == 0 {
-			view.VersionID = line.ProductVersionID
-		}
-		if view.MaterialID == 0 {
-			view.MaterialID, view.Quantity, view.Unit = line.MaterialID, line.Quantity, line.Unit
-		}
-	} else {
-		view.Removed = true
+	rows, err := odm_model.ListRequirementBOMsByMaterial(ctx, task.RequirementID, task.SourceID)
+	if err != nil {
+		return view
 	}
-	if view.VersionID > 0 {
-		if ok, err := CanReadProductVersionData(ctx, doer, view.VersionID); err == nil && ok {
-			if version, err := odm_model.GetProductVersionByID(ctx, view.VersionID); err == nil {
-				view.VersionReadable, view.VersionLabel, view.ProductID = true, productVersionLabel(version), version.ProductID
+	for _, row := range rows {
+		line := &TaskSourceBOMLine{BOMID: row.BomID, VersionID: row.ProductVersionID, Quantity: row.Quantity, Unit: row.Unit}
+		if _, err := odm_model.GetBOMByID(ctx, row.BomID); err != nil {
+			line.Removed = true
+		}
+		if line.VersionID > 0 {
+			if ok, err := CanReadProductVersionData(ctx, doer, line.VersionID); err == nil && ok {
+				if version, err := odm_model.GetProductVersionByID(ctx, line.VersionID); err == nil {
+					line.VersionReadable, line.VersionLabel, line.ProductID = true, productVersionLabel(version), version.ProductID
+				}
 			}
 		}
-	}
-	if !view.VersionReadable {
-		view.Quantity, view.Unit = "", ""
-	}
-	if view.MaterialID > 0 {
-		if material, err := odm_model.GetMaterialByID(ctx, view.MaterialID); err == nil {
-			view.MaterialCode, view.MaterialName = material.MaterialCode, material.MaterialName
+		if !line.VersionReadable {
+			line.Quantity, line.Unit = "", ""
 		}
+		view.Lines = append(view.Lines, line)
 	}
 	return view
 }

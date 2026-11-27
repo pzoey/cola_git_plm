@@ -14,7 +14,8 @@ import (
 // RequirementBOM is one explicitly chosen BOM line to be quoted for a
 // requirement (T09, SDD §26.8 item 5). The lines are chosen at the create
 // entry from the configuration versions of the lead's product and saved with
-// the requirement; template generation creates one task per line. Version and
+// the requirement; template generation groups them by material and creates
+// one inquiry task per material. Version and
 // material are snapshots so a task stays traceable after the formal BOM line
 // is changed or removed by a later engineering commit.
 type RequirementBOM struct {
@@ -90,6 +91,73 @@ func GetRequirementBOMSnapshot(ctx context.Context, bomID int64) (*RequirementBO
 		return nil, nil
 	}
 	return item, nil
+}
+
+// ListRequirementBOMsByMaterial returns the chosen lines of one material in
+// a requirement, ordered by BOM line ID.
+func ListRequirementBOMsByMaterial(ctx context.Context, requirementID, materialID int64) ([]*RequirementBOM, error) {
+	items := make([]*RequirementBOM, 0)
+	if requirementID <= 0 || materialID <= 0 {
+		return items, nil
+	}
+	if err := db.GetEngine(ctx).Where("requirement_id = ? AND material_id = ?", requirementID, materialID).Asc("bom_id").Find(&items); err != nil {
+		return nil, fmt.Errorf("读取待询价 BOM 明细失败: %w", err)
+	}
+	return items, nil
+}
+
+// InquiryTaskSourceObject is the source_object of a material inquiry task:
+// tasks split by requirement.bom are generated per material (T09), so the
+// source is the material and source_id is the material ID.
+const InquiryTaskSourceObject = "material"
+
+// FindActiveMaterialInquiryTasks returns, per material, the oldest material
+// inquiry task that is still open (not completed, cancelled or rejected).
+func FindActiveMaterialInquiryTasks(ctx context.Context, materialIDs []int64) (map[int64]*ProjectTask, error) {
+	result := make(map[int64]*ProjectTask, len(materialIDs))
+	if len(materialIDs) == 0 {
+		return result, nil
+	}
+	items := make([]*ProjectTask, 0)
+	err := db.GetEngine(ctx).
+		Where("source_object = ?", InquiryTaskSourceObject).
+		In("source_id", materialIDs).
+		NotIn("task_status", ProjectTaskStatusCompleted, ProjectTaskStatusCancelled, ProjectTaskStatusRejected).
+		Asc("id").
+		Find(&items)
+	if err != nil {
+		return nil, fmt.Errorf("读取物料询价任务失败: %w", err)
+	}
+	for _, item := range items {
+		if _, ok := result[item.SourceID]; !ok {
+			result[item.SourceID] = item
+		}
+	}
+	return result, nil
+}
+
+// FindProcessingMaterialInquiries returns, per material, the oldest legacy
+// standalone inquiry whose status is still processing (询价中).
+func FindProcessingMaterialInquiries(ctx context.Context, materialIDs []int64) (map[int64]*MaterialInquiry, error) {
+	result := make(map[int64]*MaterialInquiry, len(materialIDs))
+	if len(materialIDs) == 0 {
+		return result, nil
+	}
+	items := make([]*MaterialInquiry, 0)
+	err := db.GetEngine(ctx).
+		Where("status = ?", MaterialInquiryProcessing).
+		In("material_id", materialIDs).
+		Asc("id").
+		Find(&items)
+	if err != nil {
+		return nil, fmt.Errorf("读取物料询价单失败: %w", err)
+	}
+	for _, item := range items {
+		if _, ok := result[item.MaterialID]; !ok {
+			result[item.MaterialID] = item
+		}
+	}
+	return result, nil
 }
 
 // GetMaterialsByIDs returns the materials with the IDs, keyed by ID.

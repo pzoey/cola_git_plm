@@ -203,5 +203,8 @@ SELECT 'TARGET-T09-REQUIREMENT-BOM-TABLE' AS check_id,
  CASE WHEN (SELECT COUNT(DISTINCT column_name) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='odm_requirement_bom'
   AND column_name IN ('requirement_id','bom_id','product_version_id','material_id','quantity','unit'))=6 THEN 'READY_FOR_REVIEW' ELSE 'BLOCKED_SCHEMA' END AS result;
 SELECT 'TARGET-T09-BOM-TASK-SOURCE' AS check_id,
- CASE WHEN (SELECT COUNT(*) FROM odm_project_task t LEFT JOIN odm_requirement_bom rb ON rb.requirement_id=t.requirement_id AND rb.bom_id=t.source_id
-  WHERE t.source_object='bom' AND rb.id IS NULL)=0 THEN 'READY_FOR_REVIEW' ELSE 'REVIEW_SOURCE' END AS result;
+ CASE WHEN (SELECT COUNT(*) FROM odm_project_task t LEFT JOIN odm_requirement_bom rb ON rb.requirement_id=t.requirement_id AND rb.material_id=t.source_id
+  WHERE t.source_object='material' AND rb.id IS NULL)=0 THEN 'READY_FOR_REVIEW' ELSE 'REVIEW_SOURCE' END AS result;
+SELECT 'TARGET-T09-MATERIAL-SINGLE-OPEN-INQUIRY' AS check_id,
+ CASE WHEN (SELECT COUNT(*) FROM (SELECT source_id FROM odm_project_task WHERE source_object='material'
+  AND task_status NOT IN ('completed','cancelled','rejected') GROUP BY source_id HAVING COUNT(*)>1) d)=0 THEN 'READY_FOR_REVIEW' ELSE 'REVIEW_DUPLICATE' END AS result;

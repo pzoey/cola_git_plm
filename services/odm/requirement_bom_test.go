@@ -5,7 +5,6 @@ package odm
 
 import (
 	"fmt"
-	"strings"
 	"testing"
 
 	"gitea.dev/models/db"
@@ -35,14 +34,23 @@ const schemaFillBOMJSON = `{
   }
 }`
 
-// TestProcessGenerateSplitsByBOMLines covers T09: three configuration
-// versions of the lead's product with five BOM lines each give fifteen tasks
-// per BOM-split template item under one requirement; every task keeps its
-// own source line and reads its defaults from it.
-func TestProcessGenerateSplitsByBOMLines(t *testing.T) {
+const processTestTemplateBOM = `{
+  "name": "物料询价",
+  "items": [
+    {"key": "bom_quote", "title": "物料询价", "task_type": "work", "suggested_role": "采购", "due_offset_days": 5}
+  ]
+}`
+
+// TestProcessGenerateSplitsByMaterial covers T09 after t111u: three
+// configuration versions of the lead's product each use the same five
+// materials; choosing all fifteen BOM lines gives five inquiry tasks, one
+// per material, each listing its three lines. A material with an open
+// inquiry task cannot be chosen by another requirement.
+func TestProcessGenerateSplitsByMaterial(t *testing.T) {
 	env := setupProcessTestEnv(t)
 	ctx := t.Context()
 	publishTaskTestSchema(t, env.taskTestEnv, schemaFillBOMJSON)
+	publishProcessTestTemplate(t, env, processTestTemplateBOM)
 	lead := createFillTestLead(t, env, "询价线索", "", env.Version.ID)
 	require.Equal(t, env.Product.ID, lead.ProductID)
 
@@ -51,28 +59,32 @@ func TestProcessGenerateSplitsByBOMLines(t *testing.T) {
 		insertTestVersionAndTeam(t, env.Product.ID, env.Doer.ID, env.User2.ID, "v1-b"),
 		insertTestVersionAndTeam(t, env.Product.ID, env.Doer.ID, env.User2.ID, "v1-c"),
 	}
+	materials := make([]*odm_model.Material, 0, 5)
+	for mi := 1; mi <= 5; mi++ {
+		material := &odm_model.Material{
+			MaterialCode: fmt.Sprintf("T09-M-%d", mi), MaterialName: fmt.Sprintf("物料%d", mi),
+			Unit: "个", Status: "enabled", InquiryStatus: odm_model.MaterialInquiryPending, Currency: "CNY",
+		}
+		_, err := db.GetEngine(ctx).Insert(material)
+		require.NoError(t, err)
+		materials = append(materials, material)
+	}
 	bomIDs := make([]int64, 0, 15)
-	materialOf := map[int64]*odm_model.Material{}
-	versionOf := map[int64]int64{}
-	for vi, version := range versions {
-		for mi := 1; mi <= 5; mi++ {
-			material := &odm_model.Material{
-				MaterialCode: fmt.Sprintf("T09-M-%d-%d", vi, mi), MaterialName: fmt.Sprintf("物料%d-%d", vi, mi),
-				Unit: "个", Status: "enabled", InquiryStatus: odm_model.MaterialInquiryPending, Currency: "CNY",
-			}
-			_, err := db.GetEngine(ctx).Insert(material)
-			require.NoError(t, err)
+	firstVersionOf := map[int64]int64{}
+	for _, version := range versions {
+		for _, material := range materials {
 			line := &odm_model.BOM{ProductVersionID: version.ID, MaterialID: material.ID, Quantity: "2", Unit: "个"}
-			_, err = db.GetEngine(ctx).Insert(line)
+			_, err := db.GetEngine(ctx).Insert(line)
 			require.NoError(t, err)
 			bomIDs = append(bomIDs, line.ID)
-			materialOf[line.ID] = material
-			versionOf[line.ID] = version.ID
+			if _, ok := firstVersionOf[material.ID]; !ok {
+				firstVersionOf[material.ID] = version.ID
+			}
 		}
 	}
 
 	// A line of another product cannot be chosen under this lead.
-	other := &odm_model.BOM{ProductVersionID: env.Version2.ID, MaterialID: materialOf[bomIDs[0]].ID, Quantity: "1", Unit: "个"}
+	other := &odm_model.BOM{ProductVersionID: env.Version2.ID, MaterialID: materials[0].ID, Quantity: "1", Unit: "个"}
 	_, err := db.GetEngine(ctx).Insert(other)
 	require.NoError(t, err)
 	_, err = CreateRequirement(ctx, RequirementInput{
@@ -86,6 +98,7 @@ func TestProcessGenerateSplitsByBOMLines(t *testing.T) {
 	require.Len(t, options.Rows, 15)
 	for _, row := range options.Rows {
 		assert.True(t, row.Checked, "pending materials are preselected from the inquiry entry")
+		assert.False(t, row.Blocked)
 	}
 
 	requirement, err := CreateRequirement(ctx, RequirementInput{
@@ -99,31 +112,51 @@ func TestProcessGenerateSplitsByBOMLines(t *testing.T) {
 
 	tasks, err := ListRequirementTasks(ctx, env.Doer, requirement)
 	require.NoError(t, err)
-	perItem := map[string]int{}
-	seen := map[string]bool{}
+	require.Len(t, tasks, 5, "one inquiry task per material")
+	byMaterial := map[int64]bool{}
+	names := map[int64]string{}
+	for _, material := range materials {
+		names[material.ID] = material.MaterialName
+	}
 	for _, task := range tasks {
-		require.Equal(t, FillObjectBOM, task.SourceObject)
-		material := materialOf[task.SourceID]
-		require.NotNil(t, material, "every task points to one chosen BOM line")
-		key := fmt.Sprintf("%s:%d", task.ProcessItemKey, task.SourceID)
-		assert.False(t, seen[key], "one task per item and line")
-		seen[key] = true
-		perItem[task.ProcessItemKey]++
-		assert.Equal(t, material.ID, extNumber(t, task.ExtJSON, "material_id"))
-		assert.Equal(t, versionOf[task.SourceID], extNumber(t, task.ExtJSON, "version_id"))
+		require.Equal(t, FillObjectMaterial, task.SourceObject)
+		require.NotEmpty(t, names[task.SourceID])
+		assert.False(t, byMaterial[task.SourceID], "a material is not split twice")
+		byMaterial[task.SourceID] = true
+		assert.Equal(t, "物料询价-"+names[task.SourceID], task.TaskTitle)
+		assert.Equal(t, task.SourceID, extNumber(t, task.ExtJSON, "material_id"))
+		assert.Equal(t, firstVersionOf[task.SourceID], extNumber(t, task.ExtJSON, "version_id"), "single-value fields take the line with the lowest BOM ID")
 		assert.NotEmpty(t, decodeRequirementExt(task.ExtJSON)["quantity"])
-		assert.True(t, strings.HasSuffix(task.TaskTitle, "-"+material.MaterialName), task.TaskTitle)
 		assert.Equal(t, odm_model.ProjectTaskStatusPlanned, task.TaskStatus)
-		view := GetTaskSourceBOM(ctx, env.Doer, task.ProjectTask)
+		view := GetTaskSourceMaterial(ctx, env.Doer, task.ProjectTask)
 		require.NotNil(t, view)
-		assert.Equal(t, material.ID, view.MaterialID)
-		assert.Equal(t, versionOf[task.SourceID], view.VersionID)
-		assert.False(t, view.Removed)
+		assert.Equal(t, task.SourceID, view.MaterialID)
+		assert.Len(t, view.Lines, 3, "the task lists every chosen line of its material")
 	}
-	require.Len(t, perItem, 2)
-	for key, count := range perItem {
-		assert.Equal(t, 15, count, key)
+
+	// Another requirement cannot open a second inquiry for the same material.
+	options, err = ListLeadInquiryBOM(ctx, env.Doer, lead, nil, true)
+	require.NoError(t, err)
+	for _, row := range options.Rows {
+		assert.True(t, row.Blocked)
+		assert.False(t, row.Checked)
+		assert.NotZero(t, row.TaskID)
 	}
+	_, err = CreateRequirement(ctx, RequirementInput{
+		OwnerID: env.Doer.ID, CreatedBy: env.Doer.ID, Title: "重复询价", RequirementTypeID: env.Category.ID,
+		LeadID: lead.ID, BOMIDs: []int64{bomIDs[0]}, Process: processSelectionFor(t, env),
+	})
+	require.ErrorContains(t, err, "已有进行中的询价任务")
+
+	// Once the task is cancelled the material can be chosen again.
+	_, err = db.GetEngine(ctx).Table("odm_project_task").Where("source_object = ? AND source_id = ?", FillObjectMaterial, materials[0].ID).
+		Update(map[string]any{"task_status": odm_model.ProjectTaskStatusCancelled})
+	require.NoError(t, err)
+	_, err = CreateRequirement(ctx, RequirementInput{
+		OwnerID: env.Doer.ID, CreatedBy: env.Doer.ID, Title: "重新询价", RequirementTypeID: env.Category.ID,
+		LeadID: lead.ID, BOMIDs: []int64{bomIDs[0]}, Process: processSelectionFor(t, env),
+	})
+	require.NoError(t, err)
 }
 
 // TestRequirementBOMPathCatalog keeps requirement.lead.product_version as the

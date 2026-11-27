@@ -96,6 +96,14 @@ func createMaterialInquiries(ctx context.Context, doer *user_model.User, product
 			if ongoing && !input.AcknowledgeOngoing {
 				return fmt.Errorf("物料 #%d 已有进行中的询价，请明确确认后再次发起", input.MaterialID)
 			}
+			// T09: a material with an open inquiry task gets no new inquiry.
+			openTasks, err := odm_model.FindActiveMaterialInquiryTasks(tx, []int64{input.MaterialID})
+			if err != nil {
+				return err
+			}
+			if task := openTasks[input.MaterialID]; task != nil {
+				return fmt.Errorf("物料 %s 已有进行中的询价任务（%s）", inquiryMaterialLabel(tx, input.MaterialID), task.TaskCode)
+			}
 			inquiry := &odm_model.MaterialInquiry{InquiryCode: "RFQ-" + strings.ToUpper(uuid.NewString()), MaterialID: input.MaterialID, Subject: input.Subject, Description: strings.TrimSpace(input.Description), ExpectedQuoteDate: input.ExpectedQuoteDate, Remark: strings.TrimSpace(input.Remark), Status: "processing", CreatedBy: doer.ID}
 			if _, err = db.GetEngine(tx).Insert(inquiry); err != nil {
 				return err

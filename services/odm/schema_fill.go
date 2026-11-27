@@ -39,9 +39,11 @@ const (
 	FillObjectBrand          = "brand"
 	// FillObjectBOM is a BOM line chosen as an inquiry source of the
 	// requirement (T09, odm_requirement_bom). requirement.bom is a
-	// many-relation: template generation creates one task per line.
+	// many-relation; template generation groups the lines by material and
+	// creates one task per material (source FillObjectMaterial), because
+	// one material must not have several open inquiries.
 	FillObjectBOM      = "bom"
-	FillObjectMaterial = "material"
+	FillObjectMaterial = odm_model.InquiryTaskSourceObject
 
 	projectTaskTitleMaxRunes  = 255
 	processTaskTitleSeparator = "-"
@@ -479,14 +481,23 @@ func ResolveSchemaFillSources(ctx context.Context, fill *SchemaFillContext, doc 
 	switch prefix {
 	case "requirement.lead":
 	case "requirement.bom":
+		// One source per material of the chosen lines (T09): a material
+		// chosen in several versions still gets one inquiry task.
 		records, err := listFillBOMs(ctx, fill)
 		if err != nil {
 			return nil, err
 		}
 		sources := make([]SchemaFillSourceRef, 0, len(records))
+		seen := map[int64]bool{}
 		for _, record := range records {
-			sources = append(sources, SchemaFillSourceRef{Object: FillObjectBOM, ID: record.ID})
+			materialID, _ := record.Values["material_id"].(int64)
+			if materialID <= 0 || seen[materialID] {
+				continue
+			}
+			seen[materialID] = true
+			sources = append(sources, SchemaFillSourceRef{Object: FillObjectMaterial, ID: materialID})
 		}
+		sort.Slice(sources, func(i, j int) bool { return sources[i].ID < sources[j].ID })
 		return sources, nil
 	default:
 		return nil, fmt.Errorf("来源集合 %s 暂不支持", prefix)
@@ -797,8 +808,11 @@ func listFillLeads(ctx context.Context, fill *SchemaFillContext) ([]*odm_model.L
 }
 
 // listFillBOMs returns the chosen BOM lines of the requirement as fill
-// records: the pinned line when generating one task, otherwise the lines
-// chosen at the entry (fill.BOMIDs) and those saved in odm_requirement_bom.
+// records, ordered by BOM line ID: the lines chosen at the entry
+// (fill.BOMIDs) and those saved in odm_requirement_bom. When one task of a
+// material is generated (Pinned material), only that material's lines are
+// returned; a single-value path then takes the first of them (the lowest
+// BOM line ID), so version and quantity come from that line.
 // A saved line uses its snapshot, so a line later removed from the formal
 // BOM still resolves; an unsaved line is read from the formal BOM. The
 // line's configuration version must be readable by the doer.
@@ -819,11 +833,12 @@ func listFillBOMs(ctx context.Context, fill *SchemaFillContext) ([]fillRecord, e
 		}
 	}
 	ids = append(ids, fill.BOMIDs...)
-	if fill.Pinned != nil && fill.Pinned.Object == FillObjectBOM {
+	pinnedMaterial := int64(0)
+	if fill.Pinned != nil && fill.Pinned.Object == FillObjectMaterial {
 		if fill.Pinned.ID <= 0 {
 			return nil, nil
 		}
-		ids = []int64{fill.Pinned.ID}
+		pinnedMaterial = fill.Pinned.ID
 	}
 	records := make([]fillRecord, 0, len(ids))
 	seen := map[int64]bool{}
@@ -842,6 +857,9 @@ func listFillBOMs(ctx context.Context, fill *SchemaFillContext) ([]fillRecord, e
 				BomID: line.ID, ProductVersionID: line.ProductVersionID, MaterialID: line.MaterialID,
 				Quantity: line.Quantity, Unit: line.Unit,
 			}
+		}
+		if pinnedMaterial > 0 && row.MaterialID != pinnedMaterial {
+			continue
 		}
 		if row.ProductVersionID > 0 {
 			if err := EnsureCanReadProductVersionData(ctx, fill.Doer, row.ProductVersionID); err != nil {
@@ -1129,8 +1147,8 @@ func fillSourceFallback(name, code string, id int64) string {
 }
 
 // fillSourceNamers maps a source object to its display name and business
-// number. A BOM line is named after its material (T09), so a task split by
-// BOM lines is titled "模板项标题-物料名".
+// number. A material inquiry task is split by material (T09), so its title
+// is "模板项标题-物料名"; a BOM line is also named after its material.
 var fillSourceNamers = map[string]schemaFillSourceNamer{
 	FillObjectLead:           fillLeadSourceName,
 	FillObjectCustomer:       fillCustomerSourceName,
