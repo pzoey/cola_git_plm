@@ -19,7 +19,7 @@ import (
 
 // costDisplayScale is the number of decimals used to display calculated
 // amounts. Calculation itself is exact (big.Rat); the final rounding and
-// precision rules are not confirmed yet (PRD §24.8).
+// precision rules are not confirmed yet (PRD §24.5).
 const costDisplayScale = 6
 
 // BOMCostLine is one formal BOM line with its effective unit price.
