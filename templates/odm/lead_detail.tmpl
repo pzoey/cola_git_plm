@@ -42,7 +42,7 @@
 				<div class="ui bottom attached segment" id="lead-product">
 					<div class="odm-panel-header">
 						<div><h3 class="odm-panel-title">产品方案</h3><div class="odm-project-panel-hint">线索绑定的产品仓库中，你有权查看的分支与配置版本</div></div>
-						{{if and .ProductPlan.Bound .ProductPlan.CanRead}}<a class="ui button" href="{{AppSubUrl}}/odm/products/{{.ProductPlan.ProductID}}">{{svg "octicon-repo"}} 打开产品仓库</a>{{end}}
+						{{if and .ProductPlan.Bound .ProductPlan.CanRead}}<div><a class="ui primary button" href="{{AppSubUrl}}/odm/requirements/new?lead_id={{.Lead.ID}}&inquiry=1">{{svg "octicon-checklist"}} 发起物料询价</a><a class="ui button" href="{{AppSubUrl}}/odm/products/{{.ProductPlan.ProductID}}">{{svg "octicon-repo"}} 打开产品仓库</a></div>{{end}}
 					</div>
 					{{if not .ProductPlan.Bound}}
 						<div class="odm-empty"><div class="odm-empty-title">该线索跟进的是全新产品，尚未建仓</div><div class="odm-empty-desc">可以先登记需求推进打样、询价等工作；产品仓库建立后，在“编辑线索”中绑定（绑定后不可更换）。</div></div>

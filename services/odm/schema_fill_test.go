@@ -493,7 +493,7 @@ func TestSaveSchemaDraftRejectsUnknownFillPath(t *testing.T) {
 	require.NoError(t, err)
 	err = SaveSchemaDraft(ctx, env.Doer, odm_model.SchemaObjectTask, work.ID, draft.Version, `{
 	  "type":"object","additionalProperties":false,"properties":{
-	    "a_b":{"title":"x","x-control":"number","type":"integer","x-auto-fill":true,"x-fill-source":{"type":"relation","path":"requirement.bom.id"}}
+	    "a_b":{"title":"x","x-control":"number","type":"integer","x-auto-fill":true,"x-fill-source":{"type":"relation","path":"requirement.bom.supplier.id"}}
 	  }
 	}`, "")
 	require.Error(t, err)

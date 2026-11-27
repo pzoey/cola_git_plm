@@ -37,9 +37,10 @@ const (
 	FillObjectProduct        = "product"
 	FillObjectProductVersion = "product_version"
 	FillObjectBrand          = "brand"
-	// FillObjectMaterial is registered for display names so T09 can reuse it
-	// when BOM or material paths are added. It is not in the first-version
-	// relation catalog.
+	// FillObjectBOM is a BOM line chosen as an inquiry source of the
+	// requirement (T09, odm_requirement_bom). requirement.bom is a
+	// many-relation: template generation creates one task per line.
+	FillObjectBOM      = "bom"
 	FillObjectMaterial = "material"
 
 	projectTaskTitleMaxRunes  = 255
@@ -86,15 +87,19 @@ type SchemaFillContext struct {
 	// Pinned limits a many-relation to this record when generating one task
 	// of an expanded source set.
 	Pinned *SchemaFillSourceRef
+	// BOMIDs are BOM lines already chosen at the create entry and checked by
+	// the caller, used before the requirement is saved. Lines of a saved
+	// requirement are also read from odm_requirement_bom.
+	BOMIDs []int64
 }
 
 func fillIDField(label string) SchemaRelationField {
 	return SchemaRelationField{Key: "id", Label: label + " ID", ValueType: SchemaControlNumber}
 }
 
-// SchemaRelationCatalog is the first-version whitelist of objects, fields and
-// associations that a fill path may use. BOM lines and materials are not
-// included; they are registered in T09.
+// SchemaRelationCatalog is the whitelist of objects, fields and associations
+// that a fill path may use. T09 adds the chosen BOM lines of the requirement
+// (requirement.bom, many) and their material and configuration version.
 func SchemaRelationCatalog() []SchemaRelationObject {
 	return []SchemaRelationObject{
 		{
@@ -109,6 +114,7 @@ func SchemaRelationCatalog() []SchemaRelationObject {
 				{Key: "project", Label: "机会点", Target: FillObjectProject},
 				{Key: "product_version", Label: "产品版本", Target: FillObjectProductVersion},
 				{Key: "lead", Label: "线索", Target: FillObjectLead, Many: true},
+				{Key: "bom", Label: "待询价 BOM 明细", Target: FillObjectBOM, Many: true},
 			},
 		},
 		{
@@ -177,6 +183,30 @@ func SchemaRelationCatalog() []SchemaRelationObject {
 			Fields: []SchemaRelationField{
 				fillIDField("品牌"),
 				{Key: "brand_name", Label: "品牌名称", ValueType: SchemaControlText},
+			},
+		},
+		{
+			Key: FillObjectBOM, Label: "BOM 明细",
+			Fields: []SchemaRelationField{
+				fillIDField("BOM 明细"),
+				// Quantity is an exact decimal kept as text.
+				{Key: "quantity", Label: "用量", ValueType: SchemaControlText},
+				{Key: "unit", Label: "单位", ValueType: SchemaControlText},
+			},
+			Relations: []SchemaRelationEdge{
+				{Key: "material", Label: "物料", Target: FillObjectMaterial},
+				{Key: "product_version", Label: "配置版本", Target: FillObjectProductVersion},
+			},
+		},
+		{
+			Key: FillObjectMaterial, Label: "物料",
+			Fields: []SchemaRelationField{
+				fillIDField("物料"),
+				{Key: "material_code", Label: "物料编码", ValueType: SchemaControlText},
+				{Key: "material_name", Label: "物料名称", ValueType: SchemaControlText},
+				{Key: "specification", Label: "规格", ValueType: SchemaControlText},
+				{Key: "model", Label: "型号", ValueType: SchemaControlText},
+				{Key: "unit", Label: "单位", ValueType: SchemaControlText},
 			},
 		},
 	}
@@ -446,8 +476,19 @@ func ResolveSchemaFillSources(ctx context.Context, fill *SchemaFillContext, doc 
 	if prefix == "" {
 		return []SchemaFillSourceRef{{}}, nil
 	}
-	// First version: the only many-relation is requirement.lead.
-	if prefix != "requirement.lead" {
+	switch prefix {
+	case "requirement.lead":
+	case "requirement.bom":
+		records, err := listFillBOMs(ctx, fill)
+		if err != nil {
+			return nil, err
+		}
+		sources := make([]SchemaFillSourceRef, 0, len(records))
+		for _, record := range records {
+			sources = append(sources, SchemaFillSourceRef{Object: FillObjectBOM, ID: record.ID})
+		}
+		return sources, nil
+	default:
 		return nil, fmt.Errorf("来源集合 %s 暂不支持", prefix)
 	}
 	leads, err := listFillLeads(ctx, fill)
@@ -687,6 +728,14 @@ func followFillRelation(ctx context.Context, fill *SchemaFillContext, record fil
 	case record.Object == FillObjectProductVersion && key == "product":
 		productID, _ := record.Values["product_id"].(int64)
 		return loadFillProduct(ctx, fill, productID)
+	case record.Object == FillObjectRequirement && key == "bom":
+		return listFillBOMs(ctx, fill)
+	case record.Object == FillObjectBOM && key == "material":
+		materialID, _ := record.Values["material_id"].(int64)
+		return loadFillMaterial(ctx, materialID)
+	case record.Object == FillObjectBOM && key == "product_version":
+		versionID, _ := record.Values["product_version_id"].(int64)
+		return loadFillProductVersion(ctx, fill, versionID)
 	default:
 		return nil, fmt.Errorf("关系 %s.%s 暂未实现", record.Object, key)
 	}
@@ -745,6 +794,90 @@ func listFillLeads(ctx context.Context, fill *SchemaFillContext) ([]*odm_model.L
 	}
 	sort.Slice(leads, func(i, j int) bool { return leads[i].ID < leads[j].ID })
 	return leads, nil
+}
+
+// listFillBOMs returns the chosen BOM lines of the requirement as fill
+// records: the pinned line when generating one task, otherwise the lines
+// chosen at the entry (fill.BOMIDs) and those saved in odm_requirement_bom.
+// A saved line uses its snapshot, so a line later removed from the formal
+// BOM still resolves; an unsaved line is read from the formal BOM. The
+// line's configuration version must be readable by the doer.
+func listFillBOMs(ctx context.Context, fill *SchemaFillContext) ([]fillRecord, error) {
+	if fill == nil {
+		return nil, fmt.Errorf("缺少创建上下文")
+	}
+	saved := map[int64]*odm_model.RequirementBOM{}
+	ids := make([]int64, 0)
+	if fill.Requirement != nil && fill.Requirement.ID > 0 {
+		rows, err := odm_model.ListRequirementBOMs(ctx, fill.Requirement.ID)
+		if err != nil {
+			return nil, err
+		}
+		for _, row := range rows {
+			saved[row.BomID] = row
+			ids = append(ids, row.BomID)
+		}
+	}
+	ids = append(ids, fill.BOMIDs...)
+	if fill.Pinned != nil && fill.Pinned.Object == FillObjectBOM {
+		if fill.Pinned.ID <= 0 {
+			return nil, nil
+		}
+		ids = []int64{fill.Pinned.ID}
+	}
+	records := make([]fillRecord, 0, len(ids))
+	seen := map[int64]bool{}
+	for _, id := range ids {
+		if id <= 0 || seen[id] {
+			continue
+		}
+		seen[id] = true
+		row := saved[id]
+		if row == nil {
+			line, err := odm_model.GetBOMByID(ctx, id)
+			if err != nil {
+				return nil, fmt.Errorf("来源 BOM 明细无效：%w", err)
+			}
+			row = &odm_model.RequirementBOM{
+				BomID: line.ID, ProductVersionID: line.ProductVersionID, MaterialID: line.MaterialID,
+				Quantity: line.Quantity, Unit: line.Unit,
+			}
+		}
+		if row.ProductVersionID > 0 {
+			if err := EnsureCanReadProductVersionData(ctx, fill.Doer, row.ProductVersionID); err != nil {
+				if isFillPermissionError(err) || IsErrProductNotExist(err) {
+					return nil, fmt.Errorf("无权读取来源 BOM 明细")
+				}
+				return nil, fmt.Errorf("来源 BOM 明细无效：%w", err)
+			}
+		}
+		records = append(records, fillRecord{
+			Object: FillObjectBOM, ID: row.BomID,
+			Values: map[string]any{
+				"id": row.BomID, "quantity": row.Quantity, "unit": row.Unit,
+				"product_version_id": row.ProductVersionID, "material_id": row.MaterialID,
+			},
+		})
+	}
+	sort.Slice(records, func(i, j int) bool { return records[i].ID < records[j].ID })
+	return records, nil
+}
+
+func loadFillMaterial(ctx context.Context, id int64) ([]fillRecord, error) {
+	if id <= 0 {
+		return nil, nil
+	}
+	material, err := odm_model.GetMaterialByID(ctx, id)
+	if err != nil {
+		return nil, fmt.Errorf("来源物料无效：%w", err)
+	}
+	return []fillRecord{{
+		Object: FillObjectMaterial, ID: material.ID,
+		Values: map[string]any{
+			"id": material.ID, "material_code": material.MaterialCode, "material_name": material.MaterialName,
+			"specification": material.Specification, "model": material.Model, "unit": material.Unit,
+		},
+	}}, nil
 }
 
 func isFillPermissionError(err error) bool {
@@ -996,7 +1129,8 @@ func fillSourceFallback(name, code string, id int64) string {
 }
 
 // fillSourceNamers maps a source object to its display name and business
-// number. T09 can add or replace the material namer when BOM inquiry lands.
+// number. A BOM line is named after its material (T09), so a task split by
+// BOM lines is titled "模板项标题-物料名".
 var fillSourceNamers = map[string]schemaFillSourceNamer{
 	FillObjectLead:           fillLeadSourceName,
 	FillObjectCustomer:       fillCustomerSourceName,
@@ -1005,6 +1139,7 @@ var fillSourceNamers = map[string]schemaFillSourceNamer{
 	FillObjectProductVersion: fillProductVersionSourceName,
 	FillObjectBrand:          fillBrandSourceName,
 	FillObjectMaterial:       fillMaterialSourceName,
+	FillObjectBOM:            fillBOMSourceName,
 }
 
 func fillSourceDisplayName(ctx context.Context, object string, id int64) string {
@@ -1080,4 +1215,21 @@ func fillMaterialSourceName(ctx context.Context, id int64) (string, string, erro
 		return "", "", err
 	}
 	return material.MaterialName, material.MaterialCode, nil
+}
+
+// fillBOMSourceName names a BOM line after its material: material name,
+// then material code. A line no longer in the formal BOM falls back to the
+// snapshot material of any requirement that chose it.
+func fillBOMSourceName(ctx context.Context, id int64) (string, string, error) {
+	materialID := int64(0)
+	if line, err := odm_model.GetBOMByID(ctx, id); err == nil {
+		materialID = line.MaterialID
+	} else {
+		row, findErr := odm_model.GetRequirementBOMSnapshot(ctx, id)
+		if findErr != nil || row == nil {
+			return "", "", err
+		}
+		materialID = row.MaterialID
+	}
+	return fillMaterialSourceName(ctx, materialID)
 }

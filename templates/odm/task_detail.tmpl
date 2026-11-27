@@ -144,6 +144,7 @@
 					<div class="odm-panel-header"><h2 class="odm-panel-title">任务摘要</h2></div>
 					<dl class="odm-task-summary">
 						<div><dt>所属需求</dt><dd>{{if .TaskRequirement}}<a href="{{AppSubUrl}}/odm/requirements/{{.TaskRequirement.ID}}#odm-requirement-tasks">{{.TaskRequirement.Title}}</a><div class="odm-task-cell-detail">{{.TaskRequirement.RequirementCode}}</div>{{else}}尚未关联需求（历史任务）{{end}}</dd></div>
+						{{with .TaskSourceBOM}}<div><dt>来源 BOM 明细</dt><dd>{{if .MaterialID}}<a href="{{AppSubUrl}}/odm/materials/{{.MaterialID}}">{{if .MaterialName}}{{.MaterialName}}{{else}}{{.MaterialCode}}{{end}}</a>{{else}}BOM 明细 #{{.BOMID}}{{end}}<div class="odm-task-cell-detail">{{if .MaterialCode}}{{.MaterialCode}} · {{end}}{{if .VersionReadable}}<a href="{{AppSubUrl}}/odm/products/{{.ProductID}}?version_id={{.VersionID}}">{{.VersionLabel}}</a>{{if .Quantity}} · 用量 {{.Quantity}} {{.Unit}}{{end}}{{else}}无权查看的配置版本{{end}}{{if .Removed}} · 该明细已被后续工程变更移除{{end}}</div></dd></div>{{end}}
 						<div><dt>任务分类</dt><dd>{{.TaskCategoryName}}</dd></div>
 						<div><dt>关联线索</dt><dd>{{if .TaskView.LeadName}}<a href="{{AppSubUrl}}/odm/leads/{{.Task.LeadID}}">{{.TaskView.LeadName}}</a>{{if .TaskView.LeadCode}}<div class="odm-task-cell-detail">{{.TaskView.LeadCode}}</div>{{end}}{{else}}尚未关联线索{{end}}</dd></div>
 						<div><dt>所属机会点</dt><dd>{{if .TaskView.ProjectName}}<a href="{{AppSubUrl}}/odm/projects/{{.Task.ProjectID}}">{{.TaskView.ProjectName}}</a>{{if .TaskView.ProjectCode}}<div class="odm-task-cell-detail">{{.TaskView.ProjectCode}}</div>{{end}}{{else}}尚未归属机会点{{end}}</dd></div>

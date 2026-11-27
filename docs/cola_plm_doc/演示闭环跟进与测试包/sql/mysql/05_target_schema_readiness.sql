@@ -199,3 +199,9 @@ SELECT 'TARGET-T08-LEAD-PRODUCT-INDEX' AS check_id,
 SELECT 'TARGET-T08-LEAD-PRODUCT-BACKFILL' AS check_id,
  CASE WHEN (SELECT COUNT(*) FROM odm_lead l JOIN odm_product_version v ON v.id=l.product_version_id WHERE l.product_id=0 AND v.product_id>0)=0
  THEN 'READY_FOR_REVIEW' ELSE 'REVIEW_BACKFILL' END AS result;
+SELECT 'TARGET-T09-REQUIREMENT-BOM-TABLE' AS check_id,
+ CASE WHEN (SELECT COUNT(DISTINCT column_name) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='odm_requirement_bom'
+  AND column_name IN ('requirement_id','bom_id','product_version_id','material_id','quantity','unit'))=6 THEN 'READY_FOR_REVIEW' ELSE 'BLOCKED_SCHEMA' END AS result;
+SELECT 'TARGET-T09-BOM-TASK-SOURCE' AS check_id,
+ CASE WHEN (SELECT COUNT(*) FROM odm_project_task t LEFT JOIN odm_requirement_bom rb ON rb.requirement_id=t.requirement_id AND rb.bom_id=t.source_id
+  WHERE t.source_object='bom' AND rb.id IS NULL)=0 THEN 'READY_FOR_REVIEW' ELSE 'REVIEW_SOURCE' END AS result;

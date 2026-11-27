@@ -75,6 +75,8 @@ func assignTaskPageData(ctx *context.Context, detail *odm_service.ProjectTaskDet
 	ctx.Data["CanComplete"] = detail.CanComplete &&
 		odm_service.CanCompleteProjectTask(ctx, ctx.Doer, detail.Task, detail.Requirement)
 	ctx.Data["TaskRequirement"] = detail.Requirement
+	// T09: the BOM line a material inquiry task was generated from.
+	ctx.Data["TaskSourceBOM"] = odm_service.GetTaskSourceBOM(ctx, ctx.Doer, detail.Task)
 	ctx.Data["TaskCategoryName"] = detail.CategoryName
 	ctx.Data["TaskExt"] = detail.Ext
 	ctx.Data["IsTaskPlanned"] = detail.Task.TaskStatus == odm_model.ProjectTaskStatusPlanned

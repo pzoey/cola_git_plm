@@ -56,6 +56,12 @@ type RequirementInput struct {
 	// link is written in the same transaction, after the requirement and its
 	// approval instance exist, and before action items are generated.
 	LeadID int64
+	// BOMIDs are the BOM lines to quote (T09), chosen on the create page of
+	// a lead. Each must belong to a configuration version of the product
+	// bound to the lead and be readable by the creator. They are saved in
+	// odm_requirement_bom before action items are generated; a task
+	// category with a requirement.bom auto-fill path gets one task per line.
+	BOMIDs []int64
 }
 
 func CreateRequirement(ctx context.Context, input RequirementInput) (*odm_model.ProjectRequirement, error) {
@@ -95,6 +101,13 @@ func CreateRequirement(ctx context.Context, input RequirementInput) (*odm_model.
 			return nil, leadErr
 		}
 		fill.Lead = lead
+	}
+	inquiryBOMs, err := resolveRequirementInquiryBOMs(ctx, initiator, fill.Lead, input.BOMIDs)
+	if err != nil {
+		return nil, err
+	}
+	for _, line := range inquiryBOMs {
+		fill.BOMIDs = append(fill.BOMIDs, line.ID)
 	}
 	extJSON, err := buildRequirementExt(ctx, fill, schemaDoc, input.RequirementTypeID, input)
 	if err != nil {
@@ -168,11 +181,15 @@ func CreateRequirement(ctx context.Context, input RequirementInput) (*odm_model.
 			*item = *requirement
 			return requirement.ID, requirement.Title, nil
 		},
-		// T07 / T02 / §24.7: after the requirement and its approval instance
-		// exist, link its one owning lead, then generate planned action
-		// items (with schema defaults) in the same transaction.
+		// T07 / T02 / §24.7 / T09: after the requirement and its approval
+		// instance exist, link its one owning lead and save the chosen BOM
+		// lines, then generate planned action items (with schema defaults)
+		// in the same transaction.
 		AfterCreate: func(ctx context.Context, businessID int64, pending bool) error {
 			if err := attachRequirementLeadOnCreate(ctx, initiator, item, input.LeadID); err != nil {
+				return err
+			}
+			if err := attachRequirementBOMsOnCreate(ctx, initiator, item, inquiryBOMs); err != nil {
 				return err
 			}
 			if input.Process == nil {

@@ -1,0 +1,266 @@
+// Copyright 2026 The Gitea Authors. All rights reserved.
+// SPDX-License-Identifier: MIT
+
+package odm
+
+import (
+	"context"
+	"fmt"
+	"sort"
+
+	odm_model "gitea.dev/models/odm"
+	user_model "gitea.dev/models/user"
+)
+
+// Material inquiry as tasks (T09, PRD §24.6, SDD §26.8 item 5).
+//
+// A requirement registered from its lead may choose the BOM lines to quote.
+// The lines come from the configuration versions of the product (Git
+// repository) bound to the lead; a lead that only has the legacy single
+// version offers that version. The chosen lines are saved with the
+// requirement in odm_requirement_bom. When a task category schema has an
+// auto-fill path under requirement.bom, template generation creates one
+// task per chosen line (source_object = "bom"), titled
+// "模板项标题-物料名", and each task reads its defaults from its own line.
+
+// requirementBOMMaxLines limits the lines one requirement may choose.
+const requirementBOMMaxLines = 500
+
+// InquiryBOMRow is one BOM line offered on the requirement create page.
+type InquiryBOMRow struct {
+	BOMID              int64
+	VersionID          int64
+	VersionLabel       string
+	MaterialID         int64
+	MaterialCode       string
+	MaterialName       string
+	Quantity           string
+	Unit               string
+	InquiryStatus      string
+	InquiryStatusLabel string
+	Checked            bool
+}
+
+// InquiryBOMOptions is the「待询价 BOM 明细」card of a new requirement.
+type InquiryBOMOptions struct {
+	Rows      []*InquiryBOMRow
+	EmptyText string
+}
+
+// leadInquiryVersions returns the readable configuration versions whose BOM
+// lines may be quoted under the lead.
+func leadInquiryVersions(ctx context.Context, doer *user_model.User, lead *odm_model.Lead) ([]*odm_model.ProductVersion, error) {
+	if lead == nil {
+		return nil, fmt.Errorf("线索不存在")
+	}
+	if lead.ProductID > 0 {
+		return ListReadableProductVersions(ctx, doer, lead.ProductID)
+	}
+	if lead.ProductVersionID > 0 {
+		ok, err := CanReadProductVersionData(ctx, doer, lead.ProductVersionID)
+		if err != nil {
+			return nil, err
+		}
+		if !ok {
+			return []*odm_model.ProductVersion{}, nil
+		}
+		version, err := odm_model.GetProductVersionByID(ctx, lead.ProductVersionID)
+		if err != nil {
+			return []*odm_model.ProductVersion{}, nil
+		}
+		return []*odm_model.ProductVersion{version}, nil
+	}
+	return []*odm_model.ProductVersion{}, nil
+}
+
+// ListLeadInquiryBOM lists the formal BOM lines of the lead's readable
+// versions. checked keeps the posted choice; preselectPending checks lines
+// whose material is still「未询价」when the page is opened from the
+// 「发起物料询价」entry.
+func ListLeadInquiryBOM(ctx context.Context, doer *user_model.User, lead *odm_model.Lead, checked map[int64]bool, preselectPending bool) (*InquiryBOMOptions, error) {
+	versions, err := leadInquiryVersions(ctx, doer, lead)
+	if err != nil {
+		return nil, err
+	}
+	options := &InquiryBOMOptions{Rows: []*InquiryBOMRow{}}
+	if len(versions) == 0 {
+		if lead.ProductID <= 0 && lead.ProductVersionID <= 0 {
+			options.EmptyText = "该线索尚未绑定产品仓库，暂无可询价的 BOM 明细。"
+		} else {
+			options.EmptyText = "产品仓库中暂无你有权查看的配置版本。"
+		}
+		return options, nil
+	}
+	type versionLines struct {
+		version *odm_model.ProductVersion
+		lines   []*odm_model.BOM
+	}
+	groups := make([]versionLines, 0, len(versions))
+	materialIDs := make([]int64, 0)
+	for _, version := range versions {
+		lines, err := odm_model.ListBOM(ctx, version.ID)
+		if err != nil {
+			return nil, err
+		}
+		for _, line := range lines {
+			materialIDs = append(materialIDs, line.MaterialID)
+		}
+		groups = append(groups, versionLines{version: version, lines: lines})
+	}
+	materials, err := odm_model.GetMaterialsByIDs(ctx, materialIDs)
+	if err != nil {
+		return nil, err
+	}
+	for _, group := range groups {
+		for _, line := range group.lines {
+			row := &InquiryBOMRow{
+				BOMID: line.ID, VersionID: group.version.ID, VersionLabel: productVersionLabel(group.version),
+				MaterialID: line.MaterialID, Quantity: line.Quantity, Unit: line.Unit,
+			}
+			if material := materials[line.MaterialID]; material != nil {
+				row.MaterialCode, row.MaterialName = material.MaterialCode, material.MaterialName
+				row.InquiryStatus, row.InquiryStatusLabel = material.InquiryStatus, material.InquiryStatusLabel()
+			}
+			row.Checked = checked[line.ID] || (preselectPending && row.InquiryStatus == odm_model.MaterialInquiryPending)
+			options.Rows = append(options.Rows, row)
+		}
+	}
+	if len(options.Rows) == 0 {
+		options.EmptyText = "可查看的配置版本中暂无正式 BOM 明细。"
+	}
+	return options, nil
+}
+
+// resolveRequirementInquiryBOMs checks the chosen BOM lines of a new
+// requirement: each line must exist, belong to a configuration version of
+// the product bound to the lead (or to the lead's legacy version when no
+// product is bound), and the version must be readable by the creator.
+func resolveRequirementInquiryBOMs(ctx context.Context, doer *user_model.User, lead *odm_model.Lead, ids []int64) ([]*odm_model.BOM, error) {
+	clean := make([]int64, 0, len(ids))
+	seen := map[int64]bool{}
+	for _, id := range ids {
+		if id <= 0 || seen[id] {
+			continue
+		}
+		seen[id] = true
+		clean = append(clean, id)
+	}
+	if len(clean) == 0 {
+		return nil, nil
+	}
+	if len(clean) > requirementBOMMaxLines {
+		return nil, fmt.Errorf("每条需求最多选择 %d 条 BOM 明细", requirementBOMMaxLines)
+	}
+	if lead == nil {
+		return nil, fmt.Errorf("选择 BOM 明细前必须确定所属线索")
+	}
+	if lead.ProductID <= 0 && lead.ProductVersionID <= 0 {
+		return nil, fmt.Errorf("所属线索尚未绑定产品仓库，不能选择 BOM 明细")
+	}
+	sort.Slice(clean, func(i, j int) bool { return clean[i] < clean[j] })
+	versions := map[int64]*odm_model.ProductVersion{}
+	lines := make([]*odm_model.BOM, 0, len(clean))
+	for _, id := range clean {
+		line, err := odm_model.GetBOMByID(ctx, id)
+		if err != nil {
+			return nil, fmt.Errorf("BOM 明细 %d 不存在或已被工程变更移除，请刷新页面后重新选择", id)
+		}
+		version := versions[line.ProductVersionID]
+		if version == nil {
+			version, err = odm_model.GetProductVersionByID(ctx, line.ProductVersionID)
+			if err != nil {
+				return nil, fmt.Errorf("BOM 明细 %d 所在的配置版本无效：%w", id, err)
+			}
+			if (lead.ProductID > 0 && version.ProductID != lead.ProductID) || (lead.ProductID <= 0 && version.ID != lead.ProductVersionID) {
+				return nil, fmt.Errorf("BOM 明细 %d 不属于所属线索绑定的产品仓库", id)
+			}
+			if err := EnsureCanReadProductVersionData(ctx, doer, version.ID); err != nil {
+				if IsErrProductNotExist(err) {
+					return nil, fmt.Errorf("无权读取 BOM 明细 %d 所在的配置版本", id)
+				}
+				return nil, err
+			}
+			versions[version.ID] = version
+		}
+		lines = append(lines, line)
+	}
+	return lines, nil
+}
+
+// attachRequirementBOMsOnCreate saves the chosen lines inside the requirement
+// create transaction, after the lead link and before action items are
+// generated, so generation reads them as the requirement.bom source set.
+func attachRequirementBOMsOnCreate(ctx context.Context, doer *user_model.User, requirement *odm_model.ProjectRequirement, lines []*odm_model.BOM) error {
+	if len(lines) == 0 {
+		return nil
+	}
+	if requirement == nil || requirement.ID <= 0 || doer == nil {
+		return fmt.Errorf("需求参数无效")
+	}
+	for _, line := range lines {
+		item := &odm_model.RequirementBOM{
+			RequirementID: requirement.ID, BomID: line.ID, ProductVersionID: line.ProductVersionID,
+			MaterialID: line.MaterialID, Quantity: line.Quantity, Unit: line.Unit, CreatedBy: doer.ID,
+		}
+		if err := odm_model.InsertRequirementBOM(ctx, item); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// TaskSourceBOMView is the source BOM line shown on a generated task.
+type TaskSourceBOMView struct {
+	BOMID           int64
+	VersionID       int64
+	VersionLabel    string
+	VersionReadable bool
+	ProductID       int64
+	MaterialID      int64
+	MaterialCode    string
+	MaterialName    string
+	Quantity        string
+	Unit            string
+	// Removed reports that the formal BOM line no longer exists; version,
+	// material and quantity then come from the snapshot of the requirement.
+	Removed bool
+}
+
+// GetTaskSourceBOM returns the source BOM line of a task generated from
+// requirement.bom, or nil for other tasks. Version data (label, quantity)
+// is only shown when the doer may read the version.
+func GetTaskSourceBOM(ctx context.Context, doer *user_model.User, task *odm_model.ProjectTask) *TaskSourceBOMView {
+	if task == nil || task.SourceObject != FillObjectBOM || task.SourceID <= 0 {
+		return nil
+	}
+	view := &TaskSourceBOMView{BOMID: task.SourceID}
+	if row, err := odm_model.GetRequirementBOM(ctx, task.RequirementID, task.SourceID); err == nil && row != nil {
+		view.VersionID, view.MaterialID, view.Quantity, view.Unit = row.ProductVersionID, row.MaterialID, row.Quantity, row.Unit
+	}
+	if line, err := odm_model.GetBOMByID(ctx, task.SourceID); err == nil {
+		if view.VersionID == 0 {
+			view.VersionID = line.ProductVersionID
+		}
+		if view.MaterialID == 0 {
+			view.MaterialID, view.Quantity, view.Unit = line.MaterialID, line.Quantity, line.Unit
+		}
+	} else {
+		view.Removed = true
+	}
+	if view.VersionID > 0 {
+		if ok, err := CanReadProductVersionData(ctx, doer, view.VersionID); err == nil && ok {
+			if version, err := odm_model.GetProductVersionByID(ctx, view.VersionID); err == nil {
+				view.VersionReadable, view.VersionLabel, view.ProductID = true, productVersionLabel(version), version.ProductID
+			}
+		}
+	}
+	if !view.VersionReadable {
+		view.Quantity, view.Unit = "", ""
+	}
+	if view.MaterialID > 0 {
+		if material, err := odm_model.GetMaterialByID(ctx, view.MaterialID); err == nil {
+			view.MaterialCode, view.MaterialName = material.MaterialCode, material.MaterialName
+		}
+	}
+	return view
+}

@@ -505,6 +505,7 @@ func prepareMigrationTasks() []*migration {
 		newMigration(425, "Add ODM requirement process templates, instances and task process fields", v30.AddODMRequirementProcessTemplates),
 		newMigration(426, "Add ODM schema fill sources and process item source unique key", v30.AddODMSchemaFillSources),
 		newMigration(427, "Add ODM lead product binding and backfill from legacy product version", v30.AddODMLeadProduct),
+		newMigration(428, "Add ODM requirement BOM lines for material inquiry tasks", v30.AddODMRequirementBOM),
 	}
 	return preparedMigrations
 }

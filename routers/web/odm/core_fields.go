@@ -33,7 +33,47 @@ func readRequirementFields(ctx *context.Context) odm_service.RequirementInput {
 		// read on create.
 		Process: odm_service.ReadRequirementProcessSelection(requirementPostedForm(ctx)),
 		LeadID:  ctx.FormInt64("lead_id"),
+		// T09: the BOM lines to quote, chosen on the create page of a lead.
+		BOMIDs: readInquiryBOMIDs(requirementPostedForm(ctx)),
 	}
+}
+
+// readInquiryBOMIDs reads the checked「待询价 BOM 明细」rows; the service
+// checks each line against the lead.
+func readInquiryBOMIDs(form url.Values) []int64 {
+	ids := make([]int64, 0)
+	for _, raw := range form["inquiry_bom_ids"] {
+		id, err := strconv.ParseInt(strings.TrimSpace(raw), 10, 64)
+		if err == nil && id > 0 {
+			ids = append(ids, id)
+		}
+	}
+	return ids
+}
+
+// loadRequirementInquiryBOM fills the「待询价 BOM 明细」card of a new
+// requirement registered from a lead: the formal BOM lines of the readable
+// configuration versions of the lead's product. Opened from the
+// 「发起物料询价」entry (inquiry=1), lines whose material is still
+// 「未询价」are checked; after a failed save the posted choice is kept.
+func loadRequirementInquiryBOM(ctx *context.Context, input odm_service.RequirementInput) bool {
+	lead, err := odm_service.GetReadableLead(ctx, ctx.Doer, input.LeadID)
+	if err != nil {
+		ctx.NotFound()
+		return false
+	}
+	checked := make(map[int64]bool, len(input.BOMIDs))
+	for _, id := range input.BOMIDs {
+		checked[id] = true
+	}
+	preselect := ctx.Req.Method == http.MethodGet && ctx.FormString("inquiry") == "1"
+	options, err := odm_service.ListLeadInquiryBOM(ctx, ctx.Doer, lead, checked, preselect)
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return false
+	}
+	ctx.Data["InquiryBOM"] = options
+	return true
 }
 
 // requirementPostedForm returns the posted form values, including multipart
@@ -191,6 +231,9 @@ func renderRequirementFields(ctx *context.Context, item *odm_model.ProjectRequir
 	if item == nil {
 		ctx.Data["ApprovalSubmitToken"] = odm_service.NewApprovalTraceID()
 		if ctx.Data["LeadLocked"] != true && !loadRequirementLeadOptions(ctx, input, customers, visibleProjects) {
+			return
+		}
+		if ctx.Data["LeadLocked"] == true && input.LeadID > 0 && !loadRequirementInquiryBOM(ctx, input) {
 			return
 		}
 	}
