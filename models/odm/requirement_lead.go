@@ -11,8 +11,11 @@ import (
 	"gitea.dev/models/db"
 )
 
-// RequirementLead links one requirement to one lead. A requirement can be
-// linked to many leads and a lead to many requirements (PRD §24.1).
+// RequirementLead links one requirement to one lead. Since PRD/SDD §24.7 a new
+// requirement belongs to exactly one lead and a lead has many requirements;
+// the service layer keeps that single ownership. Historical requirements may
+// still have zero or several links: they are kept and listed for manual
+// confirmation (docs/cola_plm_doc/演示闭环跟进与测试包/sql/12_lead_ownership_pending.sql).
 type RequirementLead struct {
 	ID            int64     `xorm:"pk autoincr"`
 	RequirementID int64     `xorm:"NOT NULL INDEX UNIQUE(requirement_lead)"`

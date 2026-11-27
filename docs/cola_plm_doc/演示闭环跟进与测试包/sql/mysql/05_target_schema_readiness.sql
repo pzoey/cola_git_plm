@@ -187,3 +187,15 @@ SELECT 'TARGET-T02-FILL-ITEM-UNIQUE' AS check_id,
     HAVING COUNT(DISTINCT CASE WHEN COLUMN_NAME IN ('requirement_id','template_version','item_key','round','source_object','source_id') THEN COLUMN_NAME END)=6
        AND COUNT(*)=6
  ) THEN 'READY_FOR_REVIEW' ELSE 'BLOCKED_SCHEMA' END AS result;
+
+-- Migration 427 (T08 / §24.7 lead ownership): product repository binding on the lead.
+-- Pending rows (unresolved legacy versions, duplicates, requirements with 0 / >1 leads) are listed by ../12_lead_ownership_pending.sql.
+SELECT 'TARGET-T08-LEAD-PRODUCT-FIELD' AS check_id,
+ CASE WHEN (SELECT COUNT(DISTINCT column_name) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='odm_lead'
+  AND column_name IN ('product_id','product_version_id'))=2 THEN 'READY_FOR_REVIEW' ELSE 'BLOCKED_SCHEMA' END AS result;
+SELECT 'TARGET-T08-LEAD-PRODUCT-INDEX' AS check_id,
+ CASE WHEN EXISTS (SELECT 1 FROM information_schema.STATISTICS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='odm_lead' AND COLUMN_NAME='product_id')
+ THEN 'READY_FOR_REVIEW' ELSE 'BLOCKED_SCHEMA' END AS result;
+SELECT 'TARGET-T08-LEAD-PRODUCT-BACKFILL' AS check_id,
+ CASE WHEN (SELECT COUNT(*) FROM odm_lead l JOIN odm_product_version v ON v.id=l.product_version_id WHERE l.product_id=0 AND v.product_id>0)=0
+ THEN 'READY_FOR_REVIEW' ELSE 'REVIEW_BACKFILL' END AS result;

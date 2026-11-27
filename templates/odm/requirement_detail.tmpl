@@ -156,7 +156,7 @@
 				</section>
 
 				<section class="ui segment odm-panel odm-requirement-panel" aria-labelledby="odm-requirement-leads-title">
-					<div class="odm-panel-header"><h2 class="odm-panel-title" id="odm-requirement-leads-title">关联线索</h2><a href="{{AppSubUrl}}/odm/leads/new?requirement_id={{.Requirement.ID}}">新建线索</a></div>
+					<div class="odm-panel-header"><h2 class="odm-panel-title" id="odm-requirement-leads-title">所属线索</h2>{{if not .Leads}}<a href="{{AppSubUrl}}/odm/leads/new?requirement_id={{.Requirement.ID}}">新建线索并归属</a>{{end}}</div>
 					{{if .Leads}}
 						<div class="odm-table-wrap">
 							<table class="ui very basic table">
@@ -171,29 +171,32 @@
 											<td>{{$item.ConversionRate}}%</td>
 											<td>{{$item.StatusLabel}}</td>
 											<td class="right aligned">
-												<form method="post" action="{{AppSubUrl}}/odm/requirements/{{$.Requirement.ID}}/leads/{{$item.ID}}/unlink" data-odm-confirm="确认解除该线索与需求的关联？">
+												{{if gt (len $.Leads) 1}}
+												<form method="post" action="{{AppSubUrl}}/odm/requirements/{{$.Requirement.ID}}/leads/{{$item.ID}}/unlink" data-odm-confirm="该需求关联了多条线索（历史数据），确认移除这条线索？">
 													{{$.CsrfTokenHtml}}
-													<button class="ui mini basic button" type="submit">解除关联</button>
+													<button class="ui mini basic button" type="submit">移除</button>
 												</form>
+												{{end}}
 											</td>
 										</tr>
 									{{end}}
 								</tbody>
 							</table>
 						</div>
-					{{else}}<p class="odm-requirement-empty">该需求尚未关联线索。可按销售需要新建线索或关联已有线索。</p>{{end}}
+						{{if gt (len .Leads) 1}}<p class="text grey tw-text-xs tw-mt-2"><span class="ui mini orange label">多线索待确认</span> 历史需求关联了多条线索。每条需求只归属一条线索，请保留正确的一条并移除其余。</p>{{end}}
+					{{else}}<p class="odm-requirement-empty">该历史需求尚未归属线索（待确认）。请新建线索或归属到同一客户的已有线索，每条需求只归属一条线索。</p>{{end}}
 					{{if .LinkableLeads}}
 						<form class="ui form tw-mt-3" method="post" action="{{AppSubUrl}}/odm/requirements/{{.Requirement.ID}}/leads">
 							{{.CsrfTokenHtml}}
 							<div class="inline fields">
 								<div class="field">
-									<label for="odm-requirement-link-lead">关联已有线索</label>
+									<label for="odm-requirement-link-lead">归属到已有线索</label>
 									<select id="odm-requirement-link-lead" name="lead_id" required>
 										<option value="">选择同一客户的线索</option>
 										{{range .LinkableLeads}}<option value="{{.ID}}">{{.Name}}（{{.LeadCode}}）</option>{{end}}
 									</select>
 								</div>
-								<div class="field"><button class="ui button" type="submit">关联</button></div>
+								<div class="field"><button class="ui button" type="submit">归属</button></div>
 							</div>
 						</form>
 					{{end}}

@@ -264,7 +264,8 @@ func TestRequirementEffectiveAndUpdatedEvents(t *testing.T) {
 	require.NoError(t, odm_model.CreateCustomer(ctx, customer))
 
 	item, err := CreateRequirement(ctx, RequirementInput{CustomerID: customer.ID, OwnerID: env.Doer.ID, CreatedBy: env.Doer.ID,
-		Title: "T05 需求", ExpectedResult: "预期", RequirementType: "T05类型"})
+		LeadID: insertTestOwnerLead(t, customer.ID, env.Doer.ID),
+		Title:  "T05 需求", ExpectedResult: "预期", RequirementType: "T05类型"})
 	require.NoError(t, err)
 	require.True(t, item.IsApproved, "no approval flow is configured in the test database")
 	effective := loadBusinessEvents(t, "requirement_id = ? AND event_type = ?", item.ID, odm_model.BusinessEventRequirementEffective)

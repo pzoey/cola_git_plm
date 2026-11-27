@@ -136,6 +136,10 @@ type ProjectRequirementView struct {
 	TypeLabel   string
 	StatusLabel string
 	OwnerName   string
+	// SourceLeads are the leads the requirement belongs to (§24.7); a
+	// historical requirement may have none or several (Ownership).
+	SourceLeads []*LeadRef
+	Ownership   string
 }
 
 const (
@@ -717,7 +721,9 @@ func GetProjectDetail(ctx context.Context, doer *user_model.User, projectID int6
 		}
 	}
 
-	requirementTotal, err := countProjectRequirements(ctx, projectID)
+	// §24.7: requirements and tasks roll up through the opportunity's leads
+	// and are counted with the same scope as their tabs.
+	requirementTotal, err := CountOpportunityRequirements(ctx, doer, projectID)
 	if err != nil {
 		return nil, err
 	}
@@ -725,7 +731,7 @@ func GetProjectDetail(ctx context.Context, doer *user_model.User, projectID int6
 	if err != nil {
 		return nil, err
 	}
-	taskTotal, err := CountProjectTasksByProjectID(ctx, projectID)
+	taskTotal, err := CountOpportunityTasks(ctx, doer, projectID)
 	if err != nil {
 		return nil, err
 	}
@@ -761,11 +767,11 @@ func GetProjectDetail(ctx context.Context, doer *user_model.User, projectID int6
 	case ProjectDetailTabProducts:
 		products, productTotal, err = listProjectProductViewsPaged(ctx, doer, projectID, query.Page, query.PageSize)
 	case ProjectDetailTabTasks:
-		tasks, taskTotal, err = ListProjectTasksByProjectPage(ctx, projectID, query.Page, query.PageSize)
+		tasks, taskTotal, err = ListOpportunityTasks(ctx, doer, projectID, query.Page, query.PageSize)
 	case ProjectDetailTabLeads:
 		leads, leadTotal, err = listProjectLeadViews(ctx, doer, projectID, query.Page, query.PageSize)
 	case ProjectDetailTabRequirements:
-		requirements, requirementTotal, err = listProjectRequirementViews(ctx, projectID, query.Page, query.PageSize)
+		requirements, requirementTotal, err = ListOpportunityRequirements(ctx, doer, projectID, query.Page, query.PageSize)
 	case ProjectDetailTabAttachments:
 		attachments, attachmentTotal, err = ListProjectAttachmentViewsPaged(ctx, doer, projectID, query.Page, query.PageSize)
 	case ProjectDetailTabLogs:
@@ -821,11 +827,6 @@ func GetProjectDetail(ctx context.Context, doer *user_model.User, projectID int6
 		Milestones:       milestoneViews,
 		LifecycleLogs:    lifecycleLogs,
 	}, nil
-}
-
-func countProjectRequirements(ctx context.Context, projectID int64) (int64, error) {
-	_, total, err := odm_model.ListRequirementsForOpportunity(ctx, projectID, 1, 1)
-	return total, err
 }
 
 func listProjectLeadViews(ctx context.Context, doer *user_model.User, projectID int64, page, pageSize int) ([]*LeadView, int64, error) {
@@ -950,27 +951,6 @@ func requirementStatusLabel(status string) string {
 		}
 		return status
 	}
-}
-
-func listProjectRequirementViews(ctx context.Context, projectID int64, page, pageSize int) ([]*ProjectRequirementView, int64, error) {
-	items, total, err := odm_model.ListRequirementsForOpportunity(ctx, projectID, page, pageSize)
-	if err != nil {
-		return nil, 0, err
-	}
-	views := make([]*ProjectRequirementView, 0, len(items))
-	for _, item := range items {
-		view := &ProjectRequirementView{
-			ProjectRequirement: item,
-			TypeLabel:          item.RequirementType,
-			StatusLabel:        requirementStatusLabel(item.Status),
-			OwnerName:          resolveUserDisplayName(ctx, item.OwnerID),
-		}
-		if view.TypeLabel == "" {
-			view.TypeLabel = "—"
-		}
-		views = append(views, view)
-	}
-	return views, total, nil
 }
 
 // deriveOrderDeliveryStatus summarizes delivery records and the order status.
@@ -1211,29 +1191,11 @@ func CreateProjectOrderPayment(ctx context.Context, input CreateOrderPaymentInpu
 	})
 }
 
-func AddProjectProduct(ctx context.Context, doer *user_model.User, projectID, productID int64) error {
-	if _, err := odm_model.GetProjectByID(ctx, projectID); err != nil {
-		return err
-	}
-	if err := EnsureUserCanReadProduct(ctx, doer, productID); err != nil {
-		return fmt.Errorf("只能关联你有权查看的产品")
-	}
-	existing, err := odm_model.GetProjectProduct(ctx, projectID, productID)
-	if err != nil {
-		return err
-	}
-	if existing != nil {
-		return fmt.Errorf("该产品已经关联到当前机会点")
-	}
-	var createdBy int64
-	if doer != nil {
-		createdBy = doer.ID
-	}
-	return odm_model.InsertProjectProduct(ctx, &odm_model.ProjectProduct{
-		ProjectID: projectID,
-		ProductID: productID,
-		CreatedBy: createdBy,
-	})
+// AddProjectProduct is closed by PRD/SDD §24.7: an opportunity's only direct
+// children are leads, and the product repository is bound on a lead. Existing
+// odm_project_product rows stay readable (and removable) as history.
+func AddProjectProduct(_ context.Context, _ *user_model.User, _, _ int64) error {
+	return fmt.Errorf("机会点不再直接关联产品，请在线索中绑定产品仓库")
 }
 
 func RemoveProjectProduct(ctx context.Context, projectID, productID int64) error {

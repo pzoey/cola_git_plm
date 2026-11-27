@@ -18,11 +18,18 @@ import (
 type LeadInput struct {
 	Name       string
 	CustomerID int64
-	// RequirementID optionally links one requirement when the lead is created
-	// (for example from the requirement page). Later links are maintained with
-	// LinkRequirementToLead / UnlinkRequirementFromLead; updates ignore it.
-	RequirementID       int64
-	ProjectID           int64
+	// RequirementID optionally assigns one requirement that has no lead yet
+	// when the lead is created (for example from the requirement page).
+	// Updates ignore it.
+	RequirementID int64
+	ProjectID     int64
+	// ProductID is the one product (Git repository) the lead follows; 0 for a
+	// brand-new product without a repository yet. Once set it cannot be
+	// changed or cleared (PRD §24.1, §24.7).
+	ProductID int64
+	// ProductVersionID is the legacy single configuration version. The lead
+	// form no longer posts it; when a caller still passes one on create, the
+	// product is taken from it. Updates keep the stored value.
 	ProductVersionID    int64
 	SalesExpectation    string
 	TargetQuantity      int
@@ -155,15 +162,20 @@ var leadBriefColumns = []string{
 
 type LeadView struct {
 	*odm_model.Lead
-	StatusLabel           string
-	OwnerName             string
-	CustomerName          string
-	CustomerCode          string
-	RequirementCount      int
-	ProjectName           string
-	ProjectCode           string
-	ProductID             int64
-	ProductName           string
+	StatusLabel      string
+	OwnerName        string
+	CustomerName     string
+	CustomerCode     string
+	RequirementCount int
+	ProjectName      string
+	ProjectCode      string
+	// ProductName / ProductCode describe the bound product repository
+	// (Lead.ProductID); ProductReadable is false when the doer may not see it.
+	ProductName     string
+	ProductCode     string
+	ProductReadable bool
+	// VersionCode / VersionName describe the legacy product_version_id,
+	// kept read-only for history.
 	VersionCode           string
 	VersionName           string
 	ExpectedAmountText    string
@@ -250,9 +262,37 @@ func validateLeadAssociations(ctx context.Context, input *LeadInput) error {
 		}
 	}
 	if input.ProductVersionID > 0 {
-		if _, err := odm_model.GetProductVersionByID(ctx, input.ProductVersionID); err != nil {
+		version, err := odm_model.GetProductVersionByID(ctx, input.ProductVersionID)
+		if err != nil {
 			return fmt.Errorf("产品版本无效：%w", err)
 		}
+		if input.ProductID == 0 {
+			input.ProductID = version.ProductID
+		} else if input.ProductID != version.ProductID {
+			return fmt.Errorf("产品版本不属于所选产品")
+		}
+	}
+	if input.ProductID > 0 {
+		if _, err := odm_model.GetProductByID(ctx, input.ProductID); err != nil {
+			return fmt.Errorf("产品仓库无效：%w", err)
+		}
+	}
+	return nil
+}
+
+// ensureLeadProductUnique checks that the customer has no other effective
+// lead for the same product (PRD §24.7). Existing duplicates are kept and
+// listed for confirmation; they only block new bindings.
+func ensureLeadProductUnique(ctx context.Context, customerID, productID, excludeID int64) error {
+	if productID <= 0 {
+		return nil
+	}
+	other, err := odm_model.FindEffectiveLeadByCustomerProduct(ctx, customerID, productID, excludeID)
+	if err != nil {
+		return err
+	}
+	if other != nil {
+		return fmt.Errorf("该客户已有跟进同一产品的有效线索 %s（%s），同一客户和产品只能有一条有效线索", other.LeadCode, other.Name)
 	}
 	return nil
 }
@@ -293,7 +333,7 @@ func normalizeLeadInput(input *LeadInput) (int64, *time.Time, error) {
 	if input.OwnerID <= 0 || input.CreatedBy <= 0 {
 		return 0, nil, fmt.Errorf("线索负责人不正确")
 	}
-	if input.RequirementID < 0 || input.ProjectID < 0 || input.ProductVersionID < 0 {
+	if input.RequirementID < 0 || input.ProjectID < 0 || input.ProductVersionID < 0 || input.ProductID < 0 {
 		return 0, nil, fmt.Errorf("关联对象参数无效")
 	}
 	amountFen, err := ParseYuanToFen(input.ExpectedAmount)
@@ -337,6 +377,11 @@ func CreateLead(ctx context.Context, doer *user_model.User, input LeadInput) (*o
 			return nil, err
 		}
 	}
+	if input.ProductID > 0 {
+		if err := EnsureUserCanReadProduct(ctx, doer, input.ProductID); err != nil {
+			return nil, fmt.Errorf("无权选择该产品仓库")
+		}
+	}
 	if input.RequirementID > 0 {
 		if err := ensureRequirementLinkable(ctx, doer, input.RequirementID); err != nil {
 			return nil, err
@@ -354,6 +399,7 @@ func CreateLead(ctx context.Context, doer *user_model.User, input LeadInput) (*o
 				Name:                 input.Name,
 				CustomerID:           input.CustomerID,
 				ProjectID:            input.ProjectID,
+				ProductID:            input.ProductID,
 				ProductVersionID:     input.ProductVersionID,
 				SalesExpectation:     input.SalesExpectation,
 				TargetQuantity:       input.TargetQuantity,
@@ -375,10 +421,24 @@ func CreateLead(ctx context.Context, doer *user_model.User, input LeadInput) (*o
 				CreatedBy:            input.CreatedBy,
 			}
 			input.LeadBriefInput.applyTo(lead)
+			if err := ensureLeadProductUnique(ctx, lead.CustomerID, lead.ProductID, 0); err != nil {
+				return 0, "", err
+			}
 			if _, err := db.GetEngine(ctx).Insert(lead); err != nil {
 				return 0, "", fmt.Errorf("创建线索失败：%w", err)
 			}
 			if input.RequirementID > 0 {
+				// Only a requirement without a lead may be assigned (§24.7).
+				if err := odm_model.LockRequirementForOwnership(ctx, input.RequirementID); err != nil {
+					return 0, "", err
+				}
+				linked, err := odm_model.ListLeadIDsByRequirement(ctx, input.RequirementID)
+				if err != nil {
+					return 0, "", err
+				}
+				if len(linked) > 0 {
+					return 0, "", fmt.Errorf("所选需求已归属其他线索，每条需求只归属一条线索")
+				}
 				if _, err := odm_model.InsertRequirementLead(ctx, input.RequirementID, lead.ID, doer.ID); err != nil {
 					return 0, "", err
 				}
@@ -409,6 +469,16 @@ func UpdateLead(ctx context.Context, doer *user_model.User, id int64, input Lead
 	input.CreatedBy = lead.CreatedBy
 	// Requirement links are maintained through the link actions, not the form.
 	input.RequirementID = 0
+	// The legacy product version is kept as stored; the form no longer edits it.
+	input.ProductVersionID = 0
+	// The product binding is fixed once set (PRD §24.1): an empty or equal
+	// value keeps it, a different product is rejected.
+	if lead.ProductID > 0 {
+		if input.ProductID > 0 && input.ProductID != lead.ProductID {
+			return fmt.Errorf("线索已绑定产品仓库，不能更换；跟进其他产品请新建线索")
+		}
+		input.ProductID = lead.ProductID
+	}
 	amountFen, closeAt, err := normalizeLeadInput(&input)
 	if err != nil {
 		return err
@@ -435,15 +505,22 @@ func UpdateLead(ctx context.Context, doer *user_model.User, id int64, input Lead
 			return err
 		}
 	}
-	if input.ProductVersionID > 0 && input.ProductVersionID != lead.ProductVersionID {
-		if err := EnsureUserCanReadProductVersion(ctx, doer, input.ProductVersionID); err != nil {
+	if input.ProductID > 0 && input.ProductID != lead.ProductID {
+		if err := EnsureUserCanReadProduct(ctx, doer, input.ProductID); err != nil {
+			return fmt.Errorf("无权选择该产品仓库")
+		}
+	}
+	if err := ensureLeadProductUnique(ctx, input.CustomerID, input.ProductID, lead.ID); err != nil {
+		if lead.ProductID == 0 || input.CustomerID != lead.CustomerID {
 			return err
 		}
+		// An existing duplicate stays as it is until confirmed; only a new
+		// binding or a customer change is blocked.
 	}
 	lead.Name = input.Name
 	lead.CustomerID = input.CustomerID
 	lead.ProjectID = input.ProjectID
-	lead.ProductVersionID = input.ProductVersionID
+	lead.ProductID = input.ProductID
 	lead.SalesExpectation = input.SalesExpectation
 	lead.TargetQuantity = input.TargetQuantity
 	lead.ProductCategory = input.ProductCategory
@@ -461,7 +538,7 @@ func UpdateLead(ctx context.Context, doer *user_model.User, id int64, input Lead
 	lead.OwnerID = input.OwnerID
 	input.LeadBriefInput.applyTo(lead)
 	cols := []string{
-		"name", "customer_id", "project_id", "product_version_id",
+		"name", "customer_id", "project_id", "product_id",
 		"sales_expectation", "target_quantity", "product_category", "first_order_quantity", "annual_quantity",
 		"target_retail_price_fen", "factory_price_fen", "payment_terms", "delivery_requirement",
 		"moq_requirement", "cooperation_mode", "conversion_rate",
@@ -492,6 +569,11 @@ func AddLeadFollowup(ctx context.Context, doer *user_model.User, leadID int64, c
 		}
 		if conversionRate < -1 || conversionRate > 100 {
 			return fmt.Errorf("转化概率须在 0 至 100 之间，留空表示不修改")
+		}
+		if lead.ProductID > 0 && !odm_model.IsLeadEffectiveStatus(lead.Status) && odm_model.IsLeadEffectiveStatus(statusAfter) {
+			if err := ensureLeadProductUnique(ctx, lead.CustomerID, lead.ProductID, lead.ID); err != nil {
+				return err
+			}
 		}
 		record := &odm_model.LeadFollowup{
 			LeadID:         leadID,
@@ -595,22 +677,32 @@ func decorateLead(ctx context.Context, doer *user_model.User, lead *odm_model.Le
 			view.ProjectCode = project.ProjectCode
 		}
 	}
+	if lead.ProductID > 0 {
+		allowed := true
+		if doer != nil {
+			ok, err := CanReadProductData(ctx, doer, lead.ProductID)
+			allowed = err == nil && ok
+		}
+		if !allowed {
+			view.ProductName = "暂无权限查看该产品仓库"
+		} else if product, err := odm_model.GetProductByID(ctx, lead.ProductID); err == nil {
+			view.ProductReadable = true
+			view.ProductName = product.ProductName
+			view.ProductCode = product.ProductCode
+		} else {
+			view.ProductName = "产品仓库不存在或已删除"
+		}
+	}
 	if lead.ProductVersionID > 0 {
 		allowed := true
 		if doer != nil {
 			ok, err := CanUserReadProductVersion(ctx, doer, lead.ProductVersionID)
-			if err != nil || !ok {
-				allowed = false
-			}
+			allowed = err == nil && ok
 		}
 		if allowed {
 			if version, err := odm_model.GetProductVersionByID(ctx, lead.ProductVersionID); err == nil {
-				view.ProductID = version.ProductID
 				view.VersionCode = version.VersionCode
 				view.VersionName = version.VersionName
-				if product, err := odm_model.GetProductByID(ctx, version.ProductID); err == nil {
-					view.ProductName = product.ProductName
-				}
 			}
 		} else {
 			view.VersionName = "暂无权限查看该产品版本"

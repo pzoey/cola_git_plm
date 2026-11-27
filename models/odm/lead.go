@@ -31,6 +31,39 @@ func IsValidLeadStatus(status string) bool {
 	}
 }
 
+// IsLeadEffectiveStatus reports whether a lead in this status still counts as
+// the effective follow-up record of its customer and product. Lost and
+// cancelled leads do not block a new lead for the same product.
+func IsLeadEffectiveStatus(status string) bool {
+	switch status {
+	case LeadStatusOpen, LeadStatusInProgress, LeadStatusWon:
+		return true
+	default:
+		return false
+	}
+}
+
+// LeadEffectiveStatuses lists the statuses counted by IsLeadEffectiveStatus.
+var LeadEffectiveStatuses = []string{LeadStatusOpen, LeadStatusInProgress, LeadStatusWon}
+
+// FindEffectiveLeadByCustomerProduct returns another effective lead of the
+// same customer and product, or nil. excludeID skips the lead being saved.
+func FindEffectiveLeadByCustomerProduct(ctx context.Context, customerID, productID, excludeID int64) (*Lead, error) {
+	if customerID <= 0 || productID <= 0 {
+		return nil, nil
+	}
+	item := new(Lead)
+	has, err := db.GetEngine(ctx).Where("customer_id = ? AND product_id = ? AND id <> ?", customerID, productID, excludeID).
+		In("status", LeadEffectiveStatuses).Asc("id").Get(item)
+	if err != nil {
+		return nil, fmt.Errorf("检查同一客户产品的有效线索失败: %w", err)
+	}
+	if !has {
+		return nil, nil
+	}
+	return item, nil
+}
+
 func LeadStatusLabel(status string) string {
 	switch status {
 	case LeadStatusOpen:
@@ -55,13 +88,20 @@ func LeadStatusLabel(status string) string {
 // Since v419 requirement links live in odm_requirement_lead and the column is
 // no longer written or read by the application.
 type Lead struct {
-	ID                   int64      `xorm:"pk autoincr"`
-	LeadCode             string     `xorm:"VARCHAR(100) NOT NULL UNIQUE"`
-	Name                 string     `xorm:"VARCHAR(255) NOT NULL"`
-	CustomerID           int64      `xorm:"NOT NULL INDEX"`
-	RequirementID        int64      `xorm:"NOT NULL DEFAULT 0 INDEX"`
-	ProjectID            int64      `xorm:"NOT NULL DEFAULT 0 INDEX"`
-	ProductVersionID     int64      `xorm:"NOT NULL DEFAULT 0 INDEX"`
+	ID            int64  `xorm:"pk autoincr"`
+	LeadCode      string `xorm:"VARCHAR(100) NOT NULL UNIQUE"`
+	Name          string `xorm:"VARCHAR(255) NOT NULL"`
+	CustomerID    int64  `xorm:"NOT NULL INDEX"`
+	RequirementID int64  `xorm:"NOT NULL DEFAULT 0 INDEX"`
+	ProjectID     int64  `xorm:"NOT NULL DEFAULT 0 INDEX"`
+	// ProductVersionID is the legacy single configuration version of the
+	// lead. It is no longer written by the lead form; it is kept for history
+	// and for the published schema path requirement.lead.product_version.
+	ProductVersionID int64 `xorm:"NOT NULL DEFAULT 0 INDEX"`
+	// ProductID is the one product (Git repository) the lead follows
+	// (PRD/SDD §24.7, v427). 0 means no repository yet (a brand-new product).
+	// Once set it cannot be changed or cleared; another product needs a new lead.
+	ProductID            int64      `xorm:"NOT NULL DEFAULT 0 INDEX"`
 	SalesExpectation     string     `xorm:"TEXT"`
 	TargetQuantity       int        `xorm:"NOT NULL DEFAULT 0"`
 	ProductCategory      string     `xorm:"VARCHAR(50) NOT NULL DEFAULT '' INDEX"`
@@ -289,10 +329,21 @@ func ListLeadFollowups(ctx context.Context, leadID int64, page, pageSize int) ([
 	return items, total, nil
 }
 
-// ListRequirementsForOpportunity returns historical project-owned requirements
-// unioned with requirements linked (odm_requirement_lead) to leads of the same
-// opportunity.
-func ListRequirementsForOpportunity(ctx context.Context, projectID int64, page, pageSize int) ([]*ProjectRequirement, int64, error) {
+// OpportunityRequirementCond selects the requirements of an opportunity: the
+// requirements linked (odm_requirement_lead) to leads of the opportunity, and
+// historical requirements owned directly by the opportunity (project_id),
+// which stay traceable (PRD §24.7).
+func OpportunityRequirementCond(projectID int64) builder.Cond {
+	return builder.Or(
+		builder.Eq{"project_id": projectID},
+		builder.Expr("id IN (SELECT rl.requirement_id FROM odm_requirement_lead rl INNER JOIN odm_lead l ON l.id = rl.lead_id WHERE l.project_id = ?)", projectID),
+	)
+}
+
+// ListRequirementsForOpportunity returns the requirements of an opportunity
+// (see OpportunityRequirementCond), deduplicated by ID. A non-nil scope is
+// the caller's requirement data scope.
+func ListRequirementsForOpportunity(ctx context.Context, projectID int64, scope builder.Cond, page, pageSize int) ([]*ProjectRequirement, int64, error) {
 	if projectID <= 0 {
 		return nil, 0, fmt.Errorf("机会点ID无效")
 	}
@@ -302,13 +353,16 @@ func ListRequirementsForOpportunity(ctx context.Context, projectID int64, page, 
 	if pageSize <= 0 {
 		pageSize = 20
 	}
-	condition := "project_id = ? OR id IN (SELECT rl.requirement_id FROM odm_requirement_lead rl INNER JOIN odm_lead l ON l.id = rl.lead_id WHERE l.project_id = ?)"
-	total, err := db.GetEngine(ctx).Table("odm_project_requirement").Where(condition, projectID, projectID).Count(new(ProjectRequirement))
+	cond := OpportunityRequirementCond(projectID)
+	if scope != nil {
+		cond = cond.And(scope)
+	}
+	total, err := db.GetEngine(ctx).Table("odm_project_requirement").Where(cond).Count(new(ProjectRequirement))
 	if err != nil {
 		return nil, 0, fmt.Errorf("统计机会点需求失败: %w", err)
 	}
 	items := make([]*ProjectRequirement, 0)
-	err = db.GetEngine(ctx).Table("odm_project_requirement").Where(condition, projectID, projectID).
+	err = db.GetEngine(ctx).Table("odm_project_requirement").Where(cond).
 		Desc("updated_at").Desc("id").Limit(pageSize, (page-1)*pageSize).Find(&items)
 	if err != nil {
 		return nil, 0, fmt.Errorf("查询机会点需求失败: %w", err)

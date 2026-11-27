@@ -32,12 +32,67 @@ func prepareMailConvert(ctx *context.Context, title string) bool {
 		return false
 	}
 	mailData(ctx, title)
+	if !prepareMailLeadOptions(ctx, customers) {
+		return false
+	}
 	ctx.Data["MailMessage"] = message
 	ctx.Data["MatchedCustomers"] = customers
 	ctx.Data["Customers"] = allCustomers
 	ctx.Data["UniqueCustomer"] = len(customers) == 1
 	if len(customers) == 1 {
 		ctx.Data["DefaultCustomerID"] = customers[0].ID
+	}
+	return true
+}
+
+// mailLeadOption is one entry of the「所属线索」picker: since PRD/SDD §24.7
+// every new requirement, including one converted from mail, belongs to one
+// lead, and its customer comes from that lead.
+type mailLeadOption struct {
+	ID      int64
+	Label   string
+	Matched bool
+}
+
+// prepareMailLeadOptions lists the effective leads the doer may read; leads
+// of the customers matched by the sender address come first.
+func prepareMailLeadOptions(ctx *context.Context, matched []*odm_model.Customer) bool {
+	leads, _, err := odm_service.ListLeadsForUser(ctx, ctx.Doer, odm_model.LeadListOptions{Page: 1, PageSize: 1000})
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return false
+	}
+	matchedIDs := make(map[int64]bool, len(matched))
+	for _, customer := range matched {
+		matchedIDs[customer.ID] = true
+	}
+	customerNames := make(map[int64]string)
+	first := make([]*mailLeadOption, 0)
+	rest := make([]*mailLeadOption, 0)
+	for _, lead := range leads {
+		if !odm_model.IsLeadEffectiveStatus(lead.Status) {
+			continue
+		}
+		name, ok := customerNames[lead.CustomerID]
+		if !ok {
+			if customer, err := odm_model.GetCustomerByID(ctx, lead.CustomerID); err == nil {
+				name = customer.CustomerName
+			}
+			customerNames[lead.CustomerID] = name
+		}
+		option := &mailLeadOption{ID: lead.ID, Label: lead.LeadCode + " · " + lead.Name, Matched: matchedIDs[lead.CustomerID]}
+		if name != "" {
+			option.Label += "（" + name + "）"
+		}
+		if option.Matched {
+			first = append(first, option)
+		} else {
+			rest = append(rest, option)
+		}
+	}
+	ctx.Data["LeadOptions"] = append(first, rest...)
+	if len(first) == 1 {
+		ctx.Data["DefaultLeadID"] = first[0].ID
 	}
 	return true
 }
@@ -59,11 +114,11 @@ func MailToRequirement(ctx *context.Context) {
 	if ctx.Data["FormDescription"] == nil {
 		ctx.Data["FormDescription"] = odm_service.MailBodyForRequirement(msg)
 	}
-	if ctx.Data["FormCustomerID"] == nil {
-		if id, ok := ctx.Data["DefaultCustomerID"].(int64); ok {
-			ctx.Data["FormCustomerID"] = id
+	if ctx.Data["FormLeadID"] == nil {
+		if id, ok := ctx.Data["DefaultLeadID"].(int64); ok {
+			ctx.Data["FormLeadID"] = id
 		} else {
-			ctx.Data["FormCustomerID"] = int64(0)
+			ctx.Data["FormLeadID"] = int64(0)
 		}
 	}
 	if ctx.Data["FormOwnerName"] == nil {
@@ -89,14 +144,14 @@ func MailToRequirementPost(ctx *context.Context) {
 	}
 	title := ctx.FormTrim("title")
 	description := ctx.FormTrim("description")
-	customerID := ctx.FormInt64("customer_id")
+	leadID := ctx.FormInt64("lead_id")
 	requirementType := ctx.FormTrim("requirement_type")
 	ownerName := ctx.FormTrim("owner_name")
 	ownerID, err := odm_service.ResolveBusinessOwner(ctx, ownerName, ctx.Doer.ID, 0)
 	var item *odm_model.ProjectRequirement
 	if err == nil {
 		item, err = odm_service.CreateRequirementFromMail(ctx, ctx.Doer, msg.ID, odm_service.RequirementInput{
-			CustomerID:        customerID,
+			LeadID:            leadID,
 			Title:             title,
 			Description:       description,
 			DescriptionFormat: "plain",
@@ -109,7 +164,7 @@ func MailToRequirementPost(ctx *context.Context) {
 		ctx.Data["ErrorMsg"] = err.Error()
 		ctx.Data["FormTitle"] = title
 		ctx.Data["FormDescription"] = description
-		ctx.Data["FormCustomerID"] = customerID
+		ctx.Data["FormLeadID"] = leadID
 		ctx.Data["FormRequirementType"] = requirementType
 		ctx.Data["FormOwnerName"] = ownerName
 		ctx.HTML(http.StatusOK, templates.TplName("user/settings/mail_to_requirement"))

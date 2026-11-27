@@ -1,0 +1,10 @@
+{{/* Owning requirement of a task row (PRD/SDD §24.7). Expects a ProjectTaskItem. */}}
+{{- if .RequirementID -}}
+	{{- if .RequirementReadable -}}
+		<a href="{{AppSubUrl}}/odm/requirements/{{.RequirementID}}">{{.RequirementTitle}}</a> <code class="tw-text-xs">{{.RequirementCode}}</code>
+	{{- else -}}
+		<span class="text grey">无权查看的需求</span>
+	{{- end -}}
+{{- else -}}
+	<span class="text grey">—</span>
+{{- end -}}

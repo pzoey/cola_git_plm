@@ -110,7 +110,8 @@ func TestCoreRequirementRoundTripAndAccess(t *testing.T) {
 	customer := &odm_model.Customer{CustomerCode: "CORE-REQ-C", CustomerName: "需求字段客户", Status: "enabled"}
 	require.NoError(t, odm_model.CreateCustomer(ctx, customer))
 	item, err := CreateRequirement(ctx, RequirementInput{CustomerID: customer.ID, OwnerID: env.Doer.ID, CreatedBy: env.Doer.ID,
-		Title: "原始需求", Description: "描述", ExpectedResult: "预期结果", AcceptanceCriteria: "验收标准", RequirementType: "原类型"})
+		LeadID: insertTestOwnerLead(t, customer.ID, env.Doer.ID),
+		Title:  "原始需求", Description: "描述", ExpectedResult: "预期结果", AcceptanceCriteria: "验收标准", RequirementType: "原类型"})
 	require.NoError(t, err)
 	// T03: the category is fixed after creation.
 	require.Error(t, UpdateRequirement(ctx, env.Doer, item.ID, RequirementInput{OwnerID: env.Doer.ID, Title: "更新后的需求", RequirementType: "新类型"}))

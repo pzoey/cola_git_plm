@@ -6,24 +6,26 @@
 <section class="odm-mail-card">
 	<header class="odm-mail-head"><h1 class="odm-mail-subject">将邮件转为需求</h1></header>
 	<p class="help">系统会预填邮件主题和正文，并复制附件到需求。原始邮件不会删除，处理状态也不会自动变更。</p>
+	<p class="help">每条新需求必须归属一条线索，客户和机会点按所选线索带入。</p>
 	{{if eq (len .MatchedCustomers) 1}}
-		<p class="help">已根据发件地址匹配到唯一客户：{{(index .MatchedCustomers 0).CustomerName}}。</p>
+		<p class="help">已根据发件地址匹配到唯一客户：{{(index .MatchedCustomers 0).CustomerName}}，该客户的线索排在前面。</p>
 	{{else if gt (len .MatchedCustomers) 1}}
-		<p class="help">发件地址匹配到多个客户，请手工选择。</p>
+		<p class="help">发件地址匹配到多个客户，这些客户的线索排在前面，请手工选择。</p>
 	{{else}}
-		<p class="help">未根据发件地址匹配到客户，请手工选择。</p>
+		<p class="help">未根据发件地址匹配到客户，请手工选择所属线索。</p>
 	{{end}}
 	{{if .ErrorMsg}}<div class="ui negative message">{{.ErrorMsg}}</div>{{end}}
 	<form method="post" class="ui form" action="{{AppSubUrl}}/user/settings/mail/messages/{{$m.ID}}/to-requirement">
 		{{.CsrfTokenHtml}}
 		<div class="required field">
-			<label>客户</label>
-			<select name="customer_id" required>
-				<option value="">请选择客户</option>
-				{{range .Customers}}
-					<option value="{{.ID}}" {{if eq $.FormCustomerID .ID}}selected{{end}}>{{.CustomerName}}（{{.CustomerCode}}）</option>
+			<label>所属线索</label>
+			<select name="lead_id" required>
+				<option value="">请选择所属线索</option>
+				{{range .LeadOptions}}
+					<option value="{{.ID}}" {{if eq $.FormLeadID .ID}}selected{{end}}>{{if .Matched}}★ {{end}}{{.Label}}</option>
 				{{end}}
 			</select>
+			{{if not .LeadOptions}}<p class="help">没有可选的有效线索，请先在机会点中新建线索。</p>{{end}}
 		</div>
 		<div class="required field">
 			<label>需求标题</label>

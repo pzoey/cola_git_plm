@@ -161,6 +161,9 @@ type RequirementListOptions struct {
 	ProjectID  int64
 	OwnerID    int64
 	UserID     int64
+	// WithoutLead keeps only requirements with no lead link yet (historical
+	// requirements that may still be assigned to one lead, PRD §24.7).
+	WithoutLead bool
 	// Scope is the unified data permission condition built by
 	// services/odm.DataScopeCond. When it is set, UserID no longer restricts
 	// the query.
@@ -199,6 +202,11 @@ func ListProjectRequirements(ctx context.Context, opts RequirementListOptions) (
 	if opts.OwnerID > 0 {
 		countQuery = countQuery.And("owner_id = ?", opts.OwnerID)
 		listQuery = listQuery.And("owner_id = ?", opts.OwnerID)
+	}
+	if opts.WithoutLead {
+		condition := "id NOT IN (SELECT requirement_id FROM odm_requirement_lead)"
+		countQuery = countQuery.And(condition)
+		listQuery = listQuery.And(condition)
 	}
 	if opts.UserID > 0 {
 		visibility := "((project_id = 0 AND (owner_id = ? OR created_by = ?)) OR project_id IN (SELECT pt.project_id FROM odm_project_team pt INNER JOIN odm_project_team_member pm ON pm.project_team_id = pt.id WHERE pm.user_id = ?))"

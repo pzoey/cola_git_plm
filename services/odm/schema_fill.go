@@ -129,7 +129,10 @@ func SchemaRelationCatalog() []SchemaRelationObject {
 			Relations: []SchemaRelationEdge{
 				{Key: "customer", Label: "客户", Target: FillObjectCustomer},
 				{Key: "project", Label: "机会点", Target: FillObjectProject},
+				// product_version keeps its published meaning (the legacy
+				// version of the lead); product is the bound repository (§24.7).
 				{Key: "product_version", Label: "产品版本", Target: FillObjectProductVersion},
+				{Key: "product", Label: "产品仓库", Target: FillObjectProduct},
 				{Key: "brand", Label: "品牌", Target: FillObjectBrand},
 			},
 		},
@@ -671,6 +674,11 @@ func followFillRelation(ctx context.Context, fill *SchemaFillContext, record fil
 			return nil, nil
 		}
 		return loadFillProductVersion(ctx, fill, record.Lead.ProductVersionID)
+	case record.Object == FillObjectLead && key == "product":
+		if record.Lead == nil {
+			return nil, nil
+		}
+		return loadFillProduct(ctx, fill, record.Lead.ProductID)
 	case record.Object == FillObjectLead && key == "brand":
 		if record.Lead == nil {
 			return nil, nil

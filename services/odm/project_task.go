@@ -716,6 +716,11 @@ type ProjectTaskItem struct {
 	TargetPath     string
 	IssueCount     int64
 	OpenIssueCount int64
+	// Ownership chain of §24.7, filled by the opportunity and lead pages.
+	RequirementCode     string
+	RequirementTitle    string
+	RequirementReadable bool
+	SourceLeads         []*LeadRef
 }
 
 // ListProjectTasks returns paginated ODM tasks visible to the user.

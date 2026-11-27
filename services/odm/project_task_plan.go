@@ -299,7 +299,7 @@ func ListTaskRequirementOptions(ctx context.Context, doer *user_model.User, lead
 	case leadID > 0:
 		candidates, err = odm_model.ListRequirementsByLead(ctx, leadID)
 	case projectID > 0:
-		candidates, _, err = odm_model.ListRequirementsForOpportunity(ctx, projectID, 1, 500)
+		candidates, _, err = odm_model.ListRequirementsForOpportunity(ctx, projectID, nil, 1, 500)
 	default:
 		candidates, _, err = ListProjectRequirementsForUser(ctx, doer, odm_model.RequirementListOptions{Page: 1, PageSize: 500})
 	}

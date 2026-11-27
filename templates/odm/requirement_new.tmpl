@@ -27,14 +27,15 @@
 		<form class="ui form odm-project-new-form odm-requirement-new-form" method="post" enctype="multipart/form-data" action="{{AppSubUrl}}/odm/requirements{{if .IsEdit}}/{{.Requirement.ID}}/edit{{end}}">
 			{{.CsrfTokenHtml}}
 			{{if and (not .IsEdit) .ApprovalSubmitToken}}<input type="hidden" name="submit_token" value="{{.ApprovalSubmitToken}}">{{end}}
-			{{if and (not .IsEdit) .Form.LeadID}}<input type="hidden" name="lead_id" value="{{.Form.LeadID}}">{{end}}
+			{{if and (not .IsEdit) .LeadLocked .Form.LeadID}}<input type="hidden" name="lead_id" value="{{.Form.LeadID}}"><input type="hidden" name="lead_locked" value="1">{{end}}
 
 			<section class="odm-project-new-card" aria-labelledby="odm-requirement-new-association">
 				<h2 id="odm-requirement-new-association">{{svg "octicon-organization" 16}} 客户与来源</h2>
 				{{if and (not .IsEdit) .SourceLead}}
-					<div class="odm-project-new-help tw-mb-3">本需求从线索 <a href="{{AppSubUrl}}/odm/leads/{{.SourceLead.ID}}">{{if .SourceLead.LeadCode}}{{.SourceLead.LeadCode}} · {{end}}{{.SourceLead.Name}}</a> 登记，保存后将自动关联该线索。客户和机会点已按线索带入。</div>
+					<div class="odm-project-new-help tw-mb-3">本需求归属线索 <a href="{{AppSubUrl}}/odm/leads/{{.SourceLead.ID}}">{{if .SourceLead.LeadCode}}{{.SourceLead.LeadCode}} · {{end}}{{.SourceLead.Name}}</a>，客户和机会点按线索带入。每条需求只归属一条线索。</div>
 				{{end}}
 				<div class="odm-project-new-grid">
+					{{if or .IsEdit .LeadLocked}}
 					<div class="required field">
 						<label for="odm-requirement-customer">客户 <span class="odm-project-new-required" aria-hidden="true">*</span></label>
 						<select id="odm-requirement-customer" name="customer_id" required {{if or .IsEdit .ProjectLocked .LeadLocked}}disabled{{end}}>
@@ -55,15 +56,28 @@
 						{{if or .IsEdit .ProjectLocked .LeadLocked}}<input type="hidden" name="project_id" value="{{.Form.ProjectID}}">{{end}}
 						{{if or .ProjectLocked .LeadLocked}}<input type="hidden" name="customer_id" value="{{.Form.CustomerID}}">{{end}}
 						{{if .ProjectLocked}}<input type="hidden" name="project_locked" value="1">{{end}}
-						<div class="odm-project-new-help" id="odm-requirement-project-help">{{if .LeadLocked}}已从当前线索带入，需求和线索必须属于同一客户。{{else if .ProjectLocked}}已从当前机会点带入，该关联仅作参考，需求仍以客户诉求为主体。{{else}}机会点为可选项。新需求不必归属机会点，后续可通过线索再关联。{{end}}</div>
+						<div class="odm-project-new-help" id="odm-requirement-project-help">{{if .LeadLocked}}已从当前线索带入，需求和线索必须属于同一客户。{{else if .ProjectLocked}}已从当前机会点带入，该关联仅作参考，需求仍以客户诉求为主体。{{else}}需求的客户与机会点跟随所属线索，创建后不可修改。{{end}}</div>
 					</div>
+					{{else}}
+					<div class="required field">
+						<label for="odm-requirement-lead">所属线索 <span class="odm-project-new-required" aria-hidden="true">*</span></label>
+						<select id="odm-requirement-lead" name="lead_id" required aria-describedby="odm-requirement-lead-help">
+							<option value="">选择所属线索</option>
+							{{range .LeadOptions}}
+								<option value="{{.ID}}" {{if eq $.Form.LeadID .ID}}selected{{end}}>{{.Label}}</option>
+							{{end}}
+						</select>
+						{{if .ProjectLocked}}<input type="hidden" name="project_id" value="{{.Form.ProjectID}}"><input type="hidden" name="project_locked" value="1">{{end}}
+						<div class="odm-project-new-help" id="odm-requirement-lead-help">{{if .LeadOptions}}每条新需求必须归属一条你有权查看的有效线索，客户与机会点按线索自动带入。{{else}}没有可选的有效线索，请先在机会点中新建线索，再从线索登记需求。{{end}}</div>
+					</div>
+					{{end}}
 					<div class="field">
  <label>产品版本（可选）</label>
  <select name="product_version_id">
  <option value="0">暂不选择</option>
  {{range .ProductVersions}}<option value="{{.ID}}" {{if eq $.Form.ProductVersionID .ID}}selected{{end}}>{{.ProductName}} · {{.VersionCode}}{{if .VersionName}} · {{.VersionName}}{{end}}</option>{{end}}
  {{if and .IsEdit .Requirement.ProductVersionID (not .HasRequirementVersionOption)}}<option value="{{.Requirement.ProductVersionID}}" {{if eq .Form.ProductVersionID .Requirement.ProductVersionID}}selected{{end}}>保留原产品版本 #{{.Requirement.ProductVersionID}}</option>{{end}}
- </select><div class="odm-project-new-help">产品版本可选。线索创建时会再单独选择或补充产品版本。</div>
+ </select><div class="odm-project-new-help">产品版本可选，未选择时沿用所属线索的历史产品版本。线索绑定的产品仓库及分支在线索详情「产品方案」中查看。</div>
  </div>
  <div class="required field">
 						<label for="odm-requirement-type">需求分类 <span class="odm-project-new-required" aria-hidden="true">*</span></label>

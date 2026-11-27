@@ -12,6 +12,7 @@ import (
 
 	"gitea.dev/models/db"
 	odm_model "gitea.dev/models/odm"
+	user_model "gitea.dev/models/user"
 )
 
 type RequirementInput struct {
@@ -49,10 +50,11 @@ type RequirementInput struct {
 	// Process is the confirmed action item list of a new requirement (T07);
 	// nil keeps the existing flow (API, mail conversion, no template).
 	Process *RequirementProcessSelection
-	// LeadID optionally links a lead at create time (registration from the
-	// lead detail page). The link is written in the same transaction, after
-	// the requirement and its approval instance exist, and before action
-	// items are generated. 0 keeps the list-entry path with no lead.
+	// LeadID is the one lead a new requirement belongs to (PRD/SDD §24.7).
+	// Every create entry (web form, API, mail conversion) must pass a lead
+	// the creator can read; customer and opportunity are taken from it. The
+	// link is written in the same transaction, after the requirement and its
+	// approval instance exist, and before action items are generated.
 	LeadID int64
 }
 
@@ -166,14 +168,12 @@ func CreateRequirement(ctx context.Context, input RequirementInput) (*odm_model.
 			*item = *requirement
 			return requirement.ID, requirement.Title, nil
 		},
-		// T07 / T02: after the requirement and its approval instance exist,
-		// link the optional create-time lead, then generate planned action
+		// T07 / T02 / §24.7: after the requirement and its approval instance
+		// exist, link its one owning lead, then generate planned action
 		// items (with schema defaults) in the same transaction.
 		AfterCreate: func(ctx context.Context, businessID int64, pending bool) error {
-			if input.LeadID > 0 {
-				if err := attachRequirementLeadOnCreate(ctx, initiator, item, input.LeadID); err != nil {
-					return err
-				}
+			if err := attachRequirementLeadOnCreate(ctx, initiator, item, input.LeadID); err != nil {
+				return err
 			}
 			if input.Process == nil {
 				return nil
@@ -253,12 +253,17 @@ func addRequirementFollowup(ctx context.Context, requirementID, actorID, followu
 	})
 }
 
-// applyLeadToNewRequirement checks the create-time lead, copies already
-// determined customer, opportunity and product version, and rejects a
-// customer or opportunity that does not match the lead.
+// applyLeadToNewRequirement enforces the single lead ownership of a new
+// requirement (PRD/SDD §24.7): the lead is required and must be readable by
+// the creator. Customer and opportunity always come from the lead; a posted
+// customer or opportunity that differs from the lead is rejected. The legacy
+// product version of the lead is still copied when the caller did not pick one.
 func applyLeadToNewRequirement(ctx context.Context, input *RequirementInput) error {
-	if input == nil || input.LeadID <= 0 {
-		return nil
+	if input == nil {
+		return fmt.Errorf("需求参数无效")
+	}
+	if input.LeadID <= 0 {
+		return fmt.Errorf("新需求必须归属一条线索，请从线索登记需求或选择所属线索")
 	}
 	if input.CreatedBy <= 0 {
 		return fmt.Errorf("请先登录")
@@ -274,16 +279,17 @@ func applyLeadToNewRequirement(ctx context.Context, input *RequirementInput) err
 		}
 		return fmt.Errorf("所选线索无效：%w", err)
 	}
-	if input.CustomerID == 0 {
-		input.CustomerID = lead.CustomerID
-	} else if lead.CustomerID > 0 && input.CustomerID != lead.CustomerID {
+	if lead.CustomerID <= 0 {
+		return fmt.Errorf("所选线索没有客户，不能登记需求")
+	}
+	if input.CustomerID > 0 && input.CustomerID != lead.CustomerID {
 		return fmt.Errorf("需求和线索必须属于同一客户")
 	}
-	if input.ProjectID == 0 {
-		input.ProjectID = lead.ProjectID
-	} else if lead.ProjectID > 0 && input.ProjectID != lead.ProjectID {
+	input.CustomerID = lead.CustomerID
+	if input.ProjectID > 0 && lead.ProjectID > 0 && input.ProjectID != lead.ProjectID {
 		return fmt.Errorf("需求所属机会点必须与线索一致")
 	}
+	input.ProjectID = lead.ProjectID
 	if input.ProductVersionID == 0 {
 		input.ProductVersionID = lead.ProductVersionID
 	}
@@ -294,6 +300,7 @@ func applyLeadToNewRequirement(ctx context.Context, input *RequirementInput) err
 // requirement create transaction, after the approval instance exists and
 // before action items are generated. It does not go through the regular
 // link entry, which would reject a still-pending requirement as unwritable.
+// The new requirement gets exactly this one lead.
 func attachRequirementLeadOnCreate(ctx context.Context, doer *user_model.User, requirement *odm_model.ProjectRequirement, leadID int64) error {
 	if requirement == nil || requirement.ID <= 0 || leadID <= 0 {
 		return fmt.Errorf("需求或线索参数无效")
@@ -308,11 +315,16 @@ func attachRequirementLeadOnCreate(ctx context.Context, doer *user_model.User, r
 	if requirement.CustomerID != lead.CustomerID {
 		return fmt.Errorf("需求和线索必须属于同一客户")
 	}
-	existing, err := odm_model.GetRequirementLead(ctx, requirement.ID, leadID)
+	linked, err := odm_model.ListLeadIDsByRequirement(ctx, requirement.ID)
 	if err != nil {
 		return err
 	}
-	if existing != nil {
+	for _, id := range linked {
+		if id != leadID {
+			return fmt.Errorf("每条新需求只能归属一条线索")
+		}
+	}
+	if len(linked) > 0 {
 		return nil
 	}
 	if _, err := odm_model.InsertRequirementLead(ctx, requirement.ID, leadID, doer.ID); err != nil {

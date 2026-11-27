@@ -44,7 +44,8 @@ func TestRequirementCategorySchemaVersionAndExt(t *testing.T) {
 	require.NoError(t, err)
 	customer := &odm_model.Customer{CustomerCode: "T03-REQ-C", CustomerName: "T03客户", Status: "enabled"}
 	require.NoError(t, odm_model.CreateCustomer(ctx, customer))
-	base := RequirementInput{CustomerID: customer.ID, OwnerID: env.Doer.ID, CreatedBy: env.Doer.ID, Title: "T03需求", RequirementTypeID: category.ID}
+	base := RequirementInput{CustomerID: customer.ID, OwnerID: env.Doer.ID, CreatedBy: env.Doer.ID, Title: "T03需求", RequirementTypeID: category.ID,
+		LeadID: insertTestOwnerLead(t, customer.ID, env.Doer.ID)}
 
 	// Without an active schema the record has no extension fields.
 	plain, err := CreateRequirement(ctx, base)

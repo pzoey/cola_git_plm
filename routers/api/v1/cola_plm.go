@@ -282,14 +282,18 @@ func colaWrite(ctx *webctx.APIContext, operation, key string, input any, write f
 		}
 	}
 	if businessErr != nil {
-		ctx.APIError(http.StatusUnprocessableEntity, "业务校验或保存失败：请查询当前启用类型，确认客户、负责人、项目权限及当前需求状态；重试保留原幂等键")
+		ctx.APIError(http.StatusUnprocessableEntity, "业务校验或保存失败：请查询当前启用类型，确认所属线索（lead_id）、客户、负责人、项目权限及当前需求状态；重试保留原幂等键")
 		return
 	}
 	ctx.APIErrorInternal(err)
 }
 
 type colaRequirementInput struct {
-	IdempotencyKey     string `json:"idempotency_key"`
+	IdempotencyKey string `json:"idempotency_key"`
+	// LeadID is required (PRD/SDD §24.7): the requirement belongs to that
+	// readable lead; customer_id and project_id are taken from the lead and
+	// only checked for consistency when given.
+	LeadID             int64  `json:"lead_id"`
 	CustomerID         int64  `json:"customer_id"`
 	ProjectID          int64  `json:"project_id"`
 	OwnerName          string `json:"owner_name"`
@@ -326,6 +330,7 @@ func colaCreateRequirement(ctx *webctx.APIContext) {
 			return 0, err
 		}
 		row, err := odm_service.SaveRequirementContent(tx, ctx.Doer, 0, odm_service.RequirementInput{
+			LeadID: input.LeadID, CreatedBy: ctx.Doer.ID,
 			CustomerID: input.CustomerID, ProjectID: input.ProjectID, OwnerID: ownerID,
 			Title: input.Title, Description: input.Description, ExpectedResult: input.ExpectedResult,
 			AcceptanceCriteria: input.AcceptanceCriteria, RequirementType: input.RequirementType,

@@ -280,7 +280,7 @@ func RequirementLeadLink(ctx *context.Context) {
 	if err := odm_service.LinkRequirementToLead(ctx, ctx.Doer, id, ctx.FormInt64("lead_id")); err != nil {
 		ctx.Flash.Error(err.Error())
 	} else {
-		ctx.Flash.Success("已关联线索")
+		ctx.Flash.Success("需求已归属该线索")
 	}
 	ctx.Redirect(setting.AppSubURL + "/odm/requirements/" + strconv.FormatInt(id, 10))
 }

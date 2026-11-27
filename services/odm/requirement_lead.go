@@ -107,11 +107,16 @@ func recordRequirementLinkChange(ctx context.Context, doer *user_model.User, req
 	})
 }
 
-// LinkRequirementToLead links a requirement and a lead of the same customer.
-// Linking an already linked pair is rejected so the user sees the real state.
+// LinkRequirementToLead assigns a lead of the same customer to a requirement
+// that has no lead yet (a historical requirement). Since PRD/SDD §24.7 a
+// requirement belongs to one lead only, so a second link is rejected. The
+// requirement row is locked first, so concurrent writers cannot add two links.
 func LinkRequirementToLead(ctx context.Context, doer *user_model.User, requirementID, leadID int64) error {
 	return db.WithTx(ctx, func(ctx context.Context) error {
 		if _, _, err := loadLinkPair(ctx, doer, requirementID, leadID); err != nil {
+			return err
+		}
+		if err := odm_model.LockRequirementForOwnership(ctx, requirementID); err != nil {
 			return err
 		}
 		existing, err := odm_model.GetRequirementLead(ctx, requirementID, leadID)
@@ -121,11 +126,14 @@ func LinkRequirementToLead(ctx context.Context, doer *user_model.User, requireme
 		if existing != nil {
 			return fmt.Errorf("该需求已关联此线索")
 		}
-		leadBefore, err := odm_model.ListRequirementIDsByLead(ctx, leadID)
+		requirementBefore, err := odm_model.ListLeadIDsByRequirement(ctx, requirementID)
 		if err != nil {
 			return err
 		}
-		requirementBefore, err := odm_model.ListLeadIDsByRequirement(ctx, requirementID)
+		if len(requirementBefore) > 0 {
+			return fmt.Errorf("每条需求只归属一条线索，该需求已归属其他线索")
+		}
+		leadBefore, err := odm_model.ListRequirementIDsByLead(ctx, leadID)
 		if err != nil {
 			return err
 		}
@@ -136,10 +144,15 @@ func LinkRequirementToLead(ctx context.Context, doer *user_model.User, requireme
 	})
 }
 
-// UnlinkRequirementFromLead removes the link of a requirement and a lead.
+// UnlinkRequirementFromLead removes one link of a historical requirement that
+// is linked to several leads (manual confirmation of its owner). A link that
+// would leave the requirement without a lead is rejected (PRD/SDD §24.7).
 func UnlinkRequirementFromLead(ctx context.Context, doer *user_model.User, requirementID, leadID int64) error {
 	return db.WithTx(ctx, func(ctx context.Context) error {
 		if _, _, err := loadLinkPair(ctx, doer, requirementID, leadID); err != nil {
+			return err
+		}
+		if err := odm_model.LockRequirementForOwnership(ctx, requirementID); err != nil {
 			return err
 		}
 		leadBefore, err := odm_model.ListRequirementIDsByLead(ctx, leadID)
@@ -149,6 +162,16 @@ func UnlinkRequirementFromLead(ctx context.Context, doer *user_model.User, requi
 		requirementBefore, err := odm_model.ListLeadIDsByRequirement(ctx, requirementID)
 		if err != nil {
 			return err
+		}
+		linked := false
+		for _, id := range requirementBefore {
+			linked = linked || id == leadID
+		}
+		if !linked {
+			return fmt.Errorf("该需求与线索没有关联")
+		}
+		if len(requirementBefore) <= 1 {
+			return fmt.Errorf("需求必须归属一条线索，不能解除唯一的线索关联")
 		}
 		removed, err := odm_model.DeleteRequirementLead(ctx, requirementID, leadID)
 		if err != nil {
@@ -162,55 +185,35 @@ func UnlinkRequirementFromLead(ctx context.Context, doer *user_model.User, requi
 }
 
 // ListLinkableLeadsForRequirement returns readable leads of the requirement's
-// customer that are not linked yet, for the link picker on the requirement page.
+// customer for the owner picker on the requirement page. Only a requirement
+// without any lead may still be assigned one; otherwise the list is empty.
 func ListLinkableLeadsForRequirement(ctx context.Context, doer *user_model.User, requirement *odm_model.ProjectRequirement) ([]*odm_model.Lead, error) {
 	if requirement == nil {
 		return nil, nil
-	}
-	leads, _, err := ListLeadsForUser(ctx, doer, odm_model.LeadListOptions{CustomerID: requirement.CustomerID, Page: 1, PageSize: 1000})
-	if err != nil {
-		return nil, err
 	}
 	linked, err := odm_model.ListLeadIDsByRequirement(ctx, requirement.ID)
 	if err != nil {
 		return nil, err
 	}
-	skip := make(map[int64]bool, len(linked))
-	for _, id := range linked {
-		skip[id] = true
+	if len(linked) > 0 {
+		return []*odm_model.Lead{}, nil
 	}
-	result := make([]*odm_model.Lead, 0, len(leads))
-	for _, lead := range leads {
-		if !skip[lead.ID] {
-			result = append(result, lead)
-		}
+	leads, _, err := ListLeadsForUser(ctx, doer, odm_model.LeadListOptions{CustomerID: requirement.CustomerID, Page: 1, PageSize: 1000})
+	if err != nil {
+		return nil, err
 	}
-	return result, nil
+	return leads, nil
 }
 
 // ListLinkableRequirementsForLead returns readable requirements of the lead's
-// customer that are not linked yet, for the link picker on the lead page.
+// customer that have no lead yet, for the assign picker on the lead page.
 func ListLinkableRequirementsForLead(ctx context.Context, doer *user_model.User, lead *odm_model.Lead) ([]*odm_model.ProjectRequirement, error) {
 	if lead == nil {
 		return nil, nil
 	}
-	requirements, _, err := ListProjectRequirementsForUser(ctx, doer, odm_model.RequirementListOptions{CustomerID: lead.CustomerID, Page: 1, PageSize: 1000})
+	requirements, _, err := ListProjectRequirementsForUser(ctx, doer, odm_model.RequirementListOptions{CustomerID: lead.CustomerID, WithoutLead: true, Page: 1, PageSize: 1000})
 	if err != nil {
 		return nil, err
 	}
-	linked, err := odm_model.ListRequirementIDsByLead(ctx, lead.ID)
-	if err != nil {
-		return nil, err
-	}
-	skip := make(map[int64]bool, len(linked))
-	for _, id := range linked {
-		skip[id] = true
-	}
-	result := make([]*odm_model.ProjectRequirement, 0, len(requirements))
-	for _, requirement := range requirements {
-		if !skip[requirement.ID] {
-			result = append(result, requirement)
-		}
-	}
-	return result, nil
+	return requirements, nil
 }

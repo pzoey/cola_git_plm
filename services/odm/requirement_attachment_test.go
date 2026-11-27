@@ -78,7 +78,7 @@ func requirementTestEnv(t *testing.T) (*user_model.User, RequirementInput, *requ
 	_, err = db.GetEngine(t.Context()).Insert(customer)
 	require.NoError(t, err)
 	require.NoError(t, SaveRequirementType(t.Context(), 0, "REQ006类型", "", "enabled", 0))
-	return user, RequirementInput{CustomerID: customer.ID, Title: "富文本需求", RequirementType: "REQ006类型", OwnerID: user.ID, CreatedBy: user.ID, Description: `<h2>说明</h2><p><b>内容</b></p>`, DescriptionFormat: "html"}, store
+	return user, RequirementInput{CustomerID: customer.ID, LeadID: insertTestOwnerLead(t, customer.ID, user.ID), Title: "富文本需求", RequirementType: "REQ006类型", OwnerID: user.ID, CreatedBy: user.ID, Description: `<h2>说明</h2><p><b>内容</b></p>`, DescriptionFormat: "html"}, store
 }
 
 func TestRequirementAttachmentsRoundTrip(t *testing.T) {

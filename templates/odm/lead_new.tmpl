@@ -45,14 +45,14 @@
 					</div>
 					{{if not .IsEdit}}
 					<div class="field">
-						<label for="odm-lead-requirement">关联需求（可选）</label>
+						<label for="odm-lead-requirement">归属需求（可选）</label>
 						<select id="odm-lead-requirement" name="requirement_id">
-							<option value="0">暂不关联需求</option>
+							<option value="0">暂不指定需求</option>
 							{{range .Requirements}}
 								<option value="{{.ID}}" data-customer-id="{{.CustomerID}}" {{if eq $.Form.RequirementID .ID}}selected{{end}}>{{.Title}}（{{.RequirementCode}}）</option>
 							{{end}}
 						</select>
-						<div class="odm-project-new-help">仅显示所选客户的需求。一条线索可关联多条需求，保存后可在线索详情页继续关联或解除。</div>
+						<div class="odm-project-new-help">仅显示所选客户尚未归属线索的需求。每条需求只归属一条线索；新需求请保存线索后在线索详情页「登记需求」。</div>
 					</div>
 					{{end}}
 					<div class="required field">
@@ -75,30 +75,31 @@
 			</section>
 
 			<section class="odm-project-new-card">
-				<h2>{{svg "octicon-package" 16}} 产品版本（可选）</h2>
+				<h2>{{svg "octicon-package" 16}} 产品仓库（可选）</h2>
 				<div class="odm-project-new-grid">
 					<div class="field">
-						<label for="odm-lead-product">产品</label>
-						<select id="odm-lead-product">
-							<option value="">先选择产品</option>
-							{{range .Products}}
-								<option value="{{.ID}}">{{.ProductName}}（{{.ProductCode}}）</option>
-							{{end}}
-						</select>
+						<label for="odm-lead-product">跟进产品仓库</label>
+						{{if and .IsEdit .Lead.ProductID}}
+							<input type="hidden" name="product_id" value="{{.Lead.ProductID}}">
+							<input id="odm-lead-product" type="text" value="{{if .LeadProductName}}{{.LeadProductName}}{{else}}产品仓库 #{{.Lead.ProductID}}{{end}}" readonly>
+							<div class="odm-project-new-help">线索已绑定产品仓库，不能更换；跟进其他产品请新建线索。</div>
+						{{else}}
+							<select id="odm-lead-product" name="product_id">
+								<option value="0">暂未建仓（全新产品）</option>
+								{{range .Products}}
+									<option value="{{.ID}}" {{if eq $.Form.ProductID .ID}}selected{{end}}>{{.ProductName}}（{{.ProductCode}}）</option>
+								{{end}}
+							</select>
+							<div class="odm-project-new-help">一条线索最多绑定一个产品仓库，同一客户和产品只能有一条有效线索。全新产品尚未建仓时可先登记线索，建仓后再绑定（绑定后不可更换）。</div>
+						{{end}}
 					</div>
+					{{if and .IsEdit .Lead.ProductVersionID}}
 					<div class="field">
-						<label for="odm-lead-version">产品版本</label>
-						<select id="odm-lead-version" name="product_version_id">
-							<option value="0">暂不选择产品版本</option>
-							{{range .ProductVersions}}
-								<option value="{{.ID}}" data-product-id="{{.ProductID}}" {{if eq $.Form.ProductVersionID .ID}}selected{{end}}>{{.ProductName}} · {{.VersionCode}}{{if .VersionName}} · {{.VersionName}}{{end}}</option>
-							{{end}}
-							{{if and .IsEdit .Lead.ProductVersionID (not .HasLeadVersionOption)}}
-								<option value="{{.Lead.ProductVersionID}}" selected>保留原产品版本 #{{.Lead.ProductVersionID}}</option>
-							{{end}}
-						</select>
-						<div class="odm-project-new-help">产品版本不是创建线索的必填项。若尚未建立对应版本，可先保存线索，待版本创建后再补充。</div>
+						<label>历史产品版本</label>
+						<input type="text" value="{{if .LeadVersionLabel}}{{.LeadVersionLabel}}{{else}}#{{.Lead.ProductVersionID}}{{end}}" readonly>
+						<div class="odm-project-new-help">旧版本字段仅保留查看，不再修改；分支与配置版本见线索详情「产品方案」。</div>
 					</div>
+					{{end}}
 				</div>
 			</section>
 
@@ -249,8 +250,6 @@
 	const requirement=document.getElementById('odm-lead-requirement');
 	const project=document.getElementById('odm-lead-project');
 	const brand=document.getElementById('odm-lead-brand');
-	const product=document.getElementById('odm-lead-product');
-	const version=document.getElementById('odm-lead-version');
 	function filterByCustomer(select){
 		if(!select||!customer)return;
 		const customerID=customer.value;
@@ -261,29 +260,10 @@
 			if(!match&&option.selected){select.value='0';}
 		});
 	}
-	function syncProductFromVersion(){
-		if(!product||!version)return;
-		const selected=version.options[version.selectedIndex];
-		const productID=selected&&selected.dataset.productId?selected.dataset.productId:'';
-		if(productID){product.value=productID;}
-		filterVersions();
-	}
-	function filterVersions(){
-		if(!product||!version)return;
-		const productID=product.value;
-		Array.from(version.options).forEach(function(option){
-			if(!option.value||option.value==='0'){option.hidden=false;return;}
-			const match=!productID||option.dataset.productId===productID;
-			option.hidden=!match;
-			if(!match&&option.selected){version.value='0';}
-		});
-	}
 	if(customer){
 		customer.addEventListener('change',function(){filterByCustomer(requirement);filterByCustomer(project);filterByCustomer(brand);});
 		filterByCustomer(requirement);filterByCustomer(project);filterByCustomer(brand);
 	}
-	if(product){product.addEventListener('change',filterVersions);}
-	if(version){version.addEventListener('change',syncProductFromVersion);syncProductFromVersion();}
 })();
 </script>
 {{template "base/footer" .}}

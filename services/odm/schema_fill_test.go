@@ -4,6 +4,7 @@
 package odm
 
 import (
+	"context"
 	"net/url"
 	"strings"
 	"testing"
@@ -283,8 +284,10 @@ func TestProcessGenerateSplitsByLeadSources(t *testing.T) {
 	ctx := t.Context()
 	publishTaskTestSchema(t, env.taskTestEnv, schemaFillLeadJSON)
 	lead1 := createFillTestLead(t, env, "线索甲", "规格甲", env.Version.ID)
-	lead2 := createFillTestLead(t, env, "线索乙", "规格乙", env.Version.ID)
-	lead3 := createFillTestLead(t, env, "线索丙", "规格丙", env.Version.ID)
+	// One customer has one effective lead per product (§24.7); the other
+	// leads follow brand-new products without a repository.
+	lead2 := createFillTestLead(t, env, "线索乙", "规格乙", 0)
+	lead3 := createFillTestLead(t, env, "线索丙", "规格丙", 0)
 
 	// One lead at the registration entry produces one task per template item.
 	one, err := CreateRequirement(ctx, RequirementInput{
@@ -308,14 +311,18 @@ func TestProcessGenerateSplitsByLeadSources(t *testing.T) {
 	}
 	assert.ElementsMatch(t, []string{"确认包材规格-线索甲", "联系供应商询价-线索甲"}, oneTitles, "a single matched many-source still appends the source name")
 
-	// Three already linked leads produce three tasks per template item.
+	// A historical requirement linked to three leads (before §24.7 single
+	// ownership) still produces three tasks per template item. New links are
+	// refused, so the history is written directly.
 	requirement, err := CreateRequirement(ctx, RequirementInput{
 		CustomerID: env.Customer.ID, OwnerID: env.Doer.ID, CreatedBy: env.Doer.ID,
-		Title: "三条来源", RequirementTypeID: env.Category.ID,
+		Title: "三条来源", RequirementTypeID: env.Category.ID, LeadID: lead1.ID,
 	})
 	require.NoError(t, err)
-	for _, lead := range []*odm_model.Lead{lead1, lead2, lead3} {
-		require.NoError(t, LinkRequirementToLead(ctx, env.Doer, requirement.ID, lead.ID))
+	require.ErrorContains(t, LinkRequirementToLead(ctx, env.Doer, requirement.ID, lead2.ID), "只归属一条线索")
+	for _, lead := range []*odm_model.Lead{lead2, lead3} {
+		_, err := odm_model.InsertRequirementLead(ctx, requirement.ID, lead.ID, env.Doer.ID)
+		require.NoError(t, err)
 	}
 	require.NoError(t, db.WithTx(ctx, func(ctx context.Context) error {
 		return generateRequirementProcess(ctx, env.Doer, requirement, processSelectionFor(t, env))
@@ -364,10 +371,17 @@ func TestProcessGenerateRequiredAndOptionalSources(t *testing.T) {
 	env := setupProcessTestEnv(t)
 	ctx := t.Context()
 	publishTaskTestSchema(t, env.taskTestEnv, schemaFillLeadJSON)
+	// A new requirement always has its lead (§24.7), so a missing source
+	// is only possible on a historical requirement without a lead.
 	_, err := CreateRequirement(ctx, RequirementInput{
 		CustomerID: env.Customer.ID, OwnerID: env.Doer.ID, CreatedBy: env.Doer.ID,
 		Title: "必填缺来源", RequirementTypeID: env.Category.ID,
 		Process: processSelectionFor(t, env),
+	})
+	require.ErrorContains(t, err, "必须归属一条线索")
+	legacy := insertTestLegacyRequirement(t, env.Customer.ID, env.Category.ID, env.Doer.ID, "REQ-FILL-LEGACY-1")
+	err = db.WithTx(ctx, func(ctx context.Context) error {
+		return generateRequirementProcess(ctx, env.Doer, legacy, processSelectionFor(t, env))
 	})
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "来源线索")
@@ -375,12 +389,10 @@ func TestProcessGenerateRequiredAndOptionalSources(t *testing.T) {
 
 	env2 := setupProcessTestEnv(t)
 	publishTaskTestSchema(t, env2.taskTestEnv, schemaFillOptionalLeadJSON)
-	requirement, err := CreateRequirement(ctx, RequirementInput{
-		CustomerID: env2.Customer.ID, OwnerID: env2.Doer.ID, CreatedBy: env2.Doer.ID,
-		Title: "可空缺来源", RequirementTypeID: env2.Category.ID,
-		Process: processSelectionFor(t, env2),
-	})
-	require.NoError(t, err)
+	requirement := insertTestLegacyRequirement(t, env2.Customer.ID, env2.Category.ID, env2.Doer.ID, "REQ-FILL-LEGACY-2")
+	require.NoError(t, db.WithTx(ctx, func(ctx context.Context) error {
+		return generateRequirementProcess(ctx, env2.Doer, requirement, processSelectionFor(t, env2))
+	}))
 	tasks, err := ListRequirementTasks(ctx, env2.Doer, requirement)
 	require.NoError(t, err)
 	assert.Empty(t, tasks, "optional many-relation with no source does not generate the item")
@@ -408,6 +420,7 @@ func TestSchemaFillInvalidLead(t *testing.T) {
 	requirement, err := CreateRequirement(ctx, RequirementInput{
 		CustomerID: env.Customer.ID, OwnerID: env.Doer.ID, CreatedBy: env.Doer.ID,
 		Title: "无效线索", RequirementTypeID: env.Category.ID,
+		LeadID: insertTestOwnerLead(t, env.Customer.ID, env.Doer.ID),
 	})
 	require.NoError(t, err)
 	doc := mustParseTestSchema(t, schemaFillLeadJSON)
@@ -424,6 +437,7 @@ func TestSchemaFillFixedOnTaskCreate(t *testing.T) {
 	requirement, err := CreateRequirement(ctx, RequirementInput{
 		CustomerID: env.Customer.ID, OwnerID: env.Doer.ID, CreatedBy: env.Doer.ID,
 		Title: "任务默认值", RequirementTypeID: env.Category.ID,
+		LeadID: insertTestOwnerLead(t, env.Customer.ID, env.Doer.ID),
 	})
 	require.NoError(t, err)
 	work, err := odm_model.GetTaskTypeByCode(ctx, odm_model.ProjectTaskTypeWork)
@@ -446,6 +460,7 @@ func TestSchemaFillHistoryKeepsOriginalValues(t *testing.T) {
 	requirement, err := CreateRequirement(ctx, RequirementInput{
 		CustomerID: env.Customer.ID, OwnerID: env.Doer.ID, CreatedBy: env.Doer.ID,
 		Title: "历史版本", RequirementTypeID: env.Category.ID,
+		LeadID: insertTestOwnerLead(t, env.Customer.ID, env.Doer.ID),
 	})
 	require.NoError(t, err)
 	work, err := odm_model.GetTaskTypeByCode(ctx, odm_model.ProjectTaskTypeWork)

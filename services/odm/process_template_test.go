@@ -100,7 +100,7 @@ func createProcessRequirement(t *testing.T, env *processTestEnv, title string) (
 	sel := ReadRequirementProcessSelection(form)
 	require.NotNil(t, sel)
 	requirement, err := CreateRequirement(ctx, RequirementInput{
-		CustomerID: env.Customer.ID, OwnerID: env.Doer.ID, CreatedBy: env.Doer.ID, Title: title,
+		CustomerID: env.Customer.ID, OwnerID: env.Doer.ID, CreatedBy: env.Doer.ID, LeadID: insertTestOwnerLead(t, env.Customer.ID, env.Doer.ID), Title: title,
 		RequirementTypeID: env.Category.ID, ExtForm: url.Values{}, Process: sel,
 	})
 	require.NoError(t, err)
@@ -247,7 +247,7 @@ func TestProcessGenerationSnapshotAndIdempotency(t *testing.T) {
 	form.Set("process.order.manual_1", "5")
 	form.Set("process.assignee.manual_1", env.User2.Name)
 	adjusted, err := CreateRequirement(ctx, RequirementInput{
-		CustomerID: env.Customer.ID, OwnerID: env.Doer.ID, CreatedBy: env.Doer.ID, Title: "T07 调整",
+		CustomerID: env.Customer.ID, OwnerID: env.Doer.ID, CreatedBy: env.Doer.ID, LeadID: insertTestOwnerLead(t, env.Customer.ID, env.Doer.ID), Title: "T07 调整",
 		RequirementTypeID: env.Category.ID, ExtForm: url.Values{}, Process: ReadRequirementProcessSelection(form),
 	})
 	require.NoError(t, err)
@@ -268,7 +268,7 @@ func TestProcessGenerationSnapshotAndIdempotency(t *testing.T) {
 	plainType, err := odm_model.GetRequirementTypeByCode(ctx, "t07_plain")
 	require.NoError(t, err)
 	plain, err := CreateRequirement(ctx, RequirementInput{
-		CustomerID: env.Customer.ID, OwnerID: env.Doer.ID, CreatedBy: env.Doer.ID, Title: "T07 无模板", RequirementTypeID: plainType.ID,
+		CustomerID: env.Customer.ID, OwnerID: env.Doer.ID, CreatedBy: env.Doer.ID, LeadID: insertTestOwnerLead(t, env.Customer.ID, env.Doer.ID), Title: "T07 无模板", RequirementTypeID: plainType.ID,
 	})
 	require.NoError(t, err)
 	plainTasks, err := ListRequirementTasks(ctx, env.Doer, plain)
@@ -580,7 +580,7 @@ func TestProcessManualRows(t *testing.T) {
 	assert.Equal(t, 4, sections[0].NextManualIndex)
 
 	requirement, err := CreateRequirement(ctx, RequirementInput{
-		CustomerID: env.Customer.ID, OwnerID: env.Doer.ID, CreatedBy: env.Doer.ID, Title: "T07 非连续手工项",
+		CustomerID: env.Customer.ID, OwnerID: env.Doer.ID, CreatedBy: env.Doer.ID, LeadID: insertTestOwnerLead(t, env.Customer.ID, env.Doer.ID), Title: "T07 非连续手工项",
 		RequirementTypeID: env.Category.ID, ExtForm: url.Values{}, Process: sel,
 	})
 	require.NoError(t, err)
@@ -594,7 +594,7 @@ func TestProcessManualRows(t *testing.T) {
 		form.Set("process.type."+key, itoa64(work.ID))
 	}
 	_, err = CreateRequirement(ctx, RequirementInput{
-		CustomerID: env.Customer.ID, OwnerID: env.Doer.ID, CreatedBy: env.Doer.ID, Title: "T07 手工项超限",
+		CustomerID: env.Customer.ID, OwnerID: env.Doer.ID, CreatedBy: env.Doer.ID, LeadID: insertTestOwnerLead(t, env.Customer.ID, env.Doer.ID), Title: "T07 手工项超限",
 		RequirementTypeID: env.Category.ID, ExtForm: url.Values{}, Process: ReadRequirementProcessSelection(form),
 	})
 	require.Error(t, err)

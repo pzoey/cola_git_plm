@@ -128,29 +128,6 @@ func ProjectDetail(ctx *context.Context) {
 		return
 	}
 
-	available := make([]*odm_model.Product, 0)
-	if tab == odm_service.ProjectDetailTabProducts {
-		readable, _, err := odm_service.ListProducts(ctx, ctx.Doer, "", 1, 200, "alphabetically")
-		if err != nil {
-			ctx.ServerErrorAuto(err)
-			return
-		}
-		linkedIDs, err := odm_model.ListProjectProductIDs(ctx, projectID)
-		if err != nil {
-			ctx.ServerErrorAuto(err)
-			return
-		}
-		linked := make(map[int64]bool, len(linkedIDs))
-		for _, productID := range linkedIDs {
-			linked[productID] = true
-		}
-		for _, product := range readable {
-			if !linked[product.ID] {
-				available = append(available, product)
-			}
-		}
-	}
-
 	if detail.Project.ProjectTypeID > 0 {
 		if typ, err := odm_model.GetProjectTypeByID(ctx, detail.Project.ProjectTypeID); err == nil {
 			ctx.Data["ProjectTypeName"] = typ.Name
@@ -196,7 +173,6 @@ func ProjectDetail(ctx *context.Context) {
 	ctx.Data["ProjectAttachments"] = detail.Attachments
 	ctx.Data["StageTrack"] = detail.StageTrack
 	ctx.Data["Advance"] = detail.Advance
-	ctx.Data["AvailableProducts"] = available
 	ctx.Data["AttachmentEnabled"] = setting.Attachment.Enabled
 	ctx.Data["StageLabels"] = odm_service.ProjectStageLabelMap(ctx)
 	ctx.Data["StateLabels"] = map[string]string{"active": "正常推进", "paused": "已暂停", "terminated": "已终止", "lost": "未成交", "completed": "已完成"}
@@ -322,7 +298,8 @@ func ProjectOrderPaymentCreate(ctx *context.Context) {
 	projectOrderRedirect(ctx, projectID, orderID)
 }
 
-// ProjectProductAdd links a product to a project.
+// ProjectProductAdd is closed by PRD/SDD §24.7 (the service refuses it):
+// products are bound on leads. Old links stay viewable and removable.
 func ProjectProductAdd(ctx *context.Context) {
 	projectID := ctx.PathParamInt64("id")
 	if !requireProjectMembership(ctx, projectID) {

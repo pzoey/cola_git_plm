@@ -12,14 +12,15 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// TestRequirementLeadManyToMany covers T01: a lead must belong to an
-// opportunity, its brand must belong to the opportunity's customer, the
-// product brief is stored on the lead, and requirement-lead links are
-// many-to-many within one customer.
-func TestRequirementLeadManyToMany(t *testing.T) {
+// TestRequirementLeadSingleOwnership covers T01 and PRD/SDD §24.7: a lead
+// must belong to an opportunity, its brand must belong to the opportunity's
+// customer, the product brief is stored on the lead, and a requirement
+// belongs to exactly one lead of the same customer. Requirements without a
+// lead (historical data) can be assigned once; the only link cannot be
+// removed.
+func TestRequirementLeadSingleOwnership(t *testing.T) {
 	env := setupTaskTestEnv(t)
 	ctx := t.Context()
-	require.NoError(t, SaveRequirementType(ctx, 0, "T01类型", "", "enabled", 0))
 
 	customerA := &odm_model.Customer{CustomerCode: "T01-CUST-A", CustomerName: "T01客户A", Status: "enabled"}
 	require.NoError(t, odm_model.CreateCustomer(ctx, customerA))
@@ -32,14 +33,10 @@ func TestRequirementLeadManyToMany(t *testing.T) {
 	_, err = db.GetEngine(ctx).Insert(brandB)
 	require.NoError(t, err)
 
-	newRequirement := func(customerID int64, title string) *odm_model.ProjectRequirement {
-		item, err := CreateRequirement(ctx, RequirementInput{CustomerID: customerID, OwnerID: env.Doer.ID, CreatedBy: env.Doer.ID, Title: title, RequirementType: "T01类型"})
-		require.NoError(t, err)
-		return item
-	}
-	req1 := newRequirement(customerA.ID, "T01需求一")
-	req2 := newRequirement(customerA.ID, "T01需求二")
-	reqB := newRequirement(customerB.ID, "T01其他客户需求")
+	// Historical requirements without a lead.
+	req1 := insertTestLegacyRequirement(t, customerA.ID, 0, env.Doer.ID, "REQ-T01-1")
+	req2 := insertTestLegacyRequirement(t, customerA.ID, 0, env.Doer.ID, "REQ-T01-2")
+	reqB := insertTestLegacyRequirement(t, customerB.ID, 0, env.Doer.ID, "REQ-T01-B")
 
 	base := LeadInput{Name: "T01线索", CustomerID: customerA.ID, OwnerID: env.Doer.ID}
 	_, err = CreateLead(ctx, env.Doer, base)
@@ -74,15 +71,27 @@ func TestRequirementLeadManyToMany(t *testing.T) {
 	require.ErrorContains(t, LinkRequirementToLead(ctx, env.Doer, req2.ID, lead.ID), "该需求已关联此线索")
 	require.Error(t, LinkRequirementToLead(ctx, env.Doer, reqB.ID, lead.ID), "links must stay within one customer")
 
+	other := base
+	other.Name = "T01线索二"
+	other.ProjectID = env.Project.ID
+	lead2, err := CreateLead(ctx, env.Doer, other)
+	require.NoError(t, err)
+	require.ErrorContains(t, LinkRequirementToLead(ctx, env.Doer, req2.ID, lead2.ID), "只归属一条线索")
+
 	leadIDs, err := odm_model.ListLeadIDsByRequirement(ctx, req2.ID)
 	require.NoError(t, err)
 	require.Equal(t, []int64{lead.ID}, leadIDs)
 
-	require.NoError(t, UnlinkRequirementFromLead(ctx, env.Doer, req1.ID, lead.ID))
-	require.ErrorContains(t, UnlinkRequirementFromLead(ctx, env.Doer, req1.ID, lead.ID), "该需求与线索没有关联")
+	require.ErrorContains(t, UnlinkRequirementFromLead(ctx, env.Doer, req1.ID, lead.ID), "不能解除唯一的线索关联")
+	require.ErrorContains(t, UnlinkRequirementFromLead(ctx, env.Doer, req1.ID, lead2.ID), "该需求与线索没有关联")
+
+	// A historical requirement with two links may drop the extra one.
+	_, err = odm_model.InsertRequirementLead(ctx, req1.ID, lead2.ID, env.Doer.ID)
+	require.NoError(t, err)
+	require.NoError(t, UnlinkRequirementFromLead(ctx, env.Doer, req1.ID, lead2.ID))
 	ids, err = odm_model.ListRequirementIDsByLead(ctx, lead.ID)
 	require.NoError(t, err)
-	require.Equal(t, []int64{req2.ID}, ids)
+	require.Equal(t, []int64{req1.ID, req2.ID}, ids)
 
 	update := input
 	update.ProjectID = 0

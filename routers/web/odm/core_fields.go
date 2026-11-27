@@ -190,8 +190,57 @@ func renderRequirementFields(ctx *context.Context, item *odm_model.ProjectRequir
 	ctx.Data["Customers"], ctx.Data["Projects"], ctx.Data["ProductVersions"] = customers, visibleProjects, versions
 	if item == nil {
 		ctx.Data["ApprovalSubmitToken"] = odm_service.NewApprovalTraceID()
+		if ctx.Data["LeadLocked"] != true && !loadRequirementLeadOptions(ctx, input, customers, visibleProjects) {
+			return
+		}
 	}
 	ctx.HTML(http.StatusOK, tplRequirementNew)
+}
+
+// requirementLeadOption is one entry of the「所属线索」picker of a new
+// requirement (PRD/SDD §24.7: every new requirement belongs to one lead).
+type requirementLeadOption struct {
+	ID    int64
+	Label string
+}
+
+// loadRequirementLeadOptions lists the effective leads the doer may read,
+// limited to the locked opportunity when the page came from one.
+func loadRequirementLeadOptions(ctx *context.Context, input odm_service.RequirementInput, customers []*odm_model.Customer, projects []*odm_model.Project) bool {
+	opts := odm_model.LeadListOptions{Page: 1, PageSize: 1000}
+	if ctx.Data["ProjectLocked"] == true && input.ProjectID > 0 {
+		opts.ProjectID = input.ProjectID
+	}
+	leads, _, err := odm_service.ListLeadsForUser(ctx, ctx.Doer, opts)
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return false
+	}
+	customerNames := make(map[int64]string, len(customers))
+	for _, customer := range customers {
+		customerNames[customer.ID] = customer.CustomerName
+	}
+	projectNames := make(map[int64]string, len(projects))
+	for _, project := range projects {
+		projectNames[project.ID] = project.ProjectName
+	}
+	options := make([]*requirementLeadOption, 0, len(leads))
+	for _, lead := range leads {
+		if !odm_model.IsLeadEffectiveStatus(lead.Status) && lead.ID != input.LeadID {
+			continue
+		}
+		label := lead.LeadCode + " · " + lead.Name
+		if name := customerNames[lead.CustomerID]; name != "" {
+			label += "（" + name
+			if project := projectNames[lead.ProjectID]; project != "" {
+				label += " / " + project
+			}
+			label += "）"
+		}
+		options = append(options, &requirementLeadOption{ID: lead.ID, Label: label})
+	}
+	ctx.Data["LeadOptions"] = options
+	return true
 }
 
 func loadRequirementForEdit(ctx *context.Context) *odm_model.ProjectRequirement {
@@ -446,7 +495,10 @@ func requirementPriorityOptions() []requirementPriorityOption {
 }
 
 // applySourceLeadToRequirementInput loads the create-time lead, checks read
-// permission, and prefills customer, opportunity and product version.
+// permission, and takes customer and opportunity from it (PRD/SDD §24.7: the
+// requirement belongs to the lead; the service validates the same rule). The
+// lead is locked when the page was opened from a lead (GET ?lead_id=) or the
+// locked form is posted back; otherwise the picker stays editable.
 func applySourceLeadToRequirementInput(ctx *context.Context, input *odm_service.RequirementInput) bool {
 	if input == nil || input.LeadID <= 0 {
 		return true
@@ -456,12 +508,9 @@ func applySourceLeadToRequirementInput(ctx *context.Context, input *odm_service.
 		ctx.NotFound()
 		return false
 	}
-	if input.CustomerID == 0 {
-		input.CustomerID = lead.CustomerID
-	}
-	if input.ProjectID == 0 {
-		input.ProjectID = lead.ProjectID
-	}
+	locked := ctx.Req.Method == http.MethodGet || ctx.FormString("lead_locked") == "1"
+	input.CustomerID = lead.CustomerID
+	input.ProjectID = lead.ProjectID
 	if input.ProductVersionID == 0 {
 		input.ProductVersionID = lead.ProductVersionID
 	}
@@ -471,7 +520,7 @@ func applySourceLeadToRequirementInput(ctx *context.Context, input *odm_service.
 	} else {
 		ctx.Data["SourceLead"] = lead
 	}
-	ctx.Data["LeadLocked"] = true
+	ctx.Data["LeadLocked"] = locked
 	return true
 }
 

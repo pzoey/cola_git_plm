@@ -1,0 +1,14 @@
+{{/* Source leads of a requirement or task row (PRD/SDD §24.7). Expects a row with .SourceLeads ([]*LeadRef). */}}
+{{- if .SourceLeads -}}
+	{{- range $i, $ref := .SourceLeads -}}
+		{{- if $i}}<br>{{end -}}
+		{{- if $ref.Readable -}}
+			<a href="{{AppSubUrl}}/odm/leads/{{$ref.ID}}">{{$ref.Name}}</a> <code class="tw-text-xs">{{$ref.LeadCode}}</code>
+		{{- else -}}
+			<span class="text grey">无权查看的线索</span>
+		{{- end -}}
+	{{- end -}}
+	{{- if gt (len .SourceLeads) 1}} <span class="ui mini orange label" data-tooltip-content="历史数据关联了多条线索，待人工确认唯一归属">多线索待确认</span>{{end -}}
+{{- else -}}
+	<span class="ui mini label" data-tooltip-content="历史数据尚未归属线索，待人工确认">未归属线索</span>
+{{- end -}}
