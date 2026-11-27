@@ -89,7 +89,7 @@ func UpdateRequirement(ctx context.Context, doer *user_model.User, id int64, inp
 		if err != nil {
 			return fmt.Errorf("读取该需求的分类 Schema 版本失败：%w", err)
 		}
-		extJSON, err = buildRequirementExt(doc, item.RequirementTypeID, input)
+		extJSON, err = buildRequirementExt(ctx, nil, doc, item.RequirementTypeID, input)
 		if err != nil {
 			return err
 		}

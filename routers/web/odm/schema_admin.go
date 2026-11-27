@@ -160,6 +160,7 @@ func renderSchemaDetail(ctx *context.Context, category *odm_service.SchemaCatego
 	ctx.Data["Selected"] = selected
 	ctx.Data["State"] = state
 	ctx.Data["SchemaControls"] = odm_service.SchemaControls
+	ctx.Data["RelationCatalog"] = odm_service.SchemaRelationCatalog()
 	ctx.Data["CategoryURL"] = adminSchemaCategoryURL(category.ObjectType, category.ID)
 	if selected != nil {
 		editor := selected.SchemaJSON

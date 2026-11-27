@@ -25,11 +25,13 @@ import (
 // category. Before saving, the creator may drop items, add manual items and
 // change order, assignee and plan dates. Saving the requirement records the
 // template version and the confirmed item list (RequirementProcessInstance)
-// and creates one planned task per item in the same transaction. Every task
-// carries its instance, item and template version and a snapshot of its
+// and creates planned tasks in the same transaction. When a task category
+// schema has relation auto-fill paths that match several source records,
+// one planned task is created per source record. Every task carries its
+// instance, item, template version, source record and a snapshot of its
 // start and completion configuration, so later template versions never
 // change it. Generation is idempotent per requirement + template version +
-// item + round. Categories without a template keep the existing flow.
+// item + round + source. Categories without a template keep the existing flow.
 
 // Form names of the action item card.
 const (
@@ -318,44 +320,65 @@ func generateRequirementProcess(ctx context.Context, initiator *user_model.User,
 	if _, err := db.GetEngine(ctx).Insert(instance); err != nil {
 		return fmt.Errorf("记录行动项实例失败：%w", err)
 	}
-	for index, item := range items {
-		row := &odm_model.RequirementProcessItem{
-			InstanceID: instance.ID, RequirementID: requirement.ID, TemplateVersion: tpl.Version,
-			ItemKey: item.Key, Round: processFirstRound, SortOrder: item.SortOrder,
-		}
-		if _, err := db.GetEngine(ctx).Insert(row); err != nil {
-			return fmt.Errorf("行动项「%s」已生成过，不能重复生成：%w", item.Title, err)
-		}
-		start, _ := ParseDate(item.StartDate)
-		due, _ := ParseDate(item.DueDate)
-		task := &odm_model.ProjectTask{
-			TaskCode:   fmt.Sprintf("ODM-TASK-%d", time.Now().UnixNano()+int64(index)),
-			TaskTitle:  item.Title,
-			TaskTypeID: item.TaskTypeID, WorkGoal: item.WorkGoal, AcceptanceCriteria: item.AcceptanceCriteria,
-			RequirementID: requirement.ID, InitiatorID: initiator.ID, AssigneeID: item.AssigneeID,
-			StartedAt: start, DueAt: due,
-			ProcessInstanceID: instance.ID, ProcessItemID: row.ID, ProcessTemplateID: tpl.ID,
-			ProcessTemplateVersion: tpl.Version, ProcessItemKey: item.Key,
-		}
-		if item.Config != nil {
-			data, err := json.Marshal(item.Config)
-			if err != nil {
-				return err
-			}
-			task.ProcessConfigJSON = string(data)
-		}
-		err := createProjectTask(ctx, initiator, task, nil, createProjectTaskOptions{
-			SubmitToken:        fmt.Sprintf("process:%d:%s", instance.ID, item.Key),
-			DeferExtValidation: true,
-		})
+	fill := &SchemaFillContext{Doer: initiator, Requirement: requirement}
+	generated := 0
+	kept := make([]*ProcessInstanceItem, 0, len(items))
+	for _, item := range items {
+		sources, err := sourcesForProcessItem(ctx, fill, item)
 		if err != nil {
-			return fmt.Errorf("生成行动项「%s」失败：%w", item.Title, err)
+			return err
 		}
-		item.TaskID = task.ID
-		if _, err := db.GetEngine(ctx).ID(row.ID).Cols("task_id").Update(&odm_model.RequirementProcessItem{TaskID: task.ID}); err != nil {
-			return fmt.Errorf("记录行动项任务失败：%w", err)
+		if len(sources) == 0 {
+			continue
 		}
+		for sourceIndex, source := range sources {
+			row := &odm_model.RequirementProcessItem{
+				InstanceID: instance.ID, RequirementID: requirement.ID, TemplateVersion: tpl.Version,
+				ItemKey: item.Key, Round: processFirstRound, SortOrder: item.SortOrder*100 + sourceIndex,
+				SourceObject: source.Object, SourceID: source.ID,
+			}
+			if _, err := db.GetEngine(ctx).Insert(row); err != nil {
+				return fmt.Errorf("行动项「%s」已生成过，不能重复生成：%w", item.Title, err)
+			}
+			start, _ := ParseDate(item.StartDate)
+			due, _ := ParseDate(item.DueDate)
+			task := &odm_model.ProjectTask{
+				TaskCode:   fmt.Sprintf("ODM-TASK-%d", time.Now().UnixNano()+int64(generated)),
+				TaskTitle:  item.Title,
+				TaskTypeID: item.TaskTypeID, WorkGoal: item.WorkGoal, AcceptanceCriteria: item.AcceptanceCriteria,
+				RequirementID: requirement.ID, InitiatorID: initiator.ID, AssigneeID: item.AssigneeID,
+				StartedAt: start, DueAt: due,
+				ProcessInstanceID: instance.ID, ProcessItemID: row.ID, ProcessTemplateID: tpl.ID,
+				ProcessTemplateVersion: tpl.Version, ProcessItemKey: item.Key,
+				SourceObject: source.Object, SourceID: source.ID,
+			}
+			if source.Object == FillObjectLead && source.ID > 0 && task.LeadID == 0 {
+				task.LeadID = source.ID
+			}
+			if item.Config != nil {
+				data, err := json.Marshal(item.Config)
+				if err != nil {
+					return err
+				}
+				task.ProcessConfigJSON = string(data)
+			}
+			err := createProjectTask(ctx, initiator, task, nil, createProjectTaskOptions{
+				SubmitToken:        fmt.Sprintf("process:%d:%s:%s:%d", instance.ID, item.Key, source.Object, source.ID),
+				DeferExtValidation: true,
+				Fill:               fill,
+			})
+			if err != nil {
+				return fmt.Errorf("生成行动项「%s」失败：%w", item.Title, err)
+			}
+			item.TaskID = task.ID
+			if _, err := db.GetEngine(ctx).ID(row.ID).Cols("task_id").Update(&odm_model.RequirementProcessItem{TaskID: task.ID}); err != nil {
+				return fmt.Errorf("记录行动项任务失败：%w", err)
+			}
+			generated++
+		}
+		kept = append(kept, item)
 	}
+	items = kept
 	data, err := json.Marshal(items)
 	if err != nil {
 		return err
@@ -539,4 +562,30 @@ func checkProcessItemSchemas(item *ProcessItem, reqDoc, taskDoc *SchemaDocument)
 		}
 	}
 	return nil
+}
+
+// sourcesForProcessItem returns the source records a confirmed action item
+// should expand into. A many-relation with no records skips the item when
+// every auto-fill field is optional, and fails when a required auto-fill
+// field has no source.
+func sourcesForProcessItem(ctx context.Context, fill *SchemaFillContext, item *ProcessInstanceItem) ([]SchemaFillSourceRef, error) {
+	if item == nil {
+		return nil, fmt.Errorf("行动项无效")
+	}
+	doc, _, err := activeTaskSchema(ctx, item.TaskTypeID)
+	if err != nil {
+		return nil, fmt.Errorf("行动项「%s」：%w", item.Title, err)
+	}
+	sources, err := ResolveSchemaFillSources(ctx, fill, doc)
+	if err != nil {
+		return nil, fmt.Errorf("行动项「%s」：%w", item.Title, err)
+	}
+	if len(sources) == 0 {
+		required := RequiredSchemaFillFields(doc)
+		if len(required) > 0 {
+			return nil, fmt.Errorf("行动项「%s」：字段「%s」为必填项，默认填入缺少可用的来源", item.Title, formatRequiredFillFields(required))
+		}
+		return nil, nil
+	}
+	return sources, nil
 }

@@ -171,3 +171,19 @@ SELECT 'TARGET-T07-UNIQUE-KEYS' AS check_id,
   WHERE TABLE_SCHEMA=DATABASE() AND NON_UNIQUE=0 AND INDEX_NAME<>'PRIMARY'
   AND TABLE_NAME IN ('odm_requirement_process_template','odm_requirement_process_instance','odm_requirement_process_item'))=3
  THEN 'READY_FOR_REVIEW' ELSE 'BLOCKED_SCHEMA' END AS result;
+
+-- Migration 426 (T02 default-value patch): source object/id on generated items and tasks, unique key includes the source.
+SELECT 'TARGET-T02-FILL-ITEM-SOURCE-FIELDS' AS check_id,
+ CASE WHEN (SELECT COUNT(DISTINCT column_name) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='odm_requirement_process_item'
+  AND column_name IN ('source_object','source_id'))=2 THEN 'READY_FOR_REVIEW' ELSE 'BLOCKED_SCHEMA' END AS result;
+SELECT 'TARGET-T02-FILL-TASK-SOURCE-FIELDS' AS check_id,
+ CASE WHEN (SELECT COUNT(DISTINCT column_name) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='odm_project_task'
+  AND column_name IN ('source_object','source_id'))=2 THEN 'READY_FOR_REVIEW' ELSE 'BLOCKED_SCHEMA' END AS result;
+SELECT 'TARGET-T02-FILL-ITEM-UNIQUE' AS check_id,
+ CASE WHEN EXISTS (
+   SELECT INDEX_NAME FROM information_schema.STATISTICS
+    WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='odm_requirement_process_item' AND NON_UNIQUE=0 AND INDEX_NAME<>'PRIMARY'
+    GROUP BY INDEX_NAME
+    HAVING COUNT(DISTINCT CASE WHEN COLUMN_NAME IN ('requirement_id','template_version','item_key','round','source_object','source_id') THEN COLUMN_NAME END)=6
+       AND COUNT(*)=6
+ ) THEN 'READY_FOR_REVIEW' ELSE 'BLOCKED_SCHEMA' END AS result;

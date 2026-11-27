@@ -166,8 +166,15 @@ func loadTaskNewRequirementAndCategory(ctx *context.Context) bool {
 		}
 		ctx.Data["RequirementOptions"] = options
 		newRequirementURL := setting.AppSubURL + "/odm/requirements/new"
+		query := url.Values{}
+		if leadID > 0 {
+			query.Set("lead_id", fmt.Sprintf("%d", leadID))
+		}
 		if projectID > 0 {
-			newRequirementURL += fmt.Sprintf("?project_id=%d", projectID)
+			query.Set("project_id", fmt.Sprintf("%d", projectID))
+		}
+		if encoded := query.Encode(); encoded != "" {
+			newRequirementURL += "?" + encoded
 		}
 		ctx.Data["NewRequirementURL"] = newRequirementURL
 	}

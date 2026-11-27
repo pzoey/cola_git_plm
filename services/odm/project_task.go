@@ -43,10 +43,12 @@ type createProjectTaskOptions struct {
 	// SubmitToken makes the approval submit key of the task unique, so several
 	// tasks created in one request never share one approval instance.
 	SubmitToken string
-	// DeferExtValidation stores no extension data and skips the schema
-	// required check at creation. Generated planned tasks have no form; the
-	// extension fields are completed before release, which validates them.
+	// DeferExtValidation skips the required check of fields that were not
+	// configured for auto-fill. Generated planned tasks complete those
+	// fields before release. Auto-fill fields are always filled and checked.
 	DeferExtValidation bool
+	// Fill is the create-time context used to resolve schema default values.
+	Fill *SchemaFillContext
 }
 
 func createProjectTask(
@@ -102,12 +104,25 @@ func createProjectTask(
 	if err != nil {
 		return err
 	}
-	ext := ""
-	if !opts.DeferExtValidation {
-		ext, err = buildTaskExt(doc, category.ID, extForm)
-		if err != nil {
-			return err
+	fill := opts.Fill
+	if fill == nil {
+		fill = &SchemaFillContext{Doer: doer, Requirement: requirement}
+	} else {
+		cloned := *fill
+		if cloned.Doer == nil {
+			cloned.Doer = doer
 		}
+		if cloned.Requirement == nil {
+			cloned.Requirement = requirement
+		}
+		fill = &cloned
+	}
+	if task.SourceObject == FillObjectLead && task.SourceID > 0 {
+		fill.Pinned = &SchemaFillSourceRef{Object: task.SourceObject, ID: task.SourceID}
+	}
+	ext, err := buildTaskExt(ctx, fill, doc, category.ID, extForm, opts.DeferExtValidation)
+	if err != nil {
+		return err
 	}
 	task.SchemaVersion, task.ExtJSON = version, ext
 
@@ -396,7 +411,7 @@ func UpdateProjectTask(
 		if err != nil {
 			return fmt.Errorf("读取任务分类 Schema 失败：%w", err)
 		}
-		if extJSON, err = buildTaskExt(doc, task.TaskTypeID, input.ExtForm); err != nil {
+		if extJSON, err = buildTaskExt(ctx, nil, doc, task.TaskTypeID, input.ExtForm, false); err != nil {
 			return err
 		}
 	}

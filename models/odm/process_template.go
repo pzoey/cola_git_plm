@@ -67,8 +67,10 @@ type RequirementProcessInstance struct {
 func (RequirementProcessInstance) TableName() string { return "odm_requirement_process_instance" }
 
 // RequirementProcessItem records one generated action item. The unique key
-// (requirement, template version, item key, round) makes generation
-// idempotent: the same item of the same round never produces a second task.
+// (requirement, template version, item key, round, source object, source id)
+// makes generation idempotent: the same item of the same round never produces
+// a second task for the same source record. SourceObject and SourceID are
+// empty when the item was not expanded from a relation path.
 type RequirementProcessItem struct {
 	ID              int64     `xorm:"pk autoincr"`
 	InstanceID      int64     `xorm:"NOT NULL INDEX"`
@@ -76,6 +78,8 @@ type RequirementProcessItem struct {
 	TemplateVersion int       `xorm:"NOT NULL DEFAULT 0 UNIQUE(process_item_generation)"`
 	ItemKey         string    `xorm:"VARCHAR(64) NOT NULL UNIQUE(process_item_generation)"`
 	Round           int       `xorm:"NOT NULL UNIQUE(process_item_generation)"`
+	SourceObject    string    `xorm:"VARCHAR(40) NOT NULL DEFAULT '' UNIQUE(process_item_generation)"`
+	SourceID        int64     `xorm:"NOT NULL DEFAULT 0 UNIQUE(process_item_generation)"`
 	TaskID          int64     `xorm:"NOT NULL DEFAULT 0 INDEX"`
 	SortOrder       int       `xorm:"NOT NULL DEFAULT 0"`
 	CreatedAt       time.Time `xorm:"created"`

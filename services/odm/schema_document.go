@@ -110,6 +110,11 @@ type SchemaField struct {
 	Maximum     *float64
 	MinItems    *int
 	MaxItems    *int
+	// AutoFill and the fill source are optional create-time defaults (SDD §26.8).
+	AutoFill  bool
+	FillType  string
+	FillValue any
+	FillPath  string
 }
 
 // HasOption reports whether value is one of the field's option values.
@@ -291,7 +296,7 @@ func parseSchemaField(key string, raw json.RawMessage, errs *SchemaErrors) *Sche
 		*errs = append(*errs, prefix+"x-control 必须是 "+strings.Join(SchemaControls, "、")+" 之一")
 		return nil
 	}
-	allowed := map[string]bool{"title": true, "description": true, "x-control": true, "type": true, "x-placeholder": true}
+	allowed := map[string]bool{"title": true, "description": true, "x-control": true, "type": true, "x-placeholder": true, "x-auto-fill": true, "x-fill-source": true}
 	expectType := "string"
 	switch field.Control {
 	case SchemaControlText, SchemaControlTextarea:
@@ -391,6 +396,7 @@ func parseSchemaField(key string, raw json.RawMessage, errs *SchemaErrors) *Sche
 			*errs = append(*errs, prefix+"minItems 不能大于 maxItems")
 		}
 	}
+	parseSchemaFill(field, props, prefix, errs)
 	return field
 }
 

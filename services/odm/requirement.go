@@ -49,10 +49,18 @@ type RequirementInput struct {
 	// Process is the confirmed action item list of a new requirement (T07);
 	// nil keeps the existing flow (API, mail conversion, no template).
 	Process *RequirementProcessSelection
+	// LeadID optionally links a lead at create time (registration from the
+	// lead detail page). The link is written in the same transaction, after
+	// the requirement and its approval instance exist, and before action
+	// items are generated. 0 keeps the list-entry path with no lead.
+	LeadID int64
 }
 
 func CreateRequirement(ctx context.Context, input RequirementInput) (*odm_model.ProjectRequirement, error) {
 	if err := normalizeRequirementDescription(&input); err != nil {
+		return nil, err
+	}
+	if err := applyLeadToNewRequirement(ctx, &input); err != nil {
 		return nil, err
 	}
 	if _, err := resolveNewRequirementCategory(ctx, &input); err != nil {
@@ -71,7 +79,22 @@ func CreateRequirement(ctx context.Context, input RequirementInput) (*odm_model.
 	if err != nil {
 		return nil, err
 	}
-	extJSON, err := buildRequirementExt(schemaDoc, input.RequirementTypeID, input)
+	initiator, err := approvalInitiatorOf(ctx, input.CreatedBy)
+	if err != nil {
+		return nil, err
+	}
+	fill := &SchemaFillContext{Doer: initiator, Requirement: &odm_model.ProjectRequirement{
+		CustomerID: input.CustomerID, ProjectID: input.ProjectID, ProductVersionID: input.ProductVersionID,
+		Title: strings.TrimSpace(input.Title), OwnerID: input.OwnerID, CreatedBy: input.CreatedBy,
+	}}
+	if input.LeadID > 0 {
+		lead, leadErr := GetReadableLead(ctx, initiator, input.LeadID)
+		if leadErr != nil {
+			return nil, leadErr
+		}
+		fill.Lead = lead
+	}
+	extJSON, err := buildRequirementExt(ctx, fill, schemaDoc, input.RequirementTypeID, input)
 	if err != nil {
 		return nil, err
 	}
@@ -109,10 +132,6 @@ func CreateRequirement(ctx context.Context, input RequirementInput) (*odm_model.
 	} else if input.SourceMailMessageID <= 0 {
 		return nil, fmt.Errorf("邮件来源缺少原始邮件")
 	}
-	initiator, err := approvalInitiatorOf(ctx, input.CreatedBy)
-	if err != nil {
-		return nil, err
-	}
 
 	item := new(odm_model.ProjectRequirement)
 	result, err := CreateBusinessWithApproval(ctx, ApprovalCreateRequest{
@@ -147,11 +166,15 @@ func CreateRequirement(ctx context.Context, input RequirementInput) (*odm_model.
 			*item = *requirement
 			return requirement.ID, requirement.Title, nil
 		},
-		// T07: the confirmed action items become planned tasks in the same
-		// transaction, after the requirement's approval instance exists, so
-		// the initiator can read a pending requirement when its tasks are
-		// created. Without a selection the existing flow applies.
+		// T07 / T02: after the requirement and its approval instance exist,
+		// link the optional create-time lead, then generate planned action
+		// items (with schema defaults) in the same transaction.
 		AfterCreate: func(ctx context.Context, businessID int64, pending bool) error {
+			if input.LeadID > 0 {
+				if err := attachRequirementLeadOnCreate(ctx, initiator, item, input.LeadID); err != nil {
+					return err
+				}
+			}
 			if input.Process == nil {
 				return nil
 			}
@@ -228,4 +251,72 @@ func addRequirementFollowup(ctx context.Context, requirementID, actorID, followu
 		}
 		return nil
 	})
+}
+
+// applyLeadToNewRequirement checks the create-time lead, copies already
+// determined customer, opportunity and product version, and rejects a
+// customer or opportunity that does not match the lead.
+func applyLeadToNewRequirement(ctx context.Context, input *RequirementInput) error {
+	if input == nil || input.LeadID <= 0 {
+		return nil
+	}
+	if input.CreatedBy <= 0 {
+		return fmt.Errorf("请先登录")
+	}
+	doer, err := approvalInitiatorOf(ctx, input.CreatedBy)
+	if err != nil {
+		return err
+	}
+	lead, err := GetReadableLead(ctx, doer, input.LeadID)
+	if err != nil {
+		if isFillPermissionError(err) {
+			return fmt.Errorf("无权访问所选线索")
+		}
+		return fmt.Errorf("所选线索无效：%w", err)
+	}
+	if input.CustomerID == 0 {
+		input.CustomerID = lead.CustomerID
+	} else if lead.CustomerID > 0 && input.CustomerID != lead.CustomerID {
+		return fmt.Errorf("需求和线索必须属于同一客户")
+	}
+	if input.ProjectID == 0 {
+		input.ProjectID = lead.ProjectID
+	} else if lead.ProjectID > 0 && input.ProjectID != lead.ProjectID {
+		return fmt.Errorf("需求所属机会点必须与线索一致")
+	}
+	if input.ProductVersionID == 0 {
+		input.ProductVersionID = lead.ProductVersionID
+	}
+	return nil
+}
+
+// attachRequirementLeadOnCreate writes odm_requirement_lead inside the
+// requirement create transaction, after the approval instance exists and
+// before action items are generated. It does not go through the regular
+// link entry, which would reject a still-pending requirement as unwritable.
+func attachRequirementLeadOnCreate(ctx context.Context, doer *user_model.User, requirement *odm_model.ProjectRequirement, leadID int64) error {
+	if requirement == nil || requirement.ID <= 0 || leadID <= 0 {
+		return fmt.Errorf("需求或线索参数无效")
+	}
+	lead, err := GetReadableLead(ctx, doer, leadID)
+	if err != nil {
+		if isFillPermissionError(err) {
+			return fmt.Errorf("无权访问所选线索")
+		}
+		return fmt.Errorf("所选线索无效：%w", err)
+	}
+	if requirement.CustomerID != lead.CustomerID {
+		return fmt.Errorf("需求和线索必须属于同一客户")
+	}
+	existing, err := odm_model.GetRequirementLead(ctx, requirement.ID, leadID)
+	if err != nil {
+		return err
+	}
+	if existing != nil {
+		return nil
+	}
+	if _, err := odm_model.InsertRequirementLead(ctx, requirement.ID, leadID, doer.ID); err != nil {
+		return err
+	}
+	return nil
 }

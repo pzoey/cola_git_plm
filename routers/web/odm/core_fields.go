@@ -32,6 +32,7 @@ func readRequirementFields(ctx *context.Context) odm_service.RequirementInput {
 		// T07: the confirmed action items of the category template; only
 		// read on create.
 		Process: odm_service.ReadRequirementProcessSelection(requirementPostedForm(ctx)),
+		LeadID:  ctx.FormInt64("lead_id"),
 	}
 }
 
@@ -154,7 +155,7 @@ func renderRequirementFields(ctx *context.Context, item *odm_model.ProjectRequir
 			}
 		}
 	} else {
-		sections, err := odm_service.RequirementExtFormsForNew(ctx, activeTypes, input.RequirementTypeID, posted, fieldErrs)
+		sections, err := odm_service.RequirementExtFormsForNew(ctx, activeTypes, input.RequirementTypeID, posted, fieldErrs, requirementFillContext(ctx, input))
 		if err != nil {
 			ctx.ServerErrorAuto(err)
 			return
@@ -442,4 +443,50 @@ func requirementPriorityOptions() []requirementPriorityOption {
 		options = append(options, requirementPriorityOption{Value: priority, Label: odm_model.RequirementPriorityLabel(priority)})
 	}
 	return options
+}
+
+// applySourceLeadToRequirementInput loads the create-time lead, checks read
+// permission, and prefills customer, opportunity and product version.
+func applySourceLeadToRequirementInput(ctx *context.Context, input *odm_service.RequirementInput) bool {
+	if input == nil || input.LeadID <= 0 {
+		return true
+	}
+	lead, err := odm_service.GetReadableLead(ctx, ctx.Doer, input.LeadID)
+	if err != nil {
+		ctx.NotFound()
+		return false
+	}
+	if input.CustomerID == 0 {
+		input.CustomerID = lead.CustomerID
+	}
+	if input.ProjectID == 0 {
+		input.ProjectID = lead.ProjectID
+	}
+	if input.ProductVersionID == 0 {
+		input.ProductVersionID = lead.ProductVersionID
+	}
+	views := odm_service.DecorateLeads(ctx, ctx.Doer, []*odm_model.Lead{lead})
+	if len(views) > 0 {
+		ctx.Data["SourceLead"] = views[0]
+	} else {
+		ctx.Data["SourceLead"] = lead
+	}
+	ctx.Data["LeadLocked"] = true
+	return true
+}
+
+func requirementFillContext(ctx *context.Context, input odm_service.RequirementInput) *odm_service.SchemaFillContext {
+	fill := &odm_service.SchemaFillContext{
+		Doer: ctx.Doer,
+		Requirement: &odm_model.ProjectRequirement{
+			CustomerID: input.CustomerID, ProjectID: input.ProjectID, ProductVersionID: input.ProductVersionID,
+			Title: input.Title, OwnerID: input.OwnerID, CreatedBy: ctx.Doer.ID,
+		},
+	}
+	if input.LeadID > 0 {
+		if lead, err := odm_service.GetReadableLead(ctx, ctx.Doer, input.LeadID); err == nil {
+			fill.Lead = lead
+		}
+	}
+	return fill
 }

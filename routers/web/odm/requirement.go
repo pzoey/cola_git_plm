@@ -48,7 +48,7 @@ func RequirementList(ctx *context.Context) {
 }
 
 func RequirementNew(ctx *context.Context) {
-	input := odm_service.RequirementInput{OwnerID: ctx.Doer.ID, RequirementTypeID: ctx.FormInt64("requirement_type_id")}
+	input := odm_service.RequirementInput{OwnerID: ctx.Doer.ID, RequirementTypeID: ctx.FormInt64("requirement_type_id"), LeadID: ctx.FormInt64("lead_id")}
 	if projectID := ctx.FormInt64("project_id"); projectID > 0 {
 		if !requireProjectMembership(ctx, projectID) {
 			return
@@ -62,6 +62,9 @@ func RequirementNew(ctx *context.Context) {
 		input.CustomerID = project.CustomerID
 		ctx.Data["ProjectLocked"] = true
 	}
+	if !applySourceLeadToRequirementInput(ctx, &input) {
+		return
+	}
 	renderRequirementFields(ctx, nil, input, ctx.Doer.Name)
 }
 
@@ -71,6 +74,9 @@ func RequirementCreate(ctx *context.Context) {
 		return
 	}
 	input := readRequirementFields(ctx)
+	if !applySourceLeadToRequirementInput(ctx, &input) {
+		return
+	}
 	if input.ProjectID > 0 {
 		if !requireProjectMembership(ctx, input.ProjectID) {
 			return

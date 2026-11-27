@@ -56,6 +56,12 @@ type ProjectTask struct {
 	ProcessItemKey         string `xorm:"VARCHAR(64) NOT NULL DEFAULT ''"`
 	ProcessConfigJSON      string `xorm:"TEXT"`
 
+	// SourceObject and SourceID identify the business record a generated
+	// task was expanded from (T02 default-value rules). Manual tasks and
+	// items without a multi-record relation keep empty values.
+	SourceObject string `xorm:"VARCHAR(40) NOT NULL DEFAULT '' INDEX"`
+	SourceID     int64  `xorm:"NOT NULL DEFAULT 0"`
+
 	// Business context
 	// ProjectID is the owning sales opportunity. 0 means not yet mapped.
 	ProjectID        int64  `xorm:"NOT NULL DEFAULT 0 INDEX"`

@@ -17,19 +17,27 @@
 				<h1 class="odm-page-title">{{if .IsEdit}}编辑客户需求{{else}}登记客户需求{{end}}</h1>
 				<p>记录客户真实诉求。需求不以机会点为必填归属，通常通过线索再进入销售推进。</p>
 			</div>
-			<a class="odm-project-secondary-button" href="{{AppSubUrl}}/odm/requirements">{{svg "octicon-arrow-left"}} 返回需求库</a>
+			{{if and (not .IsEdit) .SourceLead}}
+				<a class="odm-project-secondary-button" href="{{AppSubUrl}}/odm/leads/{{.SourceLead.ID}}">{{svg "octicon-arrow-left"}} 返回线索</a>
+			{{else}}
+				<a class="odm-project-secondary-button" href="{{AppSubUrl}}/odm/requirements">{{svg "octicon-arrow-left"}} 返回需求库</a>
+			{{end}}
 		</header>
 
 		<form class="ui form odm-project-new-form odm-requirement-new-form" method="post" enctype="multipart/form-data" action="{{AppSubUrl}}/odm/requirements{{if .IsEdit}}/{{.Requirement.ID}}/edit{{end}}">
 			{{.CsrfTokenHtml}}
 			{{if and (not .IsEdit) .ApprovalSubmitToken}}<input type="hidden" name="submit_token" value="{{.ApprovalSubmitToken}}">{{end}}
+			{{if and (not .IsEdit) .Form.LeadID}}<input type="hidden" name="lead_id" value="{{.Form.LeadID}}">{{end}}
 
 			<section class="odm-project-new-card" aria-labelledby="odm-requirement-new-association">
 				<h2 id="odm-requirement-new-association">{{svg "octicon-organization" 16}} 客户与来源</h2>
+				{{if and (not .IsEdit) .SourceLead}}
+					<div class="odm-project-new-help tw-mb-3">本需求从线索 <a href="{{AppSubUrl}}/odm/leads/{{.SourceLead.ID}}">{{if .SourceLead.LeadCode}}{{.SourceLead.LeadCode}} · {{end}}{{.SourceLead.Name}}</a> 登记，保存后将自动关联该线索。客户和机会点已按线索带入。</div>
+				{{end}}
 				<div class="odm-project-new-grid">
 					<div class="required field">
 						<label for="odm-requirement-customer">客户 <span class="odm-project-new-required" aria-hidden="true">*</span></label>
-						<select id="odm-requirement-customer" name="customer_id" required {{if or .IsEdit .ProjectLocked}}disabled{{end}}>
+						<select id="odm-requirement-customer" name="customer_id" required {{if or .IsEdit .ProjectLocked .LeadLocked}}disabled{{end}}>
 							<option value="">选择客户</option>
 							{{range .Customers}}
 								<option value="{{.ID}}" {{if eq $.Form.CustomerID .ID}}selected{{end}}>{{.CustomerName}}（{{.CustomerCode}}）</option>
@@ -38,15 +46,16 @@
 					</div>
 					<div class="field">
 						<label for="odm-requirement-project">关联机会点（可选）</label>
-						<select id="odm-requirement-project" name="project_id" {{if or .IsEdit .ProjectLocked}}disabled{{end}} aria-describedby="odm-requirement-project-help">
+						<select id="odm-requirement-project" name="project_id" {{if or .IsEdit .ProjectLocked .LeadLocked}}disabled{{end}} aria-describedby="odm-requirement-project-help">
 							<option value="0">暂不直接关联机会点</option>
 							{{range .Projects}}
 								<option value="{{.ID}}" {{if eq $.Form.ProjectID .ID}}selected{{end}}>{{.ProjectCode}} · {{.ProjectName}}</option>
 							{{end}}
 						</select>
-						{{if or .IsEdit .ProjectLocked}}<input type="hidden" name="project_id" value="{{.Form.ProjectID}}">{{end}}
-						{{if .ProjectLocked}}<input type="hidden" name="project_locked" value="1"><input type="hidden" name="customer_id" value="{{.Form.CustomerID}}">{{end}}
-						<div class="odm-project-new-help" id="odm-requirement-project-help">{{if .ProjectLocked}}已从当前机会点带入，该关联仅作参考，需求仍以客户诉求为主体。{{else}}机会点为可选项。新需求不必归属机会点，后续可通过线索再关联。{{end}}</div>
+						{{if or .IsEdit .ProjectLocked .LeadLocked}}<input type="hidden" name="project_id" value="{{.Form.ProjectID}}">{{end}}
+						{{if or .ProjectLocked .LeadLocked}}<input type="hidden" name="customer_id" value="{{.Form.CustomerID}}">{{end}}
+						{{if .ProjectLocked}}<input type="hidden" name="project_locked" value="1">{{end}}
+						<div class="odm-project-new-help" id="odm-requirement-project-help">{{if .LeadLocked}}已从当前线索带入，需求和线索必须属于同一客户。{{else if .ProjectLocked}}已从当前机会点带入，该关联仅作参考，需求仍以客户诉求为主体。{{else}}机会点为可选项。新需求不必归属机会点，后续可通过线索再关联。{{end}}</div>
 					</div>
 					<div class="field">
  <label>产品版本（可选）</label>

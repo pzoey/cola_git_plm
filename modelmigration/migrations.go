@@ -503,6 +503,7 @@ func prepareMigrationTasks() []*migration {
 		newMigration(423, "Add ODM business event outbox and executor delivery tables", v30.AddODMBusinessEventTables),
 		newMigration(424, "Add ODM business event delivery claim token", v30.AddODMBusinessEventDeliveryClaimToken),
 		newMigration(425, "Add ODM requirement process templates, instances and task process fields", v30.AddODMRequirementProcessTemplates),
+		newMigration(426, "Add ODM schema fill sources and process item source unique key", v30.AddODMSchemaFillSources),
 	}
 	return preparedMigrations
 }
@@ -636,4 +637,3 @@ Please try upgrading to a lower version first (suggested v1.6.4), then upgrade t
 	}
 	return nil
 }
-

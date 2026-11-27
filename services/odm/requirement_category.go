@@ -104,7 +104,7 @@ func requirementExtValues(doc *SchemaDocument, categoryID int64, input Requireme
 // version on the server and returns the JSON to store. A category without an
 // active schema has no extension fields: the record stores version 0 and an
 // empty ext_json, and any posted extension value is rejected.
-func buildRequirementExt(doc *SchemaDocument, categoryID int64, input RequirementInput) (string, error) {
+func buildRequirementExt(ctx context.Context, fill *SchemaFillContext, doc *SchemaDocument, categoryID int64, input RequirementInput) (string, error) {
 	values, err := requirementExtValues(doc, categoryID, input)
 	if err != nil {
 		return "", err
@@ -115,15 +115,16 @@ func buildRequirementExt(doc *SchemaDocument, categoryID int64, input Requiremen
 		}
 		return "", nil
 	}
+	if fill != nil {
+		if err := ApplySchemaDefaults(ctx, fill, doc, values); err != nil {
+			return "", err
+		}
+	}
 	normalized, err := doc.ValidateData(values)
 	if err != nil {
 		return "", err
 	}
-	encoded, err := json.Marshal(normalized)
-	if err != nil {
-		return "", fmt.Errorf("序列化扩展字段失败：%w", err)
-	}
-	return string(encoded), nil
+	return encodeExtJSON(normalized)
 }
 
 // activeRequirementSchema returns the schema new requirements of the category
@@ -229,7 +230,7 @@ func RequirementExtFormForEdit(ctx context.Context, item *odm_model.ProjectRequi
 
 // RequirementExtFormsForNew returns one block per enabled category that has an
 // active schema. Values and errors are only applied to the selected category.
-func RequirementExtFormsForNew(ctx context.Context, types []*odm_model.RequirementType, selectedID int64, posted url.Values, errs FieldErrors) ([]*RequirementExtFormSection, error) {
+func RequirementExtFormsForNew(ctx context.Context, types []*odm_model.RequirementType, selectedID int64, posted url.Values, errs FieldErrors, fill *SchemaFillContext) ([]*RequirementExtFormSection, error) {
 	sections := make([]*RequirementExtFormSection, 0)
 	for _, typ := range types {
 		if typ.ID <= 0 || typ.Status != "enabled" || typ.ActiveSchemaVersion <= 0 {
@@ -253,6 +254,13 @@ func RequirementExtFormsForNew(ctx context.Context, types []*odm_model.Requireme
 				values = doc.ReadForm(posted, RequirementExtPrefix(typ.ID))
 			}
 			fieldErrs = errs
+		}
+		if posted == nil && fill != nil {
+			for key, value := range PreviewSchemaDefaults(ctx, fill, doc) {
+				if _, exists := values[key]; !exists {
+					values[key] = value
+				}
+			}
 		}
 		sections = append(sections, &RequirementExtFormSection{
 			CategoryID: typ.ID, CategoryName: typ.Name, SchemaVersion: version,

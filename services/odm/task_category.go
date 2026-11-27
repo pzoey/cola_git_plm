@@ -5,7 +5,6 @@ package odm
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net/url"
@@ -103,7 +102,7 @@ func TaskSchemaDocument(ctx context.Context, task *odm_model.ProjectTask) (*Sche
 // buildTaskExt validates the posted extension fields of the category on the
 // server and returns the JSON to store. Without a schema no extension value
 // may be posted.
-func buildTaskExt(doc *SchemaDocument, categoryID int64, form url.Values) (string, error) {
+func buildTaskExt(ctx context.Context, fill *SchemaFillContext, doc *SchemaDocument, categoryID int64, form url.Values, deferRequired bool) (string, error) {
 	prefix := TaskExtPrefix(categoryID)
 	for name := range form {
 		if strings.HasPrefix(name, SchemaFormPrefix) && !strings.HasPrefix(name, prefix) {
@@ -126,15 +125,16 @@ func buildTaskExt(doc *SchemaDocument, categoryID int64, form url.Values) (strin
 	if form != nil {
 		values = doc.ReadForm(form, prefix)
 	}
-	normalized, err := doc.ValidateData(values)
+	if fill != nil {
+		if err := ApplySchemaDefaults(ctx, fill, doc, values); err != nil {
+			return "", err
+		}
+	}
+	normalized, err := doc.ValidateDataForCreate(values, deferRequired)
 	if err != nil {
 		return "", err
 	}
-	encoded, err := json.Marshal(normalized)
-	if err != nil {
-		return "", fmt.Errorf("序列化扩展字段失败：%w", err)
-	}
-	return string(encoded), nil
+	return encodeExtJSON(normalized)
 }
 
 func taskFormFields(doc *SchemaDocument, categoryID int64, values map[string]any, errs FieldErrors) []*SchemaFormField {
@@ -169,6 +169,13 @@ func TaskExtFormsForNew(ctx context.Context, types []*odm_model.TaskType, select
 				values = doc.ReadForm(posted, TaskExtPrefix(typ.ID))
 			}
 			fieldErrs = errs
+		}
+		if posted == nil {
+			for key, value := range PreviewSchemaDefaults(ctx, nil, doc) {
+				if _, exists := values[key]; !exists {
+					values[key] = value
+				}
+			}
 		}
 		sections = append(sections, &RequirementExtFormSection{
 			CategoryID: typ.ID, CategoryName: typ.Name, SchemaVersion: version,
