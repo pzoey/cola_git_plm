@@ -157,6 +157,13 @@ func createProductRelease(
 		)
 	}
 
+	// T11 发布门禁：所有 BOM 物料须有可用的有效单价，且至少有一个有效的
+	// MOQ 价格档；同时生成成本与价格档快照，随发版记录一起固化。
+	unitCost, costSnapshot, releaseTiers, err := buildReleaseCost(ctx, versionID)
+	if err != nil {
+		return nil, err
+	}
+
 	// 读取正式 BOM，生成不可变快照。
 	formalBOM, err := odm_model.ListBOM(ctx, versionID)
 	if err != nil {
@@ -212,6 +219,8 @@ func createProductRelease(
 		GitTag:           tagName,
 		CommitSHA:        branch.CommitID,
 		BOMSnapshot:      string(snapshot),
+		UnitCost:         unitCost,
+		CostSnapshot:     costSnapshot,
 		ReleaseStatus:    odm_model.ProductReleasePendingApproval,
 		CreatedBy:        userID,
 	}
@@ -236,6 +245,13 @@ func createProductRelease(
 
 		if _, err := db.GetEngine(txCtx).Insert(release); err != nil {
 			return fmt.Errorf("创建发版记录失败: %w", err)
+		}
+
+		for _, tier := range releaseTiers {
+			tier.ReleaseID = release.ID
+			if _, err := db.GetEngine(txCtx).Insert(tier); err != nil {
+				return fmt.Errorf("保存发布价格档快照失败: %w", err)
+			}
 		}
 
 		affected, err := db.GetEngine(txCtx).

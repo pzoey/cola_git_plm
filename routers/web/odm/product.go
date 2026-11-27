@@ -337,6 +337,10 @@ func ProductDetail(ctx *context.Context) {
 			}
 		}
 
+		if err := odm_service.FillReleaseCostSnapshots(ctx, releases); err != nil {
+			ctx.ServerErrorAuto(err)
+			return
+		}
 		ctx.Data["ProductReleases"] = releases
 		ctx.Data["HasPendingRelease"] = hasPendingRelease
 	}

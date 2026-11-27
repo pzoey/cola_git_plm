@@ -224,3 +224,12 @@ SELECT 'TARGET-T10-PRICE-TIER-TABLE' AS check_id,
 SELECT 'TARGET-T10-PRICE-TIER-VALUES' AS check_id,
  CASE WHEN (SELECT COUNT(*) FROM odm_product_price_tier WHERE moq<=0 OR target_margin_percent<0 OR target_margin_percent>=100)=0
  THEN 'READY_FOR_REVIEW' ELSE 'REVIEW_VALUES' END AS result;
+SELECT 'TARGET-T11-RELEASE-COST-SCHEMA' AS check_id,
+ CASE WHEN (SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE()
+  AND ((table_name='odm_product_release' AND column_name IN ('unit_cost','cost_snapshot'))
+   OR (table_name='odm_product_release_price_tier' AND column_name IN ('release_id','moq','target_margin_percent','unit_cost','sale_price','currency'))))=8
+ THEN 'READY_FOR_REVIEW' ELSE 'BLOCKED_SCHEMA' END AS result;
+SELECT 'TARGET-T11-RELEASE-TIER-SNAPSHOT' AS check_id,
+ CASE WHEN (SELECT COUNT(*) FROM odm_product_release r WHERE r.cost_snapshot IS NOT NULL AND r.cost_snapshot<>''
+  AND NOT EXISTS (SELECT 1 FROM odm_product_release_price_tier t WHERE t.release_id=r.id))=0
+ THEN 'READY_FOR_REVIEW' ELSE 'REVIEW_SNAPSHOT' END AS result;

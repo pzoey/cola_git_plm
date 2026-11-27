@@ -508,6 +508,7 @@ func prepareMigrationTasks() []*migration {
 		newMigration(428, "Add ODM requirement BOM lines for material inquiry tasks", v30.AddODMRequirementBOM),
 		newMigration(429, "Add ODM task material inquiry link and inquiry effective quote", v30.AddODMTaskMaterialInquiry),
 		newMigration(430, "Add ODM product version MOQ price tiers", v30.AddODMProductPriceTier),
+		newMigration(431, "Add ODM product release cost snapshot and release price tiers", v30.AddODMProductReleaseCostSnapshot),
 	}
 	return preparedMigrations
 }

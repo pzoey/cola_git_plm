@@ -14,6 +14,13 @@
 		<div class="ui warning message">当前版本正式发布审批中，价格档暂不能修改。</div>
 	{{end}}
 
+	<h4 class="ui dividing header">发布前校验</h4>
+	<div class="ui list">
+		<div class="item">{{if $cost.Complete}}<span class="ui small green label">通过</span>{{else}}<span class="ui small red label">未通过</span>{{end}} 所有 BOM 物料都有可用的有效单价{{if not $cost.Lines}}（正式 BOM 为空）{{else if $cost.Blocking}}（{{len $cost.Blocking}} 条阻塞，见下方）{{end}}</div>
+		<div class="item">{{if $cost.Tiers}}<span class="ui small green label">通过</span>{{else}}<span class="ui small red label">未通过</span>{{end}} 至少设置一个 MOQ 价格档</div>
+		<div class="item text grey">另需：无未提交的工程资料和 BOM 变更、无进行中的发版任务（发起发布时校验）。发布时固化 BOM、成本和价格档快照；之后成本或价格变化不影响已发布版本，需要重新发布。</div>
+	</div>
+
 	<h4 class="ui dividing header">BOM 成本</h4>
 	{{if $cost.Complete}}
 		<div class="ui positive message">单件成本：<strong>{{$cost.TotalCost}}</strong> CNY（{{len $cost.Lines}} 条 BOM 明细）</div>

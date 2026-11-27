@@ -36,9 +36,59 @@ type ProductRelease struct {
 
 	IsApproved bool `xorm:"NOT NULL DEFAULT true"`
 
+	// Immutable cost snapshot (T11) captured with the BOM snapshot: unit cost
+	// in CNY and the JSON of ReleaseCostSnapshot.
+	UnitCost     string `xorm:"DECIMAL(18,6) NOT NULL DEFAULT 0"`
+	CostSnapshot string `xorm:"TEXT"`
+
 	CreatedAt time.Time `xorm:"created"`
 	UpdatedAt time.Time `xorm:"updated"`
+
+	PriceTiers []*ProductReleasePriceTier `xorm:"-"`
+	CostLines  []*ReleaseCostLine         `xorm:"-"`
 }
+
+// ReleaseCostSnapshot is the cost calculation frozen into a release.
+type ReleaseCostSnapshot struct {
+	Currency   string             `json:"currency"`
+	Formula    string             `json:"formula"`
+	CapturedAt string             `json:"captured_at"`
+	UnitCost   string             `json:"unit_cost"`
+	Lines      []*ReleaseCostLine `json:"lines"`
+}
+
+// ReleaseCostLine is one BOM line with its unit price source at release time.
+type ReleaseCostLine struct {
+	BOMID        int64  `json:"bom_id"`
+	MaterialID   int64  `json:"material_id"`
+	MaterialCode string `json:"material_code"`
+	MaterialName string `json:"material_name"`
+	Quantity     string `json:"quantity"`
+	Unit         string `json:"unit"`
+	UnitPrice    string `json:"unit_price"`
+	LineCost     string `json:"line_cost"`
+	InquiryID    int64  `json:"inquiry_id"`
+	InquiryCode  string `json:"inquiry_code"`
+	QuoteID      int64  `json:"quote_id"`
+	SupplierName string `json:"supplier_name"`
+	QuoteDate    string `json:"quote_date"`
+	ValidUntil   string `json:"valid_until"`
+}
+
+// ProductReleasePriceTier is an immutable MOQ price tier of a release (T11).
+// Orders reference these rows, never the editable version tiers.
+type ProductReleasePriceTier struct {
+	ID                  int64     `xorm:"pk autoincr"`
+	ReleaseID           int64     `xorm:"NOT NULL INDEX UNIQUE(release_price_tier_moq)"`
+	MOQ                 int64     `xorm:"'moq' NOT NULL UNIQUE(release_price_tier_moq)"`
+	TargetMarginPercent string    `xorm:"DECIMAL(9,4) NOT NULL"`
+	UnitCost            string    `xorm:"DECIMAL(18,6) NOT NULL"`
+	SalePrice           string    `xorm:"DECIMAL(18,6) NOT NULL"`
+	Currency            string    `xorm:"VARCHAR(10) NOT NULL"`
+	CreatedAt           time.Time `xorm:"created"`
+}
+
+func (ProductReleasePriceTier) TableName() string { return "odm_product_release_price_tier" }
 
 func (ProductRelease) TableName() string {
 	return "odm_product_release"
@@ -46,4 +96,5 @@ func (ProductRelease) TableName() string {
 
 func init() {
 	db.RegisterModel(new(ProductRelease))
+	db.RegisterModel(new(ProductReleasePriceTier))
 }

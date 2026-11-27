@@ -638,6 +638,39 @@
                                             <code class="tw-break-all">{{.CommitSHA}}</code>
                                         </div>
                                     </div>
+                                    {{if .CostSnapshot}}
+                                        <div class="tw-mt-3">
+                                            <div class="text grey tw-text-sm tw-mb-1">发布时固化的成本与价格档（CNY）</div>
+                                            <div>单件成本：<strong>{{.UnitCost}}</strong></div>
+                                            <div class="odm-product-table-scroll"><table class="ui very basic compact table">
+                                                <thead><tr><th>MOQ</th><th>目标毛利率</th><th>单件成本</th><th>售价</th></tr></thead>
+                                                <tbody>
+                                                    {{range .PriceTiers}}
+                                                        <tr><td>{{.MOQ}}</td><td>{{.TargetMarginPercent}}%</td><td>{{.UnitCost}}</td><td><strong>{{.SalePrice}}</strong></td></tr>
+                                                    {{end}}
+                                                </tbody>
+                                            </table></div>
+                                            <details class="tw-mt-2">
+                                                <summary>BOM 成本快照（{{len .CostLines}} 条）</summary>
+                                                <div class="odm-product-table-scroll"><table class="ui very basic compact table">
+                                                    <thead><tr><th>物料</th><th>用量</th><th>有效单价</th><th>小计</th><th>来源询价单</th></tr></thead>
+                                                    <tbody>
+                                                        {{range .CostLines}}
+                                                            <tr>
+                                                                <td>{{.MaterialName}} <code>{{.MaterialCode}}</code></td>
+                                                                <td>{{.Quantity}} {{.Unit}}</td>
+                                                                <td>{{.UnitPrice}}</td>
+                                                                <td>{{.LineCost}}</td>
+                                                                <td>{{if .InquiryID}}<a href="{{AppSubUrl}}/odm/inquiries/{{.InquiryID}}">{{.InquiryCode}}</a> <span class="text grey tw-text-sm">{{.SupplierName}}{{if .QuoteDate}} · {{.QuoteDate}}{{end}}</span>{{end}}</td>
+                                                            </tr>
+                                                        {{end}}
+                                                    </tbody>
+                                                </table></div>
+                                            </details>
+                                        </div>
+                                    {{else}}
+                                        <div class="text grey tw-text-sm tw-mt-3">该发布没有成本与价格档快照。</div>
+                                    {{end}}
                                 </article>
                             {{else}}
                                 <div class="ui placeholder segment tw-m-0">
@@ -773,6 +806,8 @@
                 <strong>发布前确认</strong>
                 <p>当前版本的工程资料与物料清单变更应已全部提交。若仍有待提交变更，请先前往
                     <a href="{{AppSubUrl}}/odm/products/{{.Product.ID}}/workspace?version_id={{.CurrentVersionID}}">工程变更工作区</a>处理。</p>
+                <p>所有 BOM 物料须已完成询价并有有效单价，且至少设置一个 MOQ 价格档；提交时将固化 BOM、成本和价格档快照，审批期间价格档不能修改。可先在
+                    <a href="{{AppSubUrl}}/odm/products/{{.Product.ID}}?tab=cost&amp;version_id={{.CurrentVersionID}}">成本与价格档</a>查看发布前校验。</p>
             </div>
         </div>
         <div class="actions">

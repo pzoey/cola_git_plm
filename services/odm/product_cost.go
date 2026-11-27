@@ -34,6 +34,7 @@ type BOMCostLine struct {
 	// The completed inquiry whose effective quote supplies the unit price.
 	InquiryID    int64
 	InquiryCode  string
+	QuoteID      int64
 	SupplierName string
 	QuoteDate    string
 	ValidUntil   string
@@ -125,6 +126,13 @@ func GetProductVersionCost(ctx context.Context, doer *user_model.User, productID
 	if err := EnsureUserCanWriteProductVersion(ctx, doer, productID, versionID); err != nil {
 		return nil, err
 	}
+	return calculateVersionCost(ctx, versionID)
+}
+
+// calculateVersionCost does the calculation of GetProductVersionCost without
+// a permission check; callers check access. It is also used by the formal
+// release gate and snapshot (T11).
+func calculateVersionCost(ctx context.Context, versionID int64) (*ProductVersionCost, error) {
 	version, err := odm_model.GetProductVersionByID(ctx, versionID)
 	if err != nil {
 		return nil, err
@@ -183,7 +191,7 @@ func GetProductVersionCost(ctx context.Context, doer *user_model.User, productID
 				line.Problem = "未询价，没有有效单价"
 			}
 		default:
-			line.InquiryID, line.InquiryCode = inquiry.ID, inquiry.InquiryCode
+			line.InquiryID, line.InquiryCode, line.QuoteID = inquiry.ID, inquiry.InquiryCode, quote.ID
 			line.SupplierName, line.QuoteDate, line.ValidUntil = quote.SupplierName, quote.QuoteDate, quote.ValidUntil
 			price, pok := new(big.Rat).SetString(strings.TrimSpace(quote.Price))
 			switch {
