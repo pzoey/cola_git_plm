@@ -218,3 +218,9 @@ SELECT 'TARGET-T09-TASK-INQUIRY-LINK' AS check_id,
 SELECT 'TARGET-T09-COMPLETED-TASK-INQUIRY' AS check_id,
  CASE WHEN (SELECT COUNT(*) FROM odm_project_task t JOIN odm_material_inquiry i ON i.id=t.material_inquiry_id
   WHERE t.task_status='completed' AND (i.status<>'completed' OR i.effective_quote_id=0))=0 THEN 'READY_FOR_REVIEW' ELSE 'REVIEW_COMPLETION' END AS result;
+SELECT 'TARGET-T10-PRICE-TIER-TABLE' AS check_id,
+ CASE WHEN (SELECT COUNT(DISTINCT column_name) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='odm_product_price_tier'
+  AND column_name IN ('product_version_id','moq','target_margin_percent'))=3 THEN 'READY_FOR_REVIEW' ELSE 'BLOCKED_SCHEMA' END AS result;
+SELECT 'TARGET-T10-PRICE-TIER-VALUES' AS check_id,
+ CASE WHEN (SELECT COUNT(*) FROM odm_product_price_tier WHERE moq<=0 OR target_margin_percent<0 OR target_margin_percent>=100)=0
+ THEN 'READY_FOR_REVIEW' ELSE 'REVIEW_VALUES' END AS result;

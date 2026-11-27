@@ -689,6 +689,8 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 	)
 	m.Get("/odm/products/{id}/versions/{version_id}/edit", reqSignIn, odm.ProductVersionEdit)
 	m.Post("/odm/products/{id}/versions/{version_id}/edit", reqSignIn, odm.ProductVersionUpdate)
+	m.Post("/odm/products/{id}/versions/{version_id}/price-tiers", reqSignIn, odm.ProductPriceTierAdd)
+	m.Post("/odm/products/{id}/versions/{version_id}/price-tiers/{tier_id}/delete", reqSignIn, odm.ProductPriceTierDelete)
 	m.Get("/odm/products/{id}/changes", reqSignIn, odm.ProductChangeHistory)
 	m.Get("/odm/products/{id}/changes/{sha}", reqSignIn, odm.ProductChangeDetail)
 

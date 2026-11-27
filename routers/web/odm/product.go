@@ -302,6 +302,20 @@ func ProductDetail(ctx *context.Context) {
 		ctx.Data["BOMLines"] = bomLines
 	}
 
+	// 成本与价格档（T10）：只读正式 BOM 与询价单有效单价，售价由系统计算。
+	if activeTab == "cost" && currentVersion != nil {
+		cost, err := odm_service.GetProductVersionCost(ctx, ctx.Doer, productID, currentVersion.ID)
+		if err != nil {
+			if odm_service.IsErrProductNotExist(err) {
+				ctx.NotFound()
+				return
+			}
+			ctx.ServerErrorAuto(err)
+			return
+		}
+		ctx.Data["VersionCost"] = cost
+	}
+
 	// 正式发版记录
 	if activeTab == "releases" && currentVersion != nil {
 		releases, err := odm_service.ListProductReleases(

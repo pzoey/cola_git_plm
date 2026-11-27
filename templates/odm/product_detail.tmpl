@@ -104,6 +104,10 @@
                        href="{{AppSubUrl}}/odm/products/{{.Product.ID}}?tab=bom{{if .CurrentVersionID}}&amp;version_id={{.CurrentVersionID}}{{end}}">
                         {{svg "octicon-list-unordered"}} 物料清单
                     </a>
+                    <a class="{{if eq .ActiveTab "cost"}}active {{end}}item"
+                       href="{{AppSubUrl}}/odm/products/{{.Product.ID}}?tab=cost{{if .CurrentVersionID}}&amp;version_id={{.CurrentVersionID}}{{end}}">
+                        {{svg "octicon-graph"}} 成本与价格档
+                    </a>
                     <a class="{{if eq .ActiveTab "tasks"}}active {{end}}item" href="{{AppSubUrl}}/odm/products/{{.Product.ID}}?tab=tasks{{if .CurrentVersionID}}&amp;version_id={{.CurrentVersionID}}{{end}}">{{svg "octicon-checklist"}} 工作任务</a>
                     <a class="{{if eq .ActiveTab "releases"}}active {{end}}item"
                        href="{{AppSubUrl}}/odm/products/{{.Product.ID}}?tab=releases{{if .CurrentVersionID}}&amp;version_id={{.CurrentVersionID}}{{end}}">
@@ -561,6 +565,9 @@
                 </tbody>
             </table></div>
             </div>
+        {{end}}
+        {{if and (eq .ActiveTab "cost") .VersionCost}}
+            {{template "odm/product_cost" .}}
         {{end}}
                 {{if eq .ActiveTab "releases"}}
                     <div class="ui bottom attached segment">
