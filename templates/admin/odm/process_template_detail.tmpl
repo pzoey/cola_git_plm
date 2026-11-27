@@ -1,0 +1,168 @@
+{{template "admin/layout_head" (dict "pageClass" "admin odm")}}
+<div class="admin-setting-content">
+	<h4 class="ui top attached header">
+		<div class="flex-text-block">
+			<a href="{{AppSubUrl}}/-/admin/odm/process-templates">行动项模板</a> / {{.Category.Name}} <code class="tw-text-sm">{{.Category.Code}}</code>
+		</div>
+		<div class="ui right">
+			<form class="tw-inline" method="post" action="{{.CategoryURL}}/drafts">
+				{{.CsrfTokenHtml}}
+				{{if .Selected}}<input type="hidden" name="from_version" value="{{.Selected.Version}}">{{end}}
+				<button class="ui tiny primary button" type="submit">{{if .Selected}}基于 v{{.Selected.Version}} 新建草稿{{else}}新建草稿{{end}}</button>
+			</form>
+		</div>
+	</h4>
+	<div class="ui attached segment">
+		{{template "base/alert" .}}
+		{{if .State.Errors}}
+			<div class="ui negative message" role="alert">
+				<div class="header">未通过校验</div>
+				<ul class="list">{{range .State.Errors}}<li>{{.}}</li>{{end}}</ul>
+			</div>
+		{{end}}
+		{{if .State.CheckPassed}}
+			<div class="ui positive message"><div class="header">校验通过，可以保存</div></div>
+		{{end}}
+		{{if .StoredConfigError}}<div class="ui warning message">{{.StoredConfigError}}</div>{{end}}
+
+		<div class="odm-schema-layout">
+			<div>
+				{{if not .Selected}}
+					<p class="text grey">该分类还没有行动项模板，登记需求时按现有流程手工添加行动项。新建草稿后编辑行动项，校验通过再发布。</p>
+				{{else}}
+					{{$sel := .Selected}}
+					<h5 class="ui header">
+						版本 v{{$sel.Version}}{{if $sel.Name}} · {{$sel.Name}}{{end}}
+						{{if $sel.IsPublished}}<span class="ui mini green label">已发布</span>{{else}}<span class="ui mini yellow label">草稿</span>{{end}}
+						{{if $sel.IsPublished}}{{if $sel.Enabled}}<span class="ui mini basic label">启用</span>{{else}}<span class="ui mini basic grey label">停用</span>{{end}}{{end}}
+						{{if and .ActiveTemplate (eq $sel.ID .ActiveTemplate.ID)}}<span class="ui mini blue label">新需求使用</span>{{end}}
+						{{if $sel.RequirementSchemaVersion}}<span class="ui mini basic label">按需求 Schema v{{$sel.RequirementSchemaVersion}} 校验</span>{{end}}
+					</h5>
+					{{if $sel.Note}}<p class="odm-schema-help">说明：{{$sel.Note}}</p>{{end}}
+
+					{{if .SelectedConfig}}{{if .SelectedConfig.Items}}
+						<table class="ui very basic compact table">
+							<thead><tr><th>#</th><th>行动项</th><th>任务分类</th><th>默认负责人</th><th>计划</th><th>启动条件</th><th>完成必填</th></tr></thead>
+							<tbody>
+								{{range $i, $item := .SelectedConfig.Items}}
+									<tr>
+										<td>{{$item.SortOrder}}</td>
+										<td><strong>{{$item.Title}}</strong><div class="odm-schema-help"><code>{{$item.Key}}</code>{{if $item.SuggestedRole}} · 建议角色：{{$item.SuggestedRole}}{{end}}</div></td>
+										<td>{{$item.TaskTypeName}} <code class="tw-text-xs">{{$item.TaskType}}</code></td>
+										<td>{{if eq $item.Assignee "creator"}}需求创建人{{else if eq $item.Assignee "user"}}指定用户 #{{$item.AssigneeUserID}}{{else}}需求负责人{{end}}</td>
+										<td>+{{$item.StartOffsetDays}} 天开始 / +{{$item.DueOffsetDays}} 天截止</td>
+										<td>{{range $j, $c := $item.StartConditions}}{{if $j}}，且 {{end}}{{$c.Text}}{{else}}—{{end}}</td>
+										<td>{{range $j, $f := $item.CompleteTaskFields}}{{if $j}}、{{end}}任务·{{$f.Label}}{{end}}{{if and $item.CompleteTaskFields $item.CompleteRequirementFields}}、{{end}}{{range $j, $f := $item.CompleteRequirementFields}}{{if $j}}、{{end}}需求·{{$f.Label}}{{end}}{{if and (not $item.CompleteTaskFields) (not $item.CompleteRequirementFields)}}—{{end}}</td>
+									</tr>
+								{{end}}
+							</tbody>
+						</table>
+					{{end}}{{end}}
+
+					{{if $sel.IsPublished}}
+						<div class="flex-text-block tw-mb-4">
+							<form method="post" action="{{.CategoryURL}}/versions/{{$sel.Version}}/status">
+								{{.CsrfTokenHtml}}
+								<input type="hidden" name="enabled" value="{{if $sel.Enabled}}0{{else}}1{{end}}">
+								<button class="ui small basic button" type="submit">{{if $sel.Enabled}}停用此版本{{else}}启用此版本{{end}}</button>
+							</form>
+							<span class="odm-schema-help">停用后，新需求改用较早的已发布启用版本；都停用时按现有流程。已生成的任务不受影响。</span>
+						</div>
+						<div class="ui form">
+							<div class="field">
+								<label>模板 JSON（已发布，只读）</label>
+								<textarea class="odm-schema-editor" rows="18" readonly>{{.EditorJSON}}</textarea>
+							</div>
+						</div>
+					{{else}}
+						<form class="ui form" method="post" action="{{.CategoryURL}}/versions/{{$sel.Version}}/save">
+							{{.CsrfTokenHtml}}
+							<div class="field">
+								<label for="odm-process-json">模板 JSON（草稿）</label>
+								<textarea id="odm-process-json" class="odm-schema-editor" name="config_json" rows="24" spellcheck="false">{{.EditorJSON}}</textarea>
+								<div class="odm-schema-help">
+									每个行动项：<code>key</code>、<code>title</code>、<code>task_type</code>（任务分类编码）、可选 <code>work_goal</code>、<code>acceptance_criteria</code>、<code>suggested_role</code>、<code>assignee</code>（requirement_owner / creator / user，user 需 <code>assignee_user_id</code>）、<code>start_offset_days</code>、<code>due_offset_days</code>、
+									<code>start_conditions</code>（<code>{"field":"键","operator":"运算符","value":值}</code>，多个条件同时满足）、<code>complete_task_fields</code>、<code>complete_requirement_fields</code>（字段键数组）。顺序按数组顺序。保存时补全字段名称、来源和类型快照。
+								</div>
+							</div>
+							<div class="field">
+								<label for="odm-process-note">版本说明</label>
+								<input id="odm-process-note" name="note" maxlength="500" value="{{$sel.Note}}">
+							</div>
+							<button class="ui primary button" type="submit" name="action" value="save">保存草稿</button>
+							<button class="ui button" type="submit" name="action" value="check">只校验不保存</button>
+						</form>
+						<div class="ui divider"></div>
+						<div class="flex-text-block">
+							<form method="post" action="{{.CategoryURL}}/versions/{{$sel.Version}}/publish">
+								{{.CsrfTokenHtml}}
+								<button class="ui green button" type="submit">发布已保存的草稿</button>
+							</form>
+							<form method="post" action="{{.CategoryURL}}/versions/{{$sel.Version}}/delete">
+								{{.CsrfTokenHtml}}
+								<button class="ui red basic button" type="submit">删除草稿</button>
+							</form>
+						</div>
+						<p class="odm-schema-help">发布时按当前字段目录重新校验已保存的内容。发布后不能修改或删除。</p>
+					{{end}}
+				{{end}}
+
+				<h5 class="ui dividing header">需求字段目录{{if .RequirementCatalog}}（{{.Category.Name}} · Schema v{{.RequirementCatalog.SchemaVersion}}）{{end}}</h5>
+				{{if .RequirementCatalogError}}
+					<div class="ui warning message">{{.RequirementCatalogError}}</div>
+				{{else if .RequirementCatalog}}
+					<p class="odm-schema-help">启动条件和完成必填的需求字段只能引用下列字段；完成时可回填的公共字段为 expected_result、acceptance_criteria、expected_completion_at、priority，扩展字段均可回填。</p>
+					<table class="ui very basic compact table">
+						<thead><tr><th>键</th><th>名称</th><th>类型</th><th>来源</th><th>运算符</th></tr></thead>
+						<tbody>
+							{{range .RequirementCatalog.Fields}}
+								<tr>
+									<td><code>{{.Key}}</code></td>
+									<td>{{.Label}}</td>
+									<td>{{.Type}}</td>
+									<td>{{if eq .Source "common"}}公共{{else}}扩展{{end}}</td>
+									<td>{{StringUtils.Join .Operators ", "}}</td>
+								</tr>
+							{{end}}
+						</tbody>
+					</table>
+				{{end}}
+
+				<h5 class="ui dividing header">任务分类与完成可填字段</h5>
+				<p class="odm-schema-help">完成必填的任务字段可用公共字段 result_text（执行结果）及该任务分类当前 Schema 的扩展字段。</p>
+				<table class="ui very basic compact table">
+					<thead><tr><th>任务分类编码</th><th>名称</th><th>Schema</th><th>扩展字段</th></tr></thead>
+					<tbody>
+						{{range .TaskTypeCatalogs}}
+							<tr>
+								<td><code>{{.Type.Code}}</code></td>
+								<td>{{.Type.Name}}</td>
+								<td>{{if .Catalog}}{{if .Catalog.SchemaVersion}}v{{.Catalog.SchemaVersion}}{{else}}—{{end}}{{else}}<span class="text red">{{.Error}}</span>{{end}}</td>
+								<td>{{if .Catalog}}{{range .Catalog.Fields}}{{if eq .Source "extension"}}<code>{{.Key}}</code> {{.Label}}（{{.Type}}）　{{end}}{{end}}{{end}}</td>
+							</tr>
+						{{else}}
+							<tr><td colspan="4" class="text grey">没有启用的任务分类。</td></tr>
+						{{end}}
+					</tbody>
+				</table>
+			</div>
+
+			<div class="ui segment">
+				<h5 class="ui header">版本</h5>
+				<div class="ui relaxed list odm-schema-versions">
+					{{range .Versions}}
+						<a class="item{{if and $.Selected (eq .Version $.Selected.Version)}} active{{end}}" href="{{$.CategoryURL}}?version={{.Version}}">
+							v{{.Version}}
+							{{if .IsPublished}}{{if .Enabled}}已发布{{else}}已停用{{end}}{{else}}草稿{{end}}
+							{{if and $.ActiveTemplate (eq .ID $.ActiveTemplate.ID)}}· 生效{{end}}
+							{{if .IsPublished}}<div class="odm-schema-help">{{.PublishedAt.Format "2006-01-02 15:04"}}</div>{{end}}
+						</a>
+					{{else}}
+						<div class="item text grey">暂无版本</div>
+					{{end}}
+				</div>
+			</div>
+		</div>
+	</div>
+</div>
+{{template "admin/layout_footer" .}}

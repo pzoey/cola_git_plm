@@ -154,6 +154,15 @@ func ReleaseProjectTask(ctx context.Context, doer *user_model.User, taskID int64
 				return fmt.Errorf("任务扩展字段不完整，请先编辑任务：%w", err)
 			}
 		}
+		// T07: start conditions of a generated action item are evaluated
+		// against the current requirement on every release.
+		check, err := EvaluateTaskStartConditions(ctx, task, requirement)
+		if err != nil {
+			return err
+		}
+		if !check.Ready {
+			return fmt.Errorf("启动条件未满足，暂不能下达：%s", check.UnmetText())
+		}
 
 		before := *task
 		now := time.Now()
@@ -200,6 +209,11 @@ func ensureApprovedForRelease(ctx context.Context, businessType string, business
 type RequirementTaskItem struct {
 	*ProjectTaskItem
 	CanRelease bool
+	// StartCheck is the start condition evaluation of a planned action item
+	// generated from a template (T07); nil for other tasks.
+	StartCheck *ProcessStartCheck
+	// ProcessTitle is the template item the task was generated from.
+	ProcessTitle string
 }
 
 // ListRequirementTasks returns the tasks of a requirement, oldest first, with
@@ -218,10 +232,27 @@ func ListRequirementTasks(ctx context.Context, doer *user_model.User, requiremen
 	}
 	result := make([]*RequirementTaskItem, 0, len(items))
 	for _, item := range items {
-		result = append(result, &RequirementTaskItem{
+		row := &RequirementTaskItem{
 			ProjectTaskItem: item,
 			CanRelease:      item.TaskStatus == odm_model.ProjectTaskStatusPlanned && CanReleaseProjectTask(doer, item.ProjectTask, requirement),
-		})
+		}
+		if item.ProcessConfigJSON != "" {
+			if cfg, err := ParseProcessTaskConfig(item.ProcessConfigJSON); err == nil && cfg != nil {
+				row.ProcessTitle = fmt.Sprintf("模板 v%d · %s", cfg.TemplateVersion, cfg.Title)
+			}
+		}
+		// Only planned tasks are evaluated; started or finished tasks keep
+		// their state whatever the requirement fields become.
+		if item.TaskStatus == odm_model.ProjectTaskStatusPlanned {
+			check, err := EvaluateTaskStartConditions(ctx, item.ProjectTask, requirement)
+			if err != nil {
+				return nil, err
+			}
+			if check.HasConditions {
+				row.StartCheck = check
+			}
+		}
+		result = append(result, row)
 	}
 	return result, nil
 }

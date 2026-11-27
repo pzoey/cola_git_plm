@@ -141,6 +141,57 @@
 				</div>
 			</section>
 
+			{{if and (not .IsEdit) .RequirementProcessSections}}
+			<section class="odm-project-new-card" aria-labelledby="odm-requirement-new-process" data-requirement-process-card hidden>
+				<h2 id="odm-requirement-new-process">{{svg "octicon-tasklist" 16}} 行动项</h2>
+				<p class="odm-project-new-help">保存需求时按下列行动项生成「计划中」任务。可取消勾选不需要的行动项、补充手工行动项，并调整顺序、负责人和计划日期；负责人留空时按默认规则分配。启动条件和完成必填字段按模板执行，生成后不随模板新版本变化。</p>
+				{{range .RequirementProcessSections}}
+				<fieldset class="odm-requirement-ext-section" data-requirement-process-category="{{.CategoryID}}" {{if ne .CategoryID $.Form.RequirementTypeID}}disabled hidden{{end}}>
+					<legend class="odm-project-new-help">{{if .Name}}{{.Name}} · {{end}}行动项模板 v{{.Version}}</legend>
+					<input type="hidden" name="process.template_id" value="{{.TemplateID}}">
+					<div class="odm-requirement-process-table-wrap">
+					<table class="ui very basic compact table odm-requirement-process-table">
+						<thead><tr><th>生成</th><th>顺序</th><th>行动项</th><th>负责人</th><th>计划开始</th><th>计划截止</th><th>启动条件 / 完成必填</th></tr></thead>
+						<tbody>
+						{{$section := .}}
+						{{range .Rows}}
+						<tr>
+							<td>
+								<input type="hidden" name="process.keys" value="{{.Key}}">
+								{{if .Manual}}<span class="odm-project-new-help">手工</span>{{else}}<input type="checkbox" name="process.include.{{.Key}}" value="1" aria-label="生成 {{.Title}}" {{if .Include}}checked{{end}}>{{end}}
+							</td>
+							<td><input type="number" name="process.order.{{.Key}}" value="{{.SortOrder}}" min="0" max="9999" step="1" aria-label="顺序" class="odm-requirement-process-order"></td>
+							<td>
+								{{if .Manual}}
+								<input type="text" name="process.title.{{.Key}}" value="{{.Title}}" maxlength="100" placeholder="填写标题即添加手工行动项" aria-label="手工行动项标题">
+								<select name="process.type.{{.Key}}" aria-label="任务分类">
+									<option value="">任务分类</option>
+									{{$row := .}}
+									{{range $section.TaskTypes}}<option value="{{.ID}}" {{if eq .ID $row.TaskTypeID}}selected{{end}}>{{.Name}}</option>{{end}}
+								</select>
+								{{else}}
+								<strong>{{.Title}}</strong>
+								<div class="odm-project-new-help">{{.TaskTypeName}}{{if .SuggestedRole}} · 建议角色：{{.SuggestedRole}}{{end}}</div>
+								{{end}}
+							</td>
+							<td><input type="text" name="process.assignee.{{.Key}}" value="{{.AssigneeName}}" placeholder="默认：{{.AssigneeRule}}" aria-label="负责人用户名"></td>
+							<td><input type="date" name="process.start.{{.Key}}" value="{{.StartDate}}" aria-label="计划开始"></td>
+							<td><input type="date" name="process.due.{{.Key}}" value="{{.DueDate}}" aria-label="计划截止"></td>
+							<td class="odm-project-new-help">
+								{{if .Conditions}}启动：{{range $i, $c := .Conditions}}{{if $i}}；{{end}}{{$c}}{{end}}<br>{{end}}
+								{{if .CompleteFields}}完成必填：{{range $i, $c := .CompleteFields}}{{if $i}}、{{end}}{{$c}}{{end}}{{end}}
+								{{if and (not .Conditions) (not .CompleteFields)}}—{{end}}
+							</td>
+						</tr>
+						{{end}}
+						</tbody>
+					</table>
+					</div>
+				</fieldset>
+				{{end}}
+			</section>
+			{{end}}
+
             <section class="odm-project-new-card" aria-labelledby="odm-requirement-attachments-title">
                 <h2 id="odm-requirement-attachments-title">需求附件</h2>
                 {{if .RequirementAttachments}}
@@ -179,6 +230,9 @@
 .odm-requirement-new-page .odm-project-new-required{color:#b42318}
 .odm-requirement-new-page .odm-requirement-ext-section{margin:0;padding:0;border:0;min-width:0}
 .odm-requirement-new-page .odm-requirement-ext-section legend{padding:0;margin:0 0 10px}
+.odm-requirement-new-page .odm-requirement-process-table-wrap{overflow-x:auto}
+.odm-requirement-new-page .odm-requirement-process-table input,.odm-requirement-new-page .odm-requirement-process-table select{min-width:0;width:100%}
+.odm-requirement-new-page .odm-requirement-process-order{max-width:72px}
 @media(max-width:767px){
 	.odm-requirement-new-page .odm-project-new-card{padding:15px}
 	.odm-requirement-new-page .odm-project-new-grid{grid-template-columns:minmax(0,1fr)}
@@ -198,6 +252,25 @@
 		let shown=false;
 		sections.forEach(function(section){
 			const active=section.getAttribute('data-requirement-ext-category')===select.value;
+			section.disabled=!active;
+			section.hidden=!active;
+			shown=shown||active;
+		});
+		card.hidden=!shown;
+	};
+	select.addEventListener('change',sync);
+	sync();
+})();
+(function(){
+	// T07: only the selected category's action items are submitted.
+	const select=document.querySelector('[data-requirement-category]');
+	const card=document.querySelector('[data-requirement-process-card]');
+	if(!select||!card)return;
+	const sections=card.querySelectorAll('[data-requirement-process-category]');
+	const sync=function(){
+		let shown=false;
+		sections.forEach(function(section){
+			const active=section.getAttribute('data-requirement-process-category')===select.value;
 			section.disabled=!active;
 			section.hidden=!active;
 			shown=shown||active;

@@ -1,0 +1,505 @@
+// Copyright 2026 The Gitea Authors. All rights reserved.
+// SPDX-License-Identifier: MIT
+
+package odm
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/url"
+	"sort"
+	"strconv"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"gitea.dev/models/db"
+	odm_model "gitea.dev/models/odm"
+	user_model "gitea.dev/models/user"
+)
+
+// Action items on requirement creation (PRD §26.4, SDD §26.4).
+//
+// The new requirement form shows the active template of the selected
+// category. Before saving, the creator may drop items, add manual items and
+// change order, assignee and plan dates. Saving the requirement records the
+// template version and the confirmed item list (RequirementProcessInstance)
+// and creates one planned task per item in the same transaction. Every task
+// carries its instance, item and template version and a snapshot of its
+// start and completion configuration, so later template versions never
+// change it. Generation is idempotent per requirement + template version +
+// item + round. Categories without a template keep the existing flow.
+
+// Form names of the action item card.
+const (
+	ProcessFormTemplate = "process.template_id"
+	ProcessFormKeys     = "process.keys"
+	processManualRows   = 3
+	processFirstRound   = 1
+)
+
+// RequirementProcessItemInput is one confirmed row of the action item card.
+type RequirementProcessItemInput struct {
+	Key          string
+	Manual       bool
+	Include      bool
+	Title        string
+	TaskTypeID   int64
+	AssigneeName string
+	StartDate    string
+	DueDate      string
+	SortOrder    int
+}
+
+// RequirementProcessSelection is the confirmed action item list of a new
+// requirement.
+type RequirementProcessSelection struct {
+	TemplateID int64
+	Items      []*RequirementProcessItemInput
+}
+
+// Item returns the posted row with the key, or nil.
+func (s *RequirementProcessSelection) Item(key string) *RequirementProcessItemInput {
+	if s == nil {
+		return nil
+	}
+	for _, item := range s.Items {
+		if item.Key == key {
+			return item
+		}
+	}
+	return nil
+}
+
+func processManualKey(index int) string { return fmt.Sprintf("manual_%d", index) }
+
+// ReadRequirementProcessSelection reads the action item card; nil when the
+// form has no card (a category without a template).
+func ReadRequirementProcessSelection(form url.Values) *RequirementProcessSelection {
+	templateID, _ := strconv.ParseInt(strings.TrimSpace(form.Get(ProcessFormTemplate)), 10, 64)
+	if templateID <= 0 {
+		return nil
+	}
+	sel := &RequirementProcessSelection{TemplateID: templateID}
+	seen := map[string]bool{}
+	for _, key := range form[ProcessFormKeys] {
+		key = strings.TrimSpace(key)
+		if key == "" || seen[key] {
+			continue
+		}
+		seen[key] = true
+		order, _ := strconv.Atoi(strings.TrimSpace(form.Get("process.order." + key)))
+		typeID, _ := strconv.ParseInt(strings.TrimSpace(form.Get("process.type."+key)), 10, 64)
+		item := &RequirementProcessItemInput{
+			Key:          key,
+			Manual:       strings.HasPrefix(key, "manual_"),
+			Include:      form.Get("process.include."+key) != "",
+			Title:        strings.TrimSpace(form.Get("process.title." + key)),
+			TaskTypeID:   typeID,
+			AssigneeName: strings.TrimSpace(form.Get("process.assignee." + key)),
+			StartDate:    strings.TrimSpace(form.Get("process.start." + key)),
+			DueDate:      strings.TrimSpace(form.Get("process.due." + key)),
+			SortOrder:    order,
+		}
+		if item.Manual {
+			// A manual row is added when it has a title.
+			item.Include = item.Title != ""
+		}
+		sel.Items = append(sel.Items, item)
+	}
+	return sel
+}
+
+// ProcessFormRow is one row of the action item card.
+type ProcessFormRow struct {
+	Key            string
+	Manual         bool
+	Include        bool
+	Title          string
+	TaskTypeID     int64
+	TaskTypeName   string
+	SuggestedRole  string
+	AssigneeRule   string
+	AssigneeName   string
+	StartDate      string
+	DueDate        string
+	SortOrder      int
+	Conditions     []string
+	CompleteFields []string
+}
+
+// ProcessFormSection is the action item card of one requirement category.
+type ProcessFormSection struct {
+	CategoryID int64
+	TemplateID int64
+	Version    int
+	Name       string
+	Rows       []*ProcessFormRow
+	TaskTypes  []*odm_model.TaskType
+}
+
+// ProcessAssigneeRuleLabel describes a default assignee rule.
+func ProcessAssigneeRuleLabel(rule string) string {
+	switch rule {
+	case ProcessAssigneeCreator:
+		return "需求创建人"
+	case ProcessAssigneeUser:
+		return "指定用户"
+	}
+	return "需求负责人"
+}
+
+// BuildRequirementProcessForm returns the action item card of every category
+// with an active template. Posted rows keep the creator's input; otherwise
+// the dates start from today plus the item offsets.
+func BuildRequirementProcessForm(ctx context.Context, types []*odm_model.RequirementType, posted *RequirementProcessSelection) ([]*ProcessFormSection, error) {
+	taskTypes, err := odm_model.ListTaskTypes(ctx)
+	if err != nil {
+		return nil, err
+	}
+	enabledTypes := make([]*odm_model.TaskType, 0, len(taskTypes))
+	for _, item := range taskTypes {
+		if item.Enabled {
+			enabledTypes = append(enabledTypes, item)
+		}
+	}
+	today := time.Now()
+	sections := make([]*ProcessFormSection, 0)
+	for _, typ := range types {
+		tpl, err := odm_model.GetActiveRequirementProcessTemplate(ctx, typ.ID)
+		if err != nil {
+			return nil, err
+		}
+		if tpl == nil {
+			continue
+		}
+		cfg, err := ParseProcessTemplateConfig(tpl.ConfigJSON)
+		if err != nil {
+			return nil, err
+		}
+		section := &ProcessFormSection{CategoryID: typ.ID, TemplateID: tpl.ID, Version: tpl.Version, Name: tpl.Name, TaskTypes: enabledTypes}
+		usePosted := posted != nil && posted.TemplateID == tpl.ID
+		for _, item := range cfg.Items {
+			row := &ProcessFormRow{
+				Key: item.Key, Include: true, Title: item.Title, TaskTypeID: item.TaskTypeID, TaskTypeName: item.TaskTypeName,
+				SuggestedRole: item.SuggestedRole, AssigneeRule: ProcessAssigneeRuleLabel(item.Assignee), SortOrder: item.SortOrder,
+				StartDate: today.AddDate(0, 0, item.StartOffsetDays).Format("2006-01-02"),
+				DueDate:   today.AddDate(0, 0, item.DueOffsetDays).Format("2006-01-02"),
+			}
+			if item.Assignee == ProcessAssigneeUser && item.AssigneeUserID > 0 {
+				if user, err := user_model.GetUserByID(ctx, item.AssigneeUserID); err == nil {
+					row.AssigneeName = user.Name
+				}
+			}
+			for _, cond := range item.StartConditions {
+				row.Conditions = append(row.Conditions, ProcessConditionText(cond))
+			}
+			for _, field := range item.CompleteTaskFields {
+				row.CompleteFields = append(row.CompleteFields, "任务·"+field.Label)
+			}
+			for _, field := range item.CompleteRequirementFields {
+				row.CompleteFields = append(row.CompleteFields, "需求·"+field.Label)
+			}
+			if input := posted.Item(item.Key); usePosted && input != nil {
+				row.Include, row.AssigneeName, row.StartDate, row.DueDate, row.SortOrder = input.Include, input.AssigneeName, input.StartDate, input.DueDate, input.SortOrder
+			} else if usePosted {
+				row.Include = false
+			}
+			section.Rows = append(section.Rows, row)
+		}
+		for i := 1; i <= processManualRows; i++ {
+			key := processManualKey(i)
+			row := &ProcessFormRow{
+				Key: key, Manual: true, AssigneeRule: ProcessAssigneeRuleLabel(ProcessAssigneeRequirementOwner),
+				SortOrder: (len(cfg.Items) + i) * 10, StartDate: today.Format("2006-01-02"), DueDate: today.Format("2006-01-02"),
+			}
+			if input := posted.Item(key); usePosted && input != nil {
+				row.Include, row.Title, row.TaskTypeID, row.AssigneeName = input.Include, input.Title, input.TaskTypeID, input.AssigneeName
+				row.StartDate, row.DueDate, row.SortOrder = input.StartDate, input.DueDate, input.SortOrder
+			}
+			section.Rows = append(section.Rows, row)
+		}
+		sections = append(sections, section)
+	}
+	return sections, nil
+}
+
+// ProcessInstanceItem is one confirmed item in the instance snapshot.
+type ProcessInstanceItem struct {
+	Key                string             `json:"key"`
+	Manual             bool               `json:"manual,omitempty"`
+	Title              string             `json:"title"`
+	TaskTypeID         int64              `json:"task_type_id"`
+	AssigneeID         int64              `json:"assignee_id"`
+	StartDate          string             `json:"start_date"`
+	DueDate            string             `json:"due_date"`
+	SortOrder          int                `json:"sort_order"`
+	TaskID             int64              `json:"task_id"`
+	Config             *ProcessTaskConfig `json:"config,omitempty"`
+	WorkGoal           string             `json:"-"`
+	AcceptanceCriteria string             `json:"-"`
+}
+
+// generateRequirementProcess records the instance and creates the planned
+// tasks of a new requirement. It runs inside the requirement transaction.
+func generateRequirementProcess(ctx context.Context, initiator *user_model.User, requirement *odm_model.ProjectRequirement, sel *RequirementProcessSelection) error {
+	if sel == nil || sel.TemplateID <= 0 {
+		return nil
+	}
+	tpl, err := odm_model.GetRequirementProcessTemplateByID(ctx, sel.TemplateID)
+	if err != nil {
+		return err
+	}
+	if tpl == nil || tpl.RequirementTypeID != requirement.RequirementTypeID {
+		return fmt.Errorf("行动项模板不属于所选需求分类，请刷新页面后重试")
+	}
+	if !tpl.IsPublished() || !tpl.Enabled {
+		return fmt.Errorf("行动项模板 v%d 已停用或未发布，请刷新页面后重试", tpl.Version)
+	}
+	cfg, err := ParseProcessTemplateConfig(tpl.ConfigJSON)
+	if err != nil {
+		return err
+	}
+	existing, err := odm_model.GetRequirementProcessInstance(ctx, requirement.ID, processFirstRound)
+	if err != nil {
+		return err
+	}
+	if existing != nil {
+		// Idempotent: the round was generated already.
+		return nil
+	}
+
+	reqDoc, err := RequirementSchemaDocument(ctx, requirement)
+	if err != nil {
+		return fmt.Errorf("读取需求分类 Schema 失败：%w", err)
+	}
+	items, err := resolveProcessItems(ctx, cfg, tpl, requirement, reqDoc, sel)
+	if err != nil {
+		return err
+	}
+
+	instance := &odm_model.RequirementProcessInstance{
+		RequirementID: requirement.ID, Round: processFirstRound, TemplateID: tpl.ID, TemplateVersion: tpl.Version,
+		RequirementTypeID: requirement.RequirementTypeID, CreatedBy: initiator.ID,
+	}
+	if _, err := db.GetEngine(ctx).Insert(instance); err != nil {
+		return fmt.Errorf("记录行动项实例失败：%w", err)
+	}
+	for index, item := range items {
+		row := &odm_model.RequirementProcessItem{
+			InstanceID: instance.ID, RequirementID: requirement.ID, TemplateVersion: tpl.Version,
+			ItemKey: item.Key, Round: processFirstRound, SortOrder: item.SortOrder,
+		}
+		if _, err := db.GetEngine(ctx).Insert(row); err != nil {
+			return fmt.Errorf("行动项「%s」已生成过，不能重复生成：%w", item.Title, err)
+		}
+		start, _ := ParseDate(item.StartDate)
+		due, _ := ParseDate(item.DueDate)
+		task := &odm_model.ProjectTask{
+			TaskCode:   fmt.Sprintf("ODM-TASK-%d", time.Now().UnixNano()+int64(index)),
+			TaskTitle:  item.Title,
+			TaskTypeID: item.TaskTypeID, WorkGoal: item.WorkGoal, AcceptanceCriteria: item.AcceptanceCriteria,
+			RequirementID: requirement.ID, InitiatorID: initiator.ID, AssigneeID: item.AssigneeID,
+			StartedAt: start, DueAt: due,
+			ProcessInstanceID: instance.ID, ProcessItemID: row.ID, ProcessTemplateID: tpl.ID,
+			ProcessTemplateVersion: tpl.Version, ProcessItemKey: item.Key,
+		}
+		if item.Config != nil {
+			data, err := json.Marshal(item.Config)
+			if err != nil {
+				return err
+			}
+			task.ProcessConfigJSON = string(data)
+		}
+		err := createProjectTask(ctx, initiator, task, nil, createProjectTaskOptions{
+			SubmitToken:        fmt.Sprintf("process:%d:%s", instance.ID, item.Key),
+			DeferExtValidation: true,
+		})
+		if err != nil {
+			return fmt.Errorf("生成行动项「%s」失败：%w", item.Title, err)
+		}
+		item.TaskID = task.ID
+		if _, err := db.GetEngine(ctx).ID(row.ID).Cols("task_id").Update(&odm_model.RequirementProcessItem{TaskID: task.ID}); err != nil {
+			return fmt.Errorf("记录行动项任务失败：%w", err)
+		}
+	}
+	data, err := json.Marshal(items)
+	if err != nil {
+		return err
+	}
+	if _, err := db.GetEngine(ctx).ID(instance.ID).Cols("items_json").Update(&odm_model.RequirementProcessInstance{ItemsJSON: string(data)}); err != nil {
+		return fmt.Errorf("记录行动项实例失败：%w", err)
+	}
+	return nil
+}
+
+// resolveProcessItems merges the template with the creator's adjustments and
+// checks assignees, dates and that the configuration still matches the
+// schema versions the requirement and the tasks are saved with.
+func resolveProcessItems(
+	ctx context.Context,
+	cfg *ProcessTemplateConfig,
+	tpl *odm_model.RequirementProcessTemplate,
+	requirement *odm_model.ProjectRequirement,
+	reqDoc *SchemaDocument,
+	sel *RequirementProcessSelection,
+) ([]*ProcessInstanceItem, error) {
+	today := time.Now()
+	items := make([]*ProcessInstanceItem, 0)
+	position := map[string]int{}
+	for index, tplItem := range cfg.Items {
+		position[tplItem.Key] = index
+		input := sel.Item(tplItem.Key)
+		if input == nil || !input.Include {
+			continue
+		}
+		item := &ProcessInstanceItem{
+			Key: tplItem.Key, Title: tplItem.Title, TaskTypeID: tplItem.TaskTypeID,
+			WorkGoal: tplItem.WorkGoal, AcceptanceCriteria: tplItem.AcceptanceCriteria,
+			StartDate: input.StartDate, DueDate: input.DueDate, SortOrder: input.SortOrder,
+		}
+		if item.StartDate == "" {
+			item.StartDate = today.AddDate(0, 0, tplItem.StartOffsetDays).Format("2006-01-02")
+		}
+		if item.DueDate == "" {
+			item.DueDate = today.AddDate(0, 0, tplItem.DueOffsetDays).Format("2006-01-02")
+		}
+		assignee, err := resolveProcessAssignee(ctx, input.AssigneeName, tplItem, requirement)
+		if err != nil {
+			return nil, fmt.Errorf("行动项「%s」：%w", tplItem.Title, err)
+		}
+		item.AssigneeID = assignee
+		taskDoc, taskVersion, err := activeTaskSchema(ctx, tplItem.TaskTypeID)
+		if err != nil {
+			return nil, fmt.Errorf("行动项「%s」：%w", tplItem.Title, err)
+		}
+		if err := checkProcessItemSchemas(tplItem, reqDoc, taskDoc); err != nil {
+			return nil, fmt.Errorf("行动项「%s」的模板配置与当前 Schema 不一致，请联系管理员更新模板：%w", tplItem.Title, err)
+		}
+		item.Config = &ProcessTaskConfig{
+			TemplateVersion: tpl.Version, ItemKey: tplItem.Key, Title: tplItem.Title,
+			RequirementSchemaVersion: requirement.SchemaVersion, TaskSchemaVersion: taskVersion,
+			StartConditions: tplItem.StartConditions, CompleteTaskFields: tplItem.CompleteTaskFields,
+			CompleteRequirementFields: tplItem.CompleteRequirementFields,
+		}
+		items = append(items, item)
+	}
+	for _, input := range sel.Items {
+		if !input.Manual || !input.Include {
+			continue
+		}
+		if utf8.RuneCountInString(input.Title) > 100 {
+			return nil, fmt.Errorf("手工行动项「%s」的标题不能超过 100 字", input.Title)
+		}
+		if input.TaskTypeID <= 0 {
+			return nil, fmt.Errorf("手工行动项「%s」请选择任务分类", input.Title)
+		}
+		item := &ProcessInstanceItem{
+			Key: input.Key, Manual: true, Title: input.Title, TaskTypeID: input.TaskTypeID,
+			StartDate: input.StartDate, DueDate: input.DueDate, SortOrder: input.SortOrder,
+		}
+		if item.StartDate == "" {
+			item.StartDate = today.Format("2006-01-02")
+		}
+		if item.DueDate == "" {
+			item.DueDate = item.StartDate
+		}
+		assignee, err := resolveProcessAssignee(ctx, input.AssigneeName, &ProcessItem{Assignee: ProcessAssigneeRequirementOwner}, requirement)
+		if err != nil {
+			return nil, fmt.Errorf("手工行动项「%s」：%w", input.Title, err)
+		}
+		item.AssigneeID = assignee
+		position[input.Key] = len(cfg.Items) + len(position)
+		items = append(items, item)
+	}
+	for _, item := range items {
+		start, err := ParseDate(item.StartDate)
+		if err != nil {
+			return nil, fmt.Errorf("行动项「%s」的计划开始日期：%w", item.Title, err)
+		}
+		due, err := ParseDate(item.DueDate)
+		if err != nil {
+			return nil, fmt.Errorf("行动项「%s」的计划截止日期：%w", item.Title, err)
+		}
+		if due.Before(start) {
+			return nil, fmt.Errorf("行动项「%s」的计划截止日期不能早于开始日期", item.Title)
+		}
+	}
+	sort.SliceStable(items, func(i, j int) bool {
+		if items[i].SortOrder != items[j].SortOrder {
+			return items[i].SortOrder < items[j].SortOrder
+		}
+		return position[items[i].Key] < position[items[j].Key]
+	})
+	for index, item := range items {
+		item.SortOrder = (index + 1) * 10
+	}
+	return items, nil
+}
+
+func resolveProcessAssignee(ctx context.Context, name string, item *ProcessItem, requirement *odm_model.ProjectRequirement) (int64, error) {
+	var user *user_model.User
+	var err error
+	switch {
+	case name != "":
+		user, err = user_model.GetUserByName(ctx, name)
+	case item.Assignee == ProcessAssigneeCreator:
+		user, err = user_model.GetUserByID(ctx, requirement.CreatedBy)
+	case item.Assignee == ProcessAssigneeUser:
+		user, err = user_model.GetUserByID(ctx, item.AssigneeUserID)
+	default:
+		user, err = user_model.GetUserByID(ctx, requirement.OwnerID)
+	}
+	if err != nil {
+		if name != "" {
+			return 0, fmt.Errorf("负责人「%s」不存在", name)
+		}
+		return 0, fmt.Errorf("默认负责人不存在，请指定负责人")
+	}
+	if user.IsOrganization() || !user.IsActive || user.ProhibitLogin {
+		return 0, fmt.Errorf("负责人「%s」不是可用的系统用户", user.Name)
+	}
+	return user.ID, nil
+}
+
+// checkProcessItemSchemas makes sure every extension field the item
+// references exists, with the same type, in the schema version the
+// requirement and the task are saved with.
+func checkProcessItemSchemas(item *ProcessItem, reqDoc, taskDoc *SchemaDocument) error {
+	check := func(doc *SchemaDocument, key, fieldType, label string) error {
+		if doc == nil {
+			return fmt.Errorf("字段「%s」所在的分类没有生效的 Schema", label)
+		}
+		field := doc.Field(key)
+		if field == nil {
+			return fmt.Errorf("字段「%s」不在当前 Schema 中", label)
+		}
+		if field.Control != fieldType {
+			return fmt.Errorf("字段「%s」的类型已变化", label)
+		}
+		return nil
+	}
+	for _, cond := range item.StartConditions {
+		if cond.Source == FieldSourceExtension {
+			if err := check(reqDoc, cond.Key, cond.FieldType, cond.Label); err != nil {
+				return err
+			}
+		}
+	}
+	for _, field := range item.CompleteRequirementFields {
+		if field.Source == FieldSourceExtension {
+			if err := check(reqDoc, field.Key, field.FieldType, field.Label); err != nil {
+				return err
+			}
+		}
+	}
+	for _, field := range item.CompleteTaskFields {
+		if field.Source == FieldSourceExtension {
+			if err := check(taskDoc, field.Key, field.FieldType, field.Label); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}

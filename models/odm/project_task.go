@@ -45,6 +45,17 @@ type ProjectTask struct {
 	// task has one; historical tasks keep 0 until their owner is confirmed.
 	RequirementID int64 `xorm:"NOT NULL DEFAULT 0 INDEX"`
 
+	// Process fields (T07): the requirement process instance, generated item,
+	// source template version and item key of a task generated from an
+	// action item template, and the snapshot of its start conditions and
+	// completion fields. Manual tasks keep zero values and an empty snapshot.
+	ProcessInstanceID      int64  `xorm:"NOT NULL DEFAULT 0 INDEX"`
+	ProcessItemID          int64  `xorm:"NOT NULL DEFAULT 0"`
+	ProcessTemplateID      int64  `xorm:"NOT NULL DEFAULT 0"`
+	ProcessTemplateVersion int    `xorm:"NOT NULL DEFAULT 0"`
+	ProcessItemKey         string `xorm:"VARCHAR(64) NOT NULL DEFAULT ''"`
+	ProcessConfigJSON      string `xorm:"TEXT"`
+
 	// Business context
 	// ProjectID is the owning sales opportunity. 0 means not yet mapped.
 	ProjectID        int64  `xorm:"NOT NULL DEFAULT 0 INDEX"`

@@ -17,7 +17,9 @@
 			</div>
 			<div class="odm-page-actions" aria-label="任务操作">
 				<a class="ui button" href="{{AppSubUrl}}/odm/tasks">返回任务列表</a>
-				{{if .CanReleaseTask}}
+				{{if and .CanReleaseTask .TaskStartCheck (not .TaskStartCheck.Ready)}}
+					<button class="ui disabled button" type="button" disabled title="启动条件未满足，暂不能下达">正式下达</button>
+				{{else if .CanReleaseTask}}
 					<form method="post" action="{{AppSubUrl}}/odm/tasks/{{.Task.ID}}/release" onsubmit="return confirm('确定正式下达该任务？下达后进入处理人的待办。');">
 						{{.CsrfTokenHtml}}<button class="ui primary button" type="submit">正式下达</button>
 					</form>
@@ -26,9 +28,13 @@
 					<a class="ui button" href="{{AppSubUrl}}/odm/tasks/{{.Task.ID}}/edit">{{if .IsTaskPlanned}}调整计划{{else}}编辑任务{{end}}</a>
 					<a class="ui button" href="{{AppSubUrl}}/odm/tasks/{{.Task.ID}}/assign">{{if .IsTaskPlanned}}调整处理人{{else}}指派任务{{end}}</a>
 					{{if .CanComplete}}
+					{{if .TaskCompletion}}
+					<a class="ui primary button" href="#odm-task-complete">完成任务</a>
+					{{else}}
 					<form method="post" action="{{AppSubUrl}}/odm/tasks/{{.Task.ID}}/complete" onsubmit="return confirm('确定完成该任务？');">
 						{{.CsrfTokenHtml}}<button class="ui primary button" type="submit">完成任务</button>
 					</form>
+					{{end}}
 					{{end}}
 					<form method="post" action="{{AppSubUrl}}/odm/tasks/{{.Task.ID}}/cancel" onsubmit="return confirm('确定取消该任务？');">
 						{{.CsrfTokenHtml}}<button class="ui button" type="submit">取消任务</button>
@@ -45,6 +51,41 @@
 					<a class="{{if eq .ActiveTab "records"}}is-active{{end}}" {{if eq .ActiveTab "records"}}aria-current="page"{{end}} href="{{AppSubUrl}}/odm/tasks/{{.Task.ID}}?tab=records">处理记录</a>
 				</nav>
 
+				{{if .TaskProcessError}}<div class="ui warning message" role="alert">行动项配置无法读取：{{.TaskProcessError}}</div>{{end}}
+				{{if .TaskProcess}}
+					<div class="ui message odm-task-process" role="note">
+						<div>由行动项模板 v{{.TaskProcess.TemplateVersion}}「{{.TaskProcess.Title}}」生成，按生成时的配置快照执行。</div>
+						{{if .TaskProcess.StartConditions}}<div class="tw-text-sm">启动条件：{{range $i, $c := .TaskProcess.StartConditions}}{{if $i}}，且 {{end}}{{$c.Text}}{{end}}</div>{{end}}
+						{{if or .TaskProcess.CompleteTaskFields .TaskProcess.CompleteRequirementFields}}<div class="tw-text-sm">完成必填：{{range $i, $f := .TaskProcess.CompleteTaskFields}}{{if $i}}、{{end}}任务·{{$f.Label}}{{end}}{{if and .TaskProcess.CompleteTaskFields .TaskProcess.CompleteRequirementFields}}、{{end}}{{range $i, $f := .TaskProcess.CompleteRequirementFields}}{{if $i}}、{{end}}需求·{{$f.Label}}{{end}}</div>{{end}}
+					</div>
+				{{end}}
+				{{if .TaskStartCheck}}
+					{{if .TaskStartCheck.Ready}}
+					<div class="ui positive message" role="status">启动条件已满足，可以正式下达。</div>
+					{{else}}
+					<div class="ui warning message" role="status">启动条件未满足，暂不能下达：{{range $i, $r := .TaskStartCheck.Unmet}}{{if $i}}；{{end}}{{$r.Text}}{{end}}。补充需求资料后可再下达。</div>
+					{{end}}
+				{{end}}
+				{{if .TaskCompletion}}
+					<section class="ui segment odm-task-complete" id="odm-task-complete" aria-labelledby="odm-task-complete-title">
+						<h2 id="odm-task-complete-title">完成任务</h2>
+						<p class="text grey tw-text-sm">以下字段均为必填。提交后在同一事务内保存任务结果、回填需求资料并完成任务；任一字段缺失或无效时全部不保存。</p>
+						<form class="ui form" method="post" action="{{AppSubUrl}}/odm/tasks/{{.Task.ID}}/complete" novalidate>
+							{{.CsrfTokenHtml}}
+							<input type="hidden" name="complete.requirement_version" value="{{.TaskCompletion.RequirementVersion}}">
+							{{if .TaskCompletion.TaskFields}}
+							<h3 class="tw-text-base">任务结果</h3>
+							{{template "odm/schema/form_fields" (dict "Fields" .TaskCompletion.TaskFields)}}
+							{{end}}
+							{{if .TaskCompletion.RequirementFields}}
+							<h3 class="tw-text-base">需补充的需求资料</h3>
+							<p class="text grey tw-text-sm">显示需求当前值；保存后写入需求并记录字段变更历史。</p>
+							{{template "odm/schema/form_fields" (dict "Fields" .TaskCompletion.RequirementFields)}}
+							{{end}}
+							<button class="ui primary button" type="submit">提交并完成任务</button>
+						</form>
+					</section>
+				{{end}}
 				{{if .IsTaskPlanned}}
 					<div class="ui info message" role="status">该任务处于「计划中」，尚未进入处理人的待办。可调整处理人和时间，{{if .CanReleaseTask}}确认后点击「正式下达」{{else}}由需求负责人、任务发起人或管理员正式下达{{end}}。</div>
 				{{end}}

@@ -29,6 +29,9 @@ func readRequirementFields(ctx *context.Context) odm_service.RequirementInput {
 		SourceType: ctx.FormTrim("source_type"), CreatedBy: ctx.Doer.ID,
 		SubmitToken: ctx.FormString("submit_token"),
 		ExtForm:     requirementPostedForm(ctx),
+		// T07: the confirmed action items of the category template; only
+		// read on create.
+		Process: odm_service.ReadRequirementProcessSelection(requirementPostedForm(ctx)),
 	}
 }
 
@@ -157,6 +160,17 @@ func renderRequirementFields(ctx *context.Context, item *odm_model.ProjectRequir
 			return
 		}
 		ctx.Data["RequirementExtSections"] = sections
+		var postedProcess *odm_service.RequirementProcessSelection
+		if posted != nil {
+			postedProcess = input.Process
+		}
+		processSections, err := odm_service.BuildRequirementProcessForm(ctx, activeTypes, postedProcess)
+		if err != nil {
+			ctx.ServerErrorAuto(err)
+			return
+		}
+		ctx.Data["RequirementProcessSections"] = processSections
+		ctx.Data["SelectedRequirementTypeID"] = input.RequirementTypeID
 	}
 	ctx.Data["RequirementPriorities"] = requirementPriorityOptions()
 	if !addRequirementContentFields(ctx, item, input) {

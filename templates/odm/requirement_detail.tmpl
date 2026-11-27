@@ -122,7 +122,12 @@
 								<tbody>
 									{{range $t := .RequirementTasks}}
 										<tr>
-											<td><a href="{{AppSubUrl}}/odm/tasks/{{$t.ID}}">{{$t.TaskTitle}}</a><div class="text grey tw-text-xs"><code>{{$t.TaskCode}}</code></div></td>
+											<td><a href="{{AppSubUrl}}/odm/tasks/{{$t.ID}}">{{$t.TaskTitle}}</a><div class="text grey tw-text-xs"><code>{{$t.TaskCode}}</code>{{if $t.ProcessTitle}} · {{$t.ProcessTitle}}{{end}}</div>
+												{{if $t.StartCheck}}
+													{{if $t.StartCheck.Ready}}<div class="text green tw-text-xs">{{svg "octicon-check-circle" 12}} 启动条件已满足</div>
+													{{else}}<div class="text orange tw-text-xs">{{svg "octicon-stop" 12}} 启动条件未满足：{{range $i, $r := $t.StartCheck.Unmet}}{{if $i}}；{{end}}{{$r.Text}}{{end}}</div>{{end}}
+												{{end}}
+											</td>
 											<td>{{$t.TypeLabel}}</td>
 											<td>{{$t.AssigneeName}}</td>
 											<td>{{if $t.StartedAt.IsZero}}—{{else}}{{$t.StartedAt.Format "2006-01-02"}}{{end}} / {{if $t.DueAt.IsZero}}—{{else}}{{$t.DueAt.Format "2006-01-02"}}{{end}}</td>
@@ -130,7 +135,9 @@
 											<td class="right aligned">
 												{{if eq $t.TaskStatus "planned"}}
 													<a class="ui mini basic button" href="{{AppSubUrl}}/odm/tasks/{{$t.ID}}/edit">调整计划</a>
-													{{if $t.CanRelease}}
+													{{if and $t.CanRelease $t.StartCheck (not $t.StartCheck.Ready)}}
+														<button class="ui mini disabled button" type="button" disabled title="启动条件未满足，暂不能下达">正式下达</button>
+													{{else if $t.CanRelease}}
 														<form class="tw-inline" method="post" action="{{AppSubUrl}}/odm/tasks/{{$t.ID}}/release?from=requirement" onsubmit="return confirm('确定正式下达该任务？下达后进入处理人的待办。');">
 															{{$.CsrfTokenHtml}}
 															<button class="ui mini primary button" type="submit">正式下达</button>

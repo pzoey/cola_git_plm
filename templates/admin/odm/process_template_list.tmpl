@@ -1,0 +1,29 @@
+{{template "admin/layout_head" (dict "pageClass" "admin odm")}}
+<div class="admin-setting-content">
+	<h4 class="ui top attached header">
+		<div class="flex-text-block">{{svg "octicon-tasklist"}} 行动项模板</div>
+	</h4>
+	<div class="ui attached segment">
+		{{template "base/alert" .}}
+		<p>每个需求分类可以配置带版本的行动项模板：任务分类、建议角色和默认负责人规则、计划偏移、顺序、启动条件，以及完成时必填的任务字段和需求字段。字段引用按「分类 Schema」的字段目录校验。草稿可编辑、校验、删除；发布后不可覆盖，只能启用或停用。新登记的需求使用最新的已发布启用版本；已生成的任务按生成时的快照执行。</p>
+		<table class="ui very basic table">
+			<thead><tr><th>分类编码</th><th>需求分类</th><th>分类状态</th><th>生效模板</th><th>行动项</th><th>草稿</th><th></th></tr></thead>
+			<tbody>
+				{{range .Rows}}
+					<tr>
+						<td><code>{{.Category.Code}}</code></td>
+						<td>{{.Category.Name}}</td>
+						<td>{{if eq .Category.Status "enabled"}}启用{{else}}<span class="text grey">停用</span>{{end}}</td>
+						<td>{{if .ActiveVersion}}v{{.ActiveVersion}}{{if .ActiveName}} · {{.ActiveName}}{{end}}{{else}}<span class="text grey">未配置（按现有流程）</span>{{end}}</td>
+						<td>{{if .ActiveVersion}}{{.ActiveItems}}{{else}}—{{end}}</td>
+						<td>{{if .DraftVersion}}v{{.DraftVersion}}{{else}}—{{end}}</td>
+						<td class="right aligned"><a class="ui mini button" href="{{AppSubUrl}}/-/admin/odm/process-templates/{{.Category.ID}}">管理模板</a></td>
+					</tr>
+				{{else}}
+					<tr><td colspan="7" class="text grey">尚未配置需求分类。<a href="{{AppSubUrl}}/-/admin/odm/requirement-types">维护需求分类</a></td></tr>
+				{{end}}
+			</tbody>
+		</table>
+	</div>
+</div>
+{{template "admin/layout_footer" .}}

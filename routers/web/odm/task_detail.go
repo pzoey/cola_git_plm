@@ -78,6 +78,7 @@ func assignTaskPageData(ctx *context.Context, detail *odm_service.ProjectTaskDet
 	ctx.Data["CanReleaseTask"] = detail.Task.TaskStatus == odm_model.ProjectTaskStatusPlanned &&
 		odm_service.CanReleaseProjectTask(ctx.Doer, detail.Task, detail.Requirement)
 	ctx.Data["ActiveTab"] = tab
+	assignTaskProcessData(ctx, detail)
 	ctx.Data["WorkspaceHistory"] = []odm_service.WorkspaceHistoryItem{}
 	if ctx.Data["IssueTitle"] == nil {
 		ctx.Data["IssueTitle"] = ""
@@ -90,12 +91,48 @@ func assignTaskPageData(ctx *context.Context, detail *odm_service.ProjectTaskDet
 	}
 }
 
+// assignTaskProcessData adds the T07 action item data: the template source,
+// the start condition check of a planned task and the completion form.
+func assignTaskProcessData(ctx *context.Context, detail *odm_service.ProjectTaskDetailData) {
+	cfg, err := odm_service.ParseProcessTaskConfig(detail.Task.ProcessConfigJSON)
+	if err != nil {
+		ctx.Data["TaskProcessError"] = err.Error()
+		return
+	}
+	ctx.Data["TaskProcess"] = cfg
+	if cfg == nil {
+		return
+	}
+	if detail.Task.TaskStatus == odm_model.ProjectTaskStatusPlanned {
+		check, err := odm_service.EvaluateTaskStartConditions(ctx, detail.Task, detail.Requirement)
+		if err != nil {
+			ctx.Data["TaskProcessError"] = err.Error()
+		} else if check.HasConditions {
+			ctx.Data["TaskStartCheck"] = check
+		}
+	}
+	if detail.CanComplete && odm_service.HasProcessCompletion(cfg) {
+		posted, _ := ctx.Data["TaskCompletionPosted"].(url.Values)
+		failure, _ := ctx.Data["TaskCompletionError"].(*odm_service.TaskCompletionError)
+		form, err := odm_service.BuildTaskCompletionForm(ctx, detail.Task, detail.Requirement, posted, failure)
+		if err != nil {
+			ctx.Data["TaskProcessError"] = err.Error()
+		} else {
+			ctx.Data["TaskCompletion"] = form
+		}
+	}
+}
+
 // TaskDetail renders the ODM task detail page.
 func TaskDetail(ctx *context.Context) {
 	detail := loadTaskDetail(ctx)
 	if detail == nil {
 		return
 	}
+	renderTaskDetail(ctx, detail)
+}
+
+func renderTaskDetail(ctx *context.Context, detail *odm_service.ProjectTaskDetailData) {
 	assignTaskPageData(ctx, detail)
 	history, err := odm_service.TaskWorkspaceHistory(ctx, ctx.Doer, detail.Task.ID)
 	if err != nil {
@@ -363,7 +400,20 @@ func TaskComplete(ctx *context.Context) {
 		ctx.Redirect(taskDetailPath(detail.Task.ID))
 		return
 	}
-	if err := odm_service.CompleteProjectTaskBy(ctx, ctx.Doer, detail.Task.ID); err != nil {
+	// T07: tasks with completion fields save the result, backfill the
+	// requirement and complete in one transaction; others use the existing
+	// rules.
+	form := requirementPostedForm(ctx)
+	if err := odm_service.CompleteProjectTaskWithFields(ctx, ctx.Doer, detail.Task.ID, form); err != nil {
+		var failure *odm_service.TaskCompletionError
+		if errors.As(err, &failure) {
+			ctx.Data["ErrorMsg"] = err.Error()
+			ctx.Data["TaskCompletionError"] = failure
+			ctx.Data["TaskCompletionPosted"] = form
+			ctx.Data["TaskCompletionFailed"] = true
+			renderTaskDetail(ctx, detail)
+			return
+		}
 		ctx.Flash.Error(err.Error())
 		ctx.Redirect(taskDetailPath(detail.Task.ID))
 		return

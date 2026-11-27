@@ -152,3 +152,22 @@ SELECT 'TARGET-T05-UNIQUE-KEYS' AS check_id,
 SELECT 'TARGET-T05-FAILED-DELIVERIES' AS check_id,
  CASE WHEN COUNT(*)=0 THEN 'READY_FOR_REVIEW' ELSE 'REVIEW_FAILED_DELIVERIES' END AS result
  FROM odm_business_event_delivery WHERE status='failed';
+
+-- Migration 425 (T07): action item templates, process instances, generated items and task process columns.
+SELECT 'TARGET-T07-TEMPLATE-TABLE' AS check_id,
+ CASE WHEN (SELECT COUNT(DISTINCT column_name) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='odm_requirement_process_template'
+  AND column_name IN ('id','requirement_type_id','version','name','status','enabled','requirement_schema_version','config_json','note','created_by','updated_by','published_by','published_at','created_at','updated_at'))=15 THEN 'READY_FOR_REVIEW' ELSE 'BLOCKED_SCHEMA' END AS result;
+SELECT 'TARGET-T07-INSTANCE-TABLE' AS check_id,
+ CASE WHEN (SELECT COUNT(DISTINCT column_name) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='odm_requirement_process_instance'
+  AND column_name IN ('id','requirement_id','round','template_id','template_version','requirement_type_id','items_json','created_by','created_at'))=9 THEN 'READY_FOR_REVIEW' ELSE 'BLOCKED_SCHEMA' END AS result;
+SELECT 'TARGET-T07-ITEM-TABLE' AS check_id,
+ CASE WHEN (SELECT COUNT(DISTINCT column_name) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='odm_requirement_process_item'
+  AND column_name IN ('id','instance_id','requirement_id','template_version','item_key','round','task_id','sort_order','created_at'))=9 THEN 'READY_FOR_REVIEW' ELSE 'BLOCKED_SCHEMA' END AS result;
+SELECT 'TARGET-T07-TASK-PROCESS-FIELDS' AS check_id,
+ CASE WHEN (SELECT COUNT(DISTINCT column_name) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='odm_project_task'
+  AND column_name IN ('process_instance_id','process_item_id','process_template_id','process_template_version','process_item_key','process_config_json'))=6 THEN 'READY_FOR_REVIEW' ELSE 'BLOCKED_SCHEMA' END AS result;
+SELECT 'TARGET-T07-UNIQUE-KEYS' AS check_id,
+ CASE WHEN (SELECT COUNT(DISTINCT CONCAT(TABLE_NAME,'.',INDEX_NAME)) FROM information_schema.STATISTICS
+  WHERE TABLE_SCHEMA=DATABASE() AND NON_UNIQUE=0 AND INDEX_NAME<>'PRIMARY'
+  AND TABLE_NAME IN ('odm_requirement_process_template','odm_requirement_process_instance','odm_requirement_process_item'))=3
+ THEN 'READY_FOR_REVIEW' ELSE 'BLOCKED_SCHEMA' END AS result;

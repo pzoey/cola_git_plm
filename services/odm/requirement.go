@@ -46,6 +46,9 @@ type RequirementInput struct {
 	// SubmitToken is the rendered form token; it makes a double submit a single
 	// approval instance.
 	SubmitToken string
+	// Process is the confirmed action item list of a new requirement (T07);
+	// nil keeps the existing flow (API, mail conversion, no template).
+	Process *RequirementProcessSelection
 }
 
 func CreateRequirement(ctx context.Context, input RequirementInput) (*odm_model.ProjectRequirement, error) {
@@ -138,6 +141,13 @@ func CreateRequirement(ctx context.Context, input RequirementInput) (*odm_model.
 			// the T05 event is written in the same transaction.
 			if !pending {
 				if err := emitRequirementEffective(ctx, requirement.ID, input.CreatedBy, ""); err != nil {
+					return 0, "", err
+				}
+			}
+			// T07: the confirmed action items become planned tasks in the
+			// same transaction; without a selection the existing flow applies.
+			if input.Process != nil {
+				if err := generateRequirementProcess(ctx, initiator, requirement, input.Process); err != nil {
 					return 0, "", err
 				}
 			}

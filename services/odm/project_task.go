@@ -34,6 +34,28 @@ func CreateProjectTaskWithExt(
 	task *odm_model.ProjectTask,
 	extForm url.Values,
 ) error {
+	return createProjectTask(ctx, doer, task, extForm, createProjectTaskOptions{})
+}
+
+// createProjectTaskOptions adjusts task creation for generated action items
+// (T07).
+type createProjectTaskOptions struct {
+	// SubmitToken makes the approval submit key of the task unique, so several
+	// tasks created in one request never share one approval instance.
+	SubmitToken string
+	// DeferExtValidation stores no extension data and skips the schema
+	// required check at creation. Generated planned tasks have no form; the
+	// extension fields are completed before release, which validates them.
+	DeferExtValidation bool
+}
+
+func createProjectTask(
+	ctx context.Context,
+	doer *user_model.User,
+	task *odm_model.ProjectTask,
+	extForm url.Values,
+	opts createProjectTaskOptions,
+) error {
 	if task == nil {
 		return fmt.Errorf("任务对象不能为空")
 	}
@@ -80,9 +102,12 @@ func CreateProjectTaskWithExt(
 	if err != nil {
 		return err
 	}
-	ext, err := buildTaskExt(doc, category.ID, extForm)
-	if err != nil {
-		return err
+	ext := ""
+	if !opts.DeferExtValidation {
+		ext, err = buildTaskExt(doc, category.ID, extForm)
+		if err != nil {
+			return err
+		}
 	}
 	task.SchemaVersion, task.ExtJSON = version, ext
 
@@ -133,6 +158,7 @@ func CreateProjectTaskWithExt(
 		BusinessType: "project_task",
 		Title:        task.TaskTitle,
 		Initiator:    doer,
+		SubmitToken:  opts.SubmitToken,
 		Store: func(ctx context.Context, pending bool) (int64, string, error) {
 			row := *task
 			row.IsApproved = !pending
@@ -511,6 +537,13 @@ func CompleteProjectTaskBy(
 		}
 		if task.TaskStatus != odm_model.ProjectTaskStatusPending && task.TaskStatus != odm_model.ProjectTaskStatusInProgress {
 			return fmt.Errorf("任务当前状态为「%s」，不能完成", projectTaskStatusLabel(task.TaskStatus))
+		}
+		// T07: a generated task with completion fields completes only through
+		// CompleteProjectTaskWithFields.
+		if cfg, err := ParseProcessTaskConfig(task.ProcessConfigJSON); err != nil {
+			return err
+		} else if HasProcessCompletion(cfg) {
+			return fmt.Errorf("该任务配置了完成必填字段，请在任务详情页填写后完成")
 		}
 
 		summary, err := GetProjectTaskIssueSummary(ctx, task.ID)
