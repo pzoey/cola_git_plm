@@ -27,6 +27,13 @@ type ProjectOrderLine struct {
 	OriginalPriceUnits int64 `xorm:"NOT NULL DEFAULT 0"`
 	AmountFen int64 `xorm:"NOT NULL DEFAULT 0"`
 	Remark string `xorm:"TEXT"`
+	// T12: a goods line references a lead, a formal release and one of its
+	// frozen price tiers, and keeps a commercial snapshot. Gift and sample
+	// lines leave these at 0 / empty. Historical lines are not backfilled.
+	LeadID             int64  `xorm:"NOT NULL DEFAULT 0 INDEX"`
+	ReleaseID          int64  `xorm:"NOT NULL DEFAULT 0 INDEX"`
+	ReleasePriceTierID int64  `xorm:"NOT NULL DEFAULT 0 INDEX"`
+	DealSnapshot       string `xorm:"TEXT"`
 	CreatedAt time.Time `xorm:"created"`
 	UpdatedAt time.Time `xorm:"updated"`
 }

@@ -233,3 +233,11 @@ SELECT 'TARGET-T11-RELEASE-TIER-SNAPSHOT' AS check_id,
  CASE WHEN (SELECT COUNT(*) FROM odm_product_release r WHERE r.cost_snapshot IS NOT NULL AND r.cost_snapshot<>''
   AND NOT EXISTS (SELECT 1 FROM odm_product_release_price_tier t WHERE t.release_id=r.id))=0
  THEN 'READY_FOR_REVIEW' ELSE 'REVIEW_SNAPSHOT' END AS result;
+
+SELECT 'TARGET-T12-ORDER-LINE-SOURCE' AS check_id,
+ CASE WHEN (SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE()
+  AND table_name='odm_project_order_line' AND column_name IN ('lead_id','release_id','release_price_tier_id','deal_snapshot'))=4
+ THEN 'READY_FOR_REVIEW' ELSE 'BLOCKED_SCHEMA' END AS result;
+SELECT 'TARGET-T12-GOODS-LINE-SNAPSHOT' AS check_id,
+ CASE WHEN (SELECT COUNT(*) FROM odm_project_order_line WHERE release_price_tier_id>0 AND (deal_snapshot IS NULL OR deal_snapshot=''))=0
+ THEN 'READY_FOR_REVIEW' ELSE 'REVIEW_SNAPSHOT' END AS result;

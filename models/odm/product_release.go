@@ -1,6 +1,8 @@
 package odm
 
 import (
+	"context"
+	"fmt"
 	"time"
 
 	"gitea.dev/models/db"
@@ -97,4 +99,20 @@ func (ProductRelease) TableName() string {
 func init() {
 	db.RegisterModel(new(ProductRelease))
 	db.RegisterModel(new(ProductReleasePriceTier))
+}
+
+// GetProductReleasePriceTierByID returns one frozen release price tier (T12).
+func GetProductReleasePriceTierByID(ctx context.Context, id int64) (*ProductReleasePriceTier, error) {
+	if id <= 0 {
+		return nil, fmt.Errorf("发布价格档无效")
+	}
+	item := new(ProductReleasePriceTier)
+	has, err := db.GetEngine(ctx).ID(id).Get(item)
+	if err != nil {
+		return nil, err
+	}
+	if !has {
+		return nil, fmt.Errorf("发布价格档不存在")
+	}
+	return item, nil
 }

@@ -69,7 +69,7 @@ func ProjectOrderLineSave(ctx *context.Context) {
 	projectID, orderID := ctx.PathParamInt64("id"), ctx.PathParamInt64("order_id")
 	if !requireProjectMembership(ctx, projectID) || !validOrderRevision(ctx) { return }
 	err := odm_service.SaveProjectOrderLine(ctx, projectID, orderID, ctx.PathParamInt64("line_id"), ctx.Doer.ID, ctx.FormInt64("revision"), odm_service.OrderLineInput{
-		CustomerPO:ctx.FormTrim("customer_po"), ItemType:ctx.FormTrim("item_type"), ProductCode:ctx.FormTrim("product_code"), ProductName:ctx.FormTrim("product_name"), Specification:ctx.FormTrim("specification"), Unit:"件", Quantity:ctx.FormInt64("quantity"), UnitPrice:ctx.FormTrim("unit_price"), OriginalPrice:ctx.FormTrim("original_price"), Remark:ctx.FormTrim("remark"), ReplaceLegacy:ctx.FormBool("replace_legacy"),
+		CustomerPO:ctx.FormTrim("customer_po"), ItemType:ctx.FormTrim("item_type"), ProductCode:ctx.FormTrim("product_code"), ProductName:ctx.FormTrim("product_name"), Specification:ctx.FormTrim("specification"), Unit:"件", Quantity:ctx.FormInt64("quantity"), UnitPrice:ctx.FormTrim("unit_price"), OriginalPrice:ctx.FormTrim("original_price"), Remark:ctx.FormTrim("remark"), GoodsSource:ctx.FormTrim("goods_source"), ReplaceLegacy:ctx.FormBool("replace_legacy"),
 	}, ctx.FormTrim("action") == "delete")
 	projectOrderResult(ctx, projectID, orderID, err)
 }

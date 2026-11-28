@@ -180,6 +180,8 @@ type OrderLineInput struct {
 	CustomerPO, ItemType, ProductCode, ProductName, Specification, Unit string
 	Quantity int64
 	UnitPrice, OriginalPrice, Remark string
+	// GoodsSource is "leadID:releasePriceTierID" for a goods line (T12).
+	GoodsSource string
 	ReplaceLegacy bool
 }
 
@@ -221,20 +223,25 @@ func SaveProjectOrderLine(ctx context.Context, projectID, orderID, lineID, actor
 			{&line.Unit, input.Unit, 20}, {&line.Remark, input.Remark, 5000},
 		}
 		for _, f := range fields { value, e := orderText(f.value, f.limit); if e != nil { return e }; *f.dst = value }
-		if line.ProductName == "" { return fmt.Errorf("请填写品名") }
 		if line.Unit == "" { line.Unit = "件" }
 		if line.Unit != "件" { return fmt.Errorf("本期订单统一以件计量") }
-		line.UnitPriceUnits, err = orderDecimal(input.UnitPrice, 4)
-		if err != nil { return fmt.Errorf("销售单价：%w", err) }
-		if strings.TrimSpace(input.OriginalPrice) == "" { line.OriginalPriceUnits = line.UnitPriceUnits } else {
-			line.OriginalPriceUnits, err = orderDecimal(input.OriginalPrice, 4)
-			if err != nil { return fmt.Errorf("原销售单价：%w", err) }
-		}
 		line.Quantity, line.ItemType = input.Quantity, input.ItemType
+		doer, err := user_model.GetUserByID(tx, actorID)
+		if err != nil { return err }
+		if err = bindOrderLineSource(tx, doer, order, line, input); err != nil { return err }
+		if line.ItemType != "goods" {
+			line.UnitPriceUnits, err = orderDecimal(input.UnitPrice, 4)
+			if err != nil { return fmt.Errorf("销售单价：%w", err) }
+			if strings.TrimSpace(input.OriginalPrice) == "" { line.OriginalPriceUnits = line.UnitPriceUnits } else {
+				line.OriginalPriceUnits, err = orderDecimal(input.OriginalPrice, 4)
+				if err != nil { return fmt.Errorf("原销售单价：%w", err) }
+			}
+		}
+		if line.ProductName == "" { return fmt.Errorf("请填写品名") }
 		line.AmountFen, err = orderMultiply(line.UnitPriceUnits, line.Quantity, 100)
 		if err != nil { return err }
 		if lineID == 0 { _, err = db.GetEngine(tx).Insert(line) } else {
-			_, err = db.GetEngine(tx).ID(line.ID).Cols("customer_po", "item_type", "product_code", "product_name", "specification", "unit", "quantity", "unit_price_units", "original_price_units", "amount_fen", "remark").Update(line)
+			_, err = db.GetEngine(tx).ID(line.ID).Cols("customer_po", "item_type", "product_code", "product_name", "specification", "unit", "quantity", "unit_price_units", "original_price_units", "amount_fen", "remark", "lead_id", "release_id", "release_price_tier_id", "deal_snapshot").Update(line)
 		}
 		if err != nil { return err }
 		return refreshOrderTotals(tx, order)
@@ -305,6 +312,8 @@ func SaveProjectOrderShipmentPlan(ctx context.Context, projectID, orderID, planI
 type OrderLineView struct {
 	*odm_model.ProjectOrderLine
 	TypeLabel, UnitPriceText, OriginalPriceText, AmountText string
+	SourceValue, SourceLabel string
+	Deal *OrderLineDealSnapshot
 	PlannedQuantity, ShippedQuantity, UnplannedQuantity int64
 }
 
@@ -332,6 +341,7 @@ type ProjectOrderDetailView struct {
 	ReceivedAmountText, OutstandingAmountText string
 	GoodsQuantity, GiftQuantity, ShippedQuantity, RemainingQuantity, PlannedQuantity, UnplannedQuantity int64
 	HasActivity, CanEditLines, CanManage bool
+	PriceSources []*OrderPriceSource
 }
 
 func GetProjectOrderDetail(ctx context.Context, doer *user_model.User, projectID, orderID int64) (*ProjectOrderDetailView, error) {
@@ -360,7 +370,8 @@ func GetProjectOrderDetail(ctx context.Context, doer *user_model.User, projectID
 	for _, d := range view.Deliveries { view.ShippedQuantity += d.Quantity }
 	lineViews := make(map[int64]*OrderLineView, len(lines))
 	for _, line := range lines {
-		v := &OrderLineView{ProjectOrderLine: line, TypeLabel: map[string]string{"goods":"商品", "gift":"赠品", "sample":"样品"}[line.ItemType], UnitPriceText: orderScaled(line.UnitPriceUnits, 4), OriginalPriceText: orderScaled(line.OriginalPriceUnits, 4), AmountText: FormatFen(line.AmountFen)}
+		deal := parseDealSnapshot(line.DealSnapshot)
+		v := &OrderLineView{ProjectOrderLine: line, TypeLabel: map[string]string{"goods":"商品", "gift":"赠品", "sample":"样品"}[line.ItemType], UnitPriceText: orderScaled(line.UnitPriceUnits, 4), OriginalPriceText: orderScaled(line.OriginalPriceUnits, 4), AmountText: FormatFen(line.AmountFen), Deal: deal, SourceValue: goodsSourceValue(line.LeadID, line.ReleasePriceTierID), SourceLabel: orderLineSourceLabel(deal, line)}
 		for _, d := range view.Deliveries { if d.OrderLineID == line.ID { v.ShippedQuantity += d.Quantity } }
 		switch line.ItemType { case "goods": view.GoodsQuantity += line.Quantity; case "gift": view.GiftQuantity += line.Quantity }
 		view.Lines = append(view.Lines, v); lineViews[line.ID] = v
@@ -385,5 +396,7 @@ func GetProjectOrderDetail(ctx context.Context, doer *user_model.User, projectID
 		for _, plan := range plans { if d.ShipmentPlanID == plan.ID { d.PlanCode = plan.PlanCode; break } }
 	}
 	view.RemainingQuantity = max(int64(0), order.Quantity-view.ShippedQuantity)
+	view.PriceSources, err = ListOrderPriceSources(ctx, doer, projectID)
+	if err != nil { return nil, err }
 	return view, nil
 }
