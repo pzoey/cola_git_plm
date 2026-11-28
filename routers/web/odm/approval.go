@@ -179,7 +179,8 @@ func MyApprovalDetail(ctx *context.Context) {
 	ctx.Data["Detail"] = view
 	ctx.Data["AdminView"] = false
 	ctx.Data["ObjectName"] = approvalObjectName(instance.BusinessType)
-	ctx.Data["CanResubmit"] = instance.Status == odm_model.ApprovalInstanceStatusReturned && instance.InitiatedBy == ctx.Doer.ID
+	ctx.Data["CanResubmit"] = (instance.Status == odm_model.ApprovalInstanceStatusReturned || instance.Status == odm_model.ApprovalInstanceStatusCancelled) && instance.InitiatedBy == ctx.Doer.ID
+	ctx.Data["CanWithdraw"] = instance.Status == odm_model.ApprovalInstanceStatusPending && instance.InitiatedBy == ctx.Doer.ID
 	ctx.Data["TraceID"] = odm_service.NewApprovalTraceID()
 	for _, row := range view.Tasks {
 		if row.Mine {
@@ -237,6 +238,23 @@ func MyApprovalResubmit(ctx *context.Context) {
 /* ------------------------------------------------------------------ */
 
 // AdminApprovalInstanceList lists every instance for site administrators.
+
+// MyApprovalWithdraw lets the initiator cancel a running approval.
+func MyApprovalWithdraw(ctx *context.Context) {
+	instance, err := odm_service.GetApprovalInstanceForUser(ctx, ctx.Doer, ctx.PathParamInt64("id"))
+	if err != nil {
+		ctx.NotFound()
+		return
+	}
+	_, err = odm_service.WithdrawApproval(ctx, ctx.Doer, instance.ID, ctx.FormTrim("comment"))
+	if err != nil {
+		ctx.Flash.Error(err.Error(), true)
+	} else {
+		ctx.Flash.Success("已撤回审批，可修改后重新提交")
+	}
+	ctx.Redirect(setting.AppSubURL + "/-/approvals")
+}
+
 func AdminApprovalInstanceList(ctx *context.Context) {
 	page := ctx.FormInt("page")
 	if page <= 0 {

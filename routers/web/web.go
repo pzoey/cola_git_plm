@@ -529,6 +529,7 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 	m.Get("/-/approvals/{id}", reqSignIn, odm.MyApprovalDetail)
 	m.Post("/-/approvals/tasks/{id}/decide", reqSignIn, odm.MyApprovalDecide)
 	m.Post("/-/approvals/{id}/resubmit", reqSignIn, odm.MyApprovalResubmit)
+	m.Post("/-/approvals/{id}/withdraw", reqSignIn, odm.MyApprovalWithdraw)
 	m.Get("/odm/demo", reqSignIn, odm.DemoPreview)
 	m.Get("/odm/demo/{page}", reqSignIn, odm.DemoPreview)
 	m.Get("/odm/projects", reqSignIn, odm.ProjectList)

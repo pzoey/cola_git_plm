@@ -20,9 +20,10 @@ const (
 	ApprovalInstanceStatusReturned  = "returned"
 	ApprovalInstanceStatusCancelled = "cancelled"
 
-	ApprovalTaskStatusPending  = "pending"
-	ApprovalTaskStatusApproved = "approved"
-	ApprovalTaskStatusReturned = "returned"
+	ApprovalTaskStatusPending   = "pending"
+	ApprovalTaskStatusApproved  = "approved"
+	ApprovalTaskStatusReturned  = "returned"
+	ApprovalTaskStatusCancelled = "cancelled"
 
 	// Execution status tracks the post-approval business initialisation. It is
 	// separate from the approval decision so a failed side effect can be retried
@@ -37,6 +38,8 @@ const (
 	ApprovalActionReturn       = "return"
 	ApprovalActionAdminApprove = "admin_approve"
 	ApprovalActionAdminReturn  = "admin_return"
+	// ApprovalActionWithdraw is the initiator cancelling a running instance.
+	ApprovalActionWithdraw = "withdraw"
 	// ApprovalActionNotifyFailed records a notification that could not be
 	// delivered. It never rolls the business transaction back.
 	ApprovalActionNotifyFailed = "notify_failed"

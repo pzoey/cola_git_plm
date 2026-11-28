@@ -34,7 +34,7 @@ func approvalVisibilityCond(objectCode string, userID int64) builder.Cond {
 		From("odm_approval_instance").
 		Where(builder.And(
 			builder.Expr("business_type = ? AND initiated_by = ?", objectCode, userID),
-			builder.In("status", odm_model.ApprovalInstanceStatusPending, odm_model.ApprovalInstanceStatusReturned),
+			builder.In("status", odm_model.ApprovalInstanceStatusPending, odm_model.ApprovalInstanceStatusReturned, odm_model.ApprovalInstanceStatusCancelled),
 		))))
 }
 
@@ -170,6 +170,6 @@ func isApprovalInitiator(ctx context.Context, objectCode string, objectID, userI
 	}
 	return db.GetEngine(ctx).
 		Where("business_type = ? AND business_id = ? AND initiated_by = ?", objectCode, objectID, userID).
-		And(builder.In("status", odm_model.ApprovalInstanceStatusPending, odm_model.ApprovalInstanceStatusReturned)).
+		And(builder.In("status", odm_model.ApprovalInstanceStatusPending, odm_model.ApprovalInstanceStatusReturned, odm_model.ApprovalInstanceStatusCancelled)).
 		Exist(new(odm_model.ApprovalInstance))
 }

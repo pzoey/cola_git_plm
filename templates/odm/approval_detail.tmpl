@@ -113,7 +113,7 @@
 				</div>
 				{{if .AdminView}}
 				<div class="ui warning message" style="margin-top:12px;">
-					管理员操作会直接结束当前审批（有记录留痕），不会代替普通审批人逐节点通过。
+					管理员通过会关闭当前节点的全部待办并进入下一节点；若已是最后节点，则整单审批通过。管理员退回会立即结束本轮审批。操作均留痕。
 				</div>
 				{{end}}
 			</form>
@@ -121,11 +121,25 @@
 		{{else if .CanResubmit}}
 		<h4 class="ui top attached header">重新提交</h4>
 		<div class="ui attached segment">
-			<div class="text grey" style="margin-bottom:12px;">该审批已被退回。修改业务数据后可重新提交，新审批会关联本次退回记录。</div>
+			<div class="text grey" style="margin-bottom:12px;">该审批已被{{if eq .Instance.Status "cancelled"}}撤回{{else}}退回{{end}}。修改业务数据后可重新提交，新审批会关联本次记录。</div>
 			<form class="ui form" method="post" action="{{AppSubUrl}}/-/approvals/{{.Instance.ID}}/resubmit">
 				{{.CsrfTokenHtml}}
 				<input type="hidden" name="submit_token" value="{{.TraceID}}">
 				<button class="ui primary button" type="submit">重新提交审批</button>
+			</form>
+		</div>
+		{{end}}
+		{{if and .CanWithdraw (not .AdminView)}}
+		<h4 class="ui top attached header">撤回</h4>
+		<div class="ui attached segment">
+			<div class="text grey" style="margin-bottom:12px;">撤回后本轮审批结束，业务记录仍未生效，审批人待办会关闭。修改后可重新提交，形成新的审批轮次。</div>
+			<form class="ui form" method="post" action="{{AppSubUrl}}/-/approvals/{{.Instance.ID}}/withdraw">
+				{{.CsrfTokenHtml}}
+				<div class="field">
+					<label>撤回说明（选填）</label>
+					<textarea name="comment" rows="2" maxlength="500" placeholder="可选，说明撤回原因"></textarea>
+				</div>
+				<button class="ui button" type="submit" data-odm-confirm="确认撤回本次审批？撤回后可修改业务数据并重新提交。">撤回审批</button>
 			</form>
 		</div>
 		{{end}}
@@ -151,6 +165,7 @@
 							{{else if eq .Action "admin_approve"}}管理员通过
 							{{else if eq .Action "admin_return"}}管理员退回
 							{{else if eq .Action "notify_failed"}}通知失败
+							{{else if eq .Action "withdraw"}}撤回
 							{{else}}{{.Action}}{{end}}
 						</td>
 						<td>{{if .OperatorName}}{{.OperatorName}}{{else}}—{{end}}</td>

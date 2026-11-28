@@ -244,6 +244,19 @@ func SubmitExistingBusinessForApproval(ctx context.Context, actor *user_model.Us
 	if flow == nil {
 		return nil, errors.New("该业务对象当前没有启用审批流程，无需重新提交")
 	}
+	parent, err := odm_model.GetApprovalInstanceByID(ctx, parentInstanceID)
+	if err != nil {
+		return nil, errors.New("请从被退回或已撤回的审批重新提交")
+	}
+	if parent.BusinessType != businessType || parent.BusinessID != businessID {
+		return nil, errors.New("重新提交必须关联同一条业务记录的原审批")
+	}
+	if parent.InitiatedBy != actor.ID {
+		return nil, errors.New("只有原提交人可以重新提交审批")
+	}
+	if parent.Status != odm_model.ApprovalInstanceStatusReturned && parent.Status != odm_model.ApprovalInstanceStatusCancelled {
+		return nil, errors.New("只有被退回或已撤回的审批可以重新提交")
+	}
 	if pending, err := odm_model.GetPendingApprovalInstanceByBusiness(ctx, businessType, businessID); err != nil {
 		return nil, err
 	} else if pending != nil {
@@ -281,6 +294,65 @@ func SubmitExistingBusinessForApproval(ctx context.Context, actor *user_model.Us
 	}
 	notifyApprovalPending(ctx, result.InstanceID)
 	return result, nil
+}
+
+// WithdrawApproval lets the initiator cancel a running create-approval
+// instance (T13). The business row stays unapproved and editable; pending
+// assignee tasks are closed so they leave the inbox; the instance is kept
+// for history and can be resubmitted as a new round.
+func WithdrawApproval(ctx context.Context, actor *user_model.User, instanceID int64, comment string) (*odm_model.ApprovalInstance, error) {
+	if err := requireApprovalActor(actor); err != nil {
+		return nil, err
+	}
+	comment = strings.TrimSpace(comment)
+	if len([]rune(comment)) > 500 {
+		return nil, errors.New("撤回说明最多 500 字")
+	}
+	var instance *odm_model.ApprovalInstance
+	err := db.WithTx(ctx, func(ctx context.Context) error {
+		locked, err := odm_model.LockApprovalInstance(ctx, instanceID)
+		if err != nil {
+			return err
+		}
+		if locked.InitiatedBy != actor.ID {
+			return errors.New("只有原提交人可以撤回审批")
+		}
+		if locked.Status != odm_model.ApprovalInstanceStatusPending {
+			return ErrApprovalInstanceFinished
+		}
+		instance = locked
+		now := time.Now()
+		tasks, err := odm_model.ListApprovalTasksByInstance(ctx, locked.ID)
+		if err != nil {
+			return err
+		}
+		for _, task := range tasks {
+			if task.Status != odm_model.ApprovalTaskStatusPending {
+				continue
+			}
+			if _, err := odm_model.DecideApprovalTask(ctx, task.ID, odm_model.ApprovalTaskStatusCancelled, comment); err != nil {
+				return err
+			}
+		}
+		if err := odm_model.CreateApprovalRecord(ctx, &odm_model.ApprovalRecord{
+			InstanceID:   locked.ID,
+			StepIndex:    locked.CurrentStep,
+			Action:       odm_model.ApprovalActionWithdraw,
+			OperatorID:   actor.ID,
+			OperatorName: actor.Name,
+			Comment:      comment,
+			Detail:       "发起人撤回",
+		}); err != nil {
+			return err
+		}
+		locked.Status = odm_model.ApprovalInstanceStatusCancelled
+		locked.DecidedAt = &now
+		return odm_model.UpdateApprovalInstanceProgress(ctx, locked)
+	})
+	if err != nil {
+		return nil, err
+	}
+	return instance, nil
 }
 
 type createApprovalInstanceArgs struct {
