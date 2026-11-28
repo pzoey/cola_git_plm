@@ -6,6 +6,7 @@ package odm
 import (
 	"context"
 	"fmt"
+	"sort"
 	"strings"
 	"time"
 
@@ -289,16 +290,24 @@ func ListUserRoleIDs(ctx context.Context, userID int64) ([]int64, error) {
 }
 
 // ListRolesByUserID returns the enabled roles of one user.
+// It loads relation IDs first, then reads odm_role by primary key, so a join
+// cannot overwrite role fields with columns from odm_user_role.
 func ListRolesByUserID(ctx context.Context, userID int64) ([]*Role, error) {
 	if userID <= 0 {
 		return nil, nil
 	}
-	roles := make([]*Role, 0, 4)
-	if err := db.GetEngine(ctx).Table("odm_role").
-		Join("INNER", "odm_user_role", "odm_user_role.role_id = odm_role.id").
-		Where("odm_user_role.user_id = ?", userID).
-		And("odm_role.enabled = ?", true).
-		OrderBy("odm_role.sort_order ASC, odm_role.id ASC").
+	roleIDs, err := ListUserRoleIDs(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	if len(roleIDs) == 0 {
+		return nil, nil
+	}
+	roles := make([]*Role, 0, len(roleIDs))
+	if err := db.GetEngine(ctx).
+		Where("enabled = ?", true).
+		In("id", roleIDs).
+		OrderBy("sort_order ASC, id ASC").
 		Find(&roles); err != nil {
 		return nil, fmt.Errorf("查询用户角色失败: %w", err)
 	}
@@ -324,42 +333,62 @@ func UserHoldsRoleCode(ctx context.Context, userID int64, code string) (bool, er
 	return ok, nil
 }
 
-// ListRolesByUserIDs returns the enabled roles of several users in one query, so
-// the assignment list page does not run a query per row.
+// ListRolesByUserIDs returns the assigned roles of several users in one round of
+// queries, so the assignment list page does not run a query per row. Disabled
+// roles are kept so the page can label them as stopped. Relations and role
+// rows are loaded separately: a single join into a custom struct was leaving
+// code, name and enabled empty on the list page.
 func ListRolesByUserIDs(ctx context.Context, userIDs []int64) (map[int64][]*Role, error) {
 	result := make(map[int64][]*Role, len(userIDs))
 	if len(userIDs) == 0 {
 		return result, nil
 	}
-	type row struct {
-		UserID      int64  `xorm:"user_id"`
-		ID          int64  `xorm:"id"`
-		Code        string `xorm:"code"`
-		Name        string `xorm:"name"`
-		Description string `xorm:"description"`
-		Enabled     bool   `xorm:"enabled"`
-		IsSystem    bool   `xorm:"is_system"`
-		SortOrder   int    `xorm:"sort_order"`
+	type userRoleRef struct {
+		UserID int64
+		RoleID int64
 	}
-	rows := make([]row, 0, len(userIDs)*2)
+	refs := make([]userRoleRef, 0, len(userIDs)*2)
 	if err := db.GetEngine(ctx).Table("odm_user_role").
-		Select("odm_user_role.user_id, odm_role.id, odm_role.code, odm_role.name, odm_role.description, odm_role.enabled, odm_role.is_system, odm_role.sort_order").
-		Join("INNER", "odm_role", "odm_role.id = odm_user_role.role_id").
-		In("odm_user_role.user_id", userIDs).
-		OrderBy("odm_role.sort_order ASC, odm_role.id ASC").
-		Find(&rows); err != nil {
+		In("user_id", userIDs).
+		Cols("user_id", "role_id").
+		Find(&refs); err != nil {
 		return nil, fmt.Errorf("查询用户角色失败: %w", err)
 	}
-	for _, r := range rows {
-		result[r.UserID] = append(result[r.UserID], &Role{
-			ID:          r.ID,
-			Code:        r.Code,
-			Name:        r.Name,
-			Description: r.Description,
-			Enabled:     r.Enabled,
-			IsSystem:    r.IsSystem,
-			SortOrder:   r.SortOrder,
+	if len(refs) == 0 {
+		return result, nil
+	}
+	roleIDs := make([]int64, 0, len(refs))
+	seen := make(map[int64]struct{}, len(refs))
+	for _, ref := range refs {
+		if _, ok := seen[ref.RoleID]; ok {
+			continue
+		}
+		seen[ref.RoleID] = struct{}{}
+		roleIDs = append(roleIDs, ref.RoleID)
+	}
+	roles := make([]*Role, 0, len(roleIDs))
+	if err := db.GetEngine(ctx).In("id", roleIDs).Find(&roles); err != nil {
+		return nil, fmt.Errorf("查询用户角色失败: %w", err)
+	}
+	byID := make(map[int64]*Role, len(roles))
+	for _, role := range roles {
+		byID[role.ID] = role
+	}
+	for _, ref := range refs {
+		role, ok := byID[ref.RoleID]
+		if !ok {
+			continue
+		}
+		result[ref.UserID] = append(result[ref.UserID], role)
+	}
+	for userID, list := range result {
+		sort.SliceStable(list, func(i, j int) bool {
+			if list[i].SortOrder != list[j].SortOrder {
+				return list[i].SortOrder < list[j].SortOrder
+			}
+			return list[i].ID < list[j].ID
 		})
+		result[userID] = list
 	}
 	return result, nil
 }
