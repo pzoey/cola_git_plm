@@ -9,7 +9,6 @@ import (
 
 	"gitea.dev/models/db"
 
-	git_model "gitea.dev/models/git"
 	odm_model "gitea.dev/models/odm"
 	"gitea.dev/models/organization"
 	"gitea.dev/models/perm"
@@ -80,7 +79,8 @@ func syncProductTeamRevision(ctx context.Context, team *odm_model.ProductTeam, t
 		return 0, fmt.Errorf("关联产品仓库到 Gitea Team 失败: %w", err)
 	}
 	if err := syncProductGiteaTeamMembers(ctx, giteaTeam, targetIDs); err != nil { return 0, err }
-	if err := syncProductBranchProtection(ctx, repo, version.BranchName, giteaTeam.ID); err != nil { return 0, err }
+	if err := HardenProductRepositoryAccess(ctx, repo, giteaTeam.ID); err != nil { return 0, err }
+	if err := syncProductBranchProtection(ctx, repo, version.BranchName); err != nil { return 0, err }
 	return giteaTeam.ID, nil
 }
 
@@ -147,44 +147,13 @@ func syncProductGiteaTeamMembers(ctx context.Context, giteaTeam *organization.Te
 	return nil
 }
 
-func syncProductBranchProtection(ctx context.Context, repo *repo_model.Repository, branchName string, giteaTeamID int64) error {
+func syncProductBranchProtection(ctx context.Context, repo *repo_model.Repository, branchName string) error {
 	if branchName == "" {
 		return fmt.Errorf("产品版本未记录分支名称")
 	}
-
-	rule, err := git_model.GetProtectedBranchRuleByName(ctx, repo.ID, branchName)
-	if err != nil {
-		return fmt.Errorf("读取分支保护规则失败: %w", err)
-	}
-	if rule == nil {
-		rule = &git_model.ProtectedBranch{
-			RepoID:   repo.ID,
-			RuleName: branchName,
-		}
-	}
-
-	rule.CanPush = true
-	rule.EnableWhitelist = true
-	rule.CanForcePush = false
-
-	opts := git_model.WhitelistOptions{
-		TeamIDs:          []int64{giteaTeamID},
-		ForcePushUserIDs: rule.ForcePushAllowlistUserIDs,
-		ForcePushTeamIDs: rule.ForcePushAllowlistTeamIDs,
-		DeletionUserIDs:  rule.DeletionAllowlistUserIDs,
-		DeletionTeamIDs:  rule.DeletionAllowlistTeamIDs,
-		MergeUserIDs:     rule.MergeWhitelistUserIDs,
-		MergeTeamIDs:     rule.MergeWhitelistTeamIDs,
-		ApprovalsUserIDs: rule.ApprovalsWhitelistUserIDs,
-		ApprovalsTeamIDs: rule.ApprovalsWhitelistTeamIDs,
-		BypassUserIDs:    rule.BypassAllowlistUserIDs,
-		BypassTeamIDs:    rule.BypassAllowlistTeamIDs,
-	}
-
-	if err := git_model.UpdateProtectBranch(ctx, repo, rule, opts); err != nil {
-		return fmt.Errorf("更新分支保护白名单失败: %w", err)
-	}
-	return nil
+	// Version branches stay protected, but the version team is no longer on the
+	// push whitelist. Official writes come from the ODM workspace path.
+	return applyEmptyPushBranchProtection(ctx, repo, branchName)
 }
 
 // SyncAllProductTeams synchronizes every product team to Gitea.

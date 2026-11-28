@@ -472,6 +472,8 @@ func AdminUserRolesSave(ctx *context.Context) {
 
 	if err := odm_service.SetUserRoles(ctx, ctx.Doer, userID, roleIDs); err != nil {
 		ctx.Flash.Error(err.Error(), true)
+	} else if len(roleIDs) == 0 {
+		ctx.Flash.Success("已清空该账号的全部角色")
 	} else {
 		ctx.Flash.Success("角色分配已保存")
 	}

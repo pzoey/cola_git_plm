@@ -336,7 +336,7 @@ func (t *TemporaryUploadRepository) CommitTree(ctx context.Context, opts *Commit
 // Push the provided commitHash to the repository branch by the provided user
 func (t *TemporaryUploadRepository) Push(ctx context.Context, doer *user_model.User, commitHash, branch string, force bool) error {
 	// Because calls hooks we need to pass in the environment
-	env := repo_module.PushingEnvironment(doer, t.repo)
+	env := repo_module.OfficialPushingEnvironment(ctx, doer, t.repo)
 	if err := git.PushFromLocal(ctx, t.basePath, t.repo, git.PushOptions{
 		Branch: strings.TrimSpace(commitHash) + ":" + git.BranchPrefix + strings.TrimSpace(branch),
 		Env:    env,

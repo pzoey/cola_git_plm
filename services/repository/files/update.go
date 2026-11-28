@@ -20,6 +20,7 @@ import (
 	"gitea.dev/modules/git/attribute"
 	"gitea.dev/modules/lfs"
 	"gitea.dev/modules/log"
+	repo_module "gitea.dev/modules/repository"
 	"gitea.dev/modules/setting"
 	"gitea.dev/modules/structs"
 	"gitea.dev/modules/util"
@@ -168,8 +169,10 @@ func ChangeRepoFiles(ctx context.Context, repo *repo_model.Repository, doer *use
 				}
 			}
 		}
-	} else if err := VerifyBranchProtection(ctx, repo, gitRepo, doer, opts.OldBranch, treePaths); err != nil {
-		return nil, err
+	} else if !repo_module.IsOfficialGitWrite(ctx) {
+		if err := VerifyBranchProtection(ctx, repo, gitRepo, doer, opts.OldBranch, treePaths); err != nil {
+			return nil, err
+		}
 	}
 
 	message := strings.TrimSpace(opts.Message)

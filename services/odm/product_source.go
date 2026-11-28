@@ -13,6 +13,7 @@ import (
 	"gitea.dev/models/unit"
 	user_model "gitea.dev/models/user"
 	git_module "gitea.dev/modules/git"
+	repo_module "gitea.dev/modules/repository"
 	"gitea.dev/services/repository"
 )
 
@@ -238,6 +239,8 @@ func CreateBranchFromRelease(
 	if branchName == "" {
 		return nil, fmt.Errorf("研发分支名称不能为空")
 	}
+
+	ctx = repo_module.ContextWithOfficialGitWrite(ctx)
 
 	gitRepo, err := git_module.OpenRepository(ctx, repo)
 	if err != nil {

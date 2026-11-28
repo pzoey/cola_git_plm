@@ -197,9 +197,10 @@ Gitea or set your environment appropriately.`, "")
 
 		PullRequestID: prID,
 
-		UserID:          userID,
-		UserName:        os.Getenv(repo_module.EnvPusherName),
-		UserExtDoerData: os.Getenv(repo_module.EnvPusherExtDoerData),
+		UserID:           userID,
+		UserName:         os.Getenv(repo_module.EnvPusherName),
+		UserExtDoerData:  os.Getenv(repo_module.EnvPusherExtDoerData),
+		ODMOfficialWrite: repo_module.OfficialWriteFromEnv(os.Getenv(repo_module.EnvODMOfficialWrite)),
 	}
 
 	scanner := bufio.NewScanner(os.Stdin)
@@ -333,9 +334,10 @@ Gitea or set your environment appropriately.`, "")
 
 		PullRequestID: prID,
 
-		UserID:          pusherID,
-		UserName:        os.Getenv(repo_module.EnvPusherName),
-		UserExtDoerData: os.Getenv(repo_module.EnvPusherExtDoerData),
+		UserID:           pusherID,
+		UserName:         os.Getenv(repo_module.EnvPusherName),
+		UserExtDoerData:  os.Getenv(repo_module.EnvPusherExtDoerData),
+		ODMOfficialWrite: repo_module.OfficialWriteFromEnv(os.Getenv(repo_module.EnvODMOfficialWrite)),
 	}
 
 	oldCommitIDs := make([]string, 0, hookBatchSize)
@@ -523,9 +525,10 @@ Gitea or set your environment appropriately.`, "")
 
 		GitPushOptions: make(map[string]string),
 
-		UserID:          pusherID,
-		UserName:        os.Getenv(repo_module.EnvPusherName),
-		UserExtDoerData: os.Getenv(repo_module.EnvPusherExtDoerData),
+		UserID:           pusherID,
+		UserName:         os.Getenv(repo_module.EnvPusherName),
+		UserExtDoerData:  os.Getenv(repo_module.EnvPusherExtDoerData),
+		ODMOfficialWrite: repo_module.OfficialWriteFromEnv(os.Getenv(repo_module.EnvODMOfficialWrite)),
 	}
 	hookOptions.OldCommitIDs = make([]string, 0, hookBatchSize)
 	hookOptions.NewCommitIDs = make([]string, 0, hookBatchSize)

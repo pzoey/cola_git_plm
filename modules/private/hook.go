@@ -39,6 +39,10 @@ type HookOptions struct {
 	UserID          int64
 	UserName        string
 	UserExtDoerData string
+
+	// ODMOfficialWrite is set only when a server-side ODM write inherited the
+	// trusted hook environment. External Git clients cannot set this flag.
+	ODMOfficialWrite bool
 }
 
 // SSHLogOption ssh log options

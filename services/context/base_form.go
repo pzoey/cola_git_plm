@@ -25,8 +25,12 @@ func (b *Base) FormString(key string, def ...string) string {
 
 // FormStrings returns a values for the key in the form (including query parameters), similar to FormString
 func (b *Base) FormStrings(key string) []string {
+	// ParseMultipartForm first so multipart fields are included. For a regular
+	// urlencoded POST it still calls ParseForm, then returns ErrNotMultipart;
+	// the form values are already in Req.Form and must not be discarded.
 	if b.Req.Form == nil {
-		if err := b.Req.ParseMultipartForm(32 << 20); err != nil {
+		err := b.Req.ParseMultipartForm(32 << 20)
+		if err != nil && b.Req.Form == nil {
 			return nil
 		}
 	}

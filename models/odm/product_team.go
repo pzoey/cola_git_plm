@@ -371,6 +371,33 @@ func ListProductTeams(ctx context.Context) ([]*ProductTeam, error) {
 	return teams, nil
 }
 
+// ListProductGiteaTeamIDsByProductID returns the mapped Gitea Team IDs of every
+// version team under the product.
+func ListProductGiteaTeamIDsByProductID(ctx context.Context, productID int64) ([]int64, error) {
+	ids := make([]int64, 0)
+	if productID <= 0 {
+		return ids, nil
+	}
+	versionIDs := make([]int64, 0)
+	if err := db.GetEngine(ctx).Table("odm_product_version").
+		Where("product_id = ?", productID).
+		Cols("id").
+		Find(&versionIDs); err != nil {
+		return nil, fmt.Errorf("查询产品版本失败: %w", err)
+	}
+	if len(versionIDs) == 0 {
+		return ids, nil
+	}
+	if err := db.GetEngine(ctx).Table("product_team").
+		In("product_version_id", versionIDs).
+		Where("gitea_team_id > 0").
+		Cols("gitea_team_id").
+		Find(&ids); err != nil {
+		return nil, fmt.Errorf("查询产品仓库映射团队失败: %w", err)
+	}
+	return ids, nil
+}
+
 // UpdateProductTeamSyncState stores the latest Gitea Team sync result.
 func UpdateProductTeamSyncState(ctx context.Context, teamID, giteaTeamID int64, status, errMsg string) error {
 	if teamID <= 0 {

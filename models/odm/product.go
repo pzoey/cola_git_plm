@@ -69,6 +69,32 @@ func GetProductByID(ctx context.Context, id int64) (*Product, error) {
 	return product, nil
 }
 
+// GetProductByRepoID returns the product bound to a repository, or nil when the
+// repository is not a product repository.
+func GetProductByRepoID(ctx context.Context, repoID int64) (*Product, error) {
+	if repoID <= 0 {
+		return nil, nil
+	}
+	product := new(Product)
+	has, err := db.GetEngine(ctx).Where("repo_id = ?", repoID).Get(product)
+	if err != nil {
+		return nil, fmt.Errorf("get ODM product by repo: %w", err)
+	}
+	if !has {
+		return nil, nil
+	}
+	return product, nil
+}
+
+// IsProductRepository reports whether the repository is bound to an ODM product.
+func IsProductRepository(ctx context.Context, repoID int64) (bool, error) {
+	product, err := GetProductByRepoID(ctx, repoID)
+	if err != nil {
+		return false, err
+	}
+	return product != nil, nil
+}
+
 // readableProductCond limits products to those whose any product team includes the user.
 func readableProductCond(userID int64) builder.Cond {
 	return builder.In("id",

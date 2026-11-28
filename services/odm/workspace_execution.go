@@ -15,6 +15,7 @@ import (
 	user_model "gitea.dev/models/user"
 	git_module "gitea.dev/modules/git"
 	"gitea.dev/modules/log"
+	repo_module "gitea.dev/modules/repository"
 	"gitea.dev/modules/setting"
 	files_service "gitea.dev/services/repository/files"
 )
@@ -243,6 +244,7 @@ func createWorkspaceGitCommit(ctx context.Context, doer *user_model.User, worksp
 			return "", fmt.Errorf("不支持的文件操作: %s", change.Operation)
 		}
 	}
+	ctx = repo_module.ContextWithOfficialGitWrite(ctx)
 	result, err := files_service.ChangeRepoFiles(ctx, repo, doer, &files_service.ChangeRepoFilesOptions{
 		LastCommitID: workspace.BaseCommitID, OldBranch: workspace.BranchName, NewBranch: workspace.BranchName,
 		Message: workspace.CommitMessage, Files: files, ForcePush: false,

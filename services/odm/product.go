@@ -220,6 +220,13 @@ func CreateProduct(
 	if err != nil {
 		return nil, fmt.Errorf("创建产品工程仓库失败: %w", err)
 	}
+	if err := HardenProductRepositoryAccess(ctx, repo); err != nil {
+		return nil, cleanupCreatedRepository(
+			ctx,
+			repo.ID,
+			fmt.Errorf("收口产品仓库权限失败: %w", err),
+		)
+	}
 
 	// 6. 读取 Gitea 自动创建的默认分支
 	branch, err := git_model.GetBranchExisting(

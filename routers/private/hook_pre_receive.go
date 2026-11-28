@@ -10,6 +10,7 @@ import (
 
 	git_model "gitea.dev/models/git"
 	issues_model "gitea.dev/models/issues"
+	odm_model "gitea.dev/models/odm"
 	"gitea.dev/models/unit"
 	"gitea.dev/modules/git"
 	"gitea.dev/modules/git/gitcmd"
@@ -82,6 +83,18 @@ func HookPreReceive(ctx *gitea_context.PrivateContext) {
 		PrivateContext: ctx,
 		env:            generateGitEnv(opts), // Generate git environment for checking commits
 		opts:           opts,
+	}
+
+	if !opts.ODMOfficialWrite {
+		isProduct, err := odm_model.IsProductRepository(ctx, ctx.Repo.Repository.ID)
+		if err != nil {
+			ctx.PrivateInternalErrorf("Unable to check product repository: %v", err)
+			return
+		}
+		if isProduct {
+			ctx.PrivateUserErrorf(http.StatusForbidden, "Product repository refs can only be updated through the ODM workspace or release process")
+			return
+		}
 	}
 
 	// Iterate across the provided old commit IDs

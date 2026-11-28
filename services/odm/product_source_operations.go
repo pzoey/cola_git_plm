@@ -270,6 +270,21 @@ func DeriveProductFromRelease(
 		return nil, fmt.Errorf("派生工程仓库失败: %w", err)
 	}
 
+	if err := HardenProductRepositoryAccess(ctx, forkRepo); err != nil {
+		if cleanupErr := repository.DeleteRepositoryDirectly(
+			context.WithoutCancel(ctx),
+			forkRepo.ID,
+		); cleanupErr != nil {
+			return nil, fmt.Errorf(
+				"收口派生产品仓库权限失败: %w；清理派生仓库失败，Repository ID=%d：%v",
+				err,
+				forkRepo.ID,
+				cleanupErr,
+			)
+		}
+		return nil, fmt.Errorf("收口派生产品仓库权限失败: %w", err)
+	}
+
 	cleanup := func(cause error) error {
 		if cleanupErr := repository.DeleteRepositoryDirectly(
 			context.WithoutCancel(ctx),
