@@ -220,9 +220,9 @@ func renderRequirementFields(ctx *context.Context, item *odm_model.ProjectRequir
 	ctx.Data["RequirementTypes"] = activeTypes
 	ctx.Data["NoActiveRequirementTypes"] = len(activeTypes) == 0
 	ctx.Data["HasRequirementVersionOption"] = hasCurrentVersion
-	ctx.Data["Title"] = "登记客户需求"
+	ctx.Data["Title"] = "登记需求"
 	if item != nil {
-		ctx.Data["Title"] = "编辑客户需求"
+		ctx.Data["Title"] = "编辑需求"
 	}
 	ctx.Data["PageIsODMRequirements"] = true
 	ctx.Data["Requirement"], ctx.Data["IsEdit"] = item, item != nil
@@ -340,7 +340,7 @@ func RequirementUpdate(ctx *context.Context) {
 		renderRequirementFields(ctx, item, input, ownerName)
 		return
 	}
-	ctx.Flash.Success("客户需求已更新")
+	ctx.Flash.Success("需求已更新")
 	ctx.Redirect(fmt.Sprintf("%s/odm/requirements/%d", setting.AppSubURL, item.ID))
 }
 

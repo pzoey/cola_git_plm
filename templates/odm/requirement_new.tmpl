@@ -1,6 +1,6 @@
 {{template "base/head" .}}
 
-<main role="main" aria-label="{{if .IsEdit}}编辑客户需求{{else}}登记客户需求{{end}}" class="page-content odm-page odm-project-new-page odm-requirement-new-page">
+<main role="main" aria-label="{{if .IsEdit}}编辑需求{{else}}登记需求{{end}}" class="page-content odm-page odm-project-new-page odm-requirement-new-page">
 	<div class="ui container odm-requirement-new-container">
 		{{template "base/alert" .}}
 
@@ -14,8 +14,8 @@
 
 		<header class="odm-project-new-heading">
 			<div>
-				<h1 class="odm-page-title">{{if .IsEdit}}编辑客户需求{{else}}登记客户需求{{end}}</h1>
-				<p>记录客户真实诉求。需求不以机会点为必填归属，通常通过线索再进入销售推进。</p>
+				<h1 class="odm-page-title">{{if .IsEdit}}编辑需求{{else}}登记需求{{end}}</h1>
+				<p>需求由 AR 或获授权人员整理登记。每条新需求必须归属一条线索，客户和机会点从线索取得。分类决定扩展字段和行动项。</p>
 			</div>
 			{{if and (not .IsEdit) .SourceLead}}
 				<a class="odm-project-secondary-button" href="{{AppSubUrl}}/odm/leads/{{.SourceLead.ID}}">{{svg "octicon-arrow-left"}} 返回线索</a>
