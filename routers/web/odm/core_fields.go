@@ -135,6 +135,31 @@ func renderRequirementFields(ctx *context.Context, item *odm_model.ProjectRequir
 			visibleProjects = append(visibleProjects, project)
 		}
 	}
+	// T16: the customer and opportunity are shown read-only; they always
+	// follow the requirement's lead (create) or the saved record (edit).
+	var formCustomer *odm_model.Customer
+	for _, customer := range customers {
+		if customer.ID == input.CustomerID {
+			formCustomer = customer
+			break
+		}
+	}
+	var formProject *odm_model.Project
+	for _, project := range visibleProjects {
+		if project.ID == input.ProjectID {
+			formProject = project
+			break
+		}
+	}
+	ctx.Data["FormCustomer"], ctx.Data["FormProject"] = formCustomer, formProject
+	if item != nil {
+		leads, _, err := odm_service.ListLeadsForUser(ctx, ctx.Doer, odm_model.LeadListOptions{RequirementID: item.ID, Page: 1, PageSize: 50})
+		if err != nil {
+			ctx.ServerErrorAuto(err)
+			return
+		}
+		ctx.Data["RequirementLeads"] = odm_service.DecorateLeads(ctx, ctx.Doer, leads)
+	}
 	versions := make([]*odm_model.ProductVersion, 0)
 	if input.ProjectID == 0 {
 		products, _, err := odm_service.ListProducts(ctx, ctx.Doer, "", 1, 1000, "alphabetically")
@@ -561,7 +586,7 @@ func applySourceLeadToRequirementInput(ctx *context.Context, input *odm_service.
 	if len(views) > 0 {
 		ctx.Data["SourceLead"] = views[0]
 	} else {
-		ctx.Data["SourceLead"] = lead
+		ctx.Data["SourceLead"] = &odm_service.LeadView{Lead: lead}
 	}
 	ctx.Data["LeadLocked"] = locked
 	return true

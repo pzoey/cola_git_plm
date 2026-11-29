@@ -31,44 +31,53 @@
 
 			<section class="odm-project-new-card" aria-labelledby="odm-requirement-new-association">
 				<h2 id="odm-requirement-new-association">{{svg "octicon-organization" 16}} 客户与来源</h2>
-				{{if and (not .IsEdit) .SourceLead}}
-					<div class="odm-project-new-help tw-mb-3">本需求归属线索 <a href="{{AppSubUrl}}/odm/leads/{{.SourceLead.ID}}">{{if .SourceLead.LeadCode}}{{.SourceLead.LeadCode}} · {{end}}{{.SourceLead.Name}}</a>，客户和机会点按线索带入。每条需求只归属一条线索。</div>
-				{{end}}
 				<div class="odm-project-new-grid">
-					{{if or .IsEdit .LeadLocked}}
-					<div class="required field">
-						<label for="odm-requirement-customer">客户 <span class="odm-project-new-required" aria-hidden="true">*</span></label>
-						<select id="odm-requirement-customer" name="customer_id" required {{if or .IsEdit .ProjectLocked .LeadLocked}}disabled{{end}}>
-							<option value="">选择客户</option>
-							{{range .Customers}}
-								<option value="{{.ID}}" {{if eq $.Form.CustomerID .ID}}selected{{end}}>{{.CustomerName}}（{{.CustomerCode}}）</option>
-							{{end}}
-						</select>
+					{{if .IsEdit}}
+					<div class="field">
+						<label>所属线索</label>
+						<div class="odm-requirement-readonly-value">
+							{{range $i, $lead := .RequirementLeads}}{{if $i}}、{{end}}<a href="{{AppSubUrl}}/odm/leads/{{$lead.ID}}">{{if $lead.LeadCode}}{{$lead.LeadCode}} · {{end}}{{$lead.Name}}</a>{{else}}<span class="text grey">尚未归属线索（历史需求待确认）</span>{{end}}
+						</div>
+						<div class="odm-project-new-help">{{if gt (len .RequirementLeads) 1}}历史需求关联了多条线索，请在需求详情「所属线索」页签保留正确的一条。{{else if not .RequirementLeads}}请在需求详情「所属线索」页签新建线索或归属到同一客户的已有线索。{{else}}所属线索创建后不可在此修改。{{end}}</div>
 					</div>
 					<div class="field">
-						<label for="odm-requirement-project">关联机会点（可选）</label>
-						<select id="odm-requirement-project" name="project_id" {{if or .IsEdit .ProjectLocked .LeadLocked}}disabled{{end}} aria-describedby="odm-requirement-project-help">
-							<option value="0">暂不直接关联机会点</option>
-							{{range .Projects}}
-								<option value="{{.ID}}" {{if eq $.Form.ProjectID .ID}}selected{{end}}>{{.ProjectCode}} · {{.ProjectName}}</option>
-							{{end}}
-						</select>
-						{{if or .IsEdit .ProjectLocked .LeadLocked}}<input type="hidden" name="project_id" value="{{.Form.ProjectID}}">{{end}}
-						{{if or .ProjectLocked .LeadLocked}}<input type="hidden" name="customer_id" value="{{.Form.CustomerID}}">{{end}}
+						<label>客户</label>
+						<div class="odm-requirement-readonly-value">{{if .FormCustomer}}{{.FormCustomer.CustomerName}}（{{.FormCustomer.CustomerCode}}）{{else if .Form.CustomerID}}客户 #{{.Form.CustomerID}}{{else}}<span class="text grey">未关联客户</span>{{end}}</div>
+					</div>
+					<div class="field">
+						<label>机会点</label>
+						<div class="odm-requirement-readonly-value">{{if .FormProject}}<a href="{{AppSubUrl}}/odm/projects/{{.FormProject.ID}}">{{.FormProject.ProjectCode}} · {{.FormProject.ProjectName}}</a>{{else if .Form.ProjectID}}机会点 #{{.Form.ProjectID}}{{else}}<span class="text grey">所属线索未关联机会点</span>{{end}}</div>
+						<div class="odm-project-new-help">客户和机会点跟随所属线索，编辑需求时不可修改。</div>
+					</div>
+					{{else if .LeadLocked}}
+					<div class="field">
+						<label>所属线索</label>
+						<div class="odm-requirement-readonly-value">{{if .SourceLead}}<a href="{{AppSubUrl}}/odm/leads/{{.SourceLead.ID}}">{{if .SourceLead.LeadCode}}{{.SourceLead.LeadCode}} · {{end}}{{.SourceLead.Name}}</a>{{else}}线索 #{{.Form.LeadID}}{{end}}</div>
+						<div class="odm-project-new-help">每条需求只归属一条线索，保存后不可更换。</div>
+					</div>
+					<div class="field">
+						<label>客户</label>
+						<div class="odm-requirement-readonly-value">{{if and .SourceLead .SourceLead.CustomerName}}{{.SourceLead.CustomerName}}{{if .SourceLead.CustomerCode}}（{{.SourceLead.CustomerCode}}）{{end}}{{else if .FormCustomer}}{{.FormCustomer.CustomerName}}（{{.FormCustomer.CustomerCode}}）{{else if .Form.CustomerID}}客户 #{{.Form.CustomerID}}{{else}}<span class="text grey">未关联客户</span>{{end}}</div>
+					</div>
+					<div class="field">
+						<label>机会点</label>
+						<div class="odm-requirement-readonly-value">{{if .Form.ProjectID}}<a href="{{AppSubUrl}}/odm/projects/{{.Form.ProjectID}}">{{if and .SourceLead .SourceLead.ProjectName}}{{if .SourceLead.ProjectCode}}{{.SourceLead.ProjectCode}} · {{end}}{{.SourceLead.ProjectName}}{{else if .FormProject}}{{.FormProject.ProjectCode}} · {{.FormProject.ProjectName}}{{else}}机会点 #{{.Form.ProjectID}}{{end}}</a>{{else}}<span class="text grey">所属线索未关联机会点</span>{{end}}</div>
+						<div class="odm-project-new-help">客户和机会点按所属线索带入，不可单独修改。</div>
+						<input type="hidden" name="customer_id" value="{{.Form.CustomerID}}">
+						<input type="hidden" name="project_id" value="{{.Form.ProjectID}}">
 						{{if .ProjectLocked}}<input type="hidden" name="project_locked" value="1">{{end}}
-						<div class="odm-project-new-help" id="odm-requirement-project-help">{{if .LeadLocked}}已从当前线索带入，需求和线索必须属于同一客户。{{else if .ProjectLocked}}已从当前机会点带入，该关联仅作参考，需求仍以客户诉求为主体。{{else}}需求的客户与机会点跟随所属线索，创建后不可修改。{{end}}</div>
 					</div>
 					{{else}}
 					<div class="required field">
 						<label for="odm-requirement-lead">所属线索 <span class="odm-project-new-required" aria-hidden="true">*</span></label>
-						<select id="odm-requirement-lead" name="lead_id" required aria-describedby="odm-requirement-lead-help">
+						<select id="odm-requirement-lead" name="lead_id" required aria-describedby="odm-requirement-lead-help" data-requirement-lead-picker data-new-url="{{AppSubUrl}}/odm/requirements/new" data-project-id="{{if .ProjectLocked}}{{.Form.ProjectID}}{{end}}">
 							<option value="">选择所属线索</option>
 							{{range .LeadOptions}}
 								<option value="{{.ID}}" {{if eq $.Form.LeadID .ID}}selected{{end}}>{{.Label}}</option>
 							{{end}}
 						</select>
 						{{if .ProjectLocked}}<input type="hidden" name="project_id" value="{{.Form.ProjectID}}"><input type="hidden" name="project_locked" value="1">{{end}}
-						<div class="odm-project-new-help" id="odm-requirement-lead-help">{{if .LeadOptions}}每条新需求必须归属一条你有权查看的有效线索，客户与机会点按线索自动带入。{{else}}没有可选的有效线索，请先在机会点中新建线索，再从线索登记需求。{{end}}</div>
+						<div class="odm-project-new-help" id="odm-requirement-lead-help">{{if .LeadOptions}}选择所属线索后，客户和机会点按线索带入。每条新需求必须归属一条你有权查看的有效线索。{{if .SourceLead}}当前线索：客户 {{if .SourceLead.CustomerName}}{{.SourceLead.CustomerName}}{{else}}未关联{{end}}，机会点 {{if .SourceLead.ProjectName}}{{.SourceLead.ProjectName}}{{else}}未关联{{end}}。{{end}}{{else}}没有可选的有效线索，请先在机会点中新建线索，再从线索登记需求。{{end}}</div>
 					</div>
 					{{end}}
 					<div class="field">
@@ -300,6 +309,7 @@
 .odm-requirement-new-page .odm-project-new-actions .button{margin:0}
 .odm-requirement-new-page .odm-project-new-help{margin-top:6px;color:#7b8798;font-size:12px;line-height:1.5}
 .odm-requirement-new-page .odm-project-new-required{color:#b42318}
+.odm-requirement-new-page .odm-requirement-readonly-value{min-height:38px;padding:9px 12px;background:var(--color-secondary-bg);border:1px solid var(--color-secondary);border-radius:6px;overflow-wrap:anywhere}
 .odm-requirement-new-page .odm-requirement-ext-section{margin:0;padding:0;border:0;min-width:0}
 .odm-requirement-new-page .odm-requirement-ext-section legend{padding:0;margin:0 0 10px}
 .odm-requirement-new-page .odm-requirement-process-table-wrap{overflow-x:auto}
@@ -314,6 +324,28 @@
 </style>
 {{if not .IsEdit}}
 <script nonce="{{ctx.CspScriptNonce}}">
+(function(){
+	// T16: choosing the lead reopens this page with lead_id, so the lead is
+	// locked and its customer and opportunity are shown read-only.
+	const picker=document.querySelector('[data-requirement-lead-picker]');
+	if(!picker)return;
+	picker.addEventListener('change',function(){
+		if(!picker.value)return;
+		const title=document.getElementById('odm-requirement-title');
+		if(title&&title.value.trim()!==''&&!window.confirm('切换所属线索会重新加载页面，已填写的内容不会保留。确定继续？')){
+			return;
+		}
+		const current=new URLSearchParams(window.location.search);
+		const params=new URLSearchParams();
+		params.set('lead_id',picker.value);
+		const projectID=picker.getAttribute('data-project-id')||current.get('project_id');
+		if(projectID)params.set('project_id',projectID);
+		if(current.get('inquiry')==='1')params.set('inquiry','1');
+		const category=document.querySelector('[data-requirement-category]');
+		if(category&&category.value)params.set('requirement_type_id',category.value);
+		window.location.href=picker.getAttribute('data-new-url')+'?'+params.toString();
+	});
+})();
 (function(){
 	// Only the selected category's extension block is enabled and submitted;
 	// the server validates it against that category's active schema version.

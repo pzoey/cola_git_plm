@@ -16,7 +16,7 @@
 		<header class="odm-project-new-heading">
 			<div>
 				<h1 class="odm-page-title">{{if .IsEdit}}编辑线索{{else}}新建线索{{end}}</h1>
-				<p>线索用于管理某个客户在所属机会点下的销售预期，并记录产品需求要点。机会点必填；需求和产品版本可选，产品版本可在产品创建后再补充。</p>
+				<p>线索跟进某个客户在所属机会点下的一款产品。机会点必填；最多绑定一个产品仓库，全新产品可暂不建仓；新需求在保存线索后从线索详情登记。</p>
 			</div>
 			<a class="odm-project-secondary-button" href="{{if .IsEdit}}{{AppSubUrl}}/odm/leads/{{.Lead.ID}}{{else}}{{AppSubUrl}}/odm/leads{{end}}">{{svg "octicon-arrow-left"}} 返回</a>
 		</header>
