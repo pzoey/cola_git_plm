@@ -160,22 +160,30 @@ func MaterialInquiryCreate(ctx *context.Context) {
 	if !ok {
 		return
 	}
-	ids, err := parseMaterialIDs(ctx.Req.PostForm["material_ids"])
-	if err != nil {
-		ctx.HTTPError(http.StatusBadRequest, err.Error())
-		return
-	}
 	productID := ctx.PathParamInt64("productID")
 	versionID := ctx.FormInt64("version_id")
+	// 出错时回到发起询价页并提示；表单输入不保留。
+	formURL := materialURL(ctx.PathParamInt64("id")) + "/inquiries/new"
+	if productID > 0 {
+		formURL = fmt.Sprintf("%s/odm/products/%d/inquiries/new?version_id=%d", setting.AppSubURL, productID, versionID)
+	}
+	ids, err := parseMaterialIDs(ctx.Req.PostForm["material_ids"])
+	if err != nil {
+		ctx.Flash.Error(err.Error())
+		ctx.Redirect(formURL)
+		return
+	}
 	if productID == 0 && (len(ids) != 1 || ids[0] != ctx.PathParamInt64("id")) {
-		ctx.HTTPError(http.StatusBadRequest, "询价物料与入口不一致")
+		ctx.Flash.Error("询价物料与入口不一致")
+		ctx.Redirect(formURL)
 		return
 	}
 	inputs := make([]odm_service.MaterialInquiryInput, 0, len(ids))
 	for _, id := range ids {
 		suppliers, err := parseMaterialIDs(ctx.Req.PostForm[fmt.Sprintf("supplier_ids_%d", id)])
 		if err != nil {
-			ctx.HTTPError(http.StatusBadRequest, err.Error())
+			ctx.Flash.Error(err.Error())
+			ctx.Redirect(formURL)
 			return
 		}
 		inputs = append(inputs, odm_service.MaterialInquiryInput{MaterialID: id, Subject: ctx.FormTrim("subject"), Description: ctx.FormString("description"), ExpectedQuoteDate: ctx.FormTrim("expected_quote_date"), Remark: ctx.FormString("remark"), SupplierIDs: suppliers})
@@ -187,10 +195,15 @@ func MaterialInquiryCreate(ctx *context.Context) {
 		inquiries, err = odm_service.CreateMaterialInquiries(ctx, ctx.Doer, inputs, files)
 	}
 	if err != nil {
-		ctx.HTTPError(http.StatusBadRequest, err.Error())
+		ctx.Flash.Error(err.Error())
+		ctx.Redirect(formURL)
 		return
 	}
 	if len(inquiries) == 1 {
+		if productID > 0 {
+			ctx.Redirect(inquiryDetailURL(inquiries[0].ID, inquiryReturnQuery{From: inquiryReturnProduct, ProductID: productID, VersionID: versionID, Tab: "bom"}))
+			return
+		}
 		ctx.Redirect(fmt.Sprintf("%s/odm/inquiries/%d", setting.AppSubURL, inquiries[0].ID))
 		return
 	}
@@ -222,6 +235,10 @@ func MaterialInquiryDetail(ctx *context.Context) {
 		ctx.ServerErrorAuto(err)
 		return
 	}
+	if err := resolveInquiryReturn(ctx, inquiry); err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
 	ctx.HTML(http.StatusOK, "odm/material_inquiry_detail")
 }
 func MaterialQuoteCreate(ctx *context.Context) {
@@ -232,10 +249,9 @@ func MaterialQuoteCreate(ctx *context.Context) {
 	id := ctx.PathParamInt64("inquiryID")
 	err := odm_service.RecordMaterialQuote(ctx, ctx.Doer, id, ctx.PathParamInt64("supplierID"), odm_service.MaterialQuoteInput{Price: ctx.FormTrim("price"), Currency: ctx.FormTrim("currency"), QuoteDate: ctx.FormTrim("quote_date"), ValidUntil: ctx.FormTrim("valid_until"), Remark: ctx.FormString("remark")}, files)
 	if err != nil {
-		ctx.HTTPError(http.StatusBadRequest, err.Error())
-		return
+		ctx.Flash.Error(err.Error())
 	}
-	ctx.Redirect(fmt.Sprintf("%s/odm/inquiries/%d", setting.AppSubURL, id))
+	ctx.Redirect(inquiryDetailURL(id, parseInquiryReturn(ctx)))
 }
 
 // MaterialInquirySupplierAdd adds a supplier to a processing inquiry.
@@ -244,7 +260,7 @@ func MaterialInquirySupplierAdd(ctx *context.Context) {
 	if err := odm_service.AddInquirySupplier(ctx, ctx.Doer, id, ctx.FormInt64("supplier_id")); err != nil {
 		ctx.Flash.Error(err.Error())
 	}
-	ctx.Redirect(fmt.Sprintf("%s/odm/inquiries/%d", setting.AppSubURL, id))
+	ctx.Redirect(inquiryDetailURL(id, parseInquiryReturn(ctx)))
 }
 
 // MaterialInquiryEffective chooses the effective unit price of an inquiry.
@@ -255,7 +271,7 @@ func MaterialInquiryEffective(ctx *context.Context) {
 	} else {
 		ctx.Flash.Success("已选定有效单价")
 	}
-	ctx.Redirect(fmt.Sprintf("%s/odm/inquiries/%d", setting.AppSubURL, id))
+	ctx.Redirect(inquiryDetailURL(id, parseInquiryReturn(ctx)))
 }
 
 func MaterialInquiryUpdate(ctx *context.Context) {
@@ -268,7 +284,7 @@ func MaterialInquiryUpdate(ctx *context.Context) {
 	if err := odm_service.ChangeInquiryStatus(ctx, ctx.Doer, id, status); err != nil {
 		ctx.Flash.Error(err.Error())
 	}
-	ctx.Redirect(fmt.Sprintf("%s/odm/inquiries/%d", setting.AppSubURL, id))
+	ctx.Redirect(inquiryDetailURL(id, parseInquiryReturn(ctx)))
 }
 func WorkspaceMaterialCancel(ctx *context.Context) {
 	expected, err := readWorkspaceExpectation(ctx)
@@ -330,7 +346,7 @@ func MaterialInquiryNew(ctx *context.Context) {
 			materials = append(materials, material)
 		}
 		ctx.Data["FormAction"] = fmt.Sprintf("%s/odm/products/%d/inquiries/new", setting.AppSubURL, productID)
-		ctx.Data["ReturnURL"] = fmt.Sprintf("%s/odm/products/%d?version_id=%d", setting.AppSubURL, productID, versionID)
+		ctx.Data["ReturnURL"] = fmt.Sprintf("%s/odm/products/%d?tab=bom&version_id=%d", setting.AppSubURL, productID, versionID)
 	} else {
 		material, err := odm_service.EnsureMaterialAccess(ctx, ctx.Doer, materialID)
 		if err != nil {

@@ -674,7 +674,7 @@
                                                                 <td>{{.Quantity}} {{.Unit}}</td>
                                                                 <td>{{.UnitPrice}}</td>
                                                                 <td>{{.LineCost}}</td>
-                                                                <td>{{if .InquiryID}}<a href="{{AppSubUrl}}/odm/inquiries/{{.InquiryID}}">{{.InquiryCode}}</a> <span class="text grey tw-text-sm">{{.SupplierName}}{{if .QuoteDate}} · {{.QuoteDate}}{{end}}</span>{{end}}</td>
+                                                                <td>{{if .InquiryID}}<a href="{{AppSubUrl}}/odm/inquiries/{{.InquiryID}}?from=product&amp;product_id={{$.Product.ID}}&amp;version_id={{$.CurrentVersionID}}&amp;tab=releases">{{.InquiryCode}}</a> <span class="text grey tw-text-sm">{{.SupplierName}}{{if .QuoteDate}} · {{.QuoteDate}}{{end}}</span>{{end}}</td>
                                                             </tr>
                                                         {{end}}
                                                     </tbody>

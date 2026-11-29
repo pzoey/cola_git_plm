@@ -30,7 +30,7 @@
 			<p>以下 {{len $cost.Blocking}} 条 BOM 明细没有可用的有效单价，暂不计算单件成本和售价：</p>
 			<ul class="list">
 				{{range $cost.Blocking}}
-					<li><a href="{{AppSubUrl}}/odm/materials/{{.MaterialID}}">{{if .MaterialName}}{{.MaterialName}}{{else}}物料 #{{.MaterialID}}{{end}}</a>{{if .MaterialCode}} <code>{{.MaterialCode}}</code>{{end}}：{{.Problem}}{{if .OpenInquiryID}}（<a href="{{AppSubUrl}}/odm/inquiries/{{.OpenInquiryID}}">{{.OpenInquiryCode}}</a>）{{end}}</li>
+					<li><a href="{{AppSubUrl}}/odm/materials/{{.MaterialID}}">{{if .MaterialName}}{{.MaterialName}}{{else}}物料 #{{.MaterialID}}{{end}}</a>{{if .MaterialCode}} <code>{{.MaterialCode}}</code>{{end}}：{{.Problem}}{{if .OpenInquiryID}}（<a href="{{AppSubUrl}}/odm/inquiries/{{.OpenInquiryID}}?from=product&amp;product_id={{$.Product.ID}}&amp;version_id={{$.CurrentVersionID}}&amp;tab=cost">{{.OpenInquiryCode}}</a>）{{end}}</li>
 				{{end}}
 			</ul>
 		</div>
@@ -60,11 +60,11 @@
 					<td>{{if .UnitPrice}}{{.UnitPrice}}{{else}}—{{end}}</td>
 					<td>
 						{{if .InquiryID}}
-							<a href="{{AppSubUrl}}/odm/inquiries/{{.InquiryID}}">{{.InquiryCode}}</a>
+							<a href="{{AppSubUrl}}/odm/inquiries/{{.InquiryID}}?from=product&amp;product_id={{$.Product.ID}}&amp;version_id={{$.CurrentVersionID}}&amp;tab=cost">{{.InquiryCode}}</a>
 							<div class="text grey tw-text-sm">{{.SupplierName}}{{if .QuoteDate}} · {{.QuoteDate}}{{end}}{{if .ValidUntil}} · 有效期至 {{.ValidUntil}}{{end}}</div>
 						{{else}}—{{end}}
 						{{if .OpenInquiryID}}
-							<div class="text grey tw-text-sm">进行中：<a href="{{AppSubUrl}}/odm/inquiries/{{.OpenInquiryID}}">{{.OpenInquiryCode}}</a></div>
+							<div class="text grey tw-text-sm">进行中：<a href="{{AppSubUrl}}/odm/inquiries/{{.OpenInquiryID}}?from=product&amp;product_id={{$.Product.ID}}&amp;version_id={{$.CurrentVersionID}}&amp;tab=cost">{{.OpenInquiryCode}}</a></div>
 						{{end}}
 					</td>
 					<td>{{if .LineCost}}{{.LineCost}}{{else}}—{{end}}</td>
