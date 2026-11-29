@@ -109,7 +109,8 @@ func ReleaseProjectTask(ctx context.Context, doer *user_model.User, taskID int64
 	if doer == nil || doer.ID <= 0 {
 		return fmt.Errorf("当前用户无效")
 	}
-	return db.WithTx(ctx, func(ctx context.Context) error {
+	var released *odm_model.ProjectTask
+	err := db.WithTx(ctx, func(ctx context.Context) error {
 		task, err := GetProjectTaskByID(ctx, taskID)
 		if err != nil {
 			return err
@@ -185,15 +186,24 @@ func ReleaseProjectTask(ctx context.Context, doer *user_model.User, taskID int64
 		if affected == 0 {
 			return fmt.Errorf("任务状态已变化，请刷新后重试")
 		}
-		return RecordBusinessChange(ctx, BusinessChangeRequest{
+		if err := RecordBusinessChange(ctx, BusinessChangeRequest{
 			BusinessType: "project_task",
 			BusinessID:   task.ID,
 			Operation:    odm_model.BusinessChangeUpdate,
 			Operator:     doer,
 			Before:       &before,
 			After:        task,
-		})
+		}); err != nil {
+			return err
+		}
+		released = task
+		return nil
 	})
+	if err != nil {
+		return err
+	}
+	notifyReleasedProjectTask(ctx, released)
+	return nil
 }
 
 // RequirementNotApprovedForRelease is shown instead of the release button while

@@ -388,6 +388,9 @@ func UpdateProjectTask(
 	if err != nil {
 		return err
 	}
+	startedAtBefore := task.StartedAt
+	dueAtBefore := task.DueAt
+	statusBefore := task.TaskStatus
 
 	title := strings.TrimSpace(input.TaskTitle)
 	if title == "" {
@@ -495,6 +498,7 @@ func UpdateProjectTask(
 	if affected == 0 {
 		return fmt.Errorf("任务未发生更新")
 	}
+	notifyProjectTaskPlanChanged(ctx, task, statusBefore, startedAtBefore, dueAtBefore)
 	return nil
 }
 
@@ -511,6 +515,8 @@ func AssignProjectTask(
 	if err := requireAssigneeUser(ctx, assigneeID); err != nil {
 		return err
 	}
+	previousAssigneeID := task.AssigneeID
+	previousStatus := task.TaskStatus
 
 	task.AssigneeID = assigneeID
 	task.UpdatedAt = time.Now()
@@ -525,6 +531,7 @@ func AssignProjectTask(
 	if affected == 0 {
 		return fmt.Errorf("任务处理人未发生更新")
 	}
+	notifyReassignedProjectTask(ctx, task, previousAssigneeID, previousStatus)
 	return nil
 }
 

@@ -266,3 +266,58 @@ func RetryDingTalkNotice(ctx context.Context, doer *user_model.User, noticeID in
 	deliverDingTalkNotice(ctx, notice)
 	return odm_model.GetDingTalkNoticeByID(ctx, notice.ID)
 }
+
+// notifyProjectTaskDingTalk is called after the business write has committed.
+// Enqueue errors are logged and never returned to the operator.
+func notifyProjectTaskDingTalk(ctx context.Context, eventType string, task *odm_model.ProjectTask) {
+	if task == nil || task.ID <= 0 {
+		return
+	}
+	err := EnqueueDingTalkTaskNotice(ctx, DingTalkTaskNoticeInput{
+		EventType:       eventType,
+		TaskID:          task.ID,
+		TaskTitle:       task.TaskTitle,
+		RecipientUserID: task.AssigneeID,
+	})
+	if err != nil {
+		log.Warn("DingTalk task notice enqueue failed: task=%d event=%s: %v", task.ID, eventType, err)
+	}
+}
+
+func projectTaskAlreadyReleased(status string) bool {
+	return status != "" && status != odm_model.ProjectTaskStatusPlanned
+}
+
+func odmDateTimeEqual(a, b time.Time) bool {
+	if a.IsZero() && b.IsZero() {
+		return true
+	}
+	if a.IsZero() || b.IsZero() {
+		return false
+	}
+	return a.Unix() == b.Unix()
+}
+
+func notifyReleasedProjectTask(ctx context.Context, task *odm_model.ProjectTask) {
+	notifyProjectTaskDingTalk(ctx, odm_model.DingTalkNoticeEventReleased, task)
+}
+
+func notifyReassignedProjectTask(ctx context.Context, task *odm_model.ProjectTask, previousAssigneeID int64, previousStatus string) {
+	if task == nil || !projectTaskAlreadyReleased(previousStatus) {
+		return
+	}
+	if task.AssigneeID <= 0 || task.AssigneeID == previousAssigneeID {
+		return
+	}
+	notifyProjectTaskDingTalk(ctx, odm_model.DingTalkNoticeEventReassigned, task)
+}
+
+func notifyProjectTaskPlanChanged(ctx context.Context, task *odm_model.ProjectTask, previousStatus string, startedAtBefore, dueAtBefore time.Time) {
+	if task == nil || !projectTaskAlreadyReleased(previousStatus) {
+		return
+	}
+	if odmDateTimeEqual(startedAtBefore, task.StartedAt) && odmDateTimeEqual(dueAtBefore, task.DueAt) {
+		return
+	}
+	notifyProjectTaskDingTalk(ctx, odm_model.DingTalkNoticeEventPlanChanged, task)
+}
