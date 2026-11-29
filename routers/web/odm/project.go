@@ -278,7 +278,7 @@ func ProjectOrderDeliveryCreate(ctx *context.Context) {
 	} else {
 		ctx.Flash.Success("订单交付记录已保存")
 	}
-	projectOrderRedirect(ctx, projectID, orderID)
+	projectOrderRedirect(ctx, projectID, orderID, "order-fulfillment")
 }
 func ProjectOrderPaymentCreate(ctx *context.Context) {
 	projectID, orderID := ctx.PathParamInt64("id"), ctx.PathParamInt64("order_id")
@@ -295,7 +295,7 @@ func ProjectOrderPaymentCreate(ctx *context.Context) {
 	} else {
 		ctx.Flash.Success("收款记录已保存")
 	}
-	projectOrderRedirect(ctx, projectID, orderID)
+	projectOrderRedirect(ctx, projectID, orderID, "order-fulfillment")
 }
 
 // ProjectProductAdd is closed by PRD/SDD §24.7 (the service refuses it):
