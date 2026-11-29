@@ -33,6 +33,8 @@ type Product struct {
 	SchemaVersion int    `xorm:"NOT NULL DEFAULT 0"`
 	ExtJSON       string `xorm:"TEXT"`
 
+	CurrentReleaseID int64 `xorm:"INDEX NOT NULL DEFAULT 0"`
+
 	// Source information for a product derived from a published release.
 	SourceProductID int64  `xorm:"NOT NULL DEFAULT 0 INDEX"`
 	SourceReleaseID int64  `xorm:"NOT NULL DEFAULT 0 INDEX"`

@@ -317,7 +317,7 @@ func approveProductRelease(
 	}
 
 	if release.ReleaseStatus == odm_model.ProductReleaseReleased {
-		return nil
+		return SyncProductCurrentRelease(ctx, version.ProductID, release.ID)
 	}
 
 	if version.ActiveReleaseID != release.ID {
@@ -387,7 +387,7 @@ func approveProductRelease(
 		}
 
 		if current.ReleaseStatus == odm_model.ProductReleaseReleased {
-			return nil
+			return SyncProductCurrentRelease(txCtx, version.ProductID, releaseID)
 		}
 
 		if current.ReleaseStatus != odm_model.ProductReleasePendingApproval {
@@ -430,7 +430,7 @@ func approveProductRelease(
 			return fmt.Errorf("发版完成，但产品版本锁定状态更新失败")
 		}
 
-		return nil
+		return SyncProductCurrentRelease(txCtx, version.ProductID, releaseID)
 	})
 }
 

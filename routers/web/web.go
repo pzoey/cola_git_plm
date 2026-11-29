@@ -577,6 +577,7 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 	m.Post("/odm/projects/{id}/milestones", reqSignIn, odm.ProjectMilestoneCreate)
 	m.Post("/odm/projects/{id}/milestones/{milestone_id}/complete", reqSignIn, odm.ProjectMilestoneComplete)
 	m.Get("/odm/materials", reqSignIn, odm.FrontMaterialList)
+	m.Get("/odm/materials/products/{id}", reqSignIn, odm.FrontCatalogProductDetail)
 	m.Get("/odm/materials/{id}/inquiries/new", reqSignIn, odm.MaterialInquiryNew)
 	m.Post("/odm/materials/{id}/inquiries/new", reqSignIn, odm.MaterialInquiryCreate)
 	m.Post("/odm/materials/{id}/inquiry-status", reqSignIn, odm.MaterialInquiryStatus)

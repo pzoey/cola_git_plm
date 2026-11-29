@@ -514,6 +514,7 @@ func prepareMigrationTasks() []*migration {
 		newMigration(434, "Add ODM category shared schema and material owner", v30.AddODMCategorySharedSchema),
 		newMigration(435, "Add ODM material schema version and ext json", v30.AddODMMaterialSchemaFields),
 		newMigration(436, "Add ODM product and product version schema fields", v30.AddODMProductSchemaFields),
+		newMigration(437, "Add ODM product current formal release pointer", v30.AddODMProductCurrentRelease),
 	}
 	return preparedMigrations
 }

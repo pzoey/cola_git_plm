@@ -31,20 +31,20 @@ func FrontMaterialList(ctx *context.Context) {
 		return
 	}
 	ctx.Data["InquiryStatus"] = inquiryStatus
+	tab := ctx.FormTrim("tab")
+	if tab == "" {
+		tab = odm_service.MaterialLibraryTabMaterials
+	}
 
-	materials, total, err := odm_service.ListMaterialsForUser(ctx, ctx.Doer, odm_model.MaterialListOptions{
-		Keyword: keyword, InquiryStatus: inquiryStatus,
-		Status:   "enabled",
-		Page:     page,
-		PageSize: pageSize,
-	})
+	items, total, err := odm_service.ListMaterialLibrary(ctx, ctx.Doer, tab, keyword, inquiryStatus, page, pageSize)
 	if err != nil {
 		ctx.ServerErrorAuto(err)
 		return
 	}
 
 	ctx.Data["Title"] = "物料库"
-	ctx.Data["Materials"] = materials
+	ctx.Data["LibraryItems"] = items
+	ctx.Data["LibraryTab"] = tab
 	ctx.Data["Keyword"] = keyword
 	ctx.Data["Total"] = total
 	ctx.Data["Page"] = context.NewPagerBuilder(ctx).
@@ -99,4 +99,20 @@ func FrontMaterialDetail(ctx *context.Context) {
 		return
 	}
 	ctx.HTML(http.StatusOK, tplFrontMaterialDetail)
+}
+
+func FrontCatalogProductDetail(ctx *context.Context) {
+	id := ctx.PathParamInt64("id")
+	if id <= 0 {
+		ctx.NotFound()
+		return
+	}
+	detail, err := odm_service.GetCatalogProductDetail(ctx, ctx.Doer, id, ctx.FormInt64("release_id"))
+	if err != nil {
+		ctx.NotFound()
+		return
+	}
+	ctx.Data["Title"] = detail.Product.ProductName
+	ctx.Data["Catalog"] = detail
+	ctx.HTML(http.StatusOK, "odm/catalog_product_detail")
 }
