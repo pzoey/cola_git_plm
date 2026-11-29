@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"gitea.dev/models/db"
 	access_model "gitea.dev/models/perm/access"
 	"gitea.dev/models/repo"
 	unit_model "gitea.dev/models/unit"
@@ -37,6 +38,43 @@ type WorkspaceChangeItem struct {
 	Description string
 	RecordID    int64
 	CreatedAt   time.Time
+}
+
+// loadRequestedCommitWorkspace loads one explicitly requested workspace round.
+// It writes 404 on any mismatch and never creates a draft.
+func loadRequestedCommitWorkspace(ctx *context.Context, productID, versionID, workspaceID int64) (*odm_model.CommitWorkspace, []odm_service.CommitWorkspaceChange) {
+	workspace := new(odm_model.CommitWorkspace)
+	has, err := db.GetEngine(ctx).ID(workspaceID).Get(workspace)
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return nil, nil
+	}
+	if !has || workspace.ProductID != productID || workspace.ProductVersionID != versionID {
+		ctx.NotFound()
+		return nil, nil
+	}
+	version, err := odm_model.GetProductVersionByID(ctx, versionID)
+	if err != nil || version.ProductID != productID {
+		ctx.NotFound()
+		return nil, nil
+	}
+	current, err := isCurrentWorkspaceRound(ctx, ctx.Doer, workspace, version)
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return nil, nil
+	}
+	if !current {
+		ctx.NotFound()
+		return nil, nil
+	}
+	changes := make([]odm_service.CommitWorkspaceChange, 0)
+	if workspace.ChangesJSON != "" {
+		if err := json.Unmarshal([]byte(workspace.ChangesJSON), &changes); err != nil {
+			ctx.ServerErrorAuto(fmt.Errorf("解析工作区文件清单失败: %w", err))
+			return nil, nil
+		}
+	}
+	return workspace, changes
 }
 
 // CommitWorkspace renders the pending engineering file changes.
@@ -86,15 +124,26 @@ func CommitWorkspace(ctx *context.Context) {
 		return
 	}
 
-	workspace, changes, err := odm_service.GetCommitWorkspaceChanges(
-		ctx,
-		ctx.Doer,
-		productID,
-		versionID,
-	)
-	if err != nil {
-		ctx.ServerErrorAuto(err)
-		return
+	var workspace *odm_model.CommitWorkspace
+	var changes []odm_service.CommitWorkspaceChange
+	if workspaceID := ctx.FormInt64("workspace_id"); workspaceID > 0 {
+		// 从工程变更记录进入指定轮次：只读取该记录，不调用 GetOrCreate，
+		// 确认它就是当前版本会打开的、仍可办理的那一轮，否则 404。
+		workspace, changes = loadRequestedCommitWorkspace(ctx, productID, versionID, workspaceID)
+		if ctx.Written() {
+			return
+		}
+	} else {
+		workspace, changes, err = odm_service.GetCommitWorkspaceChanges(
+			ctx,
+			ctx.Doer,
+			productID,
+			versionID,
+		)
+		if err != nil {
+			ctx.ServerErrorAuto(err)
+			return
+		}
 	}
 
 	ctx.Data["Title"] = "待提交工程资料"
@@ -103,6 +152,32 @@ func CommitWorkspace(ctx *context.Context) {
 	ctx.Data["Workspace"] = workspace
 	ctx.Data["Changes"] = changes
 	ctx.Data["WorkspaceStatusLabel"] = odm_service.WorkspaceStatusLabel(workspace.Status)
+	if workspace.TaskID > 0 {
+		// 与任务详情、工程变更记录一致：按任务读取权限决定是否给链接。
+		taskTitle := workspace.TaskTitle
+		taskReadable, taskDenied := false, false
+		if task, taskErr := odm_service.GetProjectTaskByID(ctx, workspace.TaskID); taskErr == nil {
+			readable, err := odm_service.CanReadProjectTask(ctx, ctx.Doer, task)
+			if err != nil {
+				ctx.ServerErrorAuto(err)
+				return
+			}
+			if readable {
+				taskReadable = true
+				if taskTitle == "" {
+					taskTitle = task.TaskTitle
+				}
+			} else {
+				taskDenied = true
+			}
+		}
+		if taskTitle == "" {
+			taskTitle = fmt.Sprintf("任务 #%d", workspace.TaskID)
+		}
+		ctx.Data["WorkspaceTaskTitle"] = taskTitle
+		ctx.Data["WorkspaceTaskReadable"] = taskReadable
+		ctx.Data["WorkspaceTaskDenied"] = taskDenied
+	}
 
 	// 当前产品版本是否存在进行中的发版任务。
 	hasActiveRelease, err := odm_service.HasActiveProductRelease(

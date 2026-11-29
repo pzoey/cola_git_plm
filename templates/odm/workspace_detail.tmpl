@@ -24,7 +24,7 @@
 			<div class="odm-page-actions">
 				<a class="ui button" href="{{$productPath}}/workspaces?version_id={{.Workspace.ProductVersionID}}">{{svg "octicon-arrow-left"}} 返回工程变更记录</a>
 				<a class="ui button" href="{{$productPath}}?tab=files&amp;version_id={{.Workspace.ProductVersionID}}">返回产品</a>
-				{{if .CanEditWorkspace}}<a class="ui primary button" href="{{$productPath}}/workspace?version_id={{.Workspace.ProductVersionID}}">进入工作区</a>{{end}}
+				{{if and .CanEditWorkspace .CanEnterWorkspace}}<a class="ui primary button" href="{{$productPath}}/workspace?version_id={{.Workspace.ProductVersionID}}&amp;workspace_id={{.Workspace.ID}}">进入工作区</a>{{end}}
 			</div>
 		</div>
 

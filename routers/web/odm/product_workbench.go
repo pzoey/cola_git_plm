@@ -1,15 +1,63 @@
 package odm
 
 import (
+	stdcontext "context"
 	"encoding/json"
 	"fmt"
 	"net/http"
 
 	"gitea.dev/models/db"
 	odm_model "gitea.dev/models/odm"
+	user_model "gitea.dev/models/user"
 	"gitea.dev/services/context"
 	odm_service "gitea.dev/services/odm"
 )
+
+// isWorkspaceActionableStatus lists the statuses the workspace page can still
+// edit, submit or recover.
+func isWorkspaceActionableStatus(status string) bool {
+	switch status {
+	case odm_service.ODMWorkspaceStatusOpen,
+		odm_service.ODMWorkspaceStatusCommitting,
+		odm_service.ODMWorkspaceStatusRecoveryRequired:
+		return true
+	default:
+		return false
+	}
+}
+
+// isCurrentWorkspaceRound reports whether opening the version workspace would
+// show exactly this record, without switching to or creating another round.
+// It mirrors the read side of GetCommitWorkspaceForDisplay: the active slot
+// first; otherwise the owner's single open draft. It never writes.
+func isCurrentWorkspaceRound(ctx stdcontext.Context, doer *user_model.User, w *odm_model.CommitWorkspace, version *odm_model.ProductVersion) (bool, error) {
+	if doer == nil || w == nil || version == nil {
+		return false, nil
+	}
+	if w.ProductID != version.ProductID || w.ProductVersionID != version.ID {
+		return false, nil
+	}
+	if w.OwnerUserID != doer.ID || !isWorkspaceActionableStatus(w.Status) {
+		return false, nil
+	}
+	if odm_service.EnsureUserCanWriteProductVersion(ctx, doer, w.ProductID, w.ProductVersionID) != nil {
+		return false, nil
+	}
+	if version.ActiveWorkspaceID != 0 {
+		return version.ActiveWorkspaceID == w.ID, nil
+	}
+	if w.Status != odm_service.ODMWorkspaceStatusOpen {
+		return false, nil
+	}
+	// Same condition as GetOrCreateCommitWorkspace.
+	rows := make([]*odm_model.CommitWorkspace, 0, 2)
+	if err := db.GetEngine(ctx).Cols("id").
+		Where("product_version_id = ? AND owner_user_id = ? AND status = ?", version.ID, doer.ID, odm_service.ODMWorkspaceStatusOpen).
+		Limit(2).Find(&rows); err != nil {
+		return false, err
+	}
+	return len(rows) == 1 && rows[0].ID == w.ID, nil
+}
 
 func ProductWorkspaceHistory(ctx *context.Context) {
 	productID := ctx.PathParamInt64("id")
@@ -114,5 +162,12 @@ func ProductWorkspaceDetail(ctx *context.Context) {
 	ctx.Data["FileChanges"] = files
 	ctx.Data["BOMChanges"] = bom
 	ctx.Data["CanEditWorkspace"] = ctx.Doer.ID == w.OwnerUserID && odm_service.EnsureUserCanWriteProductVersion(ctx, ctx.Doer, w.ProductID, w.ProductVersionID) == nil
+	// 「进入工作区」只在确认打开的就是这一轮、且仍可办理时显示。
+	canEnter, err := isCurrentWorkspaceRound(ctx, ctx.Doer, w, version)
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+	ctx.Data["CanEnterWorkspace"] = canEnter
 	ctx.HTML(http.StatusOK, "odm/workspace_detail")
 }

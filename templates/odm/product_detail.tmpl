@@ -44,7 +44,7 @@
                             </div>
                             <div class="tw-flex tw-items-center tw-gap-2 tw-flex-wrap">
                                 {{if .CanWriteCode}}
-                                    <a class="ui primary button" href="{{AppSubUrl}}/odm/products/{{.Product.ID}}/workspace?version_id={{.CurrentVersionID}}">
+                                    <a class="ui primary button" href="{{AppSubUrl}}/odm/products/{{.Product.ID}}/workspace?version_id={{.CurrentVersionID}}&amp;tab={{if eq .ActiveTab "bom"}}bom{{else}}files{{end}}">
                                         {{svg "octicon-git-commit"}} 工程变更
                                     </a>
                                     {{if .HasPendingRelease}}
