@@ -58,9 +58,11 @@ func StageWorkspaceMaterial(ctx context.Context, doer *user_model.User, productI
 		if err := validateMaterialReferences(tx, input, 0, 0); err != nil {
 			return err
 		}
-		if _, err := buildWizardAttributeValues(tx, input.CategoryID, "material", nil, input.Attributes); err != nil {
+		extension, err := resolveMaterialExtension(tx, input, nil)
+		if err != nil {
 			return err
 		}
+		FreezeMaterialSchema(&input, extension)
 		exists, err := db.GetEngine(tx).Where("material_code = ?", input.MaterialCode).Exist(new(odm_model.Material))
 		if err != nil {
 			return err
@@ -134,7 +136,7 @@ func validateWorkspaceMaterials(ctx context.Context, w *odm_model.CommitWorkspac
 		if err := validateMaterialReferences(ctx, d.Input, 0, 0); err != nil {
 			return err
 		}
-		if _, err := buildWizardAttributeValues(ctx, d.Input.CategoryID, "material", nil, d.Input.Attributes); err != nil {
+		if _, err := resolveMaterialExtension(ctx, d.Input, nil); err != nil {
 			return err
 		}
 		exists, err := db.GetEngine(ctx).Where("material_code = ?", d.Input.MaterialCode).Exist(new(odm_model.Material))

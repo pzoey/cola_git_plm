@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"net/url"
 	"strings"
 
 	"gitea.dev/models/db"
@@ -31,6 +32,10 @@ type MaterialInput struct {
 	Status               string
 	Remark               string
 	Attributes           map[int64]string
+	SchemaVersion        int            `json:"schema_version,omitempty"`
+	ExtJSON              string         `json:"ext_json,omitempty"`
+	ExtValues            map[string]any `json:"ext_values,omitempty"`
+	ExtForm              url.Values     `json:"-"`
 	// CreatedBy is the initiator of the create. It starts the approval instance
 	// and is filled by every create entry point.
 	CreatedBy int64
@@ -217,10 +222,11 @@ func createMaterialRecord(ctx context.Context, input MaterialInput, draftKey *st
 		return nil, err
 	}
 
-	attributeValues, err := buildWizardAttributeValues(ctx, input.CategoryID, "material", nil, input.Attributes)
+	extension, err := resolveMaterialExtension(ctx, input, nil)
 	if err != nil {
 		return nil, err
 	}
+	attributeValues := extension.AttributeValues
 
 	initiator, err := approvalInitiatorOf(ctx, input.CreatedBy)
 	if err != nil {
@@ -251,17 +257,21 @@ func createMaterialRecord(ctx context.Context, input MaterialInput, draftKey *st
 				Status:               input.Status,
 				Remark:               input.Remark,
 				IsApproved:           !pending,
+				SchemaVersion:        extension.Version,
+				ExtJSON:              extension.ExtJSON,
 			}
 
 			if err := odm_model.CreateMaterial(txCtx, material); err != nil {
 				return 0, "", err
 			}
 
-			for _, value := range attributeValues {
-				value.MaterialID = material.ID
-			}
-			if err := odm_model.CreateAttributeValues(txCtx, attributeValues); err != nil {
-				return 0, "", err
+			if !extension.UseSchema {
+				for _, value := range attributeValues {
+					value.MaterialID = material.ID
+				}
+				if err := odm_model.CreateAttributeValues(txCtx, attributeValues); err != nil {
+					return 0, "", err
+				}
 			}
 			result = material
 			return material.ID, material.MaterialName, nil
@@ -292,9 +302,16 @@ func UpdateMaterial(ctx context.Context, id int64, input MaterialInput) error {
 		return err
 	}
 
+	extension, err := resolveMaterialExtension(ctx, input, material)
+	if err != nil {
+		return err
+	}
+
 	return db.WithTx(ctx, func(txCtx context.Context) error {
-		if err := saveEditableAttributes(txCtx, input.CategoryID, "material", id, input.Attributes); err != nil {
-			return err
+		if !extension.UseSchema {
+			if err := saveEditableAttributes(txCtx, input.CategoryID, "material", id, input.Attributes); err != nil {
+				return err
+			}
 		}
 
 		// 更新物料主数据。
@@ -314,6 +331,8 @@ func UpdateMaterial(ctx context.Context, id int64, input MaterialInput) error {
 		material.StorageCondition = input.StorageCondition
 		material.Status = input.Status
 		material.Remark = input.Remark
+		material.SchemaVersion = extension.Version
+		material.ExtJSON = extension.ExtJSON
 
 		if err := odm_model.UpdateMaterial(txCtx, material); err != nil {
 			return err

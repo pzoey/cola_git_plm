@@ -41,6 +41,9 @@ type Material struct {
 
 	IsApproved bool `xorm:"NOT NULL DEFAULT true"`
 
+	SchemaVersion int    `xorm:"NOT NULL DEFAULT 0"`
+	ExtJSON       string `xorm:"TEXT"`
+
 	CreatedAt time.Time `xorm:"created"`
 	UpdatedAt time.Time `xorm:"updated"`
 
@@ -183,6 +186,8 @@ func UpdateMaterial(ctx context.Context, material *Material) error {
 			"storage_condition",
 			"status",
 			"remark",
+			"schema_version",
+			"ext_json",
 		).
 		Update(material)
 	if err != nil {

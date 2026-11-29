@@ -270,6 +270,10 @@ func loadMaterialEditData(
 
 	ctx.Data["PageIsAdminODMMaterials"] = true
 
+	if err := attachMaterialSchemaForm(ctx, material, selectedCategoryID); err != nil {
+		return err
+	}
+
 	return attachMaterialCategoryOwner(ctx, selectedCategoryID)
 }
 
@@ -314,10 +318,17 @@ func renderMaterialInputError(ctx *context.Context, original *odm_model.Material
 		SupplierMaterialCode: input.SupplierMaterialCode, Brand: input.Brand, ShelfLifeDays: input.ShelfLifeDays,
 		PurchasePrice: input.PurchasePrice, Currency: input.Currency, MinPurchaseQty: input.MinPurchaseQty,
 		StorageCondition: input.StorageCondition, Status: input.Status, Remark: input.Remark,
+		SchemaVersion: input.SchemaVersion, ExtJSON: input.ExtJSON,
 	}
 	if original != nil {
 		material.ID = original.ID
 		material.MaterialCode = original.MaterialCode
+		material.SchemaVersion = original.SchemaVersion
+		material.ExtJSON = original.ExtJSON
+		if input.CategoryID == original.CategoryID && original.SchemaVersion > 0 {
+			material.SchemaVersion = original.SchemaVersion
+			material.ExtJSON = original.ExtJSON
+		}
 	}
 	ctx.Data["ErrorMsg"] = inputErr.Error()
 	if err := loadMaterialEditData(ctx, material, input.CategoryID, input.Attributes); err != nil {
@@ -395,6 +406,7 @@ func readMaterialInput(ctx *context.Context) (odm_service.MaterialInput, error) 
 	if err := ctx.Req.ParseForm(); err != nil {
 		return input, err
 	}
+	input.ExtForm = ctx.Req.PostForm
 
 	if price, err := strconv.ParseFloat(ctx.FormTrim("purchase_price"), 64); err == nil {
 		input.PurchasePrice = price
@@ -443,5 +455,19 @@ func attachMaterialCategoryOwner(ctx *context.Context, categoryID int64) error {
 		return err
 	}
 	ctx.Data["MaterialCategoryOwner"] = owner
+	return nil
+}
+
+func attachMaterialSchemaForm(ctx *context.Context, material *odm_model.Material, selectedCategoryID int64) error {
+	section, err := odm_service.MaterialExtForm(ctx, material, selectedCategoryID, ctx.Req.PostForm, nil)
+	if err != nil {
+		return err
+	}
+	if section == nil {
+		return nil
+	}
+	ctx.Data["MaterialUseSchema"] = true
+	ctx.Data["MaterialExtSection"] = section
+	ctx.Data["MaterialAttributeFields"] = []odm_service.WizardAttribute{}
 	return nil
 }

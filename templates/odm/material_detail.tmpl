@@ -121,7 +121,21 @@
 						<div class="odm-kv-value">{{if gt .Material.MinPurchaseQty 0.0}}<strong>{{.Material.MinPurchaseQty}}{{if .Material.Unit}} {{.Material.Unit}}{{end}}</strong>{{else}}<span class="text grey">未填写</span>{{end}}</div>
 					</div>
 					<div class="ui divider"></div>
-					<h4 class="ui header">分类扩展属性</h4>
+					<h4 class="ui header">分类扩展属性{{if and .MaterialExtView (gt .MaterialExtView.SchemaVersion 0)}} <span class="tw-text-sm tw-font-normal">Schema v{{.MaterialExtView.SchemaVersion}}</span>{{end}}</h4>
+					{{if and .MaterialExtView (gt .MaterialExtView.SchemaVersion 0)}}
+						{{if .MaterialExtView.Error}}
+							<div class="ui warning message" role="alert">该物料保存的 Schema 版本无法读取：{{.MaterialExtView.Error}}</div>
+						{{else}}
+							{{range .MaterialExtView.Fields}}
+								<div class="odm-kv-row">
+									<div class="odm-kv-label">{{.Label}}</div>
+									<div class="odm-kv-value">{{if .Value}}<strong>{{.Value}}</strong>{{else}}<span class="text grey">未填写</span>{{end}}</div>
+								</div>
+							{{else}}
+								<div class="text grey">当前 Schema 版本没有扩展字段</div>
+							{{end}}
+						{{end}}
+					{{else}}
 					{{range .MaterialAttributes}}
 						<div class="odm-kv-row">
 							<div class="odm-kv-label">{{.AttributeName}}</div>
@@ -131,6 +145,7 @@
 						</div>
 					{{else}}
 						<div class="text grey">当前物料分类暂无可显示的扩展属性</div>
+					{{end}}
 					{{end}}
 					{{if .Material.Remark}}
 						<div class="odm-kv-row">

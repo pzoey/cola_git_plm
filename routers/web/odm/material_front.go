@@ -81,6 +81,7 @@ func FrontMaterialDetail(ctx *context.Context) {
 	ctx.Data["Material"] = material
 	ctx.Data["Participations"] = participations
 	ctx.Data["MaterialAttributes"] = attributes
+	ctx.Data["MaterialExtView"] = odm_service.MaterialExtForDisplay(ctx, material)
 	files, err := odm_service.ListMaterialFiles(ctx, id, 0, 0)
 	if err != nil {
 		ctx.ServerErrorAuto(err)
