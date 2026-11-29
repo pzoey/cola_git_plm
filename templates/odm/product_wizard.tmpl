@@ -26,7 +26,7 @@
    <a class="odm-wizard-mode-card {{if eq .WizardMode "upgrade"}}is-selected{{end}}" href="{{AppSubUrl}}/odm/products/new?mode=upgrade" {{if eq .WizardMode "upgrade"}}aria-current="step"{{end}}>
     <span class="odm-wizard-mode-icon">{{svg "octicon-git-branch" 24}}</span>
     <span class="odm-wizard-mode-heading">升级现有产品</span>
-    <span class="odm-wizard-mode-copy">选择已有产品和正式发布基线，在原产品下建立新版本。</span>
+    <span class="odm-wizard-mode-copy">选择已有产品和来源（正式发布、配置分支或提交），在原产品下建立新版本。</span>
     <span class="odm-wizard-mode-result">结果：原产品 + 新版本</span>
     <span class="odm-wizard-mode-action">选择需要升级的产品 {{svg "octicon-arrow-right"}}</span>
    </a>
@@ -43,7 +43,7 @@
     <div class="odm-project-table-heading">
      <div>
       <h2 id="odm-wizard-source-title">{{if eq .WizardMode "upgrade"}}选择需要升级的产品{{else}}选择派生来源产品{{end}}</h2>
-      <p>第 1 步：选择有权访问的来源产品。下一步将选择正式发布基线并填写资料。</p>
+      <p>第 1 步：选择有权访问的来源产品。下一步将选择配置来源并填写资料。</p>
      </div>
     </div>
     <form class="odm-project-filter-panel odm-wizard-search" method="get" action="{{AppSubUrl}}/odm/products/new" role="search">

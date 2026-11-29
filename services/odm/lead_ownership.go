@@ -6,6 +6,8 @@ package odm
 import (
 	"context"
 	"fmt"
+	"sort"
+	"time"
 
 	odm_model "gitea.dev/models/odm"
 	user_model "gitea.dev/models/user"
@@ -300,15 +302,32 @@ func listOwnershipTasks(ctx context.Context, doer *user_model.User, cond builder
 // LeadProductPlan is the「产品方案」tab of a lead: the bound product
 // repository and the branches / configuration versions the doer may see.
 type LeadProductPlan struct {
-	ProductID     int64
-	ProductName   string
-	ProductCode   string
-	StatusLabel   string
-	Bound         bool
-	CanRead       bool
-	Versions      []*odm_model.ProductVersion
-	Total         int64
-	LegacyVersion string
+	ProductID       int64
+	ProductName     string
+	ProductCode     string
+	StatusLabel     string
+	Bound           bool
+	CanRead         bool
+	CanCreateConfig bool
+	Versions        []*odm_model.ProductVersion
+	Releases        []*LeadProductRelease
+	Total           int64
+	LegacyVersion   string
+}
+
+// LeadProductRelease is a formal release shown on the lead「产品方案」tab,
+// including the frozen price tiers captured at release time (T11).
+type LeadProductRelease struct {
+	ReleaseID      int64
+	VersionID      int64
+	VersionCode    string
+	VersionName    string
+	ReleaseVersion string
+	GitTag         string
+	CommitSHA      string
+	ReleasedAt     time.Time
+	UnitCost       string
+	PriceTiers     []*odm_model.ProductReleasePriceTier
 }
 
 // GetLeadProductPlan loads one page of the readable versions of the lead's
@@ -317,7 +336,7 @@ func GetLeadProductPlan(ctx context.Context, doer *user_model.User, lead *odm_mo
 	if lead == nil {
 		return nil, fmt.Errorf("线索不存在")
 	}
-	plan := &LeadProductPlan{ProductID: lead.ProductID, Bound: lead.ProductID > 0, Versions: []*odm_model.ProductVersion{}}
+	plan := &LeadProductPlan{ProductID: lead.ProductID, Bound: lead.ProductID > 0, Versions: []*odm_model.ProductVersion{}, Releases: []*LeadProductRelease{}}
 	if lead.ProductVersionID > 0 {
 		if ok, err := CanUserReadProductVersion(ctx, doer, lead.ProductVersionID); err == nil && ok {
 			if version, err := odm_model.GetProductVersionByID(ctx, lead.ProductVersionID); err == nil {
@@ -347,10 +366,20 @@ func GetLeadProductPlan(ctx context.Context, doer *user_model.User, lead *odm_mo
 	plan.ProductName = product.ProductName
 	plan.ProductCode = product.ProductCode
 	plan.StatusLabel = productStatusLabel(product.ProductStatus)
+	canCreate, err := CanUserCreateProductConfig(ctx, doer, lead.ProductID)
+	if err != nil {
+		return nil, err
+	}
+	plan.CanCreateConfig = canCreate
 	versions, err := ListReadableProductVersions(ctx, doer, lead.ProductID)
 	if err != nil {
 		return nil, err
 	}
+	releases, err := listLeadFormalReleases(ctx, versions)
+	if err != nil {
+		return nil, err
+	}
+	plan.Releases = releases
 	plan.Total = int64(len(versions))
 	if page <= 0 {
 		page = 1
@@ -376,4 +405,56 @@ func productVersionLabel(version *odm_model.ProductVersion) string {
 		label += "（" + version.BranchName + "）"
 	}
 	return label
+}
+
+func listLeadFormalReleases(ctx context.Context, versions []*odm_model.ProductVersion) ([]*LeadProductRelease, error) {
+	items := make([]*LeadProductRelease, 0)
+	if len(versions) == 0 {
+		return items, nil
+	}
+	byVersion := make(map[int64]*odm_model.ProductVersion, len(versions))
+	releases := make([]*odm_model.ProductRelease, 0)
+	for _, version := range versions {
+		if version == nil || version.ID <= 0 {
+			continue
+		}
+		byVersion[version.ID] = version
+		records, err := ListProductReleases(ctx, version.ID)
+		if err != nil {
+			return nil, err
+		}
+		for _, release := range records {
+			if release != nil && release.ReleaseStatus == odm_model.ProductReleaseReleased {
+				releases = append(releases, release)
+			}
+		}
+	}
+	if err := FillReleaseCostSnapshots(ctx, releases); err != nil {
+		return nil, err
+	}
+	for _, release := range releases {
+		version := byVersion[release.ProductVersionID]
+		item := &LeadProductRelease{
+			ReleaseID:      release.ID,
+			VersionID:      release.ProductVersionID,
+			ReleaseVersion: release.ReleaseVersion,
+			GitTag:         release.GitTag,
+			CommitSHA:      release.CommitSHA,
+			ReleasedAt:     release.ReleasedAt,
+			UnitCost:       release.UnitCost,
+			PriceTiers:     release.PriceTiers,
+		}
+		if version != nil {
+			item.VersionCode = version.VersionCode
+			item.VersionName = version.VersionName
+		}
+		items = append(items, item)
+	}
+	sort.SliceStable(items, func(i, j int) bool {
+		if !items[i].ReleasedAt.Equal(items[j].ReleasedAt) {
+			return items[i].ReleasedAt.After(items[j].ReleasedAt)
+		}
+		return items[i].ReleaseID > items[j].ReleaseID
+	})
+	return items, nil
 }

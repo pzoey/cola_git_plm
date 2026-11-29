@@ -27,7 +27,9 @@ type productWizardForm struct {
 	VersionCode        string
 	VersionName        string
 	VersionDescription string
+	SourceType         string
 	ReleaseID          int64
+	CommitSHA          string
 	Attributes         map[int64]string
 	VersionAttributes  map[int64]string
 }
@@ -120,7 +122,8 @@ func readProductWizardForm(ctx *context.Context) (*productWizardForm, error) {
 		ProductName: ctx.FormString("product_name"), ProductCode: ctx.FormString("product_code"),
 		CategoryID: ctx.FormInt64("category_id"), Description: ctx.FormString("description"),
 		VersionCode: ctx.FormString("version_code"), VersionName: ctx.FormString("version_name"),
-		VersionDescription: ctx.FormString("version_description"), ReleaseID: ctx.FormInt64("release_id"),
+		VersionDescription: ctx.FormString("version_description"), SourceType: ctx.FormTrim("source_type"),
+		ReleaseID: ctx.FormInt64("release_id"), CommitSHA: ctx.FormTrim("commit_sha"),
 	}
 	var err error
 	form.Attributes, err = readWizardAttributes(ctx, "attributes")
@@ -271,23 +274,67 @@ func renderProductEvolution(ctx *context.Context, productID int64, mode string, 
 		return
 	}
 	if form == nil {
-		form = &productWizardForm{ReleaseID: ctx.FormInt64("release_id")}
+		form = &productWizardForm{
+			SourceType: ctx.FormTrim("source_type"),
+			ReleaseID:  ctx.FormInt64("release_id"),
+			CommitSHA:  ctx.FormTrim("commit_sha"),
+		}
 	}
-	// A release is selected explicitly. This also preserves it after a failed POST.
+	sourceType, err := odm_service.NormalizeProductVersionSourceType(form.SourceType)
+	if err != nil {
+		ctx.NotFound()
+		return
+	}
+	form.SourceType = sourceType
+	if mode == "derive" {
+		sourceType = odm_service.ProductVersionSourceRelease
+		form.SourceType = sourceType
+	}
+
 	var savedVersionValues []*odm_model.AttributeValue
-	if form.ReleaseID > 0 {
-		source, err := odm_service.GetProductReleaseSource(ctx, productID, form.ReleaseID)
-		if err != nil || (sourceVersionID > 0 && source.Version.ID != sourceVersionID) {
-			if err == nil {
-				err = fmt.Errorf("正式发布记录不属于所选研发版本")
+	wizardReady := false
+	if mode == "derive" {
+		// Derive stays release-only. A release is selected explicitly and
+		// preserved after a failed POST.
+		if form.ReleaseID > 0 {
+			source, err := odm_service.GetProductReleaseSource(ctx, productID, form.ReleaseID)
+			if err != nil || (sourceVersionID > 0 && source.Version.ID != sourceVersionID) {
+				if err == nil {
+					err = fmt.Errorf("正式发布记录不属于所选研发版本")
+				}
+				ctx.Flash.Error(err.Error(), true)
+				form.ReleaseID = 0
+			} else {
+				savedVersionValues, err = odm_service.ListVersionAttributeValues(ctx, source.Version.ID)
+				if err != nil {
+					ctx.ServerErrorAuto(err)
+					return
+				}
+				wizardReady = true
 			}
-			ctx.Flash.Error(err.Error(), true)
-			form.ReleaseID = 0
-		} else {
-			savedVersionValues, err = odm_service.ListVersionAttributeValues(ctx, source.Version.ID)
+		}
+	} else {
+		switch sourceType {
+		case odm_service.ProductVersionSourceRelease:
+			wizardReady = form.ReleaseID > 0
+		case odm_service.ProductVersionSourceBranch:
+			wizardReady = sourceVersionID > 0 && validVersion
+		case odm_service.ProductVersionSourceSHA:
+			wizardReady = form.CommitSHA != ""
+		}
+		if wizardReady {
+			source, err := odm_service.ResolveProductConfigSource(ctx, ctx.Doer, productID, sourceType, form.ReleaseID, sourceVersionID, form.CommitSHA)
 			if err != nil {
-				ctx.ServerErrorAuto(err)
-				return
+				ctx.Flash.Error(err.Error(), true)
+				wizardReady = false
+			} else {
+				savedVersionValues, err = odm_service.ListVersionAttributeValues(ctx, source.Version.ID)
+				if err != nil {
+					ctx.ServerErrorAuto(err)
+					return
+				}
+				form.CommitSHA = source.CommitSHA
+				ctx.Data["ResolvedSource"] = source
 			}
 		}
 	}
@@ -311,7 +358,7 @@ func renderProductEvolution(ctx *context.Context, productID int64, mode string, 
 	}
 	ctx.Data["Title"] = "升级现有产品"
 	ctx.Data["WizardTitle"] = "升级现有产品"
-	ctx.Data["WizardDescription"] = "以正式发布版本为基线，创建原产品的新研发版本。"
+	ctx.Data["WizardDescription"] = "以来源正式发布、已有配置分支或指定提交为基线，在原产品下创建新的并行配置版本。"
 	if mode == "derive" {
 		ctx.Data["Title"] = "派生新产品"
 		ctx.Data["WizardTitle"] = "派生新产品"
@@ -321,10 +368,12 @@ func renderProductEvolution(ctx *context.Context, productID int64, mode string, 
 	ctx.Data["WizardReturnURL"] = setting.AppSubURL + fmt.Sprintf("/odm/products/%d?version_id=%d", productID, sourceVersionID)
 	ctx.Data["Product"] = product
 	ctx.Data["Form"] = form
+	ctx.Data["SourceType"] = sourceType
 	ctx.Data["SourceVersionID"] = sourceVersionID
+	ctx.Data["SourceVersions"] = versions
 	ctx.Data["Releases"] = releases
 	ctx.Data["VersionAttributes"] = versionFields
-	ctx.Data["WizardReady"] = form.ReleaseID > 0
+	ctx.Data["WizardReady"] = wizardReady
 	if mode == "derive" {
 		ctx.HTML(status, tplProductDerive)
 	} else {
@@ -344,15 +393,16 @@ func ProductVersionFromReleaseCreate(ctx *context.Context) {
 		form.VersionDescription = ctx.FormString("description")
 	}
 	version, err := odm_service.CreateProductVersionFromRelease(ctx, ctx.Doer, odm_service.ProductVersionFromReleaseInput{
-		ProductID: ctx.PathParamInt64("id"), ReleaseID: form.ReleaseID,
-		SourceVersionID: ctx.FormInt64("source_version_id"), VersionCode: form.VersionCode,
-		VersionName: form.VersionName, Description: form.VersionDescription, Attributes: form.VersionAttributes,
+		ProductID: ctx.PathParamInt64("id"), SourceType: form.SourceType, ReleaseID: form.ReleaseID,
+		CommitSHA: form.CommitSHA, SourceVersionID: ctx.FormInt64("source_version_id"),
+		VersionCode: form.VersionCode, VersionName: form.VersionName,
+		Description: form.VersionDescription, Attributes: form.VersionAttributes,
 	})
 	if version != nil {
 		if err != nil {
 			ctx.Flash.Error(err.Error())
 		} else {
-			ctx.Flash.Success("升级版本创建成功。")
+			ctx.Flash.Success("配置版本创建成功。")
 		}
 		ctx.Redirect(setting.AppSubURL + fmt.Sprintf("/odm/products/%d?version_id=%d", version.ProductID, version.ID))
 		return

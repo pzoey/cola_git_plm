@@ -3,23 +3,25 @@
  <div class="ui container odm-upgrade-container">
   {{template "odm/product_wizard_header" .}}
   {{template "base/alert" .}}
-  <div class="odm-upgrade-intro"><strong>在原产品下创建新研发版本</strong><span>产品主档及工程仓库保持不变；新版本以选定的正式发布为基线，继承该次发布的 BOM。</span></div>
-  <div class="odm-upgrade-baseline">{{template "odm/product_wizard_baseline" .}}</div>
+  <div class="odm-upgrade-intro"><strong>在原产品下创建并行配置版本</strong><span>产品主档及工程仓库保持不变；新版本以来源正式发布、已有配置分支或指定提交为基线，复制来源的正式 BOM，并建立仅包含创建人的独立团队。</span></div>
+  <div class="odm-upgrade-baseline">{{template "odm/product_wizard_upgrade_source" .}}</div>
   {{if .WizardReady}}
    <form class="ui form odm-product-wizard-form odm-upgrade-form" method="post" action="{{AppSubUrl}}/odm/products/{{.Product.ID}}/versions">
     {{.CsrfTokenHtml}}
+    <input type="hidden" name="source_type" value="{{.SourceType}}">
     <input type="hidden" name="source_version_id" value="{{.SourceVersionID}}">
     <input type="hidden" name="release_id" value="{{.Form.ReleaseID}}">
+    <input type="hidden" name="commit_sha" value="{{.Form.CommitSHA}}">
     <div class="odm-upgrade-version">{{template "odm/product_wizard_version_fields" .}}</div>
-    <div class="odm-upgrade-note">{{svg "octicon-info" 16}} 创建后将进入新研发版本详情。版本编号为必填项；正式发布基线创建后不可在此表单中修改。</div>
+    <div class="odm-upgrade-note">{{svg "octicon-info" 16}} 创建后将进入新配置版本详情。版本编号为必填项；来源基线创建后不可在此表单中修改。</div>
     <div class="odm-upgrade-actions">
      <a class="ui button" href="{{.WizardReturnURL}}">取消并返回产品</a>
      <a class="ui button" href="{{AppSubUrl}}/odm/products/new?mode=upgrade">重新选择产品</a>
-     <button class="ui primary button" type="submit">{{svg "octicon-git-branch" 16}} 创建升级版本</button>
+     <button class="ui primary button" type="submit">{{svg "octicon-git-branch" 16}} 创建配置版本</button>
     </div>
    </form>
   {{else}}
-   <div class="odm-upgrade-empty"><strong>{{if .Releases}}尚未选定正式发布基线{{else}}没有可用的正式发布基线{{end}}</strong><p>{{if .Releases}}请在上方选择发布记录并点击“使用此发布基线”，然后填写新版本信息。{{else}}请先为来源产品完成正式发布，或返回选择其他来源产品。{{end}}</p></div>
+   <div class="odm-upgrade-empty"><strong>尚未选定配置来源</strong><p>请在上方选择正式发布、已有配置分支或提交 SHA，确认基线后再填写新版本信息。没有正式发布时，可以从已有配置分支创建并行版本。</p></div>
    <div class="odm-upgrade-actions"><a class="ui button" href="{{.WizardReturnURL}}">取消并返回产品</a><a class="ui button" href="{{AppSubUrl}}/odm/products/new?mode=upgrade">重新选择产品</a></div>
   {{end}}
  </div>

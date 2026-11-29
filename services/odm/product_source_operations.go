@@ -16,7 +16,9 @@ import (
 
 type ProductVersionFromReleaseInput struct {
 	ProductID       int64
+	SourceType      string
 	ReleaseID       int64
+	CommitSHA       string
 	VersionCode     string
 	VersionName     string
 	Description     string
@@ -41,7 +43,8 @@ type DeriveProductInput struct {
 }
 
 // CreateProductVersionFromRelease creates a new development version
-// from an immutable published release.
+// from a published release, a readable configuration branch, or a
+// verified commit SHA in the same product repository.
 func CreateProductVersionFromRelease(
 	ctx context.Context,
 	doer *user_model.User,
@@ -70,12 +73,16 @@ func CreateProductVersionFromRelease(
 		return nil, err
 	}
 	defer releaseLock()
-	source, err := GetProductReleaseSource(ctx, input.ProductID, input.ReleaseID)
+	source, err := ResolveProductConfigSource(
+		ctx,
+		doer,
+		input.ProductID,
+		input.SourceType,
+		input.ReleaseID,
+		input.SourceVersionID,
+		input.CommitSHA,
+	)
 	if err != nil {
-		return nil, err
-	}
-
-	if err := ensureWizardSourcePermission(ctx, doer, source, input.SourceVersionID); err != nil {
 		return nil, err
 	}
 
@@ -98,11 +105,11 @@ func CreateProductVersionFromRelease(
 
 	branchName := "odm/" + input.VersionCode
 
-	branch, err := CreateBranchFromRelease(
+	branch, err := createProductBranchFromCommit(
 		ctx,
 		doer,
-		source,
 		source.Repository,
+		source.CommitSHA,
 		branchName,
 	)
 	if err != nil {
@@ -118,7 +125,9 @@ func CreateProductVersionFromRelease(
 		VersionStatus:   "development",
 		Description:     input.Description,
 		CreatedBy:       doer.ID,
-		SourceReleaseID: source.Release.ID,
+		SourceReleaseID: source.SourceReleaseID,
+		SourceVersionID: source.SourceVersionID,
+		SourceCommitSHA: source.CommitSHA,
 	}
 
 	err = db.WithTx(ctx, func(txCtx context.Context) error {

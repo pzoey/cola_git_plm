@@ -41,8 +41,8 @@
 				{{if eq .ActiveTab "product"}}
 				<div class="ui bottom attached segment" id="lead-product">
 					<div class="odm-panel-header">
-						<div><h3 class="odm-panel-title">产品方案</h3><div class="odm-project-panel-hint">线索绑定的产品仓库中，你有权查看的分支与配置版本</div></div>
-						{{if and .ProductPlan.Bound .ProductPlan.CanRead}}<div><a class="ui primary button" href="{{AppSubUrl}}/odm/requirements/new?lead_id={{.Lead.ID}}&inquiry=1">{{svg "octicon-checklist"}} 发起物料询价</a><a class="ui button" href="{{AppSubUrl}}/odm/products/{{.ProductPlan.ProductID}}">{{svg "octicon-repo"}} 打开产品仓库</a></div>{{end}}
+						<div><h3 class="odm-panel-title">产品方案</h3><div class="odm-project-panel-hint">线索绑定的产品仓库中，你有权查看的配置版本、正式发布及已发布价格档</div></div>
+						{{if and .ProductPlan.Bound .ProductPlan.CanRead}}<div>{{if .ProductPlan.CanCreateConfig}}<a class="ui button" href="{{AppSubUrl}}/odm/products/new?mode=upgrade&amp;product_id={{.ProductPlan.ProductID}}">{{svg "octicon-git-branch"}} 创建配置</a>{{end}}<a class="ui primary button" href="{{AppSubUrl}}/odm/requirements/new?lead_id={{.Lead.ID}}&inquiry=1">{{svg "octicon-checklist"}} 发起物料询价</a><a class="ui button" href="{{AppSubUrl}}/odm/products/{{.ProductPlan.ProductID}}">{{svg "octicon-repo"}} 打开产品仓库</a></div>{{end}}
 					</div>
 					{{if not .ProductPlan.Bound}}
 						<div class="odm-empty"><div class="odm-empty-title">该线索跟进的是全新产品，尚未建仓</div><div class="odm-empty-desc">可以先登记需求推进打样、询价等工作；产品仓库建立后，在“编辑线索”中绑定（绑定后不可更换）。</div></div>
@@ -72,6 +72,31 @@
 						{{end}}
 						{{else}}
 							<div class="odm-empty"><div class="odm-empty-title">暂无可查看的分支或配置版本</div><div class="odm-empty-desc">产品仓库还没有版本，或你不在任何版本团队中。</div></div>
+						{{end}}
+						<h4 class="ui dividing header tw-mt-4">正式版本与已发布价格档</h4>
+						{{if .ProductPlan.Releases}}
+							{{range $release := .ProductPlan.Releases}}
+								<div class="tw-mb-4">
+									<div><strong>{{if $release.VersionCode}}{{$release.VersionCode}}{{else}}—{{end}}{{if $release.VersionName}} · {{$release.VersionName}}{{end}}</strong> · {{$release.ReleaseVersion}} · <code>{{$release.GitTag}}</code>{{if not $release.ReleasedAt.IsZero}} · {{DateUtils.AbsoluteShort $release.ReleasedAt}}{{end}}</div>
+									<div class="text grey tw-text-sm tw-mt-1">单件成本：<strong>{{if $release.UnitCost}}{{$release.UnitCost}}{{else}}—{{end}}</strong>（发布时固化，CNY）</div>
+									{{if $release.PriceTiers}}
+										<div class="odm-table-wrap tw-mt-2">
+											<table class="ui very basic compact table">
+												<thead><tr><th>MOQ</th><th>目标毛利率</th><th>单件成本</th><th>售价</th></tr></thead>
+												<tbody>
+													{{range $tier := $release.PriceTiers}}
+														<tr><td>{{$tier.MOQ}}</td><td>{{$tier.TargetMarginPercent}}%</td><td>{{$tier.UnitCost}}</td><td><strong>{{$tier.SalePrice}}</strong></td></tr>
+													{{end}}
+												</tbody>
+											</table>
+										</div>
+									{{else}}
+										<div class="text grey tw-text-sm tw-mt-1">该正式版本没有已发布价格档。</div>
+									{{end}}
+								</div>
+							{{end}}
+						{{else}}
+							<div class="odm-empty"><div class="odm-empty-title">暂无已正式发布的版本</div><div class="odm-empty-desc">只展示你有权查看的配置版本上、已经正式发布的记录及其固化价格档。</div></div>
 						{{end}}
 					{{end}}
 					{{if .ProductPlan.LegacyVersion}}<div class="text grey tw-text-xs tw-mt-3">历史产品版本：{{.ProductPlan.LegacyVersion}}（旧字段，仅保留查看）</div>{{end}}

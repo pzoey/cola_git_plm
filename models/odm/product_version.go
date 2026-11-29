@@ -44,6 +44,11 @@ type ProductVersion struct {
 
 	// SourceReleaseID identifies the published release used to create this version.
 	SourceReleaseID int64 `xorm:"NOT NULL DEFAULT 0 INDEX"`
+	// SourceVersionID is the configuration version this version was created from.
+	// Zero means the source version was not recorded (historical rows).
+	SourceVersionID int64 `xorm:"NOT NULL DEFAULT 0 INDEX"`
+	// SourceCommitSHA is the commit this version's branch was created from.
+	SourceCommitSHA string `xorm:"VARCHAR(64) NOT NULL DEFAULT '' INDEX"`
 }
 
 func (ProductVersion) TableName() string {
