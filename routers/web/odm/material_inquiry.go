@@ -239,6 +239,18 @@ func MaterialInquiryDetail(ctx *context.Context) {
 		ctx.ServerErrorAuto(err)
 		return
 	}
+	// 完成询价条件：参与供应商（第 0 次为参与记录）、已报价供应商和有效单价。
+	// 有效单价以比价结果为准；被新报价取代的选定不算已选定。
+	supplierCount := 0
+	for _, q := range inquiry.Quotes {
+		if q.Revision == 0 {
+			supplierCount++
+		}
+	}
+	ctx.Data["InquirySupplierCount"] = supplierCount
+	ctx.Data["InquiryQuotedCount"] = len(inquiry.Latest)
+	ctx.Data["InquiryHasEffective"] = inquiry.Effective != nil
+	ctx.Data["InquiryHistoryHideNew"] = true
 	ctx.HTML(http.StatusOK, "odm/material_inquiry_detail")
 }
 func MaterialQuoteCreate(ctx *context.Context) {
