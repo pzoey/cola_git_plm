@@ -17,9 +17,16 @@
 				<div class="odm-detail-code"><code>{{.Material.MaterialCode}}</code></div>
 				<h1 class="odm-detail-title">{{.Material.MaterialName}}</h1>
 				<div class="odm-detail-meta">{{if .Material.CategoryName}}{{.Material.CategoryName}}{{else}}未分类{{end}} · 物料分类负责人：{{if and .MaterialCategoryOwner .MaterialCategoryOwner.Configured}}{{.MaterialCategoryOwner.DisplayName}}{{else}}待配置{{end}}</div>
+				<div class="odm-detail-meta" aria-label="询价概况">
+					<strong>询价概况</strong>
+					· 当前询价状态：<span class="ui basic label">{{.Material.InquiryStatusLabel}}</span>
+					· 当前有效单价：{{with .MaterialEffectiveInquiry}}{{with $.MaterialEffectiveQuote}}<strong>{{.Price}} {{.Currency}}</strong>（{{.SupplierName}}）{{end}} 来源询价单 <a href="{{AppSubUrl}}/odm/inquiries/{{.ID}}">{{.InquiryCode}}</a>{{else}}<span class="text grey">暂无已完成的有效单价</span>{{end}}
+					· 进行中的询价单：{{with .MaterialOpenInquiry}}<a href="{{AppSubUrl}}/odm/inquiries/{{.ID}}">{{.InquiryCode}}</a>{{else}}<span class="text grey">无</span>{{end}}
+				</div>
 			</div>
 			<div class="odm-page-actions">
-				<a class="ui primary button" href="{{AppSubUrl}}/odm/materials/{{.Material.ID}}/inquiries/new">发起询价</a><a class="ui button" href="{{AppSubUrl}}/odm/materials/{{.Material.ID}}/edit">维护物料</a>
+				{{with .MaterialOpenInquiry}}<a class="ui primary button" href="{{AppSubUrl}}/odm/inquiries/{{.ID}}">继续询价</a>{{end}}
+				<a class="ui {{if not .MaterialOpenInquiry}}primary {{end}}button" href="{{AppSubUrl}}/odm/materials/{{.Material.ID}}/inquiries/new">发起询价</a><a class="ui button" href="{{AppSubUrl}}/odm/materials/{{.Material.ID}}/edit">维护物料</a>
 <a class="ui button" href="{{AppSubUrl}}/odm/materials">返回物料库</a>
 			</div>
 		</div>

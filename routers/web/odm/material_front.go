@@ -94,6 +94,39 @@ func FrontMaterialDetail(ctx *context.Context) {
 		return
 	}
 	ctx.Data["Inquiries"] = inquiries
+	// 询价概况：进行中询价单取 ID 最大的一张；当前有效单价取 ID 最大的
+	// 已完成且有有效单价的询价单（与 T10 成本取价一致）。
+	var openInquiry, effectiveInquiry *odm_model.MaterialInquiry
+	for _, inquiry := range inquiries {
+		if inquiry == nil {
+			continue
+		}
+		switch inquiry.Status {
+		case odm_model.MaterialInquiryProcessing:
+			if openInquiry == nil || inquiry.ID > openInquiry.ID {
+				openInquiry = inquiry
+			}
+		case odm_model.MaterialInquiryCompleted:
+			if inquiry.EffectiveQuoteID > 0 && (effectiveInquiry == nil || inquiry.ID > effectiveInquiry.ID) {
+				effectiveInquiry = inquiry
+			}
+		}
+	}
+	var effectiveQuote *odm_model.MaterialInquirySupplier
+	if effectiveInquiry != nil {
+		effectiveQuote = effectiveInquiry.Effective
+		if effectiveQuote == nil {
+			for _, quote := range effectiveInquiry.Quotes {
+				if quote != nil && quote.ID == effectiveInquiry.EffectiveQuoteID {
+					effectiveQuote = quote
+					break
+				}
+			}
+		}
+	}
+	ctx.Data["MaterialOpenInquiry"] = openInquiry
+	ctx.Data["MaterialEffectiveInquiry"] = effectiveInquiry
+	ctx.Data["MaterialEffectiveQuote"] = effectiveQuote
 	if err := attachMaterialCategoryOwner(ctx, material.CategoryID); err != nil {
 		ctx.ServerErrorAuto(err)
 		return
