@@ -4,7 +4,7 @@
  <section class="ui segment odm-panel">
  <form class="ui form" method="get" action="{{.FormAction}}">
   {{if .Workspace}}<input type="hidden" name="version_id" value="{{.CurrentVersionID}}">{{end}}
-  <div class="field"><label for="material-category">物料分类</label><select id="material-category" name="category_id" required><option value="">请选择物料分类</option>{{range .Categories}}<option value="{{.ID}}" {{if eq $.SelectedCategoryID .ID}}selected{{end}}>{{.Name}}</option>{{end}}</select></div>
+  <div class="field"><label for="material-category">物料分类</label><select id="material-category" name="category_id" required><option value="">请选择分类</option>{{range .Categories}}<option value="{{.ID}}" {{if eq $.SelectedCategoryID .ID}}selected{{end}}>{{.Name}}</option>{{end}}</select>{{if .SelectedCategoryID}}<div class="help">物料分类负责人：{{if and .MaterialCategoryOwner .MaterialCategoryOwner.Configured}}{{.MaterialCategoryOwner.DisplayName}}{{else}}待配置{{end}}。未配置负责人时仍可继续维护物料。</div>{{end}}</div>
   <button class="ui button" type="submit">加载分类属性</button>
  </form><div class="ui divider"></div>
  <form class="ui form" method="post" enctype="multipart/form-data" action="{{.FormAction}}">

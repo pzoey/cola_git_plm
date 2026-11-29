@@ -511,6 +511,7 @@ func prepareMigrationTasks() []*migration {
 		newMigration(431, "Add ODM product release cost snapshot and release price tiers", v30.AddODMProductReleaseCostSnapshot),
 		newMigration(432, "Add ODM order line lead, release and price-tier source with deal snapshot", v30.AddODMOrderLineReleaseSource),
 		newMigration(433, "Add ODM product version source version and source commit SHA", v30.AddODMProductVersionSource),
+		newMigration(434, "Add ODM category shared schema and material owner", v30.AddODMCategorySharedSchema),
 	}
 	return preparedMigrations
 }

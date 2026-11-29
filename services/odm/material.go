@@ -405,9 +405,6 @@ func validateMaterialReferences(
 	if err != nil {
 		return fmt.Errorf("物料分类不存在")
 	}
-	if category.CategoryType != odm_model.CategoryTypeMaterial {
-		return fmt.Errorf("请选择物料分类，不能使用产品分类")
-	}
 	if category.Status != "enabled" && category.ID != allowedDisabledCategoryID {
 		return fmt.Errorf("物料分类已停用")
 	}

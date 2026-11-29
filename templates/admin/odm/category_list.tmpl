@@ -19,7 +19,7 @@
 
 	<div class="ui attached segment">
 		<div style="margin-bottom:16px;color:var(--color-text-secondary);">
-			管理产品分类，并为不同分类配置适用的扩展属性。产品创建时选择分类，将自动加载对应的属性配置。
+			产品和物料共用同一套分类目录。启用中的分类可同时用于产品主档、产品版本和物料。分类类型仅作历史兼容保留。可为分类配置物料负责人；未配置时单据仍可使用，页面显示“待配置”。
 		</div>
 
 		<form class="ui form" method="get">
@@ -55,7 +55,8 @@
 					<th style="width:60px;">ID</th>
 					<th>分类名称</th>
 					<th>分类编码</th>
-                    <th>分类类型</th>
+                    <th>历史类型</th>
+					<th>物料负责人</th>
 					<th>分类说明</th>
 					<th>属性数量</th>
 					<th>关联数量</th>
@@ -72,11 +73,12 @@
 					<td><code>{{.Code}}</code></td>
                     <td>
                         {{if eq .CategoryType "material"}}
-                            <span class="ui blue label">物料分类</span>
+                            <span class="ui blue label">物料</span>
                         {{else}}
-                            <span class="ui green label">产品分类</span>
+                            <span class="ui green label">产品</span>
                         {{end}}
                     </td>
+					<td>{{if .MaterialOwnerConfigured}}{{.MaterialOwnerName}}{{else}}<span class="text grey">待配置</span>{{end}}</td>
 					<td>{{.Description}}</td>
 					<td>{{.AttributeCount}}</td>
 					<td>

@@ -7,14 +7,23 @@ import (
 
 	"gitea.dev/models/db"
 	odm_model "gitea.dev/models/odm"
+	user_model "gitea.dev/models/user"
 )
 
 type CategoryInput struct {
-	Name         string
-	Code         string
-	CategoryType string
-	Description  string
-	Status       string
+	Name            string
+	Code            string
+	CategoryType    string
+	Description     string
+	Status          string
+	MaterialOwnerID int64
+}
+
+// MaterialCategoryOwner is the optional owner of material documents under a category.
+type MaterialCategoryOwner struct {
+	Configured  bool
+	UserID      int64
+	DisplayName string
 }
 
 // ListCategories returns categories with related counts.
@@ -73,6 +82,10 @@ func ListCategories(
 				return nil, 0, fmt.Errorf("ListCategories: count materials: %w", err)
 			}
 		}
+
+		if err := attachCategoryMaterialOwner(ctx, category); err != nil {
+			return nil, 0, err
+		}
 	}
 
 	return categories, total, nil
@@ -80,7 +93,14 @@ func ListCategories(
 
 // GetCategory returns one category.
 func GetCategory(ctx context.Context, id int64) (*odm_model.Category, error) {
-	return odm_model.GetCategoryByID(ctx, id)
+	category, err := odm_model.GetCategoryByID(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if err := attachCategoryMaterialOwner(ctx, category); err != nil {
+		return nil, err
+	}
+	return category, nil
 }
 
 // CreateCategory validates and creates a category.
@@ -99,12 +119,17 @@ func CreateCategory(ctx context.Context, input CategoryInput) error {
 		return fmt.Errorf("分类编码已经存在")
 	}
 
+	if err := input.validateMaterialOwner(ctx); err != nil {
+		return err
+	}
+
 	return odm_model.CreateCategory(ctx, &odm_model.Category{
-		Name:         input.Name,
-		Code:         input.Code,
-		CategoryType: input.CategoryType,
-		Description:  input.Description,
-		Status:       input.Status,
+		Name:            input.Name,
+		Code:            input.Code,
+		CategoryType:    input.CategoryType,
+		Description:     input.Description,
+		Status:          input.Status,
+		MaterialOwnerID: input.MaterialOwnerID,
 	})
 }
 
@@ -128,11 +153,16 @@ func UpdateCategory(ctx context.Context, id int64, input CategoryInput) error {
 		return fmt.Errorf("分类编码已经存在")
 	}
 
+	if err := input.validateMaterialOwner(ctx); err != nil {
+		return err
+	}
+
 	category.Name = input.Name
 	category.Code = input.Code
 	category.Description = input.Description
 	category.Status = input.Status
 	category.CategoryType = input.CategoryType
+	category.MaterialOwnerID = input.MaterialOwnerID
 
 	return odm_model.UpdateCategory(ctx, category)
 }
@@ -189,5 +219,72 @@ func (input CategoryInput) Validate() error {
 		input.CategoryType != odm_model.CategoryTypeMaterial {
 		return fmt.Errorf("分类类型不正确")
 	}
+	return nil
+}
+
+// ListEnabledCategories returns all enabled categories, regardless of historical type.
+func ListEnabledCategories(ctx context.Context) ([]*odm_model.Category, error) {
+	categories, _, err := ListCategories(ctx, odm_model.CategoryListOptions{
+		Status:   "enabled",
+		Page:     1,
+		PageSize: 1000,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return categories, nil
+}
+
+// GetMaterialCategoryOwner looks up the category's material owner.
+// An unconfigured or unavailable owner is still usable: Configured is false and
+// DisplayName is "待配置".
+func GetMaterialCategoryOwner(ctx context.Context, categoryID int64) (*MaterialCategoryOwner, error) {
+	result := &MaterialCategoryOwner{DisplayName: "待配置"}
+	if categoryID <= 0 {
+		return result, nil
+	}
+	category, err := odm_model.GetCategoryByID(ctx, categoryID)
+	if err != nil {
+		return result, nil
+	}
+	if category.MaterialOwnerID <= 0 {
+		return result, nil
+	}
+	user, err := user_model.GetUserByID(ctx, category.MaterialOwnerID)
+	if err != nil || user == nil {
+		return result, nil
+	}
+	name := strings.TrimSpace(user.FullName)
+	if name == "" {
+		name = user.Name
+	}
+	return &MaterialCategoryOwner{
+		Configured:  true,
+		UserID:      user.ID,
+		DisplayName: name,
+	}, nil
+}
+
+func (input CategoryInput) validateMaterialOwner(ctx context.Context) error {
+	if input.MaterialOwnerID <= 0 {
+		return nil
+	}
+	user, err := user_model.GetUserByID(ctx, input.MaterialOwnerID)
+	if err != nil || user == nil || !user.IsActive || user.ProhibitLogin || !user.IsIndividual() {
+		return fmt.Errorf("物料分类负责人无效")
+	}
+	return nil
+}
+
+func attachCategoryMaterialOwner(ctx context.Context, category *odm_model.Category) error {
+	if category == nil {
+		return nil
+	}
+	owner, err := GetMaterialCategoryOwner(ctx, category.ID)
+	if err != nil {
+		return err
+	}
+	category.MaterialOwnerConfigured = owner.Configured
+	category.MaterialOwnerName = owner.DisplayName
 	return nil
 }

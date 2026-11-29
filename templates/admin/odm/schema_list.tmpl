@@ -11,7 +11,7 @@
 	</h4>
 	<div class="ui attached segment">
 		{{template "base/alert" .}}
-		<p>需求分类和任务分类的扩展字段以数据库中的 Schema 版本为准。草稿可以编辑、校验、删除；发布后版本不可覆盖或删除，只能启用、停用或设为当前版本。新单据使用当前版本，历史单据按保存时的版本显示和校验。</p>
+		<p>需求分类和任务分类仍使用各自的分类表。物料、产品主档和产品版本共用同一套分类目录，同一分类可为这三类对象各自维护独立 Schema。扩展字段以数据库中的 Schema 版本为准。草稿可以编辑、校验、删除；发布后版本不可覆盖或删除，只能启用、停用或设为当前版本。新单据使用当前版本，历史单据按保存时的版本显示和校验。</p>
 
 		<h5 class="ui header">需求分类 <a class="tw-text-sm tw-font-normal" href="{{AppSubUrl}}/-/admin/odm/requirement-types">维护分类</a></h5>
 		<table class="ui very basic table">
@@ -47,6 +47,63 @@
 					</tr>
 				{{else}}
 					<tr><td colspan="6" class="text grey">尚未配置任务分类。</td></tr>
+				{{end}}
+			</tbody>
+		</table>
+
+		<h5 class="ui header">物料分类 Schema <a class="tw-text-sm tw-font-normal" href="{{AppSubUrl}}/-/admin/odm/categories">维护共用分类</a></h5>
+		<table class="ui very basic table">
+			<thead><tr><th>分类编码</th><th>分类名称</th><th>状态</th><th>当前版本</th><th>版本数</th><th></th></tr></thead>
+			<tbody>
+				{{range .MaterialCategories}}
+					<tr>
+						<td><code>{{.Code}}</code></td>
+						<td>{{.Name}}</td>
+						<td>{{if .Enabled}}启用{{else}}<span class="text grey">停用</span>{{end}}</td>
+						<td>{{if .ActiveVersion}}v{{.ActiveVersion}}{{else}}<span class="text grey">未启用</span>{{end}}</td>
+						<td>{{.VersionCount}}</td>
+						<td class="right aligned"><a class="ui mini button" href="{{AppSubUrl}}/-/admin/odm/schemas/material/{{.ID}}">管理 Schema</a></td>
+					</tr>
+				{{else}}
+					<tr><td colspan="6" class="text grey">尚未配置产品或物料分类。</td></tr>
+				{{end}}
+			</tbody>
+		</table>
+
+		<h5 class="ui header">产品主档分类 Schema <a class="tw-text-sm tw-font-normal" href="{{AppSubUrl}}/-/admin/odm/categories">维护共用分类</a></h5>
+		<table class="ui very basic table">
+			<thead><tr><th>分类编码</th><th>分类名称</th><th>状态</th><th>当前版本</th><th>版本数</th><th></th></tr></thead>
+			<tbody>
+				{{range .ProductCategories}}
+					<tr>
+						<td><code>{{.Code}}</code></td>
+						<td>{{.Name}}</td>
+						<td>{{if .Enabled}}启用{{else}}<span class="text grey">停用</span>{{end}}</td>
+						<td>{{if .ActiveVersion}}v{{.ActiveVersion}}{{else}}<span class="text grey">未启用</span>{{end}}</td>
+						<td>{{.VersionCount}}</td>
+						<td class="right aligned"><a class="ui mini button" href="{{AppSubUrl}}/-/admin/odm/schemas/product/{{.ID}}">管理 Schema</a></td>
+					</tr>
+				{{else}}
+					<tr><td colspan="6" class="text grey">尚未配置产品或物料分类。</td></tr>
+				{{end}}
+			</tbody>
+		</table>
+
+		<h5 class="ui header">产品版本分类 Schema <a class="tw-text-sm tw-font-normal" href="{{AppSubUrl}}/-/admin/odm/categories">维护共用分类</a></h5>
+		<table class="ui very basic table">
+			<thead><tr><th>分类编码</th><th>分类名称</th><th>状态</th><th>当前版本</th><th>版本数</th><th></th></tr></thead>
+			<tbody>
+				{{range .ProductVersionCategories}}
+					<tr>
+						<td><code>{{.Code}}</code></td>
+						<td>{{.Name}}</td>
+						<td>{{if .Enabled}}启用{{else}}<span class="text grey">停用</span>{{end}}</td>
+						<td>{{if .ActiveVersion}}v{{.ActiveVersion}}{{else}}<span class="text grey">未启用</span>{{end}}</td>
+						<td>{{.VersionCount}}</td>
+						<td class="right aligned"><a class="ui mini button" href="{{AppSubUrl}}/-/admin/odm/schemas/product_version/{{.ID}}">管理 Schema</a></td>
+					</tr>
+				{{else}}
+					<tr><td colspan="6" class="text grey">尚未配置产品或物料分类。</td></tr>
 				{{end}}
 			</tbody>
 		</table>

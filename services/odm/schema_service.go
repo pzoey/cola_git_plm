@@ -37,6 +37,12 @@ func SchemaObjectLabel(objectType string) string {
 		return "需求分类"
 	case odm_model.SchemaObjectTask:
 		return "任务分类"
+	case odm_model.SchemaObjectMaterial:
+		return "物料分类"
+	case odm_model.SchemaObjectProduct:
+		return "产品主档分类"
+	case odm_model.SchemaObjectProductVersion:
+		return "产品版本分类"
 	default:
 		return objectType
 	}
@@ -67,6 +73,12 @@ func GetSchemaCategory(ctx context.Context, objectType string, categoryID int64)
 			return nil, err
 		}
 		return taskSchemaCategory(item), nil
+	case odm_model.SchemaObjectMaterial, odm_model.SchemaObjectProduct, odm_model.SchemaObjectProductVersion:
+		item, err := odm_model.GetCategoryByID(ctx, categoryID)
+		if err != nil {
+			return nil, err
+		}
+		return catalogSchemaCategory(item, objectType), nil
 	}
 	return nil, fmt.Errorf("对象类型不正确")
 }
@@ -86,6 +98,12 @@ func getSchemaCategoryByCode(ctx context.Context, objectType, code string) (*Sch
 			return nil, err
 		}
 		return taskSchemaCategory(item), nil
+	case odm_model.SchemaObjectMaterial, odm_model.SchemaObjectProduct, odm_model.SchemaObjectProductVersion:
+		item, err := odm_model.GetCategoryByCode(ctx, code)
+		if err != nil || item == nil {
+			return nil, err
+		}
+		return catalogSchemaCategory(item, objectType), nil
 	}
 	return nil, fmt.Errorf("对象类型不正确")
 }
@@ -111,6 +129,14 @@ func ListSchemaCategories(ctx context.Context, objectType string) ([]*SchemaCate
 		for _, item := range items {
 			result = append(result, taskSchemaCategory(item))
 		}
+	case odm_model.SchemaObjectMaterial, odm_model.SchemaObjectProduct, odm_model.SchemaObjectProductVersion:
+		items, err := odm_model.ListAllCategories(ctx)
+		if err != nil {
+			return nil, err
+		}
+		for _, item := range items {
+			result = append(result, catalogSchemaCategory(item, objectType))
+		}
 	default:
 		return nil, fmt.Errorf("对象类型不正确")
 	}
@@ -126,18 +152,50 @@ func ListSchemaCategories(ctx context.Context, objectType string) ([]*SchemaCate
 
 func setCategoryActiveVersion(ctx context.Context, objectType string, categoryID int64, version int) error {
 	var table string
+	var column string
 	switch objectType {
 	case odm_model.SchemaObjectRequirement:
 		table = "odm_requirement_type"
+		column = "active_schema_version"
 	case odm_model.SchemaObjectTask:
 		table = "odm_task_type"
+		column = "active_schema_version"
+	case odm_model.SchemaObjectMaterial:
+		table = "odm_category"
+		column = "material_active_schema_version"
+	case odm_model.SchemaObjectProduct:
+		table = "odm_category"
+		column = "product_active_schema_version"
+	case odm_model.SchemaObjectProductVersion:
+		table = "odm_category"
+		column = "product_version_active_schema_version"
 	default:
 		return fmt.Errorf("对象类型不正确")
 	}
-	if _, err := db.GetEngine(ctx).Exec("UPDATE "+table+" SET active_schema_version = ? WHERE id = ?", version, categoryID); err != nil {
+	if _, err := db.GetEngine(ctx).Exec("UPDATE "+table+" SET "+column+" = ? WHERE id = ?", version, categoryID); err != nil {
 		return fmt.Errorf("切换启用版本失败：%w", err)
 	}
 	return nil
+}
+
+func catalogSchemaCategory(item *odm_model.Category, objectType string) *SchemaCategory {
+	active := 0
+	switch objectType {
+	case odm_model.SchemaObjectMaterial:
+		active = item.MaterialActiveSchemaVersion
+	case odm_model.SchemaObjectProduct:
+		active = item.ProductActiveSchemaVersion
+	case odm_model.SchemaObjectProductVersion:
+		active = item.ProductVersionActiveSchemaVersion
+	}
+	return &SchemaCategory{
+		ObjectType:    objectType,
+		ID:            item.ID,
+		Code:          item.Code,
+		Name:          item.Name,
+		Enabled:       item.Status == "enabled",
+		ActiveVersion: active,
+	}
 }
 
 // ValidateSchemaJSON parses a schema for the object type, including the

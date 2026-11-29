@@ -93,5 +93,9 @@ func FrontMaterialDetail(ctx *context.Context) {
 		return
 	}
 	ctx.Data["Inquiries"] = inquiries
+	if err := attachMaterialCategoryOwner(ctx, material.CategoryID); err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
 	ctx.HTML(http.StatusOK, tplFrontMaterialDetail)
 }

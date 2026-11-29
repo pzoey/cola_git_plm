@@ -22,12 +22,19 @@ type Category struct {
 	Description  string `xorm:"TEXT"`
 	Status       string `xorm:"VARCHAR(20) NOT NULL"`
 
+	MaterialOwnerID                   int64 `xorm:"INDEX NOT NULL DEFAULT 0"`
+	MaterialActiveSchemaVersion       int   `xorm:"NOT NULL DEFAULT 0"`
+	ProductActiveSchemaVersion        int   `xorm:"NOT NULL DEFAULT 0"`
+	ProductVersionActiveSchemaVersion int   `xorm:"NOT NULL DEFAULT 0"`
+
 	CreatedAt time.Time `xorm:"created"`
 	UpdatedAt time.Time `xorm:"updated"`
 
-	AttributeCount int64 `xorm:"-"`
-	ProductCount   int64 `xorm:"-"`
-	MaterialCount  int64 `xorm:"-"`
+	AttributeCount          int64  `xorm:"-"`
+	ProductCount            int64  `xorm:"-"`
+	MaterialCount           int64  `xorm:"-"`
+	MaterialOwnerConfigured bool   `xorm:"-"`
+	MaterialOwnerName       string `xorm:"-"`
 }
 
 func (Category) TableName() string {
@@ -108,6 +115,32 @@ func GetCategoryByID(ctx context.Context, id int64) (*Category, error) {
 	return category, nil
 }
 
+func GetCategoryByCode(ctx context.Context, code string) (*Category, error) {
+	code = strings.TrimSpace(code)
+	if code == "" {
+		return nil, fmt.Errorf("GetCategoryByCode: empty category code")
+	}
+
+	category := new(Category)
+	has, err := db.GetEngine(ctx).Where("code = ?", code).Get(category)
+	if err != nil {
+		return nil, fmt.Errorf("GetCategoryByCode: %w", err)
+	}
+	if !has {
+		return nil, nil
+	}
+	return category, nil
+}
+
+func ListAllCategories(ctx context.Context) ([]*Category, error) {
+	categories := make([]*Category, 0)
+	err := db.GetEngine(ctx).Table("odm_category").Asc("id").Find(&categories)
+	if err != nil {
+		return nil, fmt.Errorf("ListAllCategories: %w", err)
+	}
+	return categories, nil
+}
+
 func CreateCategory(ctx context.Context, category *Category) error {
 	if category == nil {
 		return fmt.Errorf("CreateCategory: category cannot be nil")
@@ -127,7 +160,7 @@ func UpdateCategory(ctx context.Context, category *Category) error {
 
 	affected, err := db.GetEngine(ctx).
 		ID(category.ID).
-		Cols("name", "code", "category_type", "description", "status").
+		Cols("name", "code", "category_type", "description", "status", "material_owner_id").
 		Update(category)
 	if err != nil {
 		return fmt.Errorf("UpdateCategory: %w", err)

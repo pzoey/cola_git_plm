@@ -2,8 +2,12 @@ package odm
 
 import (
 	"net/http"
+	"strconv"
 
+	"gitea.dev/models/db"
 	odm_model "gitea.dev/models/odm"
+	user_model "gitea.dev/models/user"
+	"gitea.dev/modules/optional"
 	"gitea.dev/modules/setting"
 	"gitea.dev/modules/templates"
 	"gitea.dev/services/context"
@@ -143,12 +147,15 @@ func readCategoryInput(ctx *context.Context) odm_service.CategoryInput {
 		categoryType = odm_model.CategoryTypeProduct
 	}
 
+	ownerID, _ := strconv.ParseInt(ctx.FormTrim("material_owner_id"), 10, 64)
+
 	return odm_service.CategoryInput{
-		Name:         ctx.FormTrim("name"),
-		Code:         ctx.FormTrim("code"),
-		CategoryType: categoryType,
-		Description:  ctx.FormTrim("description"),
-		Status:       ctx.FormTrim("status"),
+		Name:            ctx.FormTrim("name"),
+		Code:            ctx.FormTrim("code"),
+		CategoryType:    categoryType,
+		Description:     ctx.FormTrim("description"),
+		Status:          ctx.FormTrim("status"),
+		MaterialOwnerID: ownerID,
 	}
 }
 
@@ -158,6 +165,9 @@ func categoryListURL() string {
 
 // CategoryNew renders the category creation page.
 func CategoryNew(ctx *context.Context) {
+	if !loadCategoryOwnerUsers(ctx, 0) {
+		return
+	}
 	ctx.Data["Title"] = "新增产品分类"
 	ctx.Data["PageIsAdminODMCategories"] = true
 	ctx.HTML(http.StatusOK, tplCategoryEdit)
@@ -177,9 +187,34 @@ func CategoryEdit(ctx *context.Context) {
 		return
 	}
 
+	if !loadCategoryOwnerUsers(ctx, category.MaterialOwnerID) {
+		return
+	}
+
 	ctx.Data["Title"] = "编辑产品分类"
 	ctx.Data["Category"] = category
 	ctx.Data["PageIsAdminODMCategories"] = true
 
 	ctx.HTML(http.StatusOK, tplCategoryEdit)
+}
+
+func loadCategoryOwnerUsers(ctx *context.Context, selectedOwnerID int64) bool {
+	users, _, err := user_model.SearchUsers(ctx, user_model.SearchUserOptions{
+		ListOptions:     db.ListOptions{Page: 0},
+		Types:           []user_model.UserType{user_model.UserTypeIndividual},
+		Actor:           ctx.Doer,
+		IsActive:        optional.Some(true),
+		IsProhibitLogin: optional.Some(false),
+	})
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return false
+	}
+	ctx.Data["CategoryUsers"] = users
+	available := selectedOwnerID == 0
+	for _, user := range users {
+		available = available || user.ID == selectedOwnerID
+	}
+	ctx.Data["CategoryOwnerUnavailable"] = !available
+	return true
 }

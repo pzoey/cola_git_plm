@@ -27,7 +27,7 @@ func productVersionContextAllowed(ctx *context.Context, productID, versionID int
 
 func renderProductFields(ctx *context.Context, product *odm_model.Product, versionID int64, submitted map[int64]string) {
 	categories, _, err := odm_service.ListCategories(ctx, odm_model.CategoryListOptions{
-		Status: "enabled", CategoryType: odm_model.CategoryTypeProduct, Page: 1, PageSize: 1000,
+		Status: "enabled", Page: 1, PageSize: 1000,
 	})
 	if err != nil {
 		ctx.ServerErrorAuto(err)

@@ -74,10 +74,28 @@ func AdminSchemaList(ctx *context.Context) {
 		ctx.ServerErrorAuto(err)
 		return
 	}
+	materialCategories, err := odm_service.ListSchemaCategories(ctx, odm_model.SchemaObjectMaterial)
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+	productCategories, err := odm_service.ListSchemaCategories(ctx, odm_model.SchemaObjectProduct)
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+	productVersionCategories, err := odm_service.ListSchemaCategories(ctx, odm_model.SchemaObjectProductVersion)
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
 	ctx.Data["Title"] = "分类 Schema"
 	ctx.Data["PageIsAdminODMSchemas"] = true
 	ctx.Data["RequirementCategories"] = requirementCategories
 	ctx.Data["TaskCategories"] = taskCategories
+	ctx.Data["MaterialCategories"] = materialCategories
+	ctx.Data["ProductCategories"] = productCategories
+	ctx.Data["ProductVersionCategories"] = productVersionCategories
 	ctx.HTML(http.StatusOK, tplAdminSchemaList)
 }
 

@@ -13,8 +13,11 @@ import (
 
 // Schema object types: the business object a category schema extends.
 const (
-	SchemaObjectRequirement = "requirement"
-	SchemaObjectTask        = "task"
+	SchemaObjectRequirement    = "requirement"
+	SchemaObjectTask           = "task"
+	SchemaObjectMaterial       = "material"
+	SchemaObjectProduct        = "product"
+	SchemaObjectProductVersion = "product_version"
 )
 
 // Schema definition status. A draft may be edited or deleted; a published
@@ -32,7 +35,12 @@ const (
 
 // IsValidSchemaObjectType reports whether the object type has categories.
 func IsValidSchemaObjectType(objectType string) bool {
-	return objectType == SchemaObjectRequirement || objectType == SchemaObjectTask
+	switch objectType {
+	case SchemaObjectRequirement, SchemaObjectTask, SchemaObjectMaterial, SchemaObjectProduct, SchemaObjectProductVersion:
+		return true
+	default:
+		return false
+	}
 }
 
 // SchemaDefinition stores one version of a category's extension-field schema

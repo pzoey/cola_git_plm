@@ -164,7 +164,7 @@ func CreateProduct(
 		return nil, fmt.Errorf("CreateProduct: %w", err)
 	}
 
-	if category.Status != "enabled" || category.CategoryType != odm_model.CategoryTypeProduct {
+	if category.Status != "enabled" {
 		return nil, fmt.Errorf("当前产品分类不可用")
 	}
 
@@ -1044,8 +1044,8 @@ func UpdateProductMainInfo(ctx context.Context, doer *user_model.User, productID
 	if err != nil {
 		return fmt.Errorf("产品分类不存在")
 	}
-	if category.CategoryType != "" && category.CategoryType != odm_model.CategoryTypeProduct {
-		return fmt.Errorf("请选择产品分类")
+	if category.Status != "enabled" && category.ID != product.CategoryID {
+		return fmt.Errorf("当前产品分类不可用")
 	}
 	product.ProductName = name
 	product.CategoryID = categoryID

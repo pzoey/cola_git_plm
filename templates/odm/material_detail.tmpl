@@ -16,7 +16,7 @@
 			<div class="odm-page-header-main">
 				<div class="odm-detail-code"><code>{{.Material.MaterialCode}}</code></div>
 				<h1 class="odm-detail-title">{{.Material.MaterialName}}</h1>
-				<div class="odm-detail-meta">{{if .Material.CategoryName}}{{.Material.CategoryName}}{{else}}未分类{{end}}</div>
+				<div class="odm-detail-meta">{{if .Material.CategoryName}}{{.Material.CategoryName}}{{else}}未分类{{end}} · 物料分类负责人：{{if and .MaterialCategoryOwner .MaterialCategoryOwner.Configured}}{{.MaterialCategoryOwner.DisplayName}}{{else}}待配置{{end}}</div>
 			</div>
 			<div class="odm-page-actions">
 				<a class="ui primary button" href="{{AppSubUrl}}/odm/materials/{{.Material.ID}}/inquiries/new">发起询价</a><a class="ui button" href="{{AppSubUrl}}/odm/materials/{{.Material.ID}}/edit">维护物料</a>
@@ -86,7 +86,7 @@
 					<div class="odm-panel-header">
 						<h3 class="odm-panel-title">物料属性</h3><span>{{.Material.InquiryStatusLabel}}</span>
 					</div>
-					<div class="odm-kv-row"><div class="odm-kv-label">型号</div><div class="odm-kv-value">{{.Material.Model}}</div></div><div class="odm-kv-row"><div class="odm-kv-label">制造商</div><div class="odm-kv-value">{{.Material.Manufacturer}}</div></div>
+					<div class="odm-kv-row"><div class="odm-kv-label">物料分类负责人</div><div class="odm-kv-value">{{if and .MaterialCategoryOwner .MaterialCategoryOwner.Configured}}<strong>{{.MaterialCategoryOwner.DisplayName}}</strong>{{else}}<span class="text grey">待配置</span>{{end}}</div></div><div class="odm-kv-row"><div class="odm-kv-label">型号</div><div class="odm-kv-value">{{.Material.Model}}</div></div><div class="odm-kv-row"><div class="odm-kv-label">制造商</div><div class="odm-kv-value">{{.Material.Manufacturer}}</div></div>
  <form class="ui form" method="post" action="{{AppSubUrl}}/odm/materials/{{.Material.ID}}/inquiry-status">{{.CsrfTokenHtml}}<label>物料询价状态</label><select name="inquiry_status"><option value="pending" {{if eq .Material.InquiryStatus "pending"}}selected{{end}}>未询价</option><option value="processing" {{if eq .Material.InquiryStatus "processing"}}selected{{end}}>询价中</option><option value="completed" {{if eq .Material.InquiryStatus "completed"}}selected{{end}}>已完成</option></select><button class="ui tiny button" type="submit">保存状态</button></form>
 <div class="odm-kv-row">
 						<div class="odm-kv-label">规格</div>

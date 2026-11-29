@@ -139,6 +139,49 @@ func taskCommonFields() []*FieldCatalogEntry {
 	}
 }
 
+func materialCommonFields() []*FieldCatalogEntry {
+	statusOptions := []SchemaOption{
+		{Value: "enabled", Label: "启用"},
+		{Value: "disabled", Label: "停用"},
+	}
+	return []*FieldCatalogEntry{
+		{Key: "material_code", Label: "物料编码", Type: SchemaControlText},
+		{Key: "material_name", Label: "物料名称", Type: SchemaControlText},
+		{Key: "specification", Label: "规格", Type: SchemaControlText, Nullable: true},
+		{Key: "model", Label: "型号", Type: SchemaControlText, Nullable: true},
+		{Key: "unit", Label: "单位", Type: SchemaControlText},
+		{Key: "brand", Label: "品牌", Type: SchemaControlText, Nullable: true},
+		{Key: "manufacturer", Label: "制造商", Type: SchemaControlText, Nullable: true},
+		{Key: "status", Label: "物料状态", Type: SchemaControlSelect, Options: statusOptions},
+		{Key: "created_at", Label: "创建时间", Type: SchemaControlDatetime},
+	}
+}
+
+func productCommonFields() []*FieldCatalogEntry {
+	statusOptions := []SchemaOption{
+		{Value: "development", Label: "开发中"},
+		{Value: "published", Label: "已发布"},
+		{Value: "discontinued", Label: "已停产"},
+	}
+	return []*FieldCatalogEntry{
+		{Key: "product_code", Label: "产品编码", Type: SchemaControlText},
+		{Key: "product_name", Label: "产品名称", Type: SchemaControlText},
+		{Key: "description", Label: "产品说明", Type: SchemaControlTextarea, Nullable: true},
+		{Key: "product_status", Label: "产品状态", Type: SchemaControlSelect, Options: statusOptions},
+		{Key: "created_at", Label: "创建时间", Type: SchemaControlDatetime},
+	}
+}
+
+func productVersionCommonFields() []*FieldCatalogEntry {
+	return []*FieldCatalogEntry{
+		{Key: "version_code", Label: "版本编码", Type: SchemaControlText},
+		{Key: "version_name", Label: "版本名称", Type: SchemaControlText, Nullable: true},
+		{Key: "description", Label: "版本说明", Type: SchemaControlTextarea, Nullable: true},
+		{Key: "branch_name", Label: "配置分支", Type: SchemaControlText, Nullable: true},
+		{Key: "created_at", Label: "创建时间", Type: SchemaControlDatetime},
+	}
+}
+
 // schemaReservedKeys are common column names of the object. Extension keys
 // must not reuse them, even when the column is not referable, so a field key
 // always means one thing.
@@ -157,6 +200,22 @@ var schemaReservedKeys = map[string][]string{
 		"workflow_instance_id", "started_at", "due_at", "completed_at", "is_approved", "created_at", "updated_at",
 		"ext_json", "schema_version", "priority", "approval_status", "released_at", "released_by",
 	},
+	odm_model.SchemaObjectMaterial: {
+		"id", "material_code", "material_name", "category_id", "specification", "model", "unit",
+		"brand", "manufacturer", "supplier_id", "supplier_material_code", "purchase_price", "currency",
+		"min_purchase_qty", "storage_condition", "shelf_life_days", "inquiry_status", "status",
+		"remark", "created_by", "updated_by", "created_at", "updated_at", "ext_json", "schema_version",
+	},
+	odm_model.SchemaObjectProduct: {
+		"id", "product_code", "product_name", "category_id", "description", "product_status", "status",
+		"owner_id", "created_by", "updated_by", "created_at", "updated_at", "ext_json", "schema_version",
+		"current_release_id",
+	},
+	odm_model.SchemaObjectProductVersion: {
+		"id", "product_id", "version_code", "version_name", "category_id", "schema_category_id",
+		"description", "branch_name", "version_status", "status", "source_version_id", "source_commit_sha",
+		"created_by", "updated_by", "created_at", "updated_at", "ext_json", "schema_version",
+	},
 }
 
 func commonFieldsFor(objectType string) []*FieldCatalogEntry {
@@ -166,6 +225,12 @@ func commonFieldsFor(objectType string) []*FieldCatalogEntry {
 		fields = requirementCommonFields()
 	case odm_model.SchemaObjectTask:
 		fields = taskCommonFields()
+	case odm_model.SchemaObjectMaterial:
+		fields = materialCommonFields()
+	case odm_model.SchemaObjectProduct:
+		fields = productCommonFields()
+	case odm_model.SchemaObjectProductVersion:
+		fields = productVersionCommonFields()
 	}
 	for _, field := range fields {
 		field.Source = FieldSourceCommon

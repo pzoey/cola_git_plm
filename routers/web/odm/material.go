@@ -65,10 +65,9 @@ func MaterialList(ctx *context.Context) {
 	categories, _, err := odm_service.ListCategories(
 		ctx,
 		odm_model.CategoryListOptions{
-			Status:       "enabled",
-			CategoryType: odm_model.CategoryTypeMaterial,
-			Page:         1,
-			PageSize:     1000,
+			Status:   "enabled",
+			Page:     1,
+			PageSize: 1000,
 		},
 	)
 	if err != nil {
@@ -177,10 +176,9 @@ func loadMaterialEditData(
 	categories, _, err := odm_service.ListCategories(
 		ctx,
 		odm_model.CategoryListOptions{
-			Status:       "enabled",
-			CategoryType: odm_model.CategoryTypeMaterial,
-			Page:         1,
-			PageSize:     1000,
+			Status:   "enabled",
+			Page:     1,
+			PageSize: 1000,
 		},
 	)
 	if err != nil {
@@ -245,7 +243,7 @@ func loadMaterialEditData(
 	if selectedCategoryID <= 0 {
 		ctx.Data["MaterialAttributeFields"] = []odm_service.WizardAttribute{}
 		ctx.Data["PageIsAdminODMMaterials"] = true
-		return nil
+		return attachMaterialCategoryOwner(ctx, 0)
 	}
 
 	var values []*odm_model.AttributeValue
@@ -272,7 +270,7 @@ func loadMaterialEditData(
 
 	ctx.Data["PageIsAdminODMMaterials"] = true
 
-	return nil
+	return attachMaterialCategoryOwner(ctx, selectedCategoryID)
 }
 
 // MaterialCreate handles material creation.
@@ -437,4 +435,13 @@ func readMaterialInput(ctx *context.Context) (odm_service.MaterialInput, error) 
 	}
 
 	return input, nil
+}
+
+func attachMaterialCategoryOwner(ctx *context.Context, categoryID int64) error {
+	owner, err := odm_service.GetMaterialCategoryOwner(ctx, categoryID)
+	if err != nil {
+		return err
+	}
+	ctx.Data["MaterialCategoryOwner"] = owner
+	return nil
 }

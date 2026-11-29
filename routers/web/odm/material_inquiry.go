@@ -218,6 +218,10 @@ func MaterialInquiryDetail(ctx *context.Context) {
 	ctx.Data["Inquiry"] = inquiry
 	ctx.Data["Inquiries"] = []*odm_model.MaterialInquiry{inquiry}
 	ctx.Data["Material"] = material
+	if err := attachMaterialCategoryOwner(ctx, material.CategoryID); err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
 	ctx.HTML(http.StatusOK, "odm/material_inquiry_detail")
 }
 func MaterialQuoteCreate(ctx *context.Context) {
