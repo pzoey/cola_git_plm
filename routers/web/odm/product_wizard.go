@@ -198,7 +198,7 @@ func ProductCreate(ctx *context.Context) {
 		} else {
 			ctx.Flash.Success("产品创建成功。")
 		}
-		ctx.Redirect(setting.AppSubURL + fmt.Sprintf("/odm/products/%d", product.ID))
+		ctx.Redirect(newProductDetailURL(ctx, product.ID, err == nil))
 		return
 	}
 	ctx.Flash.Error(err.Error(), true)
@@ -397,7 +397,7 @@ func ProductVersionFromReleaseCreate(ctx *context.Context) {
 	form, err := readProductWizardForm(ctx)
 	if err != nil {
 		ctx.Flash.Error(err.Error(), true)
-		ctx.Redirect(setting.AppSubURL + fmt.Sprintf("/odm/products/%d/versions/new", ctx.PathParamInt64("id")))
+		ctx.Redirect(setting.AppSubURL + fmt.Sprintf("/odm/products/%d/versions/new", ctx.PathParamInt64("id")) + upgradeSourceQuery(ctx))
 		return
 	}
 	// Accept older upgrade forms which used description for the version note.
@@ -449,7 +449,7 @@ func ProductDeriveCreate(ctx *context.Context) {
 		} else {
 			ctx.Flash.Success("新产品派生成功。")
 		}
-		ctx.Redirect(setting.AppSubURL + fmt.Sprintf("/odm/products/%d", product.ID))
+		ctx.Redirect(newProductDetailURL(ctx, product.ID, err == nil))
 		return
 	}
 	if odm_service.IsErrProductNotExist(err) {
@@ -458,6 +458,42 @@ func ProductDeriveCreate(ctx *context.Context) {
 	}
 	ctx.Flash.Error(err.Error(), true)
 	renderProductEvolution(ctx, ctx.PathParamInt64("id"), "derive", form, http.StatusUnprocessableEntity)
+}
+
+// upgradeSourceQuery keeps the source selection that the upgrade wizard GET
+// already reads, so a rejected POST returns to the same baseline.
+func upgradeSourceQuery(ctx *context.Context) string {
+	query := url.Values{}
+	if sourceType := ctx.FormTrim("source_type"); sourceType != "" {
+		query.Set("source_type", sourceType)
+	}
+	if sourceVersionID := ctx.FormInt64("source_version_id"); sourceVersionID > 0 {
+		query.Set("source_version_id", strconv.FormatInt(sourceVersionID, 10))
+	}
+	if releaseID := ctx.FormInt64("release_id"); releaseID > 0 {
+		query.Set("release_id", strconv.FormatInt(releaseID, 10))
+	}
+	if commitSHA := ctx.FormTrim("commit_sha"); commitSHA != "" {
+		query.Set("commit_sha", commitSHA)
+	}
+	if len(query) == 0 {
+		return ""
+	}
+	return "?" + query.Encode()
+}
+
+// newProductDetailURL opens a newly created or derived product on its only
+// initial version. Any lookup problem falls back to the default version.
+func newProductDetailURL(ctx *context.Context, productID int64, created bool) string {
+	productURL := setting.AppSubURL + fmt.Sprintf("/odm/products/%d", productID)
+	if !created {
+		return productURL
+	}
+	versions, err := odm_model.ListProductVersions(ctx, productID)
+	if err != nil || len(versions) != 1 || versions[0] == nil || versions[0].ID <= 0 {
+		return productURL
+	}
+	return productURL + fmt.Sprintf("?version_id=%d", versions[0].ID)
 }
 
 func formExt(ctx *context.Context) url.Values {

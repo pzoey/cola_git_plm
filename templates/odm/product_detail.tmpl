@@ -61,8 +61,8 @@
                                     {{svg "octicon-history"}} 变更历史
                                 </a>
                                 {{if .CanWriteCode}}
-                                    <a class="ui button" href="{{AppSubUrl}}/odm/products/new?mode=upgrade&amp;product_id={{.Product.ID}}&amp;source_version_id={{.CurrentVersionID}}">
-                                        {{svg "octicon-plus"}} 版本升级
+                                    <a class="ui button" href="{{AppSubUrl}}/odm/products/new?mode=upgrade&amp;product_id={{.Product.ID}}&amp;source_type=branch&amp;source_version_id={{.CurrentVersionID}}">
+                                        {{svg "octicon-plus"}} 创建配置
                                     </a>
                                 {{end}}
                             </div>
@@ -743,22 +743,33 @@
                 {{end}}
 
 
-				<div class="ui segment odm-panel">
-					<h4 class="ui header">{{svg "octicon-package"}} 其他产品版本</h4>
+				<div class="ui segment odm-panel odm-product-side-versions">
+					<div class="odm-panel-header">
+						<h4 class="ui header tw-m-0">{{svg "octicon-versions"}} 配置版本</h4>
+						{{if and .CurrentVersion .CanWriteCode}}
+							<a class="odm-more-link" href="{{AppSubUrl}}/odm/products/new?mode=upgrade&amp;product_id={{.Product.ID}}&amp;source_type=branch&amp;source_version_id={{.CurrentVersionID}}">{{svg "octicon-plus"}} 创建配置</a>
+						{{end}}
+					</div>
                     <div class="ui relaxed divided list">
                         {{range $version := .Versions}}
-                            {{if ne $version.ID $.CurrentVersionID}}
-                                <div class="item">
-                                    <div>
-                                        <a href="{{AppSubUrl}}/odm/products/{{$.Product.ID}}?tab=files&amp;version_id={{$version.ID}}">
+                            <div class="item{{if eq $version.ID $.CurrentVersionID}} is-current{{end}}">
+                                <div class="tw-flex tw-items-center tw-justify-between tw-gap-2 tw-flex-wrap">
+                                    {{if eq $version.ID $.CurrentVersionID}}
+                                        <strong aria-current="true">{{if $version.VersionName}}{{$version.VersionName}}{{else}}{{$version.VersionCode}}{{end}}</strong>
+                                        <span class="ui mini blue label">当前</span>
+                                    {{else}}
+                                        <a href="{{AppSubUrl}}/odm/products/{{$.Product.ID}}?tab={{$.ActiveTab}}&amp;version_id={{$version.ID}}">
                                             <strong>{{if $version.VersionName}}{{$version.VersionName}}{{else}}{{$version.VersionCode}}{{end}}</strong>
                                         </a>
-                                    </div>
-                                    <div class="text grey tw-text-sm tw-mt-1">
-                                        {{if $version.VersionName}}{{$version.VersionCode}} · {{end}}{{$version.VersionStatus}}
-                                    </div>
+                                    {{end}}
                                 </div>
-                            {{end}}
+                                <div class="text grey tw-text-sm tw-mt-1">
+                                    {{if $version.VersionName}}{{$version.VersionCode}} · {{end}}{{$version.VersionStatus}}
+                                </div>
+                                <div class="text grey tw-text-sm">分支 <code>{{$version.BranchName}}</code>{{if not $version.BranchExists}} <span class="ui mini red label">分支不可用</span>{{end}}</div>
+                            </div>
+                        {{else}}
+                            <div class="item text grey">暂无可访问的配置版本</div>
                         {{end}}
                     </div>
                 </div>
@@ -893,7 +904,8 @@
 .odm-product-detail-page .odm-layout-side .odm-panel{padding:17px}
 .odm-product-detail-page .odm-product-side-action-list{display:flex;flex-direction:column;gap:8px}
 .odm-product-detail-page .odm-product-side-action-list .ui.button{margin:0;text-align:left}
-.odm-product-detail-page .odm-product-side-history .odm-panel-header{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px}
+.odm-product-detail-page .odm-product-side-versions .item.is-current{background:#eef2ff;border-radius:8px;padding-left:8px!important;padding-right:8px!important}
+.odm-product-detail-page .odm-product-side-versions .odm-panel-header,.odm-product-detail-page .odm-product-side-history .odm-panel-header{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px}
 @media(max-width:900px){.odm-product-detail-page .odm-product-detail-layout{grid-template-columns:minmax(0,1fr)}.odm-product-detail-page .odm-product-version-hero{padding:16px}.odm-product-detail-page .ui.bottom.attached.segment{padding:14px}.odm-product-detail-page .odm-tab-menu .item{padding:10px!important}}
 
 .odm-release-dialog{width:min(560px,calc(100vw - 24px));max-width:100%;border:1px solid #dfe8f2;border-radius:12px;box-shadow:0 18px 50px rgba(28,50,80,.18);overflow:hidden}
