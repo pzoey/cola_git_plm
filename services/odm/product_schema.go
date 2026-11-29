@@ -160,7 +160,8 @@ func versionSchemaCategoryID(product *odm_model.Product, version *odm_model.Prod
 func catalogExtForm(
 	ctx context.Context,
 	objectType, categoryName string,
-	categoryID, storedVersion int,
+	categoryID int64,
+	storedVersion int,
 	storedJSON string,
 	useStored bool,
 	posted url.Values,
