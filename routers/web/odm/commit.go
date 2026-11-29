@@ -102,6 +102,7 @@ func CommitWorkspace(ctx *context.Context) {
 	ctx.Data["CurrentVersion"] = currentVersion
 	ctx.Data["Workspace"] = workspace
 	ctx.Data["Changes"] = changes
+	ctx.Data["WorkspaceStatusLabel"] = odm_service.WorkspaceStatusLabel(workspace.Status)
 
 	// 当前产品版本是否存在进行中的发版任务。
 	hasActiveRelease, err := odm_service.HasActiveProductRelease(

@@ -24,7 +24,10 @@
 				</div>
 			</div>
 			<div class="odm-page-actions">
-				<a class="ui button" href="{{AppSubUrl}}/odm/products/{{.Product.ID}}?version_id={{.CurrentVersion.ID}}">
+				<a class="ui button" href="{{AppSubUrl}}/odm/products/{{.Product.ID}}/workspaces?version_id={{.CurrentVersion.ID}}">
+					{{svg "octicon-history"}} 工程变更记录
+				</a>
+				<a class="ui button" href="{{AppSubUrl}}/odm/products/{{.Product.ID}}?tab={{if eq .WorkspaceTab "bom"}}bom{{else}}files{{end}}&amp;version_id={{.CurrentVersion.ID}}">
 					{{svg "octicon-arrow-left"}} 返回产品
 				</a>
 			</div>
@@ -45,7 +48,7 @@
 			</div>
 		</div>
 
-		<div class="odm-workspace-status ui segment"><div><strong>工作区状态</strong> <span class="ui basic label">{{.Workspace.Status}}</span> <span class="text grey">修订 {{.Workspace.WorkspaceRevision}}</span></div><div class="text grey">工程资料 {{.FileChangeCount}} 项 · BOM {{.BOMChangeCount}} 项 · 物料建档 {{.MaterialChangeCount}} 项</div></div>
+		<div class="odm-workspace-status ui segment"><div><strong>工作区状态</strong> <span class="ui basic label">{{.WorkspaceStatusLabel}}</span> <span class="text grey">修订 {{.Workspace.WorkspaceRevision}}</span></div><div class="text grey">工程资料 {{.FileChangeCount}} 项 · BOM {{.BOMChangeCount}} 项 · 物料建档 {{.MaterialChangeCount}} 项</div></div>
 
 		{{if .HasActiveRelease}}
 			<div class="ui warning message">
@@ -66,7 +69,7 @@
 
 		{{if eq .Workspace.Status "open"}}
  <div class="ui segment odm-panel"><div class="odm-panel-header"><h3 class="odm-panel-title">物料建档与任务</h3><a class="ui button" href="{{AppSubUrl}}/odm/products/{{.Product.ID}}/materials/new?version_id={{.CurrentVersion.ID}}">添加物料</a></div>
- {{if .Workspace.TaskID}}<p>关联任务：{{.Workspace.TaskTitle}}</p>{{else}}<form class="ui form" method="post" action="{{AppSubUrl}}/odm/products/{{.Product.ID}}/workspace/task">{{.CsrfTokenHtml}}{{template "odm/workspace_expectation" .}}<input type="hidden" name="version_id" value="{{.CurrentVersion.ID}}"><div class="inline fields"><div class="field"><label>关联工作任务</label><select name="task_id" required><option value="">请选择</option>{{range .LinkableTasks}}<option value="{{.ID}}">{{.TaskTitle}}</option>{{end}}</select></div><button class="ui button" type="submit">关联任务</button></div></form>{{end}}
+ {{if .Workspace.TaskID}}<p>关联任务：<a href="{{AppSubUrl}}/odm/tasks/{{.Workspace.TaskID}}">{{if .Workspace.TaskTitle}}{{.Workspace.TaskTitle}}{{else}}任务 #{{.Workspace.TaskID}}{{end}}</a></p>{{else}}<form class="ui form" method="post" action="{{AppSubUrl}}/odm/products/{{.Product.ID}}/workspace/task">{{.CsrfTokenHtml}}{{template "odm/workspace_expectation" .}}<input type="hidden" name="version_id" value="{{.CurrentVersion.ID}}"><div class="inline fields"><div class="field"><label>关联工作任务</label><select name="task_id" required><option value="">请选择</option>{{range .LinkableTasks}}<option value="{{.ID}}">{{.TaskTitle}}</option>{{end}}</select></div><button class="ui button" type="submit">关联任务</button></div></form>{{end}}
  {{range .MaterialDrafts}}<p><strong>{{.Input.MaterialCode}} · {{.Input.MaterialName}}</strong> · {{.Input.Specification}} {{.Input.Model}} · {{.Input.Brand}} {{.Input.Manufacturer}}</p>{{range .Files}}<a href="{{AppSubUrl}}/odm/material-files/{{.ID}}">{{.Name}}</a> {{end}}{{end}}
  </div>
 
@@ -281,7 +284,7 @@
 			</p>
 			<p>
 				当前状态：
-				<strong>{{.Workspace.Status}}</strong>
+				<strong>{{.WorkspaceStatusLabel}}</strong>
 			</p>
 			{{if .Workspace.CommitSHA}}
 			<p>
@@ -319,11 +322,11 @@
 
 		<div class="ui positive message">
 			<div class="header">工程变更已完成</div>
-			<p>变更编号：<code>{{.Workspace.CommitSHA}}</code></p>
+			<p>变更编号：<code>{{.Workspace.CommitSHA}}</code>{{if .Workspace.CommitSHA}} <a href="{{AppSubUrl}}/odm/products/{{.Product.ID}}/changes/{{.Workspace.CommitSHA}}?version_id={{.CurrentVersion.ID}}">查看提交详情</a>{{end}}</p>
 		</div>
 
 		{{else}}
-		<div class="ui info message">本轮工作区内容已冻结，当前状态：{{.Workspace.Status}}。</div>
+		<div class="ui info message">本轮工作区内容已冻结，当前状态：{{.WorkspaceStatusLabel}}。</div>
 		{{end}}
 	</div>
 </div>
