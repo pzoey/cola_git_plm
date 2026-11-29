@@ -2,6 +2,7 @@ package odm
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 
 	"gitea.dev/models/db"
@@ -37,7 +38,8 @@ func ProductWorkspaceHistory(ctx *context.Context) {
 		return
 	}
 	ctx.Data["Product"] = product
-	ctx.Data["Title"] = "工程变更历史"
+	ctx.Data["Title"] = "工程变更记录"
+	ctx.Data["CurrentVersion"] = version
 	ctx.Data["CurrentVersionID"] = versionID
 	ctx.Data["ProductID"] = productID
 	page := max(ctx.FormInt("page"), 1)
@@ -68,11 +70,27 @@ func ProductWorkspaceDetail(ctx *context.Context) {
 		return
 	}
 	for _, item := range items {
-		if item.Workspace.ID == w.ID {
+		if item.Workspace != nil && item.Workspace.ID == w.ID {
 			ctx.Data["Change"] = item
 			break
 		}
 	}
+	// 页壳只读取产品和配置版本做面包屑与返回路径；读取失败按记录不存在处理。
+	product, err := odm_model.GetProductByID(ctx, w.ProductID)
+	if err != nil {
+		ctx.NotFound()
+		return
+	}
+	version, err := odm_model.GetProductVersionByID(ctx, w.ProductVersionID)
+	if err != nil || version.ProductID != w.ProductID {
+		ctx.NotFound()
+		return
+	}
+	ctx.Data["Product"] = product
+	ctx.Data["CurrentVersion"] = version
+	ctx.Data["CurrentVersionID"] = version.ID
+	ctx.Data["WorkspaceCode"] = fmt.Sprintf("EC-%06d", w.ID)
+	ctx.Data["WorkspaceStatusLabel"] = odm_service.WorkspaceStatusLabel(w.Status)
 	files := make([]odm_service.CommitWorkspaceChange, 0)
 	if w.ChangesJSON != "" {
 		if err := json.Unmarshal([]byte(w.ChangesJSON), &files); err != nil {
@@ -90,7 +108,7 @@ func ProductWorkspaceDetail(ctx *context.Context) {
 		ctx.ServerErrorAuto(err)
 		return
 	}
-	ctx.Data["Title"] = "工程变更详情"
+	ctx.Data["Title"] = "工程变更记录详情"
 	ctx.Data["Workspace"] = w
 	ctx.Data["MaterialDrafts"] = drafts
 	ctx.Data["FileChanges"] = files

@@ -121,7 +121,7 @@ func ProductChangeHistory(ctx *context.Context) {
 
 	version := selectCurrentProductVersion(detail.Versions, ctx.FormInt64("version_id"), detail.Repository.DefaultBranch)
 	if version == nil {
-		ctx.Data["Title"] = "工程变更历史"
+		ctx.Data["Title"] = "提交记录"
 		ctx.Data["Product"] = detail.Product
 		ctx.Data["CurrentVersion"] = version
 		ctx.Data["Changes"] = []*productChangeItem{}
@@ -138,7 +138,7 @@ func ProductChangeHistory(ctx *context.Context) {
 
 	branchCommit, err := gitRepo.GetBranchCommit(ctx, version.BranchName)
 	if err != nil {
-		ctx.Data["Title"] = "工程变更历史"
+		ctx.Data["Title"] = "提交记录"
 		ctx.Data["Product"] = detail.Product
 		ctx.Data["CurrentVersion"] = version
 		ctx.Data["FileError"] = "当前产品版本的工程资料还没有可追溯的变更记录"
@@ -204,7 +204,7 @@ func ProductChangeHistory(ctx *context.Context) {
 		hasNext = len(nextCommits) > 0
 	}
 
-	ctx.Data["Title"] = "工程变更历史"
+	ctx.Data["Title"] = "提交记录"
 	ctx.Data["Product"] = detail.Product
 	ctx.Data["CurrentVersion"] = version
 	ctx.Data["CurrentVersionID"] = version.ID

@@ -1,8 +1,119 @@
 {{template "base/head" .}}
-<main class="page-content odm-page odm-engineering-page"><div class="ui container">{{template "base/alert" .}}
- <div class="odm-page-header"><div><h1 class="odm-page-title">{{.Change.Code}} · {{.Change.StatusLabel}}</h1><p>{{.Change.Description}}</p><p>{{.Change.Author}} · {{.Change.CreatedAt.Format "2006-01-02 15:04"}}</p></div><div class="odm-page-actions"><a class="ui button" href="{{AppSubUrl}}/odm/products/{{.Workspace.ProductID}}?version_id={{.Workspace.ProductVersionID}}">返回产品</a>{{if .CanEditWorkspace}}<a class="ui primary button" href="{{AppSubUrl}}/odm/products/{{.Workspace.ProductID}}/workspace?version_id={{.Workspace.ProductVersionID}}">进入工作区</a>{{end}}</div></div>
- <div class="ui segment odm-panel"><strong>关联工作任务：</strong>{{if .Change.TaskID}}<a href="{{AppSubUrl}}/odm/tasks/{{.Change.TaskID}}">{{.Change.TaskTitle}}</a>{{else}}{{if .Change.TaskTitle}}{{.Change.TaskTitle}}{{else}}未关联{{end}}{{end}}
- {{if .Workspace.CommitSHA}}<p><a href="{{AppSubUrl}}/odm/products/{{.Workspace.ProductID}}/changes/{{.Workspace.CommitSHA}}?version_id={{.Workspace.ProductVersionID}}">查看已提交变更</a></p>{{end}}<div class="odm-pre">{{.Workspace.CommitMessage}}</div></div>
- <div class="ui segment odm-panel"><h3>工程资料</h3>{{range .FileChanges}}<p>{{.Operation}} · {{.Path}}</p>{{else}}<p class="text grey">无工程资料变更</p>{{end}}<h3>BOM 变更</h3>{{range .BOMChanges}}<p>#{{.ID}} · {{.Operation}} · {{.UpdateStatus}}</p>{{else}}<p class="text grey">无 BOM 变更</p>{{end}}</div>
- <div class="ui segment odm-panel"><h3>物料建档</h3>{{range .MaterialDrafts}}<p><strong>{{.Input.MaterialCode}} · {{.Input.MaterialName}}</strong> · {{.Input.Specification}} · {{.Input.Model}} · {{.Input.Brand}} · {{.Input.Manufacturer}}</p><p class="odm-pre">{{.Input.Remark}}</p>{{range .Files}}<a href="{{AppSubUrl}}/odm/material-files/{{.ID}}">{{.Name}}</a> {{end}}{{else}}<p class="text grey">无物料建档操作</p>{{end}}</div>
-</div></main>{{template "base/footer" .}}
+{{$productPath := printf "%s/odm/products/%d" AppSubUrl .Workspace.ProductID}}
+<div role="main" aria-label="工程变更记录详情" class="page-content odm-page odm-engineering-page odm-workspace-detail-page">
+	<div class="ui container">
+		{{template "base/alert" .}}
+		<nav class="odm-breadcrumb" aria-label="面包屑">
+			<a href="{{AppSubUrl}}/odm">工作台</a>
+			<span class="sep" aria-hidden="true">/</span>
+			<a href="{{AppSubUrl}}/odm/products">产品库</a>
+			<span class="sep" aria-hidden="true">/</span>
+			<a href="{{$productPath}}?tab=files&amp;version_id={{.Workspace.ProductVersionID}}">{{.Product.ProductName}}</a>
+			<span class="sep" aria-hidden="true">/</span>
+			<a href="{{$productPath}}/workspaces?version_id={{.Workspace.ProductVersionID}}">工程变更记录</a>
+			<span class="sep" aria-hidden="true">/</span>
+			<span aria-current="page">{{if .Change}}{{.Change.Code}}{{else}}{{.WorkspaceCode}}{{end}}</span>
+		</nav>
+		<div class="odm-page-header">
+			<div class="odm-page-header-main">
+				<h1 class="odm-page-title">{{if .Change}}{{.Change.Code}}{{else}}{{.WorkspaceCode}}{{end}} <span class="ui basic label">{{if .Change}}{{.Change.StatusLabel}}{{else}}{{.WorkspaceStatusLabel}}{{end}}</span></h1>
+				<div class="odm-page-desc">
+					{{.Product.ProductName}} · {{if .CurrentVersion.VersionName}}{{.CurrentVersion.VersionName}} · {{end}}{{.CurrentVersion.VersionCode}}
+				</div>
+			</div>
+			<div class="odm-page-actions">
+				<a class="ui button" href="{{$productPath}}/workspaces?version_id={{.Workspace.ProductVersionID}}">{{svg "octicon-arrow-left"}} 返回工程变更记录</a>
+				<a class="ui button" href="{{$productPath}}?tab=files&amp;version_id={{.Workspace.ProductVersionID}}">返回产品</a>
+				{{if .CanEditWorkspace}}<a class="ui primary button" href="{{$productPath}}/workspace?version_id={{.Workspace.ProductVersionID}}">进入工作区</a>{{end}}
+			</div>
+		</div>
+
+		<div class="ui segment odm-panel">
+			<div class="odm-kv-row"><span class="odm-kv-label">变更说明</span><span>{{if .Change}}{{.Change.Description}}{{else}}工程变更记录{{end}}</span></div>
+			<div class="odm-kv-row"><span class="odm-kv-label">发起人</span><span>{{if .Change}}{{.Change.Author}}{{else}}用户 #{{.Workspace.OwnerUserID}}{{end}}</span></div>
+			<div class="odm-kv-row"><span class="odm-kv-label">创建时间</span><span>{{.Workspace.CreatedAt.Format "2006-01-02 15:04"}}</span></div>
+			<div class="odm-kv-row"><span class="odm-kv-label">配置分支</span><code>{{.Workspace.BranchName}}</code></div>
+			<div class="odm-kv-row"><span class="odm-kv-label">关联工作任务</span><span>
+				{{if .Change}}
+					{{if .Change.TaskID}}<a href="{{AppSubUrl}}/odm/tasks/{{.Change.TaskID}}">{{.Change.TaskTitle}}</a>{{else if .Change.TaskTitle}}{{.Change.TaskTitle}}{{else}}未关联{{end}}
+				{{else if .Workspace.TaskID}}
+					{{if .Workspace.TaskTitle}}{{.Workspace.TaskTitle}}{{else}}任务 #{{.Workspace.TaskID}}{{end}}
+				{{else}}
+					未关联
+				{{end}}
+			</span></div>
+			<div class="odm-kv-row"><span class="odm-kv-label">提交</span><span>
+				{{if .Workspace.CommitSHA}}
+					<a href="{{$productPath}}/changes/{{.Workspace.CommitSHA}}?version_id={{.Workspace.ProductVersionID}}"><code>{{printf "%.10s" .Workspace.CommitSHA}}</code> 查看提交详情</a>
+				{{else}}
+					尚未提交
+				{{end}}
+			</span></div>
+			{{if .Workspace.CommitMessage}}<div class="odm-pre tw-mt-2">{{.Workspace.CommitMessage}}</div>{{end}}
+		</div>
+
+		<div class="ui segment odm-panel">
+			<div class="odm-panel-header"><h3 class="odm-panel-title">工程资料</h3></div>
+			{{if .FileChanges}}
+				<div class="odm-table-wrap"><table class="ui very basic table">
+					<thead><tr><th>操作</th><th>路径</th><th>大小</th></tr></thead>
+					<tbody>
+						{{range .FileChanges}}
+							<tr>
+								<td>{{if eq .Operation "create"}}<span class="ui green label">新增</span>{{else if eq .Operation "update"}}<span class="ui blue label">替换</span>{{else if eq .Operation "delete"}}<span class="ui red label">删除</span>{{else}}{{.Operation}}{{end}}</td>
+								<td><code>{{.Path}}</code></td>
+								<td>{{if .Size}}{{.Size}} 字节{{else}}-{{end}}</td>
+							</tr>
+						{{end}}
+					</tbody>
+				</table></div>
+			{{else}}
+				<div class="odm-empty"><div class="odm-empty-title">无工程资料变更</div></div>
+			{{end}}
+		</div>
+
+		<div class="ui segment odm-panel">
+			<div class="odm-panel-header"><h3 class="odm-panel-title">BOM 变更</h3></div>
+			{{if .BOMChanges}}
+				<div class="odm-table-wrap"><table class="ui very basic table">
+					<thead><tr><th>记录</th><th>操作</th><th>处理状态</th><th>提交</th></tr></thead>
+					<tbody>
+						{{range .BOMChanges}}
+							<tr>
+								<td>#{{.ID}}</td>
+								<td>{{if eq .Operation "create"}}<span class="ui green label">新增</span>{{else if eq .Operation "update"}}<span class="ui blue label">修改</span>{{else if eq .Operation "delete"}}<span class="ui red label">删除</span>{{else}}{{.Operation}}{{end}}</td>
+								<td>{{if eq .UpdateStatus "pending"}}待提交{{else if eq .UpdateStatus "committing"}}提交中{{else if eq .UpdateStatus "committed"}}已提交{{else if eq .UpdateStatus "cancelled"}}已撤销{{else}}{{.UpdateStatus}}{{end}}</td>
+								<td>{{if .CommitSHA}}<code>{{printf "%.10s" .CommitSHA}}</code>{{else}}-{{end}}</td>
+							</tr>
+						{{end}}
+					</tbody>
+				</table></div>
+			{{else}}
+				<div class="odm-empty"><div class="odm-empty-title">无 BOM 变更</div></div>
+			{{end}}
+		</div>
+
+		<div class="ui segment odm-panel">
+			<div class="odm-panel-header"><h3 class="odm-panel-title">物料建档</h3></div>
+			{{if .MaterialDrafts}}
+				<div class="odm-table-wrap"><table class="ui very basic table">
+					<thead><tr><th>物料编码 / 名称</th><th>规格 / 型号</th><th>品牌 / 制造商</th><th>备注</th><th>附件</th></tr></thead>
+					<tbody>
+						{{range .MaterialDrafts}}
+							<tr>
+								<td><strong>{{.Input.MaterialCode}}</strong><div>{{.Input.MaterialName}}</div></td>
+								<td>{{.Input.Specification}}{{if .Input.Model}}<div class="text grey">{{.Input.Model}}</div>{{end}}</td>
+								<td>{{.Input.Brand}}{{if .Input.Manufacturer}}<div class="text grey">{{.Input.Manufacturer}}</div>{{end}}</td>
+								<td><div class="odm-pre">{{.Input.Remark}}</div></td>
+								<td>{{range .Files}}<div><a href="{{AppSubUrl}}/odm/material-files/{{.ID}}">{{.Name}}</a></div>{{else}}-{{end}}</td>
+							</tr>
+						{{end}}
+					</tbody>
+				</table></div>
+			{{else}}
+				<div class="odm-empty"><div class="odm-empty-title">无物料建档操作</div></div>
+			{{end}}
+		</div>
+	</div>
+</div>
+{{template "base/footer" .}}

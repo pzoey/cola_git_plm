@@ -11,7 +11,7 @@
 			<span class="sep" aria-hidden="true">/</span>
 			<a href="{{.ProductURL}}">{{or .Product.ProductName "产品工作台"}}</a>
 			<span class="sep" aria-hidden="true">/</span>
-			<a href="{{.HistoryURL}}">工程变更历史</a>
+			<a href="{{.HistoryURL}}">提交记录</a>
 			<span class="sep" aria-hidden="true">/</span>
 			<span aria-current="page">变更详情</span>
 		</nav>
@@ -37,7 +37,10 @@
 					</div>
 				</div>
 				<div class="odm-page-actions">
-					<a class="ui button" href="{{.HistoryURL}}">{{svg "octicon-arrow-left"}} 返回变更历史</a>
+					{{if .CurrentVersionID}}
+						<a class="ui button" href="{{AppSubUrl}}/odm/products/{{.Product.ID}}/workspaces?version_id={{.CurrentVersionID}}">{{svg "octicon-history"}} 工程变更记录</a>
+					{{end}}
+					<a class="ui button" href="{{.HistoryURL}}">{{svg "octicon-arrow-left"}} 返回提交记录</a>
 					<a class="ui button" href="{{.ProductURL}}">返回产品工作台</a>
 				</div>
 			</div>

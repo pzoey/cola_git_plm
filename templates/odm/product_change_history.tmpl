@@ -17,12 +17,12 @@
 			<span class="sep" aria-hidden="true">/</span>
 			<a href="{{$productURL}}">{{.Product.ProductName}}</a>
 			<span class="sep" aria-hidden="true">/</span>
-			<span aria-current="page">工程变更历史</span>
+			<span aria-current="page">提交记录</span>
 		</nav>
 
 		<header class="odm-page-header odm-history-card odm-history-hero">
 			<div class="odm-page-header-main">
-				<h1 class="odm-page-title" id="odm-history-title">工程变更历史</h1>
+				<h1 class="odm-page-title" id="odm-history-title">提交记录</h1>
 				<div class="odm-page-desc odm-history-context">
 					<span><strong>产品</strong> {{.Product.ProductName}}</span>
 					{{with .CurrentVersion}}
@@ -36,6 +36,9 @@
 				</div>
 			</div>
 			<div class="odm-page-actions">
+				{{with .CurrentVersion}}
+					<a class="ui button" href="{{$productPath}}/workspaces?version_id={{.ID}}">{{svg "octicon-history"}} 工程变更记录</a>
+				{{end}}
 				<a class="ui button" href="{{$productURL}}">{{svg "octicon-arrow-left"}} 返回产品工作台</a>
 			</div>
 		</header>
@@ -95,7 +98,7 @@
 				</div>
 			{{end}}
 			{{if or .HasPreviousCommits .HasNextCommits}}
-				<nav class="odm-history-pagination" aria-label="工程变更历史分页">
+				<nav class="odm-history-pagination" aria-label="提交记录分页">
 					{{if .HasPreviousCommits}}
 						<a class="ui button" href="{{.PreviousPageURL}}" rel="prev">{{svg "octicon-chevron-left"}} 上一页</a>
 					{{end}}
