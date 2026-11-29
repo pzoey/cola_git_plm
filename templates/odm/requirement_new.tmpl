@@ -88,12 +88,63 @@
  {{if and .IsEdit .Requirement.ProductVersionID (not .HasRequirementVersionOption)}}<option value="{{.Requirement.ProductVersionID}}" {{if eq .Form.ProductVersionID .Requirement.ProductVersionID}}selected{{end}}>保留原产品版本 #{{.Requirement.ProductVersionID}}</option>{{end}}
  </select><div class="odm-project-new-help">产品版本可选，未选择时沿用所属线索的历史产品版本。线索绑定的产品仓库及分支在线索详情「产品方案」中查看。</div>
  </div>
- <div class="required field">
+					{{if .IsEdit}}
+					<div class="field">
+						<label>需求性质</label>
+						<input type="text" value="{{if .RequirementHeritage}}{{.RequirementHeritage.NatureLabel}}{{else if .Requirement.IsChange}}变更{{else}}新增{{end}}" disabled>
+						{{if and .RequirementHeritage .RequirementHeritage.IsChange}}
+							<div class="odm-project-new-help">
+								原需求
+								{{if and .RequirementHeritage.Source .RequirementHeritage.Source.Readable}}
+									<a href="{{.RequirementHeritage.Source.URL}}">{{if .RequirementHeritage.Source.RequirementCode}}{{.RequirementHeritage.Source.RequirementCode}} · {{end}}{{.RequirementHeritage.Source.Title}}</a>
+								{{else if .RequirementHeritage.Source}}
+									{{if .RequirementHeritage.Source.RequirementCode}}{{.RequirementHeritage.Source.RequirementCode}} · {{end}}{{.RequirementHeritage.Source.Title}}{{if .RequirementHeritage.Source.UnavailableText}}（{{.RequirementHeritage.Source.UnavailableText}}）{{end}}
+								{{else}}
+									<span class="text grey">未关联原需求</span>
+								{{end}}
+							</div>
+						{{end}}
+					</div>
+					{{else}}
+					<div class="required field">
+						<label for="odm-requirement-nature">需求性质 <span class="odm-project-new-required" aria-hidden="true">*</span></label>
+						<select id="odm-requirement-nature" name="nature" required data-requirement-nature data-new-url="{{AppSubUrl}}/odm/requirements/new">
+							{{$nature := .Form.Nature}}{{if not $nature}}{{$nature = "new"}}{{end}}
+							<option value="new" {{if eq $nature "new"}}selected{{end}}>新增</option>
+							<option value="change" {{if eq $nature "change"}}selected{{end}}>变更</option>
+						</select>
+						<div class="odm-project-new-help">新增使用当前启用的配置。变更必须关联同线索下的原需求，并读取该原需求保存的配置版本。</div>
+					</div>
+					{{if eq .Form.Nature "change"}}
+					<div class="required field">
+						<label for="odm-requirement-original">原需求 <span class="odm-project-new-required" aria-hidden="true">*</span></label>
+						{{if not .Form.LeadID}}
+							<div class="odm-project-new-help">请先选择所属线索，再选择原需求。</div>
+						{{else}}
+							<select id="odm-requirement-original" name="source_requirement_id" required data-requirement-source-picker>
+								<option value="">请选择原需求</option>
+								{{range .SourceRequirementChoices}}
+									<option value="{{.ID}}" {{if eq .ID $.Form.SourceRequirementID}}selected{{end}}>{{if .RequirementCode}}{{.RequirementCode}} · {{end}}{{.Title}}</option>
+								{{end}}
+							</select>
+							{{if not .SourceRequirementChoices}}<div class="odm-project-new-help">当前线索下没有可读取的原需求。</div>{{end}}
+						{{end}}
+						{{if .ChangeSourceError}}<p class="ui warning message" role="alert">{{.ChangeSourceError}}</p>{{end}}
+					</div>
+					{{end}}
+					{{end}}
+					<div class="required field">
 						<label for="odm-requirement-type">需求分类 <span class="odm-project-new-required" aria-hidden="true">*</span></label>
-						{{if .IsEdit}}
+						{{if or .IsEdit (and (not .IsEdit) .IsChangeRequirement .SelectedSourceRequirement)}}
 							<input id="odm-requirement-type" type="text" value="{{if .RequirementCategory}}{{.RequirementCategory.Name}}{{else if .Form.RequirementType}}{{.Form.RequirementType}}{{else}}未分类{{end}}" disabled>
 							<input type="hidden" name="requirement_type_id" value="{{.Form.RequirementTypeID}}">
+							{{if .IsEdit}}
 							<div class="odm-project-new-help">需求分类创建后不可修改。如选错分类，请关闭该需求后按正确分类重新登记。{{if .Requirement.SchemaVersion}}扩展字段按创建时的 Schema 版本 v{{.Requirement.SchemaVersion}} 显示和校验。{{end}}</div>
+							{{else}}
+							<div class="odm-project-new-help">变更需求的分类由原需求带出，不可修改。扩展字段和行动项按原需求保存的版本显示和校验。</div>
+							{{end}}
+						{{else if .IsChangeRequirement}}
+							<div class="odm-project-new-help">选择原需求后将带出分类，且不可修改。</div>
 						{{else}}
 							<select id="odm-requirement-type" name="requirement_type_id" required data-requirement-category>
 								<option value="">请选择需求分类</option>
@@ -200,10 +251,15 @@
 			</section>
 			{{end}}
 
-			{{if and (not .IsEdit) .RequirementProcessSections}}
-			<section class="odm-project-new-card" aria-labelledby="odm-requirement-new-process" data-requirement-process-card hidden>
+			{{if and (not .IsEdit) (or .RequirementProcessSections .ChangeProcessLoadError)}}
+			<section class="odm-project-new-card" aria-labelledby="odm-requirement-new-process" data-requirement-process-card {{if not .IsChangeRequirement}}hidden{{end}}>
 				<h2 id="odm-requirement-new-process">{{svg "octicon-tasklist" 16}} 行动项</h2>
+				{{if .IsChangeRequirement}}
+				<p class="odm-project-new-help">保存需求时按原需求保存的行动项生成归属于本次变更的「计划中」任务。模板带出的行动项不能删除；取消勾选必须填写跳过原因。点「+」添加手工行动项，点「-」删除该行；可调整顺序、负责人和计划日期；负责人留空时按默认规则分配。启动条件和完成必填字段按原需求保存的版本执行。</p>
+				{{else}}
 				<p class="odm-project-new-help">保存需求时按下列行动项生成「计划中」任务。模板带出的行动项不能删除，可取消勾选不生成；点「+」添加手工行动项，点「-」删除该行；可调整顺序、负责人和计划日期；负责人留空时按默认规则分配。启动条件和完成必填字段按模板执行，生成后不随模板新版本变化。</p>
+				{{end}}
+				{{if .ChangeProcessLoadError}}<p class="ui warning message" role="alert">{{.ChangeProcessLoadError}}</p>{{end}}
 				{{range .RequirementProcessSections}}
 				<fieldset class="odm-requirement-ext-section" data-requirement-process-category="{{.CategoryID}}" data-process-section data-manual-limit="{{.ManualLimit}}" data-next-manual-index="{{.NextManualIndex}}" {{if ne .CategoryID $.Form.RequirementTypeID}}disabled hidden{{end}}>
 					<legend class="odm-project-new-help">{{if .Name}}{{.Name}} · {{end}}行动项模板 v{{.Version}}</legend>
@@ -217,7 +273,7 @@
 						<tr {{if .Manual}}data-process-manual-row{{end}}>
 							<td>
 								<input type="hidden" name="process.keys" value="{{.Key}}">
-								{{if .Manual}}<button type="button" class="ui mini basic icon button" data-process-remove title="删除该手工行动项" aria-label="删除该手工行动项">-</button>{{else}}<input type="checkbox" class="odm-requirement-process-check" name="process.include.{{.Key}}" value="1" aria-label="生成 {{.Title}}" {{if .Include}}checked{{end}}>{{end}}
+								{{if .Manual}}<button type="button" class="ui mini basic icon button" data-process-remove title="删除该手工行动项" aria-label="删除该手工行动项">-</button>{{else}}<input type="checkbox" class="odm-requirement-process-check" name="process.include.{{.Key}}" value="1" aria-label="生成 {{.Title}}" data-process-include {{if .Include}}checked{{end}}>{{if $.IsChangeRequirement}}<div class="odm-project-new-help" data-process-skip-wrap {{if .Include}}hidden{{end}}><label class="tw-text-xs" for="odm-process-skip-{{.Key}}">跳过原因</label><input id="odm-process-skip-{{.Key}}" type="text" name="process.skip_reason.{{.Key}}" value="{{.SkipReason}}" maxlength="200" placeholder="取消勾选时必填" aria-label="跳过 {{.Title}} 的原因"></div>{{end}}{{end}}
 							</td>
 							<td><input type="number" name="process.order.{{.Key}}" value="{{.SortOrder}}" min="0" max="9999" step="1" aria-label="顺序" class="odm-requirement-process-order"></td>
 							<td>
@@ -325,26 +381,70 @@
 {{if not .IsEdit}}
 <script nonce="{{ctx.CspScriptNonce}}">
 (function(){
-	// T16: choosing the lead reopens this page with lead_id, so the lead is
-	// locked and its customer and opportunity are shown read-only.
+	// Choosing the lead, nature or original requirement reopens this page
+	// with query parameters. Only a non-empty title is confirmed; this
+	// package does not protect the rest of the unsaved form.
 	const picker=document.querySelector('[data-requirement-lead-picker]');
-	if(!picker)return;
-	picker.addEventListener('change',function(){
-		if(!picker.value)return;
+	const nature=document.querySelector('[data-requirement-nature]');
+	const source=document.querySelector('[data-requirement-source-picker]');
+	const newURL=(picker&&picker.getAttribute('data-new-url'))||(nature&&nature.getAttribute('data-new-url'));
+	const confirmReload=function(message){
 		const title=document.getElementById('odm-requirement-title');
-		if(title&&title.value.trim()!==''&&!window.confirm('切换所属线索会重新加载页面，已填写的内容不会保留。确定继续？')){
-			return;
+		if(title&&title.value.trim()!==''&&!window.confirm(message)){
+			return false;
 		}
+		return true;
+	};
+	const reload=function(overrides){
+		if(!newURL)return;
 		const current=new URLSearchParams(window.location.search);
 		const params=new URLSearchParams();
-		params.set('lead_id',picker.value);
-		const projectID=picker.getAttribute('data-project-id')||current.get('project_id');
+		const leadID=overrides.lead_id!==undefined?overrides.lead_id:((picker&&picker.value)||current.get('lead_id')||'');
+		if(leadID)params.set('lead_id',leadID);
+		const projectID=(picker&&picker.getAttribute('data-project-id'))||current.get('project_id');
 		if(projectID)params.set('project_id',projectID);
 		if(current.get('inquiry')==='1')params.set('inquiry','1');
-		const category=document.querySelector('[data-requirement-category]');
-		if(category&&category.value)params.set('requirement_type_id',category.value);
-		window.location.href=picker.getAttribute('data-new-url')+'?'+params.toString();
-	});
+		const natureVal=overrides.nature!==undefined?overrides.nature:((nature&&nature.value)||current.get('nature')||'new');
+		if(natureVal)params.set('nature',natureVal);
+		if(natureVal==='change'){
+			const sourceID=overrides.source_requirement_id!==undefined?overrides.source_requirement_id:((source&&source.value)||'');
+			if(sourceID)params.set('source_requirement_id',sourceID);
+		}else{
+			const category=document.querySelector('[data-requirement-category]');
+			if(category&&category.value)params.set('requirement_type_id',category.value);
+		}
+		window.location.href=newURL+'?'+params.toString();
+	};
+	if(picker){
+		picker.addEventListener('change',function(){
+			if(!picker.value)return;
+			if(!confirmReload('切换所属线索会重新加载页面，已填写的内容不会保留。确定继续？')){
+				return;
+			}
+			reload({lead_id:picker.value,source_requirement_id:''});
+		});
+	}
+	if(nature){
+		nature.addEventListener('change',function(){
+			if(!confirmReload('切换需求性质会重新加载页面，已填写的内容不会保留。确定继续？')){
+				nature.value=nature.getAttribute('data-previous')||'new';
+				return;
+			}
+			reload({nature:nature.value,source_requirement_id:nature.value==='change'?((source&&source.value)||''):''});
+		});
+		nature.setAttribute('data-previous',nature.value);
+	}
+	if(source){
+		source.addEventListener('change',function(){
+			if(!source.value)return;
+			if(!confirmReload('切换原需求会重新加载页面，已填写的内容不会保留。确定继续？')){
+				source.value=source.getAttribute('data-previous')||'';
+				return;
+			}
+			reload({nature:'change',source_requirement_id:source.value});
+		});
+		source.setAttribute('data-previous',source.value);
+	}
 })();
 (function(){
 	// Only the selected category's extension block is enabled and submitted;
@@ -429,6 +529,13 @@
 			refresh();
 		});
 		refresh();
+		section.addEventListener('change',function(event){
+			const box=event.target instanceof Element?event.target.closest('[data-process-include]'):null;
+			if(!box)return;
+			const row=box.closest('tr');
+			const wrap=row?row.querySelector('[data-process-skip-wrap]'):null;
+			if(wrap)wrap.hidden=box.checked;
+		});
 	});
 })();
 </script>

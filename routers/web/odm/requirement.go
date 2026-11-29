@@ -92,7 +92,10 @@ func requirementListRows(ctx *context.Context, items []*odm_model.ProjectRequire
 }
 
 func RequirementNew(ctx *context.Context) {
-	input := odm_service.RequirementInput{OwnerID: ctx.Doer.ID, RequirementTypeID: ctx.FormInt64("requirement_type_id"), LeadID: ctx.FormInt64("lead_id")}
+	input := odm_service.RequirementInput{
+		OwnerID: ctx.Doer.ID, RequirementTypeID: ctx.FormInt64("requirement_type_id"), LeadID: ctx.FormInt64("lead_id"),
+		Nature: ctx.FormTrim("nature"), SourceRequirementID: ctx.FormInt64("source_requirement_id"),
+	}
 	if projectID := ctx.FormInt64("project_id"); projectID > 0 {
 		if !requireProjectMembership(ctx, projectID) {
 			return
@@ -251,6 +254,12 @@ func RequirementDetail(ctx *context.Context) {
 		}
 	}
 	ctx.Data["RequirementExt"] = odm_service.RequirementExtForDisplay(ctx, item)
+	heritage, err := odm_service.LoadRequirementHeritage(ctx, ctx.Doer, item)
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+	ctx.Data["RequirementHeritage"] = heritage
 	approval, err := odm_service.BusinessApprovalStatus(ctx, "requirement", item.ID, item.IsApproved)
 	if err != nil {
 		ctx.ServerErrorAuto(err)

@@ -54,6 +54,18 @@
 					<span class="odm-requirement-heading-status {{if eq .Requirement.Status "closed"}}is-closed{{else if eq .Requirement.Status "in_progress"}}is-active{{else}}is-open{{end}}">
 						{{if eq .Requirement.Status "closed"}}已关闭{{else if eq .Requirement.Status "in_progress"}}处理中{{else}}待跟进{{end}}
 					</span>
+					{{if .RequirementHeritage}}<span>需求性质 {{.RequirementHeritage.NatureLabel}}</span>{{end}}
+					{{if and .RequirementHeritage .RequirementHeritage.IsChange}}
+						<span>原需求
+							{{if and .RequirementHeritage.Source .RequirementHeritage.Source.Readable}}
+								<a href="{{.RequirementHeritage.Source.URL}}">{{if .RequirementHeritage.Source.RequirementCode}}{{.RequirementHeritage.Source.RequirementCode}} · {{end}}{{.RequirementHeritage.Source.Title}}</a>
+							{{else if .RequirementHeritage.Source}}
+								{{if .RequirementHeritage.Source.RequirementCode}}{{.RequirementHeritage.Source.RequirementCode}} · {{end}}{{.RequirementHeritage.Source.Title}}{{if .RequirementHeritage.Source.UnavailableText}}（{{.RequirementHeritage.Source.UnavailableText}}）{{end}}
+							{{else}}
+								未关联
+							{{end}}
+						</span>
+					{{end}}
 					{{if .RequirementApproval}}<span>审批 {{if .RequirementApproval.InstanceID}}<a href="{{AppSubUrl}}/-/approvals/{{.RequirementApproval.InstanceID}}">{{.RequirementApproval.Label}}</a>{{else}}{{.RequirementApproval.Label}}{{end}}</span>{{end}}
 					{{if .PrimaryLead}}
 						<span>所属线索 <a href="{{AppSubUrl}}/odm/leads/{{.PrimaryLead.ID}}">{{if .PrimaryLead.LeadCode}}{{.PrimaryLead.LeadCode}} · {{end}}{{.PrimaryLead.Name}}</a>{{if gt .LeadTotal 1}} <a class="ui mini orange label" href="{{.Link}}?tab=leads">多线索待确认</a>{{end}}</span>
@@ -413,6 +425,46 @@
 						<div class="odm-requirement-side-label">行动项</div>
 						<div class="odm-requirement-side-value"><a href="{{.Link}}?tab=tasks">{{.TaskTotal}}</a></div>
 					</div>
+					<div class="odm-requirement-side-row">
+						<div class="odm-requirement-side-label">需求性质</div>
+						<div class="odm-requirement-side-value">{{if .RequirementHeritage}}{{.RequirementHeritage.NatureLabel}}{{else if .Requirement.IsChange}}变更{{else}}新增{{end}}</div>
+					</div>
+					{{if and .RequirementHeritage .RequirementHeritage.IsChange}}
+					<div class="odm-requirement-side-row">
+						<div class="odm-requirement-side-label">原需求</div>
+						<div class="odm-requirement-side-value">
+							{{if and .RequirementHeritage.Source .RequirementHeritage.Source.Readable}}
+								<a href="{{.RequirementHeritage.Source.URL}}">{{if .RequirementHeritage.Source.RequirementCode}}{{.RequirementHeritage.Source.RequirementCode}} · {{end}}{{.RequirementHeritage.Source.Title}}</a>
+							{{else if .RequirementHeritage.Source}}
+								{{if .RequirementHeritage.Source.RequirementCode}}{{.RequirementHeritage.Source.RequirementCode}} · {{end}}{{.RequirementHeritage.Source.Title}}
+								{{if .RequirementHeritage.Source.UnavailableText}}<div class="text grey tw-text-xs tw-mt-1">{{.RequirementHeritage.Source.UnavailableText}}</div>{{end}}
+							{{else}}
+								<span class="text grey">未关联原需求</span>
+							{{end}}
+						</div>
+					</div>
+					<div class="odm-requirement-side-row">
+						<div class="odm-requirement-side-label">继承配置</div>
+						<div class="odm-requirement-side-value">
+							需求 Schema {{if .RequirementHeritage.SchemaVersion}}v{{.RequirementHeritage.SchemaVersion}}{{else}}无扩展字段版本{{end}}
+							<div class="text grey tw-text-xs tw-mt-1">行动项模板 {{if .RequirementHeritage.TemplateVersion}}v{{.RequirementHeritage.TemplateVersion}}{{else}}未保存{{end}}{{if .RequirementHeritage.TemplateName}} · {{.RequirementHeritage.TemplateName}}{{end}}</div>
+						</div>
+					</div>
+					<div class="odm-requirement-side-row">
+						<div class="odm-requirement-side-label">跳过行动项</div>
+						<div class="odm-requirement-side-value">
+							{{if .RequirementHeritage.Skipped}}
+								<ul class="tw-pl-4 tw-m-0">
+								{{range .RequirementHeritage.Skipped}}
+									<li>{{if .Title}}{{.Title}}{{else}}{{.Key}}{{end}}{{if .Reason}}：{{.Reason}}{{end}}</li>
+								{{end}}
+								</ul>
+							{{else}}
+								<span class="text grey">无跳过行动项</span>
+							{{end}}
+						</div>
+					</div>
+					{{end}}
 					<div class="odm-requirement-side-row">
 						<div class="odm-requirement-side-label">需求分类</div>
 						<div class="odm-requirement-side-value">

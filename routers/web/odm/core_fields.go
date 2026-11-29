@@ -33,6 +33,7 @@ func readRequirementFields(ctx *context.Context) odm_service.RequirementInput {
 		// read on create.
 		Process: odm_service.ReadRequirementProcessSelection(requirementPostedForm(ctx)),
 		LeadID:  ctx.FormInt64("lead_id"),
+		Nature:  ctx.FormTrim("nature"), SourceRequirementID: ctx.FormInt64("source_requirement_id"),
 		// T09: the BOM lines to quote, chosen on the create page of a lead.
 		BOMIDs: readInquiryBOMIDs(requirementPostedForm(ctx)),
 	}
@@ -219,23 +220,47 @@ func renderRequirementFields(ctx *context.Context, item *odm_model.ProjectRequir
 				ctx.Data["RequirementCategory"] = typ
 			}
 		}
-	} else {
-		sections, err := odm_service.RequirementExtFormsForNew(ctx, activeTypes, input.RequirementTypeID, posted, fieldErrs, requirementFillContext(ctx, input))
+		heritage, err := odm_service.LoadRequirementHeritage(ctx, ctx.Doer, item)
 		if err != nil {
 			ctx.ServerErrorAuto(err)
 			return
 		}
-		ctx.Data["RequirementExtSections"] = sections
+		ctx.Data["RequirementHeritage"] = heritage
+	} else {
+		if strings.TrimSpace(input.Nature) == "" {
+			input.Nature = odm_model.RequirementNatureNew
+		}
+		ctx.Data["IsChangeRequirement"] = input.Nature == odm_model.RequirementNatureChange
+		if input.LeadID > 0 {
+			choices, err := odm_service.ListLeadRequirementChoices(ctx, ctx.Doer, input.LeadID)
+			if err != nil {
+				ctx.ServerErrorAuto(err)
+				return
+			}
+			ctx.Data["SourceRequirementChoices"] = choices
+		}
 		var postedProcess *odm_service.RequirementProcessSelection
 		if posted != nil {
 			postedProcess = input.Process
 		}
-		processSections, err := odm_service.BuildRequirementProcessForm(ctx, activeTypes, postedProcess)
-		if err != nil {
-			ctx.ServerErrorAuto(err)
-			return
+		if input.Nature == odm_model.RequirementNatureChange {
+			if !loadChangeRequirementForm(ctx, &input, posted, postedProcess, fieldErrs) {
+				return
+			}
+		} else {
+			sections, err := odm_service.RequirementExtFormsForNew(ctx, activeTypes, input.RequirementTypeID, posted, fieldErrs, requirementFillContext(ctx, input))
+			if err != nil {
+				ctx.ServerErrorAuto(err)
+				return
+			}
+			ctx.Data["RequirementExtSections"] = sections
+			processSections, err := odm_service.BuildRequirementProcessForm(ctx, activeTypes, postedProcess)
+			if err != nil {
+				ctx.ServerErrorAuto(err)
+				return
+			}
+			ctx.Data["RequirementProcessSections"] = processSections
 		}
-		ctx.Data["RequirementProcessSections"] = processSections
 		ctx.Data["SelectedRequirementTypeID"] = input.RequirementTypeID
 	}
 	ctx.Data["RequirementPriorities"] = requirementPriorityOptions()
@@ -263,6 +288,71 @@ func renderRequirementFields(ctx *context.Context, item *odm_model.ProjectRequir
 		}
 	}
 	ctx.HTML(http.StatusOK, tplRequirementNew)
+}
+
+// loadChangeRequirementForm fills the historical schema and action item card
+// of a new change requirement from the selected original requirement.
+func loadChangeRequirementForm(ctx *context.Context, input *odm_service.RequirementInput, posted url.Values, postedProcess *odm_service.RequirementProcessSelection, fieldErrs odm_service.FieldErrors) bool {
+	if input == nil || input.SourceRequirementID <= 0 {
+		return true
+	}
+	source, err := odm_model.GetProjectRequirementByID(ctx, input.SourceRequirementID)
+	if err != nil {
+		if strings.Contains(err.Error(), "需求不存在") || strings.Contains(err.Error(), "需求ID无效") {
+			ctx.Data["ChangeSourceError"] = "原需求不存在"
+			return true
+		}
+		ctx.ServerErrorAuto(err)
+		return false
+	}
+	if err := odm_service.EnsureCanReadRequirement(ctx, ctx.Doer, source); err != nil {
+		ctx.Data["ChangeSourceError"] = "无权读取所选原需求"
+		return true
+	}
+	leadIDs, err := odm_model.ListLeadIDsByRequirement(ctx, source.ID)
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return false
+	}
+	sameLead := false
+	for _, leadID := range leadIDs {
+		if leadID == input.LeadID {
+			sameLead = true
+			break
+		}
+	}
+	if !sameLead {
+		ctx.Data["ChangeSourceError"] = "原需求与本次需求必须属于同一条线索"
+		return true
+	}
+	if input.RequirementTypeID > 0 && input.RequirementTypeID != source.RequirementTypeID {
+		ctx.Data["ChangeSourceError"] = "变更需求的分类必须与原需求一致"
+		return true
+	}
+	input.RequirementTypeID = source.RequirementTypeID
+	input.RequirementType = source.RequirementType
+	if typ, err := odm_model.GetRequirementTypeByID(ctx, source.RequirementTypeID); err == nil {
+		ctx.Data["RequirementCategory"] = typ
+	}
+	ctx.Data["SelectedSourceRequirement"] = &odm_service.RequirementChoice{
+		ID: source.ID, RequirementCode: source.RequirementCode, Title: source.Title,
+	}
+	section, err := odm_service.RequirementExtFormForChange(ctx, source, posted, fieldErrs, requirementFillContext(ctx, *input))
+	if err != nil {
+		ctx.Data["RequirementExtLoadError"] = err.Error()
+	} else if section != nil {
+		if section.LoadError != "" {
+			ctx.Data["RequirementExtLoadError"] = section.LoadError
+		}
+		ctx.Data["RequirementExtSections"] = []*odm_service.RequirementExtFormSection{section}
+	}
+	processSection, err := odm_service.BuildChangeRequirementProcessForm(ctx, source, postedProcess)
+	if err != nil {
+		ctx.Data["ChangeProcessLoadError"] = err.Error()
+		return true
+	}
+	ctx.Data["RequirementProcessSections"] = []*odm_service.ProcessFormSection{processSection}
+	return true
 }
 
 // requirementLeadOption is one entry of the「所属线索」picker of a new

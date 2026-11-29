@@ -94,6 +94,33 @@ func loadApprovalInstanceDetail(ctx *context.Context, instance *odm_model.Approv
 	return view, nil
 }
 
+// attachRequirementApprovalHeritage adds the requirement summary used on the
+// approval detail of a requirement, including the original requirement and
+// skipped action items of a change. Other business types are left unchanged.
+func attachRequirementApprovalHeritage(ctx *context.Context, view *approvalInstanceView, instance *odm_model.ApprovalInstance) bool {
+	if instance == nil || instance.BusinessType != "requirement" || instance.BusinessID <= 0 {
+		return true
+	}
+	item, err := odm_model.GetProjectRequirementByID(ctx, instance.BusinessID)
+	if err != nil {
+		if strings.Contains(err.Error(), "需求不存在") || strings.Contains(err.Error(), "需求ID无效") {
+			return true
+		}
+		ctx.ServerErrorAuto(err)
+		return false
+	}
+	heritage, err := odm_service.LoadRequirementHeritage(ctx, ctx.Doer, item)
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return false
+	}
+	if view != nil {
+		view.BusinessURL = heritage.DetailURL
+	}
+	ctx.Data["RequirementHeritage"] = heritage
+	return true
+}
+
 /* ------------------------------------------------------------------ */
 /* "我的审批"：普通审批人入口，不要求站点管理员身份。                  */
 /* ------------------------------------------------------------------ */
@@ -182,6 +209,9 @@ func MyApprovalDetail(ctx *context.Context) {
 	ctx.Data["CanResubmit"] = (instance.Status == odm_model.ApprovalInstanceStatusReturned || instance.Status == odm_model.ApprovalInstanceStatusCancelled) && instance.InitiatedBy == ctx.Doer.ID
 	ctx.Data["CanWithdraw"] = instance.Status == odm_model.ApprovalInstanceStatusPending && instance.InitiatedBy == ctx.Doer.ID
 	ctx.Data["TraceID"] = odm_service.NewApprovalTraceID()
+	if !attachRequirementApprovalHeritage(ctx, view, instance) {
+		return
+	}
 	for _, row := range view.Tasks {
 		if row.Mine {
 			ctx.Data["MyTaskID"] = row.Task.ID
@@ -329,6 +359,9 @@ func AdminApprovalDetail(ctx *context.Context) {
 	ctx.Data["AdminView"] = true
 	ctx.Data["ObjectName"] = approvalObjectName(instance.BusinessType)
 	ctx.Data["TraceID"] = odm_service.NewApprovalTraceID()
+	if !attachRequirementApprovalHeritage(ctx, view, instance) {
+		return
+	}
 	ctx.HTML(http.StatusOK, tplMyApprovalDetail)
 }
 
