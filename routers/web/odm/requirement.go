@@ -37,14 +37,58 @@ func RequirementList(ctx *context.Context) {
 		ctx.ServerErrorAuto(err)
 		return
 	}
+	rows, ok := requirementListRows(ctx, items)
+	if !ok {
+		return
+	}
 	ctx.Data["Title"] = "需求库"
 	ctx.Data["PageIsODMRequirements"] = true
-	ctx.Data["Requirements"] = items
+	ctx.Data["Requirements"] = rows
 	ctx.Data["Keyword"] = keyword
 	ctx.Data["Status"] = status
 	ctx.Data["Total"] = total
 	ctx.Data["Page"] = context.NewPagerBuilder(ctx).TotalCount(total).PerPageLimit(20).CurPage(page).Build()
 	ctx.HTML(http.StatusOK, tplRequirementList)
+}
+
+// requirementListRow is one row of the requirement list with its customer
+// name and its lead (T16: the list traces each requirement to its lead).
+type requirementListRow struct {
+	*odm_model.ProjectRequirement
+	CustomerName string
+	LeadID       int64
+	LeadCode     string
+	LeadName     string
+	LeadCount    int
+}
+
+func requirementListRows(ctx *context.Context, items []*odm_model.ProjectRequirement) ([]*requirementListRow, bool) {
+	customerNames := make(map[int64]string)
+	rows := make([]*requirementListRow, 0, len(items))
+	for _, item := range items {
+		row := &requirementListRow{ProjectRequirement: item}
+		if item.CustomerID > 0 {
+			name, seen := customerNames[item.CustomerID]
+			if !seen {
+				if customer, err := odm_service.GetCustomerForUser(ctx, ctx.Doer, item.CustomerID); err == nil {
+					name = customer.CustomerName
+				}
+				customerNames[item.CustomerID] = name
+			}
+			row.CustomerName = name
+		}
+		leads, _, err := odm_service.ListLeadsForUser(ctx, ctx.Doer, odm_model.LeadListOptions{RequirementID: item.ID, Page: 1, PageSize: 50})
+		if err != nil {
+			ctx.ServerErrorAuto(err)
+			return nil, false
+		}
+		row.LeadCount = len(leads)
+		if len(leads) > 0 {
+			row.LeadID, row.LeadCode, row.LeadName = leads[0].ID, leads[0].LeadCode, leads[0].Name
+		}
+		rows = append(rows, row)
+	}
+	return rows, true
 }
 
 func RequirementNew(ctx *context.Context) {

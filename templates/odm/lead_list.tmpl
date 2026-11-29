@@ -104,7 +104,18 @@
 					<nav class="odm-project-pagination" aria-label="线索列表分页">{{template "base/paginate" .}}</nav>
 				{{end}}
 			{{else}}
-				<div class="odm-demo-empty"><p class="odm-workbench-empty-title">暂无线索</p><p>新建线索后，可在此查看销售预期与推进状态。</p></div>
+				<div class="odm-project-empty">
+					<div class="odm-project-empty-icon" aria-hidden="true">{{svg "octicon-light-bulb" 24}}</div>
+					{{if or .Keyword .Status}}
+						<h3>没有找到匹配的线索</h3>
+						<p>尝试调整关键词或筛选条件，也可以清除筛选查看全部可见线索。</p>
+						<a class="odm-project-secondary-button" href="{{AppSubUrl}}/odm/leads">清除筛选条件</a>
+					{{else}}
+						<h3>暂无线索</h3>
+						<p>新建线索后，可在此查看销售预期与推进状态。</p>
+						<a class="odm-project-primary-button" href="{{AppSubUrl}}/odm/leads/new">{{svg "octicon-plus"}} 新建线索</a>
+					{{end}}
+				</div>
 			{{end}}
 		</section>
 	</div>

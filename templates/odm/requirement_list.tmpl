@@ -65,7 +65,7 @@
 								<th scope="col">客户</th>
 								<th scope="col">需求分类</th>
 								<th scope="col">优先级</th>
-								<th scope="col">归属</th>
+								<th scope="col">所属线索</th>
 								<th scope="col">需求状态</th>
 								<th scope="col">最近更新</th>
 							</tr>
@@ -77,14 +77,15 @@
 										<a class="odm-project-name" title="{{$item.Title}}" href="{{AppSubUrl}}/odm/requirements/{{$item.ID}}">{{$item.Title}}</a>
 										<code class="odm-project-code">{{$item.RequirementCode}}</code>
 									</td>
-									<td class="odm-project-secondary">客户 #{{$item.CustomerID}}</td>
+									<td class="odm-project-secondary">{{if $item.CustomerName}}{{$item.CustomerName}}{{else}}客户 #{{$item.CustomerID}}{{end}}</td>
 									<td>{{if $item.RequirementType}}{{$item.RequirementType}}{{else}}<span class="odm-project-unset">未分类</span>{{end}}</td>
 									<td>{{$item.PriorityLabel}}</td>
 									<td>
-										{{if gt $item.ProjectID 0}}
-											<span class="odm-requirement-association">机会点 #{{$item.ProjectID}}</span>
+										{{if $item.LeadID}}
+											<a class="odm-requirement-association" href="{{AppSubUrl}}/odm/leads/{{$item.LeadID}}" title="所属线索">{{if $item.LeadCode}}{{$item.LeadCode}}{{else}}{{$item.LeadName}}{{end}}</a>
+											{{if gt $item.LeadCount 1}}<span class="odm-requirement-independent">多线索待确认</span>{{end}}
 										{{else}}
-											<span class="odm-requirement-independent">独立需求</span>
+											<span class="odm-requirement-independent">线索待确认</span>
 										{{end}}
 									</td>
 									<td>
