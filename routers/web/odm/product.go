@@ -206,6 +206,10 @@ func ProductDetail(ctx *context.Context) {
 		activeTab = "tasks"
 	case "", "versions":
 		activeTab = "files"
+	case "files", "info", "bom", "cost", "tasks", "releases", "members":
+	default:
+		// 未知页签回到工程资料，避免主区空白。
+		activeTab = "files"
 	}
 
 	ctx.Data["Title"] = detail.Product.ProductName + " · 工程工作台"
@@ -318,8 +322,10 @@ func ProductDetail(ctx *context.Context) {
 		ctx.Data["VersionCost"] = cost
 	}
 
-	// 正式发版记录
-	if activeTab == "releases" && currentVersion != nil {
+	// 正式发版记录。发版审批状态影响页头按钮和侧栏标签，所有页签都需要计算；
+	// 成本快照只在正式发布页签展示时填充。
+	ctx.Data["HasPendingRelease"] = false
+	if currentVersion != nil {
 		releases, err := odm_service.ListProductReleases(
 			ctx,
 			currentVersion.ID,
@@ -338,13 +344,15 @@ func ProductDetail(ctx *context.Context) {
 				break
 			}
 		}
-
-		if err := odm_service.FillReleaseCostSnapshots(ctx, releases); err != nil {
-			ctx.ServerErrorAuto(err)
-			return
-		}
-		ctx.Data["ProductReleases"] = releases
 		ctx.Data["HasPendingRelease"] = hasPendingRelease
+
+		if activeTab == "releases" {
+			if err := odm_service.FillReleaseCostSnapshots(ctx, releases); err != nil {
+				ctx.ServerErrorAuto(err)
+				return
+			}
+			ctx.Data["ProductReleases"] = releases
+		}
 	}
 
 	if activeTab == "files" {
