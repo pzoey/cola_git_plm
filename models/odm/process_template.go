@@ -53,15 +53,18 @@ func (t *RequirementProcessTemplate) IsPublished() bool {
 // created from a template: the template version and the action items as the
 // creator adjusted them (SDD §26.5). Round numbers later generations.
 type RequirementProcessInstance struct {
-	ID                int64     `xorm:"pk autoincr"`
-	RequirementID     int64     `xorm:"NOT NULL UNIQUE(process_requirement_round)"`
-	Round             int       `xorm:"NOT NULL UNIQUE(process_requirement_round)"`
-	TemplateID        int64     `xorm:"NOT NULL DEFAULT 0 INDEX"`
-	TemplateVersion   int       `xorm:"NOT NULL DEFAULT 0"`
-	RequirementTypeID int64     `xorm:"NOT NULL DEFAULT 0"`
-	ItemsJSON         string    `xorm:"TEXT"`
-	CreatedBy         int64     `xorm:"NOT NULL DEFAULT 0"`
-	CreatedAt         time.Time `xorm:"created"`
+	ID                int64  `xorm:"pk autoincr"`
+	RequirementID     int64  `xorm:"NOT NULL UNIQUE(process_requirement_round)"`
+	Round             int    `xorm:"NOT NULL UNIQUE(process_requirement_round)"`
+	TemplateID        int64  `xorm:"NOT NULL DEFAULT 0 INDEX"`
+	TemplateVersion   int    `xorm:"NOT NULL DEFAULT 0"`
+	RequirementTypeID int64  `xorm:"NOT NULL DEFAULT 0"`
+	ItemsJSON         string `xorm:"TEXT"`
+	// SkippedJSON is the skipped action items and reasons of a change
+	// requirement (PRD §26.7). New requirements leave it empty.
+	SkippedJSON string    `xorm:"TEXT"`
+	CreatedBy   int64     `xorm:"NOT NULL DEFAULT 0"`
+	CreatedAt   time.Time `xorm:"created"`
 }
 
 func (RequirementProcessInstance) TableName() string { return "odm_requirement_process_instance" }

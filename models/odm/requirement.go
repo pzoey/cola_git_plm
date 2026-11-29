@@ -31,6 +31,11 @@ const (
 	RequirementPriorityNormal = "normal"
 	RequirementPriorityHigh   = "high"
 	RequirementPriorityUrgent = "urgent"
+
+	// RequirementNatureNew and RequirementNatureChange are the only values
+	// of ProjectRequirement.Nature (PRD §26.7). Existing rows default to new.
+	RequirementNatureNew    = "new"
+	RequirementNatureChange = "change"
 )
 
 // RequirementPriorities lists the priority values in display order.
@@ -59,7 +64,12 @@ type ProjectRequirement struct {
 	SchemaVersion int `xorm:"NOT NULL DEFAULT 0"`
 	// ExtJSON holds the category extension fields, validated on the server
 	// against SchemaVersion.
-	ExtJSON               string    `xorm:"TEXT"`
+	ExtJSON string `xorm:"TEXT"`
+	// Nature is new or change (PRD §26.7). Existing records default to new.
+	Nature string `xorm:"VARCHAR(20) NOT NULL DEFAULT 'new' INDEX"`
+	// SourceRequirementID is the original requirement of a change; 0 for a
+	// new requirement.
+	SourceRequirementID   int64     `xorm:"NOT NULL DEFAULT 0 INDEX"`
 	Priority              string    `xorm:"VARCHAR(20) NOT NULL DEFAULT 'normal' INDEX"`
 	ExpectedCompletionAt  time.Time `xorm:"DATETIME"`
 	OwnerID               int64     `xorm:"NOT NULL INDEX"`
