@@ -79,7 +79,11 @@
           </div>
         </section>
         <section class="odm-edit-card"><h2 class="odm-edit-section-title">产品属性</h2>
+{{if .ProductUseSchema}}
+  {{if .ProductExtSection.LoadError}}<div class="ui warning message" role="alert">该分类已配置产品主档 Schema{{if .ProductExtSection.SchemaVersion}} v{{.ProductExtSection.SchemaVersion}}{{end}}，但无法读取，暂不能保存：{{.ProductExtSection.LoadError}}。请联系管理员检查分类 Schema。</div>{{else}}{{template "odm/schema/form_fields" (dict "Fields" .ProductExtSection.Fields)}}{{if .ProductExtSection.SchemaVersion}}<div class="help">当前按产品主档 Schema v{{.ProductExtSection.SchemaVersion}} 填写和校验。历史未纳入 Schema 的产品仍使用原分类属性。</div>{{end}}{{end}}
+{{else}}
  {{template "odm/product_wizard_attributes" (dict "Fields" .ProductAttributeFields "Prefix" "attributes")}}
+{{end}}
  </section>
         <div class="odm-edit-actions">
           <a class="ui button" href="{{AppSubUrl}}/odm/products/{{.Product.ID}}{{if .CurrentVersionID}}?version_id={{.CurrentVersionID}}{{end}}">取消</a>

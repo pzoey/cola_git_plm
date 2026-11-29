@@ -93,6 +93,15 @@ type ProductInput struct {
 	// 普通属性数组中只有一个元素，多选属性可以有多个元素。
 	Attributes        map[int64]string
 	VersionAttributes map[int64]string
+
+	ExtForm              url.Values
+	ExtValues            map[string]any
+	SchemaVersion        int
+	ExtJSON              string
+	VersionExtForm       url.Values
+	VersionExtValues     map[string]any
+	VersionSchemaVersion int
+	VersionExtJSON       string
 }
 
 type ProductAttribute struct {
@@ -180,17 +189,18 @@ func CreateProduct(
 		return nil, fmt.Errorf("产品编号已经存在")
 	}
 
-	// 4. 校验并整理产品级属性值
-	attributeValues, err := buildProductAttributeValues(
-		ctx,
-		input.CategoryID,
-		input.Attributes,
-	)
+	// 4. 校验并整理产品级与版本级扩展字段
+	productExt, err := resolveCatalogExtension(ctx, odm_model.SchemaObjectProduct, input.CategoryID, catalogPostedExt{
+		Form: input.ExtForm, Values: input.ExtValues, Attributes: input.Attributes,
+		FrozenVersion: input.SchemaVersion, FrozenJSON: input.ExtJSON,
+	}, catalogPreviousExt{}, "", nil, "product")
 	if err != nil {
 		return nil, fmt.Errorf("CreateProduct: %w", err)
 	}
-
-	versionAttributes, err := buildWizardAttributeValues(ctx, input.CategoryID, "version", nil, input.VersionAttributes)
+	versionExt, err := resolveCatalogExtension(ctx, odm_model.SchemaObjectProductVersion, input.CategoryID, catalogPostedExt{
+		Form: input.VersionExtForm, Values: input.VersionExtValues, Attributes: input.VersionAttributes,
+		FrozenVersion: input.VersionSchemaVersion, FrozenJSON: input.VersionExtJSON,
+	}, catalogPreviousExt{}, "", nil, "version")
 	if err != nil {
 		return nil, err
 	}
@@ -252,6 +262,7 @@ func CreateProduct(
 		ProductStatus: "development",
 		CreatedBy:     doer.ID,
 	}
+	applyExtensionToProduct(product, productExt)
 
 	var version *odm_model.ProductVersion
 	err = db.WithTx(ctx, func(txCtx context.Context) error {
@@ -271,6 +282,7 @@ func CreateProduct(
 			Description:   input.VersionDescription,
 			CreatedBy:     doer.ID,
 		}
+		applyExtensionToVersion(version, input.CategoryID, versionExt)
 
 		if err := odm_model.CreateProductVersion(
 			txCtx,
@@ -288,22 +300,14 @@ func CreateProduct(
 			return err
 		}
 
-		// 保存产品级动态属性
-		for _, value := range attributeValues {
+		if err := createAttributeValuesIfLegacy(txCtx, productExt, func(value *odm_model.AttributeValue) {
 			value.ProductID = product.ID
-		}
-
-		if err := odm_model.CreateAttributeValues(
-			txCtx,
-			attributeValues,
-		); err != nil {
+		}); err != nil {
 			return err
 		}
-
-		for _, value := range versionAttributes {
+		return createAttributeValuesIfLegacy(txCtx, versionExt, func(value *odm_model.AttributeValue) {
 			value.ProductVersionID = version.ID
-		}
-		return odm_model.CreateAttributeValues(txCtx, versionAttributes)
+		})
 	})
 	if err != nil {
 		return nil, cleanupCreatedRepository(
@@ -1013,6 +1017,14 @@ func formatProductAttributeValue(
 
 // UpdateProductMainInfo updates a product's name, category, description and status.
 func UpdateProductMainInfo(ctx context.Context, doer *user_model.User, productID int64, name string, categoryID int64, description, status string, attributeInputs ...map[int64]string) error {
+	var attributes map[int64]string
+	if len(attributeInputs) > 0 {
+		attributes = attributeInputs[0]
+	}
+	return UpdateProductMainInfoWithExt(ctx, doer, productID, name, categoryID, description, status, attributes, nil)
+}
+
+func UpdateProductMainInfoWithExt(ctx context.Context, doer *user_model.User, productID int64, name string, categoryID int64, description, status string, attributes map[int64]string, extForm url.Values) error {
 	if doer == nil {
 		return fmt.Errorf("未登录")
 	}
@@ -1047,13 +1059,22 @@ func UpdateProductMainInfo(ctx context.Context, doer *user_model.User, productID
 	if category.Status != "enabled" && category.ID != product.CategoryID {
 		return fmt.Errorf("当前产品分类不可用")
 	}
+	extension, err := resolveCatalogExtension(ctx, odm_model.SchemaObjectProduct, categoryID, catalogPostedExt{
+		Form: extForm, Attributes: attributes,
+	}, catalogPreviousExt{
+		Exists: true, CategoryID: product.CategoryID, SchemaVersion: product.SchemaVersion, ExtJSON: product.ExtJSON,
+	}, product.ExtJSON, nil, "product")
+	if err != nil {
+		return err
+	}
 	product.ProductName = name
 	product.CategoryID = categoryID
 	product.Description = description
 	product.ProductStatus = status
+	applyExtensionToProduct(product, extension)
 	return db.WithTx(ctx, func(ctx context.Context) error {
-		if len(attributeInputs) > 0 {
-			if err := saveEditableAttributes(ctx, categoryID, "product", productID, attributeInputs[0]); err != nil {
+		if !extension.UseSchema {
+			if err := saveEditableAttributes(ctx, categoryID, "product", productID, attributes); err != nil {
 				return err
 			}
 		}

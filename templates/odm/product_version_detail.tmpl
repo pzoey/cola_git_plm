@@ -111,6 +111,20 @@
 
 			<div class="ui three column stackable grid">
 
+				{{if and .VersionExtView (gt .VersionExtView.SchemaVersion 0)}}
+					{{if .VersionExtView.Error}}
+					<div class="column"><div class="ui warning message" role="alert">该版本保存的 Schema 版本无法读取：{{.VersionExtView.Error}}</div></div>
+					{{else}}
+					{{range .VersionExtView.Fields}}
+					<div class="column">
+						<div class="muted">{{.Label}}</div>
+						<div style="margin-top:7px;">{{if .Value}}<strong>{{.Value}}</strong>{{else}}<span class="muted">未填写</span>{{end}}</div>
+					</div>
+					{{else}}
+					<div class="column"><span class="muted">当前 Schema 版本没有扩展字段。</span></div>
+					{{end}}
+					{{end}}
+				{{else}}
 				{{range .VersionAttributes}}
 
 				<div class="column">
@@ -136,6 +150,7 @@
 					<span class="muted">当前版本暂无扩展属性。</span>
 				</div>
 
+				{{end}}
 				{{end}}
 
 			</div>

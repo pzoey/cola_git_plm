@@ -3,6 +3,7 @@ package odm
 import (
 	"context"
 	"fmt"
+	"net/url"
 	"strings"
 
 	"gitea.dev/models/db"
@@ -24,14 +25,26 @@ type ProductVersionFromReleaseInput struct {
 	Description     string
 	SourceVersionID int64
 	Attributes      map[int64]string
+	ExtForm         url.Values
+	ExtValues       map[string]any
+	SchemaVersion   int
+	ExtJSON         string
 }
 
 type DeriveProductInput struct {
-	SourceProductID   int64
-	SourceReleaseID   int64
-	SourceVersionID   int64
-	Attributes        map[int64]string
-	VersionAttributes map[int64]string
+	SourceProductID      int64
+	SourceReleaseID      int64
+	SourceVersionID      int64
+	Attributes           map[int64]string
+	VersionAttributes    map[int64]string
+	ExtForm              url.Values
+	ExtValues            map[string]any
+	SchemaVersion        int
+	ExtJSON              string
+	VersionExtForm       url.Values
+	VersionExtValues     map[string]any
+	VersionSchemaVersion int
+	VersionExtJSON       string
 
 	ProductCode string
 	ProductName string
@@ -98,7 +111,16 @@ func CreateProductVersionFromRelease(
 	if err != nil {
 		return nil, err
 	}
-	versionAttributes, err := buildWizardAttributeValues(ctx, source.Product.CategoryID, "version", savedAttributes, input.Attributes)
+	inheritedJSON := ""
+	inheritedAttrs := savedAttributes
+	if source.Version.SchemaVersion > 0 {
+		inheritedJSON = source.Version.ExtJSON
+		inheritedAttrs = nil
+	}
+	versionExt, err := resolveCatalogExtension(ctx, odm_model.SchemaObjectProductVersion, source.Product.CategoryID, catalogPostedExt{
+		Form: input.ExtForm, Values: input.ExtValues, Attributes: input.Attributes,
+		FrozenVersion: input.SchemaVersion, FrozenJSON: input.ExtJSON,
+	}, catalogPreviousExt{}, inheritedJSON, inheritedAttrs, "version")
 	if err != nil {
 		return nil, err
 	}
@@ -129,6 +151,7 @@ func CreateProductVersionFromRelease(
 		SourceVersionID: source.SourceVersionID,
 		SourceCommitSHA: source.CommitSHA,
 	}
+	applyExtensionToVersion(version, source.Product.CategoryID, versionExt)
 
 	err = db.WithTx(ctx, func(txCtx context.Context) error {
 		if err := odm_model.CreateProductVersion(
@@ -155,10 +178,9 @@ func CreateProductVersionFromRelease(
 			return err
 		}
 
-		for _, value := range versionAttributes {
+		return createAttributeValuesIfLegacy(txCtx, versionExt, func(value *odm_model.AttributeValue) {
 			value.ProductVersionID = version.ID
-		}
-		return odm_model.CreateAttributeValues(txCtx, versionAttributes)
+		})
 	})
 	if err != nil {
 		return nil, cleanupCreatedProductBranch(ctx, doer, source.Repository, branchName, err)
@@ -242,16 +264,29 @@ func DeriveProductFromRelease(
 	if err != nil {
 		return nil, fmt.Errorf("读取来源产品属性失败: %w", err)
 	}
-
-	productAttributes, err := buildWizardAttributeValues(ctx, source.Product.CategoryID, "product", sourceAttributes, input.Attributes)
-	if err != nil {
-		return nil, err
-	}
 	savedVersionAttributes, err := ListVersionAttributeValues(ctx, source.Version.ID)
 	if err != nil {
 		return nil, err
 	}
-	versionAttributes, err := buildWizardAttributeValues(ctx, source.Product.CategoryID, "version", savedVersionAttributes, input.VersionAttributes)
+	productInheritedJSON, productInheritedAttrs := "", sourceAttributes
+	if source.Product.SchemaVersion > 0 {
+		productInheritedJSON, productInheritedAttrs = source.Product.ExtJSON, nil
+	}
+	versionInheritedJSON, versionInheritedAttrs := "", savedVersionAttributes
+	if source.Version.SchemaVersion > 0 {
+		versionInheritedJSON, versionInheritedAttrs = source.Version.ExtJSON, nil
+	}
+	productExt, err := resolveCatalogExtension(ctx, odm_model.SchemaObjectProduct, source.Product.CategoryID, catalogPostedExt{
+		Form: input.ExtForm, Values: input.ExtValues, Attributes: input.Attributes,
+		FrozenVersion: input.SchemaVersion, FrozenJSON: input.ExtJSON,
+	}, catalogPreviousExt{}, productInheritedJSON, productInheritedAttrs, "product")
+	if err != nil {
+		return nil, err
+	}
+	versionExt, err := resolveCatalogExtension(ctx, odm_model.SchemaObjectProductVersion, source.Product.CategoryID, catalogPostedExt{
+		Form: input.VersionExtForm, Values: input.VersionExtValues, Attributes: input.VersionAttributes,
+		FrozenVersion: input.VersionSchemaVersion, FrozenJSON: input.VersionExtJSON,
+	}, catalogPreviousExt{}, versionInheritedJSON, versionInheritedAttrs, "version")
 	if err != nil {
 		return nil, err
 	}
@@ -355,6 +390,7 @@ func DeriveProductFromRelease(
 		SourceCommitSHA: source.Release.CommitSHA,
 		SourceGitTag:    source.Release.GitTag,
 	}
+	applyExtensionToProduct(product, productExt)
 
 	version := &odm_model.ProductVersion{
 		ProductID:       0,
@@ -367,6 +403,7 @@ func DeriveProductFromRelease(
 		CreatedBy:       doer.ID,
 		SourceReleaseID: source.Release.ID,
 	}
+	applyExtensionToVersion(version, source.Product.CategoryID, versionExt)
 
 	err = db.WithTx(ctx, func(txCtx context.Context) error {
 		if err := odm_model.CreateProduct(txCtx, product); err != nil {
@@ -391,16 +428,14 @@ func DeriveProductFromRelease(
 			return err
 		}
 
-		for _, value := range productAttributes {
+		if err := createAttributeValuesIfLegacy(txCtx, productExt, func(value *odm_model.AttributeValue) {
 			value.ProductID = product.ID
-		}
-		if err := odm_model.CreateAttributeValues(txCtx, productAttributes); err != nil {
+		}); err != nil {
 			return err
 		}
-		for _, value := range versionAttributes {
+		if err := createAttributeValuesIfLegacy(txCtx, versionExt, func(value *odm_model.AttributeValue) {
 			value.ProductVersionID = version.ID
-		}
-		if err := odm_model.CreateAttributeValues(txCtx, versionAttributes); err != nil {
+		}); err != nil {
 			return err
 		}
 

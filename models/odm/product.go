@@ -30,6 +30,9 @@ type Product struct {
 	CreatedAt time.Time `xorm:"created"`
 	UpdatedAt time.Time `xorm:"updated"`
 
+	SchemaVersion int    `xorm:"NOT NULL DEFAULT 0"`
+	ExtJSON       string `xorm:"TEXT"`
+
 	// Source information for a product derived from a published release.
 	SourceProductID int64  `xorm:"NOT NULL DEFAULT 0 INDEX"`
 	SourceReleaseID int64  `xorm:"NOT NULL DEFAULT 0 INDEX"`
@@ -233,7 +236,7 @@ func UpdateProduct(ctx context.Context, product *Product) error {
 	}
 	affected, err := db.GetEngine(ctx).
 		ID(product.ID).
-		Cols("product_name", "category_id", "description", "product_status").
+		Cols("product_name", "category_id", "description", "product_status", "schema_version", "ext_json").
 		Update(product)
 	if err != nil {
 		return fmt.Errorf("UpdateProduct: %w", err)

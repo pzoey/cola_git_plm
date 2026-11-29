@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net/url"
 	"strings"
 	"unicode/utf8"
 
@@ -158,6 +159,10 @@ func saveEditableAttributes(ctx context.Context, categoryID int64, scope string,
 // UpdateProductVersionInfo edits version metadata without renaming its branch,
 // changing its state, or modifying any immutable Release snapshots.
 func UpdateProductVersionInfo(ctx context.Context, doer *user_model.User, productID, versionID int64, name, description string, attributes map[int64]string) error {
+	return UpdateProductVersionInfoWithExt(ctx, doer, productID, versionID, name, description, attributes, nil)
+}
+
+func UpdateProductVersionInfoWithExt(ctx context.Context, doer *user_model.User, productID, versionID int64, name, description string, attributes map[int64]string, extForm url.Values) error {
 	if utf8.RuneCountInString(strings.TrimSpace(name)) > 255 {
 		return fmt.Errorf("版本名称不能超过 255 字")
 	}
@@ -168,13 +173,29 @@ func UpdateProductVersionInfo(ctx context.Context, doer *user_model.User, produc
 	if err != nil {
 		return err
 	}
+	version, err := odm_model.GetProductVersionByID(ctx, versionID)
+	if err != nil {
+		return err
+	}
+	categoryID := versionSchemaCategoryID(product, version)
+	extension, err := resolveCatalogExtension(ctx, odm_model.SchemaObjectProductVersion, categoryID, catalogPostedExt{
+		Form: extForm, Attributes: attributes,
+	}, catalogPreviousExt{
+		Exists: true, CategoryID: categoryID, SchemaVersion: version.SchemaVersion, ExtJSON: version.ExtJSON,
+	}, "", nil, "version")
+	if err != nil {
+		return err
+	}
+	applyExtensionToVersion(version, categoryID, extension)
+	version.VersionName = strings.TrimSpace(name)
+	version.Description = strings.TrimSpace(description)
 	return db.WithTx(ctx, func(ctx context.Context) error {
-		if err := saveEditableAttributes(ctx, product.CategoryID, "version", versionID, attributes); err != nil {
-			return err
+		if !extension.UseSchema {
+			if err := saveEditableAttributes(ctx, product.CategoryID, "version", versionID, attributes); err != nil {
+				return err
+			}
 		}
-		_, err := db.GetEngine(ctx).ID(versionID).Cols("version_name", "description").Update(&odm_model.ProductVersion{
-			VersionName: strings.TrimSpace(name), Description: strings.TrimSpace(description),
-		})
+		_, err := db.GetEngine(ctx).ID(versionID).Cols("version_name", "description", "schema_category_id", "schema_version", "ext_json").Update(version)
 		return err
 	})
 }

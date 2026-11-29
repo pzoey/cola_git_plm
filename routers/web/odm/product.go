@@ -213,6 +213,7 @@ func ProductDetail(ctx *context.Context) {
 	ctx.Data["Repository"] = detail.Repository
 	ctx.Data["CreatorName"] = detail.CreatorName
 	ctx.Data["ProductAttributes"] = detail.ProductAttributes
+	ctx.Data["ProductExtView"] = odm_service.ProductExtForDisplay(ctx, detail.Product)
 	ctx.Data["Versions"] = detail.Versions
 	ctx.Data["RelatedProducts"] = detail.RelatedProducts
 
@@ -251,6 +252,7 @@ func ProductDetail(ctx *context.Context) {
 			return
 		}
 		ctx.Data["VersionAttributeDisplays"] = versionAttributes
+		ctx.Data["VersionExtView"] = odm_service.VersionExtForDisplay(ctx, detail.Product, currentVersion)
 	}
 	ctx.Data["CurrentVersion"] = currentVersion
 	ctx.Data["CurrentVersionID"] = int64(0)
@@ -882,7 +884,8 @@ func ProductUpdate(ctx *context.Context) {
 	product.ProductName, product.Description = ctx.FormTrim("product_name"), ctx.FormTrim("description")
 	product.CategoryID, product.ProductStatus = ctx.FormInt64("category_id"), ctx.FormTrim("product_status")
 	if err == nil {
-		err = odm_service.UpdateProductMainInfo(ctx, ctx.Doer, product.ID, product.ProductName, product.CategoryID, product.Description, product.ProductStatus, attributes)
+		_ = ctx.Req.ParseForm()
+		err = odm_service.UpdateProductMainInfoWithExt(ctx, ctx.Doer, product.ID, product.ProductName, product.CategoryID, product.Description, product.ProductStatus, attributes, ctx.Req.PostForm)
 	}
 	if err != nil {
 		ctx.Data["ErrorMsg"] = err.Error()

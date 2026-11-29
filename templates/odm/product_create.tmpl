@@ -17,7 +17,7 @@
    <section class="odm-product-create-card" aria-labelledby="product-create-attributes">
     <div class="odm-product-create-card-heading"><div class="odm-product-create-card-icon">{{svg "octicon-list-unordered" 18}}</div><div><h2 id="product-create-attributes">产品分类属性</h2><p>根据所选分类显示；带必填标记的属性需要填写。</p></div></div>
     <div id="product-attributes" class="odm-product-create-attribute-fields" data-product-attributes-scope="product" aria-live="polite">
-     {{if gt .Form.CategoryID 0}}{{template "odm/product_wizard_attributes" (dict "Fields" .ProductAttributes "Prefix" "attributes")}}{{else}}<p class="odm-product-create-empty">请选择产品分类，系统将自动加载对应属性。</p>{{end}}
+     {{if gt .Form.CategoryID 0}}{{if .ProductUseSchema}}{{if .ProductExtSection.LoadError}}<div class="ui warning message" role="alert">该分类已配置产品主档 Schema{{if .ProductExtSection.SchemaVersion}} v{{.ProductExtSection.SchemaVersion}}{{end}}，但无法读取，暂不能保存：{{.ProductExtSection.LoadError}}。</div>{{else}}{{template "odm/schema/form_fields" (dict "Fields" .ProductExtSection.Fields)}}{{end}}{{else}}{{template "odm/product_wizard_attributes" (dict "Fields" .ProductAttributes "Prefix" "attributes")}}{{end}}{{else}}<p class="odm-product-create-empty">请选择产品分类，系统将自动加载对应属性或 Schema。</p>{{end}}
     </div>
    </section>
    <div class="odm-product-create-version">{{template "odm/product_wizard_version_fields" .}}</div>

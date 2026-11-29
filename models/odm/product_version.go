@@ -31,6 +31,10 @@ type ProductVersion struct {
 	CreatedAt time.Time `xorm:"created"`
 	UpdatedAt time.Time `xorm:"updated"`
 
+	SchemaCategoryID int64  `xorm:"INDEX NOT NULL DEFAULT 0"`
+	SchemaVersion    int    `xorm:"NOT NULL DEFAULT 0"`
+	ExtJSON          string `xorm:"TEXT"`
+
 	ProductName string `xorm:"-"`
 
 	// ActiveReleaseID identifies the release currently awaiting approval.

@@ -23,7 +23,7 @@
     </section>
     <section class="odm-derive-card" aria-labelledby="derive-attributes-heading">
      <div class="odm-derive-heading"><span class="odm-derive-icon">{{svg "octicon-list-unordered" 18}}</span><div><h2 id="derive-attributes-heading">产品分类属性</h2><p>根据来源产品分类加载，带必填标记的属性需要填写。</p></div></div>
-     <div class="odm-derive-attributes">{{template "odm/product_wizard_attributes" (dict "Fields" .ProductAttributes "Prefix" "attributes")}}</div>
+     <div class="odm-derive-attributes">{{if .ProductUseSchema}}{{if .ProductExtSection.LoadError}}<div class="ui warning message" role="alert">该分类已配置产品主档 Schema{{if .ProductExtSection.SchemaVersion}} v{{.ProductExtSection.SchemaVersion}}{{end}}，但无法读取，暂不能保存：{{.ProductExtSection.LoadError}}。</div>{{else}}{{template "odm/schema/form_fields" (dict "Fields" .ProductExtSection.Fields)}}{{end}}{{else}}{{template "odm/product_wizard_attributes" (dict "Fields" .ProductAttributes "Prefix" "attributes")}}{{end}}</div>
     </section>
     <div class="odm-derive-version">{{template "odm/product_wizard_version_fields" .}}</div>
     <section class="odm-derive-confirm" aria-label="确认派生"><h2>确认派生</h2><p>提交后创建独立产品及初始研发版本，并进入新产品详情。请核对上方正式发布基线和新产品编号。</p></section>
