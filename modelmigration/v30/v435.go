@@ -4,10 +4,10 @@
 package v30
 
 import (
+	"context"
 	"fmt"
 
-	"gitea.dev/modules/log"
-	"gitea.dev/modules/setting"
+	"gitea.dev/modelmigration/base"
 	"xorm.io/xorm"
 )
 
@@ -17,20 +17,13 @@ type materialSchemaV435 struct {
 	ExtJSON       string `xorm:"TEXT"`
 }
 
-func (materialSchemaV435) TableName() string {
-	return "odm_material"
-}
+func (materialSchemaV435) TableName() string { return "odm_material" }
 
-func AddODMMaterialSchemaFields(x *xorm.Engine) error {
-	if !setting.ODM.Enabled {
-		return nil
+// AddODMMaterialSchemaFields adds schema_version and ext_json on
+// odm_material (T21). New columns only.
+func AddODMMaterialSchemaFields(ctx context.Context, x base.EngineMigration) error {
+	if _, err := x.SyncWithOptions(xorm.SyncOptions{IgnoreDropIndices: true}, new(materialSchemaV435)); err != nil {
+		return fmt.Errorf("同步物料 Schema 列失败: %w", err)
 	}
-
-	log.Info("Migration[v435]: Add schema_version and ext_json on odm_material")
-
-	if err := x.Sync(new(materialSchemaV435)); err != nil {
-		return fmt.Errorf("v435: sync odm_material schema fields: %w", err)
-	}
-
 	return nil
 }

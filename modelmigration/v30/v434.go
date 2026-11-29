@@ -4,10 +4,10 @@
 package v30
 
 import (
+	"context"
 	"fmt"
 
-	"gitea.dev/modules/log"
-	"gitea.dev/modules/setting"
+	"gitea.dev/modelmigration/base"
 	"xorm.io/xorm"
 )
 
@@ -19,20 +19,13 @@ type categorySharedSchemaV434 struct {
 	ProductVersionActiveSchemaVersion int   `xorm:"NOT NULL DEFAULT 0"`
 }
 
-func (categorySharedSchemaV434) TableName() string {
-	return "odm_category"
-}
+func (categorySharedSchemaV434) TableName() string { return "odm_category" }
 
-func AddODMCategorySharedSchema(x *xorm.Engine) error {
-	if !setting.ODM.Enabled {
-		return nil
+// AddODMCategorySharedSchema adds material_owner_id and per-object-type
+// active schema version columns on odm_category (T21). New columns only.
+func AddODMCategorySharedSchema(ctx context.Context, x base.EngineMigration) error {
+	if _, err := x.SyncWithOptions(xorm.SyncOptions{IgnoreDropIndices: true}, new(categorySharedSchemaV434)); err != nil {
+		return fmt.Errorf("同步共用分类 Schema 列失败: %w", err)
 	}
-
-	log.Info("Migration[v434]: Add shared schema columns and material owner on odm_category")
-
-	if err := x.Sync(new(categorySharedSchemaV434)); err != nil {
-		return fmt.Errorf("v434: sync odm_category shared schema columns: %w", err)
-	}
-
 	return nil
 }

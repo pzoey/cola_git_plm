@@ -4,10 +4,10 @@
 package v30
 
 import (
+	"context"
 	"fmt"
 
-	"gitea.dev/modules/log"
-	"gitea.dev/modules/setting"
+	"gitea.dev/modelmigration/base"
 	"xorm.io/xorm"
 )
 
@@ -16,20 +16,13 @@ type productCurrentReleaseV437 struct {
 	CurrentReleaseID int64 `xorm:"INDEX NOT NULL DEFAULT 0"`
 }
 
-func (productCurrentReleaseV437) TableName() string {
-	return "odm_product"
-}
+func (productCurrentReleaseV437) TableName() string { return "odm_product" }
 
-func AddODMProductCurrentRelease(x *xorm.Engine) error {
-	if !setting.ODM.Enabled {
-		return nil
+// AddODMProductCurrentRelease adds odm_product.current_release_id (T21).
+// New column only; existing products keep 0 and are not backfilled.
+func AddODMProductCurrentRelease(ctx context.Context, x base.EngineMigration) error {
+	if _, err := x.SyncWithOptions(xorm.SyncOptions{IgnoreDropIndices: true}, new(productCurrentReleaseV437)); err != nil {
+		return fmt.Errorf("同步产品当前正式发布指针列失败: %w", err)
 	}
-
-	log.Info("Migration[v437]: Add current_release_id on odm_product")
-
-	if err := x.Sync(new(productCurrentReleaseV437)); err != nil {
-		return fmt.Errorf("v437: sync odm_product current_release_id: %w", err)
-	}
-
 	return nil
 }

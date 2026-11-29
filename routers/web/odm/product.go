@@ -252,7 +252,7 @@ func ProductDetail(ctx *context.Context) {
 			return
 		}
 		ctx.Data["VersionAttributeDisplays"] = versionAttributes
-		ctx.Data["VersionExtView"] = odm_service.VersionExtForDisplay(ctx, detail.Product, currentVersion)
+		ctx.Data["VersionExtView"] = odm_service.VersionExtForDisplay(ctx, detail.Product, &currentVersion.ProductVersion)
 	}
 	ctx.Data["CurrentVersion"] = currentVersion
 	ctx.Data["CurrentVersionID"] = int64(0)
