@@ -76,7 +76,9 @@ func assignTaskPageData(ctx *context.Context, detail *odm_service.ProjectTaskDet
 		odm_service.CanCompleteProjectTask(ctx, ctx.Doer, detail.Task, detail.Requirement)
 	ctx.Data["TaskRequirement"] = detail.Requirement
 	// T09: the material and BOM lines a material inquiry task was generated from.
-	ctx.Data["TaskSourceMaterial"] = odm_service.GetTaskSourceMaterial(ctx, ctx.Doer, detail.Task)
+	sourceMaterial := odm_service.GetTaskSourceMaterial(ctx, ctx.Doer, detail.Task)
+	ctx.Data["TaskSourceMaterial"] = sourceMaterial
+	assignTaskInquiryState(ctx, detail.Task, sourceMaterial)
 	ctx.Data["TaskCategoryName"] = detail.CategoryName
 	ctx.Data["TaskExt"] = detail.Ext
 	ctx.Data["IsTaskPlanned"] = detail.Task.TaskStatus == odm_model.ProjectTaskStatusPlanned
@@ -101,6 +103,37 @@ func assignTaskPageData(ctx *context.Context, detail *odm_service.ProjectTaskDet
 	if ctx.Data["IssueAssignee"] == nil && ctx.Doer != nil {
 		ctx.Data["IssueAssignee"] = ctx.Doer.Name
 	}
+}
+
+// assignTaskInquiryState sets the display-only inquiry state of a task.
+// TaskInquiryReady mirrors ensureTaskInquiryCompleted; the server check on
+// completion is unchanged. The key is always set so the template can rely on it.
+func assignTaskInquiryState(ctx *context.Context, task *odm_model.ProjectTask, view *odm_service.TaskSourceMaterialView) {
+	ready := false
+	label := ""
+	if task != nil && task.MaterialInquiryID > 0 {
+		var inquiry *odm_model.MaterialInquiry
+		if view != nil {
+			inquiry = view.Inquiry
+		}
+		switch {
+		case inquiry == nil:
+			label = "关联的询价单无法读取"
+		case inquiry.Status == odm_model.MaterialInquiryCompleted && inquiry.EffectiveQuoteID > 0:
+			ready = true
+			label = "询价已完成，可以完成任务"
+		case inquiry.Status == odm_model.MaterialInquiryCompleted:
+			label = "尚未选定有效单价"
+		case inquiry.Effective != nil:
+			label = "已选定有效单价，待完成询价单"
+		case len(inquiry.Latest) > 0:
+			label = "尚未选定有效单价"
+		default:
+			label = "询价进行中"
+		}
+	}
+	ctx.Data["TaskInquiryReady"] = ready
+	ctx.Data["TaskInquiryStateLabel"] = label
 }
 
 // assignTaskProcessData adds the T07 action item data: the template source,
