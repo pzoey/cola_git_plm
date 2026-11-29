@@ -49,6 +49,14 @@
 			{{end}}
 		</form>
 		{{end}}{{/*end if .EnablePasswordSignInForm*/}}
+		{{if not .LinkAccountMode}}
+			{{if .EnablePasswordSignInForm}}
+			<div class="divider divider-text">{{ctx.Locale.Tr "sign_in_or"}}</div>
+			{{end}}
+			<div class="field tw-text-center">
+				<a class="ui button tw-w-full" rel="nofollow" href="{{AppSubUrl}}/user/login/dingtalk">使用钉钉登录</a>
+			</div>
+		{{end}}
 		{{$showExternalAuthMethods := and (not .PageIsHome) (or .OAuth2Providers .EnableSSPI)}}
 		{{if and $showExternalAuthMethods .EnablePasswordSignInForm}}
 			<div class="divider divider-text">{{ctx.Locale.Tr "sign_in_or"}}</div>
