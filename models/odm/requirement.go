@@ -91,6 +91,14 @@ func (ProjectRequirement) TableName() string { return "odm_project_requirement" 
 // PriorityLabel returns the Chinese label of the requirement priority.
 func (r *ProjectRequirement) PriorityLabel() string { return RequirementPriorityLabel(r.Priority) }
 
+// NatureLabel returns the Chinese label of the requirement nature.
+func (r *ProjectRequirement) NatureLabel() string { return RequirementNatureLabel(r.Nature) }
+
+// IsChange reports whether this requirement is a change of an earlier one.
+func (r *ProjectRequirement) IsChange() bool {
+	return r != nil && r.Nature == RequirementNatureChange
+}
+
 // ExpectedCompletionDate returns the expected completion date as YYYY-MM-DD,
 // or an empty string when it is not set.
 func (r *ProjectRequirement) ExpectedCompletionDate() string {
@@ -98,6 +106,21 @@ func (r *ProjectRequirement) ExpectedCompletionDate() string {
 		return ""
 	}
 	return r.ExpectedCompletionAt.Format("2006-01-02")
+}
+
+func IsValidRequirementNature(nature string) bool {
+	return nature == RequirementNatureNew || nature == RequirementNatureChange
+}
+
+func RequirementNatureLabel(nature string) string {
+	switch nature {
+	case RequirementNatureChange:
+		return "变更"
+	case RequirementNatureNew, "":
+		return "新增"
+	default:
+		return nature
+	}
 }
 
 func IsValidRequirementPriority(priority string) bool {

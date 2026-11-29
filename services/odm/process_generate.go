@@ -54,6 +54,7 @@ type RequirementProcessItemInput struct {
 	StartDate    string
 	DueDate      string
 	SortOrder    int
+	SkipReason   string
 }
 
 // RequirementProcessSelection is the confirmed action item list of a new
@@ -118,6 +119,7 @@ func ReadRequirementProcessSelection(form url.Values) *RequirementProcessSelecti
 			StartDate:    strings.TrimSpace(form.Get("process.start." + key)),
 			DueDate:      strings.TrimSpace(form.Get("process.due." + key)),
 			SortOrder:    order,
+			SkipReason:   strings.TrimSpace(form.Get("process.skip_reason." + key)),
 		}
 		if item.Manual {
 			// A manual row is added when it has a title.
@@ -144,6 +146,7 @@ type ProcessFormRow struct {
 	SortOrder      int
 	Conditions     []string
 	CompleteFields []string
+	SkipReason     string
 }
 
 // ProcessFormSection is the action item card of one requirement category.
@@ -259,6 +262,129 @@ func BuildRequirementProcessForm(ctx context.Context, types []*odm_model.Require
 	return sections, nil
 }
 
+// BuildChangeRequirementProcessForm builds the action item card of a change
+// requirement from the original requirement's saved snapshot. Snapshot items
+// are checked by default; skipped items need a reason.
+func BuildChangeRequirementProcessForm(ctx context.Context, source *odm_model.ProjectRequirement, posted *RequirementProcessSelection) (*ProcessFormSection, error) {
+	inherited, err := loadInheritedProcess(ctx, source)
+	if err != nil {
+		return nil, err
+	}
+	taskTypes, err := odm_model.ListTaskTypes(ctx)
+	if err != nil {
+		return nil, err
+	}
+	enabledTypes := make([]*odm_model.TaskType, 0, len(taskTypes))
+	for _, item := range taskTypes {
+		if item.Enabled {
+			enabledTypes = append(enabledTypes, item)
+		}
+	}
+	cfg, err := ParseProcessTemplateConfig(inherited.Template.ConfigJSON)
+	if err != nil {
+		return nil, err
+	}
+	today := time.Now()
+	section := &ProcessFormSection{
+		CategoryID: source.RequirementTypeID, TemplateID: inherited.Template.ID, Version: inherited.Template.Version,
+		Name: inherited.Template.Name, TaskTypes: enabledTypes,
+		ManualLimit: ProcessManualLimit, NextManualIndex: 1, Today: today.Format("2006-01-02"),
+	}
+	usePosted := posted != nil && posted.TemplateID == inherited.Template.ID
+	snapshotKeys := map[string]bool{}
+	taskTypeName := map[int64]string{}
+	for _, item := range taskTypes {
+		if item != nil {
+			taskTypeName[item.ID] = item.Name
+		}
+	}
+	for _, snap := range inherited.Items {
+		if snap == nil {
+			continue
+		}
+		if snap.Key != "" {
+			snapshotKeys[snap.Key] = true
+		}
+		if index := processManualIndex(snap.Key); index >= section.NextManualIndex {
+			section.NextManualIndex = index + 1
+		}
+		tplItem := cfg.Item(snap.Key)
+		// Snapshot items stay skippable rows of this change. They are never
+		// shown or generated as newly added manual rows, even when the
+		// original requirement added them by hand under a manual_N key.
+		row := &ProcessFormRow{
+			Key: snap.Key, Manual: false, Include: true, Title: snap.Title, TaskTypeID: snap.TaskTypeID,
+			SortOrder: snap.SortOrder,
+			StartDate: today.Format("2006-01-02"),
+			DueDate:   today.Format("2006-01-02"),
+		}
+		if tplItem != nil {
+			row.TaskTypeName = tplItem.TaskTypeName
+			row.SuggestedRole = tplItem.SuggestedRole
+			row.AssigneeRule = ProcessAssigneeRuleLabel(tplItem.Assignee)
+			row.StartDate = today.AddDate(0, 0, tplItem.StartOffsetDays).Format("2006-01-02")
+			row.DueDate = today.AddDate(0, 0, tplItem.DueOffsetDays).Format("2006-01-02")
+			if tplItem.Assignee == ProcessAssigneeUser && tplItem.AssigneeUserID > 0 && row.AssigneeName == "" {
+				if user, err := user_model.GetUserByID(ctx, tplItem.AssigneeUserID); err == nil {
+					row.AssigneeName = user.Name
+				}
+			}
+			for _, cond := range tplItem.StartConditions {
+				row.Conditions = append(row.Conditions, ProcessConditionText(cond))
+			}
+			for _, field := range tplItem.CompleteTaskFields {
+				row.CompleteFields = append(row.CompleteFields, "任务·"+field.Label)
+			}
+			for _, field := range tplItem.CompleteRequirementFields {
+				row.CompleteFields = append(row.CompleteFields, "需求·"+field.Label)
+			}
+		} else if snap.Config != nil {
+			for _, cond := range snap.Config.StartConditions {
+				row.Conditions = append(row.Conditions, ProcessConditionText(cond))
+			}
+			for _, field := range snap.Config.CompleteTaskFields {
+				row.CompleteFields = append(row.CompleteFields, "任务·"+field.Label)
+			}
+			for _, field := range snap.Config.CompleteRequirementFields {
+				row.CompleteFields = append(row.CompleteFields, "需求·"+field.Label)
+			}
+		}
+		if snap.AssigneeID > 0 {
+			if user, err := user_model.GetUserByID(ctx, snap.AssigneeID); err == nil {
+				row.AssigneeName = user.Name
+			}
+		}
+		if row.TaskTypeName == "" && snap.TaskTypeID > 0 {
+			row.TaskTypeName = taskTypeName[snap.TaskTypeID]
+		}
+		if input := posted.Item(snap.Key); usePosted && input != nil {
+			row.Include, row.AssigneeName, row.StartDate, row.DueDate, row.SortOrder = input.Include, input.AssigneeName, input.StartDate, input.DueDate, input.SortOrder
+			row.SkipReason = input.SkipReason
+		} else if usePosted {
+			row.Include = false
+		}
+		section.Rows = append(section.Rows, row)
+	}
+	if usePosted {
+		for _, input := range posted.Items {
+			index := processManualIndex(input.Key)
+			if !input.Manual || index == 0 || snapshotKeys[input.Key] {
+				continue
+			}
+			section.Rows = append(section.Rows, &ProcessFormRow{
+				Key: input.Key, Manual: true, Include: input.Include, Title: input.Title, TaskTypeID: input.TaskTypeID,
+				AssigneeRule: ProcessAssigneeRuleLabel(ProcessAssigneeRequirementOwner), AssigneeName: input.AssigneeName,
+				StartDate: input.StartDate, DueDate: input.DueDate, SortOrder: input.SortOrder,
+			})
+			section.ManualCount++
+			if index >= section.NextManualIndex {
+				section.NextManualIndex = index + 1
+			}
+		}
+	}
+	return section, nil
+}
+
 // ProcessInstanceItem is one confirmed item in the instance snapshot.
 type ProcessInstanceItem struct {
 	Key                string             `json:"key"`
@@ -273,6 +399,11 @@ type ProcessInstanceItem struct {
 	Config             *ProcessTaskConfig `json:"config,omitempty"`
 	WorkGoal           string             `json:"-"`
 	AcceptanceCriteria string             `json:"-"`
+	// UseStoredTaskSchema and TaskSchemaDoc are only used while generating
+	// a change requirement, so the task is created with the recorded schema
+	// version instead of the currently active one.
+	UseStoredTaskSchema bool            `json:"-"`
+	TaskSchemaDoc       *SchemaDocument `json:"-"`
 }
 
 // generateRequirementProcess records the instance and creates the planned
@@ -281,15 +412,39 @@ func generateRequirementProcess(ctx context.Context, initiator *user_model.User,
 	if sel == nil || sel.TemplateID <= 0 {
 		return nil
 	}
-	tpl, err := odm_model.GetRequirementProcessTemplateByID(ctx, sel.TemplateID)
-	if err != nil {
-		return err
-	}
-	if tpl == nil || tpl.RequirementTypeID != requirement.RequirementTypeID {
-		return fmt.Errorf("行动项模板不属于所选需求分类，请刷新页面后重试")
-	}
-	if !tpl.IsPublished() || !tpl.Enabled {
-		return fmt.Errorf("行动项模板 v%d 已停用或未发布，请刷新页面后重试", tpl.Version)
+	var inherited *inheritedProcess
+	var tpl *odm_model.RequirementProcessTemplate
+	var err error
+	if requirement.IsChange() {
+		source, sourceErr := odm_model.GetProjectRequirementByID(ctx, requirement.SourceRequirementID)
+		if sourceErr != nil {
+			if isMissingRequirementError(sourceErr) {
+				return fmt.Errorf("原需求不存在")
+			}
+			return sourceErr
+		}
+		inherited, err = loadInheritedProcess(ctx, source)
+		if err != nil {
+			return err
+		}
+		tpl = inherited.Template
+		if sel.TemplateID != tpl.ID {
+			return fmt.Errorf("行动项模板不属于原需求保存的版本，请刷新页面后重试")
+		}
+		if !tpl.IsPublished() {
+			return fmt.Errorf("无法读取原需求保存的行动项模板 v%d：模板未发布", tpl.Version)
+		}
+	} else {
+		tpl, err = odm_model.GetRequirementProcessTemplateByID(ctx, sel.TemplateID)
+		if err != nil {
+			return err
+		}
+		if tpl == nil || tpl.RequirementTypeID != requirement.RequirementTypeID {
+			return fmt.Errorf("行动项模板不属于所选需求分类，请刷新页面后重试")
+		}
+		if !tpl.IsPublished() || !tpl.Enabled {
+			return fmt.Errorf("行动项模板 v%d 已停用或未发布，请刷新页面后重试", tpl.Version)
+		}
 	}
 	cfg, err := ParseProcessTemplateConfig(tpl.ConfigJSON)
 	if err != nil {
@@ -308,14 +463,24 @@ func generateRequirementProcess(ctx context.Context, initiator *user_model.User,
 	if err != nil {
 		return fmt.Errorf("读取需求分类 Schema 失败：%w", err)
 	}
-	items, err := resolveProcessItems(ctx, cfg, tpl, requirement, reqDoc, sel)
+	var items []*ProcessInstanceItem
+	var skipped []ProcessSkippedItem
+	if inherited != nil {
+		items, skipped, err = resolveChangeProcessItems(ctx, cfg, tpl, requirement, reqDoc, sel, inherited)
+	} else {
+		items, err = resolveProcessItems(ctx, cfg, tpl, requirement, reqDoc, sel)
+	}
 	if err != nil {
 		return err
+	}
+	skippedJSON, err := marshalProcessSkippedItems(skipped)
+	if err != nil {
+		return fmt.Errorf("记录跳过行动项失败：%w", err)
 	}
 
 	instance := &odm_model.RequirementProcessInstance{
 		RequirementID: requirement.ID, Round: processFirstRound, TemplateID: tpl.ID, TemplateVersion: tpl.Version,
-		RequirementTypeID: requirement.RequirementTypeID, CreatedBy: initiator.ID,
+		RequirementTypeID: requirement.RequirementTypeID, SkippedJSON: skippedJSON, CreatedBy: initiator.ID,
 	}
 	if _, err := db.GetEngine(ctx).Insert(instance); err != nil {
 		return fmt.Errorf("记录行动项实例失败：%w", err)
@@ -380,11 +545,19 @@ func generateRequirementProcess(ctx context.Context, initiator *user_model.User,
 				}
 				task.ProcessConfigJSON = string(data)
 			}
-			err := createProjectTask(ctx, initiator, task, nil, createProjectTaskOptions{
+			taskOpts := createProjectTaskOptions{
 				SubmitToken:        fmt.Sprintf("process:%d:%s:%s:%d", instance.ID, item.Key, source.Object, source.ID),
 				DeferExtValidation: true,
 				Fill:               fill,
-			})
+			}
+			if item.UseStoredTaskSchema {
+				taskOpts.UseSchemaVersion = true
+				if item.Config != nil {
+					taskOpts.SchemaVersion = item.Config.TaskSchemaVersion
+				}
+				taskOpts.SchemaDoc = item.TaskSchemaDoc
+			}
+			err := createProjectTask(ctx, initiator, task, nil, taskOpts)
 			if err != nil {
 				return fmt.Errorf("生成行动项「%s」失败：%w", item.Title, err)
 			}
@@ -401,7 +574,7 @@ func generateRequirementProcess(ctx context.Context, initiator *user_model.User,
 	if err != nil {
 		return err
 	}
-	if _, err := db.GetEngine(ctx).ID(instance.ID).Cols("items_json").Update(&odm_model.RequirementProcessInstance{ItemsJSON: string(data)}); err != nil {
+	if _, err := db.GetEngine(ctx).ID(instance.ID).Cols("items_json", "skipped_json").Update(&odm_model.RequirementProcessInstance{ItemsJSON: string(data), SkippedJSON: skippedJSON}); err != nil {
 		return fmt.Errorf("记录行动项实例失败：%w", err)
 	}
 	return nil
@@ -516,6 +689,210 @@ func resolveProcessItems(
 	return items, nil
 }
 
+// resolveChangeProcessItems keeps the original snapshot items the creator
+// did not skip, records skip reasons, and allows new manual items. Inherited
+// items use the recorded task schema version, never the currently active one.
+func resolveChangeProcessItems(
+	ctx context.Context,
+	cfg *ProcessTemplateConfig,
+	tpl *odm_model.RequirementProcessTemplate,
+	requirement *odm_model.ProjectRequirement,
+	reqDoc *SchemaDocument,
+	sel *RequirementProcessSelection,
+	inherited *inheritedProcess,
+) ([]*ProcessInstanceItem, []ProcessSkippedItem, error) {
+	today := time.Now()
+	items := make([]*ProcessInstanceItem, 0)
+	skipped := make([]ProcessSkippedItem, 0)
+	position := map[string]int{}
+	seen := map[string]bool{}
+	for index, snap := range inherited.Items {
+		if snap == nil || snap.Key == "" || seen[snap.Key] {
+			continue
+		}
+		seen[snap.Key] = true
+		position[snap.Key] = index
+		title := snap.Title
+		input := sel.Item(snap.Key)
+		if input == nil || !input.Include {
+			reason := ""
+			if input != nil {
+				reason = strings.TrimSpace(input.SkipReason)
+			}
+			if reason == "" {
+				return nil, nil, fmt.Errorf("跳过行动项「%s」请填写原因", title)
+			}
+			skipped = append(skipped, ProcessSkippedItem{Key: snap.Key, Title: title, Reason: reason})
+			continue
+		}
+		item := &ProcessInstanceItem{
+			Key: snap.Key, Manual: snap.Manual, Title: title, TaskTypeID: snap.TaskTypeID,
+			StartDate: input.StartDate, DueDate: input.DueDate, SortOrder: input.SortOrder,
+			UseStoredTaskSchema: true,
+		}
+		if item.StartDate == "" {
+			item.StartDate = today.Format("2006-01-02")
+		}
+		if item.DueDate == "" {
+			item.DueDate = item.StartDate
+		}
+		tplItem := cfg.Item(snap.Key)
+		if tplItem != nil {
+			item.WorkGoal = tplItem.WorkGoal
+			item.AcceptanceCriteria = tplItem.AcceptanceCriteria
+			if item.TaskTypeID <= 0 {
+				item.TaskTypeID = tplItem.TaskTypeID
+			}
+		}
+		assigneeRule := &ProcessItem{Assignee: ProcessAssigneeRequirementOwner}
+		if tplItem != nil {
+			assigneeRule = tplItem
+		}
+		assignee, err := resolveProcessAssignee(ctx, input.AssigneeName, assigneeRule, requirement)
+		if err != nil {
+			return nil, nil, fmt.Errorf("行动项「%s」：%w", title, err)
+		}
+		item.AssigneeID = assignee
+		taskVersion, taskDoc, err := inheritedTaskSchema(ctx, snap)
+		if err != nil {
+			return nil, nil, err
+		}
+		checkItem := tplItem
+		if checkItem == nil && snap.Config != nil {
+			checkItem = &ProcessItem{
+				Key: snap.Key, Title: title,
+				StartConditions:           snap.Config.StartConditions,
+				CompleteTaskFields:        snap.Config.CompleteTaskFields,
+				CompleteRequirementFields: snap.Config.CompleteRequirementFields,
+			}
+		}
+		if checkItem != nil {
+			if err := checkProcessItemSchemas(checkItem, reqDoc, taskDoc); err != nil {
+				return nil, nil, fmt.Errorf("行动项「%s」的配置与原需求保存的 Schema 版本不一致：%w", title, err)
+			}
+		}
+		item.TaskSchemaDoc = taskDoc
+		if snap.Config != nil {
+			copied := *snap.Config
+			copied.TemplateVersion = tpl.Version
+			copied.ItemKey = snap.Key
+			copied.Title = title
+			copied.RequirementSchemaVersion = requirement.SchemaVersion
+			copied.TaskSchemaVersion = taskVersion
+			item.Config = &copied
+		} else if tplItem != nil {
+			item.Config = &ProcessTaskConfig{
+				TemplateVersion: tpl.Version, ItemKey: snap.Key, Title: title,
+				RequirementSchemaVersion: requirement.SchemaVersion, TaskSchemaVersion: taskVersion,
+				StartConditions: tplItem.StartConditions, CompleteTaskFields: tplItem.CompleteTaskFields,
+				CompleteRequirementFields: tplItem.CompleteRequirementFields,
+			}
+		} else {
+			item.Config = &ProcessTaskConfig{
+				TemplateVersion: tpl.Version, ItemKey: snap.Key, Title: title,
+				RequirementSchemaVersion: requirement.SchemaVersion, TaskSchemaVersion: taskVersion,
+			}
+		}
+		items = append(items, item)
+	}
+	manualCount := 0
+	for _, input := range sel.Items {
+		if !input.Manual || !input.Include {
+			continue
+		}
+		if seen[input.Key] {
+			continue
+		}
+		manualCount++
+		if manualCount > ProcessManualLimit {
+			return nil, nil, fmt.Errorf("手工行动项最多 %d 项", ProcessManualLimit)
+		}
+		if utf8.RuneCountInString(input.Title) > 100 {
+			return nil, nil, fmt.Errorf("手工行动项「%s」的标题不能超过 100 字", input.Title)
+		}
+		if input.TaskTypeID <= 0 {
+			return nil, nil, fmt.Errorf("手工行动项「%s」请选择任务分类", input.Title)
+		}
+		item := &ProcessInstanceItem{
+			Key: input.Key, Manual: true, Title: input.Title, TaskTypeID: input.TaskTypeID,
+			StartDate: input.StartDate, DueDate: input.DueDate, SortOrder: input.SortOrder,
+		}
+		if item.StartDate == "" {
+			item.StartDate = today.Format("2006-01-02")
+		}
+		if item.DueDate == "" {
+			item.DueDate = item.StartDate
+		}
+		assignee, err := resolveProcessAssignee(ctx, input.AssigneeName, &ProcessItem{Assignee: ProcessAssigneeRequirementOwner}, requirement)
+		if err != nil {
+			return nil, nil, fmt.Errorf("手工行动项「%s」：%w", input.Title, err)
+		}
+		item.AssigneeID = assignee
+		position[input.Key] = len(inherited.Items) + len(position)
+		items = append(items, item)
+	}
+	for _, item := range items {
+		start, err := ParseDate(item.StartDate)
+		if err != nil {
+			return nil, nil, fmt.Errorf("行动项「%s」的计划开始日期：%w", item.Title, err)
+		}
+		due, err := ParseDate(item.DueDate)
+		if err != nil {
+			return nil, nil, fmt.Errorf("行动项「%s」的计划截止日期：%w", item.Title, err)
+		}
+		if due.Before(start) {
+			return nil, nil, fmt.Errorf("行动项「%s」的计划截止日期不能早于开始日期", item.Title)
+		}
+	}
+	sort.SliceStable(items, func(i, j int) bool {
+		if items[i].SortOrder != items[j].SortOrder {
+			return items[i].SortOrder < items[j].SortOrder
+		}
+		return position[items[i].Key] < position[items[j].Key]
+	})
+	for index, item := range items {
+		item.SortOrder = (index + 1) * 10
+	}
+	return items, skipped, nil
+}
+
+// inheritedTaskSchema returns the task schema version recorded on the original
+// action item or its task. A missing record is an error; version 0 is valid
+// and means the original had no task schema.
+func inheritedTaskSchema(ctx context.Context, snap *ProcessInstanceItem) (int, *SchemaDocument, error) {
+	if snap == nil {
+		return 0, nil, fmt.Errorf("行动项无效")
+	}
+	version := -1
+	if snap.Config != nil {
+		version = snap.Config.TaskSchemaVersion
+	} else if snap.TaskID > 0 {
+		task, err := GetProjectTaskByID(ctx, snap.TaskID)
+		if err != nil {
+			return 0, nil, fmt.Errorf("行动项「%s」记录的任务 Schema 版本无法读取：%w", snap.Title, err)
+		}
+		if cfg, err := ParseProcessTaskConfig(task.ProcessConfigJSON); err == nil && cfg != nil {
+			version = cfg.TaskSchemaVersion
+		} else {
+			version = task.SchemaVersion
+		}
+	}
+	if version < 0 {
+		return 0, nil, fmt.Errorf("行动项「%s」记录的任务 Schema 版本无法读取：未保存任务 Schema 版本", snap.Title)
+	}
+	if version == 0 {
+		return 0, nil, nil
+	}
+	if snap.TaskTypeID <= 0 {
+		return 0, nil, fmt.Errorf("行动项「%s」记录的任务 Schema 版本 v%d 无法读取：任务分类缺失", snap.Title, version)
+	}
+	doc, _, err := LoadSchemaDocument(ctx, odm_model.SchemaObjectTask, snap.TaskTypeID, version)
+	if err != nil {
+		return 0, nil, fmt.Errorf("行动项「%s」记录的任务 Schema 版本 v%d 无法读取：%w", snap.Title, version, err)
+	}
+	return version, doc, nil
+}
+
 func resolveProcessAssignee(ctx context.Context, name string, item *ProcessItem, requirement *odm_model.ProjectRequirement) (int64, error) {
 	var user *user_model.User
 	var err error
@@ -590,9 +967,21 @@ func sourcesForProcessItem(ctx context.Context, fill *SchemaFillContext, item *P
 	if item == nil {
 		return nil, fmt.Errorf("行动项无效")
 	}
-	doc, _, err := activeTaskSchema(ctx, item.TaskTypeID)
-	if err != nil {
-		return nil, fmt.Errorf("行动项「%s」：%w", item.Title, err)
+	var doc *SchemaDocument
+	var err error
+	if item.UseStoredTaskSchema {
+		doc = item.TaskSchemaDoc
+		if doc == nil && item.Config != nil && item.Config.TaskSchemaVersion > 0 {
+			doc, _, err = LoadSchemaDocument(ctx, odm_model.SchemaObjectTask, item.TaskTypeID, item.Config.TaskSchemaVersion)
+			if err != nil {
+				return nil, fmt.Errorf("行动项「%s」记录的任务 Schema 版本 v%d 无法读取：%w", item.Title, item.Config.TaskSchemaVersion, err)
+			}
+		}
+	} else {
+		doc, _, err = activeTaskSchema(ctx, item.TaskTypeID)
+		if err != nil {
+			return nil, fmt.Errorf("行动项「%s」：%w", item.Title, err)
+		}
 	}
 	sources, err := ResolveSchemaFillSources(ctx, fill, doc)
 	if err != nil {

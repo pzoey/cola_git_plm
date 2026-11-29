@@ -50,6 +50,11 @@ type RequirementInput struct {
 	// Process is the confirmed action item list of a new requirement (T07);
 	// nil keeps the existing flow (API, mail conversion, no template).
 	Process *RequirementProcessSelection
+	// Nature is new or change; empty is treated as new (PRD §26.7).
+	Nature string
+	// SourceRequirementID is the original requirement of a change; it must
+	// stay 0 for a new requirement.
+	SourceRequirementID int64
 	// LeadID is the one lead a new requirement belongs to (PRD/SDD §24.7).
 	// Every create entry (web form, API, mail conversion) must pass a lead
 	// the creator can read; customer and opportunity are taken from it. The
@@ -71,7 +76,29 @@ func CreateRequirement(ctx context.Context, input RequirementInput) (*odm_model.
 	if err := applyLeadToNewRequirement(ctx, &input); err != nil {
 		return nil, err
 	}
-	if _, err := resolveNewRequirementCategory(ctx, &input); err != nil {
+	initiator, err := approvalInitiatorOf(ctx, input.CreatedBy)
+	if err != nil {
+		return nil, err
+	}
+	source, err := applyNewRequirementNature(ctx, initiator, &input)
+	if err != nil {
+		return nil, err
+	}
+	if source != nil {
+		// The category is taken from the original requirement, even if that
+		// category has since been disabled.
+		category, err := odm_model.GetRequirementTypeByID(ctx, source.RequirementTypeID)
+		if err != nil {
+			return nil, fmt.Errorf("请选择有效的需求分类")
+		}
+		input.RequirementTypeID, input.RequirementType = category.ID, category.Name
+		if _, err := loadInheritedProcess(ctx, source); err != nil {
+			return nil, err
+		}
+		if input.Process == nil {
+			return nil, fmt.Errorf("变更需求请确认行动项后再保存")
+		}
+	} else if _, err := resolveNewRequirementCategory(ctx, &input); err != nil {
 		return nil, err
 	}
 	if err := validateRequirementInput(ctx, input, 0, 0); err != nil {
@@ -81,13 +108,15 @@ func CreateRequirement(ctx context.Context, input RequirementInput) (*odm_model.
 	if err != nil {
 		return nil, err
 	}
-	// New requirements use the category's active schema version; the version
-	// is stored on the record and never follows later versions.
-	schemaDoc, schemaVersion, err := activeRequirementSchema(ctx, input.RequirementTypeID)
-	if err != nil {
-		return nil, err
+	// New requirements use the category's active schema version; a change
+	// uses the version saved on the original requirement.
+	var schemaDoc *SchemaDocument
+	var schemaVersion int
+	if source != nil {
+		schemaDoc, schemaVersion, err = changeRequirementSchema(ctx, source)
+	} else {
+		schemaDoc, schemaVersion, err = activeRequirementSchema(ctx, input.RequirementTypeID)
 	}
-	initiator, err := approvalInitiatorOf(ctx, input.CreatedBy)
 	if err != nil {
 		return nil, err
 	}
@@ -161,6 +190,7 @@ func CreateRequirement(ctx context.Context, input RequirementInput) (*odm_model.
 				Title: input.Title, Description: input.Description, DescriptionFormat: input.DescriptionFormat, ExpectedResult: input.ExpectedResult,
 				AcceptanceCriteria: input.AcceptanceCriteria, RequirementType: input.RequirementType,
 				RequirementTypeID: input.RequirementTypeID, SchemaVersion: schemaVersion, ExtJSON: extJSON,
+				Nature: input.Nature, SourceRequirementID: input.SourceRequirementID,
 				Priority: priority, ExpectedCompletionAt: expectedAt,
 				OwnerID: input.OwnerID, Status: odm_model.RequirementStatusOpen,
 				InternalReviewStatus: "not_started", CustomerConfirmStatus: "unconfirmed",

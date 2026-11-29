@@ -49,6 +49,11 @@ type createProjectTaskOptions struct {
 	DeferExtValidation bool
 	// Fill is the create-time context used to resolve schema default values.
 	Fill *SchemaFillContext
+	// UseSchemaVersion uses SchemaVersion (and SchemaDoc when set) instead
+	// of the category's currently active schema, including version 0.
+	UseSchemaVersion bool
+	SchemaVersion    int
+	SchemaDoc        *SchemaDocument
 }
 
 func createProjectTask(
@@ -100,9 +105,22 @@ func createProjectTask(
 		return err
 	}
 
-	doc, version, err := activeTaskSchema(ctx, category.ID)
-	if err != nil {
-		return err
+	var doc *SchemaDocument
+	var version int
+	if opts.UseSchemaVersion {
+		version = opts.SchemaVersion
+		doc = opts.SchemaDoc
+		if version > 0 && doc == nil {
+			doc, _, err = LoadSchemaDocument(ctx, odm_model.SchemaObjectTask, category.ID, version)
+			if err != nil {
+				return fmt.Errorf("读取任务分类 Schema 失败：%w", err)
+			}
+		}
+	} else {
+		doc, version, err = activeTaskSchema(ctx, category.ID)
+		if err != nil {
+			return err
+		}
 	}
 	fill := opts.Fill
 	if fill == nil {

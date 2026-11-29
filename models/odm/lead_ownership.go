@@ -71,6 +71,20 @@ func ListRequirementsByCond(ctx context.Context, cond, scope builder.Cond, page,
 	return items, total, nil
 }
 
+// ListAllRequirementsByCond returns every requirement matching cond and the
+// optional data scope, newest first, without pagination.
+func ListAllRequirementsByCond(ctx context.Context, cond, scope builder.Cond) ([]*ProjectRequirement, error) {
+	if scope != nil {
+		cond = builder.And(cond, scope)
+	}
+	items := make([]*ProjectRequirement, 0)
+	if err := db.GetEngine(ctx).Table("odm_project_requirement").Where(cond).
+		Desc("updated_at").Desc("id").Find(&items); err != nil {
+		return nil, fmt.Errorf("查询需求失败: %w", err)
+	}
+	return items, nil
+}
+
 // CountRequirementsByCond counts requirements matching cond and the optional scope.
 func CountRequirementsByCond(ctx context.Context, cond, scope builder.Cond) (int64, error) {
 	if scope != nil {

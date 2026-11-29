@@ -69,6 +69,9 @@ func UpdateRequirement(ctx context.Context, doer *user_model.User, id int64, inp
 		return fmt.Errorf("需求分类创建后不可修改；如选错分类，请关闭该需求后按正确分类重新登记")
 	}
 	input.RequirementType, input.RequirementTypeID = item.RequirementType, item.RequirementTypeID
+	// Nature and the original requirement are fixed after creation, the
+	// same way as the category; the update does not write those columns.
+	input.Nature, input.SourceRequirementID = item.Nature, item.SourceRequirementID
 	if err := validateRequirementInput(ctx, input, item.OwnerID, item.ProductVersionID); err != nil {
 		return err
 	}
