@@ -162,6 +162,7 @@ func registerSyncRepoLicenses() {
 func initBasicTasks() {
 	registerPersonalMail()
 	registerDingTalkOrganization()
+	registerDingTalkNoticeRetry()
 	registerBusinessChangeHistoryCleanup()
 	registerApprovalExecutionRetry()
 	registerBusinessEventDispatch()

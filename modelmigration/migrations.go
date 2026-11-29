@@ -515,6 +515,7 @@ func prepareMigrationTasks() []*migration {
 		newMigration(435, "Add ODM material schema version and ext json", v30.AddODMMaterialSchemaFields),
 		newMigration(436, "Add ODM product and product version schema fields", v30.AddODMProductSchemaFields),
 		newMigration(437, "Add ODM product current formal release pointer", v30.AddODMProductCurrentRelease),
+		newMigration(438, "Add ODM DingTalk task notice send records", v30.AddODMDingTalkNotice),
 	}
 	return preparedMigrations
 }

@@ -10,7 +10,7 @@
 		</div>
 		<div class="two fields">
 			<label class="field">Client Secret（AppSecret）<input type="password" name="client_secret" maxlength="2048" autocomplete="new-password"><span data-secret-status></span></label>
-			<label class="field">AgentId（可选）<input name="agent_id" maxlength="128" autocomplete="off"></label>
+			<label class="field">AgentId（工作通知必填）<input name="agent_id" maxlength="128" autocomplete="off"></label>
 		</div>
 		<label class="field"><input type="checkbox" name="enabled"> 启用钉钉集成（保存后开始全量同步，之后默认每 24 小时校准）</label>
 		<p>已有密钥时留空表示保留。更换 Client ID 时须重新输入密钥。CorpId 来自管理员配置，企业名称从企业根部门读取。</p>
@@ -21,5 +21,57 @@
 	</form>
 	<p data-enterprise-info></p>
 	{{template "admin/odm/dingtalk_sync" .}}
+
+	<div class="ui segment">
+		<h2 class="ui small header">任务通知失败记录</h2>
+		{{template "base/alert" .}}
+		<p>正式下达、改派和关键计划变更会在业务成功后发送钉钉工作通知。发送失败不回滚业务。未绑定或账号不可用会记为「已跳过」。失败记录按 1、5、15、30 分钟自动重试，最多 5 次（含首次），也可在此手工重试。发送工作通知必须配置 AgentId，并在钉钉应用开通企业内工作通知权限。</p>
+		<div class="odm-organization-table">
+			<table class="ui compact table">
+				<thead>
+					<tr>
+						<th>记录</th><th>事件</th><th>任务</th><th>接收人</th><th>状态</th><th>次数</th><th>原因</th><th>下次重试</th><th>操作</th>
+					</tr>
+				</thead>
+				<tbody>
+					{{range .DingTalkNotices}}
+					<tr>
+						<td>#{{.ID}}<br><span class="text grey">{{DateUtils.FullTime .CreatedAt}}</span></td>
+						<td>{{.EventTypeLabel}}</td>
+						<td>{{if .TaskID}}<a href="{{AppSubUrl}}/odm/tasks/{{.TaskID}}">{{if .TaskTitle}}{{.TaskTitle}}{{else}}#{{.TaskID}}{{end}}</a>{{else}}—{{end}}</td>
+						<td>{{if .RecipientUserID}}用户 #{{.RecipientUserID}}{{else}}—{{end}}{{if .DingTalkUserID}}<br><code>{{.DingTalkUserID}}</code>{{end}}</td>
+						<td>{{if eq .Status "failed"}}<span class="ui red label">{{.StatusLabel}}</span>{{else if eq .Status "skipped"}}<span class="ui label">{{.StatusLabel}}</span>{{else}}{{.StatusLabel}}{{end}}</td>
+						<td>{{.AttemptCount}}</td>
+						<td>{{if .FailureReason}}{{.FailureReason}}{{end}}</td>
+						<td>
+							{{if eq .Status "failed"}}
+								{{if not .NextRetryAt.IsZero}}{{DateUtils.FullTime .NextRetryAt}}{{else}}已停止自动重试，需手工重试{{end}}
+							{{else}}—
+							{{end}}
+						</td>
+						<td>
+							{{if .CanRetry}}
+							<form method="post" action="{{AppSubUrl}}/-/admin/odm/dingtalk/notices/{{.ID}}/retry">
+								{{$.CsrfTokenHtml}}
+								<input type="hidden" name="redirect_to" value="{{AppSubUrl}}/-/admin/odm/dingtalk?notice_page={{$.DingTalkNoticePage}}">
+								<button class="ui tiny button" type="submit">重试</button>
+							</form>
+							{{end}}
+						</td>
+					</tr>
+					{{else}}
+					<tr><td colspan="9" class="center aligned">没有失败或跳过的通知记录。</td></tr>
+					{{end}}
+				</tbody>
+			</table>
+		</div>
+		<div class="flex-text-block" style="justify-content:space-between;flex-wrap:wrap;margin-top:1em;">
+			<span>共 {{.DingTalkNoticeTotal}} 条</span>
+			<span class="flex-text-block">
+				{{if .DingTalkNoticePrevURL}}<a class="ui tiny button" href="{{.DingTalkNoticePrevURL}}">上一页</a>{{end}}
+				{{if .DingTalkNoticeNextURL}}<a class="ui tiny button" href="{{.DingTalkNoticeNextURL}}">下一页</a>{{end}}
+			</span>
+		</div>
+	</div>
 </section>
 {{template "admin/layout_footer" .}}

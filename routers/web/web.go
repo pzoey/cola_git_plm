@@ -1056,6 +1056,7 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 			ctx.Redirect(setting.AppSubURL + "/-/admin/users")
 		})
 		m.Get("/dingtalk", admin.ODMDingTalk)
+		m.Post("/dingtalk/notices/{id}/retry", admin.ODMDingTalkNoticeRetry)
 		m.Group("/dingtalk/data", func() {
 			org_routes.RegisterDingTalk(m, func(handler func(*context.Base)) any {
 				return func(ctx *context.Context) { handler(ctx.Base) }
