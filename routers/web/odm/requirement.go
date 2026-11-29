@@ -134,23 +134,16 @@ func RequirementDetail(ctx *context.Context) {
 		ctx.ServerErrorAuto(err)
 		return
 	}
-	followups, err := odm_model.ListRequirementFollowups(ctx, item.ID)
-	if err != nil {
-		ctx.ServerErrorAuto(err)
-		return
+	tab := normalizeRequirementTab(ctx.FormTrim("tab"))
+	page := ctx.FormInt("page")
+	if page <= 0 {
+		page = 1
 	}
+	const pageSize = 20
 	followupTypes, err := odm_model.ListRequirementFollowupTypes(ctx, true)
 	if err != nil {
 		ctx.ServerErrorAuto(err)
 		return
-	}
-	for _, followup := range followups {
-		if user, userErr := user_model.GetUserByID(ctx, followup.CreatedBy); userErr == nil {
-			followup.CreatedByName = user.Name
-			if user.FullName != "" {
-				followup.CreatedByName = user.FullName
-			}
-		}
 	}
 	var project *odm_model.Project
 	if item.ProjectID > 0 {
@@ -192,6 +185,7 @@ func RequirementDetail(ctx *context.Context) {
 		ctx.ServerErrorAuto(err)
 		return
 	}
+	leadViews := odm_service.DecorateLeads(ctx, ctx.Doer, leads)
 	ctx.Data["RequirementAttachments"] = attachments
 	ctx.Data["RequirementDescriptionHTML"] = template.HTML(odm_service.RequirementDescriptionForDisplay(item.Description, item.DescriptionFormat))
 	ctx.Data["RequirementOwnerName"] = ownerName
@@ -200,15 +194,12 @@ func RequirementDetail(ctx *context.Context) {
 	ctx.Data["Requirement"] = item
 	ctx.Data["Customer"] = customer
 	ctx.Data["Project"] = project
-	linkableLeads, err := odm_service.ListLinkableLeadsForRequirement(ctx, ctx.Doer, item)
-	if err != nil {
-		ctx.ServerErrorAuto(err)
-		return
-	}
-	ctx.Data["LinkableLeads"] = linkableLeads
-	ctx.Data["Followups"] = followups
 	ctx.Data["RequirementFollowupTypes"] = followupTypes
-	ctx.Data["Leads"] = odm_service.DecorateLeads(ctx, ctx.Doer, leads)
+	ctx.Data["Leads"] = leadViews
+	if len(leadViews) > 0 {
+		// The lead shown in the header and side column (PRD/SDD §24.7).
+		ctx.Data["PrimaryLead"] = leadViews[0]
+	}
 	ctx.Data["RequirementSourceLabel"] = odm_model.RequirementSourceLabel(item.SourceType)
 	if item.RequirementTypeID > 0 {
 		if category, err := odm_model.GetRequirementTypeByID(ctx, item.RequirementTypeID); err == nil {
@@ -228,14 +219,81 @@ func RequirementDetail(ctx *context.Context) {
 		return
 	}
 	ctx.Data["RequirementChanges"] = changes
-	tasks, err := odm_service.ListRequirementTasks(ctx, ctx.Doer, item)
+	taskTotal, err := odm_service.CountRequirementTasks(ctx, item.ID)
 	if err != nil {
 		ctx.ServerErrorAuto(err)
 		return
 	}
-	ctx.Data["RequirementTasks"] = tasks
+	_, followupTotal, err := odm_model.ListRequirementFollowupsPage(ctx, item.ID, 1, 1)
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+
+	var activeTotal int64
+	switch tab {
+	case requirementTabTasks:
+		tasks, total, err := odm_service.ListRequirementTasksPage(ctx, ctx.Doer, item, page, pageSize)
+		if err != nil {
+			ctx.ServerErrorAuto(err)
+			return
+		}
+		ctx.Data["RequirementTasks"] = tasks
+		activeTotal = total
+	case requirementTabLeads:
+		linkableLeads, err := odm_service.ListLinkableLeadsForRequirement(ctx, ctx.Doer, item)
+		if err != nil {
+			ctx.ServerErrorAuto(err)
+			return
+		}
+		ctx.Data["LinkableLeads"] = linkableLeads
+	case requirementTabFollowups:
+		followups, total, err := odm_model.ListRequirementFollowupsPage(ctx, item.ID, page, pageSize)
+		if err != nil {
+			ctx.ServerErrorAuto(err)
+			return
+		}
+		for _, followup := range followups {
+			if user, userErr := user_model.GetUserByID(ctx, followup.CreatedBy); userErr == nil {
+				followup.CreatedByName = user.Name
+				if user.FullName != "" {
+					followup.CreatedByName = user.FullName
+				}
+			}
+		}
+		ctx.Data["Followups"] = followups
+		activeTotal = total
+	}
+	ctx.Data["ActiveTab"] = tab
+	ctx.Data["TaskTotal"] = taskTotal
+	ctx.Data["FollowupTotal"] = followupTotal
+	ctx.Data["LeadTotal"] = len(leadViews)
+	ctx.Data["Link"] = requirementPath(item.ID)
+	ctx.Data["Page"] = context.NewPagerBuilder(ctx).TotalCount(activeTotal).PerPageLimit(pageSize).CurPage(page).Build()
 	ctx.Data["CanAddRequirementTask"] = item.Status != odm_model.RequirementStatusClosed
 	ctx.HTML(http.StatusOK, tplRequirementDetail)
+}
+
+// Requirement detail tabs (T16, same pattern as the lead detail).
+const (
+	requirementTabContent   = "content"
+	requirementTabTasks     = "tasks"
+	requirementTabLeads     = "leads"
+	requirementTabFollowups = "followups"
+	requirementTabChanges   = "changes"
+)
+
+func normalizeRequirementTab(tab string) string {
+	switch tab {
+	case requirementTabTasks, requirementTabLeads, requirementTabFollowups, requirementTabChanges:
+		return tab
+	default:
+		return requirementTabContent
+	}
+}
+
+func requirementPath(id int64) string {
+	return setting.AppSubURL + "/odm/requirements/" + strconv.FormatInt(id, 10)
 }
 
 func RequirementFollowupCreate(ctx *context.Context) {
@@ -271,7 +329,7 @@ func RequirementFollowupCreate(ctx *context.Context) {
 	} else {
 		ctx.Flash.Success("需求跟进已记录")
 	}
-	ctx.Redirect(setting.AppSubURL + "/odm/requirements/" + strconv.FormatInt(id, 10))
+	ctx.Redirect(requirementPath(id) + "?tab=" + requirementTabFollowups)
 }
 
 // RequirementLeadLink links a lead of the same customer to the requirement.
@@ -282,7 +340,7 @@ func RequirementLeadLink(ctx *context.Context) {
 	} else {
 		ctx.Flash.Success("需求已归属该线索")
 	}
-	ctx.Redirect(setting.AppSubURL + "/odm/requirements/" + strconv.FormatInt(id, 10))
+	ctx.Redirect(requirementPath(id) + "?tab=" + requirementTabLeads)
 }
 
 // RequirementLeadUnlink removes the link between the requirement and a lead.
@@ -293,5 +351,5 @@ func RequirementLeadUnlink(ctx *context.Context) {
 	} else {
 		ctx.Flash.Success("已解除与线索的关联")
 	}
-	ctx.Redirect(setting.AppSubURL + "/odm/requirements/" + strconv.FormatInt(id, 10))
+	ctx.Redirect(requirementPath(id) + "?tab=" + requirementTabLeads)
 }

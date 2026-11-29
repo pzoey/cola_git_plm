@@ -471,7 +471,7 @@ func TaskRelease(ctx *context.Context) {
 	}
 	target := taskDetailPath(detail.Task.ID)
 	if ctx.FormTrim("from") == "requirement" && detail.Task.RequirementID > 0 {
-		target = fmt.Sprintf("%s/odm/requirements/%d#odm-requirement-tasks", setting.AppSubURL, detail.Task.RequirementID)
+		target = fmt.Sprintf("%s/odm/requirements/%d?tab=tasks#odm-requirement-tasks", setting.AppSubURL, detail.Task.RequirementID)
 	}
 	if err := odm_service.ReleaseProjectTask(ctx, ctx.Doer, detail.Task.ID); err != nil {
 		ctx.Flash.Error(err.Error())

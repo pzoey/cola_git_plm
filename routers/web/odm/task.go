@@ -255,7 +255,7 @@ func TaskCreate(ctx *context.Context) {
 
 	reportApprovalStatus(ctx, "任务已保存为「计划中」，确认负责人和时间后请正式下达", task.IsApproved)
 	if ctx.FormBool("lock_requirement") {
-		ctx.Redirect(fmt.Sprintf("%s/odm/requirements/%d#odm-requirement-tasks", setting.AppSubURL, task.RequirementID))
+		ctx.Redirect(fmt.Sprintf("%s/odm/requirements/%d?tab=tasks#odm-requirement-tasks", setting.AppSubURL, task.RequirementID))
 		return
 	}
 	ctx.Redirect(fmt.Sprintf("%s/odm/tasks/%d", setting.AppSubURL, task.ID))

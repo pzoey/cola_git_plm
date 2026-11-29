@@ -34,7 +34,7 @@
 					<div class="text grey tw-text-sm tw-mt-1">输入至少 2 个字符，从系统用户中选择处理人。</div>
 				</div>
 				<div class="tw-flex tw-justify-end tw-gap-2 odm-task-create-actions">
-					<a class="ui button" href="{{if .FormLockedRequirement}}{{AppSubUrl}}/odm/requirements/{{.FormRequirementID}}{{else}}{{AppSubUrl}}/odm/tasks{{end}}">取消</a>
+					<a class="ui button" href="{{if .FormLockedRequirement}}{{AppSubUrl}}/odm/requirements/{{.FormRequirementID}}?tab=tasks{{else}}{{AppSubUrl}}/odm/tasks{{end}}">取消</a>
 					<button class="ui primary button" type="submit">保存为计划中</button>
 				</div>
 			</form>

@@ -256,20 +256,52 @@ type RequirementTaskItem struct {
 // ListRequirementTasks returns the tasks of a requirement, oldest first, with
 // whether the doer may release each planned one.
 func ListRequirementTasks(ctx context.Context, doer *user_model.User, requirement *odm_model.ProjectRequirement) ([]*RequirementTaskItem, error) {
+	items, _, err := ListRequirementTasksPage(ctx, doer, requirement, 0, 0)
+	return items, err
+}
+
+// CountRequirementTasks counts the tasks ListRequirementTasks returns.
+func CountRequirementTasks(ctx context.Context, requirementID int64) (int64, error) {
+	if requirementID <= 0 {
+		return 0, nil
+	}
+	total, err := db.GetEngine(ctx).Where("requirement_id = ?", requirementID).Count(new(odm_model.ProjectTask))
+	if err != nil {
+		return 0, fmt.Errorf("统计需求任务失败: %w", err)
+	}
+	return total, nil
+}
+
+// ListRequirementTasksPage is ListRequirementTasks limited to one page (T16:
+// the「行动项」tab of the requirement detail). page or pageSize <= 0 returns
+// every task. The total counts all tasks of the requirement.
+func ListRequirementTasksPage(ctx context.Context, doer *user_model.User, requirement *odm_model.ProjectRequirement, page, pageSize int) ([]*RequirementTaskItem, int64, error) {
 	if requirement == nil || requirement.ID <= 0 {
-		return nil, nil
+		return nil, 0, nil
 	}
 	tasks := make([]*odm_model.ProjectTask, 0)
-	if err := db.GetEngine(ctx).Where("requirement_id = ?", requirement.ID).Asc("created_at", "id").Find(&tasks); err != nil {
-		return nil, fmt.Errorf("查询需求任务失败: %w", err)
+	sess := db.GetEngine(ctx).Where("requirement_id = ?", requirement.ID).Asc("created_at", "id")
+	if page > 0 && pageSize > 0 {
+		sess = sess.Limit(pageSize, (page-1)*pageSize)
+	}
+	if err := sess.Find(&tasks); err != nil {
+		return nil, 0, fmt.Errorf("查询需求任务失败: %w", err)
+	}
+	total := int64(len(tasks))
+	if page > 0 && pageSize > 0 {
+		var err error
+		total, err = CountRequirementTasks(ctx, requirement.ID)
+		if err != nil {
+			return nil, 0, err
+		}
 	}
 	items, err := decorateProjectTasks(ctx, tasks)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	approved, err := IsRequirementApprovedForRelease(ctx, requirement)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	result := make([]*RequirementTaskItem, 0, len(items))
 	for _, item := range items {
@@ -288,7 +320,7 @@ func ListRequirementTasks(ctx context.Context, doer *user_model.User, requiremen
 		if item.TaskStatus == odm_model.ProjectTaskStatusPlanned {
 			check, err := EvaluateTaskStartConditions(ctx, item.ProjectTask, requirement)
 			if err != nil {
-				return nil, err
+				return nil, 0, err
 			}
 			if check.HasConditions {
 				row.StartCheck = check
@@ -296,7 +328,7 @@ func ListRequirementTasks(ctx context.Context, doer *user_model.User, requiremen
 		}
 		result = append(result, row)
 	}
-	return result, nil
+	return result, total, nil
 }
 
 // ListTaskRequirementOptions returns the open requirements a new task may

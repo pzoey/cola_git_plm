@@ -253,6 +253,27 @@ func ListRequirementFollowups(ctx context.Context, requirementID int64) ([]*Requ
 	return items, nil
 }
 
+// ListRequirementFollowupsPage is one page of ListRequirementFollowups, newest
+// first, with the total count (T16: the「跟进记录」tab of the requirement detail).
+func ListRequirementFollowupsPage(ctx context.Context, requirementID int64, page, pageSize int) ([]*RequirementFollowup, int64, error) {
+	if page <= 0 {
+		page = 1
+	}
+	if pageSize <= 0 {
+		pageSize = 20
+	}
+	total, err := db.GetEngine(ctx).Where("requirement_id = ?", requirementID).Count(new(RequirementFollowup))
+	if err != nil {
+		return nil, 0, fmt.Errorf("统计需求跟进失败: %w", err)
+	}
+	items := make([]*RequirementFollowup, 0)
+	err = db.GetEngine(ctx).Where("requirement_id = ?", requirementID).Desc("contacted_at").Desc("id").Limit(pageSize, (page-1)*pageSize).Find(&items)
+	if err != nil {
+		return nil, 0, fmt.Errorf("查询需求跟进失败: %w", err)
+	}
+	return items, total, nil
+}
+
 func ListRequirementConfirmations(ctx context.Context, requirementID int64) ([]*RequirementConfirmation, error) {
 	items := make([]*RequirementConfirmation, 0)
 	err := db.GetEngine(ctx).Where("requirement_id = ?", requirementID).Desc("confirmed_at").Desc("id").Find(&items)
