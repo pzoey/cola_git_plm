@@ -29,8 +29,8 @@ func (DingTalkDeptProvision) TableName() string { return "odm_dingtalk_dept_prov
 // DingTalkDeptProvisionRole is one default role of a department rule.
 type DingTalkDeptProvisionRole struct {
 	ID        int64     `xorm:"pk autoincr"`
-	RuleID    int64     `xorm:"NOT NULL UNIQUE(dingtalk_dept_provision_role)"`
-	RoleID    int64     `xorm:"NOT NULL UNIQUE(dingtalk_dept_provision_role) INDEX"`
+	RuleID    int64     `xorm:"NOT NULL UNIQUE(rule_role)"`
+	RoleID    int64     `xorm:"NOT NULL UNIQUE(rule_role) INDEX"`
 	CreatedAt time.Time `xorm:"created"`
 }
 
