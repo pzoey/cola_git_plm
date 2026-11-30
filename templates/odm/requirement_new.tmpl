@@ -21,7 +21,7 @@
 				<p>需求由 AR 或获授权人员整理登记。每条新需求必须归属一条线索，客户和机会点从线索取得。分类决定扩展字段和行动项。</p>
 			</div>
 			{{if and (not .IsEdit) .SourceLead}}
-				<a class="odm-project-secondary-button" href="{{AppSubUrl}}/odm/leads/{{.SourceLead.ID}}">{{svg "octicon-arrow-left"}} 返回线索</a>
+				<a class="odm-project-secondary-button" href="{{AppSubUrl}}/odm/leads/{{.SourceLead.ID}}?tab=requirements">{{svg "octicon-arrow-left"}} 返回线索</a>
 			{{else}}
 				<a class="odm-project-secondary-button" href="{{AppSubUrl}}/odm/requirements">{{svg "octicon-arrow-left"}} 返回需求库</a>
 			{{end}}
@@ -33,7 +33,7 @@
 			{{if and (not .IsEdit) .LeadLocked .Form.LeadID}}<input type="hidden" name="lead_id" value="{{.Form.LeadID}}"><input type="hidden" name="lead_locked" value="1">{{end}}
 
 			<section class="odm-project-new-card" aria-labelledby="odm-requirement-new-association">
-				<h2 id="odm-requirement-new-association">{{svg "octicon-organization" 16}} 客户与来源</h2>
+				<h2 id="odm-requirement-new-association">{{svg "octicon-organization" 16}} 登记依据</h2>
 				<div class="odm-project-new-grid">
 					{{if .IsEdit}}
 					<div class="field">
@@ -83,14 +83,13 @@
 						<div class="odm-project-new-help" id="odm-requirement-lead-help">{{if .LeadOptions}}选择所属线索后，客户和机会点按线索带入。每条新需求必须归属一条你有权查看的有效线索。{{if .SourceLead}}当前线索：客户 {{if .SourceLead.CustomerName}}{{.SourceLead.CustomerName}}{{else}}未关联{{end}}，机会点 {{if .SourceLead.ProjectName}}{{.SourceLead.ProjectName}}{{else}}未关联{{end}}。{{end}}{{else}}没有可选的有效线索，请先在机会点中新建线索，再从线索登记需求。{{end}}</div>
 					</div>
 					{{end}}
+					{{if and (not .IsEdit) .LeadStage}}
 					<div class="field">
- <label>产品版本（可选）</label>
- <select name="product_version_id">
- <option value="0">暂不选择</option>
- {{range .ProductVersions}}<option value="{{.ID}}" {{if eq $.Form.ProductVersionID .ID}}selected{{end}}>{{.ProductName}} · {{.VersionCode}}{{if .VersionName}} · {{.VersionName}}{{end}}</option>{{end}}
- {{if and .IsEdit .Requirement.ProductVersionID (not .HasRequirementVersionOption)}}<option value="{{.Requirement.ProductVersionID}}" {{if eq .Form.ProductVersionID .Requirement.ProductVersionID}}selected{{end}}>保留原产品版本 #{{.Requirement.ProductVersionID}}</option>{{end}}
- </select><div class="odm-project-new-help">产品版本可选，未选择时沿用所属线索的历史产品版本。线索绑定的产品仓库及分支在线索详情「产品方案」中查看。</div>
- </div>
+						<label>业务阶段与可发起分类</label>
+						<div class="odm-requirement-readonly-value">{{if .LeadStage.Restricted}}业务阶段：{{if .LeadStage.Label}}{{.LeadStage.Label}}{{else}}未设置{{end}} · 可发起：{{if .LeadStage.AllowedNames}}{{range $i, $name := .LeadStage.AllowedNames}}{{if $i}}、{{end}}{{$name}}{{end}}{{else}}无{{end}}{{else}}未启用线索业务阶段，可发起全部启用分类{{end}}</div>
+						{{if .LeadStage.Hint}}<div class="odm-project-new-help">{{.LeadStage.Hint}}</div>{{end}}
+					</div>
+					{{end}}
 					{{if .IsEdit}}
 					<div class="field">
 						<label>需求性质</label>
@@ -136,6 +135,16 @@
 					</div>
 					{{end}}
 					{{end}}
+					{{if and (not .IsEdit) .IsChangeRequirement .SelectedSourceRequirement}}
+					<div class="field">
+						<label>原需求摘要</label>
+						<div class="odm-requirement-readonly-value">
+							<a href="{{AppSubUrl}}/odm/requirements/{{.SelectedSourceRequirement.ID}}" target="_blank" rel="noopener">{{if .SelectedSourceRequirement.RequirementCode}}{{.SelectedSourceRequirement.RequirementCode}} · {{end}}{{.SelectedSourceRequirement.Title}}</a>
+							{{with .SourceRequirementHeritage}}<div class="odm-project-new-help">性质：{{.NatureLabel}} · 分类：{{if $.RequirementCategory}}{{$.RequirementCategory.Name}}{{else}}未分类{{end}} · 需求 Schema {{if .SchemaVersion}}v{{.SchemaVersion}}{{else}}无扩展字段版本{{end}} · 行动项模板 {{if .TemplateVersion}}v{{.TemplateVersion}}{{if .TemplateName}}「{{.TemplateName}}」{{end}}{{else}}未保存{{end}}</div>{{end}}
+						</div>
+						<div class="odm-project-new-help">在新窗口打开原需求，不影响本页已填写的内容。</div>
+					</div>
+					{{end}}
 					<div class="required field">
 						<label for="odm-requirement-type">需求分类 <span class="odm-project-new-required" aria-hidden="true">*</span></label>
 						{{if or .IsEdit (and (not .IsEdit) .IsChangeRequirement .SelectedSourceRequirement)}}
@@ -158,6 +167,33 @@
 							<div class="odm-project-new-help">分类决定扩展字段，保存后不可修改。{{if .LeadStageCategoryHint}}{{.LeadStageCategoryHint}}{{else if .NoActiveRequirementTypes}}当前没有启用的需求分类，请联系管理员在后台基础配置中维护。{{end}}</div>
 						{{end}}
 					</div>
+					{{if not .IsEdit}}
+					<div class="field">
+						<label>配置版本</label>
+						<div class="odm-requirement-readonly-value">{{if .IsChangeRequirement}}{{if and .SelectedSourceRequirement .SourceRequirementHeritage}}沿用原需求：需求 Schema {{if .SourceRequirementHeritage.SchemaVersion}}v{{.SourceRequirementHeritage.SchemaVersion}}{{else}}无扩展字段版本{{end}} · 行动项模板 {{if .SourceRequirementHeritage.TemplateVersion}}v{{.SourceRequirementHeritage.TemplateVersion}}{{if .SourceRequirementHeritage.TemplateName}}「{{.SourceRequirementHeritage.TemplateName}}」{{end}}{{else}}未保存{{end}}{{else}}选择原需求后，沿用原需求保存的 Schema 和行动项模板版本。{{end}}{{else}}按所选分类当前启用的 Schema 和行动项模板，版本号见下方扩展字段和行动项标题。{{end}}</div>
+						{{if and .LeadStage .LeadStage.ChangeBlocked}}<p class="ui warning message" role="alert">{{.LeadStage.ChangeBlocked}}</p>{{end}}
+					</div>
+					{{end}}
+				</div>
+			</section>
+
+			{{if .RequirementBasisPending}}
+			<section class="odm-project-new-card" aria-labelledby="odm-requirement-new-pending">
+				<h2 id="odm-requirement-new-pending">{{svg "octicon-info" 16}} 请先确定登记依据</h2>
+				<p class="odm-project-new-help">{{if not .Form.LeadID}}请先选择所属线索。选定后按线索带入客户和机会点，再填写需求内容、扩展字段和行动项。{{else}}请先选择原需求，选定后按原需求保存的版本展示扩展字段和行动项。{{end}}</p>
+			</section>
+			{{else}}
+			<section class="odm-project-new-card" aria-labelledby="odm-requirement-new-basic">
+				<h2 id="odm-requirement-new-basic">{{svg "octicon-gear" 16}} 基本信息</h2>
+				<div class="odm-project-new-grid">
+					<div class="field">
+ <label>产品版本（可选）</label>
+ <select name="product_version_id">
+ <option value="0">暂不选择</option>
+ {{range .ProductVersions}}<option value="{{.ID}}" {{if eq $.Form.ProductVersionID .ID}}selected{{end}}>{{.ProductName}} · {{.VersionCode}}{{if .VersionName}} · {{.VersionName}}{{end}}</option>{{end}}
+ {{if and .IsEdit .Requirement.ProductVersionID (not .HasRequirementVersionOption)}}<option value="{{.Requirement.ProductVersionID}}" {{if eq .Form.ProductVersionID .Requirement.ProductVersionID}}selected{{end}}>保留原产品版本 #{{.Requirement.ProductVersionID}}</option>{{end}}
+ </select><div class="odm-project-new-help">产品版本可选，未选择时沿用所属线索的历史产品版本。线索绑定的产品仓库及分支在线索详情「产品方案」中查看。</div>
+ </div>
 					<div class="field">
 						<label for="odm-requirement-priority">优先级</label>
 						<select id="odm-requirement-priority" name="priority">
@@ -263,6 +299,18 @@
 				<p class="odm-project-new-help">保存需求时按下列行动项生成「计划中」任务。模板带出的行动项不能删除，可取消勾选不生成；点「+」添加手工行动项，点「-」删除该行；可调整顺序、负责人和计划日期；负责人留空时按默认规则分配。启动条件和完成必填字段按模板执行，生成后不随模板新版本变化。</p>
 				{{end}}
 				{{if .ChangeProcessLoadError}}<p class="ui warning message" role="alert">{{.ChangeProcessLoadError}}</p>{{end}}
+				{{if and .IsChangeRequirement .SourceRequirementHeritage}}
+				<div class="odm-requirement-source-skipped">
+					<div class="odm-project-new-help"><strong>原需求登记时跳过、本次不再列出的行动项</strong></div>
+					{{if .SourceRequirementHeritage.Skipped}}
+					<ul class="odm-requirement-skip-list">
+						{{range .SourceRequirementHeritage.Skipped}}<li>{{if .Title}}{{.Title}}{{else}}{{.Key}}{{end}}：{{if .Reason}}{{.Reason}}{{else}}未记录原因{{end}}</li>{{end}}
+					</ul>
+					{{else}}
+					<p class="odm-project-new-help">原需求没有跳过的行动项。</p>
+					{{end}}
+				</div>
+				{{end}}
 				{{range .RequirementProcessSections}}
 				<fieldset class="odm-requirement-ext-section" data-requirement-process-category="{{.CategoryID}}" data-process-section data-manual-limit="{{.ManualLimit}}" data-next-manual-index="{{.NextManualIndex}}" {{if ne .CategoryID $.Form.RequirementTypeID}}disabled hidden{{end}}>
 					<legend class="odm-project-new-help">{{if .Name}}{{.Name}} · {{end}}行动项模板 v{{.Version}}</legend>
@@ -276,7 +324,7 @@
 						<tr {{if .Manual}}data-process-manual-row{{end}}>
 							<td>
 								<input type="hidden" name="process.keys" value="{{.Key}}">
-								{{if .Manual}}<button type="button" class="ui mini basic icon button" data-process-remove title="删除该手工行动项" aria-label="删除该手工行动项">-</button>{{else}}<input type="checkbox" class="odm-requirement-process-check" name="process.include.{{.Key}}" value="1" aria-label="生成 {{.Title}}" data-process-include {{if .Include}}checked{{end}}>{{if $.IsChangeRequirement}}<div class="odm-project-new-help" data-process-skip-wrap {{if .Include}}hidden{{end}}><label class="tw-text-xs" for="odm-process-skip-{{.Key}}">跳过原因</label><input id="odm-process-skip-{{.Key}}" type="text" name="process.skip_reason.{{.Key}}" value="{{.SkipReason}}" maxlength="200" placeholder="取消勾选时必填" aria-label="跳过 {{.Title}} 的原因"></div>{{end}}{{end}}
+								{{if .Manual}}<button type="button" class="ui mini basic icon button" data-process-remove title="删除该手工行动项" aria-label="删除该手工行动项">-</button>{{else}}<input type="checkbox" class="odm-requirement-process-check" name="process.include.{{.Key}}" value="1" aria-label="生成 {{.Title}}" data-process-title="{{.Title}}" data-process-include {{if .Include}}checked{{end}}>{{if $.IsChangeRequirement}}<div class="odm-project-new-help" data-process-skip-wrap {{if .Include}}hidden{{end}}><label class="tw-text-xs" for="odm-process-skip-{{.Key}}">跳过原因</label><input id="odm-process-skip-{{.Key}}" type="text" name="process.skip_reason.{{.Key}}" value="{{.SkipReason}}" maxlength="200" placeholder="取消勾选时必填" aria-label="跳过 {{.Title}} 的原因"></div>{{end}}{{end}}
 							</td>
 							<td><input type="number" name="process.order.{{.Key}}" value="{{.SortOrder}}" min="0" max="9999" step="1" aria-label="顺序" class="odm-requirement-process-order"></td>
 							<td>
@@ -305,6 +353,7 @@
 						</tbody>
 					</table>
 					</div>
+					{{if $.IsChangeRequirement}}<div class="odm-requirement-skip-summary" data-process-skip-summary role="status" aria-live="polite"></div>{{end}}
 					<button type="button" class="ui small basic button" data-process-add {{if ge .ManualCount .ManualLimit}}disabled{{end}}>+ 添加手工行动项</button>
 					<span class="odm-project-new-help">手工行动项最多 {{.ManualLimit}} 项，填写标题和任务分类后生成。</span>
 					<template data-process-manual-template>
@@ -353,9 +402,11 @@
                 {{if .ReselectRequirementFiles}}<p class="ui warning message" role="alert">本次保存未成功，新选附件尚未保存。请重新选择附件；已保存附件保持不变。</p>{{end}}
             </section>
 
+			{{end}}
+
 			<div class="odm-project-new-actions">
-				<a class="odm-project-secondary-button" href="{{AppSubUrl}}/odm/requirements{{if .IsEdit}}/{{.Requirement.ID}}{{end}}">取消</a>
-				<button class="odm-project-primary-button" type="submit">{{svg "octicon-check"}} 保存需求</button>
+				<a class="odm-project-secondary-button" href="{{AppSubUrl}}{{if .IsEdit}}/odm/requirements/{{.Requirement.ID}}{{else if and .LeadLocked .SourceLead}}/odm/leads/{{.SourceLead.ID}}?tab=requirements{{else}}/odm/requirements{{end}}">取消</a>
+				<button class="odm-project-primary-button" type="submit" {{if .RequirementBasisPending}}disabled title="请先确定登记依据"{{end}}>{{svg "octicon-check"}} 保存需求</button>
 			</div>
 		</form>
 	</div>
@@ -375,6 +426,10 @@
 .odm-requirement-new-page .odm-requirement-process-table input:not([type=checkbox]),.odm-requirement-new-page .odm-requirement-process-table select{min-width:0;width:100%}
 .odm-requirement-new-page .odm-requirement-process-table input.odm-requirement-process-check{-webkit-appearance:checkbox;appearance:auto;width:16px;min-width:16px;height:16px;padding:0;margin:0;border:0;vertical-align:middle;box-shadow:none}
 .odm-requirement-new-page .odm-requirement-process-order{max-width:72px}
+.odm-requirement-new-page .odm-requirement-source-skipped{margin:0 0 12px}
+.odm-requirement-new-page .odm-requirement-skip-list{margin:4px 0 8px;padding-left:1.4em;list-style:disc;font-size:12px}
+.odm-requirement-new-page .odm-requirement-skip-summary{margin:8px 0;font-size:12px;color:#475467}
+.odm-requirement-new-page .odm-requirement-skip-missing{color:#b42318;font-weight:600}
 @media(max-width:767px){
 	.odm-requirement-new-page .odm-project-new-card{padding:15px}
 	.odm-requirement-new-page .odm-project-new-grid{grid-template-columns:minmax(0,1fr)}
@@ -532,13 +587,55 @@
 			refresh();
 		});
 		refresh();
+		// T16: a change requirement lists the rows it will skip and whether
+		// each reason is filled in; the server still requires the reason.
+		const summary=section.querySelector('[data-process-skip-summary]');
+		const renderSkip=function(){
+			if(!summary)return;
+			const items=[];
+			section.querySelectorAll('[data-process-include]').forEach(function(box){
+				if(box.checked)return;
+				const row=box.closest('tr');
+				const reason=row?row.querySelector('input[name^="process.skip_reason."]'):null;
+				items.push({title:box.getAttribute('data-process-title')||'',reason:reason?reason.value.trim():''});
+			});
+			summary.replaceChildren();
+			if(!items.length){
+				summary.textContent='本次没有跳过的行动项。';
+				return;
+			}
+			const head=document.createElement('div');
+			head.textContent='本次将跳过 '+items.length+' 项：';
+			const list=document.createElement('ul');
+			list.className='odm-requirement-skip-list';
+			items.forEach(function(item){
+				const li=document.createElement('li');
+				li.appendChild(document.createTextNode(item.title+'（原因：'));
+				const text=document.createElement('span');
+				if(item.reason){
+					text.textContent=item.reason;
+				}else{
+					text.textContent='未填写，保存时必须填写跳过原因';
+					text.className='odm-requirement-skip-missing';
+				}
+				li.appendChild(text);
+				li.appendChild(document.createTextNode('）'));
+				list.appendChild(li);
+			});
+			summary.append(head,list);
+		};
 		section.addEventListener('change',function(event){
 			const box=event.target instanceof Element?event.target.closest('[data-process-include]'):null;
 			if(!box)return;
 			const row=box.closest('tr');
 			const wrap=row?row.querySelector('[data-process-skip-wrap]'):null;
 			if(wrap)wrap.hidden=box.checked;
+			renderSkip();
 		});
+		section.addEventListener('input',function(event){
+			if(event.target instanceof Element&&event.target.matches('input[name^="process.skip_reason."]'))renderSkip();
+		});
+		renderSkip();
 	});
 })();
 </script>

@@ -251,25 +251,34 @@ func renderRequirementFields(ctx *context.Context, item *odm_model.ProjectRequir
 		}
 		// T01/T03: a known lead lists only the categories its business stage
 		// may start; CreateRequirement checks again. No enabled stage, no filter.
-		if input.LeadID > 0 && input.Nature != odm_model.RequirementNatureChange {
+		// T16: the stage and its categories are shown for new and change alike;
+		// only a new requirement filters the category picker.
+		var stageView *requirementLeadStageView
+		var stageAllowed map[string]bool
+		if input.LeadID > 0 {
 			if lead, err := odm_service.GetReadableLead(ctx, ctx.Doer, input.LeadID); err == nil {
 				allowed, filter, hint, err := odm_service.LeadRequirementTypeFilter(ctx, lead)
 				if err != nil {
 					ctx.ServerErrorAuto(err)
 					return
 				}
+				stageView = &requirementLeadStageView{Label: leadStageLabel(ctx, lead.BusinessStage), Restricted: filter, Hint: hint}
 				if filter {
+					stageAllowed = allowed
 					filtered := make([]*odm_model.RequirementType, 0, len(activeTypes))
 					for _, typ := range activeTypes {
 						if allowed[typ.Code] {
 							filtered = append(filtered, typ)
+							stageView.AllowedNames = append(stageView.AllowedNames, typ.Name)
 						}
 					}
-					activeTypes = filtered
-					if hint == "" && len(filtered) == 0 {
-						hint = "所属线索的业务阶段没有可发起的需求分类，请联系管理员在「线索业务阶段」中配置"
+					if stageView.Hint == "" && len(filtered) == 0 {
+						stageView.Hint = "所属线索的业务阶段没有可发起的需求分类，请联系管理员在「线索业务阶段」中配置"
 					}
-					ctx.Data["LeadStageCategoryHint"] = hint
+					if input.Nature != odm_model.RequirementNatureChange {
+						activeTypes = filtered
+						ctx.Data["LeadStageCategoryHint"] = stageView.Hint
+					}
 				}
 			}
 		}
@@ -280,6 +289,15 @@ func renderRequirementFields(ctx *context.Context, item *odm_model.ProjectRequir
 		if input.Nature == odm_model.RequirementNatureChange {
 			if !loadChangeRequirementForm(ctx, &input, posted, postedProcess, fieldErrs) {
 				return
+			}
+			// T16: warn when the original's category is outside the lead's
+			// stage; ensureLeadStageAllowsCategory still decides on save.
+			if category, ok := ctx.Data["RequirementCategory"].(*odm_model.RequirementType); ok && category != nil && stageView != nil && stageView.Restricted && !stageAllowed[category.Code] {
+				stageName := stageView.Label
+				if stageName == "" {
+					stageName = "未设置"
+				}
+				stageView.ChangeBlocked = fmt.Sprintf("原需求分类「%s」不在线索阶段「%s」可发起范围内，保存时会被拒绝", category.Name, stageName)
 			}
 		} else {
 			sections, err := odm_service.RequirementExtFormsForNew(ctx, activeTypes, input.RequirementTypeID, posted, fieldErrs, requirementFillContext(ctx, input))
@@ -296,6 +314,15 @@ func renderRequirementFields(ctx *context.Context, item *odm_model.ProjectRequir
 			ctx.Data["RequirementProcessSections"] = processSections
 		}
 		ctx.Data["SelectedRequirementTypeID"] = input.RequirementTypeID
+		if stageView != nil {
+			ctx.Data["LeadStage"] = stageView
+		}
+		// T16: on a fresh page the lead (and for a change the original
+		// requirement) is chosen before the rest of the form is shown. A
+		// posted form is always shown so nothing typed is hidden.
+		_, hasSource := ctx.Data["SelectedSourceRequirement"].(*odm_service.RequirementChoice)
+		ctx.Data["RequirementBasisPending"] = ctx.Req != nil && ctx.Req.Method == http.MethodGet &&
+			(input.LeadID <= 0 || (input.Nature == odm_model.RequirementNatureChange && !hasSource))
 	}
 	ctx.Data["RequirementPriorities"] = requirementPriorityOptions()
 	if !addRequirementContentFields(ctx, item, input) {
@@ -371,6 +398,11 @@ func loadChangeRequirementForm(ctx *context.Context, input *odm_service.Requirem
 	ctx.Data["SelectedSourceRequirement"] = &odm_service.RequirementChoice{
 		ID: source.ID, RequirementCode: source.RequirementCode, Title: source.Title,
 	}
+	// T16: the original's nature, saved versions and skipped items are shown
+	// on the form; an unreadable record only hides the summary.
+	if heritage, err := odm_service.LoadRequirementHeritage(ctx, ctx.Doer, source); err == nil {
+		ctx.Data["SourceRequirementHeritage"] = heritage
+	}
 	section, err := odm_service.RequirementExtFormForChange(ctx, source, posted, fieldErrs, requirementFillContext(ctx, *input))
 	if err != nil {
 		ctx.Data["RequirementExtLoadError"] = err.Error()
@@ -387,6 +419,16 @@ func loadChangeRequirementForm(ctx *context.Context, input *odm_service.Requirem
 	}
 	ctx.Data["RequirementProcessSections"] = []*odm_service.ProcessFormSection{processSection}
 	return true
+}
+
+// requirementLeadStageView is the business stage of the create-time lead
+// and the categories it may start (T01/T03), shown on the registration page.
+type requirementLeadStageView struct {
+	Label         string
+	Restricted    bool
+	AllowedNames  []string
+	Hint          string
+	ChangeBlocked string
 }
 
 // requirementLeadOption is one entry of the「所属线索」picker of a new
