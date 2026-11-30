@@ -1,0 +1,85 @@
+{
+  "object_type": "task",
+  "category_code": "material_quote",
+  "version": 1,
+  "note": "美源 V1 初始化：物料询价任务 Schema，按待询价 BOM 明细自动填入。",
+  "schema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "title": "物料询价",
+    "additionalProperties": false,
+    "required": [],
+    "properties": {
+      "material_id": {
+        "title": "物料 ID",
+        "x-control": "number",
+        "type": "integer",
+        "x-auto-fill": true,
+        "x-fill-source": {
+          "type": "relation",
+          "path": "requirement.bom.material.id"
+        }
+      },
+      "material_code": {
+        "title": "物料编码",
+        "x-control": "text",
+        "type": "string",
+        "x-auto-fill": true,
+        "x-fill-source": {
+          "type": "relation",
+          "path": "requirement.bom.material.material_code"
+        }
+      },
+      "material_name": {
+        "title": "物料名称",
+        "x-control": "text",
+        "type": "string",
+        "x-auto-fill": true,
+        "x-fill-source": {
+          "type": "relation",
+          "path": "requirement.bom.material.material_name"
+        }
+      },
+      "version_id": {
+        "title": "配置版本 ID",
+        "x-control": "number",
+        "type": "integer",
+        "x-auto-fill": true,
+        "x-fill-source": {
+          "type": "relation",
+          "path": "requirement.bom.product_version.id"
+        }
+      },
+      "version_label": {
+        "title": "配置版本编码",
+        "x-control": "text",
+        "type": "string",
+        "x-auto-fill": true,
+        "x-fill-source": {
+          "type": "relation",
+          "path": "requirement.bom.product_version.version_code"
+        }
+      },
+      "bom_quantity": {
+        "title": "BOM 用量",
+        "x-control": "text",
+        "type": "string",
+        "x-auto-fill": true,
+        "x-fill-source": {
+          "type": "relation",
+          "path": "requirement.bom.quantity"
+        }
+      },
+      "bom_unit": {
+        "title": "BOM 单位",
+        "x-control": "text",
+        "type": "string",
+        "x-auto-fill": true,
+        "x-fill-source": {
+          "type": "relation",
+          "path": "requirement.bom.unit"
+        }
+      }
+    }
+  }
+}

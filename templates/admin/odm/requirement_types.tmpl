@@ -1,8 +1,26 @@
 {{template "admin/layout_head" (dict "pageClass" "admin odm")}}
 <div class="admin-setting-content">
-	<h4 class="ui top attached header">需求类型</h4>
+	<h4 class="ui top attached header">
+		<div class="flex-text-block">需求类型</div>
+		<div class="ui right">
+			<form class="tw-inline" method="post" action="{{AppSubUrl}}/-/admin/odm/requirement-types/init-meiyuan-v1">
+				{{.CsrfTokenHtml}}
+				<button class="ui tiny button" type="submit" title="只补齐缺失的分类、Schema、行动项模板和需求评审流程，不覆盖已有配置">{{svg "octicon-sync"}} 安装/补齐美源 V1 需求配置</button>
+			</form>
+		</div>
+	</h4>
 	<div class="ui attached segment">
 		{{template "base/alert" .}}
+		{{with .MeiyuanInitResult}}
+			<div class="ui segment">
+				<h5 class="ui header">美源 V1 需求配置安装结果</h5>
+				<p>新增 {{len .Inserted}} 项，跳过 {{len .Skipped}} 项，冲突 {{len .Conflicts}} 项，失败 {{len .Failed}} 项。已有配置不会被修改。</p>
+				{{if .Failed}}<p><strong>失败</strong></p><ul>{{range .Failed}}<li>{{.}}</li>{{end}}</ul>{{end}}
+				{{if .Conflicts}}<p><strong>冲突（只报告，未覆盖）</strong></p><ul>{{range .Conflicts}}<li>{{.}}</li>{{end}}</ul>{{end}}
+				{{if .Inserted}}<p><strong>新增</strong></p><ul>{{range .Inserted}}<li>{{.}}</li>{{end}}</ul>{{end}}
+				{{if .Skipped}}<p><strong>跳过</strong></p><ul>{{range .Skipped}}<li>{{.}}</li>{{end}}</ul>{{end}}
+			</div>
+		{{end}}
 		<p>统一维护需求分类。分类编码是稳定标识，创建后不能修改，留空时系统自动生成。停用后不再供新需求选择，历史需求仍显示原类型；修改类型名称将同步更新已使用该类型的需求。扩展字段在 <a href="{{AppSubUrl}}/-/admin/odm/schemas">分类 Schema</a> 中维护。</p>
 		<form class="ui form" method="post" action="{{AppSubUrl}}/-/admin/odm/requirement-types">
 			{{.CsrfTokenHtml}}

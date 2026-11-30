@@ -1110,6 +1110,7 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 		m.Post("/menus/{id}/status", odm.AdminMenuResourceStatus)
 		m.Get("/requirement-types", odm.RequirementTypes)
 		m.Post("/requirement-types", odm.RequirementTypeSave)
+		m.Post("/requirement-types/init-meiyuan-v1", odm.RequirementTypeInitMeiyuanV1)
 		// Task categories and the category schema framework (T02).
 		m.Get("/task-types", odm.AdminTaskTypes)
 		m.Post("/task-types", odm.AdminTaskTypeSave)

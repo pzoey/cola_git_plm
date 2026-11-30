@@ -14,6 +14,10 @@ import (
 )
 
 func RequirementTypes(ctx *context.Context) {
+	renderRequirementTypes(ctx)
+}
+
+func renderRequirementTypes(ctx *context.Context) {
 	types, err := odm_model.ListRequirementTypes(ctx)
 	if err != nil {
 		ctx.ServerErrorAuto(err)
@@ -34,6 +38,38 @@ func RequirementTypeSave(ctx *context.Context) {
 		ctx.Flash.Success("需求类型已保存")
 	}
 	ctx.Redirect(setting.AppSubURL + "/-/admin/odm/requirement-types")
+}
+
+// meiyuanInitView is the result list shown after installing the Meiyuan V1
+// requirement configuration.
+type meiyuanInitView struct {
+	Inserted  []string
+	Skipped   []string
+	Conflicts []string
+	Failed    []string
+}
+
+// RequirementTypeInitMeiyuanV1 installs the missing parts of the Meiyuan V1
+// requirement configuration. Existing rows are never changed. The result is
+// rendered on the page instead of a flash cookie because the list is long.
+func RequirementTypeInitMeiyuanV1(ctx *context.Context) {
+	result, err := odm_service.ApplyMeiyuanV1Config(ctx, ctx.Doer)
+	if err != nil {
+		ctx.Flash.Error(err.Error())
+		ctx.Redirect(setting.AppSubURL + "/-/admin/odm/requirement-types")
+		return
+	}
+	view := &meiyuanInitView{Inserted: result.Inserted, Skipped: result.Skipped, Conflicts: result.Conflicts, Failed: result.Failed}
+	switch {
+	case len(view.Failed) > 0:
+		ctx.Flash.Warning("美源 V1 需求配置部分未完成，请查看下方失败项后重试", true)
+	case len(view.Inserted) == 0:
+		ctx.Flash.Info("美源 V1 需求配置已齐全，没有新增，现有配置未改动", true)
+	default:
+		ctx.Flash.Success("美源 V1 需求配置已补齐，现有配置未改动", true)
+	}
+	ctx.Data["MeiyuanInitResult"] = view
+	renderRequirementTypes(ctx)
 }
 
 func RequirementFollowupTypes(ctx *context.Context) {

@@ -1,0 +1,10 @@
+{
+  "task_types": [
+    {
+      "code": "material_quote",
+      "name": "物料询价",
+      "description": "美源 V1：按待询价 BOM 明细生成的供应商询价任务，报价在关联询价单中维护。",
+      "sort_order": 30
+    }
+  ]
+}

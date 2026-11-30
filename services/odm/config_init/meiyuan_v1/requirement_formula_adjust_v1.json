@@ -1,0 +1,194 @@
+{
+  "category": {
+    "code": "formula_adjust",
+    "name": "配方（色号）调整需求",
+    "description": "美源 V1 需求配置：配方（色号）调整需求",
+    "sort_order": 5
+  },
+  "schema": {
+    "version": 1,
+    "note": "美源 V1 初始化：配方（色号）调整需求 Schema",
+    "schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "配方（色号）调整需求",
+      "additionalProperties": false,
+      "required": [
+        "source_formula_ref",
+        "adjust_items",
+        "target_basis"
+      ],
+      "properties": {
+        "source_formula_ref": {
+          "title": "来源配方或版本",
+          "x-control": "text",
+          "type": "string"
+        },
+        "adjust_items": {
+          "title": "调整项",
+          "x-control": "textarea",
+          "type": "string"
+        },
+        "target_basis": {
+          "title": "目标或验收依据",
+          "x-control": "textarea",
+          "type": "string"
+        },
+        "adjust_kind": {
+          "title": "调整类型",
+          "x-control": "select",
+          "type": "string",
+          "enum": [
+            "color",
+            "formula"
+          ],
+          "x-enum-labels": [
+            "色号",
+            "配方"
+          ]
+        },
+        "original_shade": {
+          "title": "原色号",
+          "x-control": "text",
+          "type": "string"
+        },
+        "target_shade": {
+          "title": "目标色号或参考样",
+          "x-control": "text",
+          "type": "string"
+        },
+        "change_metrics": {
+          "title": "需改变的指标",
+          "x-control": "textarea",
+          "type": "string"
+        },
+        "keep_metrics": {
+          "title": "需保留的指标",
+          "x-control": "textarea",
+          "type": "string"
+        },
+        "need_customer_confirm": {
+          "title": "本次需要客户确认",
+          "x-control": "boolean",
+          "type": "boolean"
+        },
+        "confirmed_diff": {
+          "title": "确认后的差异与验收依据",
+          "x-control": "textarea",
+          "type": "string"
+        },
+        "revised_formula_ref": {
+          "title": "修订版本",
+          "x-control": "text",
+          "type": "string"
+        },
+        "compare_result": {
+          "title": "对比结果",
+          "x-control": "textarea",
+          "type": "string"
+        },
+        "need_formula_sample": {
+          "title": "是否需配方样",
+          "x-control": "boolean",
+          "type": "boolean"
+        },
+        "customer_feedback": {
+          "title": "客户反馈、确认依据或新一轮调整要求",
+          "x-control": "textarea",
+          "type": "string"
+        }
+      }
+    }
+  },
+  "template": {
+    "version": 1,
+    "note": "美源 V1 初始化：配方（色号）调整需求行动项模板",
+    "config": {
+      "name": "配方（色号）调整需求 V1",
+      "items": [
+        {
+          "key": "check_target",
+          "title": "核对调整目标",
+          "task_type": "work",
+          "work_goal": "核对调整目标",
+          "acceptance_criteria": "确认后的差异与验收依据",
+          "suggested_role": "AR",
+          "assignee": "requirement_owner",
+          "start_offset_days": 0,
+          "due_offset_days": 3,
+          "start_conditions": [
+            {
+              "field": "source_formula_ref",
+              "operator": "is_not_empty"
+            },
+            {
+              "field": "adjust_items",
+              "operator": "is_not_empty"
+            },
+            {
+              "field": "target_basis",
+              "operator": "is_not_empty"
+            }
+          ],
+          "complete_task_fields": [],
+          "complete_requirement_fields": [
+            "confirmed_diff"
+          ]
+        },
+        {
+          "key": "adjust_validate",
+          "title": "调整并验证",
+          "task_type": "work",
+          "work_goal": "调整并验证",
+          "acceptance_criteria": "修订版本、对比结果及是否需配方样",
+          "suggested_role": "SR 或配方研发",
+          "assignee": "requirement_owner",
+          "start_offset_days": 0,
+          "due_offset_days": 3,
+          "start_conditions": [
+            {
+              "field": "confirmed_diff",
+              "operator": "is_not_empty"
+            },
+            {
+              "field": "source_formula_ref",
+              "operator": "is_not_empty"
+            }
+          ],
+          "complete_task_fields": [],
+          "complete_requirement_fields": [
+            "revised_formula_ref",
+            "compare_result",
+            "need_formula_sample"
+          ]
+        },
+        {
+          "key": "follow_confirm",
+          "title": "跟进结果确认",
+          "task_type": "work",
+          "work_goal": "跟进结果确认",
+          "acceptance_criteria": "客户反馈、确认依据或新一轮调整要求",
+          "suggested_role": "AR",
+          "assignee": "requirement_owner",
+          "start_offset_days": 0,
+          "due_offset_days": 3,
+          "start_conditions": [
+            {
+              "field": "compare_result",
+              "operator": "is_not_empty"
+            },
+            {
+              "field": "need_customer_confirm",
+              "operator": "eq",
+              "value": true
+            }
+          ],
+          "complete_task_fields": [],
+          "complete_requirement_fields": [
+            "customer_feedback"
+          ]
+        }
+      ]
+    }
+  }
+}

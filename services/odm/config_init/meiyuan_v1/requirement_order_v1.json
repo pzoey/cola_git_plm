@@ -1,0 +1,494 @@
+{
+  "category": {
+    "code": "order",
+    "name": "订单需求",
+    "description": "美源 V1 需求配置：订单需求",
+    "sort_order": 10
+  },
+  "schema": {
+    "version": 1,
+    "note": "美源 V1 初始化：订单需求 Schema",
+    "schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "订单需求",
+      "additionalProperties": false,
+      "required": [
+        "po_no",
+        "product_ref",
+        "po_qty",
+        "customer_due_date"
+      ],
+      "properties": {
+        "po_no": {
+          "title": "PO 号",
+          "x-control": "text",
+          "type": "string"
+        },
+        "product_ref": {
+          "title": "产品",
+          "x-control": "text",
+          "type": "string"
+        },
+        "po_qty": {
+          "title": "下单数量",
+          "x-control": "number",
+          "type": "integer",
+          "minimum": 1
+        },
+        "customer_due_date": {
+          "title": "客户要求交期",
+          "x-control": "date",
+          "type": "string",
+          "format": "date"
+        },
+        "release_ref": {
+          "title": "适用 Release",
+          "x-control": "text",
+          "type": "string"
+        },
+        "price_tier_ref": {
+          "title": "价格档",
+          "x-control": "text",
+          "type": "string"
+        },
+        "term_diffs": {
+          "title": "条款差异待评审项",
+          "x-control": "textarea",
+          "type": "string"
+        },
+        "commercial_review": {
+          "title": "商务核对结论",
+          "x-control": "select",
+          "type": "string",
+          "enum": [
+            "pass",
+            "resolved",
+            "blocked"
+          ],
+          "x-enum-labels": [
+            "通过",
+            "差异已处置",
+            "未通过"
+          ]
+        },
+        "diff_items": {
+          "title": "差异项",
+          "x-control": "textarea",
+          "type": "string"
+        },
+        "product_review": {
+          "title": "产品评审结论",
+          "x-control": "select",
+          "type": "string",
+          "enum": [
+            "pass",
+            "resolved",
+            "blocked"
+          ],
+          "x-enum-labels": [
+            "通过",
+            "差异已处置",
+            "未通过"
+          ]
+        },
+        "sample_status": {
+          "title": "样品确认情况",
+          "x-control": "text",
+          "type": "string"
+        },
+        "committed_date": {
+          "title": "可承诺交期",
+          "x-control": "date",
+          "type": "string",
+          "format": "date"
+        },
+        "fulfillment_plan": {
+          "title": "物料或产能限制及履约计划",
+          "x-control": "textarea",
+          "type": "string"
+        },
+        "customer_confirmed": {
+          "title": "客户已确认",
+          "x-control": "boolean",
+          "type": "boolean"
+        },
+        "confirm_basis": {
+          "title": "确认依据",
+          "x-control": "textarea",
+          "type": "string"
+        },
+        "order_ref": {
+          "title": "正式订单引用",
+          "x-control": "text",
+          "type": "string"
+        },
+        "ship_plan": {
+          "title": "发货计划",
+          "x-control": "textarea",
+          "type": "string"
+        },
+        "payment_plan": {
+          "title": "收款计划",
+          "x-control": "textarea",
+          "type": "string"
+        },
+        "completed_date": {
+          "title": "实际完工和入库日期",
+          "x-control": "date",
+          "type": "string",
+          "format": "date"
+        },
+        "available_qty": {
+          "title": "可发数量",
+          "x-control": "number",
+          "type": "number"
+        },
+        "erp_in_ref": {
+          "title": "ERP 入库凭证",
+          "x-control": "text",
+          "type": "string"
+        },
+        "shipped_date": {
+          "title": "实际发货日期",
+          "x-control": "date",
+          "type": "string",
+          "format": "date"
+        },
+        "shipped_qty": {
+          "title": "发货数量",
+          "x-control": "number",
+          "type": "number"
+        },
+        "logistics_ref": {
+          "title": "物流",
+          "x-control": "text",
+          "type": "string"
+        },
+        "erp_out_ref": {
+          "title": "ERP 出库凭证",
+          "x-control": "text",
+          "type": "string"
+        },
+        "receipt_status": {
+          "title": "签收状态",
+          "x-control": "select",
+          "type": "string",
+          "enum": [
+            "pending",
+            "received",
+            "exception"
+          ],
+          "x-enum-labels": [
+            "待签收",
+            "已签收",
+            "异常"
+          ]
+        },
+        "delivery_feedback": {
+          "title": "客户反馈及需跟进事项",
+          "x-control": "textarea",
+          "type": "string"
+        },
+        "payment_proof_ref": {
+          "title": "付款承诺、付款凭证或异常说明",
+          "x-control": "text",
+          "type": "string"
+        },
+        "received_amount": {
+          "title": "实收金额",
+          "x-control": "number",
+          "type": "number"
+        },
+        "received_date": {
+          "title": "到账日期",
+          "x-control": "date",
+          "type": "string",
+          "format": "date"
+        },
+        "reconcile_result": {
+          "title": "核对结论",
+          "x-control": "textarea",
+          "type": "string"
+        }
+      }
+    }
+  },
+  "template": {
+    "version": 1,
+    "note": "美源 V1 初始化：订单需求行动项模板",
+    "config": {
+      "name": "订单需求 V1",
+      "items": [
+        {
+          "key": "check_po",
+          "title": "核对 PO 和商务条件",
+          "task_type": "work",
+          "work_goal": "核对 PO 和商务条件",
+          "acceptance_criteria": "商务核对结论及差异项",
+          "suggested_role": "AR",
+          "assignee": "requirement_owner",
+          "start_offset_days": 0,
+          "due_offset_days": 3,
+          "start_conditions": [
+            {
+              "field": "po_no",
+              "operator": "is_not_empty"
+            },
+            {
+              "field": "product_ref",
+              "operator": "is_not_empty"
+            },
+            {
+              "field": "po_qty",
+              "operator": "is_not_empty"
+            },
+            {
+              "field": "customer_due_date",
+              "operator": "is_not_empty"
+            }
+          ],
+          "complete_task_fields": [],
+          "complete_requirement_fields": [
+            "commercial_review",
+            "diff_items"
+          ]
+        },
+        {
+          "key": "check_product",
+          "title": "核对产品及交付依据",
+          "task_type": "work",
+          "work_goal": "核对产品及交付依据",
+          "acceptance_criteria": "适用 Release、价格档及样品确认情况",
+          "suggested_role": "SR",
+          "assignee": "requirement_owner",
+          "start_offset_days": 0,
+          "due_offset_days": 3,
+          "start_conditions": [
+            {
+              "field": "commercial_review",
+              "operator": "is_not_empty"
+            }
+          ],
+          "complete_task_fields": [],
+          "complete_requirement_fields": [
+            "product_review",
+            "sample_status"
+          ]
+        },
+        {
+          "key": "commit_date",
+          "title": "评估并承诺交期",
+          "task_type": "work",
+          "work_goal": "评估并承诺交期",
+          "acceptance_criteria": "可承诺交期、物料或产能限制及履约计划",
+          "suggested_role": "FR",
+          "assignee": "requirement_owner",
+          "start_offset_days": 0,
+          "due_offset_days": 3,
+          "start_conditions": [
+            {
+              "field": "commercial_review",
+              "operator": "is_not_empty"
+            },
+            {
+              "field": "commercial_review",
+              "operator": "neq",
+              "value": "blocked"
+            },
+            {
+              "field": "product_review",
+              "operator": "is_not_empty"
+            },
+            {
+              "field": "product_review",
+              "operator": "neq",
+              "value": "blocked"
+            }
+          ],
+          "complete_task_fields": [],
+          "complete_requirement_fields": [
+            "committed_date",
+            "fulfillment_plan"
+          ]
+        },
+        {
+          "key": "customer_confirm",
+          "title": "取得客户确认",
+          "task_type": "work",
+          "work_goal": "取得客户确认",
+          "acceptance_criteria": "客户确认及依据",
+          "suggested_role": "AR",
+          "assignee": "requirement_owner",
+          "start_offset_days": 0,
+          "due_offset_days": 3,
+          "start_conditions": [
+            {
+              "field": "committed_date",
+              "operator": "is_not_empty"
+            }
+          ],
+          "complete_task_fields": [],
+          "complete_requirement_fields": [
+            "customer_confirmed",
+            "confirm_basis"
+          ]
+        },
+        {
+          "key": "create_order",
+          "title": "创建并关联正式订单",
+          "task_type": "work",
+          "work_goal": "创建并关联正式订单",
+          "acceptance_criteria": "正式订单引用及适用发货、收款计划",
+          "suggested_role": "FR",
+          "assignee": "requirement_owner",
+          "start_offset_days": 0,
+          "due_offset_days": 3,
+          "start_conditions": [
+            {
+              "field": "customer_confirmed",
+              "operator": "eq",
+              "value": true
+            }
+          ],
+          "complete_task_fields": [],
+          "complete_requirement_fields": [
+            "order_ref",
+            "ship_plan",
+            "payment_plan"
+          ]
+        },
+        {
+          "key": "follow_complete",
+          "title": "跟进完工与入库",
+          "task_type": "work",
+          "work_goal": "跟进完工与入库",
+          "acceptance_criteria": "实际完工和入库日期、可发数量及 ERP 凭证",
+          "suggested_role": "FR",
+          "assignee": "requirement_owner",
+          "start_offset_days": 0,
+          "due_offset_days": 3,
+          "start_conditions": [
+            {
+              "field": "order_ref",
+              "operator": "is_not_empty"
+            }
+          ],
+          "complete_task_fields": [],
+          "complete_requirement_fields": [
+            "completed_date",
+            "available_qty",
+            "erp_in_ref"
+          ]
+        },
+        {
+          "key": "follow_ship",
+          "title": "跟进发货及出库",
+          "task_type": "work",
+          "work_goal": "跟进发货及出库",
+          "acceptance_criteria": "实际发货日期、数量、物流及 ERP 凭证",
+          "suggested_role": "FR",
+          "assignee": "requirement_owner",
+          "start_offset_days": 0,
+          "due_offset_days": 3,
+          "start_conditions": [
+            {
+              "field": "order_ref",
+              "operator": "is_not_empty"
+            },
+            {
+              "field": "ship_plan",
+              "operator": "is_not_empty"
+            },
+            {
+              "field": "available_qty",
+              "operator": "is_not_empty"
+            },
+            {
+              "field": "available_qty",
+              "operator": "gt",
+              "value": 0
+            }
+          ],
+          "complete_task_fields": [],
+          "complete_requirement_fields": [
+            "shipped_date",
+            "shipped_qty",
+            "logistics_ref",
+            "erp_out_ref"
+          ]
+        },
+        {
+          "key": "follow_receipt",
+          "title": "跟进签收和交付反馈",
+          "task_type": "work",
+          "work_goal": "跟进签收和交付反馈",
+          "acceptance_criteria": "签收状态、客户反馈及需跟进事项",
+          "suggested_role": "AR",
+          "assignee": "requirement_owner",
+          "start_offset_days": 0,
+          "due_offset_days": 3,
+          "start_conditions": [
+            {
+              "field": "shipped_date",
+              "operator": "is_not_empty"
+            }
+          ],
+          "complete_task_fields": [],
+          "complete_requirement_fields": [
+            "receipt_status",
+            "delivery_feedback"
+          ]
+        },
+        {
+          "key": "follow_receivable",
+          "title": "跟进应收款",
+          "task_type": "work",
+          "work_goal": "跟进应收款",
+          "acceptance_criteria": "付款承诺、付款凭证或异常说明",
+          "suggested_role": "AR",
+          "assignee": "requirement_owner",
+          "start_offset_days": 0,
+          "due_offset_days": 3,
+          "start_conditions": [
+            {
+              "field": "order_ref",
+              "operator": "is_not_empty"
+            },
+            {
+              "field": "payment_plan",
+              "operator": "is_not_empty"
+            }
+          ],
+          "complete_task_fields": [],
+          "complete_requirement_fields": [
+            "payment_proof_ref"
+          ]
+        },
+        {
+          "key": "check_payment",
+          "title": "核对到账",
+          "task_type": "work",
+          "work_goal": "核对到账",
+          "acceptance_criteria": "实收金额、到账日期及核对结论",
+          "suggested_role": "财务",
+          "assignee": "requirement_owner",
+          "start_offset_days": 0,
+          "due_offset_days": 3,
+          "start_conditions": [
+            {
+              "field": "payment_proof_ref",
+              "operator": "is_not_empty"
+            }
+          ],
+          "complete_task_fields": [],
+          "complete_requirement_fields": [
+            "received_amount",
+            "received_date",
+            "reconcile_result"
+          ]
+        }
+      ]
+    }
+  }
+}

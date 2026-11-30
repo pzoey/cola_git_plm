@@ -99,37 +99,17 @@ func ApplyStandardSchemas(ctx context.Context, operatorID int64) (*StandardSchem
 	for _, file := range files {
 		label := fmt.Sprintf("%s/%s v%d", file.ObjectType, file.CategoryCode, file.Version)
 		err := db.WithTx(ctx, func(ctx context.Context) error {
-			category, err := getSchemaCategoryByCode(ctx, file.ObjectType, file.CategoryCode)
+			outcome, err := applyStandardSchemaFile(ctx, file, operatorID)
 			if err != nil {
 				return err
 			}
-			if category == nil {
+			switch outcome {
+			case standardSchemaInserted:
+				result.Inserted = append(result.Inserted, label)
+			case standardSchemaCategoryMissing:
 				result.Skipped = append(result.Skipped, label+"（分类不存在）")
-				return nil
-			}
-			existing, err := odm_model.GetSchemaDefinition(ctx, file.ObjectType, category.ID, file.Version)
-			if err != nil {
-				return err
-			}
-			if existing != nil {
+			default:
 				result.Skipped = append(result.Skipped, label+"（版本已存在，不覆盖）")
-				return nil
-			}
-			canonical, hash, err := CanonicalSchemaJSON(file.Schema)
-			if err != nil {
-				return err
-			}
-			if err := odm_model.InsertSchemaDefinition(ctx, &odm_model.SchemaDefinition{
-				ObjectType: file.ObjectType, CategoryID: category.ID, Version: file.Version,
-				Status: odm_model.SchemaStatusPublished, Enabled: true, SchemaJSON: canonical, ContentHash: hash,
-				Source: odm_model.SchemaSourceInit, Note: file.Note, CreatedBy: operatorID, UpdatedBy: operatorID,
-				PublishedBy: operatorID, PublishedAt: time.Now(),
-			}); err != nil {
-				return err
-			}
-			result.Inserted = append(result.Inserted, label)
-			if category.ActiveVersion == 0 {
-				return setCategoryActiveVersion(ctx, file.ObjectType, category.ID, file.Version)
 			}
 			return nil
 		})
@@ -138,4 +118,57 @@ func ApplyStandardSchemas(ctx context.Context, operatorID int64) (*StandardSchem
 		}
 	}
 	return result, nil
+}
+
+// standardSchemaOutcome is what applyStandardSchemaFile did with one file.
+type standardSchemaOutcome int
+
+const (
+	standardSchemaInserted standardSchemaOutcome = iota
+	standardSchemaCategoryMissing
+	standardSchemaExists
+	standardSchemaExistsDifferent
+)
+
+// applyStandardSchemaFile inserts the version of one initialization file
+// when its category exists and the version is missing. It never updates or
+// deletes a version; it only makes the inserted version the category's
+// current one when the category has none yet. The caller runs it in a
+// transaction.
+func applyStandardSchemaFile(ctx context.Context, file *StandardSchemaFile, operatorID int64) (standardSchemaOutcome, error) {
+	category, err := getSchemaCategoryByCode(ctx, file.ObjectType, file.CategoryCode)
+	if err != nil {
+		return 0, err
+	}
+	if category == nil {
+		return standardSchemaCategoryMissing, nil
+	}
+	canonical, hash, err := CanonicalSchemaJSON(file.Schema)
+	if err != nil {
+		return 0, err
+	}
+	existing, err := odm_model.GetSchemaDefinition(ctx, file.ObjectType, category.ID, file.Version)
+	if err != nil {
+		return 0, err
+	}
+	if existing != nil {
+		if existing.ContentHash != hash {
+			return standardSchemaExistsDifferent, nil
+		}
+		return standardSchemaExists, nil
+	}
+	if err := odm_model.InsertSchemaDefinition(ctx, &odm_model.SchemaDefinition{
+		ObjectType: file.ObjectType, CategoryID: category.ID, Version: file.Version,
+		Status: odm_model.SchemaStatusPublished, Enabled: true, SchemaJSON: canonical, ContentHash: hash,
+		Source: odm_model.SchemaSourceInit, Note: file.Note, CreatedBy: operatorID, UpdatedBy: operatorID,
+		PublishedBy: operatorID, PublishedAt: time.Now(),
+	}); err != nil {
+		return 0, err
+	}
+	if category.ActiveVersion == 0 {
+		if err := setCategoryActiveVersion(ctx, file.ObjectType, category.ID, file.Version); err != nil {
+			return 0, err
+		}
+	}
+	return standardSchemaInserted, nil
 }

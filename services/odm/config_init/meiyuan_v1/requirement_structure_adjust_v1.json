@@ -1,0 +1,210 @@
+{
+  "category": {
+    "code": "structure_adjust",
+    "name": "结构调整需求",
+    "description": "美源 V1 需求配置：结构调整需求",
+    "sort_order": 6
+  },
+  "schema": {
+    "version": 1,
+    "note": "美源 V1 初始化：结构调整需求 Schema",
+    "schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "结构调整需求",
+      "additionalProperties": false,
+      "required": [
+        "source_structure_ref",
+        "change_part",
+        "target_structure"
+      ],
+      "properties": {
+        "source_structure_ref": {
+          "title": "来源结构或工程版本",
+          "x-control": "text",
+          "type": "string"
+        },
+        "change_part": {
+          "title": "变更部位",
+          "x-control": "text",
+          "type": "string"
+        },
+        "target_structure": {
+          "title": "目标结构",
+          "x-control": "textarea",
+          "type": "string"
+        },
+        "size": {
+          "title": "尺寸",
+          "x-control": "text",
+          "type": "string"
+        },
+        "tolerance": {
+          "title": "公差",
+          "x-control": "text",
+          "type": "string"
+        },
+        "function_req": {
+          "title": "功能",
+          "x-control": "textarea",
+          "type": "string"
+        },
+        "fittings": {
+          "title": "适配件",
+          "x-control": "textarea",
+          "type": "string"
+        },
+        "mold_limit": {
+          "title": "模具与装配限制",
+          "x-control": "textarea",
+          "type": "string"
+        },
+        "need_customer_confirm": {
+          "title": "本次需要客户确认",
+          "x-control": "boolean",
+          "type": "boolean"
+        },
+        "confirmed_scope": {
+          "title": "确认后的范围、适配要求及参考资料",
+          "x-control": "textarea",
+          "type": "string"
+        },
+        "revised_drawing_ref": {
+          "title": "修订图纸",
+          "x-control": "text",
+          "type": "string"
+        },
+        "affected_bom": {
+          "title": "受影响 BOM 明细",
+          "x-control": "textarea",
+          "type": "string"
+        },
+        "ecn_ref": {
+          "title": "工程变更引用",
+          "x-control": "text",
+          "type": "string"
+        },
+        "fit_result": {
+          "title": "装配或适配验证结果",
+          "x-control": "textarea",
+          "type": "string"
+        },
+        "need_structure_sample": {
+          "title": "是否需结构样",
+          "x-control": "boolean",
+          "type": "boolean"
+        },
+        "customer_feedback": {
+          "title": "对客确认依据或待调整项",
+          "x-control": "textarea",
+          "type": "string"
+        }
+      }
+    }
+  },
+  "template": {
+    "version": 1,
+    "note": "美源 V1 初始化：结构调整需求行动项模板",
+    "config": {
+      "name": "结构调整需求 V1",
+      "items": [
+        {
+          "key": "confirm_scope",
+          "title": "确认结构变更范围",
+          "task_type": "work",
+          "work_goal": "确认结构变更范围",
+          "acceptance_criteria": "确认后的范围、适配要求及参考资料",
+          "suggested_role": "AR",
+          "assignee": "requirement_owner",
+          "start_offset_days": 0,
+          "due_offset_days": 3,
+          "start_conditions": [
+            {
+              "field": "source_structure_ref",
+              "operator": "is_not_empty"
+            },
+            {
+              "field": "target_structure",
+              "operator": "is_not_empty"
+            }
+          ],
+          "complete_task_fields": [],
+          "complete_requirement_fields": [
+            "confirmed_scope"
+          ]
+        },
+        {
+          "key": "submit_ecn",
+          "title": "评估并提交工程变更",
+          "task_type": "work",
+          "work_goal": "评估并提交工程变更",
+          "acceptance_criteria": "修订图纸、受影响 BOM 明细及工程变更引用",
+          "suggested_role": "SR 或结构工程",
+          "assignee": "requirement_owner",
+          "start_offset_days": 0,
+          "due_offset_days": 3,
+          "start_conditions": [
+            {
+              "field": "confirmed_scope",
+              "operator": "is_not_empty"
+            }
+          ],
+          "complete_task_fields": [],
+          "complete_requirement_fields": [
+            "revised_drawing_ref",
+            "affected_bom",
+            "ecn_ref"
+          ]
+        },
+        {
+          "key": "validate_fit",
+          "title": "验证结构适配",
+          "task_type": "work",
+          "work_goal": "验证结构适配",
+          "acceptance_criteria": "装配或适配验证结果及是否需结构样",
+          "suggested_role": "SR 或结构工程",
+          "assignee": "requirement_owner",
+          "start_offset_days": 0,
+          "due_offset_days": 3,
+          "start_conditions": [
+            {
+              "field": "revised_drawing_ref",
+              "operator": "is_not_empty"
+            }
+          ],
+          "complete_task_fields": [],
+          "complete_requirement_fields": [
+            "fit_result",
+            "need_structure_sample"
+          ]
+        },
+        {
+          "key": "follow_feedback",
+          "title": "跟进客户反馈",
+          "task_type": "work",
+          "work_goal": "跟进客户反馈",
+          "acceptance_criteria": "对客确认依据或待调整项",
+          "suggested_role": "AR",
+          "assignee": "requirement_owner",
+          "start_offset_days": 0,
+          "due_offset_days": 3,
+          "start_conditions": [
+            {
+              "field": "fit_result",
+              "operator": "is_not_empty"
+            },
+            {
+              "field": "need_customer_confirm",
+              "operator": "eq",
+              "value": true
+            }
+          ],
+          "complete_task_fields": [],
+          "complete_requirement_fields": [
+            "customer_feedback"
+          ]
+        }
+      ]
+    }
+  }
+}

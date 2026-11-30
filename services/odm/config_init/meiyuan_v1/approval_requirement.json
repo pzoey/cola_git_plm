@@ -1,0 +1,15 @@
+{
+  "business_object_code": "requirement",
+  "name": "基本需求评审",
+  "description": "美源 V1 初始化：需求（新增和变更）提交后由发起人的直属上级评审。",
+  "spec": {
+    "steps": [
+      {
+        "name": "直属上级审批",
+        "approver": {
+          "type": "initiator_manager"
+        }
+      }
+    ]
+  }
+}

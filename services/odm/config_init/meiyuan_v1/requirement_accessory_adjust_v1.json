@@ -1,0 +1,229 @@
+{
+  "category": {
+    "code": "accessory_adjust",
+    "name": "产品内配件调整需求",
+    "description": "美源 V1 需求配置：产品内配件调整需求",
+    "sort_order": 7
+  },
+  "schema": {
+    "version": 1,
+    "note": "美源 V1 初始化：产品内配件调整需求 Schema",
+    "schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "产品内配件调整需求",
+      "additionalProperties": false,
+      "required": [
+        "original_part_ref",
+        "change_type",
+        "target_spec"
+      ],
+      "properties": {
+        "original_part_ref": {
+          "title": "拟调整的原配件或 BOM 明细",
+          "x-control": "textarea",
+          "type": "string"
+        },
+        "change_type": {
+          "title": "增删换类型",
+          "x-control": "select",
+          "type": "string",
+          "enum": [
+            "add",
+            "remove",
+            "replace"
+          ],
+          "x-enum-labels": [
+            "增加",
+            "删除",
+            "更换"
+          ]
+        },
+        "target_spec": {
+          "title": "目标规格",
+          "x-control": "textarea",
+          "type": "string"
+        },
+        "alt_material": {
+          "title": "替代物料",
+          "x-control": "text",
+          "type": "string"
+        },
+        "usage_note": {
+          "title": "用量",
+          "x-control": "text",
+          "type": "string"
+        },
+        "compatibility": {
+          "title": "兼容性",
+          "x-control": "textarea",
+          "type": "string"
+        },
+        "cost_limit": {
+          "title": "成本限制",
+          "x-control": "text",
+          "type": "string"
+        },
+        "lead_time_limit": {
+          "title": "交期限制",
+          "x-control": "text",
+          "type": "string"
+        },
+        "confirmed_scope": {
+          "title": "确认后的调整范围及兼容性要求",
+          "x-control": "textarea",
+          "type": "string"
+        },
+        "candidate_plan": {
+          "title": "候选方案及兼容性影响",
+          "x-control": "textarea",
+          "type": "string"
+        },
+        "purchase_status": {
+          "title": "采购核查",
+          "x-control": "select",
+          "type": "string",
+          "enum": [
+            "not_needed",
+            "pending",
+            "done"
+          ],
+          "x-enum-labels": [
+            "不必需",
+            "待核查",
+            "已有结论"
+          ]
+        },
+        "supply_result": {
+          "title": "可供货物料、交期",
+          "x-control": "textarea",
+          "type": "string"
+        },
+        "inquiry_ref": {
+          "title": "询价记录引用",
+          "x-control": "text",
+          "type": "string"
+        },
+        "ecn_ref": {
+          "title": "新旧配件对应和工程变更引用",
+          "x-control": "text",
+          "type": "string"
+        }
+      }
+    }
+  },
+  "template": {
+    "version": 1,
+    "note": "美源 V1 初始化：产品内配件调整需求行动项模板",
+    "config": {
+      "name": "产品内配件调整需求 V1",
+      "items": [
+        {
+          "key": "confirm_request",
+          "title": "确认配件调整要求",
+          "task_type": "work",
+          "work_goal": "确认配件调整要求",
+          "acceptance_criteria": "确认后的调整范围及兼容性要求",
+          "suggested_role": "AR",
+          "assignee": "requirement_owner",
+          "start_offset_days": 0,
+          "due_offset_days": 3,
+          "start_conditions": [
+            {
+              "field": "original_part_ref",
+              "operator": "is_not_empty"
+            },
+            {
+              "field": "change_type",
+              "operator": "is_not_empty"
+            },
+            {
+              "field": "target_spec",
+              "operator": "is_not_empty"
+            }
+          ],
+          "complete_task_fields": [],
+          "complete_requirement_fields": [
+            "confirmed_scope"
+          ]
+        },
+        {
+          "key": "assess_impact",
+          "title": "评估配套影响",
+          "task_type": "work",
+          "work_goal": "评估配套影响",
+          "acceptance_criteria": "候选方案、兼容性影响及采购核查是否必需",
+          "suggested_role": "SR",
+          "assignee": "requirement_owner",
+          "start_offset_days": 0,
+          "due_offset_days": 3,
+          "start_conditions": [
+            {
+              "field": "confirmed_scope",
+              "operator": "is_not_empty"
+            }
+          ],
+          "complete_task_fields": [],
+          "complete_requirement_fields": [
+            "candidate_plan",
+            "purchase_status"
+          ]
+        },
+        {
+          "key": "check_supply",
+          "title": "核查供应及成本",
+          "task_type": "work",
+          "work_goal": "核查供应及成本",
+          "acceptance_criteria": "可供货物料、交期及询价记录引用",
+          "suggested_role": "采购",
+          "assignee": "requirement_owner",
+          "start_offset_days": 0,
+          "due_offset_days": 3,
+          "start_conditions": [
+            {
+              "field": "purchase_status",
+              "operator": "eq",
+              "value": "pending"
+            }
+          ],
+          "complete_task_fields": [],
+          "complete_requirement_fields": [
+            "supply_result",
+            "inquiry_ref",
+            "purchase_status"
+          ]
+        },
+        {
+          "key": "submit_bom",
+          "title": "提交配件与 BOM 变更",
+          "task_type": "work",
+          "work_goal": "提交配件与 BOM 变更",
+          "acceptance_criteria": "新旧配件对应和工程变更引用",
+          "suggested_role": "SR",
+          "assignee": "requirement_owner",
+          "start_offset_days": 0,
+          "due_offset_days": 3,
+          "start_conditions": [
+            {
+              "field": "candidate_plan",
+              "operator": "is_not_empty"
+            },
+            {
+              "field": "purchase_status",
+              "operator": "is_not_empty"
+            },
+            {
+              "field": "purchase_status",
+              "operator": "neq",
+              "value": "pending"
+            }
+          ],
+          "complete_task_fields": [],
+          "complete_requirement_fields": [
+            "ecn_ref"
+          ]
+        }
+      ]
+    }
+  }
+}

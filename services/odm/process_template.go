@@ -197,6 +197,14 @@ const EmptyProcessTemplateJSON = `{
 // normalized config and the requirement schema version it was checked
 // against. Problems are returned together as SchemaErrors.
 func NormalizeProcessTemplateConfig(ctx context.Context, requirementTypeID int64, raw string) (*ProcessTemplateConfig, int, error) {
+	return normalizeProcessTemplateConfigAt(ctx, requirementTypeID, 0, raw)
+}
+
+// normalizeProcessTemplateConfigAt is NormalizeProcessTemplateConfig against
+// a given requirement schema version; 0 means the category's active version.
+// Initialization files use it to check a template against the schema version
+// they install, whatever version is active.
+func normalizeProcessTemplateConfigAt(ctx context.Context, requirementTypeID int64, requirementSchemaVersion int, raw string) (*ProcessTemplateConfig, int, error) {
 	if len(raw) > processMaxConfigSize {
 		return nil, 0, SchemaErrors{fmt.Sprintf("模板内容不能超过 %d 字节", processMaxConfigSize)}
 	}
@@ -209,7 +217,7 @@ func NormalizeProcessTemplateConfig(ctx context.Context, requirementTypeID int64
 	if dec.More() {
 		return nil, 0, SchemaErrors{"模板内容只能包含一个 JSON 对象"}
 	}
-	requirementCatalog, err := GetRequirementFieldCatalog(ctx, requirementTypeID, 0)
+	requirementCatalog, err := GetRequirementFieldCatalog(ctx, requirementTypeID, requirementSchemaVersion)
 	if err != nil {
 		return nil, 0, SchemaErrors{"读取需求分类字段目录失败：" + err.Error()}
 	}

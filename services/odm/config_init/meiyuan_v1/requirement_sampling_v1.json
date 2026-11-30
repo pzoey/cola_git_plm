@@ -1,0 +1,303 @@
+{
+  "category": {
+    "code": "sampling",
+    "name": "打样需求",
+    "description": "美源 V1 需求配置：打样需求",
+    "sort_order": 9
+  },
+  "schema": {
+    "version": 1,
+    "note": "美源 V1 初始化：打样需求 Schema",
+    "schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "打样需求",
+      "additionalProperties": false,
+      "required": [
+        "sample_type",
+        "baseline_ref",
+        "sample_qty"
+      ],
+      "properties": {
+        "sample_type": {
+          "title": "打样类型",
+          "x-control": "select",
+          "type": "string",
+          "enum": [
+            "order_confirm",
+            "formula",
+            "structure",
+            "appearance",
+            "pre_production"
+          ],
+          "x-enum-labels": [
+            "订单确认样",
+            "配方样",
+            "结构样",
+            "外观样",
+            "产前样"
+          ]
+        },
+        "baseline_ref": {
+          "title": "BOM 或产品方案基线",
+          "x-control": "text",
+          "type": "string"
+        },
+        "sample_qty": {
+          "title": "数量",
+          "x-control": "number",
+          "type": "integer",
+          "minimum": 1
+        },
+        "need_inspection": {
+          "title": "本次要求检验",
+          "x-control": "boolean",
+          "type": "boolean"
+        },
+        "need_ship": {
+          "title": "需对客寄样",
+          "x-control": "boolean",
+          "type": "boolean"
+        },
+        "confirmed_requirements": {
+          "title": "确认后的样品要求和验收标准",
+          "x-control": "textarea",
+          "type": "string"
+        },
+        "ship_requirements": {
+          "title": "寄样要求",
+          "x-control": "textarea",
+          "type": "string"
+        },
+        "sample_no": {
+          "title": "样品编号",
+          "x-control": "text",
+          "type": "string"
+        },
+        "sample_version_ref": {
+          "title": "样品版本",
+          "x-control": "text",
+          "type": "string"
+        },
+        "made_qty": {
+          "title": "实做数量",
+          "x-control": "number",
+          "type": "integer"
+        },
+        "made_date": {
+          "title": "完成日期",
+          "x-control": "date",
+          "type": "string",
+          "format": "date"
+        },
+        "inspection_result": {
+          "title": "检验结果",
+          "x-control": "select",
+          "type": "string",
+          "enum": [
+            "pass",
+            "fail"
+          ],
+          "x-enum-labels": [
+            "通过",
+            "不通过"
+          ]
+        },
+        "can_ship": {
+          "title": "可否寄样",
+          "x-control": "select",
+          "type": "string",
+          "enum": [
+            "yes",
+            "no"
+          ],
+          "x-enum-labels": [
+            "可以",
+            "不可以"
+          ]
+        },
+        "handover_date": {
+          "title": "实际寄样或交样日期",
+          "x-control": "date",
+          "type": "string",
+          "format": "date"
+        },
+        "ship_tracking": {
+          "title": "收件信息及运单号",
+          "x-control": "text",
+          "type": "string"
+        },
+        "shipped_sample_no": {
+          "title": "所寄样品编号",
+          "x-control": "text",
+          "type": "string"
+        },
+        "feedback_result": {
+          "title": "确认结论或修改意见、客户反馈依据及下一步",
+          "x-control": "textarea",
+          "type": "string"
+        }
+      }
+    }
+  },
+  "template": {
+    "version": 1,
+    "note": "美源 V1 初始化：打样需求行动项模板",
+    "config": {
+      "name": "打样需求 V1",
+      "items": [
+        {
+          "key": "confirm_sample",
+          "title": "确认打样与寄样要求",
+          "task_type": "work",
+          "work_goal": "确认打样与寄样要求",
+          "acceptance_criteria": "确认后的样品要求和验收标准。需对客寄样时登记寄样要求",
+          "suggested_role": "AR",
+          "assignee": "requirement_owner",
+          "start_offset_days": 0,
+          "due_offset_days": 3,
+          "start_conditions": [
+            {
+              "field": "sample_type",
+              "operator": "is_not_empty"
+            },
+            {
+              "field": "baseline_ref",
+              "operator": "is_not_empty"
+            },
+            {
+              "field": "sample_qty",
+              "operator": "is_not_empty"
+            },
+            {
+              "field": "expected_completion_at",
+              "operator": "is_not_empty"
+            }
+          ],
+          "complete_task_fields": [],
+          "complete_requirement_fields": [
+            "confirmed_requirements",
+            "ship_requirements"
+          ]
+        },
+        {
+          "key": "make_sample",
+          "title": "制作样品",
+          "task_type": "work",
+          "work_goal": "制作样品",
+          "acceptance_criteria": "样品编号、版本、实做数量及完成日期",
+          "suggested_role": "SR 协调打样人员",
+          "assignee": "requirement_owner",
+          "start_offset_days": 0,
+          "due_offset_days": 3,
+          "start_conditions": [
+            {
+              "field": "confirmed_requirements",
+              "operator": "is_not_empty"
+            },
+            {
+              "field": "baseline_ref",
+              "operator": "is_not_empty"
+            }
+          ],
+          "complete_task_fields": [],
+          "complete_requirement_fields": [
+            "sample_no",
+            "sample_version_ref",
+            "made_qty",
+            "made_date"
+          ]
+        },
+        {
+          "key": "inspect_sample",
+          "title": "检验样品",
+          "task_type": "work",
+          "work_goal": "检验样品",
+          "acceptance_criteria": "检验结果及可否寄样的结论",
+          "suggested_role": "SR 协调检验人员",
+          "assignee": "requirement_owner",
+          "start_offset_days": 0,
+          "due_offset_days": 3,
+          "start_conditions": [
+            {
+              "field": "sample_no",
+              "operator": "is_not_empty"
+            },
+            {
+              "field": "need_inspection",
+              "operator": "eq",
+              "value": true
+            }
+          ],
+          "complete_task_fields": [],
+          "complete_requirement_fields": [
+            "inspection_result",
+            "can_ship"
+          ]
+        },
+        {
+          "key": "ship_sample",
+          "title": "寄送样品",
+          "task_type": "work",
+          "work_goal": "寄送样品",
+          "acceptance_criteria": "实际寄样日期、收件信息、运单号及所寄样品编号",
+          "suggested_role": "AR，FR 按需协作",
+          "assignee": "requirement_owner",
+          "start_offset_days": 0,
+          "due_offset_days": 3,
+          "start_conditions": [
+            {
+              "field": "need_ship",
+              "operator": "eq",
+              "value": true
+            },
+            {
+              "field": "ship_requirements",
+              "operator": "is_not_empty"
+            },
+            {
+              "field": "sample_no",
+              "operator": "is_not_empty"
+            },
+            {
+              "field": "inspection_result",
+              "operator": "neq",
+              "value": "fail"
+            },
+            {
+              "field": "inspection_result",
+              "operator": "is_not_empty"
+            }
+          ],
+          "complete_task_fields": [],
+          "complete_requirement_fields": [
+            "handover_date",
+            "ship_tracking",
+            "shipped_sample_no"
+          ]
+        },
+        {
+          "key": "follow_feedback",
+          "title": "跟进客户反馈",
+          "task_type": "work",
+          "work_goal": "跟进客户反馈",
+          "acceptance_criteria": "确认结论或修改意见、客户反馈依据及下一步",
+          "suggested_role": "AR",
+          "assignee": "requirement_owner",
+          "start_offset_days": 0,
+          "due_offset_days": 3,
+          "start_conditions": [
+            {
+              "field": "handover_date",
+              "operator": "is_not_empty"
+            }
+          ],
+          "complete_task_fields": [],
+          "complete_requirement_fields": [
+            "feedback_result"
+          ]
+        }
+      ]
+    }
+  }
+}
