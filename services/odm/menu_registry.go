@@ -95,6 +95,21 @@ func registerMenuGroup(code, name, icon, description string, sortOrder int, pres
 	})
 }
 
+// registerMenuSubGroup adds a group below another group. Inside a primary root
+// group it is rendered as its own dropdown in the top bar.
+func registerMenuSubGroup(code, name, parentCode, icon, description string, sortOrder int) {
+	RegisterMenuResource(MenuResourceDefinition{
+		Code:         code,
+		Name:         name,
+		ParentCode:   parentCode,
+		Icon:         icon,
+		ComponentKey: odm_model.MenuComponentGroup,
+		Description:  description,
+		SortOrder:    sortOrder,
+		Presentation: MenuNavDropdown,
+	})
+}
+
 func registerMenuPage(code, name, parentCode, path, icon, componentKey, description string, sortOrder int) {
 	RegisterMenuResource(MenuResourceDefinition{
 		Code:         code,
@@ -186,15 +201,20 @@ func init() {
 	// registered as well so the administrator can hand out the management pages.
 	registerMenuGroup("business", "业务应用", "octicon-briefcase", "客户、需求、线索、机会点、任务与产品物料等日常业务入口。", 10, MenuNavPrimary)
 	registerMenuPage("workbench", "工作台", "business", "/odm", "octicon-home", "odm/index", "个人工作台与待办概览。", 11)
-	registerMenuPage("customer", "客户库", "business", "/odm/customers", "octicon-organization", "odm/customer_list", "客户档案、归属与客户团队。", 12)
-	registerMenuPage("brand", "品牌管理", "business", "/odm/brands", "octicon-tag", "odm/brand_list", "客户下属品牌档案。", 13)
-	registerMenuPage("requirement", "需求库", "business", "/odm/requirements", "octicon-checklist", "odm/requirement_list", "需求登记、跟进与转化。", 14)
-	registerMenuPage("lead", "线索管理", "business", "/odm/leads", "octicon-light-bulb", "odm/lead_list", "销售线索登记与跟进。", 15)
-	registerMenuPage("project", "机会点管理", "business", "/odm/projects", "octicon-graph", "odm/project_list", "机会点阶段、订单与回款。", 16)
-	registerMenuPage("task", "工作任务", "business", "/odm/tasks", "octicon-tasklist", "odm/task_list", "工作任务分派与完成情况。", 17)
-	registerMenuPage("product", "产品库", "business", "/odm/products", "octicon-package", "odm/product_list", "产品、版本与研发工作区。", 18)
-	registerMenuPage("material", "物料库", "business", "/odm/materials", "octicon-stack", "odm/material_list", "物料档案、询价与报价。", 19)
-	registerMenuPage("approvals", "我的审批", "business", "/-/approvals", "octicon-checklist", "odm/approval_list", "待我审批的节点与我发起的提交。", 20)
+	// The business pages are grouped into top bar dropdowns. Codes and paths stay
+	// unchanged, so the stored role grants keep pointing at the same pages.
+	registerMenuSubGroup("business_sales", "销售管理", "business", "octicon-organization", "客户、品牌、机会点与线索。", 12)
+	registerMenuPage("customer", "客户库", "business_sales", "/odm/customers", "octicon-organization", "odm/customer_list", "客户档案、归属与客户团队。", 13)
+	registerMenuPage("brand", "品牌管理", "business_sales", "/odm/brands", "octicon-tag", "odm/brand_list", "客户下属品牌档案。", 14)
+	registerMenuPage("project", "机会点管理", "business_sales", "/odm/projects", "octicon-graph", "odm/project_list", "机会点阶段、订单与回款。", 15)
+	registerMenuPage("lead", "线索管理", "business_sales", "/odm/leads", "octicon-light-bulb", "odm/lead_list", "销售线索登记与跟进。", 16)
+	registerMenuSubGroup("business_work", "需求与任务", "business", "octicon-checklist", "需求、工作任务与审批。", 17)
+	registerMenuPage("requirement", "需求库", "business_work", "/odm/requirements", "octicon-checklist", "odm/requirement_list", "需求登记、跟进与转化。", 18)
+	registerMenuPage("task", "工作任务", "business_work", "/odm/tasks", "octicon-tasklist", "odm/task_list", "工作任务分派与完成情况。", 19)
+	registerMenuPage("approvals", "我的审批", "business_work", "/-/approvals", "octicon-checklist", "odm/approval_list", "待我审批的节点与我发起的提交。", 20)
+	registerMenuSubGroup("business_product", "产品与物料", "business", "octicon-package", "产品、版本与物料。", 21)
+	registerMenuPage("product", "产品库", "business_product", "/odm/products", "octicon-package", "odm/product_list", "产品、版本与研发工作区。", 22)
+	registerMenuPage("material", "物料库", "business_product", "/odm/materials", "octicon-stack", "odm/material_list", "物料档案、询价与报价。", 23)
 
 	registerMenuGroup("personal", "个人中心", "octicon-person", "个人账号相关功能。", 30, MenuNavDropdown)
 	registerMenuPage("mail", "邮件管理", "personal", "/user/settings/mail", "octicon-mail", "user/settings/mail", "个人邮箱设置与管理。", 31)

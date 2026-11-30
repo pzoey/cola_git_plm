@@ -152,17 +152,8 @@ func (n *Navigation) HasLinks() bool {
 		return false
 	}
 	n.Load()
-	for _, group := range n.Groups {
-		if group.HasPage() {
-			return true
-		}
-		for _, child := range group.Children {
-			if child.HasPage() {
-				return true
-			}
-		}
-	}
-	return false
+	// Business pages sit inside sub groups, so the check walks the whole tree.
+	return navigationHomePath(n.Groups) != ""
 }
 
 // buildNavigationNodes converts the granted menu tree into the navigation view.
