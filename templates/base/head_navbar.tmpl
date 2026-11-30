@@ -13,7 +13,10 @@
 			{{/* The navigation is generated from the granted menu tree only; a page
 			     without a grant has no entry here and is refused by the route
 			     guard as well. */}}
-			{{range $group := .MenuNav.Groups}}
+			{{/* The mail page lives in the avatar menu, so TopGroups leaves it out
+			     and drops a group that has nothing else to show. */}}
+			{{with .MenuNav}}
+			{{range $group := .TopGroups}}
 				{{if eq $group.Presentation "primary"}}
 					{{range $node := $group.Children}}
 						{{if $node.IsGroup}}
@@ -26,6 +29,7 @@
 				{{else}}
 					{{template "base/odm_menu_dropdown" $group}}
 				{{end}}
+			{{end}}
 			{{end}}
 		{{end}}
 
@@ -106,9 +110,16 @@
 						{{svg "octicon-bell"}} 消息订阅
 					</a>
 
-					<a class="{{if .PageIsUserSettings}}active {{end}}item" href="{{AppSubUrl}}/user/settings">
+					{{$mailActive := and .MenuNav (.MenuNav.IsActive "mail")}}
+					<a class="{{if and .PageIsUserSettings (not $mailActive)}}active {{end}}item" href="{{AppSubUrl}}/user/settings">
 						{{svg "octicon-tools"}} 个人设置
 					</a>
+
+					{{if and .MenuNav (.MenuNav.Can "mail")}}
+						<a class="{{if $mailActive}}active {{end}}item" href="{{AppSubUrl}}/user/settings/mail">
+							{{svg "octicon-mail"}} 邮件管理
+						</a>
+					{{end}}
 
 					{{if .IsAdmin}}
 						<div class="divider"></div>

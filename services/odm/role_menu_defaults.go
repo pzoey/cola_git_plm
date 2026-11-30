@@ -20,9 +20,9 @@ var builtinRoleDefaultMenus = []struct {
 	RoleCode  string
 	MenuCodes []string
 }{
-	{odm_model.RoleCodeEnterpriseAdmin, []string{"workbench", "customer", "brand", "project", "lead", "requirement", "task", "approvals", "product", "material", "mail"}},
-	{odm_model.RoleCodeSales, []string{"workbench", "customer", "brand", "project", "lead", "requirement", "task", "approvals", "mail"}},
-	{odm_model.RoleCodeSalesManager, []string{"workbench", "customer", "brand", "project", "lead", "requirement", "task", "approvals", "mail"}},
+	{odm_model.RoleCodeEnterpriseAdmin, []string{"workbench", "customer", "brand", "project", "lead", "requirement", "task", "approvals", "product", "material", MenuCodeMail}},
+	{odm_model.RoleCodeSales, []string{"workbench", "customer", "brand", "project", "lead", "requirement", "task", "approvals", MenuCodeMail}},
+	{odm_model.RoleCodeSalesManager, []string{"workbench", "customer", "brand", "project", "lead", "requirement", "task", "approvals", MenuCodeMail}},
 	{odm_model.RoleCodeRND, []string{"workbench", "requirement", "task", "approvals", "product", "material"}},
 	{odm_model.RoleCodeProductOwner, []string{"workbench", "requirement", "task", "approvals", "product", "material"}},
 	{odm_model.RoleCodePurchaser, []string{"workbench", "task", "approvals", "material"}},

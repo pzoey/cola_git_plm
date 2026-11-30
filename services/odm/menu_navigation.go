@@ -26,6 +26,10 @@ const (
 // logo already renders it and it is not repeated as a navigation item.
 const MenuCodeWorkbench = "workbench"
 
+// MenuCodeMail is the personal mail page. It is reached from the avatar menu,
+// so the top navigation leaves it out; its grant and route guard are unchanged.
+const MenuCodeMail = "mail"
+
 // adminMenuPathPrefix marks the menus whose pages live in the Gitea admin area.
 // Those pages keep their own site administrator check, so the menu guard never
 // decides them and the navigation only lists them for a site administrator.
@@ -144,6 +148,44 @@ func (n *Navigation) Can(code string) bool {
 		return false
 	}
 	return n.codes[code]
+}
+
+// TopGroups returns the groups for the top navigation: the same tree as Groups
+// without the pages that live in the avatar menu, and without groups left
+// empty by that. Groups itself is not changed.
+func (n *Navigation) TopGroups() []*NavigationNode {
+	if n == nil {
+		return nil
+	}
+	n.Load()
+	return withoutAvatarMenuNodes(n.Groups)
+}
+
+// IsActive reports whether the current request belongs to the menu code.
+func (n *Navigation) IsActive(code string) bool {
+	return n != nil && code != "" && n.ActiveCode == code
+}
+
+func withoutAvatarMenuNodes(nodes []*NavigationNode) []*NavigationNode {
+	kept := make([]*NavigationNode, 0, len(nodes))
+	for _, node := range nodes {
+		if node.Code == MenuCodeMail {
+			continue
+		}
+		if !node.IsGroup {
+			kept = append(kept, node)
+			continue
+		}
+		children := withoutAvatarMenuNodes(node.Children)
+		if len(children) == 0 {
+			continue
+		}
+		copied := *node
+		copied.Children = children
+		copied.Active = hasActiveNode(children)
+		kept = append(kept, &copied)
+	}
+	return kept
 }
 
 // HasLinks reports whether the navigation exposes at least one page.
