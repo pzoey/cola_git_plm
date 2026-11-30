@@ -1257,6 +1257,10 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 
 		m.Group("/users", func() {
 			m.Get("", admin.ODMOrganization)
+			m.Get("/dingtalk-provision", admin.ODMDingTalkProvision)
+			m.Post("/dingtalk-provision/rule", admin.ODMDingTalkProvisionSaveRule)
+			m.Post("/dingtalk-provision/preview", admin.ODMDingTalkProvisionPreview)
+			m.Post("/dingtalk-provision/execute", admin.ODMDingTalkProvisionExecute)
 			m.Combo("/new").Get(admin.NewUser).Post(web.Bind[*forms.AdminCreateUserForm](), admin.NewUserPost)
 			m.Get("/{userid}", admin.ViewUser)
 			m.Combo("/{userid}/edit").Get(admin.EditUser).Post(web.Bind[*forms.AdminEditUserForm](), admin.EditUserPost)

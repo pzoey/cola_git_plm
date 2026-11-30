@@ -817,3 +817,70 @@ func generateDingTalkProvisionPassword() (string, error) {
 	}
 	return password.Generate(n)
 }
+
+// ListDingTalkProvisionRoles returns enabled roles that may be used as
+// department defaults. The built-in system administrator is excluded.
+func ListDingTalkProvisionRoles(ctx context.Context) ([]*odm_model.Role, error) {
+	roles, err := odm_model.ListAllRoles(ctx)
+	if err != nil {
+		return nil, err
+	}
+	items := make([]*odm_model.Role, 0, len(roles))
+	for _, role := range roles {
+		if role == nil || !role.Enabled || role.IsBuiltinSystemAdmin() {
+			continue
+		}
+		items = append(items, role)
+	}
+	return items, nil
+}
+
+// GetDingTalkDeptProvisionSettings loads the saved rule and default roles of a department.
+func GetDingTalkDeptProvisionSettings(ctx context.Context, departmentID int64) (*odm_model.DingTalkDeptProvision, []int64, error) {
+	rule, err := odm_model.GetDingTalkDeptProvisionByDepartment(ctx, departmentID)
+	if err != nil {
+		return nil, nil, err
+	}
+	if rule == nil {
+		return nil, nil, nil
+	}
+	roleIDs, err := odm_model.ListDingTalkDeptProvisionRoleIDs(ctx, rule.ID)
+	if err != nil {
+		return nil, nil, err
+	}
+	return rule, roleIDs, nil
+}
+
+// DingTalkProvisionCategoryLabel is the Chinese name of a preview or execute category.
+func DingTalkProvisionCategoryLabel(category string) string {
+	switch category {
+	case DingTalkProvisionCreateAndBind:
+		return "创建并绑定"
+	case DingTalkProvisionBindExisting:
+		return "绑定已有账号"
+	case DingTalkProvisionAlreadyBound:
+		return "已绑定"
+	case DingTalkProvisionConflict:
+		return "冲突待处理"
+	default:
+		return category
+	}
+}
+
+func (r *DingTalkProvisionPreviewRow) CategoryLabel() string {
+	if r == nil {
+		return ""
+	}
+	return DingTalkProvisionCategoryLabel(r.Category)
+}
+
+func (r *DingTalkProvisionPreviewRow) CanExecute() bool {
+	return r != nil && r.Category != DingTalkProvisionConflict
+}
+
+func (r *DingTalkProvisionExecuteResult) CategoryLabel() string {
+	if r == nil {
+		return ""
+	}
+	return DingTalkProvisionCategoryLabel(r.Category)
+}

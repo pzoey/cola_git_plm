@@ -1,0 +1,167 @@
+{{template "admin/layout_head" (dict "pageClass" "admin odm")}}
+<div class="admin-setting-content">
+	<h4 class="ui top attached header">按钉钉部门开通账号</h4>
+	<div class="ui attached segment">
+		<p>复用已同步的部门树、通讯录、账号创建和钉钉绑定。先保存规则并预览，确认后再批量执行。重复执行会复用已有绑定，只补齐缺失的默认角色。离职人员不处理。自动开通按部门开关，默认关闭；打开后只在通讯录同步成功之后，为该部门新的在职未绑定人员创建并绑定账号，冲突和「绑定已有账号」仍须人工处理。</p>
+		<p><a href="{{AppSubUrl}}/-/admin/users">返回账户管理</a></p>
+
+		<form class="ui form" method="get" action="{{AppSubUrl}}/-/admin/users/dingtalk-provision">
+			<div class="field">
+				<label for="provision-department">部门</label>
+				<select id="provision-department" name="department_id" data-odm-autosubmit>
+					<option value="">请选择部门</option>
+					{{range .ProvisionDepartments}}
+					<option value="{{.ID}}" {{if eq $.ProvisionInput.DepartmentID .ID}}selected{{end}}>{{.Label}}</option>
+					{{end}}
+				</select>
+			</div>
+			<button class="ui small button" type="submit">切换部门</button>
+		</form>
+
+		{{if .ProvisionInput.DepartmentID}}
+		<form class="ui form tw-mt-4" method="post" action="{{AppSubUrl}}/-/admin/users/dingtalk-provision/rule">
+			{{.CsrfTokenHtml}}
+			<input type="hidden" name="department_id" value="{{.ProvisionInput.DepartmentID}}">
+			<div class="inline field">
+				<label><input type="checkbox" name="include_descendants" value="1" {{if .ProvisionInput.IncludeDescendants}}checked{{end}}> 包含下级部门</label>
+			</div>
+			<div class="inline field">
+				<label><input type="checkbox" name="auto_enabled" value="1" {{if .ProvisionInput.AutoEnabled}}checked{{end}}> 随通讯录同步自动开通新成员（默认关闭；仅处理「创建并绑定」）</label>
+			</div>
+			<div class="field">
+				<label>默认 PLM 角色</label>
+				{{range .ProvisionRoles}}
+				<div>
+					<label>
+						<input type="checkbox" name="role_ids" value="{{.ID}}" {{if index $.SelectedRoleIDs .ID}}checked{{end}}>
+						{{.Name}} <code>{{.Code}}</code>
+					</label>
+				</div>
+				{{else}}
+				<p>没有可分配的启用角色。系统管理员不能作为部门默认角色。</p>
+				{{end}}
+			</div>
+			<button class="ui small primary button" type="submit">保存规则</button>
+			<button class="ui small button" type="submit" formaction="{{AppSubUrl}}/-/admin/users/dingtalk-provision/preview">预览</button>
+		</form>
+		{{if .HasSavedRule}}<p class="text grey">该部门已有保存的开通规则。</p>{{end}}
+		{{end}}
+
+		{{if .Preview}}
+		<h2 class="ui small header tw-mt-4">预览</h2>
+		<p>
+			共 {{len .Preview.Rows}} 人：
+			创建并绑定 {{index .PreviewCounts "create_and_bind"}}，
+			绑定已有账号 {{index .PreviewCounts "bind_existing"}}，
+			已绑定 {{index .PreviewCounts "already_bound"}}，
+			冲突待处理 {{index .PreviewCounts "conflict"}}。
+		</p>
+		<form class="ui form" method="post" action="{{AppSubUrl}}/-/admin/users/dingtalk-provision/preview">
+			{{.CsrfTokenHtml}}
+			<input type="hidden" name="department_id" value="{{.ProvisionInput.DepartmentID}}">
+			{{if .ProvisionInput.IncludeDescendants}}<input type="hidden" name="include_descendants" value="1">{{end}}
+			{{if .ProvisionInput.AutoEnabled}}<input type="hidden" name="auto_enabled" value="1">{{end}}
+			{{range .ProvisionInput.RoleIDs}}<input type="hidden" name="role_ids" value="{{.}}">{{end}}
+			<div class="inline field">
+				<label>搜索已有账号（用户名、姓名或邮箱，用于「绑定已有账号」下拉）</label>
+				<input type="search" name="q" value="{{.CandidateKeyword}}" maxlength="200">
+			</div>
+			<button class="ui small button" type="submit">搜索并刷新预览</button>
+		</form>
+		{{if .Candidates}}
+		<p class="tw-mt-2">本页可绑定 {{len .Candidates}} 个账号，已加入下方下拉。</p>
+		{{else if .CandidateKeyword}}
+		<p class="tw-mt-2">没有可绑定的账号。</p>
+		{{end}}
+
+		<form class="ui form tw-mt-4" method="post" action="{{AppSubUrl}}/-/admin/users/dingtalk-provision/execute" data-odm-confirm="确认按预览结果批量开通？冲突行不会执行；绑定已有账号须已选定账号。">
+			{{.CsrfTokenHtml}}
+			<input type="hidden" name="department_id" value="{{.ProvisionInput.DepartmentID}}">
+			{{if .ProvisionInput.IncludeDescendants}}<input type="hidden" name="include_descendants" value="1">{{end}}
+			{{if .ProvisionInput.AutoEnabled}}<input type="hidden" name="auto_enabled" value="1">{{end}}
+			{{range .ProvisionInput.RoleIDs}}<input type="hidden" name="role_ids" value="{{.}}">{{end}}
+			<table class="ui compact table">
+				<thead>
+					<tr>
+						<th>执行</th>
+						<th>人员</th>
+						<th>钉钉账号</th>
+						<th>邮箱</th>
+						<th>部门</th>
+						<th>分类</th>
+						<th>说明</th>
+						<th>已有账号</th>
+					</tr>
+				</thead>
+				<tbody>
+					{{range .Preview.Rows}}
+					{{$row := .}}
+					<tr>
+						<td>
+							{{if .CanExecute}}
+							<label>
+								<input type="checkbox" name="execute_ids" value="{{.EmployeeID}}" {{if or (eq .Category "create_and_bind") (eq .Category "already_bound") (and (eq .Category "bind_existing") (gt .SuggestedUserID 0))}}checked{{end}}>
+							</label>
+							<input type="hidden" name="category_{{.EmployeeID}}" value="{{.Category}}">
+							{{end}}
+						</td>
+						<td>{{if .Name}}{{.Name}}{{else}}—{{end}}</td>
+						<td><code>{{.ExternalUserID}}</code>{{if .JobNumber}} / {{.JobNumber}}{{end}}</td>
+						<td>{{if .Email}}{{.Email}}{{else}}—{{end}}</td>
+						<td>{{if .DepartmentNames}}{{StringUtils.Join .DepartmentNames "、"}}{{else}}—{{end}}</td>
+						<td>{{.CategoryLabel}}</td>
+						<td>
+							{{.Reason}}
+							{{if .ProposedUsername}}<br>将使用用户名 <code>{{.ProposedUsername}}</code>{{end}}
+							{{if .BoundUsername}}<br>已绑定 <code>{{.BoundUsername}}</code>{{end}}
+						</td>
+						<td>
+							{{if eq .Category "bind_existing"}}
+							<select name="bind_user_{{.EmployeeID}}">
+								<option value="">请选定账号</option>
+								{{if .SuggestedUserID}}
+								<option value="{{.SuggestedUserID}}" selected>建议：{{if .SuggestedUsername}}{{.SuggestedUsername}}{{end}}{{if .SuggestedFullName}}（{{.SuggestedFullName}}）{{end}} #{{.SuggestedUserID}}</option>
+								{{end}}
+								{{range $.Candidates}}
+								{{if ne .ID $row.SuggestedUserID}}
+								<option value="{{.ID}}">{{.Name}}{{if .FullName}}（{{.FullName}}）{{end}} {{.Email}} #{{.ID}}</option>
+								{{end}}
+								{{end}}
+							</select>
+							{{else}}—{{end}}
+						</td>
+					</tr>
+					{{else}}
+					<tr><td colspan="8" class="center aligned">该范围内没有在职钉钉人员。</td></tr>
+					{{end}}
+				</tbody>
+			</table>
+			{{if .Preview.Rows}}
+			<button class="ui small primary button" type="submit">确认执行</button>
+			{{end}}
+		</form>
+		{{end}}
+
+		{{if .ExecuteResults}}
+		<h2 class="ui small header tw-mt-4">执行结果</h2>
+		<p>成功 {{.ExecuteOK}} 人，未成功 {{.ExecuteFailed}} 人。新账号的初始密码只在本页显示一次，请立即转交本人，并告知首次登录必须改密。不要把密码写入工单或聊天记录长期留存。</p>
+		<table class="ui compact table">
+			<thead>
+				<tr><th>人员</th><th>分类</th><th>结果</th><th>账号</th><th>初始密码</th></tr>
+			</thead>
+			<tbody>
+				{{range .ExecuteResults}}
+				<tr>
+					<td>{{if .Name}}{{.Name}}{{else}}#{{.EmployeeID}}{{end}}</td>
+					<td>{{.CategoryLabel}}</td>
+					<td>{{if .OK}}成功{{else}}未执行{{end}}{{if .Reason}}：{{.Reason}}{{end}}</td>
+					<td>{{if .Username}}<code>{{.Username}}</code>{{end}}{{if .UserID}} #{{.UserID}}{{end}}</td>
+					<td>{{if .InitialPassword}}<code>{{.InitialPassword}}</code>{{else}}—{{end}}</td>
+				</tr>
+				{{end}}
+			</tbody>
+		</table>
+		{{end}}
+	</div>
+</div>
+{{template "admin/layout_footer" .}}
