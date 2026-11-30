@@ -46,12 +46,27 @@ func cleanupMaterialFiles(items []*odm_model.MaterialAttachment) {
 		if err := storage.Attachments.Delete(a.RelativePath()); err != nil && !errors.Is(err, os.ErrNotExist) {
 			log.Error("清理物料附件 %s: %v", a.UUID, err)
 		}
+		// T21: an album image may carry a cached thumbnail next to it.
+		if a.Kind == odm_model.MaterialMediaImage {
+			if err := storage.Attachments.Delete(materialThumbPath(a)); err != nil && !errors.Is(err, os.ErrNotExist) {
+				log.Error("清理物料缩略图 %s: %v", a.UUID, err)
+			}
+		}
 	}
 }
 
 // Files use the configured attachment driver and limits. On failure all newly
 // written objects, including partially written files, are removed.
 func storeMaterialFiles(files []*multipart.FileHeader, doerID int64, image bool) ([]*odm_model.MaterialAttachment, error) {
+	kind := odm_model.MaterialMediaFile
+	if image {
+		kind = odm_model.MaterialMediaImage
+	}
+	return storeMaterialFilesOfKind(files, doerID, kind)
+}
+
+// storeMaterialFilesOfKind stores files as images, MP4 videos or plain files.
+func storeMaterialFilesOfKind(files []*multipart.FileHeader, doerID int64, kind string) ([]*odm_model.MaterialAttachment, error) {
 	items := make([]*odm_model.MaterialAttachment, 0, len(files))
 	success := false
 	defer func() {
@@ -88,14 +103,15 @@ func storeMaterialFiles(files []*multipart.FileHeader, doerID int64, image bool)
 			return nil, err
 		}
 		mime := typesniffer.DetectContentType(head).GetMimeType()
-		if image && mime != "image/png" && mime != "image/jpeg" && mime != "image/gif" && mime != "image/webp" {
+		if kind == odm_model.MaterialMediaImage && mime != "image/png" && mime != "image/jpeg" && mime != "image/gif" && mime != "image/webp" {
 			source.Close()
 			return nil, fmt.Errorf("图片仅支持 PNG、JPEG、GIF、WebP")
 		}
-		a := &odm_model.MaterialAttachment{UUID: uuid.NewString(), Name: header.Filename, Size: header.Size, UploaderID: doerID, MIME: mime, Kind: "file"}
-		if image {
-			a.Kind = "image"
+		if kind == odm_model.MaterialMediaVideo && (mime != "video/mp4" || strings.ToLower(path.Ext(header.Filename)) != ".mp4") {
+			source.Close()
+			return nil, fmt.Errorf("视频仅支持 MP4")
 		}
+		a := &odm_model.MaterialAttachment{UUID: uuid.NewString(), Name: header.Filename, Size: header.Size, UploaderID: doerID, MIME: mime, Kind: kind}
 		items = append(items, a)
 		digest := sha256.New()
 		reader := io.TeeReader(io.MultiReader(bytes.NewReader(head), source), digest)
@@ -181,14 +197,28 @@ func SaveMaterialRecord(ctx context.Context, doer *user_model.User, id int64, in
 			if _, err = db.GetEngine(tx).ID(a.ID).Delete(new(odm_model.MaterialAttachment)); err != nil {
 				return err
 			}
+			// T21: removing the chosen cover falls back to the first image.
+			if material.CoverAttachmentID == a.ID {
+				if err := setMaterialCoverColumn(tx, material.ID, 0); err != nil {
+					return err
+				}
+				material.CoverAttachmentID = 0
+			}
 			removed = append(removed, a)
 		}
 		existing, err := ListMaterialFiles(tx, material.ID, 0, 0)
 		if err != nil {
 			return err
 		}
-		if len(added) > 0 && len(existing)+len(added) > setting.Attachment.MaxFiles {
-			return fmt.Errorf("物料图片与附件总数超过系统限制")
+		// T21: album media (images and videos) have their own limit; the
+		// attachment limit counts plain files only.
+		existingAlbum, existingFiles := countMaterialMediaKinds(existing)
+		addedAlbum, addedFiles := countMaterialMediaKinds(added)
+		if addedFiles > 0 && existingFiles+addedFiles > setting.Attachment.MaxFiles {
+			return fmt.Errorf("物料附件总数超过系统限制")
+		}
+		if addedAlbum > 0 && existingAlbum+addedAlbum > MaterialAlbumMaxItems {
+			return fmt.Errorf("物料相册最多 %d 个图片或视频", MaterialAlbumMaxItems)
 		}
 		for _, a := range added {
 			a.MaterialID = material.ID

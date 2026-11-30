@@ -22,6 +22,11 @@ var menuRouteAliases = []struct {
 	// Material inquiry pages and attachment downloads belong to the material page.
 	{"/odm/inquiries/", "material"},
 	{"/odm/material-files/", "material"},
+	// T21: album thumbnails and previews are shown in pickers on product,
+	// workspace, inquiry and requirement pages. The empty code keeps them out
+	// of the menu guard (and off the /odm workbench); the handlers check the
+	// material's data permission on every request.
+	{"/odm/material-media/", ""},
 	// The design preview pages are part of the workbench.
 	{"/odm/demo", MenuCodeWorkbench},
 }

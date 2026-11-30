@@ -44,11 +44,17 @@ type Material struct {
 	SchemaVersion int    `xorm:"NOT NULL DEFAULT 0"`
 	ExtJSON       string `xorm:"TEXT"`
 
+	// CoverAttachmentID is the album image chosen as cover; 0 means none.
+	CoverAttachmentID int64 `xorm:"NOT NULL DEFAULT 0"`
+
 	CreatedAt time.Time `xorm:"created"`
 	UpdatedAt time.Time `xorm:"updated"`
 
 	CategoryName string `xorm:"-"`
 	SupplierName string `xorm:"-"`
+	// CoverID is the resolved cover image (attachment ID) shown in lists and
+	// pickers; 0 when the material has no usable image.
+	CoverID int64 `xorm:"-"`
 }
 
 func (Material) TableName() string {

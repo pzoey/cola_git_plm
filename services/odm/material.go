@@ -59,7 +59,8 @@ func ListMaterialsForUser(ctx context.Context, doer *user_model.User, opts odm_m
 }
 
 // listMaterialsWithScope runs the material list query with whatever scope the
-// caller already put into opts and decorates category and supplier names.
+// caller already put into opts and decorates category and supplier names and
+// the resolved cover.
 func listMaterialsWithScope(ctx context.Context, opts odm_model.MaterialListOptions) ([]*odm_model.Material, int64, error) {
 	materials, total, err := odm_model.ListMaterials(ctx, opts)
 	if err != nil {
@@ -80,6 +81,10 @@ func listMaterialsWithScope(ctx context.Context, opts odm_model.MaterialListOpti
 			}
 			material.SupplierName = supplier.SupplierName
 		}
+	}
+	// T21: lists and pickers show the shared cover thumbnail.
+	if err := ResolveMaterialCovers(ctx, materials); err != nil {
+		return nil, 0, err
 	}
 
 	return materials, total, nil

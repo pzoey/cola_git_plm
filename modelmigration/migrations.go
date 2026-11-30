@@ -519,6 +519,7 @@ func prepareMigrationTasks() []*migration {
 		newMigration(439, "Add ODM requirement nature, source requirement and skipped action items", v30.AddODMRequirementNatureAndSkippedItems),
 		newMigration(440, "Add ODM lead business stages and lead business stage", v30.AddODMLeadStage),
 		newMigration(441, "Add ODM DingTalk department account provision rules", v30.AddODMDingTalkDeptProvision),
+		newMigration(442, "Add ODM material album cover and media caption", v30.AddODMMaterialAlbum),
 	}
 	return preparedMigrations
 }

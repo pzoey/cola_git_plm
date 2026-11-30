@@ -93,11 +93,27 @@ type MaterialAttachment struct {
 	Name        string    `xorm:"VARCHAR(255) NOT NULL"`
 	Size        int64     `xorm:"NOT NULL"`
 	UploaderID  int64     `xorm:"NOT NULL"`
+	Caption     string    `xorm:"VARCHAR(255) NOT NULL DEFAULT ''"`
 	CreatedAt   time.Time `xorm:"created"`
 }
 
 func (MaterialAttachment) TableName() string       { return "odm_material_attachment" }
 func (a *MaterialAttachment) RelativePath() string { return repo_model.AttachmentRelativePath(a.UUID) }
+
+// Kinds of material attachments. Images and videos of the material itself
+// (inquiry_id = 0 AND quote_id = 0) form the material album (T21).
+const (
+	MaterialMediaImage = "image"
+	MaterialMediaVideo = "video"
+	MaterialMediaFile  = "file"
+)
+
+// IsAlbumMedia reports whether the attachment is an image or video of the
+// material album rather than an inquiry/quote/draft file or a plain file.
+func (a *MaterialAttachment) IsAlbumMedia() bool {
+	return a != nil && a.MaterialID > 0 && a.InquiryID == 0 && a.QuoteID == 0 &&
+		(a.Kind == MaterialMediaImage || a.Kind == MaterialMediaVideo)
+}
 
 // Nullable key leaves independent and historical material rows unrestricted.
 // A committed draft has exactly one material even after interrupted recovery.
