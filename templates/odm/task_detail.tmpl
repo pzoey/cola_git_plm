@@ -16,6 +16,7 @@
 				<div class="odm-detail-meta"><span>{{if .TaskCategoryName}}{{.TaskCategoryName}}{{else}}{{.TaskView.TypeLabel}}{{end}}</span>{{if .TaskRequirement}}<span>所属需求：<a href="{{AppSubUrl}}/odm/requirements/{{.TaskRequirement.ID}}?tab=tasks#odm-requirement-tasks">{{.TaskRequirement.Title}}</a></span>{{end}}{{if not .Task.IsApproved}}<span>创建审批中</span>{{end}}<span>处理人：{{.Task.AssigneeName}}</span><span>计划完成：{{if .Task.DueAt.IsZero}}未设置{{else}}{{.Task.DueAt.Format "2006-01-02"}}{{end}}</span></div>
 			</div>
 			<div class="odm-page-actions" aria-label="任务操作">
+				{{if .TaskRequirement}}<a class="ui button" href="{{AppSubUrl}}/odm/requirements/{{.TaskRequirement.ID}}?tab=tasks#odm-requirement-tasks">{{svg "octicon-arrow-left"}} 返回需求</a>{{end}}
 				<a class="ui button" href="{{AppSubUrl}}/odm/tasks">返回任务列表</a>
 				{{if and .CanReleaseTask .TaskRequirementNotApproved}}
 					{{/* the requirement approval takes precedence over the start conditions */}}
@@ -99,6 +100,15 @@
 				{{end}}
 				{{if eq .ActiveTab "info"}}
 					<div class="odm-task-body">
+						{{with .TaskSourceMaterial}}
+						<section class="odm-task-section" id="odm-task-inquiry-source"><h2>询价来源</h2>
+							<dl class="odm-task-summary">
+								<div><dt>物料</dt><dd><a href="{{AppSubUrl}}/odm/materials/{{.MaterialID}}">{{if .MaterialName}}{{.MaterialName}}{{else if .MaterialCode}}{{.MaterialCode}}{{else}}物料 #{{.MaterialID}}{{end}}</a>{{if .MaterialCode}}<div class="odm-task-cell-detail">{{.MaterialCode}}</div>{{end}}</dd></div>
+								<div><dt>BOM 明细</dt><dd>{{range .Lines}}<div>{{if .VersionReadable}}<a href="{{AppSubUrl}}/odm/products/{{.ProductID}}?version_id={{.VersionID}}&amp;tab=bom{{if and (not .Removed) .BOMID}}#odm-bom-line-{{.BOMID}}{{end}}">{{.VersionLabel}}</a> · 用量 {{.Quantity}} {{.Unit}}{{else}}无权查看的配置版本{{end}}{{if .Removed}} · 该明细已被后续工程变更移除{{end}}</div>{{else}}未找到关联的 BOM 明细{{end}}</dd></div>
+								<div><dt>关联询价单</dt><dd>{{with .Inquiry}}<a class="ui small button" href="{{AppSubUrl}}/odm/inquiries/{{.ID}}?from=task&amp;task_id={{$.Task.ID}}">打开关联询价单 {{.InquiryCode}}</a> <span class="ui basic label">{{.StatusLabel}}</span>{{else}}{{if gt $.Task.MaterialInquiryID 0}}关联的询价单无法读取{{else}}未关联询价单{{end}}{{end}}{{if $.TaskInquiryStateLabel}}<div class="odm-task-cell-detail">{{$.TaskInquiryStateLabel}}</div>{{end}}</dd></div>
+							</dl>
+						</section>
+						{{end}}
 						<section class="odm-task-section"><h2>任务说明</h2><div class="odm-pre {{if not .Task.Description}}odm-task-empty{{end}}">{{if .Task.Description}}{{.Task.Description}}{{else}}尚未填写任务说明{{end}}</div></section>
 						<section class="odm-task-section"><h2>工作目标</h2><div class="odm-pre {{if not .Task.WorkGoal}}odm-task-empty{{end}}">{{if .Task.WorkGoal}}{{.Task.WorkGoal}}{{else}}尚未填写工作目标{{end}}</div></section>
 						<section class="odm-task-section"><h2>完成标准</h2><div class="odm-pre {{if not .Task.AcceptanceCriteria}}odm-task-empty{{end}}">{{if .Task.AcceptanceCriteria}}{{.Task.AcceptanceCriteria}}{{else}}尚未填写完成标准{{end}}</div></section>
@@ -149,7 +159,7 @@
 					<div class="odm-panel-header"><h2 class="odm-panel-title">任务摘要</h2></div>
 					<dl class="odm-task-summary">
 						<div><dt>所属需求</dt><dd>{{if .TaskRequirement}}<a href="{{AppSubUrl}}/odm/requirements/{{.TaskRequirement.ID}}?tab=tasks#odm-requirement-tasks">{{.TaskRequirement.Title}}</a><div class="odm-task-cell-detail">{{.TaskRequirement.RequirementCode}}</div>{{else}}尚未关联需求（历史任务）{{end}}</dd></div>
-						{{with .TaskSourceMaterial}}<div><dt>询价物料</dt><dd><a href="{{AppSubUrl}}/odm/materials/{{.MaterialID}}">{{if .MaterialName}}{{.MaterialName}}{{else if .MaterialCode}}{{.MaterialCode}}{{else}}物料 #{{.MaterialID}}{{end}}</a>{{if .MaterialCode}}<div class="odm-task-cell-detail">{{.MaterialCode}}</div>{{end}}{{range .Lines}}<div class="odm-task-cell-detail">{{if .VersionReadable}}<a href="{{AppSubUrl}}/odm/products/{{.ProductID}}?version_id={{.VersionID}}">{{.VersionLabel}}</a> · 用量 {{.Quantity}} {{.Unit}}{{else}}无权查看的配置版本{{end}}{{if .Removed}} · 该明细已被后续工程变更移除{{end}}</div>{{else}}<div class="odm-task-cell-detail">未找到关联的 BOM 明细</div>{{end}}</dd></div>
+						{{with .TaskSourceMaterial}}<div><dt>询价物料</dt><dd><a href="{{AppSubUrl}}/odm/materials/{{.MaterialID}}">{{if .MaterialName}}{{.MaterialName}}{{else if .MaterialCode}}{{.MaterialCode}}{{else}}物料 #{{.MaterialID}}{{end}}</a>{{if .MaterialCode}}<div class="odm-task-cell-detail">{{.MaterialCode}}</div>{{end}}{{range .Lines}}<div class="odm-task-cell-detail">{{if .VersionReadable}}<a href="{{AppSubUrl}}/odm/products/{{.ProductID}}?version_id={{.VersionID}}&amp;tab=bom{{if and (not .Removed) .BOMID}}#odm-bom-line-{{.BOMID}}{{end}}">{{.VersionLabel}}</a> · 用量 {{.Quantity}} {{.Unit}}{{else}}无权查看的配置版本{{end}}{{if .Removed}} · 该明细已被后续工程变更移除{{end}}</div>{{else}}<div class="odm-task-cell-detail">未找到关联的 BOM 明细</div>{{end}}</dd></div>
 						<div><dt>关联询价单</dt><dd>{{with .Inquiry}}<a href="{{AppSubUrl}}/odm/inquiries/{{.ID}}?from=task&amp;task_id={{$.Task.ID}}">{{.InquiryCode}}</a> <span class="ui basic label">{{.StatusLabel}}</span><div class="odm-task-cell-detail">{{with .Effective}}有效单价 {{.Price}} {{.Currency}}（{{.SupplierName}}）{{else}}尚未选定有效单价{{end}}</div>{{if $.TaskInquiryStateLabel}}<div class="odm-task-cell-detail"><strong>{{$.TaskInquiryStateLabel}}</strong></div>{{end}}{{else}}{{if gt $.Task.MaterialInquiryID 0}}{{$.TaskInquiryStateLabel}}{{else}}未关联询价单{{end}}{{end}}</dd></div>{{end}}
 						<div><dt>任务分类</dt><dd>{{.TaskCategoryName}}</dd></div>
 						<div><dt>关联线索</dt><dd>{{if .TaskView.LeadName}}<a href="{{AppSubUrl}}/odm/leads/{{.Task.LeadID}}">{{.TaskView.LeadName}}</a>{{if .TaskView.LeadCode}}<div class="odm-task-cell-detail">{{.TaskView.LeadCode}}</div>{{end}}{{else}}尚未关联线索{{end}}</dd></div>

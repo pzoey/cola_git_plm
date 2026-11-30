@@ -552,7 +552,7 @@
                 </thead>
                 <tbody>
                     {{range .BOMLines}}
-                        <tr>
+                        <tr{{if .BOMID}} id="odm-bom-line-{{.BOMID}}"{{end}}>
                             <td><code>{{.MaterialCode}}</code></td>
                             <td>{{.MaterialName}}</td>
                             <td>{{.Quantity}}</td>
@@ -880,6 +880,7 @@
 {{end}}
 
 <style>
+.odm-product-detail-page tr[id^="odm-bom-line-"]:target>td{background:var(--color-primary-light-6,#e8f1fd)}
 .odm-product-detail-page{background:#f9fafb;min-height:calc(100vh - 60px);padding-bottom:32px}
 .odm-product-detail-page .odm-product-detail-layout{display:grid;grid-template-columns:minmax(0,3fr) minmax(240px,1fr);gap:18px;align-items:start}
 .odm-product-detail-page .odm-layout-main,.odm-product-detail-page .odm-layout-side{min-width:0;width:auto}
