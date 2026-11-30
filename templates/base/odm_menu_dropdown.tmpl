@@ -2,9 +2,11 @@
   One menu group rendered as a dropdown. The data is an odm_service.NavigationNode
   built from the grants of the current account, so the group and its children are
   already filtered; nothing here decides access on its own.
+  The current group is marked with odm-nav-current, not active: Fomantic reads
+  active on a dropdown as "menu already open", so the click would only close it.
 */}}
 {{define "base/odm_menu_dropdown"}}
-	<div class="ui dropdown jump item{{if .Active}} active{{end}}" data-tooltip-content="{{.Name}}">
+	<div class="ui dropdown jump item{{if .Active}} odm-nav-current{{end}}" data-tooltip-content="{{.Name}}">
 		<span class="flex-text-block">
 			{{if .Icon}}{{svg .Icon}}{{end}}
 			{{.Name}}

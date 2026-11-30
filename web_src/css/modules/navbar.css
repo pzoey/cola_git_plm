@@ -29,7 +29,9 @@
 }
 
 #navbar > .item.active,
-#navbar > .navbar-list > .item.active {
+#navbar > .navbar-list > .item.active,
+#navbar > .item.odm-nav-current,
+#navbar > .navbar-list > .item.odm-nav-current {
   background: var(--color-active);
 }
 
