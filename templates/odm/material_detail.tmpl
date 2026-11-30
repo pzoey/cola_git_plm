@@ -33,7 +33,56 @@
 
 		<div class="odm-layout">
 			<div class="odm-layout-main">
- <div class="ui segment odm-panel"><div class="odm-panel-header"><h3 class="odm-panel-title">图片及附件</h3></div><div class="tw-flex tw-flex-wrap tw-gap-3">{{range .MaterialFiles}}<div>{{if eq .Kind "image"}}<a href="{{AppSubUrl}}/odm/material-files/{{.ID}}?preview=true"><img src="{{AppSubUrl}}/odm/material-files/{{.ID}}?preview=true" alt="{{.Name}}" style="max-width:160px;max-height:160px;object-fit:contain"></a>{{end}}<div><a href="{{AppSubUrl}}/odm/material-files/{{.ID}}">{{.Name}}</a> · {{.Size}} 字节</div></div>{{else}}<span class="text grey">暂无图片及附件</span>{{end}}</div></div>
+				<div class="ui segment odm-panel" id="album">
+					<div class="odm-panel-header">
+						<h3 class="odm-panel-title">相册</h3>
+						<span class="text grey">{{len .AlbumMedia}} / {{.AlbumMaxItems}}</span>
+					</div>
+					<form class="ui form odm-album-upload" method="post" enctype="multipart/form-data" action="{{AppSubUrl}}/odm/materials/{{.Material.ID}}/album">
+						{{.CsrfTokenHtml}}
+						<div class="two fields">
+							<div class="field"><label for="odm-album-images">批量上传图片（PNG、JPEG、GIF、WebP）</label><input id="odm-album-images" type="file" name="images" multiple accept="image/png,image/jpeg,image/gif,image/webp"></div>
+							<div class="field"><label for="odm-album-videos">上传视频（MP4）</label><input id="odm-album-videos" type="file" name="videos" multiple accept="video/mp4,.mp4"></div>
+						</div>
+						<div class="odm-album-help text grey">单次最多 {{.AttachmentMaxFiles}} 个文件{{if ge .AttachmentMaxSize 0}}，单个文件不超过 {{.AttachmentMaxSize}} MB{{end}}；相册最多 {{.AlbumMaxItems}} 个图片或视频。未指定封面时，第一张图片作为封面。</div>
+						<button class="ui small primary button" type="submit">上传到相册</button>
+					</form>
+					{{if .AlbumMedia}}
+					<div class="odm-album-grid">
+						{{range .AlbumMedia}}
+						<div class="odm-album-item">
+							<button type="button" class="odm-album-media" data-odm-media-preview data-odm-media-group="material-album" data-src="{{AppSubUrl}}/odm/material-media/{{.ID}}" data-kind="{{.Kind}}" data-caption="{{if .Caption}}{{.Caption}}{{else}}{{.Name}}{{end}}" aria-label="预览：{{.Name}}">
+								{{if eq .Kind "image"}}<span class="odm-material-thumb"><img src="{{AppSubUrl}}/odm/material-media/{{.ID}}/thumb" alt="{{if .Caption}}{{.Caption}}{{else}}{{.Name}}{{end}}" loading="lazy"></span>{{else}}<span class="odm-album-video">{{svg "octicon-play" 28}}<span>MP4 视频</span></span>{{end}}
+							</button>
+							{{if eq .ID $.MaterialCoverID}}<span class="ui mini green label odm-album-cover-badge">封面</span>{{end}}
+							<div class="odm-album-name" title="{{.Name}}">{{.Name}}</div>
+							<form class="odm-album-caption" method="post" action="{{AppSubUrl}}/odm/materials/{{$.Material.ID}}/album/{{.ID}}/caption">
+								{{$.CsrfTokenHtml}}
+								<input name="caption" maxlength="80" value="{{.Caption}}" placeholder="添加说明" aria-label="{{.Name}} 的说明">
+								<button class="ui mini button" type="submit">保存</button>
+							</form>
+							<div class="odm-album-actions">
+								{{if and (eq .Kind "image") (ne .ID $.MaterialCoverID)}}
+								<form method="post" action="{{AppSubUrl}}/odm/materials/{{$.Material.ID}}/album/{{.ID}}/cover">{{$.CsrfTokenHtml}}<button class="ui mini button" type="submit">设为封面</button></form>
+								{{end}}
+								<a class="ui mini basic button" href="{{AppSubUrl}}/odm/material-files/{{.ID}}">下载</a>
+								<form method="post" action="{{AppSubUrl}}/odm/materials/{{$.Material.ID}}/album/{{.ID}}/delete" data-odm-confirm="确定从相册删除「{{.Name}}」？删除后不可恢复。">{{$.CsrfTokenHtml}}<button class="ui mini red basic button" type="submit">删除</button></form>
+							</div>
+						</div>
+						{{end}}
+					</div>
+					{{else}}
+					<div class="text grey">暂无图片或视频。</div>
+					{{end}}
+				</div>
+				<div class="ui segment odm-panel">
+					<div class="odm-panel-header"><h3 class="odm-panel-title">资料附件</h3></div>
+					{{range .MaterialFiles}}
+					<div><a href="{{AppSubUrl}}/odm/material-files/{{.ID}}">{{.Name}}</a> <span class="text grey">· {{.Size}} 字节</span></div>
+					{{else}}
+					<div class="text grey">暂无资料附件。可在「维护物料」中上传或移除。</div>
+					{{end}}
+				</div>
  {{template "odm/material_inquiry_history" .}}
 
 				<div class="ui segment odm-panel">
@@ -166,4 +215,21 @@
 	</div>
 </div>
 
+{{template "odm/material_media_preview" .}}
+<style>
+#album .odm-album-upload{margin-bottom:14px}
+#album .odm-album-help{margin:0 0 8px;font-size:12px}
+.odm-album-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:12px}
+.odm-album-item{position:relative;display:flex;flex-direction:column;gap:6px;padding:8px;border:1px solid var(--color-secondary);border-radius:8px}
+.odm-album-media{display:block;width:100%;padding:0;border:0;background:none;cursor:zoom-in}
+.odm-album-media .odm-material-thumb{width:100%;height:140px}
+.odm-album-video{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;width:100%;height:140px;border-radius:6px;background:#222;color:#fff;font-size:12px}
+.odm-album-cover-badge.ui.label{position:absolute;top:12px;left:12px;margin:0}
+.odm-album-name{font-size:12px;color:var(--color-text-light);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.odm-album-caption{display:flex;gap:4px}
+.odm-album-caption input{flex:1;min-width:0;padding:4px 6px;border:1px solid var(--color-input-border);border-radius:4px;background:var(--color-input-background);color:var(--color-input-text);font-size:12px}
+.odm-album-caption .ui.button,.odm-album-actions .ui.button{margin:0}
+.odm-album-actions{display:flex;flex-wrap:wrap;gap:4px}
+.odm-album-actions form{display:inline}
+</style>
 {{template "base/footer" .}}

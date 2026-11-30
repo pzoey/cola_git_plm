@@ -90,7 +90,19 @@ func FrontMaterialDetail(ctx *context.Context) {
 		ctx.ServerErrorAuto(err)
 		return
 	}
-	ctx.Data["MaterialFiles"] = files
+	// T21: the album holds the material's images and videos (old images
+	// included); plain files stay in「资料附件」.
+	album, plainFiles := odm_service.SplitMaterialMedia(files)
+	if err := odm_service.ResolveMaterialCovers(ctx, []*odm_model.Material{material}); err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+	ctx.Data["AlbumMedia"] = album
+	ctx.Data["MaterialCoverID"] = material.CoverID
+	ctx.Data["AlbumMaxItems"] = odm_service.MaterialAlbumMaxItems
+	ctx.Data["AttachmentMaxFiles"] = setting.Attachment.MaxFiles
+	ctx.Data["AttachmentMaxSize"] = setting.Attachment.MaxSize
+	ctx.Data["MaterialFiles"] = plainFiles
 	inquiries, err := odm_service.ListMaterialInquiries(ctx, ctx.Doer, id)
 	if err != nil {
 		ctx.ServerErrorAuto(err)
