@@ -45,6 +45,15 @@ func readRequirementUploads(ctx *context.Context) ([]*multipart.FileHeader, []in
 	}
 	if len(files) > 0 {
 		ctx.Data["ReselectRequirementFiles"] = true
+		// T16: the names are listed when the form is shown again after a
+		// failed save, because a browser cannot refill a file input.
+		names := make([]string, 0, len(files))
+		for _, file := range files {
+			if file != nil {
+				names = append(names, file.Filename)
+			}
+		}
+		ctx.Data["ReselectRequirementFileNames"] = names
 	}
 	return files, ids, true
 }

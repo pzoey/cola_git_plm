@@ -3,6 +3,7 @@
 <main role="main" aria-label="{{if .IsEdit}}编辑需求{{else}}登记需求{{end}}" class="page-content odm-page odm-project-new-page odm-requirement-new-page">
 	<div class="ui container odm-requirement-new-container">
 		{{template "base/alert" .}}
+		{{if .ErrorMsg}}<div class="ui negative message" role="alert">保存未成功：{{.ErrorMsg}}</div>{{end}}
 		{{if and (not .IsEdit) .RequirementReviewMissing}}
 			<div class="ui warning message" role="alert">{{.RequirementReviewMissing}}</div>
 		{{end}}
@@ -27,7 +28,7 @@
 			{{end}}
 		</header>
 
-		<form class="ui form odm-project-new-form odm-requirement-new-form" method="post" enctype="multipart/form-data" action="{{AppSubUrl}}/odm/requirements{{if .IsEdit}}/{{.Requirement.ID}}/edit{{end}}">
+		<form class="ui form odm-project-new-form odm-requirement-new-form" {{if and (not .IsEdit) .ErrorMsg}}data-requirement-posted="1" {{end}}method="post" enctype="multipart/form-data" action="{{AppSubUrl}}/odm/requirements{{if .IsEdit}}/{{.Requirement.ID}}/edit{{end}}">
 			{{.CsrfTokenHtml}}
 			{{if and (not .IsEdit) .ApprovalSubmitToken}}<input type="hidden" name="submit_token" value="{{.ApprovalSubmitToken}}">{{end}}
 			{{if and (not .IsEdit) .LeadLocked .Form.LeadID}}<input type="hidden" name="lead_id" value="{{.Form.LeadID}}"><input type="hidden" name="lead_locked" value="1">{{end}}
@@ -73,7 +74,7 @@
 					{{else}}
 					<div class="required field">
 						<label for="odm-requirement-lead">所属线索 <span class="odm-project-new-required" aria-hidden="true">*</span></label>
-						<select id="odm-requirement-lead" name="lead_id" required aria-describedby="odm-requirement-lead-help" data-requirement-lead-picker data-new-url="{{AppSubUrl}}/odm/requirements/new" data-project-id="{{if .ProjectLocked}}{{.Form.ProjectID}}{{end}}">
+						<select id="odm-requirement-lead" name="lead_id" class="ays-ignore" required aria-describedby="odm-requirement-lead-help" data-requirement-lead-picker data-new-url="{{AppSubUrl}}/odm/requirements/new" data-project-id="{{if .ProjectLocked}}{{.Form.ProjectID}}{{end}}">
 							<option value="">选择所属线索</option>
 							{{range .LeadOptions}}
 								<option value="{{.ID}}" {{if eq $.Form.LeadID .ID}}selected{{end}}>{{.Label}}</option>
@@ -110,7 +111,7 @@
 					{{else}}
 					<div class="required field">
 						<label for="odm-requirement-nature">需求性质 <span class="odm-project-new-required" aria-hidden="true">*</span></label>
-						<select id="odm-requirement-nature" name="nature" required data-requirement-nature data-new-url="{{AppSubUrl}}/odm/requirements/new">
+						<select id="odm-requirement-nature" name="nature" class="ays-ignore" required data-requirement-nature data-new-url="{{AppSubUrl}}/odm/requirements/new">
 							{{$nature := .Form.Nature}}{{if not $nature}}{{$nature = "new"}}{{end}}
 							<option value="new" {{if eq $nature "new"}}selected{{end}}>新增</option>
 							<option value="change" {{if eq $nature "change"}}selected{{end}}>变更</option>
@@ -123,7 +124,7 @@
 						{{if not .Form.LeadID}}
 							<div class="odm-project-new-help">请先选择所属线索，再选择原需求。</div>
 						{{else}}
-							<select id="odm-requirement-original" name="source_requirement_id" required data-requirement-source-picker>
+							<select id="odm-requirement-original" name="source_requirement_id" class="ays-ignore" required data-requirement-source-picker>
 								<option value="">请选择原需求</option>
 								{{range .SourceRequirementChoices}}
 									<option value="{{.ID}}" {{if eq .ID $.Form.SourceRequirementID}}selected{{end}}>{{if .RequirementCode}}{{.RequirementCode}} · {{end}}{{.Title}}</option>
@@ -183,7 +184,7 @@
 				<p class="odm-project-new-help">{{if not .Form.LeadID}}请先选择所属线索。选定后按线索带入客户和机会点，再填写需求内容、扩展字段和行动项。{{else}}请先选择原需求，选定后按原需求保存的版本展示扩展字段和行动项。{{end}}</p>
 			</section>
 			{{else}}
-			<section class="odm-project-new-card" aria-labelledby="odm-requirement-new-basic">
+			<section class="odm-project-new-card" aria-labelledby="odm-requirement-new-basic" data-dirty-group="基本信息">
 				<h2 id="odm-requirement-new-basic">{{svg "octicon-gear" 16}} 基本信息</h2>
 				<div class="odm-project-new-grid">
 					<div class="field">
@@ -228,7 +229,7 @@
 				</div>
 			</section>
 
-			<section class="odm-project-new-card" aria-labelledby="odm-requirement-new-content">
+			<section class="odm-project-new-card" aria-labelledby="odm-requirement-new-content" data-dirty-group="需求内容">
 				<h2 id="odm-requirement-new-content">{{svg "octicon-note" 16}} 需求内容</h2>
 				<div class="field">
 					<label for="odm-requirement-title">需求标题 <span class="odm-project-new-required" aria-hidden="true">*</span></label>
@@ -240,7 +241,7 @@
 				</div>
 			</section>
 
-			<section class="odm-project-new-card" aria-labelledby="odm-requirement-new-ext" data-requirement-ext-card {{if not .RequirementExtSections}}{{if not .RequirementExtLoadError}}hidden{{end}}{{end}}>
+			<section class="odm-project-new-card" aria-labelledby="odm-requirement-new-ext" data-dirty-group="扩展字段" data-requirement-ext-card {{if not .RequirementExtSections}}{{if not .RequirementExtLoadError}}hidden{{end}}{{end}}>
 				<h2 id="odm-requirement-new-ext">{{svg "octicon-list-unordered" 16}} 分类扩展字段</h2>
 				{{if .RequirementExtLoadError}}<p class="ui warning message" role="alert">该需求的分类 Schema 版本无法读取，扩展字段暂不能编辑：{{.RequirementExtLoadError}}</p>{{end}}
 				{{range .RequirementExtSections}}
@@ -251,7 +252,7 @@
 				{{end}}
 			</section>
 
-			<section class="odm-project-new-card" aria-labelledby="odm-requirement-new-expectation">
+			<section class="odm-project-new-card" aria-labelledby="odm-requirement-new-expectation" data-dirty-group="预期与验收">
 				<h2 id="odm-requirement-new-expectation">{{svg "octicon-checklist" 16}} 预期结果与验收标准</h2>
 				<div class="field">
 					<label for="odm-requirement-expected-result">预期结果</label>
@@ -264,7 +265,7 @@
 			</section>
 
 			{{if and (not .IsEdit) .InquiryBOM}}
-			<section class="odm-project-new-card" aria-labelledby="odm-requirement-new-bom">
+			<section class="odm-project-new-card" aria-labelledby="odm-requirement-new-bom" data-dirty-group="BOM 选择">
 				<h2 id="odm-requirement-new-bom">{{svg "octicon-package" 16}} 待询价 BOM 明细</h2>
 				<p class="odm-project-new-help">勾选需要询价的 BOM 明细，范围为所属线索绑定的产品仓库中你有权查看的配置版本。保存后，任务分类 Schema 中按 <code>requirement.bom</code> 默认填入的行动项按勾选的 BOM 明细逐条生成任务：每条明细一个任务，标题为「行动项标题-物料名（版本）」；其余行动项不受影响。任务只关联物料询价单：物料已有进行中的询价单时关联该询价单，没有时自动新建一张，同一物料的多条明细共用这一张询价单；报价在询价单中录入。不勾选则不拆分。</p>
 				{{if .InquiryBOM.Rows}}
@@ -291,7 +292,7 @@
 			{{end}}
 
 			{{if and (not .IsEdit) (or .RequirementProcessSections .ChangeProcessLoadError)}}
-			<section class="odm-project-new-card" aria-labelledby="odm-requirement-new-process" data-requirement-process-card {{if not .IsChangeRequirement}}hidden{{end}}>
+			<section class="odm-project-new-card" aria-labelledby="odm-requirement-new-process" data-dirty-group="行动项" data-requirement-process-card {{if not .IsChangeRequirement}}hidden{{end}}>
 				<h2 id="odm-requirement-new-process">{{svg "octicon-tasklist" 16}} 行动项</h2>
 				{{if .IsChangeRequirement}}
 				<p class="odm-project-new-help">保存需求时按原需求保存的行动项生成归属于本次变更的「计划中」任务。模板带出的行动项不能删除；取消勾选必须填写跳过原因。点「+」添加手工行动项，点「-」删除该行；可调整顺序、负责人和计划日期；负责人留空时按默认规则分配。启动条件和完成必填字段按原需求保存的版本执行。</p>
@@ -381,7 +382,7 @@
 			</section>
 			{{end}}
 
-            <section class="odm-project-new-card" aria-labelledby="odm-requirement-attachments-title">
+            <section class="odm-project-new-card" aria-labelledby="odm-requirement-attachments-title" data-dirty-group="附件">
                 <h2 id="odm-requirement-attachments-title">需求附件</h2>
                 {{if .RequirementAttachments}}
                 <ul class="odm-requirement-file-list">
@@ -393,13 +394,13 @@
                 {{if .RequirementAttachmentEnabled}}
                 <div class="field">
                     <label for="odm-requirement-files">添加附件（可多选）</label>
-                    <input id="odm-requirement-files" type="file" name="attachments" multiple accept="{{.RequirementAttachmentTypes}}" data-requirement-files data-max-files="{{.RequirementAttachmentMaxFiles}}" data-max-size-mb="{{.RequirementAttachmentMaxSize}}">
+                    <input id="odm-requirement-files" type="file" name="attachments" multiple accept="{{.RequirementAttachmentTypes}}" data-requirement-files data-max-files="{{.RequirementAttachmentMaxFiles}}" data-max-size-mb="{{.RequirementAttachmentMaxSize}}"{{if .ReselectRequirementFiles}} data-reselect="1"{{end}}>
                     <div class="odm-project-new-help">每条需求最多 {{.RequirementAttachmentMaxFiles}} 个附件；{{if lt .RequirementAttachmentMaxSize 0}}单个文件大小不限。{{else}}单个文件大小限制 {{.RequirementAttachmentMaxSize}} MB。{{end}}允许类型：{{.RequirementAttachmentTypes}}</div>
-                    <p data-requirement-file-status role="status">选择附件后保存需求。</p>
+                    <p data-requirement-file-status role="status">{{if .ReselectRequirementFiles}}请重新选择附件。{{else}}选择附件后保存需求。{{end}}</p>
                     <ul class="odm-requirement-file-list" data-pending-requirement-files></ul>
                 </div>
                 {{else}}<p class="odm-project-new-help">系统已关闭新附件上传，已保存附件仍可下载。</p>{{end}}
-                {{if .ReselectRequirementFiles}}<p class="ui warning message" role="alert">本次保存未成功，新选附件尚未保存。请重新选择附件；已保存附件保持不变。</p>{{end}}
+                {{if .ReselectRequirementFiles}}<p class="ui warning message" role="alert">{{if .IsEdit}}本次保存未成功，刚才选择的 {{len .ReselectRequirementFileNames}} 个新附件没有上传：{{range $i, $name := .ReselectRequirementFileNames}}{{if $i}}、{{end}}{{$name}}{{end}}。请重新选择。已保存的附件保持不变。{{else}}本次登记没有保存，刚才选择的 {{len .ReselectRequirementFileNames}} 个附件没有上传：{{range $i, $name := .ReselectRequirementFileNames}}{{if $i}}、{{end}}{{$name}}{{end}}。浏览器无法自动带回已选文件，请在下方重新选择后再保存。{{end}}</p>{{end}}
             </section>
 
 			{{end}}
@@ -439,19 +440,81 @@
 {{if not .IsEdit}}
 <script nonce="{{ctx.CspScriptNonce}}">
 (function(){
-	// Choosing the lead, nature or original requirement reopens this page
-	// with query parameters. Only a non-empty title is confirmed; this
-	// package does not protect the rest of the unsaved form.
+	// T16: choosing the lead, nature or original requirement reopens this
+	// page with query parameters. Before that the form is compared with the
+	// snapshot taken after load, so defaults are not changes; a form shown
+	// again after a failed save always counts as unsaved. Cancelling restores
+	// the previous choice without a request and keeps every input.
+	const form=document.querySelector('.odm-requirement-new-form');
 	const picker=document.querySelector('[data-requirement-lead-picker]');
 	const nature=document.querySelector('[data-requirement-nature]');
 	const source=document.querySelector('[data-requirement-source-picker]');
 	const newURL=(picker&&picker.getAttribute('data-new-url'))||(nature&&nature.getAttribute('data-new-url'));
-	const confirmReload=function(message){
-		const title=document.getElementById('odm-requirement-title');
-		if(title&&title.value.trim()!==''&&!window.confirm(message)){
-			return false;
+	const posted=!!form&&form.getAttribute('data-requirement-posted')==='1';
+	const skipNames=new Set(['_csrf','submit_token','lead_id','lead_locked','nature','source_requirement_id','customer_id','project_id','project_locked','description_format']);
+	const labelText=function(label){
+		return label?label.textContent.replace(/\*/g,'').trim():'';
+	};
+	const fieldLabel=function(el){
+		const group=el.closest('[data-dirty-group]');
+		if(group)return group.getAttribute('data-dirty-group');
+		if(el.id){
+			const text=labelText(form.querySelector('label[for="'+el.id+'"]'));
+			if(text)return text;
 		}
-		return true;
+		const field=el.closest('.field');
+		return labelText(field?field.querySelector('label'):null)||el.name;
+	};
+	const snapshot=function(){
+		const state=new Map();
+		if(!form)return state;
+		const editor=document.getElementById('odm-requirement-rich-editor');
+		Array.prototype.forEach.call(form.elements,function(el){
+			if(!el.name||skipNames.has(el.name))return;
+			const type=(el.type||'').toLowerCase();
+			if(type==='submit'||type==='button'||type==='reset')return;
+			if(type==='hidden'&&el.name!=='process.keys')return;
+			let value;
+			if(type==='checkbox'||type==='radio'){
+				value=el.checked?'1':'0';
+			}else if(type==='file'){
+				const files=Array.prototype.map.call(el.files||[],function(file){return file.name;});
+				value=files.length+':'+files.join('/');
+			}else if(el.tagName==='SELECT'&&el.multiple){
+				value=Array.prototype.map.call(el.selectedOptions,function(option){return option.value;}).join(',');
+			}else if(el.name==='description'&&editor&&!editor.hidden){
+				value=editor.innerHTML;
+			}else{
+				value=el.value;
+			}
+			const label=fieldLabel(el);
+			state.set(label,(state.get(label)||'')+'\u0001'+el.name+'='+value);
+		});
+		return state;
+	};
+	// Registered after the description editor's DOMContentLoaded handler,
+	// so the rich editor and the description format are already set up.
+	let baseline=null;
+	document.addEventListener('DOMContentLoaded',function(){
+		baseline=snapshot();
+	});
+	const changedGroups=function(){
+		const current=snapshot();
+		const before=baseline||current;
+		const groups=[];
+		new Set([...before.keys(),...current.keys()]).forEach(function(key){
+			if(before.get(key)!==current.get(key))groups.push(key);
+		});
+		return groups;
+	};
+	const confirmReload=function(message){
+		const groups=changedGroups();
+		if(!posted&&!groups.length)return true;
+		return window.confirm(message.replace('{groups}',groups.length?groups.join('、'):'本次提交未保存的全部内容'));
+	};
+	const restore=function(select,fallback){
+		select.value=select.getAttribute('data-previous')||fallback;
+		select.focus();
 	};
 	const reload=function(overrides){
 		if(!newURL)return;
@@ -471,39 +534,48 @@
 			const category=document.querySelector('[data-requirement-category]');
 			if(category&&category.value)params.set('requirement_type_id',category.value);
 		}
+		// The loss was confirmed above; skip the global leave warning.
+		if(form)form.classList.add('ignore-dirty');
 		window.location.href=newURL+'?'+params.toString();
 	};
+	[picker,nature,source].forEach(function(select){
+		if(select)select.setAttribute('data-previous',select.value);
+	});
 	if(picker){
 		picker.addEventListener('change',function(){
 			if(!picker.value)return;
-			if(!confirmReload('切换所属线索会重新加载页面，已填写的内容不会保留。确定继续？')){
+			if(!confirmReload('切换所属线索会重新打开登记页，以下已填写内容不会保留：{groups}。已选附件需要重新选择。确定切换？')){
+				restore(picker,'');
 				return;
 			}
+			picker.setAttribute('data-previous',picker.value);
 			reload({lead_id:picker.value,source_requirement_id:''});
 		});
 	}
 	if(nature){
 		nature.addEventListener('change',function(){
-			if(!confirmReload('切换需求性质会重新加载页面，已填写的内容不会保留。确定继续？')){
-				nature.value=nature.getAttribute('data-previous')||'new';
+			const target=nature.value==='change'?'原需求保存的配置':'当前启用配置';
+			if(!confirmReload('切换需求性质会重新打开登记页，并按'+target+'展示字段和行动项。以下已填写内容不会保留：{groups}。确定切换？')){
+				restore(nature,'new');
 				return;
 			}
+			nature.setAttribute('data-previous',nature.value);
 			reload({nature:nature.value,source_requirement_id:nature.value==='change'?((source&&source.value)||''):''});
 		});
-		nature.setAttribute('data-previous',nature.value);
 	}
 	if(source){
 		source.addEventListener('change',function(){
 			if(!source.value)return;
-			if(!confirmReload('切换原需求会重新加载页面，已填写的内容不会保留。确定继续？')){
-				source.value=source.getAttribute('data-previous')||'';
+			if(!confirmReload('切换原需求会按新原需求保存的版本重新打开登记页。以下已填写内容不会保留：{groups}。确定切换？')){
+				restore(source,'');
 				return;
 			}
+			source.setAttribute('data-previous',source.value);
 			reload({nature:'change',source_requirement_id:source.value});
 		});
-		source.setAttribute('data-previous',source.value);
 	}
 })();
+
 (function(){
 	// Only the selected category's extension block is enabled and submitted;
 	// the server validates it against that category's active schema version.

@@ -1,5 +1,5 @@
 <div class="odm-requirement-editor" data-requirement-editor>
- <input type="hidden" name="description_format" value="{{.Form.DescriptionFormat}}" data-description-format>
+ <input type="hidden" class="ays-ignore" name="description_format" value="{{.Form.DescriptionFormat}}" data-description-format>
  <div class="odm-requirement-toolbar" role="toolbar" aria-label="需求描述格式" hidden>
   <button type="button" data-command="formatBlock" data-value="p" title="段落">正文</button>
   <button type="button" data-command="formatBlock" data-value="h2" title="二级标题">标题</button>
@@ -120,7 +120,7 @@ document.addEventListener('DOMContentLoaded', () => {
   if (pending.length && retained + pending.length > maxFiles) error = `附件总数超过 ${maxFiles} 个，请移除部分附件。`;
   if (maxBytes >= 0 && pending.some(file => file.size > maxBytes)) error = '所选附件超过单个文件大小限制，请移除超限文件。';
   picker.setCustomValidity(error);
-  status.textContent = error || (pending.length ? `待提交 ${pending.length} 个附件，保存需求后上传。` : '尚未选择新附件。');
+  status.textContent = error || (pending.length ? `待提交 ${pending.length} 个附件，保存需求后上传。` : (picker.dataset.reselect === '1' ? '请重新选择附件。' : '尚未选择新附件。'));
  }
  function refresh() {
   const transfer = new DataTransfer(); pending.forEach(file => transfer.items.add(file)); picker.files = transfer.files;
