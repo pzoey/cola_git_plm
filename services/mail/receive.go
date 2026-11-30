@@ -74,7 +74,14 @@ func connectIMAP(ctx context.Context, a *mail_model.Account) (*client.Client, fu
 		closeConn()
 		return nil, nil, protocolError("imap", "认证")
 	}
-	return c, closeConn, nil
+	// Log out before closing so the client's reader sees the logout state and
+	// does not print "use of closed network connection" after every receive.
+	logoutAndClose := func() {
+		_ = conn.SetDeadline(time.Now().Add(5 * time.Second))
+		_ = c.Logout()
+		closeConn()
+	}
+	return c, logoutAndClose, nil
 }
 func TestIMAP(ctx context.Context, userID, id int64) error {
 	a, err := Account(ctx, userID, id)
