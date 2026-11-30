@@ -1,0 +1,171 @@
+{{/* T21 material media preview. Elements with data-odm-media-preview
+(data-src, data-kind image|video, data-caption, optional
+data-odm-media-group) open one shared preview layer. The layer is a separate
+dialog, so the page's search, filters, paging and checked boxes are left as
+they were. Inside a Gitea modal the layer is mounted in that modal's backdrop,
+because the modal makes the rest of the page inert; Escape is consumed here so
+the modal below stays open. A thumbnail that fails to load becomes a
+placeholder. */}}
+<style>
+.odm-material-thumb{display:inline-flex;align-items:center;justify-content:center;flex:none;width:48px;height:48px;padding:0;margin:0;border:1px solid var(--color-secondary);border-radius:6px;background:var(--color-secondary-bg);overflow:hidden;vertical-align:middle;color:var(--color-text-light-3)}
+button.odm-material-thumb{cursor:zoom-in}
+button.odm-material-thumb:focus-visible{outline:2px solid var(--color-primary);outline-offset:1px}
+.odm-material-thumb img{width:100%;height:100%;object-fit:contain;display:block}
+.odm-material-thumb.is-empty{font-size:11px}
+.odm-media-preview{width:min(960px,94vw);max-height:92vh;padding:0;border:0;border-radius:10px;background:#111;color:#fff;overflow:hidden}
+.odm-media-preview::backdrop{background:rgba(0,0,0,.6)}
+.odm-media-preview-stage{display:flex;align-items:center;justify-content:center;min-height:240px;max-height:calc(92vh - 52px);background:#111}
+.odm-media-preview-stage img,.odm-media-preview-stage video{max-width:100%;max-height:calc(92vh - 52px);object-fit:contain;display:block}
+.odm-media-preview-stage .odm-media-preview-error{padding:48px 16px;color:#ccc}
+.odm-media-preview-bar{display:flex;align-items:center;gap:8px;height:52px;padding:0 10px;background:#1d1d1d}
+.odm-media-preview-bar button{min-width:36px;height:32px;border:1px solid #444;border-radius:6px;background:#2a2a2a;color:#fff;cursor:pointer;font-size:16px;line-height:1}
+.odm-media-preview-bar button[hidden]{display:none}
+.odm-media-preview-caption{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
+.odm-media-preview-count{font-size:12px;color:#bbb;font-variant-numeric:tabular-nums}
+</style>
+<script nonce="{{ctx.CspScriptNonce}}">
+(function () {
+	if (window.odmMediaPreviewBound) return;
+	window.odmMediaPreviewBound = true;
+	let dialog = null;
+	let stage = null;
+	let caption = null;
+	let count = null;
+	let prev = null;
+	let next = null;
+	let items = [];
+	let index = 0;
+	let opener = null;
+
+	function itemOf(el) {
+		return {src: el.getAttribute('data-src') || '', kind: el.getAttribute('data-kind') === 'video' ? 'video' : 'image', caption: el.getAttribute('data-caption') || ''};
+	}
+	function render() {
+		const item = items[index];
+		stage.replaceChildren();
+		if (!item) return;
+		let media;
+		if (item.kind === 'video') {
+			media = document.createElement('video');
+			media.controls = true;
+			media.preload = 'metadata';
+			media.playsInline = true;
+		} else {
+			media = document.createElement('img');
+			media.alt = item.caption;
+		}
+		media.addEventListener('error', function () {
+			const msg = document.createElement('div');
+			msg.className = 'odm-media-preview-error';
+			msg.textContent = '无法加载该图片或视频，可能已被删除或无权查看。';
+			stage.replaceChildren(msg);
+		});
+		media.src = item.src;
+		stage.append(media);
+		caption.textContent = item.caption;
+		count.textContent = items.length > 1 ? (index + 1) + ' / ' + items.length : '';
+		prev.hidden = next.hidden = items.length <= 1;
+	}
+	function step(delta) {
+		if (items.length <= 1) return;
+		index = (index + delta + items.length) % items.length;
+		render();
+	}
+	function close() {
+		if (!dialog || !dialog.open) return;
+		stage.replaceChildren();
+		dialog.close();
+		if (opener && opener.isConnected) opener.focus();
+		opener = null;
+	}
+	function build() {
+		dialog = document.createElement('dialog');
+		dialog.className = 'odm-media-preview';
+		dialog.setAttribute('aria-label', '图片和视频预览');
+		dialog.tabIndex = -1;
+		stage = document.createElement('div');
+		stage.className = 'odm-media-preview-stage';
+		const bar = document.createElement('div');
+		bar.className = 'odm-media-preview-bar';
+		prev = document.createElement('button');
+		prev.type = 'button';
+		prev.textContent = '‹';
+		prev.setAttribute('aria-label', '上一个');
+		caption = document.createElement('span');
+		caption.className = 'odm-media-preview-caption';
+		count = document.createElement('span');
+		count.className = 'odm-media-preview-count';
+		next = document.createElement('button');
+		next.type = 'button';
+		next.textContent = '›';
+		next.setAttribute('aria-label', '下一个');
+		const closeButton = document.createElement('button');
+		closeButton.type = 'button';
+		closeButton.textContent = '×';
+		closeButton.setAttribute('aria-label', '关闭预览');
+		bar.append(prev, caption, count, next, closeButton);
+		dialog.append(stage, bar);
+		prev.addEventListener('click', function () { step(-1); });
+		next.addEventListener('click', function () { step(1); });
+		closeButton.addEventListener('click', close);
+		dialog.addEventListener('click', function (event) {
+			if (event.target === dialog) close();
+		});
+		// Captured on document so the key never reaches the Gitea modal
+		// handler on window, wherever the focus is while the preview is open.
+		document.addEventListener('keydown', function (event) {
+			if (!dialog.open) return;
+			if (event.key === 'Escape') {
+				event.preventDefault();
+				event.stopPropagation();
+				close();
+			} else if (event.key === 'ArrowLeft' && !(event.target instanceof HTMLVideoElement)) {
+				step(-1);
+			} else if (event.key === 'ArrowRight' && !(event.target instanceof HTMLVideoElement)) {
+				step(1);
+			}
+		}, true);
+		dialog.addEventListener('cancel', function (event) {
+			event.preventDefault();
+			close();
+		});
+	}
+	function open(trigger) {
+		if (!dialog) build();
+		const group = trigger.getAttribute('data-odm-media-group');
+		let triggers = [trigger];
+		if (group) {
+			triggers = Array.from(document.querySelectorAll('[data-odm-media-preview]')).filter(function (el) {
+				return el.getAttribute('data-odm-media-group') === group;
+			});
+		}
+		items = triggers.map(itemOf);
+		index = Math.max(0, triggers.indexOf(trigger));
+		const host = trigger.closest('.modal-backdrop') || document.body;
+		if (dialog.open) dialog.close();
+		if (dialog.parentElement !== host) host.append(dialog);
+		opener = trigger;
+		render();
+		dialog.showModal();
+	}
+	document.addEventListener('click', function (event) {
+		const target = event.target instanceof Element ? event.target : null;
+		const trigger = target && target.closest('[data-odm-media-preview]');
+		if (!trigger || (dialog && dialog.contains(trigger))) return;
+		event.preventDefault();
+		open(trigger);
+	});
+	document.addEventListener('error', function (event) {
+		const img = event.target;
+		if (!(img instanceof HTMLImageElement)) return;
+		const box = img.closest('.odm-material-thumb');
+		if (!box) return;
+		const placeholder = document.createElement('span');
+		placeholder.className = 'odm-material-thumb is-empty';
+		placeholder.title = '图片无法显示';
+		placeholder.setAttribute('aria-label', '图片无法显示');
+		placeholder.textContent = '无图';
+		box.replaceWith(placeholder);
+	}, true);
+})();
+</script>

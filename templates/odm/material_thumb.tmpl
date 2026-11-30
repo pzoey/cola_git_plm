@@ -1,0 +1,4 @@
+{{/* T21 material cover thumbnail. Pass a dict: CoverID (resolved cover
+attachment ID, 0 for none) and Name (material name). The preview layer and
+styles come from odm/material_media_preview, included once per page. */}}
+{{if .CoverID}}<button type="button" class="odm-material-thumb" data-odm-media-preview data-src="{{AppSubUrl}}/odm/material-media/{{.CoverID}}" data-kind="image" data-caption="{{.Name}}" title="预览图片：{{.Name}}" aria-label="预览图片：{{.Name}}"><img src="{{AppSubUrl}}/odm/material-media/{{.CoverID}}/thumb" alt="" loading="lazy" width="48" height="48"></button>{{else}}<span class="odm-material-thumb is-empty" title="暂无图片" aria-label="暂无图片">{{svg "octicon-image" 18}}</span>{{end}}

@@ -51,6 +51,7 @@
 					<table class="ui unstackable table odm-project-table" aria-label="物料清单">
 						<thead>
 							<tr>
+								<th scope="col" class="odm-material-thumb-col">图片</th>
 								<th scope="col">物料名称 / 编码</th>
 								<th scope="col">分类</th>
 								<th scope="col">规格</th>
@@ -60,6 +61,7 @@
 						<tbody>
 							{{range $item := .Materials}}
 								<tr>
+									<td class="odm-material-thumb-col">{{template "odm/material_thumb" dict "CoverID" $item.CoverID "Name" $item.MaterialName}}</td>
 									<td>
 										<a class="odm-project-name" href="{{AppSubUrl}}/odm/materials/{{$item.ID}}" title="{{$item.MaterialName}}">{{$item.MaterialName}}</a>
 										<code class="odm-project-code">{{$item.MaterialCode}}</code>
@@ -98,5 +100,7 @@
 		</section>
 	</div>
 </main>
+{{template "odm/material_media_preview" .}}
+<style>.odm-material-thumb-col{width:64px}</style>
 
 {{template "base/footer" .}}

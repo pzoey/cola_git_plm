@@ -170,6 +170,7 @@
 			<table class="ui celled unstackable compact table odm-workspace-bom-table">
 				<thead>
 					<tr>
+						<th scope="col">图片</th>
 						<th scope="col">物料编码</th>
 						<th scope="col">物料名称</th>
 						<th scope="col">分类</th>
@@ -187,6 +188,7 @@
 						data-category="{{$material.CategoryName}}"
 						data-spec="{{$material.Specification}}"
 						data-unit="{{$material.Unit}}">
+						<td>{{template "odm/material_thumb" dict "CoverID" $material.CoverID "Name" $material.MaterialName}}</td>
 						<td><code>{{$material.MaterialCode}}</code></td>
 						<td>{{$material.MaterialName}}</td>
 						<td>{{$material.CategoryName}}</td>
@@ -199,7 +201,7 @@
 					</tr>
 					{{end}}
 					<tr class="odm-workspace-bom-no-match">
-						<td colspan="6" class="center aligned text grey">没有匹配的物料，请更换搜索词。</td>
+						<td colspan="7" class="center aligned text grey">没有匹配的物料，请更换搜索词。</td>
 					</tr>
 				</tbody>
 			</table>
@@ -216,6 +218,8 @@
 		<button type="button" class="ui cancel button">关闭</button>
 	</div>
 </dialog>
+
+{{template "odm/material_media_preview" .}}
 
 <style>
 .odm-workspace-bom-note { margin: 4px 0 0; color: var(--color-text-light); font-size: 13px; }

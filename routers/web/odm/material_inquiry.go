@@ -370,6 +370,11 @@ func MaterialInquiryNew(ctx *context.Context) {
 		ctx.Data["ReturnURL"] = materialURL(materialID)
 		ctx.Data["Subject"] = material.MaterialName + " 询价"
 	}
+	// T21: the material choices show the shared cover thumbnail.
+	if err := odm_service.ResolveMaterialCovers(ctx, materials); err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
 	options := make([]inquiryMaterialOption, 0, len(materials))
 	for _, material := range materials {
 		ongoing, err := db.GetEngine(ctx).Where("material_id = ? AND status = ?", material.ID, "processing").Exist(new(odm_model.MaterialInquiry))

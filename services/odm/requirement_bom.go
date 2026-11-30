@@ -50,6 +50,8 @@ type InquiryBOMRow struct {
 	InquiryStatus      string
 	InquiryStatusLabel string
 	Checked            bool
+	// CoverID is the material's resolved cover image (T21); 0 for none.
+	CoverID int64
 	// InquiryID/InquiryCode: the material's processing inquiry, which the
 	// generated task will refer to instead of creating a new one.
 	InquiryID   int64
@@ -126,6 +128,14 @@ func ListLeadInquiryBOM(ctx context.Context, doer *user_model.User, lead *odm_mo
 	if err != nil {
 		return nil, err
 	}
+	// T21: the BOM choices show the shared cover thumbnail.
+	coverMaterials := make([]*odm_model.Material, 0, len(materials))
+	for _, material := range materials {
+		coverMaterials = append(coverMaterials, material)
+	}
+	if err := ResolveMaterialCovers(ctx, coverMaterials); err != nil {
+		return nil, err
+	}
 	openInquiries, err := odm_model.FindProcessingMaterialInquiries(ctx, materialIDs)
 	if err != nil {
 		return nil, err
@@ -139,6 +149,7 @@ func ListLeadInquiryBOM(ctx context.Context, doer *user_model.User, lead *odm_mo
 			if material := materials[line.MaterialID]; material != nil {
 				row.MaterialCode, row.MaterialName = material.MaterialCode, material.MaterialName
 				row.InquiryStatus, row.InquiryStatusLabel = material.InquiryStatus, material.InquiryStatusLabel()
+				row.CoverID = material.CoverID
 			}
 			if inquiry := openInquiries[line.MaterialID]; inquiry != nil {
 				row.InquiryID, row.InquiryCode = inquiry.ID, inquiry.InquiryCode
