@@ -74,10 +74,6 @@
 
 					<div class="divider"></div>
 
-					<a class="item" href="{{AppSubUrl}}/notifications/subscriptions">
-						{{svg "octicon-bell"}} 消息订阅
-					</a>
-
 					{{$mailActive := and .MenuNav (.MenuNav.IsActive "mail")}}
 					<a class="{{if and .PageIsUserSettings (not $mailActive)}}active {{end}}item" href="{{AppSubUrl}}/user/settings">
 						{{svg "octicon-tools"}} 个人设置
