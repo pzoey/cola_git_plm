@@ -31,20 +31,21 @@ func FrontMaterialList(ctx *context.Context) {
 		return
 	}
 	ctx.Data["InquiryStatus"] = inquiryStatus
-	tab := ctx.FormTrim("tab")
-	if tab == "" {
-		tab = odm_service.MaterialLibraryTabMaterials
-	}
 
-	items, total, err := odm_service.ListMaterialLibrary(ctx, ctx.Doer, tab, keyword, inquiryStatus, page, pageSize)
+	// T21：物料库只展示物料。旧链接中的 tab=products、tab=all 等参数一律忽略，始终列出启用物料。
+	materials, total, err := odm_service.ListMaterialsForUser(ctx, ctx.Doer, odm_model.MaterialListOptions{
+		Keyword: keyword, InquiryStatus: inquiryStatus,
+		Status:   "enabled",
+		Page:     page,
+		PageSize: pageSize,
+	})
 	if err != nil {
 		ctx.ServerErrorAuto(err)
 		return
 	}
 
 	ctx.Data["Title"] = "物料库"
-	ctx.Data["LibraryItems"] = items
-	ctx.Data["LibraryTab"] = tab
+	ctx.Data["Materials"] = materials
 	ctx.Data["Keyword"] = keyword
 	ctx.Data["Total"] = total
 	ctx.Data["Page"] = context.NewPagerBuilder(ctx).
