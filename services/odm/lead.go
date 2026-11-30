@@ -42,11 +42,14 @@ type LeadInput struct {
 	DeliveryRequirement string
 	MOQRequirement      string
 	CooperationMode     string
-	ConversionRate      int
-	ExpectedAmount      string
-	ExpectedCloseAt     string
-	OwnerID             int64
-	CreatedBy           int64
+	// BusinessStage is the lead business stage code (v440): empty or an
+	// enabled stage.
+	BusinessStage   string
+	ConversionRate  int
+	ExpectedAmount  string
+	ExpectedCloseAt string
+	OwnerID         int64
+	CreatedBy       int64
 	// SubmitToken is the rendered form token; it makes a double submit a single
 	// approval instance.
 	SubmitToken string
@@ -365,6 +368,9 @@ func CreateLead(ctx context.Context, doer *user_model.User, input LeadInput) (*o
 	if err := validateLeadAssociations(ctx, &input); err != nil {
 		return nil, err
 	}
+	if input.BusinessStage, err = validateLeadBusinessStage(ctx, input.BusinessStage, ""); err != nil {
+		return nil, err
+	}
 	retailFen, factoryFen, err := parseLeadPrices(&input)
 	if err != nil {
 		return nil, err
@@ -412,6 +418,7 @@ func CreateLead(ctx context.Context, doer *user_model.User, input LeadInput) (*o
 				DeliveryRequirement:  input.DeliveryRequirement,
 				MOQRequirement:       input.MOQRequirement,
 				CooperationMode:      input.CooperationMode,
+				BusinessStage:        input.BusinessStage,
 				ConversionRate:       input.ConversionRate,
 				ExpectedAmountFen:    amountFen,
 				ExpectedCloseAt:      closeAt,
@@ -486,6 +493,9 @@ func UpdateLead(ctx context.Context, doer *user_model.User, id int64, input Lead
 	if err := validateLeadAssociations(ctx, &input); err != nil {
 		return err
 	}
+	if input.BusinessStage, err = validateLeadBusinessStage(ctx, input.BusinessStage, lead.BusinessStage); err != nil {
+		return err
+	}
 	if input.CustomerID != lead.CustomerID {
 		// Requirement links require the same customer on both sides.
 		linkedIDs, err := odm_model.ListRequirementIDsByLead(ctx, id)
@@ -532,6 +542,7 @@ func UpdateLead(ctx context.Context, doer *user_model.User, id int64, input Lead
 	lead.DeliveryRequirement = input.DeliveryRequirement
 	lead.MOQRequirement = input.MOQRequirement
 	lead.CooperationMode = input.CooperationMode
+	lead.BusinessStage = input.BusinessStage
 	lead.ConversionRate = input.ConversionRate
 	lead.ExpectedAmountFen = amountFen
 	lead.ExpectedCloseAt = closeAt
@@ -541,7 +552,7 @@ func UpdateLead(ctx context.Context, doer *user_model.User, id int64, input Lead
 		"name", "customer_id", "project_id", "product_id",
 		"sales_expectation", "target_quantity", "product_category", "first_order_quantity", "annual_quantity",
 		"target_retail_price_fen", "factory_price_fen", "payment_terms", "delivery_requirement",
-		"moq_requirement", "cooperation_mode", "conversion_rate",
+		"moq_requirement", "cooperation_mode", "business_stage", "conversion_rate",
 		"expected_amount_fen", "expected_close_at", "owner_id",
 	}
 	_, err = db.GetEngine(ctx).ID(id).Cols(append(cols, leadBriefColumns...)...).Update(lead)

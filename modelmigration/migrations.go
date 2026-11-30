@@ -517,6 +517,7 @@ func prepareMigrationTasks() []*migration {
 		newMigration(437, "Add ODM product current formal release pointer", v30.AddODMProductCurrentRelease),
 		newMigration(438, "Add ODM DingTalk task notice send records", v30.AddODMDingTalkNotice),
 		newMigration(439, "Add ODM requirement nature, source requirement and skipped action items", v30.AddODMRequirementNatureAndSkippedItems),
+		newMigration(440, "Add ODM lead business stages and lead business stage", v30.AddODMLeadStage),
 	}
 	return preparedMigrations
 }

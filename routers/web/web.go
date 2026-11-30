@@ -1135,6 +1135,8 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 		m.Post("/requirement-followup-types", odm.RequirementFollowupTypeSave)
 		m.Get("/project-types", odm.ProjectTypes)
 		m.Post("/project-types", odm.ProjectTypeSave)
+		m.Get("/lead-stages", odm.LeadStages)
+		m.Post("/lead-stages", odm.LeadStageSave)
 		m.Get("/project-stages", odm.ProjectStages)
 		m.Post("/project-stages", odm.ProjectStageSave)
 		m.Post("/project-stages/{id}/delete", odm.ProjectStageDelete)

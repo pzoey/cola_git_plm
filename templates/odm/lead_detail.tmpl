@@ -213,6 +213,7 @@
 						<div class="ui segment odm-stat-card"><div class="odm-stat-label">目标零售价</div><div class="odm-stat-value">{{if .Lead.TargetRetailPriceText}}￥{{.Lead.TargetRetailPriceText}}{{else}}—{{end}}</div></div>
 						<div class="ui segment odm-stat-card"><div class="odm-stat-label">出厂价</div><div class="odm-stat-value">{{if .Lead.FactoryPriceText}}￥{{.Lead.FactoryPriceText}}{{else}}—{{end}}</div></div>
 						<div class="ui segment odm-stat-card"><div class="odm-stat-label">合作方式</div><div class="odm-stat-value">{{if .Lead.CooperationMode}}{{.Lead.CooperationMode}}{{else}}—{{end}}</div></div>
+						<div class="ui segment odm-stat-card"><div class="odm-stat-label">业务阶段</div><div class="odm-stat-value">{{if .LeadBusinessStageLabel}}{{.LeadBusinessStageLabel}}{{else}}—{{end}}</div></div>
 					</div>
 					{{if or .Lead.PaymentTerms .Lead.DeliveryRequirement .Lead.MOQRequirement}}
 						<div class="tw-mt-3 tw-text-sm">

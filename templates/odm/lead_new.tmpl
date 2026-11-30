@@ -144,6 +144,14 @@
 						<input id="odm-lead-rate" type="number" name="conversion_rate" min="0" max="100" step="1" value="{{.Form.ConversionRate}}">
 					</div>
 					<div class="field">
+						<label for="odm-lead-stage">业务阶段</label>
+						<select id="odm-lead-stage" name="business_stage">
+							<option value="">未设置</option>
+							{{range .LeadStageOptions}}<option value="{{.Code}}" {{if eq $.Form.BusinessStage .Code}}selected{{end}}>{{.Name}}{{if .Disabled}}（已停用）{{end}}</option>{{end}}
+						</select>
+						<div class="odm-project-new-help">业务阶段决定这条线索可以登记哪些需求分类，阶段由管理员在后台维护。</div>
+					</div>
+					<div class="field">
 						<label for="odm-lead-mode">合作方式</label>
 						<select id="odm-lead-mode" name="cooperation_mode">
 							<option value="">未填写</option>

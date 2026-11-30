@@ -69,6 +69,7 @@ func readLeadFields(ctx *context.Context) odm_service.LeadInput {
 		DeliveryRequirement: ctx.FormTrim("delivery_requirement"),
 		MOQRequirement:      ctx.FormTrim("moq_requirement"),
 		CooperationMode:     ctx.FormTrim("cooperation_mode"),
+		BusinessStage:       ctx.FormTrim("business_stage"),
 		ConversionRate:      ctx.FormInt("conversion_rate"),
 		ExpectedAmount:      ctx.FormTrim("expected_amount"),
 		ExpectedCloseAt:     ctx.FormTrim("expected_close_at"),
@@ -157,6 +158,16 @@ func renderLeadFields(ctx *context.Context, item *odm_model.Lead, input odm_serv
 	ctx.Data["FormFactoryPrice"] = input.FactoryPrice
 	ctx.Data["ProductCategories"] = odm_model.ProductCategories
 	ctx.Data["CooperationModes"] = odm_model.CooperationModes
+	currentStage := ""
+	if item != nil {
+		currentStage = item.BusinessStage
+	}
+	stageOptions, err := leadStageOptions(ctx, currentStage)
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+	ctx.Data["LeadStageOptions"] = stageOptions
 	if brands, err := odm_service.ListBrandOptions(ctx); err == nil {
 		ctx.Data["Brands"] = brands
 	}
@@ -256,6 +267,7 @@ func LeadDetail(ctx *context.Context) {
 		ctx.NotFound()
 		return
 	}
+	ctx.Data["LeadBusinessStageLabel"] = leadStageLabel(ctx, view.Lead.BusinessStage)
 	tab := normalizeLeadTab(ctx.FormTrim("tab"))
 	page := ctx.FormInt("page")
 	if page <= 0 {
@@ -364,6 +376,7 @@ func LeadEdit(ctx *context.Context) {
 		DeliveryRequirement: view.DeliveryRequirement,
 		MOQRequirement:      view.MOQRequirement,
 		CooperationMode:     view.CooperationMode,
+		BusinessStage:       view.Lead.BusinessStage,
 		ConversionRate:      view.ConversionRate,
 		ExpectedAmount:      strings.ReplaceAll(view.ExpectedAmountText, ",", ""),
 		OwnerID:             view.OwnerID,

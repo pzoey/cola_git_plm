@@ -155,7 +155,7 @@
 									<option value="{{.ID}}" {{if eq .ID $.Form.RequirementTypeID}}selected{{end}}>{{.Name}}</option>
 								{{end}}
 							</select>
-							<div class="odm-project-new-help">分类决定扩展字段，保存后不可修改。{{if .NoActiveRequirementTypes}}当前没有启用的需求分类，请联系管理员在后台基础配置中维护。{{end}}</div>
+							<div class="odm-project-new-help">分类决定扩展字段，保存后不可修改。{{if .LeadStageCategoryHint}}{{.LeadStageCategoryHint}}{{else if .NoActiveRequirementTypes}}当前没有启用的需求分类，请联系管理员在后台基础配置中维护。{{end}}</div>
 						{{end}}
 					</div>
 					<div class="field">

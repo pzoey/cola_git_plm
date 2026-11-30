@@ -84,10 +84,11 @@ func CreateRequirement(ctx context.Context, input RequirementInput) (*odm_model.
 	if err != nil {
 		return nil, err
 	}
+	var category *odm_model.RequirementType
 	if source != nil {
 		// The category is taken from the original requirement, even if that
 		// category has since been disabled.
-		category, err := odm_model.GetRequirementTypeByID(ctx, source.RequirementTypeID)
+		category, err = odm_model.GetRequirementTypeByID(ctx, source.RequirementTypeID)
 		if err != nil {
 			return nil, fmt.Errorf("请选择有效的需求分类")
 		}
@@ -98,7 +99,16 @@ func CreateRequirement(ctx context.Context, input RequirementInput) (*odm_model.
 		if input.Process == nil {
 			return nil, fmt.Errorf("变更需求请确认行动项后再保存")
 		}
-	} else if _, err := resolveNewRequirementCategory(ctx, &input); err != nil {
+	} else if category, err = resolveNewRequirementCategory(ctx, &input); err != nil {
+		return nil, err
+	}
+	// T01/T03: the lead's business stage limits the categories it may start,
+	// for new and change requirements alike (not for editing).
+	stageLead, err := odm_model.GetLeadByID(ctx, input.LeadID)
+	if err != nil {
+		return nil, fmt.Errorf("所选线索无效：%w", err)
+	}
+	if err := ensureLeadStageAllowsCategory(ctx, stageLead, category); err != nil {
 		return nil, err
 	}
 	if err := validateRequirementInput(ctx, input, 0, 0); err != nil {

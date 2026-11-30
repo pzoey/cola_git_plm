@@ -118,10 +118,14 @@ type Lead struct {
 	ExpectedCloseAt      *time.Time `xorm:"DATETIME"`
 	OwnerID              int64      `xorm:"NOT NULL INDEX"`
 	Status               string     `xorm:"VARCHAR(30) NOT NULL INDEX"`
-	IsApproved           bool       `xorm:"NOT NULL DEFAULT true"`
-	CreatedBy            int64      `xorm:"NOT NULL INDEX"`
-	CreatedAt            time.Time  `xorm:"created"`
-	UpdatedAt            time.Time  `xorm:"updated"`
+	// BusinessStage is the code of the lead business stage (odm_lead_stage,
+	// v440); empty when not set. It decides which requirement categories
+	// the lead may start (T01/T03).
+	BusinessStage string    `xorm:"VARCHAR(30) NOT NULL DEFAULT '' INDEX"`
+	IsApproved    bool      `xorm:"NOT NULL DEFAULT true"`
+	CreatedBy     int64     `xorm:"NOT NULL INDEX"`
+	CreatedAt     time.Time `xorm:"created"`
+	UpdatedAt     time.Time `xorm:"updated"`
 
 	// Product brief fields moved from the requirement in v419 (PRD §24.1).
 	// ProductCategory above is the reused synonym column.

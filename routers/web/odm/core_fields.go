@@ -249,6 +249,30 @@ func renderRequirementFields(ctx *context.Context, item *odm_model.ProjectRequir
 			}
 			ctx.Data["SourceRequirementChoices"] = choices
 		}
+		// T01/T03: a known lead lists only the categories its business stage
+		// may start; CreateRequirement checks again. No enabled stage, no filter.
+		if input.LeadID > 0 && input.Nature != odm_model.RequirementNatureChange {
+			if lead, err := odm_service.GetReadableLead(ctx, ctx.Doer, input.LeadID); err == nil {
+				allowed, filter, hint, err := odm_service.LeadRequirementTypeFilter(ctx, lead)
+				if err != nil {
+					ctx.ServerErrorAuto(err)
+					return
+				}
+				if filter {
+					filtered := make([]*odm_model.RequirementType, 0, len(activeTypes))
+					for _, typ := range activeTypes {
+						if allowed[typ.Code] {
+							filtered = append(filtered, typ)
+						}
+					}
+					activeTypes = filtered
+					if hint == "" && len(filtered) == 0 {
+						hint = "所属线索的业务阶段没有可发起的需求分类，请联系管理员在「线索业务阶段」中配置"
+					}
+					ctx.Data["LeadStageCategoryHint"] = hint
+				}
+			}
+		}
 		var postedProcess *odm_service.RequirementProcessSelection
 		if posted != nil {
 			postedProcess = input.Process
