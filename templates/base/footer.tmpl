@@ -6,6 +6,12 @@
 	<div>
 {{end}}
 
+		{{/* Closes the T16 side menu layout opened in base/head. */}}
+		{{if ctx.RootData.ODMSideGroup}}
+			</div>
+		</div>
+		{{end}}
+
 		{{template "custom/body_inner_post" .}}
 	</div>
 	{{template "custom/body_outer_post" .}}

@@ -211,7 +211,7 @@ func init() {
 	registerMenuSubGroup("business_work", "需求与任务", "business", "octicon-checklist", "需求、工作任务与审批。", 17)
 	registerMenuPage("requirement", "需求库", "business_work", "/odm/requirements", "octicon-checklist", "odm/requirement_list", "需求登记、跟进与转化。", 18)
 	registerMenuPage("task", "工作任务", "business_work", "/odm/tasks", "octicon-tasklist", "odm/task_list", "工作任务分派与完成情况。", 19)
-	registerMenuPage("approvals", "我的审批", "business_work", "/-/approvals", "octicon-checklist", "odm/approval_list", "待我审批的节点与我发起的提交。", 20)
+	registerMenuPage("approvals", "我的审批", "business_work", "/-/approvals", "octicon-verified", "odm/approval_list", "待我审批的节点与我发起的提交。", 20)
 	registerMenuSubGroup("business_product", "产品与物料", "business", "octicon-package", "产品、版本与物料。", 21)
 	registerMenuPage("product", "产品库", "business_product", "/odm/products", "octicon-package", "odm/product_list", "产品、版本与研发工作区。", 22)
 	registerMenuPage("material", "物料库", "business_product", "/odm/materials", "octicon-stack", "odm/material_list", "物料档案、询价与报价。", 23)

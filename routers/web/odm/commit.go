@@ -79,6 +79,8 @@ func loadRequestedCommitWorkspace(ctx *context.Context, productID, versionID, wo
 
 // CommitWorkspace renders the pending engineering file changes.
 func CommitWorkspace(ctx *context.Context) {
+	// T16: the workspace keeps its full width working layout without the side menu.
+	hideSideMenu(ctx)
 	productID := ctx.PathParamInt64("id")
 	versionID := ctx.FormInt64("version_id")
 
@@ -615,6 +617,8 @@ func RemoveWorkspaceFileChange(ctx *context.Context) {
 
 // CommitForm redirects the legacy form URL to the single formal workspace entry.
 func CommitForm(ctx *context.Context) {
+	// T16: the workspace keeps its full width working layout without the side menu.
+	hideSideMenu(ctx)
 	productID := ctx.PathParamInt64("id")
 	versionID := ctx.FormInt64("version_id")
 	if productID <= 0 || versionID <= 0 {

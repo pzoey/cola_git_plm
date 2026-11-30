@@ -1,0 +1,79 @@
+{{/*
+  T16 business side menu. The group comes from MenuNav.SideGroup(): the business
+  group of the current page, already filtered by the account's grants, with the
+  current page (or the list page a detail belongs to) marked Active. Nothing here
+  decides access. The collapsed state lives in the odm_sidebar cookie, so the
+  server renders the right width on the first paint and the toggle only switches
+  a class; the page, its query and its page number stay as they are.
+  Rendered by base/head inside .odm-shell; hidden at the narrow breakpoint, where
+  the top bar menu carries the same pages.
+*/}}
+{{$side := ctx.RootData.ODMSideGroup}}
+{{$collapsed := ctx.RootData.ODMSidebarCollapsed}}
+<style>
+.odm-shell{display:grid;grid-template-columns:200px minmax(0,1fr);align-items:start}
+.odm-shell.is-collapsed{grid-template-columns:56px minmax(0,1fr)}
+.odm-shell-main{min-width:0}
+.odm-sidebar{position:sticky;top:0;box-sizing:border-box;min-height:calc(100vh - 49px);max-height:100vh;overflow-x:hidden;overflow-y:auto;padding:10px 8px;border-right:1px solid #e5e9f2;background:#fff;color:#334155;color-scheme:light}
+.odm-sidebar-head{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:32px;margin-bottom:6px;padding:0 2px 0 10px}
+.odm-sidebar-title{overflow:hidden;color:#7a8599;font-size:12px;font-weight:600;white-space:nowrap;text-overflow:ellipsis}
+.odm-sidebar-toggle{display:inline-flex;flex:0 0 28px;align-items:center;justify-content:center;width:28px;height:28px;padding:0;border:1px solid transparent;border-radius:6px;background:transparent;color:#64748b;cursor:pointer}
+.odm-sidebar-toggle:hover{background:#f1f3f9;color:#4338ca}
+.odm-sidebar-list{display:flex;flex-direction:column;gap:2px;margin:0;padding:0;list-style:none}
+.odm-sidebar-item{display:flex;align-items:center;gap:10px;height:36px;padding:0 10px;border-radius:7px;color:#475569;font-size:13px;white-space:nowrap;text-decoration:none}
+.odm-sidebar-item:hover{background:#f4f6fb;color:#1e293b;text-decoration:none}
+.odm-sidebar-item.active{background:#eef0ff;color:#4338ca;font-weight:600}
+.odm-sidebar-item-icon{display:inline-flex;flex:0 0 16px;align-items:center;justify-content:center}
+.odm-sidebar-item-label{overflow:hidden;text-overflow:ellipsis}
+.odm-sidebar a:focus-visible,.odm-sidebar button:focus-visible{outline:2px solid #818cf8;outline-offset:1px}
+.odm-sidebar-icon-expand{display:none}
+.odm-shell.is-collapsed .odm-sidebar-icon-expand{display:inline-flex}
+.odm-shell.is-collapsed .odm-sidebar-icon-collapse{display:none}
+.odm-shell.is-collapsed .odm-sidebar-head{justify-content:center;padding:0}
+.odm-shell.is-collapsed .odm-sidebar-item{justify-content:center;gap:0;padding:0}
+.odm-shell.is-collapsed .odm-sidebar-title,
+.odm-shell.is-collapsed .odm-sidebar-item-label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (max-width:767.98px){
+	.odm-shell,.odm-shell.is-collapsed{display:block}
+	.odm-sidebar{display:none}
+}
+</style>
+<aside class="odm-sidebar" aria-label="{{$side.Name}}菜单">
+	<div class="odm-sidebar-head">
+		<span class="odm-sidebar-title">{{$side.Name}}</span>
+		<button type="button" class="odm-sidebar-toggle" id="odm-sidebar-toggle" aria-controls="odm-sidebar-nav" aria-expanded="{{if $collapsed}}false{{else}}true{{end}}" aria-label="{{if $collapsed}}展开菜单{{else}}收起菜单{{end}}" data-tooltip-content="{{if $collapsed}}展开菜单{{else}}收起菜单{{end}}" data-tooltip-placement="right" data-cookie-path="{{AppSubUrl}}/">
+			<span class="odm-sidebar-icon-collapse" aria-hidden="true">{{svg "octicon-sidebar-expand" 16}}</span>
+			<span class="odm-sidebar-icon-expand" aria-hidden="true">{{svg "octicon-sidebar-collapse" 16}}</span>
+		</button>
+	</div>
+	<nav id="odm-sidebar-nav">
+		<ul class="odm-sidebar-list">
+			{{range $node := $side.Children}}
+				{{if $node.HasPage}}
+					<li>
+						<a class="odm-sidebar-item{{if $node.Active}} active{{end}}" href="{{AppSubUrl}}{{$node.Path}}" aria-label="{{$node.Name}}" data-tooltip-content="{{$node.Name}}" data-tooltip-placement="right"{{if $node.Active}} aria-current="page"{{end}}>
+							<span class="odm-sidebar-item-icon" aria-hidden="true">{{if $node.Icon}}{{svg $node.Icon 16}}{{else}}{{svg "octicon-dot-fill" 16}}{{end}}</span>
+							<span class="odm-sidebar-item-label">{{$node.Name}}</span>
+						</a>
+					</li>
+				{{end}}
+			{{end}}
+		</ul>
+	</nav>
+</aside>
+<script nonce="{{ctx.CspScriptNonce}}">
+(function () {
+	const toggle = document.getElementById('odm-sidebar-toggle');
+	const shell = toggle ? toggle.closest('.odm-shell') : null;
+	if (!shell) return;
+	toggle.addEventListener('click', function () {
+		const collapsed = shell.classList.toggle('is-collapsed');
+		const label = collapsed ? '展开菜单' : '收起菜单';
+		toggle.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+		toggle.setAttribute('aria-label', label);
+		toggle.setAttribute('data-tooltip-content', label);
+		const path = toggle.getAttribute('data-cookie-path') || '/';
+		document.cookie = 'odm_sidebar=' + (collapsed ? 'collapsed' : 'expanded') + '; path=' + path + '; max-age=31536000; SameSite=Lax';
+	});
+})();
+</script>

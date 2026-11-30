@@ -14,6 +14,30 @@ import (
 
 const tplMenuNoAccess = "odm/no_access"
 
+// odmSidebarCookie keeps the collapsed or expanded state of the business side
+// menu (T16). It is read here so the first paint already has the right width;
+// the toggle in base/odm_sidebar writes it without reloading the page.
+const odmSidebarCookie = "odm_sidebar"
+
+// publishSideMenu hands the business group of the current page to base/head and
+// base/footer, which wrap the page in the side menu layout. Pages outside a
+// business group (workbench, admin, mail,「美源车间」) get nothing.
+func publishSideMenu(ctx *context.Context, nav *odm_service.Navigation) {
+	side := nav.SideGroup()
+	if side == nil {
+		return
+	}
+	ctx.Data["ODMSideGroup"] = side
+	ctx.Data["ODMSidebarCollapsed"] = ctx.GetSiteCookie(odmSidebarCookie) == "collapsed"
+}
+
+// hideSideMenu removes the business side menu from a page that keeps its own
+// full width working layout, such as the engineering change workspace.
+func hideSideMenu(ctx *context.Context) {
+	delete(ctx.Data, "ODMSideGroup")
+	delete(ctx.Data, "ODMSidebarCollapsed")
+}
+
 // MenuNavigation resolves the menu tree of the signed-in user for this request,
 // publishes it to the templates and enforces the page level menu rule.
 //
@@ -59,6 +83,7 @@ func MenuNavigation(ctx *context.Context) {
 		return
 	}
 	if nav.Can(nav.ActiveCode) {
+		publishSideMenu(ctx, nav)
 		return
 	}
 

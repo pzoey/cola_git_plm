@@ -175,6 +175,30 @@ func (n *Navigation) TopGroups() []*NavigationNode {
 	return withoutAvatarMenuNodes(n.Groups)
 }
 
+// SideGroup returns the business group that owns the current page, for the
+// left side menu (T16). Only a sub group of a primary root group qualifies, so
+// the workbench, the admin pages, the mail page and the「美源车间」entry never
+// get a side menu. It returns nil when the current page is not inside such a
+// group or the account holds no page of it. The children are already filtered
+// by the grants and carry the Active flag, so a detail page highlights the
+// list page it belongs to.
+func (n *Navigation) SideGroup() *NavigationNode {
+	if n == nil || n.ActiveCode == "" {
+		return nil
+	}
+	for _, root := range n.TopGroups() {
+		if root.Presentation != MenuNavPrimary {
+			continue
+		}
+		for _, child := range root.Children {
+			if child.IsGroup && child.Active {
+				return child
+			}
+		}
+	}
+	return nil
+}
+
 // IsActive reports whether the current request belongs to the menu code.
 func (n *Navigation) IsActive(code string) bool {
 	return n != nil && code != "" && n.ActiveCode == code

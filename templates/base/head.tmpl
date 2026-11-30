@@ -109,6 +109,15 @@
 			{{template "base/head_navbar" .}}
 		{{end}}
 
+		{{/* T16 business side menu: the page body is placed next to the menu of its
+		     business group. base/footer closes these two elements on the same
+		     condition. ODMSideGroup is only set for a granted business page. */}}
+		{{if ctx.RootData.ODMSideGroup}}
+		<div class="odm-shell{{if ctx.RootData.ODMSidebarCollapsed}} is-collapsed{{end}}">
+			{{template "base/odm_sidebar" .}}
+			<div class="odm-shell-main">
+		{{end}}
+
 {{if false}}
 	{{/* to make html structure "likely" complete to prevent IDE warnings */}}
 	</div>
