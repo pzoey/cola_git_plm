@@ -37,7 +37,16 @@ type ApprovalCreateRequest struct {
 	// generating a requirement's action items (T07), belongs here: a pending
 	// row is only visible to its initiator once the instance exists.
 	AfterCreate func(ctx context.Context, businessID int64, pending bool) error
+	// RequireFlow refuses the create when the object has no enabled flow,
+	// instead of storing an effective row at once. Only requirements set it
+	// (basic requirement review, PRD §26.7); other objects keep the previous
+	// behaviour.
+	RequireFlow bool
 }
+
+// ErrRequirementReviewFlowMissing is returned when a requirement is created
+// while the requirement object has no enabled review flow.
+var ErrRequirementReviewFlowMissing = errors.New("需求未配置可用的评审流程，请联系管理员在「审批流程」中启用需求评审后再登记")
 
 // ApprovalCreateResult reports what the create actually did. Pending means the
 // row exists but is not approved and is invisible outside the approval pages.
@@ -139,6 +148,10 @@ func CreateBusinessWithApproval(ctx context.Context, req ApprovalCreateRequest) 
 	flow, err := odm_model.GetEnabledApprovalDefinition(ctx, businessType)
 	if err != nil {
 		return nil, err
+	}
+	if flow == nil && req.RequireFlow {
+		// Nothing is written: the record must go through review.
+		return nil, ErrRequirementReviewFlowMissing
 	}
 	if flow == nil {
 		// No active flow: the create keeps its previous behaviour, but the change

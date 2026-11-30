@@ -3,6 +3,9 @@
 <main role="main" aria-label="{{if .IsEdit}}编辑需求{{else}}登记需求{{end}}" class="page-content odm-page odm-project-new-page odm-requirement-new-page">
 	<div class="ui container odm-requirement-new-container">
 		{{template "base/alert" .}}
+		{{if and (not .IsEdit) .RequirementReviewMissing}}
+			<div class="ui warning message" role="alert">{{.RequirementReviewMissing}}</div>
+		{{end}}
 
 		<nav class="odm-breadcrumb" aria-label="面包屑">
 			<a href="{{AppSubUrl}}/odm">工作台</a>

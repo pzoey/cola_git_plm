@@ -183,6 +183,9 @@ func CreateRequirement(ctx context.Context, input RequirementInput) (*odm_model.
 		Title:        input.Title,
 		Initiator:    initiator,
 		SubmitToken:  input.SubmitToken,
+		// New and change requirements both go through the basic requirement
+		// review; without an enabled flow nothing is stored (PRD §26.7).
+		RequireFlow: true,
 		Store: func(ctx context.Context, pending bool) (int64, string, error) {
 			requirement := &odm_model.ProjectRequirement{
 				RequirementCode: fmt.Sprintf("REQ-%d", time.Now().UnixNano()),

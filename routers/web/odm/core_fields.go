@@ -227,6 +227,16 @@ func renderRequirementFields(ctx *context.Context, item *odm_model.ProjectRequir
 		}
 		ctx.Data["RequirementHeritage"] = heritage
 	} else {
+		// Basic requirement review (PRD §26.7): warn on the new form when the
+		// requirement object has no enabled flow; the service refuses the save.
+		reviewFlow, err := odm_model.GetEnabledApprovalDefinition(ctx, "requirement")
+		if err != nil {
+			ctx.ServerErrorAuto(err)
+			return
+		}
+		if reviewFlow == nil {
+			ctx.Data["RequirementReviewMissing"] = odm_service.ErrRequirementReviewFlowMissing.Error()
+		}
 		if strings.TrimSpace(input.Nature) == "" {
 			input.Nature = odm_model.RequirementNatureNew
 		}
