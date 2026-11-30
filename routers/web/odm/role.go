@@ -7,6 +7,7 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
+	"strings"
 
 	odm_model "gitea.dev/models/odm"
 	user_model "gitea.dev/models/user"
@@ -24,6 +25,7 @@ const (
 	tplAdminUserRoleList     templates.TplName = "admin/odm/user_role_list"
 	tplAdminUserRoles        templates.TplName = "admin/odm/user_roles"
 	tplAdminMenuResourceList templates.TplName = "admin/odm/menu_resource_list"
+	tplAdminRoleDefaultMenus templates.TplName = "admin/odm/role_default_menus"
 )
 
 // roleListURL is the single place that builds the role management entry URL.
@@ -69,6 +71,43 @@ func AdminRoleList(ctx *context.Context) {
 		Build()
 
 	ctx.HTML(http.StatusOK, tplAdminRoleList)
+}
+
+// AdminRoleDefaultMenus previews which built-in roles without any menu grant
+// would receive their default menus. It writes nothing.
+func AdminRoleDefaultMenus(ctx *context.Context) {
+	plan, err := odm_service.PlanRoleDefaultMenus(ctx)
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+	ctx.Data["Title"] = "补齐角色默认菜单"
+	ctx.Data["Plan"] = plan
+	ctx.Data["PageIsAdminODMRoles"] = true
+	ctx.HTML(http.StatusOK, tplAdminRoleDefaultMenus)
+}
+
+// AdminRoleDefaultMenusApply fills the default menus of the built-in roles that
+// still have no menu grant, then returns to the preview with the result.
+func AdminRoleDefaultMenusApply(ctx *context.Context) {
+	result, err := odm_service.ApplyRoleDefaultMenus(ctx, ctx.Doer)
+	switch {
+	case err != nil:
+		ctx.Flash.Error("补齐默认菜单失败：" + err.Error())
+	case len(result.Filled) == 0:
+		msg := "没有需要补齐默认菜单的角色"
+		if len(result.Skipped) > 0 {
+			msg += "。" + strings.Join(result.Skipped, "；")
+		}
+		ctx.Flash.Warning(msg)
+	default:
+		msg := "已补齐默认菜单：" + strings.Join(result.Filled, "、")
+		if len(result.Skipped) > 0 {
+			msg += "。跳过：" + strings.Join(result.Skipped, "；")
+		}
+		ctx.Flash.Success(msg)
+	}
+	ctx.Redirect(roleListURL()+"/default-menus", http.StatusSeeOther)
 }
 
 // AdminRoleNew renders an empty role form.

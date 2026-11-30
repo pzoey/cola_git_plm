@@ -35,8 +35,9 @@ var (
 var roleCodePattern = regexp.MustCompile(`^[a-z][a-z0-9_]{1,63}$`)
 
 // builtinRoleSeed is the idempotent initial role set. Only the system
-// administrator gets menu access by definition; the other roles start without
-// menus and are configured by administrators later. No user is seeded here: role
+// administrator gets menu access by definition; the other built-in roles start
+// without grants, and an administrator can fill their default menus from the
+// role page (see builtinRoleDefaultMenus). No user is seeded here: role
 // assignment always stays a manual, explicit action.
 type builtinRoleSeed struct {
 	Code        string
@@ -55,43 +56,43 @@ var builtinRoleSeeds = []builtinRoleSeed{
 	{
 		Code:        odm_model.RoleCodeEnterpriseAdmin,
 		Name:        "企业管理员",
-		Description: "企业管理角色，默认不含菜单，业务数据范围仍按数据权限配置决定。",
+		Description: "企业管理角色，可在角色管理中补齐默认菜单，业务数据范围仍按数据权限配置决定。",
 		SortOrder:   20,
 	},
 	{
 		Code:        odm_model.RoleCodeSales,
 		Name:        "销售人员",
-		Description: "销售岗位角色，菜单由管理员配置。",
+		Description: "销售岗位角色，可在角色管理中补齐默认菜单，也可由管理员调整。",
 		SortOrder:   30,
 	},
 	{
 		Code:        odm_model.RoleCodeSalesManager,
 		Name:        "销售负责人",
-		Description: "销售管理岗位角色，菜单由管理员配置。",
+		Description: "销售管理岗位角色，可在角色管理中补齐默认菜单，也可由管理员调整。",
 		SortOrder:   40,
 	},
 	{
 		Code:        odm_model.RoleCodeRND,
 		Name:        "研发人员",
-		Description: "研发岗位角色，菜单由管理员配置。",
+		Description: "研发岗位角色，可在角色管理中补齐默认菜单，也可由管理员调整。",
 		SortOrder:   50,
 	},
 	{
 		Code:        odm_model.RoleCodeProductOwner,
 		Name:        "产品负责人",
-		Description: "产品负责人角色，菜单由管理员配置。",
+		Description: "产品负责人角色，可在角色管理中补齐默认菜单，也可由管理员调整。",
 		SortOrder:   60,
 	},
 	{
 		Code:        odm_model.RoleCodePurchaser,
 		Name:        "采购人员",
-		Description: "采购岗位角色，菜单由管理员配置。",
+		Description: "采购岗位角色，可在角色管理中补齐默认菜单，也可由管理员调整。",
 		SortOrder:   70,
 	},
 	{
 		Code:        odm_model.RoleCodeStaff,
 		Name:        "普通员工",
-		Description: "普通员工角色，菜单由管理员配置。",
+		Description: "普通员工角色，可在角色管理中补齐默认菜单，也可由管理员调整。",
 		SortOrder:   80,
 	},
 }

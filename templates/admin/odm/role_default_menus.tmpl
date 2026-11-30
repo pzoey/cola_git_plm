@@ -1,0 +1,69 @@
+{{template "admin/layout_head" (dict "pageClass" "admin odm")}}
+
+<div class="admin-setting-content">
+
+	<h4 class="ui top attached header flex-left-right">
+		<span class="flex-text-block">
+			{{svg "octicon-shield-check"}}
+			补齐角色默认菜单
+		</span>
+		<a class="ui small basic button" href="{{AppSubUrl}}/-/admin/odm/roles">返回角色列表</a>
+	</h4>
+
+	<div class="ui attached segment">
+		<div class="ui small message">
+			<p style="margin:0;">只给当前<strong>没有任何菜单授权</strong>的内置角色补默认菜单；已有授权的角色保持不变，不会恢复已撤掉的菜单，也不会删除任何授权。系统管理员始终拥有全部菜单，自定义角色不补。</p>
+			<p style="margin:6px 0 0;">注意：把某个内置角色的菜单全部清空后再执行，会重新补上默认菜单。</p>
+		</div>
+
+		<h5 class="ui header">将补齐的角色</h5>
+		{{if .Plan.Fill}}
+			<table class="ui very basic table">
+				<thead>
+					<tr>
+						<th style="width:200px;">角色</th>
+						<th>默认菜单</th>
+					</tr>
+				</thead>
+				<tbody>
+					{{range .Plan.Fill}}
+					<tr>
+						<td>
+							<strong>{{.Role.Name}}</strong>
+							<div class="tw-text-secondary" style="font-size:12px;"><code>{{.Role.Code}}</code>{{if not .Role.Enabled}} · 已停用{{end}}</div>
+						</td>
+						<td>
+							{{range $i, $menu := .Menus}}{{if $i}}、{{end}}{{$menu.Name}}{{end}}
+						</td>
+					</tr>
+					{{end}}
+				</tbody>
+			</table>
+			<form class="ui form" method="post" action="{{AppSubUrl}}/-/admin/odm/roles/default-menus" data-odm-confirm="确认给以上 {{len .Plan.Fill}} 个角色补齐默认菜单？已有授权的角色不受影响。">
+				<input type="hidden" name="_csrf" value="{{.CsrfToken}}">
+				<button class="ui primary button" type="submit">确认补齐</button>
+			</form>
+		{{else}}
+			<p class="tw-text-secondary">没有需要补齐的内置角色。</p>
+		{{end}}
+
+		{{if .Plan.Configured}}
+			<h5 class="ui header">已有授权、保持不变的角色</h5>
+			<ul style="margin:0;padding-left:20px;">
+				{{range .Plan.Configured}}
+					<li>{{.Role.Name}}（<code>{{.Role.Code}}</code>）：已授权 <a href="{{AppSubUrl}}/-/admin/odm/roles/{{.Role.ID}}/menus">{{.MenuCount}}</a> 项</li>
+				{{end}}
+			</ul>
+		{{end}}
+
+		{{if .Plan.Notes}}
+			<h5 class="ui header">跳过说明</h5>
+			<ul style="margin:0;padding-left:20px;">
+				{{range .Plan.Notes}}<li>{{.}}</li>{{end}}
+			</ul>
+		{{end}}
+	</div>
+
+</div>
+
+{{template "admin/layout_footer" .}}
