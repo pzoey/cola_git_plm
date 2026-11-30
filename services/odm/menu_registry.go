@@ -215,6 +215,9 @@ func init() {
 	registerMenuSubGroup("business_product", "产品与物料", "business", "octicon-package", "产品、版本与物料。", 21)
 	registerMenuPage("product", "产品库", "business_product", "/odm/products", "octicon-package", "odm/product_list", "产品、版本与研发工作区。", 22)
 	registerMenuPage("material", "物料库", "business_product", "/odm/materials", "octicon-stack", "odm/material_list", "物料档案、询价与报价。", 23)
+	// The DingTalk「美源车间」entry is a closed mobile page. It is registered so a
+	// role can be granted it; the PLM top bar leaves it out (see TopGroups).
+	registerMenuPage(MenuCodeProductionAssistant, "美源车间", "business", ProductionAssistantPath, "octicon-package-dependencies", "odm/workshop/home", "钉钉「美源车间」移动端入口，不在 PLM 导航中显示。", 24)
 
 	registerMenuGroup("personal", "个人中心", "octicon-person", "个人账号相关功能。", 30, MenuNavDropdown)
 	registerMenuPage("mail", "邮件管理", "personal", "/user/settings/mail", "octicon-mail", "user/settings/mail", "个人邮箱设置与管理。", 31)

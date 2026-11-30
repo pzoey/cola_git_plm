@@ -1,0 +1,11 @@
+{{template "odm/workshop/head" .}}
+<main class="workshop-main" aria-label="{{.Title}}">
+	<section class="workshop-message">
+		<h2>{{.Title}}</h2>
+		<p>{{.WorkshopMessage}}</p>
+		{{if .WorkshopRetryURL}}
+			<a class="workshop-button" href="{{.WorkshopRetryURL}}">进入美源车间</a>
+		{{end}}
+	</section>
+</main>
+{{template "odm/workshop/footer" .}}

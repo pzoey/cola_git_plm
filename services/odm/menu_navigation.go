@@ -30,6 +30,20 @@ const MenuCodeWorkbench = "workbench"
 // so the top navigation leaves it out; its grant and route guard are unchanged.
 const MenuCodeMail = "mail"
 
+// MenuCodeProductionAssistant is the「美源车间」mobile entry opened from the
+// DingTalk workbench (T22). It is granted like any other page but never listed
+// in the PLM navigation: the page has its own closed mobile layout.
+const MenuCodeProductionAssistant = "production_assistant"
+
+// ProductionAssistantPath is the page path of the「美源车间」entry.
+const ProductionAssistantPath = "/odm/production-assistant"
+
+// IsProductionAssistantPath reports whether a request path is the「美源车间」
+// page or below it. The configured sub URL is ignored.
+func IsProductionAssistantPath(requestPath string) bool {
+	return menuPathCovers(trimMenuAppSubURL(requestPath), ProductionAssistantPath)
+}
+
 // adminMenuPathPrefix marks the menus whose pages live in the Gitea admin area.
 // Those pages keep their own site administrator check, so the menu guard never
 // decides them and the navigation only lists them for a site administrator.
@@ -169,7 +183,7 @@ func (n *Navigation) IsActive(code string) bool {
 func withoutAvatarMenuNodes(nodes []*NavigationNode) []*NavigationNode {
 	kept := make([]*NavigationNode, 0, len(nodes))
 	for _, node := range nodes {
-		if node.Code == MenuCodeMail {
+		if node.Code == MenuCodeMail || node.Code == MenuCodeProductionAssistant {
 			continue
 		}
 		if !node.IsGroup {

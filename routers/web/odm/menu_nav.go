@@ -48,6 +48,12 @@ func MenuNavigation(ctx *context.Context) {
 	// page rendered under an older grant is never reused from a cache.
 	ctx.Resp.Header().Set("Cache-Control", "private, no-store")
 
+	// The「美源车间」pages answer a refusal with their own closed mobile page,
+	// never with the PLM no-access page or a redirect into the PLM workbench.
+	if nav.ActiveCode == odm_service.MenuCodeProductionAssistant {
+		return
+	}
+
 	if nav.ResolveErr != nil {
 		ctx.ServerErrorAuto(nav.ResolveErr)
 		return

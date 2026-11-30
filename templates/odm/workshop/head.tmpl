@@ -1,0 +1,46 @@
+{{/* 「美源车间」closed mobile layout (T22). It does not include base/head_navbar
+or any PLM entry: every page of the DingTalk entry starts with this file and
+ends with odm/workshop/footer. */}}
+<!DOCTYPE html>
+<html lang="{{ctx.Locale.Lang}}" data-theme="gitea">
+<head>
+	{{ctx.HeadMetaContentSecurityPolicy}}
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+	<meta name="referrer" content="same-origin">
+	<meta name="robots" content="noindex, nofollow">
+	<title>美源车间</title>
+	<link rel="icon" href="{{AssetUrlPrefix}}/img/favicon.svg" type="image/svg+xml">
+	{{template "base/head_style" .}}
+	<style>
+		html, body.workshop-page { background: #f4f6f9 !important; color: #263445 !important; }
+		body.workshop-page { margin: 0; font-size: 15px; -webkit-text-size-adjust: 100%; }
+		.workshop-shell { max-width: 640px; margin: 0 auto; min-height: 100vh; padding: 0 0 calc(16px + env(safe-area-inset-bottom)); }
+		.workshop-header { background: #1858c7; color: #fff; padding: calc(14px + env(safe-area-inset-top)) 16px 14px; }
+		.workshop-header h1 { margin: 0; font-size: 20px; font-weight: 600; color: #fff; }
+		.workshop-header .workshop-user { margin-top: 4px; font-size: 13px; opacity: .85; }
+		.workshop-main { padding: 16px; }
+		.workshop-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+		.workshop-tile { background: #fff; border: 1px solid #e5e9ef; border-radius: 10px; padding: 18px 14px; min-height: 96px; display: flex; flex-direction: column; justify-content: space-between; color: #8b96a5; cursor: default; user-select: none; }
+		.workshop-tile-name { font-size: 17px; font-weight: 600; color: #526074; }
+		.workshop-tile-status { font-size: 12px; color: #8b96a5; }
+		.workshop-note { margin-top: 16px; font-size: 13px; color: #8b96a5; text-align: center; }
+		.workshop-message { background: #fff; border: 1px solid #e5e9ef; border-radius: 10px; padding: 24px 16px; text-align: center; }
+		.workshop-message h2 { margin: 0 0 10px; font-size: 18px; color: #263445; }
+		.workshop-message p { margin: 0; color: #526074; line-height: 1.6; word-break: break-word; }
+		.workshop-button { display: block; margin-top: 20px; padding: 12px; border-radius: 8px; background: #1858c7; color: #fff !important; font-size: 16px; text-decoration: none; }
+	</style>
+	{{template "base/head_script" .}}
+</head>
+<body class="workshop-page">
+	<noscript>{{ctx.Locale.Tr "enable_javascript"}}</noscript>
+	<div class="workshop-shell">
+		<header class="workshop-header">
+			<h1>美源车间</h1>
+			{{if and .IsSigned .SignedUser}}<div class="workshop-user">{{or .SignedUser.FullName .SignedUser.Name}}</div>{{end}}
+		</header>
+{{if false}}
+	</div>
+</body>
+</html>
+{{end}}

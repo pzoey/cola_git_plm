@@ -198,7 +198,9 @@ func verifyAuthWithOptionsWeb(options *common.VerifyOptions) func(ctx *context.C
 				ctx.HTML(http.StatusOK, "user/auth/prohibit_login")
 				return
 			} else if check.NeedChangePassword {
-				if ctx.Req.URL.Path != "/user/settings/change_password" {
+				// The「美源车间」pages are entered through DingTalk on a phone and do
+				// not use the password, so the first change is left to the PC site.
+				if ctx.Req.URL.Path != "/user/settings/change_password" && !odm.IsProductionAssistantPath(ctx.Req.URL.Path) {
 					if strings.HasPrefix(ctx.Req.UserAgent(), "git") {
 						ctx.HTTPError(http.StatusUnauthorized, ctx.Locale.TrString("auth.must_change_password"))
 						return
@@ -521,6 +523,14 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 	m.Get("/", optSignInHome, Home)
 	// ODM workspace
 	m.Get("/odm", reqSignIn, odm.Index)
+	// 「美源车间」(T22): the closed DingTalk mobile entry. It does not use
+	// reqSignIn, so a signed-out visitor is sent to its own DingTalk sign-in and
+	// never to the PLM login page; the handlers check the account and the grant.
+	m.Group("/odm/production-assistant", func() {
+		m.Get("", odm.ProductionAssistantHome)
+		m.Get("/login", auth.DingTalkWorkshopSignIn)
+		m.Any("/*", odm.ProductionAssistantNotFound)
+	})
 
 	// "我的审批" is the approver entry point. It only needs a signed-in account:
 	// approving a task is authorized by the task assignment, not by the site
