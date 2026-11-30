@@ -1,0 +1,237 @@
+{
+  "category": {
+    "code": "formula_dev",
+    "name": "配方研发需求",
+    "description": "美源 V2 需求配置：配方研发需求",
+    "sort_order": 4
+  },
+  "schema": {
+    "version": 2,
+    "note": "美源 V2 初始化：配方研发需求 Schema",
+    "schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "配方研发需求",
+      "additionalProperties": false,
+      "required": [
+        "dev_goal",
+        "key_specs"
+      ],
+      "properties": {
+        "dev_goal": {
+          "title": "开发目标",
+          "x-control": "textarea",
+          "type": "string"
+        },
+        "key_specs": {
+          "title": "关键规格",
+          "x-control": "textarea",
+          "type": "string"
+        },
+        "efficacy": {
+          "title": "功效",
+          "x-control": "textarea",
+          "type": "string"
+        },
+        "sensory_goal": {
+          "title": "感官目标",
+          "x-control": "textarea",
+          "type": "string"
+        },
+        "ingredient_pref": {
+          "title": "成分偏好或禁忌",
+          "x-control": "textarea",
+          "type": "string"
+        },
+        "target_market": {
+          "title": "目标市场",
+          "x-control": "text",
+          "type": "string"
+        },
+        "reference_sample": {
+          "title": "参考样",
+          "x-control": "text",
+          "type": "string"
+        },
+        "validation_standard": {
+          "title": "验证标准",
+          "x-control": "textarea",
+          "type": "string"
+        },
+        "need_customer_confirm": {
+          "title": "本次需要客户确认",
+          "x-control": "boolean",
+          "type": "boolean"
+        },
+        "confirmed_goal": {
+          "title": "已确认的研发目标、约束和验收依据",
+          "x-control": "textarea",
+          "type": "string"
+        },
+        "candidate_formula_ref": {
+          "title": "候选配方版本或工程结果引用",
+          "x-control": "text",
+          "type": "string"
+        },
+        "validation_result": {
+          "title": "验证结果及适用限制",
+          "x-control": "textarea",
+          "type": "string"
+        },
+        "need_formula_sample": {
+          "title": "是否需配方样",
+          "x-control": "boolean",
+          "type": "boolean"
+        },
+        "customer_feedback": {
+          "title": "客户反馈、确认依据及后续动作",
+          "x-control": "textarea",
+          "type": "string"
+        }
+      }
+    }
+  },
+  "template": {
+    "version": 2,
+    "note": "美源 V2 初始化：配方研发需求行动项模板（固定发起）",
+    "config": {
+      "name": "配方研发需求 V2",
+      "initiation": {
+        "fields": [
+          {
+            "key": "dev_goal",
+            "required": true
+          },
+          {
+            "key": "key_specs",
+            "required": true
+          },
+          {
+            "key": "efficacy",
+            "required": false
+          },
+          {
+            "key": "sensory_goal",
+            "required": false
+          },
+          {
+            "key": "ingredient_pref",
+            "required": false
+          },
+          {
+            "key": "target_market",
+            "required": false
+          },
+          {
+            "key": "reference_sample",
+            "required": false
+          },
+          {
+            "key": "validation_standard",
+            "required": false
+          },
+          {
+            "key": "need_customer_confirm",
+            "required": false
+          }
+        ]
+      },
+      "items": [
+        {
+          "key": "confirm_goal",
+          "title": "确认开发与验收目标",
+          "task_type": "work",
+          "work_goal": "确认开发与验收目标",
+          "acceptance_criteria": "已确认的研发目标、约束和验收依据",
+          "suggested_role": "AR",
+          "assignee": "requirement_owner",
+          "start_offset_days": 0,
+          "due_offset_days": 3,
+          "start_conditions": [
+            {
+              "field": "dev_goal",
+              "operator": "is_not_empty"
+            },
+            {
+              "field": "key_specs",
+              "operator": "is_not_empty"
+            }
+          ],
+          "complete_task_fields": [],
+          "complete_requirement_fields": [
+            "confirmed_goal"
+          ]
+        },
+        {
+          "key": "develop_formula",
+          "title": "开发候选配方",
+          "task_type": "work",
+          "work_goal": "开发候选配方",
+          "acceptance_criteria": "候选配方版本或工程结果引用",
+          "suggested_role": "SR 或配方研发",
+          "assignee": "requirement_owner",
+          "start_offset_days": 0,
+          "due_offset_days": 3,
+          "start_conditions": [
+            {
+              "field": "confirmed_goal",
+              "operator": "is_not_empty"
+            }
+          ],
+          "complete_task_fields": [],
+          "complete_requirement_fields": [
+            "candidate_formula_ref"
+          ]
+        },
+        {
+          "key": "validate_formula",
+          "title": "验证配方",
+          "task_type": "work",
+          "work_goal": "验证配方",
+          "acceptance_criteria": "验证结果、适用限制及是否需配方样",
+          "suggested_role": "SR 或配方研发",
+          "assignee": "requirement_owner",
+          "start_offset_days": 0,
+          "due_offset_days": 3,
+          "start_conditions": [
+            {
+              "field": "candidate_formula_ref",
+              "operator": "is_not_empty"
+            }
+          ],
+          "complete_task_fields": [],
+          "complete_requirement_fields": [
+            "validation_result",
+            "need_formula_sample"
+          ]
+        },
+        {
+          "key": "follow_feedback",
+          "title": "跟进客户反馈",
+          "task_type": "work",
+          "work_goal": "跟进客户反馈",
+          "acceptance_criteria": "客户反馈、确认依据及后续动作",
+          "suggested_role": "AR",
+          "assignee": "requirement_owner",
+          "start_offset_days": 0,
+          "due_offset_days": 3,
+          "start_conditions": [
+            {
+              "field": "validation_result",
+              "operator": "is_not_empty"
+            },
+            {
+              "field": "need_customer_confirm",
+              "operator": "eq",
+              "value": true
+            }
+          ],
+          "complete_task_fields": [],
+          "complete_requirement_fields": [
+            "customer_feedback"
+          ]
+        }
+      ]
+    }
+  }
+}

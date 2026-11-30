@@ -1,0 +1,166 @@
+{
+  "category": {
+    "code": "scheme_design",
+    "name": "方案设计需求",
+    "description": "美源 V2 需求配置：方案设计需求",
+    "sort_order": 1
+  },
+  "schema": {
+    "version": 2,
+    "note": "美源 V2 初始化：方案设计需求 Schema",
+    "schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "方案设计需求",
+      "additionalProperties": false,
+      "required": [
+        "design_goal",
+        "delivery_scope"
+      ],
+      "properties": {
+        "design_goal": {
+          "title": "方案目标",
+          "x-control": "textarea",
+          "type": "string"
+        },
+        "delivery_scope": {
+          "title": "交付范围",
+          "x-control": "textarea",
+          "type": "string"
+        },
+        "source_ref": {
+          "title": "来源方案或 BOM",
+          "x-control": "text",
+          "type": "string"
+        },
+        "confirmed_scope": {
+          "title": "确认后的设计范围和参考资料",
+          "x-control": "textarea",
+          "type": "string"
+        },
+        "design_ref": {
+          "title": "方案或配置版本引用",
+          "x-control": "text",
+          "type": "string"
+        },
+        "feasibility": {
+          "title": "可行性结论及适用 BOM",
+          "x-control": "textarea",
+          "type": "string"
+        },
+        "internal_acceptance": {
+          "title": "内部验收结论",
+          "x-control": "select",
+          "type": "string",
+          "enum": [
+            "pass",
+            "fail"
+          ],
+          "x-enum-labels": [
+            "通过",
+            "不通过"
+          ]
+        },
+        "customer_feedback": {
+          "title": "客户反馈及依据",
+          "x-control": "textarea",
+          "type": "string"
+        }
+      }
+    }
+  },
+  "template": {
+    "version": 2,
+    "note": "美源 V2 初始化：方案设计需求行动项模板（固定发起）",
+    "config": {
+      "name": "方案设计需求 V2",
+      "initiation": {
+        "fields": [
+          {
+            "key": "design_goal",
+            "required": true
+          },
+          {
+            "key": "delivery_scope",
+            "required": true
+          },
+          {
+            "key": "source_ref",
+            "required": false
+          }
+        ]
+      },
+      "items": [
+        {
+          "key": "clarify_goal",
+          "title": "澄清客户目标",
+          "task_type": "work",
+          "work_goal": "澄清客户目标",
+          "acceptance_criteria": "确认后的设计范围和参考资料",
+          "suggested_role": "AR",
+          "assignee": "requirement_owner",
+          "start_offset_days": 0,
+          "due_offset_days": 3,
+          "start_conditions": [
+            {
+              "field": "design_goal",
+              "operator": "is_not_empty"
+            },
+            {
+              "field": "delivery_scope",
+              "operator": "is_not_empty"
+            }
+          ],
+          "complete_task_fields": [],
+          "complete_requirement_fields": [
+            "confirmed_scope"
+          ]
+        },
+        {
+          "key": "write_scheme",
+          "title": "编制方案",
+          "task_type": "work",
+          "work_goal": "编制方案",
+          "acceptance_criteria": "方案或配置版本引用、适用 BOM 和可行性结论",
+          "suggested_role": "SR",
+          "assignee": "requirement_owner",
+          "start_offset_days": 0,
+          "due_offset_days": 3,
+          "start_conditions": [
+            {
+              "field": "confirmed_scope",
+              "operator": "is_not_empty"
+            }
+          ],
+          "complete_task_fields": [],
+          "complete_requirement_fields": [
+            "design_ref",
+            "feasibility"
+          ]
+        },
+        {
+          "key": "accept_scheme",
+          "title": "验收方案并跟进反馈",
+          "task_type": "work",
+          "work_goal": "验收方案并跟进反馈",
+          "acceptance_criteria": "内部验收结论。需要对客确认时记录客户反馈及依据",
+          "suggested_role": "AR",
+          "assignee": "requirement_owner",
+          "start_offset_days": 0,
+          "due_offset_days": 3,
+          "start_conditions": [
+            {
+              "field": "design_ref",
+              "operator": "is_not_empty"
+            }
+          ],
+          "complete_task_fields": [],
+          "complete_requirement_fields": [
+            "internal_acceptance",
+            "customer_feedback"
+          ]
+        }
+      ]
+    }
+  }
+}

@@ -7,6 +7,10 @@
 				{{.CsrfTokenHtml}}
 				<button class="ui tiny button" type="submit" title="只补齐缺失的分类、Schema、行动项模板和需求评审流程，不覆盖已有配置">{{svg "octicon-sync"}} 安装/补齐美源 V1 需求配置</button>
 			</form>
+			<form class="tw-inline" method="post" action="{{AppSubUrl}}/-/admin/odm/requirement-types/init-meiyuan-v2">
+				{{.CsrfTokenHtml}}
+				<button class="ui tiny button" type="submit" title="按已有分类逐类安装需求 Schema v2 与行动项模板 v2（固定发起字段），核对两者能配成一套后一起启用；已有更高版本生效或已有内容不同时报告冲突并保留现有配置，不创建分类，不停用 V1">{{svg "octicon-sync"}} 安装并配套启用美源 V2 需求配置</button>
+			</form>
 		</div>
 	</h4>
 	<div class="ui attached segment">
@@ -15,6 +19,17 @@
 			<div class="ui segment">
 				<h5 class="ui header">美源 V1 需求配置安装结果</h5>
 				<p>新增 {{len .Inserted}} 项，跳过 {{len .Skipped}} 项，冲突 {{len .Conflicts}} 项，失败 {{len .Failed}} 项。已有配置不会被修改。</p>
+				{{if .Failed}}<p><strong>失败</strong></p><ul>{{range .Failed}}<li>{{.}}</li>{{end}}</ul>{{end}}
+				{{if .Conflicts}}<p><strong>冲突（只报告，未覆盖）</strong></p><ul>{{range .Conflicts}}<li>{{.}}</li>{{end}}</ul>{{end}}
+				{{if .Inserted}}<p><strong>新增</strong></p><ul>{{range .Inserted}}<li>{{.}}</li>{{end}}</ul>{{end}}
+				{{if .Skipped}}<p><strong>跳过</strong></p><ul>{{range .Skipped}}<li>{{.}}</li>{{end}}</ul>{{end}}
+			</div>
+		{{end}}
+		{{with .MeiyuanV2InitResult}}
+			<div class="ui segment">
+				<h5 class="ui header">美源 V2 需求配置安装结果</h5>
+				<p>新增 {{len .Inserted}} 项，跳过 {{len .Skipped}} 项，冲突 {{len .Conflicts}} 项，失败 {{len .Failed}} 项。内容不同或已有更高版本生效时保留现有配置，不覆盖，不新建 v3。</p>
+				{{if .Status}}<p><strong>各分类配套启用情况</strong></p><ul>{{range .Status}}<li>{{.}}</li>{{end}}</ul>{{end}}
 				{{if .Failed}}<p><strong>失败</strong></p><ul>{{range .Failed}}<li>{{.}}</li>{{end}}</ul>{{end}}
 				{{if .Conflicts}}<p><strong>冲突（只报告，未覆盖）</strong></p><ul>{{range .Conflicts}}<li>{{.}}</li>{{end}}</ul>{{end}}
 				{{if .Inserted}}<p><strong>新增</strong></p><ul>{{range .Inserted}}<li>{{.}}</li>{{end}}</ul>{{end}}

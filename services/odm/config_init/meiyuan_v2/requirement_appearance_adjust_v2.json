@@ -1,0 +1,258 @@
+{
+  "category": {
+    "code": "appearance_adjust",
+    "name": "外观调整需求",
+    "description": "美源 V2 需求配置：外观调整需求",
+    "sort_order": 3
+  },
+  "schema": {
+    "version": 2,
+    "note": "美源 V2 初始化：外观调整需求 Schema",
+    "schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "外观调整需求",
+      "additionalProperties": false,
+      "required": [
+        "appearance_scope",
+        "current_ref",
+        "target_change"
+      ],
+      "properties": {
+        "appearance_scope": {
+          "title": "部件或外观范围",
+          "x-control": "textarea",
+          "type": "string"
+        },
+        "current_ref": {
+          "title": "当前版本或参考图",
+          "x-control": "text",
+          "type": "string"
+        },
+        "target_change": {
+          "title": "目标变化",
+          "x-control": "textarea",
+          "type": "string"
+        },
+        "color": {
+          "title": "颜色",
+          "x-control": "text",
+          "type": "string"
+        },
+        "surface_finish": {
+          "title": "表面处理",
+          "x-control": "text",
+          "type": "string"
+        },
+        "process": {
+          "title": "工艺",
+          "x-control": "text",
+          "type": "string"
+        },
+        "size_limit": {
+          "title": "尺寸限制",
+          "x-control": "text",
+          "type": "string"
+        },
+        "need_appearance_sample": {
+          "title": "是否打外观样",
+          "x-control": "boolean",
+          "type": "boolean"
+        },
+        "need_customer_confirm": {
+          "title": "本次需要客户确认",
+          "x-control": "boolean",
+          "type": "boolean"
+        },
+        "confirmed_appearance": {
+          "title": "参考图及已确认的外观要求",
+          "x-control": "textarea",
+          "type": "string"
+        },
+        "impact_result": {
+          "title": "是否涉及尺寸、结构、材料或 BOM 的结论",
+          "x-control": "textarea",
+          "type": "string"
+        },
+        "revised_drawing_ref": {
+          "title": "修订图稿",
+          "x-control": "text",
+          "type": "string"
+        },
+        "ecn_ref": {
+          "title": "工程变更引用",
+          "x-control": "text",
+          "type": "string"
+        },
+        "customer_feedback": {
+          "title": "客户反馈",
+          "x-control": "textarea",
+          "type": "string"
+        },
+        "next_action": {
+          "title": "下一步",
+          "x-control": "select",
+          "type": "string",
+          "enum": [
+            "done",
+            "need_sample",
+            "continue"
+          ],
+          "x-enum-labels": [
+            "完成",
+            "需外观样",
+            "继续修改"
+          ]
+        }
+      }
+    }
+  },
+  "template": {
+    "version": 2,
+    "note": "美源 V2 初始化：外观调整需求行动项模板（固定发起）",
+    "config": {
+      "name": "外观调整需求 V2",
+      "initiation": {
+        "fields": [
+          {
+            "key": "appearance_scope",
+            "required": true
+          },
+          {
+            "key": "current_ref",
+            "required": true
+          },
+          {
+            "key": "target_change",
+            "required": true
+          },
+          {
+            "key": "color",
+            "required": false
+          },
+          {
+            "key": "surface_finish",
+            "required": false
+          },
+          {
+            "key": "process",
+            "required": false
+          },
+          {
+            "key": "size_limit",
+            "required": false
+          },
+          {
+            "key": "need_appearance_sample",
+            "required": false
+          },
+          {
+            "key": "need_customer_confirm",
+            "required": false
+          }
+        ]
+      },
+      "items": [
+        {
+          "key": "confirm_appearance",
+          "title": "确认目标外观",
+          "task_type": "work",
+          "work_goal": "确认目标外观",
+          "acceptance_criteria": "参考图及已确认的外观要求",
+          "suggested_role": "AR",
+          "assignee": "requirement_owner",
+          "start_offset_days": 0,
+          "due_offset_days": 3,
+          "start_conditions": [
+            {
+              "field": "appearance_scope",
+              "operator": "is_not_empty"
+            },
+            {
+              "field": "target_change",
+              "operator": "is_not_empty"
+            }
+          ],
+          "complete_task_fields": [],
+          "complete_requirement_fields": [
+            "confirmed_appearance"
+          ]
+        },
+        {
+          "key": "assess_impact",
+          "title": "评估影响",
+          "task_type": "work",
+          "work_goal": "评估影响",
+          "acceptance_criteria": "是否涉及尺寸、结构、材料或 BOM 的结论",
+          "suggested_role": "SR",
+          "assignee": "requirement_owner",
+          "start_offset_days": 0,
+          "due_offset_days": 3,
+          "start_conditions": [
+            {
+              "field": "confirmed_appearance",
+              "operator": "is_not_empty"
+            }
+          ],
+          "complete_task_fields": [],
+          "complete_requirement_fields": [
+            "impact_result"
+          ]
+        },
+        {
+          "key": "revise_drawing",
+          "title": "改图并提交",
+          "task_type": "work",
+          "work_goal": "改图并提交",
+          "acceptance_criteria": "修订图稿及适用的工程变更引用",
+          "suggested_role": "FR 协调设计人员",
+          "assignee": "requirement_owner",
+          "start_offset_days": 0,
+          "due_offset_days": 3,
+          "start_conditions": [
+            {
+              "field": "confirmed_appearance",
+              "operator": "is_not_empty"
+            },
+            {
+              "field": "impact_result",
+              "operator": "is_not_empty"
+            }
+          ],
+          "complete_task_fields": [],
+          "complete_requirement_fields": [
+            "revised_drawing_ref",
+            "ecn_ref"
+          ]
+        },
+        {
+          "key": "confirm_result",
+          "title": "确认修订结果",
+          "task_type": "work",
+          "work_goal": "确认修订结果",
+          "acceptance_criteria": "客户反馈及是否需外观样或继续修改",
+          "suggested_role": "AR",
+          "assignee": "requirement_owner",
+          "start_offset_days": 0,
+          "due_offset_days": 3,
+          "start_conditions": [
+            {
+              "field": "revised_drawing_ref",
+              "operator": "is_not_empty"
+            },
+            {
+              "field": "need_customer_confirm",
+              "operator": "eq",
+              "value": true
+            }
+          ],
+          "complete_task_fields": [],
+          "complete_requirement_fields": [
+            "customer_feedback",
+            "next_action"
+          ]
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,243 @@
+{
+  "category": {
+    "code": "inquiry",
+    "name": "询价需求",
+    "description": "美源 V2 需求配置：询价需求",
+    "sort_order": 8
+  },
+  "schema": {
+    "version": 2,
+    "note": "美源 V2 初始化：询价需求 Schema",
+    "schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "询价需求",
+      "additionalProperties": false,
+      "required": [
+        "inquiry_kind"
+      ],
+      "properties": {
+        "inquiry_kind": {
+          "title": "询价方向",
+          "x-control": "select",
+          "type": "string",
+          "enum": [
+            "customer",
+            "supplier"
+          ],
+          "x-enum-labels": [
+            "客户询价",
+            "供应商物料询价"
+          ]
+        },
+        "target_plan": {
+          "title": "目标产品方案",
+          "x-control": "textarea",
+          "type": "string"
+        },
+        "quantity_tier": {
+          "title": "采购数量或 MOQ 档",
+          "x-control": "text",
+          "type": "string"
+        },
+        "expected_quote_date": {
+          "title": "期望报价日期",
+          "x-control": "date",
+          "type": "string",
+          "format": "date"
+        },
+        "inquiry_type": {
+          "title": "询价类型",
+          "x-control": "select",
+          "type": "string",
+          "enum": [
+            "first",
+            "repeat"
+          ],
+          "x-enum-labels": [
+            "首次询价",
+            "重新询价"
+          ]
+        },
+        "confirmed_quote_terms": {
+          "title": "确认的采购数量或 MOQ 档、报价日期及商务输入",
+          "x-control": "textarea",
+          "type": "string"
+        },
+        "cost_result": {
+          "title": "成本核对结果",
+          "x-control": "textarea",
+          "type": "string"
+        },
+        "price_tier_ref": {
+          "title": "适用价格档",
+          "x-control": "text",
+          "type": "string"
+        },
+        "quote_reply": {
+          "title": "报价答复依据",
+          "x-control": "textarea",
+          "type": "string"
+        },
+        "customer_feedback": {
+          "title": "客户反馈",
+          "x-control": "textarea",
+          "type": "string"
+        },
+        "confirmed_material_scope": {
+          "title": "确认的范围和物料规格",
+          "x-control": "textarea",
+          "type": "string"
+        }
+      }
+    }
+  },
+  "template": {
+    "version": 2,
+    "note": "美源 V2 初始化：询价需求行动项模板（固定发起）",
+    "config": {
+      "name": "询价需求 V2",
+      "initiation": {
+        "fields": [
+          {
+            "key": "inquiry_kind",
+            "required": true
+          },
+          {
+            "key": "target_plan",
+            "required": false
+          },
+          {
+            "key": "quantity_tier",
+            "required": false
+          },
+          {
+            "key": "expected_quote_date",
+            "required": false
+          },
+          {
+            "key": "inquiry_type",
+            "required": false
+          }
+        ]
+      },
+      "items": [
+        {
+          "key": "confirm_customer_terms",
+          "title": "确认对客询价条件",
+          "task_type": "work",
+          "work_goal": "确认对客询价条件",
+          "acceptance_criteria": "确认的采购数量或 MOQ 档、报价日期及商务输入",
+          "suggested_role": "AR",
+          "assignee": "requirement_owner",
+          "start_offset_days": 0,
+          "due_offset_days": 3,
+          "start_conditions": [
+            {
+              "field": "inquiry_kind",
+              "operator": "eq",
+              "value": "customer"
+            },
+            {
+              "field": "target_plan",
+              "operator": "is_not_empty"
+            }
+          ],
+          "complete_task_fields": [],
+          "complete_requirement_fields": [
+            "confirmed_quote_terms"
+          ]
+        },
+        {
+          "key": "cost_price",
+          "title": "核算成本及价格档",
+          "task_type": "work",
+          "work_goal": "核算成本及价格档",
+          "acceptance_criteria": "成本核对结果及适用价格档",
+          "suggested_role": "SR",
+          "assignee": "requirement_owner",
+          "start_offset_days": 0,
+          "due_offset_days": 3,
+          "start_conditions": [
+            {
+              "field": "confirmed_quote_terms",
+              "operator": "is_not_empty"
+            }
+          ],
+          "complete_task_fields": [],
+          "complete_requirement_fields": [
+            "cost_result",
+            "price_tier_ref"
+          ]
+        },
+        {
+          "key": "reply_customer",
+          "title": "向客户答复并记录反馈",
+          "task_type": "work",
+          "work_goal": "向客户答复并记录反馈",
+          "acceptance_criteria": "报价答复依据和客户反馈",
+          "suggested_role": "AR",
+          "assignee": "requirement_owner",
+          "start_offset_days": 0,
+          "due_offset_days": 3,
+          "start_conditions": [
+            {
+              "field": "price_tier_ref",
+              "operator": "is_not_empty"
+            }
+          ],
+          "complete_task_fields": [],
+          "complete_requirement_fields": [
+            "quote_reply",
+            "customer_feedback"
+          ]
+        },
+        {
+          "key": "confirm_material_scope",
+          "title": "确认物料询价范围",
+          "task_type": "work",
+          "work_goal": "确认物料询价范围",
+          "acceptance_criteria": "确认的范围和物料规格",
+          "suggested_role": "SR",
+          "assignee": "requirement_owner",
+          "start_offset_days": 0,
+          "due_offset_days": 3,
+          "start_conditions": [
+            {
+              "field": "inquiry_kind",
+              "operator": "eq",
+              "value": "supplier"
+            },
+            {
+              "field": "inquiry_type",
+              "operator": "is_not_empty"
+            }
+          ],
+          "complete_task_fields": [],
+          "complete_requirement_fields": [
+            "confirmed_material_scope"
+          ]
+        },
+        {
+          "key": "supplier_quote",
+          "title": "向供应商询价并确认有效报价",
+          "task_type": "material_quote",
+          "work_goal": "向供应商询价并确认有效报价",
+          "acceptance_criteria": "关联询价单和有效单价",
+          "suggested_role": "采购",
+          "assignee": "requirement_owner",
+          "start_offset_days": 0,
+          "due_offset_days": 3,
+          "start_conditions": [
+            {
+              "field": "confirmed_material_scope",
+              "operator": "is_not_empty"
+            }
+          ],
+          "complete_task_fields": [],
+          "complete_requirement_fields": []
+        }
+      ]
+    }
+  }
+}

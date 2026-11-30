@@ -1,0 +1,227 @@
+{
+  "category": {
+    "code": "copy_adjust",
+    "name": "文稿调整需求",
+    "description": "美源 V2 需求配置：文稿调整需求",
+    "sort_order": 2
+  },
+  "schema": {
+    "version": 2,
+    "note": "美源 V2 初始化：文稿调整需求 Schema",
+    "schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "文稿调整需求",
+      "additionalProperties": false,
+      "required": [
+        "copy_location",
+        "source_copy_ref",
+        "adjust_content"
+      ],
+      "properties": {
+        "copy_location": {
+          "title": "文稿位置",
+          "x-control": "text",
+          "type": "string"
+        },
+        "source_copy_ref": {
+          "title": "原稿或来源版本",
+          "x-control": "text",
+          "type": "string"
+        },
+        "adjust_content": {
+          "title": "调整内容",
+          "x-control": "textarea",
+          "type": "string"
+        },
+        "language": {
+          "title": "语言",
+          "x-control": "text",
+          "type": "string"
+        },
+        "target_market": {
+          "title": "适用市场",
+          "x-control": "text",
+          "type": "string"
+        },
+        "regulated_marks": {
+          "title": "有约束的标识或声明",
+          "x-control": "textarea",
+          "type": "string"
+        },
+        "need_customer_confirm": {
+          "title": "本次需要客户确认",
+          "x-control": "boolean",
+          "type": "boolean"
+        },
+        "change_list": {
+          "title": "确认后的修改清单及复核要求",
+          "x-control": "textarea",
+          "type": "string"
+        },
+        "revised_copy_ref": {
+          "title": "修订稿",
+          "x-control": "text",
+          "type": "string"
+        },
+        "review_result": {
+          "title": "复核结果",
+          "x-control": "select",
+          "type": "string",
+          "enum": [
+            "pass",
+            "fail"
+          ],
+          "x-enum-labels": [
+            "通过",
+            "不通过"
+          ]
+        },
+        "ecn_ref": {
+          "title": "工程变更引用",
+          "x-control": "text",
+          "type": "string"
+        },
+        "customer_confirm_result": {
+          "title": "客户确认结果",
+          "x-control": "select",
+          "type": "string",
+          "enum": [
+            "confirmed",
+            "rework"
+          ],
+          "x-enum-labels": [
+            "确认",
+            "退改"
+          ]
+        },
+        "customer_confirm_basis": {
+          "title": "确认或退改依据",
+          "x-control": "textarea",
+          "type": "string"
+        }
+      }
+    }
+  },
+  "template": {
+    "version": 2,
+    "note": "美源 V2 初始化：文稿调整需求行动项模板（固定发起）",
+    "config": {
+      "name": "文稿调整需求 V2",
+      "initiation": {
+        "fields": [
+          {
+            "key": "copy_location",
+            "required": true
+          },
+          {
+            "key": "source_copy_ref",
+            "required": true
+          },
+          {
+            "key": "adjust_content",
+            "required": true
+          },
+          {
+            "key": "language",
+            "required": false
+          },
+          {
+            "key": "target_market",
+            "required": false
+          },
+          {
+            "key": "regulated_marks",
+            "required": false
+          },
+          {
+            "key": "need_customer_confirm",
+            "required": false
+          }
+        ]
+      },
+      "items": [
+        {
+          "key": "confirm_copy",
+          "title": "确认改稿要求",
+          "task_type": "work",
+          "work_goal": "确认改稿要求",
+          "acceptance_criteria": "确认后的修改清单及复核要求",
+          "suggested_role": "AR",
+          "assignee": "requirement_owner",
+          "start_offset_days": 0,
+          "due_offset_days": 3,
+          "start_conditions": [
+            {
+              "field": "copy_location",
+              "operator": "is_not_empty"
+            },
+            {
+              "field": "source_copy_ref",
+              "operator": "is_not_empty"
+            },
+            {
+              "field": "adjust_content",
+              "operator": "is_not_empty"
+            }
+          ],
+          "complete_task_fields": [],
+          "complete_requirement_fields": [
+            "change_list"
+          ]
+        },
+        {
+          "key": "revise_copy",
+          "title": "调整文稿并复核",
+          "task_type": "work",
+          "work_goal": "调整文稿并复核",
+          "acceptance_criteria": "修订稿、复核结果及适用的工程变更引用",
+          "suggested_role": "FR 协调文稿人员",
+          "assignee": "requirement_owner",
+          "start_offset_days": 0,
+          "due_offset_days": 3,
+          "start_conditions": [
+            {
+              "field": "change_list",
+              "operator": "is_not_empty"
+            }
+          ],
+          "complete_task_fields": [],
+          "complete_requirement_fields": [
+            "revised_copy_ref",
+            "review_result",
+            "ecn_ref"
+          ]
+        },
+        {
+          "key": "follow_confirm",
+          "title": "跟进客户确认",
+          "task_type": "work",
+          "work_goal": "跟进客户确认",
+          "acceptance_criteria": "客户确认或退改意见及依据",
+          "suggested_role": "AR",
+          "assignee": "requirement_owner",
+          "start_offset_days": 0,
+          "due_offset_days": 3,
+          "start_conditions": [
+            {
+              "field": "review_result",
+              "operator": "eq",
+              "value": "pass"
+            },
+            {
+              "field": "need_customer_confirm",
+              "operator": "eq",
+              "value": true
+            }
+          ],
+          "complete_task_fields": [],
+          "complete_requirement_fields": [
+            "customer_confirm_result",
+            "customer_confirm_basis"
+          ]
+        }
+      ]
+    }
+  }
+}
