@@ -206,7 +206,7 @@ func runDingTalkBatch(parent context.Context, batch *dingTalkBatch) (runErr erro
 	if err != nil {
 		return &dingTalkFetchError{cause: err}
 	}
-	return withOrganizationWrite(ctx, func(ctx context.Context) error {
+	if err := withOrganizationWrite(ctx, func(ctx context.Context) error {
 		settings, err := dingTalkSettings(ctx)
 		if err != nil {
 			return err
@@ -225,7 +225,26 @@ func runDingTalkBatch(parent context.Context, batch *dingTalkBatch) (runErr erro
 		_, err = db.GetEngine(ctx).Table(new(odm_model.DingTalkSettings)).Where("id = ? AND lease = ?", 1, batch.Lease).
 			Update(map[string]any{"lease": "", "lease_until": int64(0)})
 		return err
-	})
+	}); err != nil {
+		return err
+	}
+	var doer *user_model.User
+	if batch.Log != nil && batch.Log.ActorID > 0 {
+		user, userErr := user_model.GetUserByID(ctx, batch.Log.ActorID)
+		if userErr != nil {
+			log.Warn("DingTalk auto provision actor %d could not be loaded: %v", batch.Log.ActorID, userErr)
+		} else {
+			doer = user
+		}
+	}
+	created, failed, autoErr := AutoProvisionDingTalkNewMembers(ctx, doer)
+	if created > 0 || failed > 0 {
+		log.Info("DingTalk auto provision after sync batch %d: created %d, failed %d", batch.Log.ID, created, failed)
+	}
+	if autoErr != nil {
+		log.Error("DingTalk auto provision after sync batch %d failed: %v", batch.Log.ID, autoErr)
+	}
+	return nil
 }
 
 func applyDingTalkSnapshot(ctx context.Context, batch *dingTalkBatch, snapshot *dingTalkSnapshot) error {

@@ -884,3 +884,72 @@ func (r *DingTalkProvisionExecuteResult) CategoryLabel() string {
 	}
 	return DingTalkProvisionCategoryLabel(r.Category)
 }
+
+// AutoProvisionDingTalkNewMembers runs after a successful directory sync.
+// It only creates and binds new in-service members of departments whose
+// auto-provision switch is on. Conflicts and "bind existing" rows are left
+// for an administrator. Failures are returned after all rules are attempted
+// and must not roll back the directory sync. Generated passwords are not
+// returned or logged.
+func AutoProvisionDingTalkNewMembers(ctx context.Context, doer *user_model.User) (int, int, error) {
+	if err := requireDingTalkProvisionIdle(ctx); err != nil {
+		return 0, 0, err
+	}
+	rules, err := odm_model.ListAutoEnabledDingTalkDeptProvisions(ctx)
+	if err != nil {
+		return 0, 0, err
+	}
+	created, failed := 0, 0
+	var first error
+	for _, rule := range rules {
+		if rule == nil {
+			continue
+		}
+		ruleDoer := doer
+		if ruleDoer == nil && rule.UpdatedBy > 0 {
+			if user, userErr := user_model.GetUserByID(ctx, rule.UpdatedBy); userErr == nil {
+				ruleDoer = user
+			}
+		}
+		roleIDs, err := odm_model.ListDingTalkDeptProvisionRoleIDs(ctx, rule.ID)
+		if err != nil {
+			failed++
+			if first == nil {
+				first = err
+			}
+			continue
+		}
+		preview, err := PreviewDingTalkDeptProvision(ctx, DingTalkProvisionRuleInput{
+			DepartmentID:       rule.DepartmentID,
+			IncludeDescendants: rule.IncludeDescendants,
+			AutoEnabled:        true,
+			RoleIDs:            roleIDs,
+		})
+		if err != nil {
+			failed++
+			if first == nil {
+				first = err
+			}
+			continue
+		}
+		for _, row := range preview.Rows {
+			if row == nil || row.Category != DingTalkProvisionCreateAndBind {
+				continue
+			}
+			result := executeDingTalkProvisionItem(ctx, ruleDoer, preview.RoleIDs, DingTalkProvisionExecuteItem{
+				EmployeeID: row.EmployeeID,
+				Category:   DingTalkProvisionCreateAndBind,
+			}, row)
+			result.InitialPassword = ""
+			if result.OK {
+				created++
+			} else {
+				failed++
+				if first == nil && result.Reason != "" {
+					first = fmt.Errorf("部门 %d 人员 %d：%s", rule.DepartmentID, row.EmployeeID, result.Reason)
+				}
+			}
+		}
+	}
+	return created, failed, first
+}
