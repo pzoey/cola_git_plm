@@ -57,38 +57,6 @@
 				</div>
 			</div>
 		{{else if .IsSigned}}
-			{{if or (.MenuNav.Can "product") (.MenuNav.Can "lead") (.MenuNav.Can "project") (.MenuNav.Can "task")}}
-				<div class="ui dropdown jump item" data-tooltip-content="创建新内容">
-					<span class="flex-text-block">
-						{{svg "octicon-plus"}}
-						<span class="not-mobile flex-text-block">{{svg "octicon-triangle-down"}}</span>
-						<span class="only-mobile">创建</span>
-					</span>
-					<div class="menu">
-						{{if .MenuNav.Can "product"}}
-							<a class="item" href="{{AppSubUrl}}/odm/products/new">
-								{{svg "octicon-plus"}} 创建产品
-							</a>
-						{{end}}
-						{{if .MenuNav.Can "lead"}}
-							<a class="item" href="{{AppSubUrl}}/odm/leads/new">
-								{{svg "octicon-plus"}} 创建线索
-							</a>
-						{{end}}
-						{{if .MenuNav.Can "project"}}
-							<a class="item" href="{{AppSubUrl}}/odm/projects/new">
-								{{svg "octicon-project"}} 创建机会点
-							</a>
-						{{end}}
-						{{if .MenuNav.Can "task"}}
-							<a class="item" href="{{AppSubUrl}}/odm/tasks/new">
-								{{svg "octicon-tasklist"}} 创建任务
-							</a>
-						{{end}}
-					</div>
-				</div>
-			{{end}}
-
 			<div class="ui dropdown jump item" data-tooltip-content="用户菜单" data-signed-in-username="{{.SignedUser.Name}}">
 				<span class="flex-text-block">
 					<span class="navbar-avatar">
