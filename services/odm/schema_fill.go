@@ -39,11 +39,12 @@ const (
 	FillObjectBrand          = "brand"
 	// FillObjectBOM is a BOM line chosen as an inquiry source of the
 	// requirement (T09, odm_requirement_bom). requirement.bom is a
-	// many-relation; template generation groups the lines by material and
-	// creates one task per material (source FillObjectMaterial), because
-	// one material must not have several open inquiries.
-	FillObjectBOM      = "bom"
-	FillObjectMaterial = odm_model.InquiryTaskSourceObject
+	// many-relation; template generation creates one task per chosen line
+	// (source FillObjectBOM). Tasks of lines with the same material refer to
+	// the same processing inquiry, so one material still has one open
+	// inquiry.
+	FillObjectBOM      = odm_model.InquiryTaskSourceObject
+	FillObjectMaterial = "material"
 
 	projectTaskTitleMaxRunes  = 255
 	processTaskTitleSeparator = "-"
@@ -481,8 +482,9 @@ func ResolveSchemaFillSources(ctx context.Context, fill *SchemaFillContext, doc 
 	switch prefix {
 	case "requirement.lead":
 	case "requirement.bom":
-		// One source per material of the chosen lines (T09): a material
-		// chosen in several versions still gets one inquiry task.
+		// One source per chosen BOM line (T09): a material chosen in several
+		// versions gets one task per line; the tasks share the material's
+		// processing inquiry.
 		records, err := listFillBOMs(ctx, fill)
 		if err != nil {
 			return nil, err
@@ -490,12 +492,11 @@ func ResolveSchemaFillSources(ctx context.Context, fill *SchemaFillContext, doc 
 		sources := make([]SchemaFillSourceRef, 0, len(records))
 		seen := map[int64]bool{}
 		for _, record := range records {
-			materialID, _ := record.Values["material_id"].(int64)
-			if materialID <= 0 || seen[materialID] {
+			if record.ID <= 0 || seen[record.ID] {
 				continue
 			}
-			seen[materialID] = true
-			sources = append(sources, SchemaFillSourceRef{Object: FillObjectMaterial, ID: materialID})
+			seen[record.ID] = true
+			sources = append(sources, SchemaFillSourceRef{Object: FillObjectBOM, ID: record.ID})
 		}
 		sort.Slice(sources, func(i, j int) bool { return sources[i].ID < sources[j].ID })
 		return sources, nil
@@ -809,10 +810,9 @@ func listFillLeads(ctx context.Context, fill *SchemaFillContext) ([]*odm_model.L
 
 // listFillBOMs returns the chosen BOM lines of the requirement as fill
 // records, ordered by BOM line ID: the lines chosen at the entry
-// (fill.BOMIDs) and those saved in odm_requirement_bom. When one task of a
-// material is generated (Pinned material), only that material's lines are
-// returned; a single-value path then takes the first of them (the lowest
-// BOM line ID), so version and quantity come from that line.
+// (fill.BOMIDs) and those saved in odm_requirement_bom. When the task of one
+// line is generated (Pinned BOM line), only that line is returned, so
+// material, version and quantity come from it.
 // A saved line uses its snapshot, so a line later removed from the formal
 // BOM still resolves; an unsaved line is read from the formal BOM. The
 // line's configuration version must be readable by the doer.
@@ -833,12 +833,12 @@ func listFillBOMs(ctx context.Context, fill *SchemaFillContext) ([]fillRecord, e
 		}
 	}
 	ids = append(ids, fill.BOMIDs...)
-	pinnedMaterial := int64(0)
-	if fill.Pinned != nil && fill.Pinned.Object == FillObjectMaterial {
+	pinnedBOM := int64(0)
+	if fill.Pinned != nil && fill.Pinned.Object == FillObjectBOM {
 		if fill.Pinned.ID <= 0 {
 			return nil, nil
 		}
-		pinnedMaterial = fill.Pinned.ID
+		pinnedBOM = fill.Pinned.ID
 	}
 	records := make([]fillRecord, 0, len(ids))
 	seen := map[int64]bool{}
@@ -847,6 +847,9 @@ func listFillBOMs(ctx context.Context, fill *SchemaFillContext) ([]fillRecord, e
 			continue
 		}
 		seen[id] = true
+		if pinnedBOM > 0 && id != pinnedBOM {
+			continue
+		}
 		row := saved[id]
 		if row == nil {
 			line, err := odm_model.GetBOMByID(ctx, id)
@@ -857,9 +860,6 @@ func listFillBOMs(ctx context.Context, fill *SchemaFillContext) ([]fillRecord, e
 				BomID: line.ID, ProductVersionID: line.ProductVersionID, MaterialID: line.MaterialID,
 				Quantity: line.Quantity, Unit: line.Unit,
 			}
-		}
-		if pinnedMaterial > 0 && row.MaterialID != pinnedMaterial {
-			continue
 		}
 		if row.ProductVersionID > 0 {
 			if err := EnsureCanReadProductVersionData(ctx, fill.Doer, row.ProductVersionID); err != nil {
@@ -1147,8 +1147,8 @@ func fillSourceFallback(name, code string, id int64) string {
 }
 
 // fillSourceNamers maps a source object to its display name and business
-// number. A material inquiry task is split by material (T09), so its title
-// is "模板项标题-物料名"; a BOM line is also named after its material.
+// number. A material inquiry task is split by BOM line (T09), so its title
+// is "模板项标题-物料名（版本标签）"; see fillBOMSourceName.
 var fillSourceNamers = map[string]schemaFillSourceNamer{
 	FillObjectLead:           fillLeadSourceName,
 	FillObjectCustomer:       fillCustomerSourceName,
@@ -1235,19 +1235,35 @@ func fillMaterialSourceName(ctx context.Context, id int64) (string, string, erro
 	return material.MaterialName, material.MaterialCode, nil
 }
 
-// fillBOMSourceName names a BOM line after its material: material name,
-// then material code. A line no longer in the formal BOM falls back to the
-// snapshot material of any requirement that chose it.
+// fillBOMSourceName names a BOM line after its material and configuration
+// version: "物料名（版本标签）" (material code when the name is empty). When
+// the version cannot be read only the material is used. A line no longer in
+// the formal BOM falls back to the snapshot of any requirement that chose it.
 func fillBOMSourceName(ctx context.Context, id int64) (string, string, error) {
-	materialID := int64(0)
+	materialID, versionID := int64(0), int64(0)
 	if line, err := odm_model.GetBOMByID(ctx, id); err == nil {
-		materialID = line.MaterialID
+		materialID, versionID = line.MaterialID, line.ProductVersionID
 	} else {
 		row, findErr := odm_model.GetRequirementBOMSnapshot(ctx, id)
 		if findErr != nil || row == nil {
 			return "", "", err
 		}
-		materialID = row.MaterialID
+		materialID, versionID = row.MaterialID, row.ProductVersionID
 	}
-	return fillMaterialSourceName(ctx, materialID)
+	name, code, err := fillMaterialSourceName(ctx, materialID)
+	if err != nil {
+		return "", "", err
+	}
+	label := fillSourceFallback(name, code, 0)
+	if label == "" || versionID <= 0 {
+		return name, code, nil
+	}
+	version, err := odm_model.GetProductVersionByID(ctx, versionID)
+	if err != nil {
+		return name, code, nil
+	}
+	if versionLabel := strings.TrimSpace(productVersionLabel(version)); versionLabel != "" {
+		return label + "（" + versionLabel + "）", code, nil
+	}
+	return name, code, nil
 }

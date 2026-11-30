@@ -230,7 +230,7 @@
 			{{if and (not .IsEdit) .InquiryBOM}}
 			<section class="odm-project-new-card" aria-labelledby="odm-requirement-new-bom">
 				<h2 id="odm-requirement-new-bom">{{svg "octicon-package" 16}} 待询价 BOM 明细</h2>
-				<p class="odm-project-new-help">勾选需要询价的 BOM 明细，范围为所属线索绑定的产品仓库中你有权查看的配置版本。保存后，任务分类 Schema 中按 <code>requirement.bom</code> 默认填入的行动项按物料生成任务：同一物料在多个版本中被勾选也只生成一个任务，标题为「行动项标题-物料名」；其余行动项不受影响。任务只关联物料询价单：物料已有进行中的询价单时关联该询价单，没有时自动新建一张；报价在询价单中录入。不勾选则不拆分。</p>
+				<p class="odm-project-new-help">勾选需要询价的 BOM 明细，范围为所属线索绑定的产品仓库中你有权查看的配置版本。保存后，任务分类 Schema 中按 <code>requirement.bom</code> 默认填入的行动项按勾选的 BOM 明细逐条生成任务：每条明细一个任务，标题为「行动项标题-物料名（版本）」；其余行动项不受影响。任务只关联物料询价单：物料已有进行中的询价单时关联该询价单，没有时自动新建一张，同一物料的多条明细共用这一张询价单；报价在询价单中录入。不勾选则不拆分。</p>
 				{{if .InquiryBOM.Rows}}
 				<div class="odm-requirement-process-table-wrap">
 				<table class="ui very basic compact table">

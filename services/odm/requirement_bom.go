@@ -233,6 +233,27 @@ func attachRequirementBOMsOnCreate(ctx context.Context, doer *user_model.User, r
 	return nil
 }
 
+// requirementBOMLineMaterialID returns the material of a chosen BOM line:
+// the requirement's snapshot, or the formal BOM line when no snapshot is
+// saved.
+func requirementBOMLineMaterialID(ctx context.Context, requirementID, bomID int64) (int64, error) {
+	row, err := odm_model.GetRequirementBOM(ctx, requirementID, bomID)
+	if err != nil {
+		return 0, err
+	}
+	if row != nil && row.MaterialID > 0 {
+		return row.MaterialID, nil
+	}
+	line, err := odm_model.GetBOMByID(ctx, bomID)
+	if err != nil {
+		return 0, fmt.Errorf("来源 BOM 明细无效：%w", err)
+	}
+	if line.MaterialID <= 0 {
+		return 0, fmt.Errorf("来源 BOM 明细 %d 没有物料", bomID)
+	}
+	return line.MaterialID, nil
+}
+
 // linkTaskMaterialInquiry returns the inquiry a new inquiry task of the
 // material refers to: the material's processing inquiry, or a new inquiry
 // (no suppliers yet, subject = the task title) when there is none. It runs
@@ -319,7 +340,8 @@ type TaskSourceBOMLine struct {
 }
 
 // TaskSourceMaterialView is the source of a material inquiry task: the
-// material and every chosen BOM line of it in the task's requirement.
+// material and the task's own BOM line (source bom), or every chosen line of
+// the material in the task's requirement (older source material).
 type TaskSourceMaterialView struct {
 	MaterialID   int64
 	MaterialCode string
@@ -331,24 +353,51 @@ type TaskSourceMaterialView struct {
 }
 
 // GetTaskSourceMaterial returns the source material and BOM lines of a task
-// generated from requirement.bom, or nil for other tasks. Version data
-// (label, quantity, unit) is only shown when the doer may read the version.
+// generated from requirement.bom, or nil for other tasks. A task split by
+// BOM line (source bom) shows its own line from the requirement's snapshot.
+// Version data (label, quantity, unit) is only shown when the doer may read
+// the version.
 func GetTaskSourceMaterial(ctx context.Context, doer *user_model.User, task *odm_model.ProjectTask) *TaskSourceMaterialView {
-	if task == nil || task.SourceObject != FillObjectMaterial || task.SourceID <= 0 {
+	if task == nil || task.SourceID <= 0 {
 		return nil
 	}
-	view := &TaskSourceMaterialView{MaterialID: task.SourceID, Lines: []*TaskSourceBOMLine{}}
-	if material, err := odm_model.GetMaterialByID(ctx, task.SourceID); err == nil {
+	var rows []*odm_model.RequirementBOM
+	materialID := int64(0)
+	switch task.SourceObject {
+	case FillObjectBOM:
+		row, err := odm_model.GetRequirementBOM(ctx, task.RequirementID, task.SourceID)
+		if err != nil {
+			row = nil
+		}
+		if row == nil {
+			if line, err := odm_model.GetBOMByID(ctx, task.SourceID); err == nil {
+				row = &odm_model.RequirementBOM{
+					BomID: line.ID, ProductVersionID: line.ProductVersionID, MaterialID: line.MaterialID,
+					Quantity: line.Quantity, Unit: line.Unit,
+				}
+			}
+		}
+		if row != nil {
+			rows = []*odm_model.RequirementBOM{row}
+			materialID = row.MaterialID
+		}
+	case FillObjectMaterial:
+		materialID = task.SourceID
+		rows, _ = odm_model.ListRequirementBOMsByMaterial(ctx, task.RequirementID, task.SourceID)
+	default:
+		return nil
+	}
+	if materialID <= 0 {
+		return nil
+	}
+	view := &TaskSourceMaterialView{MaterialID: materialID, Lines: []*TaskSourceBOMLine{}}
+	if material, err := odm_model.GetMaterialByID(ctx, materialID); err == nil {
 		view.MaterialCode, view.MaterialName = material.MaterialCode, material.MaterialName
 	}
 	if task.MaterialInquiryID > 0 {
 		if inquiry, err := GetMaterialInquiry(ctx, doer, task.MaterialInquiryID); err == nil {
 			view.Inquiry = inquiry
 		}
-	}
-	rows, err := odm_model.ListRequirementBOMsByMaterial(ctx, task.RequirementID, task.SourceID)
-	if err != nil {
-		return view
 	}
 	for _, row := range rows {
 		line := &TaskSourceBOMLine{BOMID: row.BomID, VersionID: row.ProductVersionID, Quantity: row.Quantity, Unit: row.Unit}

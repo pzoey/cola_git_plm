@@ -14,9 +14,9 @@ import (
 // RequirementBOM is one explicitly chosen BOM line to be quoted for a
 // requirement (T09, SDD §26.8 item 5). The lines are chosen at the create
 // entry from the configuration versions of the lead's product and saved with
-// the requirement; template generation groups them by material and creates
-// one inquiry task per material. Version and
-// material are snapshots so a task stays traceable after the formal BOM line
+// the requirement; template generation creates one inquiry task per line,
+// and the tasks of the same material refer to one processing inquiry.
+// Version and material are snapshots so a task stays traceable after the formal BOM line
 // is changed or removed by a later engineering commit.
 type RequirementBOM struct {
 	ID               int64     `xorm:"pk autoincr"`
@@ -107,9 +107,10 @@ func ListRequirementBOMsByMaterial(ctx context.Context, requirementID, materialI
 }
 
 // InquiryTaskSourceObject is the source_object of a material inquiry task:
-// tasks split by requirement.bom are generated per material (T09), so the
-// source is the material and source_id is the material ID.
-const InquiryTaskSourceObject = "material"
+// tasks split by requirement.bom are generated per chosen BOM line (T09), so
+// the source is the BOM line and source_id is the BOM line ID. The material
+// of the line decides which processing inquiry the task refers to.
+const InquiryTaskSourceObject = "bom"
 
 // FindProcessingMaterialInquiries returns, per material, the inquiry whose
 // status is still processing (询价中). The server allows at most one per

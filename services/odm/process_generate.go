@@ -488,9 +488,9 @@ func generateRequirementProcess(ctx context.Context, initiator *user_model.User,
 	fill := &SchemaFillContext{Doer: initiator, Requirement: requirement}
 	generated := 0
 	kept := make([]*ProcessInstanceItem, 0, len(items))
-	// T09: one material has one inquiry task per requirement, so only one
-	// item of a requirement may be split by the chosen BOM lines.
-	materialItem := ""
+	// T09: only one item of a requirement may be split by the chosen BOM
+	// lines (one inquiry task per line).
+	bomItem := ""
 	for _, item := range items {
 		sources, err := sourcesForProcessItem(ctx, fill, item)
 		if err != nil {
@@ -499,11 +499,11 @@ func generateRequirementProcess(ctx context.Context, initiator *user_model.User,
 		if len(sources) == 0 {
 			continue
 		}
-		if sources[0].Object == FillObjectMaterial {
-			if materialItem != "" {
-				return fmt.Errorf("行动项「%s」和「%s」都按 BOM 明细拆分；同一需求中一个物料只能有一个询价任务，请在模板中只保留一个按 requirement.bom 默认填入的行动项", materialItem, item.Title)
+		if sources[0].Object == FillObjectBOM {
+			if bomItem != "" {
+				return fmt.Errorf("行动项「%s」和「%s」都按 BOM 明细拆分；同一需求中只能有一个行动项按 BOM 明细生成询价任务，请在模板中只保留一个按 requirement.bom 默认填入的行动项", bomItem, item.Title)
 			}
-			materialItem = item.Title
+			bomItem = item.Title
 		}
 		for sourceIndex, source := range sources {
 			row := &odm_model.RequirementProcessItem{
@@ -529,10 +529,15 @@ func generateRequirementProcess(ctx context.Context, initiator *user_model.User,
 			if source.Object == FillObjectLead && source.ID > 0 && task.LeadID == 0 {
 				task.LeadID = source.ID
 			}
-			// T09: an inquiry task refers to the material's processing
-			// inquiry, or to a new one created here.
-			if source.Object == FillObjectMaterial && source.ID > 0 {
-				inquiryID, err := linkTaskMaterialInquiry(ctx, initiator, source.ID, task.TaskTitle)
+			// T09: an inquiry task of a BOM line refers to the processing
+			// inquiry of the line's material, or to a new one created here;
+			// lines of the same material share that inquiry.
+			if source.Object == FillObjectBOM && source.ID > 0 {
+				materialID, err := requirementBOMLineMaterialID(ctx, requirement.ID, source.ID)
+				if err != nil {
+					return fmt.Errorf("生成行动项「%s」失败：%w", item.Title, err)
+				}
+				inquiryID, err := linkTaskMaterialInquiry(ctx, initiator, materialID, task.TaskTitle)
 				if err != nil {
 					return fmt.Errorf("生成行动项「%s」失败：%w", item.Title, err)
 				}
