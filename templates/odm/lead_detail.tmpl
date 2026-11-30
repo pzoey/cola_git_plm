@@ -1,29 +1,30 @@
 {{template "base/head" .}}
 
-<div role="main" aria-label="线索详情" class="page-content odm-page odm-project-detail-page odm-lead-detail-page">
+<div role="main" aria-label="线索详情" class="page-content odm-page odm-project-detail-page odm-compact-detail odm-lead-detail-page">
 	<div class="ui container">
 		{{template "base/alert" .}}
 
 		<nav class="odm-breadcrumb" aria-label="面包屑">
-			<a href="{{AppSubUrl}}/odm">工作台</a>
-			<span class="sep">/</span>
-			<a href="{{AppSubUrl}}/odm/leads">线索</a>
-			<span class="sep">/</span>
+			<span class="odm-breadcrumb-group">销售管理</span>
+			<span class="sep" aria-hidden="true">/</span>
+			<a href="{{AppSubUrl}}/odm/leads">线索管理</a>
+			<span class="sep" aria-hidden="true">/</span>
 			<span aria-current="page">{{.Lead.LeadCode}}</span>
 		</nav>
 
 		<header class="odm-detail-header odm-project-detail-heading">
 			<div class="odm-page-header-main">
-				<div class="odm-detail-code"><span class="odm-project-code-label">线索编号</span><code>{{.Lead.LeadCode}}</code></div>
 				<h1 class="odm-detail-title">{{.Lead.Name}}</h1>
 				<div class="odm-detail-meta">
 					<span class="odm-project-status is-state">{{.Lead.StatusLabel}}</span>
+					<span class="odm-detail-code"><span class="odm-project-code-label">线索编号</span><code>{{.Lead.LeadCode}}</code></span>
 					{{if .Lead.CustomerName}}<span>客户 <a href="{{AppSubUrl}}/odm/customers/{{.Lead.CustomerID}}">{{.Lead.CustomerName}}</a></span>{{end}}
 					{{if .Lead.OwnerName}}<span>负责人 {{.Lead.OwnerName}}</span>{{end}}
 				</div>
 			</div>
 			<div class="odm-page-actions odm-project-detail-actions">
-				<a class="ui button" href="{{AppSubUrl}}/odm/leads/{{.Lead.ID}}/edit">编辑线索</a>
+				<a class="ui primary button" href="{{AppSubUrl}}/odm/requirements/new?lead_id={{.Lead.ID}}">{{svg "octicon-plus"}} 登记需求</a>
+				<a class="ui button" href="{{AppSubUrl}}/odm/leads/{{.Lead.ID}}/edit">{{svg "octicon-pencil"}} 编辑线索</a>
 				<a class="odm-project-back-link" href="{{AppSubUrl}}/odm/leads">{{svg "octicon-arrow-left"}} 返回线索</a>
 			</div>
 		</header>
@@ -321,7 +322,6 @@
 			<aside class="odm-layout-side">
 				<section class="ui segment odm-panel odm-requirement-panel">
 					<div class="odm-panel-header"><h2 class="odm-panel-title">线索概览</h2></div>
-					<div class="odm-requirement-side-row"><div class="odm-requirement-side-label">状态</div><div class="odm-requirement-side-value"><span class="ui mini label">{{.Lead.StatusLabel}}</span></div></div>
 					<div class="odm-requirement-side-row"><div class="odm-requirement-side-label">分支 / 配置版本</div><div class="odm-requirement-side-value">{{if .ProductPlan.CanRead}}{{.ProductPlan.Total}}{{else}}—{{end}}</div></div>
 					<div class="odm-requirement-side-row"><div class="odm-requirement-side-label">需求</div><div class="odm-requirement-side-value"><a href="{{.Link}}?tab=requirements">{{.RequirementTotal}}</a></div></div>
 					<div class="odm-requirement-side-row"><div class="odm-requirement-side-label">工作任务</div><div class="odm-requirement-side-value"><a href="{{.Link}}?tab=tasks">{{.TaskTotal}}</a></div></div>
@@ -330,9 +330,7 @@
 				<section class="ui segment odm-panel odm-requirement-panel">
 					<div class="odm-panel-header"><h2 class="odm-panel-title">常用操作</h2></div>
 					<div class="odm-lead-side-actions">
-						<a class="ui primary fluid button" href="{{AppSubUrl}}/odm/requirements/new?lead_id={{.Lead.ID}}">{{svg "octicon-plus"}} 登记需求</a>
-						<a class="ui fluid button tw-mt-2" href="{{.Link}}?tab=followups">{{svg "octicon-comment"}} 记录进展</a>
-						<a class="ui fluid button tw-mt-2" href="{{AppSubUrl}}/odm/leads/{{.Lead.ID}}/edit">{{svg "octicon-pencil"}} 编辑线索</a>
+						<a class="ui fluid button" href="{{.Link}}?tab=followups">{{svg "octicon-comment"}} 记录进展</a>
 						{{if .Lead.ProjectID}}<a class="ui fluid basic button tw-mt-2" href="{{AppSubUrl}}/odm/projects/{{.Lead.ProjectID}}?tab=leads">{{svg "octicon-arrow-left"}} 返回机会点</a>{{end}}
 					</div>
 				</section>
@@ -419,6 +417,7 @@
 @media(max-width:900px){.odm-lead-detail-page .odm-tab-menu .item{padding:10px !important}.odm-lead-detail-page .ui.bottom.attached.segment{padding:14px}}
 @media(max-width:600px){.odm-lead-detail-page .odm-requirement-panel{padding:14px}}
 </style>
+{{template "odm/detail_compact_style" .}}
 {{template "base/footer" .}}
 
 
