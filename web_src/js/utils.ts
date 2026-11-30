@@ -202,10 +202,10 @@ export function toggleFullScreen(fullScreenEl: HTMLElement, isFullScreen: boolea
   // hide other elements
   const headerEl = document.querySelector('#navbar')!;
   const contentEl = document.querySelector('.page-content')!;
-  const footerEl = document.querySelector('.page-footer')!;
+  const footerEl = document.querySelector('.page-footer'); // the public footer is not rendered
   toggleElem(headerEl, !isFullScreen);
   toggleElem(contentEl, !isFullScreen);
-  toggleElem(footerEl, !isFullScreen);
+  if (footerEl) toggleElem(footerEl, !isFullScreen);
 
   const sourceParentEl = sourceParentSelector ? document.querySelector(sourceParentSelector)! : contentEl;
   const outerEl = document.querySelector('.full.height')!;

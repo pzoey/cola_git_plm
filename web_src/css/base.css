@@ -419,7 +419,7 @@ a.label,
 
 .full.height {
   flex-grow: 1;
-  padding-bottom: var(--page-space-bottom);
+  padding-bottom: 0; /* the public footer is hidden, so no space is kept for it */
 }
 
 .status-page-error {
