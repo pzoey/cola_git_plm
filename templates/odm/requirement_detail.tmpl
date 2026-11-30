@@ -33,6 +33,15 @@
 }
 .odm-requirement-detail-page .odm-rich-content{overflow-wrap:anywhere;white-space:pre-wrap;line-height:1.7}
 .odm-rich-content p,.odm-rich-content div{margin:0 0 .7em}.odm-rich-content ul{list-style:disc;padding-left:1.8em}.odm-rich-content ol{list-style:decimal;padding-left:1.8em}
+.odm-requirement-detail-page .odm-requirement-overview{margin:14px 0 0;padding:16px 20px}
+.odm-requirement-detail-page .odm-requirement-overview-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 18px;margin:10px 0 0}
+.odm-requirement-detail-page .odm-requirement-overview-grid dt{margin-bottom:4px;color:var(--color-text-light);font-size:12px}
+.odm-requirement-detail-page .odm-requirement-overview-grid dd{margin:0;overflow-wrap:anywhere}
+.odm-requirement-detail-page .odm-requirement-overview-note{margin-top:4px;color:var(--color-text-light);font-size:12px}
+.odm-requirement-detail-page .odm-requirement-overview-note.is-ok{color:var(--color-green)}
+.odm-requirement-detail-page .odm-requirement-overview-note.is-warn{color:var(--color-orange)}
+@media(max-width:900px){.odm-requirement-detail-page .odm-requirement-overview-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.odm-requirement-detail-page .odm-requirement-overview-grid{grid-template-columns:minmax(0,1fr)}}
 .odm-requirement-attachment-list{list-style:none;margin:0;padding:0}.odm-requirement-attachment-list li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid #edf0f5;overflow-wrap:anywhere}.odm-requirement-attachment-list li>div{min-width:0}.odm-requirement-attachment-list .button{flex-shrink:0}
 </style>
 	<div class="ui container">
@@ -86,6 +95,44 @@
 				<a class="ui button" href="{{AppSubUrl}}/odm/requirements">{{svg "octicon-arrow-left"}} 返回需求库</a>
 			</div>
 		</header>
+
+		<section class="ui segment odm-requirement-overview" aria-labelledby="odm-requirement-overview-title">
+			<h2 class="odm-panel-title" id="odm-requirement-overview-title">办理概况</h2>
+			<dl class="odm-requirement-overview-grid">
+				<div>
+					<dt>需求评审</dt>
+					<dd>{{if .RequirementApproval}}{{if .RequirementApproval.InstanceID}}<a href="{{AppSubUrl}}/-/approvals/{{.RequirementApproval.InstanceID}}">{{.RequirementApproval.Label}}</a>{{else}}{{.RequirementApproval.Label}}{{end}} · {{end}}记录{{if .Requirement.IsApproved}}已生效{{else}}未生效{{end}}
+						<div class="odm-requirement-overview-note {{if .RequirementReleaseApproved}}is-ok{{else}}is-warn{{end}}">{{if .RequirementReleaseApproved}}需求已审批通过，满足启动条件的行动项可正式下达{{else}}需求未审批通过，计划中的行动项暂不能下达{{end}}</div>
+					</dd>
+				</div>
+				<div>
+					<dt>需求性质</dt>
+					<dd>{{if .RequirementHeritage}}{{.RequirementHeritage.NatureLabel}}{{else if .Requirement.IsChange}}变更{{else}}新增{{end}}
+						{{if and .RequirementHeritage .RequirementHeritage.IsChange}}
+						<div class="odm-requirement-overview-note">原需求
+							{{if and .RequirementHeritage.Source .RequirementHeritage.Source.Readable}}<a href="{{.RequirementHeritage.Source.URL}}">{{if .RequirementHeritage.Source.RequirementCode}}{{.RequirementHeritage.Source.RequirementCode}} · {{end}}{{.RequirementHeritage.Source.Title}}</a>
+							{{else if .RequirementHeritage.Source}}{{if .RequirementHeritage.Source.RequirementCode}}{{.RequirementHeritage.Source.RequirementCode}} · {{end}}{{.RequirementHeritage.Source.Title}}{{if .RequirementHeritage.Source.UnavailableText}}（{{.RequirementHeritage.Source.UnavailableText}}）{{end}}
+							{{else}}未关联{{end}}
+						</div>
+						{{end}}
+					</dd>
+				</div>
+				{{if .RequirementHeritage}}
+				<div>
+					<dt>配置版本</dt>
+					<dd>需求 Schema {{if .RequirementHeritage.SchemaVersion}}v{{.RequirementHeritage.SchemaVersion}}{{else}}无扩展字段版本{{end}} · 行动项模板 {{if .RequirementHeritage.TemplateVersion}}v{{.RequirementHeritage.TemplateVersion}}{{if .RequirementHeritage.TemplateName}}「{{.RequirementHeritage.TemplateName}}」{{end}}{{else}}未保存{{end}}
+						<div class="odm-requirement-overview-note">{{if .RequirementHeritage.IsChange}}沿用原需求{{else}}登记时启用版本{{end}}</div>
+					</dd>
+				</div>
+				<div>
+					<dt>行动项</dt>
+					<dd>已确认 {{len .RequirementHeritage.Kept}} 项 · 全部任务 <a href="{{.Link}}?tab=tasks#odm-requirement-tasks">{{.TaskTotal}}</a> 项 · <a href="{{.Link}}?tab=tasks#odm-requirement-skipped">已跳过 {{len .RequirementHeritage.Skipped}} 项</a>
+						<div class="odm-requirement-overview-note">询价项按 BOM 明细拆分为多个任务；手工添加的行动项计入全部任务。</div>
+					</dd>
+				</div>
+				{{end}}
+			</dl>
+		</section>
 
 		<div class="odm-layout">
 			<div class="odm-layout-main">
@@ -158,6 +205,10 @@
 									{{range $t := .RequirementTasks}}
 										<tr>
 											<td><a href="{{AppSubUrl}}/odm/tasks/{{$t.ID}}">{{$t.TaskTitle}}</a><div class="text grey tw-text-xs"><code>{{$t.TaskCode}}</code>{{if $t.ProcessTitle}} · {{$t.ProcessTitle}}{{end}}</div>
+												{{with index $.RequirementTaskSources $t.ID}}
+													<div class="text grey tw-text-xs">BOM：<a href="{{AppSubUrl}}/odm/materials/{{.MaterialID}}">{{.MaterialLabel}}</a>{{range .Lines}} · {{if .Readable}}{{if .BOMURL}}<a href="{{.BOMURL}}">{{.VersionLabel}}</a>{{else}}{{.VersionLabel}}{{end}} · 用量 {{.Quantity}} {{.Unit}}{{else}}无权查看的配置版本{{end}}{{if .Removed}}（该明细已被后续工程变更移除）{{end}}{{else}} · 未找到关联的 BOM 明细{{end}}</div>
+													<div class="text grey tw-text-xs">询价单：{{if .InquiryCode}}<a href="{{.InquiryURL}}">{{.InquiryCode}}</a>（{{.InquiryStatus}}）{{else if .InquiryID}}关联的询价单无法读取{{else}}未关联询价单{{end}}</div>
+												{{end}}
 												{{if $t.StartCheck}}
 													{{if $t.StartCheck.Ready}}<div class="text green tw-text-xs">{{svg "octicon-check-circle" 12}} 启动条件已满足</div>
 													{{else}}<div class="text orange tw-text-xs">{{svg "octicon-stop" 12}} 启动条件未满足：{{range $i, $r := $t.StartCheck.Unmet}}{{if $i}}；{{end}}{{$r.Text}}{{end}}</div>{{end}}
@@ -193,6 +244,25 @@
 					{{else}}
 						<div class="odm-empty"><div class="odm-empty-title">该需求还没有行动项</div><div class="odm-empty-desc">{{if .CanAddRequirementTask}}点击「添加行动项」安排第一项工作。{{else}}需求已关闭，不能再添加行动项。{{end}}</div></div>
 					{{end}}
+					<section class="tw-mt-4" id="odm-requirement-skipped" aria-labelledby="odm-requirement-skipped-title">
+						<div class="odm-panel-header"><h3 class="odm-panel-title" id="odm-requirement-skipped-title">已跳过的行动项</h3></div>
+						{{if and .RequirementHeritage .RequirementHeritage.IsChange}}
+							{{if .RequirementHeritage.Skipped}}
+							<div class="odm-table-wrap">
+								<table class="ui very basic table">
+									<thead><tr><th>行动项</th><th>跳过原因</th></tr></thead>
+									<tbody>
+										{{range .RequirementHeritage.Skipped}}<tr><td>{{if .Title}}{{.Title}}{{else}}{{.Key}}{{end}}</td><td>{{if .Reason}}{{.Reason}}{{else}}<span class="odm-requirement-empty">未记录原因</span>{{end}}</td></tr>{{end}}
+									</tbody>
+								</table>
+							</div>
+							{{else}}
+							<p class="odm-requirement-empty">无跳过行动项</p>
+							{{end}}
+						{{else}}
+							<p class="odm-requirement-empty">新增需求登记时未勾选的模板项不生成任务，也不记录原因</p>
+						{{end}}
+					</section>
 				</div>
 				{{end}}
 
@@ -443,13 +513,16 @@
 							{{end}}
 						</div>
 					</div>
+					{{end}}
+					{{if .RequirementHeritage}}
 					<div class="odm-requirement-side-row">
-						<div class="odm-requirement-side-label">继承配置</div>
+						<div class="odm-requirement-side-label">{{if .RequirementHeritage.IsChange}}继承配置{{else}}配置版本{{end}}</div>
 						<div class="odm-requirement-side-value">
 							需求 Schema {{if .RequirementHeritage.SchemaVersion}}v{{.RequirementHeritage.SchemaVersion}}{{else}}无扩展字段版本{{end}}
 							<div class="text grey tw-text-xs tw-mt-1">行动项模板 {{if .RequirementHeritage.TemplateVersion}}v{{.RequirementHeritage.TemplateVersion}}{{else}}未保存{{end}}{{if .RequirementHeritage.TemplateName}} · {{.RequirementHeritage.TemplateName}}{{end}}</div>
 						</div>
 					</div>
+					{{if .RequirementHeritage.IsChange}}
 					<div class="odm-requirement-side-row">
 						<div class="odm-requirement-side-label">跳过行动项</div>
 						<div class="odm-requirement-side-value">
@@ -464,6 +537,7 @@
 							{{end}}
 						</div>
 					</div>
+					{{end}}
 					{{end}}
 					<div class="odm-requirement-side-row">
 						<div class="odm-requirement-side-label">需求分类</div>

@@ -4,6 +4,7 @@
 package odm
 
 import (
+	"fmt"
 	"html/template"
 	"net/http"
 	"strconv"
@@ -266,6 +267,13 @@ func RequirementDetail(ctx *context.Context) {
 		return
 	}
 	ctx.Data["RequirementApproval"] = approval
+	// T16: the same check that gates release, shown once on the overview.
+	releaseApproved, err := odm_service.IsRequirementApprovedForRelease(ctx, item)
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+	ctx.Data["RequirementReleaseApproved"] = releaseApproved
 	changes, err := odm_service.ListRequirementChanges(ctx, item.ID, 20)
 	if err != nil {
 		ctx.ServerErrorAuto(err)
@@ -292,6 +300,7 @@ func RequirementDetail(ctx *context.Context) {
 			return
 		}
 		ctx.Data["RequirementTasks"] = tasks
+		ctx.Data["RequirementTaskSources"] = requirementTaskSources(ctx, tasks)
 		activeTotal = total
 	case requirementTabLeads:
 		linkableLeads, err := odm_service.ListLinkableLeadsForRequirement(ctx, ctx.Doer, item)
@@ -325,6 +334,86 @@ func RequirementDetail(ctx *context.Context) {
 	ctx.Data["Page"] = context.NewPagerBuilder(ctx).TotalCount(activeTotal).PerPageLimit(pageSize).CurPage(page).Build()
 	ctx.Data["CanAddRequirementTask"] = item.Status != odm_model.RequirementStatusClosed
 	ctx.HTML(http.StatusOK, tplRequirementDetail)
+}
+
+// requirementTaskSourceView is the BOM source and material inquiry of one
+// row on the requirement's action item tab (T09/T16). It does not embed a
+// model pointer.
+type requirementTaskSourceView struct {
+	MaterialID    int64
+	MaterialLabel string
+	Lines         []*requirementTaskSourceLine
+	InquiryID     int64
+	InquiryCode   string
+	InquiryStatus string
+	InquiryURL    string
+}
+
+// requirementTaskSourceLine is one BOM line of a task source. BOMURL points
+// at the line on the product BOM tab; it has no anchor when the line was
+// removed and is empty when the version cannot be read.
+type requirementTaskSourceLine struct {
+	VersionLabel string
+	Quantity     string
+	Unit         string
+	Readable     bool
+	Removed      bool
+	BOMURL       string
+}
+
+// requirementTaskSources reads the BOM source of the tasks on the current
+// page that were generated from requirement.bom (source bom or material),
+// with the existing GetTaskSourceMaterial.
+func requirementTaskSources(ctx *context.Context, tasks []*odm_service.RequirementTaskItem) map[int64]*requirementTaskSourceView {
+	sources := make(map[int64]*requirementTaskSourceView)
+	for _, item := range tasks {
+		if item == nil || item.ProjectTaskItem == nil || item.ProjectTaskItem.ProjectTask == nil {
+			continue
+		}
+		task := item.ProjectTaskItem.ProjectTask
+		if task.SourceObject != odm_service.FillObjectBOM && task.SourceObject != odm_service.FillObjectMaterial {
+			continue
+		}
+		material := odm_service.GetTaskSourceMaterial(ctx, ctx.Doer, task)
+		if material == nil {
+			continue
+		}
+		view := &requirementTaskSourceView{MaterialID: material.MaterialID, Lines: []*requirementTaskSourceLine{}}
+		switch {
+		case material.MaterialName != "":
+			view.MaterialLabel = material.MaterialName
+		case material.MaterialCode != "":
+			view.MaterialLabel = material.MaterialCode
+		default:
+			view.MaterialLabel = fmt.Sprintf("物料 #%d", material.MaterialID)
+		}
+		for _, line := range material.Lines {
+			if line == nil {
+				continue
+			}
+			row := &requirementTaskSourceLine{
+				VersionLabel: line.VersionLabel, Quantity: line.Quantity, Unit: line.Unit,
+				Readable: line.VersionReadable, Removed: line.Removed,
+			}
+			if line.VersionReadable && line.ProductID > 0 && line.VersionID > 0 {
+				row.BOMURL = fmt.Sprintf("%s/odm/products/%d?version_id=%d&tab=bom", setting.AppSubURL, line.ProductID, line.VersionID)
+				if !line.Removed && line.BOMID > 0 {
+					row.BOMURL += fmt.Sprintf("#odm-bom-line-%d", line.BOMID)
+				}
+			}
+			view.Lines = append(view.Lines, row)
+		}
+		if material.Inquiry != nil {
+			view.InquiryID = material.Inquiry.ID
+			view.InquiryCode = material.Inquiry.InquiryCode
+			view.InquiryStatus = material.Inquiry.StatusLabel()
+			view.InquiryURL = fmt.Sprintf("%s/odm/inquiries/%d?from=task&task_id=%d", setting.AppSubURL, material.Inquiry.ID, task.ID)
+		} else if task.MaterialInquiryID > 0 {
+			view.InquiryID = task.MaterialInquiryID
+		}
+		sources[task.ID] = view
+	}
+	return sources
 }
 
 // Requirement detail tabs (T16, same pattern as the lead detail).
