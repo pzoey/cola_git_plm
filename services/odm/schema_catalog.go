@@ -18,7 +18,33 @@ import (
 const (
 	FieldSourceCommon    = "common"
 	FieldSourceExtension = "extension"
+	// FieldSourceComputed is a read-only judgement derived from other
+	// requirement fields. It may only be used in start conditions; it is
+	// never stored in ext_json and never written by a form.
+	FieldSourceComputed = "computed"
 )
+
+// The purchase check judgement (V2.18): it is in the requirement catalog only
+// when the schema has both the boolean needs_purchase_check and the select
+// purchase_status. Satisfied means the assessment chose "no", or chose "yes"
+// and purchase_status is done; empty means not assessed yet.
+const (
+	ProcessComputedPurchaseCheck      = "purchase_check_satisfied"
+	processPurchaseCheckNeedKey       = "needs_purchase_check"
+	processPurchaseCheckStatusKey     = "purchase_status"
+	processPurchaseCheckStatusDone    = "done"
+	processComputedPurchaseCheckLabel = "采购核查已满足"
+)
+
+// purchaseCheckApplies reports whether the schema has the two fields the
+// purchase check judgement is derived from, with the expected controls.
+func purchaseCheckApplies(doc *SchemaDocument) bool {
+	if doc == nil {
+		return false
+	}
+	need, status := doc.Field(processPurchaseCheckNeedKey), doc.Field(processPurchaseCheckStatusKey)
+	return need != nil && need.Control == SchemaControlBoolean && status != nil && status.Control == SchemaControlSelect
+}
 
 // Condition operators of the first version (SDD §26.3).
 const (
@@ -282,6 +308,12 @@ func BuildFieldCatalog(objectType string, category *SchemaCategory, version int,
 			Key: field.Key, Label: field.Label, Type: field.Control, Source: FieldSourceExtension,
 			Options: append([]SchemaOption(nil), field.Options...), Nullable: !field.Required,
 			Operators: OperatorsForFieldType(field.Control),
+		})
+	}
+	if objectType == odm_model.SchemaObjectRequirement && purchaseCheckApplies(doc) && catalog.Field(ProcessComputedPurchaseCheck) == nil {
+		catalog.Fields = append(catalog.Fields, &FieldCatalogEntry{
+			Key: ProcessComputedPurchaseCheck, Label: processComputedPurchaseCheckLabel, Type: SchemaControlBoolean,
+			Source: FieldSourceComputed, Nullable: true, Operators: OperatorsForFieldType(SchemaControlBoolean),
 		})
 	}
 	return catalog, nil

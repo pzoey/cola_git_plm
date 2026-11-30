@@ -127,7 +127,7 @@
 										<td><code>{{.Key}}</code></td>
 										<td>{{.Label}}</td>
 										<td>{{.Type}}</td>
-										<td>{{if eq .Source "common"}}公共{{else}}扩展{{end}}</td>
+										<td>{{if eq .Source "common"}}公共{{else if eq .Source "computed"}}只读判定{{else}}扩展{{end}}</td>
 										<td>{{if .Nullable}}是{{else}}否{{end}}</td>
 										<td>{{range $i, $o := .Options}}{{if $i}}、{{end}}{{$o.Label}}{{end}}</td>
 										<td>{{StringUtils.Join .Operators ", "}}</td>

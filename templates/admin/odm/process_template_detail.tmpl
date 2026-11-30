@@ -83,6 +83,8 @@
 								<div class="odm-schema-help">
 									每个行动项：<code>key</code>、<code>title</code>、<code>task_type</code>（任务分类编码）、可选 <code>work_goal</code>、<code>acceptance_criteria</code>、<code>suggested_role</code>、<code>assignee</code>（requirement_owner / creator / user，user 需 <code>assignee_user_id</code>）、<code>start_offset_days</code>、<code>due_offset_days</code>、
 									<code>start_conditions</code>（<code>{"field":"键","operator":"运算符","value":值}</code>，多个条件同时满足）、<code>complete_task_fields</code>、<code>complete_requirement_fields</code>（字段键数组）。顺序按数组顺序。保存时补全字段名称、来源和类型快照。
+									可选顶层 <code>"initiation":{"fields":[{"key":"...","required":true}]}</code>：决定需求登记（发起）填写哪些扩展字段、顺序与是否必填；行动项回填的执行结果字段不得列入；Schema 全局 required 中的字段必须列入发起并标为必填。不写 initiation 时按整份 Schema 登记。
+									当需求 Schema 同时有 <code>needs_purchase_check</code>（布尔）和 <code>purchase_status</code>（单选）时，字段目录含只读判定 <code>purchase_check_satisfied</code>（采购核查已满足），只能用于启动条件，例如 <code>{"field":"purchase_check_satisfied","operator":"eq","value":true}</code>。
 								</div>
 							</div>
 							<div class="field">
@@ -120,7 +122,7 @@
 									<td><code>{{.Key}}</code></td>
 									<td>{{.Label}}</td>
 									<td>{{.Type}}</td>
-									<td>{{if eq .Source "common"}}公共{{else}}扩展{{end}}</td>
+									<td>{{if eq .Source "common"}}公共{{else if eq .Source "computed"}}只读判定{{else}}扩展{{end}}</td>
 									<td>{{StringUtils.Join .Operators ", "}}</td>
 								</tr>
 							{{end}}

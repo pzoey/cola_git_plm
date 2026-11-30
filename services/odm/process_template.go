@@ -126,10 +126,66 @@ type ProcessItem struct {
 	CompleteRequirementFields []*ProcessFieldRef  `json:"complete_requirement_fields"`
 }
 
-// ProcessTemplateConfig is the content of one template version.
+// ProcessInitiationField is one field the requester fills when registering
+// the requirement (V2.18 固定发起). Required decides the form and the save;
+// it must be true for every key in the schema's global required list.
+type ProcessInitiationField struct {
+	Key      string `json:"key"`
+	Required bool   `json:"required"`
+}
+
+// ProcessInitiation lists the registration fields in form order. Fields
+// written back by action items (complete_requirement_fields) are results and
+// never part of it.
+type ProcessInitiation struct {
+	Fields []*ProcessInitiationField `json:"fields"`
+}
+
+// ProcessTemplateConfig is the content of one template version. Initiation
+// is optional: nil (absent or null in JSON) keeps the full-schema behavior of
+// earlier versions, and is omitted again when marshaled, so stored V1
+// content round-trips unchanged.
 type ProcessTemplateConfig struct {
-	Name  string         `json:"name"`
-	Items []*ProcessItem `json:"items"`
+	Name       string             `json:"name"`
+	Initiation *ProcessInitiation `json:"initiation,omitempty"`
+	Items      []*ProcessItem     `json:"items"`
+}
+
+// HasInitiation reports whether the version fixes the registration fields.
+func (c *ProcessTemplateConfig) HasInitiation() bool {
+	return c != nil && c.Initiation != nil
+}
+
+// InitiationField returns the registration field with the key, or nil.
+func (c *ProcessTemplateConfig) InitiationField(key string) *ProcessInitiationField {
+	if !c.HasInitiation() {
+		return nil
+	}
+	for _, field := range c.Initiation.Fields {
+		if field != nil && field.Key == key {
+			return field
+		}
+	}
+	return nil
+}
+
+// ResultFieldItem returns the action item whose completion writes back the
+// requirement extension field, or nil.
+func (c *ProcessTemplateConfig) ResultFieldItem(key string) *ProcessItem {
+	if c == nil {
+		return nil
+	}
+	for _, item := range c.Items {
+		if item == nil {
+			continue
+		}
+		for _, ref := range item.CompleteRequirementFields {
+			if ref != nil && ref.Key == key && ref.Source == FieldSourceExtension {
+				return item
+			}
+		}
+	}
+	return nil
 }
 
 // Item returns the item with the key, or nil.
@@ -249,10 +305,114 @@ func normalizeProcessTemplateConfigAt(ctx context.Context, requirementTypeID int
 		item.SortOrder = (index + 1) * 10
 		errs = append(errs, normalizeProcessItem(ctx, requirementCatalog, item, label)...)
 	}
+	if cfg.Initiation != nil {
+		errs = append(errs, normalizeProcessInitiation(ctx, requirementTypeID, requirementCatalog, cfg)...)
+	}
 	if len(errs) > 0 {
 		return nil, 0, errs
 	}
 	return cfg, requirementCatalog.SchemaVersion, nil
+}
+
+// normalizeProcessInitiation checks the optional registration fields
+// (V2.18). It runs only when the template has initiation, after the items
+// were normalized, so templates without it (including V1 with a field
+// written back by two items) save and publish exactly as before:
+//   - every key is an extension field of the bound schema version, listed once;
+//   - no extension field is both a registration field and a result field
+//     (complete_requirement_fields), or a result field of two items;
+//   - the schema's global required keys are registration fields marked
+//     required, and never result fields;
+//   - result fields have no auto-fill, so registering never pre-fills them.
+func normalizeProcessInitiation(ctx context.Context, requirementTypeID int64, catalog *FieldCatalog, cfg *ProcessTemplateConfig) SchemaErrors {
+	errs := SchemaErrors{}
+	if cfg.Initiation.Fields == nil {
+		cfg.Initiation.Fields = []*ProcessInitiationField{}
+	}
+	var doc *SchemaDocument
+	if catalog.SchemaVersion > 0 {
+		loaded, _, err := LoadSchemaDocument(ctx, odm_model.SchemaObjectRequirement, requirementTypeID, catalog.SchemaVersion)
+		if err != nil {
+			return append(errs, fmt.Sprintf("发起字段：读取需求分类 Schema v%d 失败：%s", catalog.SchemaVersion, err.Error()))
+		}
+		doc = loaded
+	}
+	if len(cfg.Initiation.Fields) > processMaxFields {
+		errs = append(errs, fmt.Sprintf("发起字段不能超过 %d 个", processMaxFields))
+	}
+
+	// Result fields: extension fields written back by an action item.
+	resultOwner := map[string]string{}
+	for _, item := range cfg.Items {
+		if item == nil {
+			continue
+		}
+		for _, ref := range item.CompleteRequirementFields {
+			if ref == nil {
+				continue
+			}
+			entry := catalog.Field(ref.Key)
+			if entry == nil || entry.Source != FieldSourceExtension {
+				continue
+			}
+			if owner, ok := resultOwner[ref.Key]; ok && owner != item.Key {
+				errs = append(errs, fmt.Sprintf("需求字段 %q 同时由行动项 %q 和 %q 回填；有发起字段时每个结果字段只能由一个行动项回填", ref.Key, owner, item.Key))
+				continue
+			}
+			resultOwner[ref.Key] = item.Key
+		}
+	}
+
+	seen := map[string]bool{}
+	for i, field := range cfg.Initiation.Fields {
+		if field == nil {
+			errs = append(errs, fmt.Sprintf("第 %d 个发起字段为空", i+1))
+			continue
+		}
+		field.Key = strings.TrimSpace(field.Key)
+		if seen[field.Key] {
+			errs = append(errs, fmt.Sprintf("发起字段 %q 重复", field.Key))
+			continue
+		}
+		seen[field.Key] = true
+		entry := catalog.Field(field.Key)
+		if entry == nil {
+			errs = append(errs, fmt.Sprintf("发起字段 %q 不在该需求分类的字段目录中（Schema v%d）", field.Key, catalog.SchemaVersion))
+			continue
+		}
+		if entry.Source != FieldSourceExtension || doc == nil || doc.Field(field.Key) == nil {
+			errs = append(errs, fmt.Sprintf("发起字段 %q（%s）只能是需求分类 Schema 的扩展字段，公共字段和只读判定不能列入", field.Key, entry.Label))
+			continue
+		}
+		if owner, ok := resultOwner[field.Key]; ok {
+			errs = append(errs, fmt.Sprintf("需求字段 %q 已由行动项 %q 回填，是执行结果，不能同时列为发起字段", field.Key, owner))
+		}
+	}
+
+	if doc != nil {
+		for _, field := range doc.Fields {
+			if owner, ok := resultOwner[field.Key]; ok {
+				if field.Required {
+					errs = append(errs, fmt.Sprintf("需求字段 %q 由行动项 %q 回填，是执行结果，不能列入 Schema 全局 required", field.Key, owner))
+				}
+				if field.AutoFill {
+					errs = append(errs, fmt.Sprintf("需求字段 %q 由行动项 %q 回填，是执行结果，不能配置默认填入", field.Key, owner))
+				}
+				continue
+			}
+			if !field.Required {
+				continue
+			}
+			initiation := cfg.InitiationField(field.Key)
+			switch {
+			case initiation == nil:
+				errs = append(errs, fmt.Sprintf("需求字段 %q 在 Schema 全局 required 中，必须列入发起字段并标为必填", field.Key))
+			case !initiation.Required:
+				errs = append(errs, fmt.Sprintf("需求字段 %q 在 Schema 全局 required 中，发起字段里也必须标为必填（required: true）", field.Key))
+			}
+		}
+	}
+	return errs
 }
 
 func normalizeProcessItem(ctx context.Context, requirementCatalog *FieldCatalog, item *ProcessItem, label string) SchemaErrors {
@@ -383,6 +543,10 @@ func normalizeProcessFieldRefs(catalog *FieldCatalog, refs []*ProcessFieldRef, e
 		entry := catalog.Field(ref.Key)
 		if entry == nil {
 			errs = append(errs, fmt.Sprintf("%s %q 不在%s分类「%s」的字段目录中（Schema v%d）", label, ref.Key, SchemaObjectLabel(catalog.ObjectType), catalog.CategoryName, catalog.SchemaVersion))
+			continue
+		}
+		if entry.Source == FieldSourceComputed {
+			errs = append(errs, fmt.Sprintf("%s %q（%s）是只读判定，只能用于启动条件，不能回填", label, ref.Key, entry.Label))
 			continue
 		}
 		if entry.Source == FieldSourceCommon && !editableCommon[entry.Key] {

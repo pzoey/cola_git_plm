@@ -143,7 +143,7 @@ func EvaluateProcessConditions(ctx context.Context, conditions []*ProcessConditi
 	}
 	needExt := false
 	for _, cond := range conditions {
-		needExt = needExt || cond.Source == FieldSourceExtension
+		needExt = needExt || cond.Source == FieldSourceExtension || cond.Source == FieldSourceComputed
 	}
 	values := loadProcessRequirementValues(ctx, requirement, needExt)
 	for _, cond := range conditions {
@@ -185,12 +185,70 @@ func evaluateProcessCondition(cond *ProcessCondition, values *processRequirement
 			return result
 		}
 		value, options = values.ext[cond.Key], field.Options
+	case FieldSourceComputed:
+		return evaluateComputedProcessCondition(cond, values, result)
 	default:
 		result.Problem = "字段来源未知，请联系管理员"
 		return result
 	}
 	result.Current = processDisplayValue(value, options)
 	met, err := compareProcessValue(cond.FieldType, cond.Operator, value, cond.Value)
+	if err != nil {
+		result.Problem = err.Error()
+		return result
+	}
+	result.Met = met
+	return result
+}
+
+// evaluateComputedProcessCondition evaluates the read-only purchase check
+// judgement (V2.18). Its value is a boolean derived from the requirement's
+// extension data: empty when needs_purchase_check is not filled (尚未评估),
+// true when it is false (不必需) or when it is true and purchase_status is
+// done, false otherwise. Missing fields, changed types or invalid data are
+// problems and never satisfied.
+func evaluateComputedProcessCondition(cond *ProcessCondition, values *processRequirementValues, result *ProcessConditionResult) *ProcessConditionResult {
+	if cond.Key != ProcessComputedPurchaseCheck {
+		result.Problem = "只读判定不可用，请联系管理员"
+		return result
+	}
+	if cond.FieldType != SchemaControlBoolean {
+		result.Problem = "字段类型已变化，请联系管理员"
+		return result
+	}
+	if values.extProblem != "" {
+		result.Problem = values.extProblem
+		return result
+	}
+	needField := values.doc.Field(processPurchaseCheckNeedKey)
+	statusField := values.doc.Field(processPurchaseCheckStatusKey)
+	if needField == nil || statusField == nil {
+		result.Problem = fmt.Sprintf("需求的 Schema v%d 缺少是否需要采购核查或采购核查字段，请联系管理员", values.requirement.SchemaVersion)
+		return result
+	}
+	if needField.Control != SchemaControlBoolean || statusField.Control != SchemaControlSelect {
+		result.Problem = "字段类型已变化，请联系管理员"
+		return result
+	}
+	var value any
+	switch need := values.ext[processPurchaseCheckNeedKey].(type) {
+	case nil:
+		result.Current = "尚未评估"
+	case bool:
+		if !need {
+			result.Current = "不必需"
+			value = true
+		} else {
+			status := values.ext[processPurchaseCheckStatusKey]
+			result.Current = processDisplayValue(status, statusField.Options)
+			text, _ := status.(string)
+			value = strings.TrimSpace(text) == processPurchaseCheckStatusDone
+		}
+	default:
+		result.Problem = "是否需要采购核查的取值不是布尔值，请联系管理员"
+		return result
+	}
+	met, err := compareProcessValue(SchemaControlBoolean, cond.Operator, value, cond.Value)
 	if err != nil {
 		result.Problem = err.Error()
 		return result
