@@ -85,6 +85,7 @@ func CreateRequirement(ctx context.Context, input RequirementInput) (*odm_model.
 		return nil, err
 	}
 	var category *odm_model.RequirementType
+	var inherited *inheritedProcess
 	if source != nil {
 		// The category is taken from the original requirement, even if that
 		// category has since been disabled.
@@ -93,7 +94,7 @@ func CreateRequirement(ctx context.Context, input RequirementInput) (*odm_model.
 			return nil, fmt.Errorf("请选择有效的需求分类")
 		}
 		input.RequirementTypeID, input.RequirementType = category.ID, category.Name
-		if _, err := loadInheritedProcess(ctx, source); err != nil {
+		if inherited, err = loadInheritedProcess(ctx, source); err != nil {
 			return nil, err
 		}
 		if input.Process == nil {
@@ -148,7 +149,28 @@ func CreateRequirement(ctx context.Context, input RequirementInput) (*odm_model.
 	for _, line := range inquiryBOMs {
 		fill.BOMIDs = append(fill.BOMIDs, line.ID)
 	}
-	extJSON, err := buildRequirementExt(ctx, fill, schemaDoc, input.RequirementTypeID, input)
+	// V2.18: when the template this requirement uses (the active one for a
+	// new requirement, the original's first-round template for a change)
+	// fixes the registration fields, only those are written.
+	var usedTemplate *odm_model.RequirementProcessTemplate
+	if inherited != nil {
+		usedTemplate = inherited.Template
+	} else if usedTemplate, err = odm_model.GetActiveRequirementProcessTemplate(ctx, input.RequirementTypeID); err != nil {
+		return nil, err
+	}
+	initiation, err := requirementTemplateInitiation(usedTemplate, schemaVersion)
+	if err != nil {
+		return nil, err
+	}
+	var extJSON string
+	if initiation != nil {
+		if inherited == nil && input.Process != nil && input.Process.TemplateID > 0 && input.Process.TemplateID != usedTemplate.ID {
+			return nil, fmt.Errorf("该需求分类的行动项模板已更新，请刷新页面后重试")
+		}
+		extJSON, err = buildRequirementInitiationExt(ctx, fill, schemaDoc, initiation, input.RequirementTypeID, input)
+	} else {
+		extJSON, err = buildRequirementExt(ctx, fill, schemaDoc, input.RequirementTypeID, input)
+	}
 	if err != nil {
 		return nil, err
 	}

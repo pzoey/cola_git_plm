@@ -92,7 +92,17 @@ func UpdateRequirement(ctx context.Context, doer *user_model.User, id int64, inp
 		if err != nil {
 			return fmt.Errorf("读取该需求的分类 Schema 版本失败：%w", err)
 		}
-		extJSON, err = buildRequirementExt(ctx, nil, doc, item.RequirementTypeID, input)
+		// V2.18: with the first-round template's initiation only the
+		// registration fields are edited and merged onto the stored data.
+		initiation, err := storedRequirementInitiation(ctx, item)
+		if err != nil {
+			return err
+		}
+		if initiation != nil {
+			extJSON, err = mergeRequirementInitiationExt(ctx, doc, initiation, item, input)
+		} else {
+			extJSON, err = buildRequirementExt(ctx, nil, doc, item.RequirementTypeID, input)
+		}
 		if err != nil {
 			return err
 		}

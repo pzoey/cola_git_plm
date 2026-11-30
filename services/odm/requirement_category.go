@@ -127,6 +127,210 @@ func buildRequirementExt(ctx context.Context, fill *SchemaFillContext, doc *Sche
 	return encodeExtJSON(normalized)
 }
 
+// requirementTemplateInitiation returns the parsed template config when the
+// template a requirement write uses fixes the registration fields (V2.18),
+// or nil when there is no template or it has no initiation: the caller then
+// keeps the full-schema behavior. With initiation the template must have
+// been checked against the schema version the write uses.
+func requirementTemplateInitiation(tpl *odm_model.RequirementProcessTemplate, schemaVersion int) (*ProcessTemplateConfig, error) {
+	if tpl == nil {
+		return nil, nil
+	}
+	cfg, err := ParseProcessTemplateConfig(tpl.ConfigJSON)
+	if err != nil {
+		return nil, fmt.Errorf("配置错误：行动项模板 v%d 无法解析：%w", tpl.Version, err)
+	}
+	if !cfg.HasInitiation() {
+		return nil, nil
+	}
+	if tpl.RequirementSchemaVersion != schemaVersion {
+		return nil, fmt.Errorf("配置错误：行动项模板 v%d 的发起字段按需求 Schema v%d 配置，与本次使用的 Schema v%d 不一致，请联系管理员配套启用", tpl.Version, tpl.RequirementSchemaVersion, schemaVersion)
+	}
+	return cfg, nil
+}
+
+// storedRequirementInitiation returns the initiation of the template the
+// requirement's first-round process instance was generated from, checked
+// against the schema version stored on the record. A requirement without an
+// instance has no initiation; an instance whose template cannot be read is a
+// configuration error.
+func storedRequirementInitiation(ctx context.Context, item *odm_model.ProjectRequirement) (*ProcessTemplateConfig, error) {
+	tpl, err := storedRequirementTemplate(ctx, item)
+	if err != nil {
+		return nil, err
+	}
+	return requirementTemplateInitiation(tpl, item.SchemaVersion)
+}
+
+// storedRequirementTemplate returns the template of the requirement's
+// first-round process instance (including a template no longer enabled), or
+// nil when the requirement has no instance.
+func storedRequirementTemplate(ctx context.Context, item *odm_model.ProjectRequirement) (*odm_model.RequirementProcessTemplate, error) {
+	if item == nil || item.ID <= 0 {
+		return nil, nil
+	}
+	instance, err := odm_model.GetRequirementProcessInstance(ctx, item.ID, processFirstRound)
+	if err != nil {
+		return nil, err
+	}
+	if instance == nil {
+		return nil, nil
+	}
+	tpl, err := inheritedProcessTemplate(ctx, item, instance)
+	if err != nil {
+		return nil, fmt.Errorf("配置错误：本需求保存的行动项模板 v%d 无法读取，请联系管理员（%s）", instance.TemplateVersion, err.Error())
+	}
+	return tpl, nil
+}
+
+// initiationDocument returns a schema document with only the registration
+// fields, in initiation order, whose Required comes from initiation instead
+// of the schema. Forms, defaults and the registration check all use it, so
+// what the form marks required is exactly what the save requires.
+func initiationDocument(doc *SchemaDocument, cfg *ProcessTemplateConfig) (*SchemaDocument, error) {
+	result := &SchemaDocument{byKey: map[string]*SchemaField{}}
+	if doc == nil || !cfg.HasInitiation() {
+		return result, nil
+	}
+	result.Title, result.Description = doc.Title, doc.Description
+	for _, entry := range cfg.Initiation.Fields {
+		if entry == nil {
+			continue
+		}
+		field := doc.Field(entry.Key)
+		if field == nil {
+			return nil, fmt.Errorf("配置错误：发起字段 %q 不在需求分类 Schema 中，请联系管理员", entry.Key)
+		}
+		copied := *field
+		copied.Required = entry.Required
+		result.Fields = append(result.Fields, &copied)
+		result.byKey[copied.Key] = &copied
+	}
+	return result, nil
+}
+
+// requirementInitiationValues collects the registration values of the
+// category. Besides the checks of requirementExtValues, any extension field
+// outside initiation is rejected, including result fields that are in the
+// schema: action items write those back, registration never does.
+func requirementInitiationValues(doc, initDoc *SchemaDocument, categoryID int64, input RequirementInput) (map[string]any, error) {
+	rejected := map[string]bool{}
+	if input.ExtForm == nil {
+		for key := range input.ExtValues {
+			if initDoc.Field(key) == nil {
+				rejected[key] = true
+			}
+		}
+	} else {
+		prefix := RequirementExtPrefix(categoryID)
+		for name := range input.ExtForm {
+			if strings.HasPrefix(name, SchemaFormPrefix) && !strings.HasPrefix(name, prefix) {
+				return nil, fmt.Errorf("提交的扩展字段不属于当前需求分类，请刷新页面后重试")
+			}
+			if key, ok := strings.CutPrefix(name, prefix); ok && initDoc.Field(key) == nil {
+				rejected[key] = true
+			}
+		}
+	}
+	if len(rejected) > 0 {
+		results, unknown := make([]string, 0), make([]string, 0)
+		for key := range rejected {
+			if doc != nil && doc.Field(key) != nil {
+				results = append(results, key)
+			} else {
+				unknown = append(unknown, key)
+			}
+		}
+		sort.Strings(results)
+		sort.Strings(unknown)
+		if len(unknown) > 0 {
+			return nil, fmt.Errorf("扩展字段 %s 不属于该需求分类的 Schema 版本", strings.Join(unknown, "、"))
+		}
+		return nil, fmt.Errorf("扩展字段 %s 不是发起字段，由行动项完成时回填，登记时不能填写", strings.Join(results, "、"))
+	}
+	if input.ExtForm == nil {
+		values := make(map[string]any, len(input.ExtValues))
+		for key, value := range input.ExtValues {
+			values[key] = value
+		}
+		return values, nil
+	}
+	return initDoc.ReadForm(input.ExtForm, RequirementExtPrefix(categoryID)), nil
+}
+
+// buildRequirementInitiationExt is buildRequirementExt for a template with
+// initiation: only registration fields are accepted, defaults apply only to
+// them, and required comes from initiation. Result fields stay absent.
+func buildRequirementInitiationExt(ctx context.Context, fill *SchemaFillContext, doc *SchemaDocument, cfg *ProcessTemplateConfig, categoryID int64, input RequirementInput) (string, error) {
+	if doc == nil {
+		return buildRequirementExt(ctx, fill, nil, categoryID, input)
+	}
+	initDoc, err := initiationDocument(doc, cfg)
+	if err != nil {
+		return "", err
+	}
+	values, err := requirementInitiationValues(doc, initDoc, categoryID, input)
+	if err != nil {
+		return "", err
+	}
+	if fill != nil {
+		if err := ApplySchemaDefaults(ctx, fill, initDoc, values); err != nil {
+			return "", err
+		}
+	}
+	normalized, err := initDoc.ValidateData(values)
+	if err != nil {
+		return "", err
+	}
+	return encodeExtJSON(normalized)
+}
+
+// mergeRequirementInitiationExt edits the registration fields of a stored
+// requirement whose template has initiation. Only initiation keys of the
+// stored ext_json are replaced (a cleared optional field is removed); values
+// written back by action items are kept as they are. The merged document is
+// then checked against the full schema version of the record.
+func mergeRequirementInitiationExt(ctx context.Context, doc *SchemaDocument, cfg *ProcessTemplateConfig, item *odm_model.ProjectRequirement, input RequirementInput) (string, error) {
+	if doc == nil {
+		return buildRequirementExt(ctx, nil, nil, item.RequirementTypeID, input)
+	}
+	initDoc, err := initiationDocument(doc, cfg)
+	if err != nil {
+		return "", err
+	}
+	values, err := requirementInitiationValues(doc, initDoc, item.RequirementTypeID, input)
+	if err != nil {
+		return "", err
+	}
+	normalized, err := initDoc.ValidateData(values)
+	if err != nil {
+		return "", err
+	}
+	stored := map[string]any{}
+	if strings.TrimSpace(item.ExtJSON) != "" {
+		dec := json.NewDecoder(strings.NewReader(item.ExtJSON))
+		dec.UseNumber()
+		if err := dec.Decode(&stored); err != nil {
+			return "", fmt.Errorf("该需求已保存的扩展数据无法解析：%w", err)
+		}
+		if stored == nil {
+			stored = map[string]any{}
+		}
+	}
+	for _, field := range initDoc.Fields {
+		if value, ok := normalized[field.Key]; ok {
+			stored[field.Key] = value
+		} else {
+			delete(stored, field.Key)
+		}
+	}
+	merged, err := doc.ValidateData(stored)
+	if err != nil {
+		return "", err
+	}
+	return encodeExtJSON(merged)
+}
+
 // activeRequirementSchema returns the schema new requirements of the category
 // use, or nil and version 0 when the category has no active schema yet. When
 // an active version is configured but cannot be loaded (missing, unpublished
