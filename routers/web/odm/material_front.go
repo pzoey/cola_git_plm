@@ -4,9 +4,11 @@
 package odm
 
 import (
+	"fmt"
 	"net/http"
 
 	odm_model "gitea.dev/models/odm"
+	"gitea.dev/modules/setting"
 	"gitea.dev/modules/templates"
 	"gitea.dev/services/context"
 	odm_service "gitea.dev/services/odm"
@@ -135,18 +137,14 @@ func FrontMaterialDetail(ctx *context.Context) {
 	ctx.HTML(http.StatusOK, tplFrontMaterialDetail)
 }
 
+// FrontCatalogProductDetail keeps old material-library product links working.
+// T21：物料库不再展示产品。旧目录链接转到产品工程的正式发布页签，release_id
+// 忽略；权限由产品工程自行判断，无权限或产品不存在时返回 404。
 func FrontCatalogProductDetail(ctx *context.Context) {
 	id := ctx.PathParamInt64("id")
 	if id <= 0 {
 		ctx.NotFound()
 		return
 	}
-	detail, err := odm_service.GetCatalogProductDetail(ctx, ctx.Doer, id, ctx.FormInt64("release_id"))
-	if err != nil {
-		ctx.NotFound()
-		return
-	}
-	ctx.Data["Title"] = detail.Product.ProductName
-	ctx.Data["Catalog"] = detail
-	ctx.HTML(http.StatusOK, "odm/catalog_product_detail")
+	ctx.Redirect(fmt.Sprintf("%s/odm/products/%d?tab=releases", setting.AppSubURL, id))
 }
