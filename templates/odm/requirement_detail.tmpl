@@ -170,7 +170,7 @@
 					{{else}}
 						{{range .RequirementExt.Fields}}
 							<div class="odm-requirement-side-row">
-								<div class="odm-requirement-side-label">{{.Label}}</div>
+								<div class="odm-requirement-side-label">{{.Label}}{{if .Source}}<div class="text grey tw-text-xs">来源：{{.Source}}</div>{{end}}</div>
 								<div class="odm-requirement-side-value odm-pre">{{if .Value}}{{.Value}}{{else}}<span class="odm-requirement-empty">未填写</span>{{end}}</div>
 							</div>
 						{{else}}

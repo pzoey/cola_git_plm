@@ -242,10 +242,11 @@
 			</section>
 
 			<section class="odm-project-new-card" aria-labelledby="odm-requirement-new-ext" data-dirty-group="扩展字段" data-requirement-ext-card {{if not .RequirementExtSections}}{{if not .RequirementExtLoadError}}hidden{{end}}{{end}}>
-				<h2 id="odm-requirement-new-ext">{{svg "octicon-list-unordered" 16}} 分类扩展字段</h2>
+				{{$extCardTitle := "分类扩展字段"}}{{range .RequirementExtSections}}{{if or $.IsEdit (eq .CategoryID $.Form.RequirementTypeID)}}{{$extCardTitle = .CardTitle}}{{end}}{{end}}
+				<h2 id="odm-requirement-new-ext">{{svg "octicon-list-unordered" 16}} <span data-requirement-ext-title>{{$extCardTitle}}</span></h2>
 				{{if .RequirementExtLoadError}}<p class="ui warning message" role="alert">该需求的分类 Schema 版本无法读取，扩展字段暂不能编辑：{{.RequirementExtLoadError}}</p>{{end}}
 				{{range .RequirementExtSections}}
-					<fieldset class="odm-requirement-ext-section" data-requirement-ext-category="{{.CategoryID}}" {{if and (not $.IsEdit) (ne .CategoryID $.Form.RequirementTypeID)}}disabled hidden{{end}}>
+					<fieldset class="odm-requirement-ext-section" data-requirement-ext-category="{{.CategoryID}}" data-ext-card-title="{{.CardTitle}}" {{if and (not $.IsEdit) (ne .CategoryID $.Form.RequirementTypeID)}}disabled hidden{{end}}>
 						<legend class="odm-project-new-help">{{.CategoryName}} · Schema v{{.SchemaVersion}}</legend>
 						{{if .LoadError}}<p class="ui warning message" role="alert">该分类已配置当前 Schema 版本 v{{.SchemaVersion}}，但无法读取，暂不能保存：{{.LoadError}}。请联系管理员检查分类 Schema。</p>{{else}}{{template "odm/schema/form_fields" (dict "Fields" .Fields)}}{{end}}
 					</fieldset>
@@ -583,12 +584,17 @@
 	const card=document.querySelector('[data-requirement-ext-card]');
 	if(!select||!card)return;
 	const sections=card.querySelectorAll('[data-requirement-ext-category]');
+	const title=card.querySelector('[data-requirement-ext-title]');
 	const sync=function(){
 		let shown=false;
 		sections.forEach(function(section){
 			const active=section.getAttribute('data-requirement-ext-category')===select.value;
 			section.disabled=!active;
 			section.hidden=!active;
+			if(active&&title){
+				// V2.18: 「发起」 when the category's template fixes the registration fields.
+				title.textContent=section.getAttribute('data-ext-card-title')||'分类扩展字段';
+			}
 			shown=shown||active;
 		});
 		card.hidden=!shown;

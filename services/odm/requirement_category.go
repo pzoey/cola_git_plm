@@ -402,6 +402,27 @@ type RequirementExtFormSection struct {
 	// LoadError is set when the category's active version is configured but
 	// cannot be loaded; saving such a requirement is rejected.
 	LoadError string
+	// Initiation is set when the category's template fixes the registration
+	// fields (V2.18): Fields then lists only those, in initiation order.
+	Initiation bool
+}
+
+// CardTitle is the heading of the extension card while this block is shown.
+func (s *RequirementExtFormSection) CardTitle() string {
+	if s != nil && s.Initiation {
+		return "发起"
+	}
+	return "分类扩展字段"
+}
+
+// requirementFormDocument returns the document a requirement form renders:
+// the registration fields when the template has initiation, otherwise the
+// whole schema version.
+func requirementFormDocument(doc *SchemaDocument, initiation *ProcessTemplateConfig) (*SchemaDocument, error) {
+	if initiation == nil {
+		return doc, nil
+	}
+	return initiationDocument(doc, initiation)
 }
 
 // requirementFormFields builds the view models with the category prefix and
@@ -422,13 +443,21 @@ func RequirementExtFormForEdit(ctx context.Context, item *odm_model.ProjectRequi
 	if err != nil || doc == nil {
 		return nil, err
 	}
+	initiation, err := storedRequirementInitiation(ctx, item)
+	if err != nil {
+		return nil, err
+	}
+	formDoc, err := requirementFormDocument(doc, initiation)
+	if err != nil {
+		return nil, err
+	}
 	values := decodeRequirementExt(item.ExtJSON)
 	if posted != nil {
-		values = doc.ReadForm(posted, RequirementExtPrefix(item.RequirementTypeID))
+		values = formDoc.ReadForm(posted, RequirementExtPrefix(item.RequirementTypeID))
 	}
 	return &RequirementExtFormSection{
 		CategoryID: item.RequirementTypeID, CategoryName: item.RequirementType, SchemaVersion: item.SchemaVersion,
-		Fields: requirementFormFields(doc, item.RequirementTypeID, values, errs),
+		Fields: requirementFormFields(formDoc, item.RequirementTypeID, values, errs), Initiation: initiation != nil,
 	}, nil
 }
 
@@ -452,15 +481,25 @@ func RequirementExtFormsForNew(ctx context.Context, types []*odm_model.Requireme
 		if doc == nil {
 			continue
 		}
+		// V2.18: the category's active template decides the registration
+		// fields; a template bound to another schema version is a fault.
+		formDoc, initiation, err := newRequirementFormDocument(ctx, typ.ID, doc, version)
+		if err != nil {
+			sections = append(sections, &RequirementExtFormSection{
+				CategoryID: typ.ID, CategoryName: typ.Name, SchemaVersion: version, LoadError: err.Error(),
+				Initiation: initiation != nil,
+			})
+			continue
+		}
 		values, fieldErrs := map[string]any{}, FieldErrors(nil)
 		if typ.ID == selectedID {
 			if posted != nil {
-				values = doc.ReadForm(posted, RequirementExtPrefix(typ.ID))
+				values = formDoc.ReadForm(posted, RequirementExtPrefix(typ.ID))
 			}
 			fieldErrs = errs
 		}
 		if posted == nil && fill != nil {
-			for key, value := range PreviewSchemaDefaults(ctx, fill, doc) {
+			for key, value := range PreviewSchemaDefaults(ctx, fill, formDoc) {
 				if _, exists := values[key]; !exists {
 					values[key] = value
 				}
@@ -468,22 +507,53 @@ func RequirementExtFormsForNew(ctx context.Context, types []*odm_model.Requireme
 		}
 		sections = append(sections, &RequirementExtFormSection{
 			CategoryID: typ.ID, CategoryName: typ.Name, SchemaVersion: version,
-			Fields: requirementFormFields(doc, typ.ID, values, fieldErrs),
+			Fields: requirementFormFields(formDoc, typ.ID, values, fieldErrs), Initiation: initiation != nil,
 		})
 	}
 	return sections, nil
+}
+
+// newRequirementFormDocument returns the form document of a new requirement
+// of the category and the active template's initiation, if any. When the
+// template has initiation but is bound to another schema version, the
+// initiation is still returned with a configuration error, so the block
+// keeps the 「发起」 title while showing the fault.
+func newRequirementFormDocument(ctx context.Context, categoryID int64, doc *SchemaDocument, version int) (*SchemaDocument, *ProcessTemplateConfig, error) {
+	tpl, err := odm_model.GetActiveRequirementProcessTemplate(ctx, categoryID)
+	if err != nil {
+		return nil, nil, err
+	}
+	initiation, err := requirementTemplateInitiation(tpl, version)
+	if err != nil {
+		if cfg, parseErr := ParseProcessTemplateConfig(tpl.ConfigJSON); parseErr == nil && cfg.HasInitiation() {
+			return nil, cfg, err
+		}
+		return nil, nil, err
+	}
+	formDoc, err := requirementFormDocument(doc, initiation)
+	if err != nil {
+		return nil, initiation, err
+	}
+	return formDoc, initiation, nil
 }
 
 // RequirementExtValue is one extension field shown on the detail page.
 type RequirementExtValue struct {
 	Label string
 	Value string
+	// Source is the title of the action item that writes the field back,
+	// set only for result fields of a template with initiation (V2.18).
+	Source string
 }
 
 // RequirementExtView is the read-only extension block of a requirement.
 type RequirementExtView struct {
 	SchemaVersion int
-	Fields        []*RequirementExtValue
+	// Initiation is set when the requirement's first-round template fixes
+	// the registration fields: they come first in initiation order, then the
+	// result fields in schema order with their source action item.
+	Initiation bool
+	Fields     []*RequirementExtValue
 	// Error is set when the stored schema version cannot be read; the page
 	// still renders the common fields.
 	Error string
@@ -506,8 +576,42 @@ func RequirementExtForDisplay(ctx context.Context, item *odm_model.ProjectRequir
 		return view
 	}
 	values := decodeRequirementExt(item.ExtJSON)
-	for _, field := range doc.Fields {
+	// V2.18: an unreadable template only loses the grouping; the values are
+	// still shown with the record's own schema version.
+	var cfg *ProcessTemplateConfig
+	if tpl, err := storedRequirementTemplate(ctx, item); err == nil && tpl != nil {
+		if parsed, err := ParseProcessTemplateConfig(tpl.ConfigJSON); err == nil && parsed.HasInitiation() {
+			cfg = parsed
+		}
+	}
+	if cfg == nil {
+		for _, field := range doc.Fields {
+			view.Fields = append(view.Fields, &RequirementExtValue{Label: field.Label, Value: requirementExtDisplayValue(field, values[field.Key])})
+		}
+		return view
+	}
+	view.Initiation = true
+	shown := map[string]bool{}
+	for _, entry := range cfg.Initiation.Fields {
+		if entry == nil || shown[entry.Key] {
+			continue
+		}
+		field := doc.Field(entry.Key)
+		if field == nil {
+			continue
+		}
+		shown[field.Key] = true
 		view.Fields = append(view.Fields, &RequirementExtValue{Label: field.Label, Value: requirementExtDisplayValue(field, values[field.Key])})
+	}
+	for _, field := range doc.Fields {
+		if shown[field.Key] {
+			continue
+		}
+		row := &RequirementExtValue{Label: field.Label, Value: requirementExtDisplayValue(field, values[field.Key])}
+		if owner := cfg.ResultFieldItem(field.Key); owner != nil {
+			row.Source = owner.Title
+		}
+		view.Fields = append(view.Fields, row)
 	}
 	return view
 }

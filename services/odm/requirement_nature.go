@@ -285,18 +285,32 @@ func RequirementExtFormForChange(ctx context.Context, source *odm_model.ProjectR
 	if doc == nil {
 		return nil, nil
 	}
+	// V2.18: a change registers with the original's schema version and the
+	// initiation of the original's first-round template.
+	initiation, err := storedRequirementInitiation(ctx, source)
+	var formDoc *SchemaDocument
+	if err == nil {
+		formDoc, err = requirementFormDocument(doc, initiation)
+	}
+	if err != nil {
+		return &RequirementExtFormSection{
+			CategoryID: source.RequirementTypeID, CategoryName: source.RequirementType,
+			SchemaVersion: source.SchemaVersion, LoadError: err.Error(), Initiation: initiation != nil,
+		}, nil
+	}
 	values := map[string]any{}
 	if posted != nil {
-		values = doc.ReadForm(posted, RequirementExtPrefix(source.RequirementTypeID))
+		values = formDoc.ReadForm(posted, RequirementExtPrefix(source.RequirementTypeID))
 	} else if fill != nil {
-		for key, value := range PreviewSchemaDefaults(ctx, fill, doc) {
+		for key, value := range PreviewSchemaDefaults(ctx, fill, formDoc) {
 			values[key] = value
 		}
 	}
 	return &RequirementExtFormSection{
 		CategoryID: source.RequirementTypeID, CategoryName: source.RequirementType,
 		SchemaVersion: source.SchemaVersion,
-		Fields:        requirementFormFields(doc, source.RequirementTypeID, values, errs),
+		Fields:        requirementFormFields(formDoc, source.RequirementTypeID, values, errs),
+		Initiation:    initiation != nil,
 	}, nil
 }
 
