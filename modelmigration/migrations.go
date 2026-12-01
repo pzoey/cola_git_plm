@@ -521,6 +521,7 @@ func prepareMigrationTasks() []*migration {
 		newMigration(441, "Add ODM DingTalk department account provision rules", v30.AddODMDingTalkDeptProvision),
 		newMigration(442, "Add ODM material album cover and media caption", v30.AddODMMaterialAlbum),
 		newMigration(443, "Add ODM project product categories", v30.AddODMProjectProductCategories),
+		newMigration(444, "Rename ODM requirement tables and columns to work item", v30.RenameODMRequirementToWorkItem),
 	}
 	return preparedMigrations
 }
