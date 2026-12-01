@@ -1,24 +1,21 @@
 {{/*
-  T16 detail sample (lead and requirement detail): compact page header with
-  title, status and main actions, tabs right after it, tighter panels and
-  label/value rows in the side column. Include it after the page's own <style>
-  and add "odm-project-detail-page odm-compact-detail" to the page root. Inline
-  so it needs no frontend build; move it into odm.css when the rollout settles.
+  Compact detail layout for tabs, summary rows and panel spacing.
+  The page header uses odm/components/page_header (thin attached header).
+  Include this after the page's own <style> and add
+  "odm-project-detail-page odm-compact-detail" to the page root.
 */}}
 <style>
 .odm-compact-detail.odm-project-detail-page{padding-bottom:28px}
 .odm-compact-detail.odm-project-detail-page>.ui.container{padding-top:12px}
-.odm-compact-detail .odm-breadcrumb{margin-bottom:8px;font-size:12px}
-.odm-compact-detail .odm-breadcrumb .odm-breadcrumb-group{color:var(--color-text-light-2)}
-.odm-compact-detail .odm-detail-header{align-items:center;gap:10px 16px;padding:14px 18px;margin-bottom:12px;border:1px solid var(--color-secondary);border-radius:10px;background:linear-gradient(112deg,var(--color-box-body) 38%,var(--color-primary-alpha-10) 100%)}
-.odm-compact-detail .odm-detail-title{margin:0 0 6px;font-size:21px;line-height:1.35;letter-spacing:-.01em;overflow-wrap:anywhere}
 .odm-compact-detail .odm-detail-meta{display:flex;flex-wrap:wrap;gap:4px 12px;color:var(--color-text-light-2);font-size:12px;line-height:1.7}
 .odm-compact-detail .odm-detail-meta a{color:inherit;text-decoration:underline;text-underline-offset:2px}
 .odm-compact-detail .odm-detail-meta a.label{text-decoration:none}
 .odm-compact-detail .odm-detail-meta .odm-detail-code{display:inline-flex;align-items:center;gap:6px;font-size:12px}
 .odm-compact-detail .odm-detail-code code{padding:1px 6px;border:1px solid var(--color-secondary);border-radius:5px;background:var(--color-box-body);color:var(--color-text-light-2)}
 .odm-compact-detail .odm-project-status,.odm-compact-detail .odm-requirement-heading-status{padding:2px 8px;font-size:11px}
+.odm-compact-detail .odm-page-head .odm-page-head-actions,
 .odm-compact-detail .odm-page-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:6px}
+.odm-compact-detail .odm-page-head .odm-page-head-actions .ui.button,
 .odm-compact-detail .odm-page-actions .ui.button{margin:0;padding:8px 12px;border-radius:7px;font-size:12px}
 .odm-compact-detail .odm-project-back-link{padding:6px 10px}
 .odm-compact-detail .odm-layout{gap:14px}
@@ -38,8 +35,7 @@
 .odm-compact-detail .odm-lead-side-actions .ui.button{padding:8px 12px;font-size:12px}
 .odm-compact-detail a:focus-visible,.odm-compact-detail button:focus-visible{outline:2px solid var(--color-primary);outline-offset:2px}
 @media (max-width:767.98px){
-	.odm-compact-detail .odm-detail-header{padding:12px}
-	.odm-compact-detail .odm-detail-title{font-size:18px}
+	.odm-compact-detail .odm-page-head .odm-page-head-actions,
 	.odm-compact-detail .odm-page-actions{justify-content:flex-start;width:100%}
 	.odm-compact-detail .ui.bottom.attached.segment{padding:12px}
 	.odm-compact-detail .odm-requirement-side-row{grid-template-columns:76px minmax(0,1fr)}

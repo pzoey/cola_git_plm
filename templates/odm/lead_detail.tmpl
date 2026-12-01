@@ -1,34 +1,27 @@
 {{template "base/head" .}}
 {{template "odm/components/form_style" .}}
+{{template "odm/components/page_header" .}}
 
 <div role="main" aria-label="线索详情" class="page-content odm-page odm-project-detail-page odm-compact-detail odm-lead-detail-page">
 	<div class="ui container">
 		{{template "base/alert" .}}
 
-		<nav class="odm-breadcrumb" aria-label="面包屑">
-			<span class="odm-breadcrumb-group">销售管理</span>
-			<span class="sep" aria-hidden="true">/</span>
-			<a href="{{.ListReturnURL}}">线索管理</a>
-			<span class="sep" aria-hidden="true">/</span>
-			<span aria-current="page">{{.Lead.LeadCode}}</span>
-		</nav>
-
-		<header class="odm-detail-header odm-project-detail-heading">
-			<div class="odm-page-header-main">
-				<h1 class="odm-detail-title">{{.Lead.Name}}</h1>
-				<div class="odm-detail-meta">
-					<span class="odm-project-status is-state">{{.Lead.StatusLabel}}</span>
-					<span class="odm-detail-code"><span class="odm-project-code-label">线索编号</span><code>{{.Lead.LeadCode}}</code></span>
-					{{if .Lead.CustomerName}}<span>客户 <a href="{{AppSubUrl}}/odm/customers/{{.Lead.CustomerID}}">{{.Lead.CustomerName}}</a></span>{{end}}
-					{{if .Lead.OwnerName}}<span>负责人 {{.Lead.OwnerName}}</span>{{end}}
-				</div>
-			</div>
-			<div class="odm-page-actions odm-project-detail-actions">
+		<div class="ui top attached header flex-left-right odm-page-head">
+			<h1 class="odm-page-head-title">{{.Lead.Name}}</h1>
+			<div class="odm-page-head-actions">
 				<a class="ui primary button" href="{{AppSubUrl}}/odm/work-items/new?lead_id={{.Lead.ID}}">{{svg "octicon-plus"}} 登记工作事项</a>
 				<a class="ui button" href="{{AppSubUrl}}/odm/leads/{{.Lead.ID}}/edit">{{svg "octicon-pencil"}} 编辑线索</a>
 				<a class="odm-project-back-link" href="{{.ListReturnURL}}">{{svg "octicon-arrow-left"}} 返回线索</a>
 			</div>
-		</header>
+		</div>
+		<div class="ui attached segment odm-page-head-desc">
+			<div class="odm-detail-meta">
+				<span class="odm-project-status is-state">{{.Lead.StatusLabel}}</span>
+				<span class="odm-detail-code"><span class="odm-project-code-label">线索编号</span><code>{{.Lead.LeadCode}}</code></span>
+				{{if .Lead.CustomerName}}<span>客户 <a href="{{AppSubUrl}}/odm/customers/{{.Lead.CustomerID}}">{{.Lead.CustomerName}}</a></span>{{end}}
+				{{if .Lead.OwnerName}}<span>负责人 {{.Lead.OwnerName}}</span>{{end}}
+			</div>
+		</div>
 
 		<div class="odm-layout">
 			<div class="odm-layout-main">

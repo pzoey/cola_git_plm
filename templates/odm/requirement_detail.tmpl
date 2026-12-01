@@ -1,10 +1,9 @@
 {{template "base/head" .}}
 {{template "odm/components/form_style" .}}
+{{template "odm/components/page_header" .}}
 
 <div role="main" aria-label="工作事项详情" class="page-content odm-page odm-project-detail-page odm-compact-detail odm-requirement-detail-page">
 <style>
-.odm-requirement-detail-page .odm-detail-header{padding:22px 24px;background:var(--color-box-body);border:1px solid var(--color-secondary);border-radius:10px}
-.odm-requirement-detail-page .odm-detail-title{overflow-wrap:anywhere}
 .odm-requirement-detail-page .odm-requirement-heading-status{display:inline-flex;align-items:center;padding:4px 9px;border-radius:5px;background:var(--color-secondary-bg);font-size:12px;font-weight:600}
 .odm-requirement-detail-page .odm-requirement-heading-status.is-open{color:var(--color-orange)}
 .odm-requirement-detail-page .odm-requirement-heading-status.is-active{color:var(--color-primary)}
@@ -25,7 +24,6 @@
 .odm-requirement-detail-page .odm-requirement-side-label{margin-bottom:4px;color:var(--color-text-light);font-size:12px}
 .odm-requirement-detail-page .odm-requirement-side-value{overflow-wrap:anywhere}
 @media(max-width:600px){
- .odm-requirement-detail-page .odm-detail-header{padding:16px}
  .odm-requirement-detail-page .odm-requirement-panel{padding:16px}
 }
 @media(max-width:900px){
@@ -55,18 +53,16 @@
 	<div class="ui container">
 		{{template "base/alert" .}}
 
-		<nav class="odm-breadcrumb" aria-label="面包屑">
-			<span class="odm-breadcrumb-group">工作事项与任务</span>
-			<span class="sep" aria-hidden="true">/</span>
-			<a href="{{.ListReturnURL}}">工作事项</a>
-			<span class="sep" aria-hidden="true">/</span>
-			<span aria-current="page">{{.Requirement.RequirementCode}}</span>
-		</nav>
-
-		<header class="odm-detail-header">
-			<div class="odm-page-header-main">
-				<h1 class="odm-detail-title">{{.Requirement.Title}}</h1>
-				<div class="odm-detail-meta">
+		<div class="ui top attached header flex-left-right odm-page-head">
+			<h1 class="odm-page-head-title">{{.Requirement.Title}}</h1>
+			<div class="odm-page-head-actions">
+				{{if .CanAddRequirementTask}}<a class="ui primary button" href="{{AppSubUrl}}/odm/tasks/new?requirement_id={{.Requirement.ID}}">{{svg "octicon-plus"}} 添加行动项</a>{{end}}
+				<a class="ui button" href="{{AppSubUrl}}/odm/work-items/{{.Requirement.ID}}/edit">{{svg "octicon-pencil"}} 编辑工作事项</a>
+				<a class="odm-project-back-link" href="{{.ListReturnURL}}">{{svg "octicon-arrow-left"}} 返回工作事项</a>
+			</div>
+		</div>
+		<div class="ui attached segment odm-page-head-desc">
+			<div class="odm-detail-meta">
 					<span class="odm-requirement-heading-status {{if eq .Requirement.Status "closed"}}is-closed{{else if eq .Requirement.Status "in_progress"}}is-active{{else}}is-open{{end}}">
 						{{if eq .Requirement.Status "closed"}}已关闭{{else if eq .Requirement.Status "in_progress"}}处理中{{else}}待跟进{{end}}
 					</span>
@@ -83,14 +79,8 @@
 					{{end}}
 					<span>来源 {{if .RequirementSourceLabel}}{{.RequirementSourceLabel}}{{else}}手工登记{{end}}{{if .Requirement.SourceMailMessageID}} · <a href="{{AppSubUrl}}/user/settings/mail/messages/{{.Requirement.SourceMailMessageID}}">查看来源邮件</a>{{end}}</span>
 					{{if .RequirementVersion}}<span>产品版本 <a href="{{AppSubUrl}}/odm/products/{{.RequirementVersion.ProductID}}?version_id={{.RequirementVersion.ID}}">{{.RequirementVersion.VersionCode}}{{if .RequirementVersion.VersionName}} · {{.RequirementVersion.VersionName}}{{end}}</a></span>{{else if .Requirement.ProductVersionID}}<span>关联产品版本当前不可用</span>{{end}}
-				</div>
 			</div>
-			<div class="odm-page-actions odm-project-detail-actions">
-				{{if .CanAddRequirementTask}}<a class="ui primary button" href="{{AppSubUrl}}/odm/tasks/new?requirement_id={{.Requirement.ID}}">{{svg "octicon-plus"}} 添加行动项</a>{{end}}
-				<a class="ui button" href="{{AppSubUrl}}/odm/work-items/{{.Requirement.ID}}/edit">{{svg "octicon-pencil"}} 编辑工作事项</a>
-				<a class="odm-project-back-link" href="{{.ListReturnURL}}">{{svg "octicon-arrow-left"}} 返回工作事项</a>
-			</div>
-		</header>
+		</div>
 
 		<section class="ui segment odm-requirement-overview" aria-labelledby="odm-requirement-overview-title">
 			<h2 class="odm-panel-title" id="odm-requirement-overview-title">办理概况</h2>

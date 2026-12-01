@@ -1,23 +1,14 @@
 {{template "base/head" .}}
 {{template "odm/components/form_style" .}}
+{{template "odm/components/page_header" .}}
 {{template "odm/components/detail_blocks_style" .}}
 <main aria-label="任务详情" class="page-content odm-page odm-engineering-page odm-task-detail odm-compact-detail">
 	<div class="ui container">
 		{{template "base/alert" .}}
 		{{if .ErrorMsg}}<div class="ui negative message" role="alert">{{.ErrorMsg}}</div>{{end}}
-		<nav class="odm-breadcrumb" aria-label="面包屑">
-			<a href="{{AppSubUrl}}/odm">工作台</a><span class="sep">/</span>
-			<a href="{{.ListReturnURL}}">工作任务</a><span class="sep">/</span>
-			<span aria-current="page">{{.Task.TaskTitle}}</span>
-		</nav>
-
-		<header class="odm-detail-header">
-			<div class="odm-task-heading">
-				<div class="odm-detail-code"><code>{{.Task.TaskCode}}</code><span class="odm-status-badge {{if or (eq .Task.TaskStatus "pending") (eq .Task.TaskStatus "planned")}}is-pending{{else if eq .Task.TaskStatus "in_progress"}}is-processing{{else if eq .Task.TaskStatus "completed"}}is-completed{{else if eq .Task.TaskStatus "rejected"}}is-rejected{{end}}">{{.TaskView.StatusLabel}}</span></div>
-				<h1 class="odm-detail-title">{{.Task.TaskTitle}}</h1>
-				<div class="odm-detail-meta"><span>{{if .TaskCategoryName}}{{.TaskCategoryName}}{{else}}{{.TaskView.TypeLabel}}{{end}}</span>{{if .TaskRequirement}}<span>所属工作事项：<a href="{{AppSubUrl}}/odm/work-items/{{.TaskRequirement.ID}}?tab=tasks#odm-requirement-tasks">{{.TaskRequirement.Title}}</a></span>{{end}}{{if not .Task.IsApproved}}<span>创建审批中</span>{{end}}<span>处理人：{{.Task.AssigneeName}}</span><span>计划完成：{{if .Task.DueAt.IsZero}}未设置{{else}}{{.Task.DueAt.Format "2006-01-02"}}{{end}}</span></div>
-			</div>
-			<div class="odm-page-actions" aria-label="任务操作">
+		<div class="ui top attached header flex-left-right odm-page-head">
+			<h1 class="odm-page-head-title">{{.Task.TaskTitle}}</h1>
+			<div class="odm-page-head-actions" aria-label="任务操作">
 				{{if .TaskRequirement}}<a class="ui button" href="{{AppSubUrl}}/odm/work-items/{{.TaskRequirement.ID}}?tab=tasks#odm-requirement-tasks">{{svg "octicon-arrow-left"}} 返回工作事项</a>{{end}}
 				<a class="odm-project-back-link" href="{{.ListReturnURL}}">{{svg "octicon-arrow-left"}} 返回任务列表</a>
 				{{if and .CanReleaseTask .TaskRequirementNotApproved}}
@@ -49,7 +40,11 @@
 					</form>
 				{{end}}
 			</div>
-		</header>
+		</div>
+		<div class="ui attached segment odm-page-head-desc">
+			<div class="odm-detail-code"><code>{{.Task.TaskCode}}</code><span class="odm-status-badge {{if or (eq .Task.TaskStatus "pending") (eq .Task.TaskStatus "planned")}}is-pending{{else if eq .Task.TaskStatus "in_progress"}}is-processing{{else if eq .Task.TaskStatus "completed"}}is-completed{{else if eq .Task.TaskStatus "rejected"}}is-rejected{{end}}">{{.TaskView.StatusLabel}}</span></div>
+			<div class="odm-detail-meta"><span>{{if .TaskCategoryName}}{{.TaskCategoryName}}{{else}}{{.TaskView.TypeLabel}}{{end}}</span>{{if .TaskRequirement}}<span>所属工作事项：<a href="{{AppSubUrl}}/odm/work-items/{{.TaskRequirement.ID}}?tab=tasks#odm-requirement-tasks">{{.TaskRequirement.Title}}</a></span>{{end}}{{if not .Task.IsApproved}}<span>创建审批中</span>{{end}}<span>处理人：{{.Task.AssigneeName}}</span><span>计划完成：{{if .Task.DueAt.IsZero}}未设置{{else}}{{.Task.DueAt.Format "2006-01-02"}}{{end}}</span></div>
+		</div>
 
 		<div class="odm-layout">
 			<section class="odm-layout-main" aria-label="任务内容">
