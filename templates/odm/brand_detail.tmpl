@@ -1,4 +1,5 @@
 {{template "base/head" .}}
+{{template "odm/components/page_header" .}}
 
 <style>
 .odm-brand-detail .odm-brand-detail-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; margin: 14px 0 22px; }
@@ -18,34 +19,26 @@
 	<div class="ui container">
 		{{template "base/alert" .}}
 
-		<nav class="odm-breadcrumb" aria-label="面包屑">
-			<a href="{{AppSubUrl}}/odm">工作台</a>
-			<span class="sep" aria-hidden="true">/</span>
-			<a href="{{.ListReturnURL}}">品牌库</a>
-			<span class="sep" aria-hidden="true">/</span>
-			<span aria-current="page">{{.Brand.BrandName}}</span>
-		</nav>
-
-		<header class="odm-brand-detail-heading">
+		<div class="ui top attached header flex-left-right odm-page-head">
 			<div class="odm-brand-detail-media">
 				{{if .Brand.LogoURL}}
 					<img class="odm-brand-detail-logo" src="{{.Brand.LogoURL}}" alt="{{.Brand.BrandName}} 的品牌 Logo">
 				{{else}}
 					<div class="odm-brand-detail-placeholder" aria-hidden="true">{{svg "octicon-tag" 28}}</div>
 				{{end}}
-				<div>
-					<h1 class="odm-page-title" id="odm-brand-detail-title">{{.Brand.BrandName}}</h1>
-					<p class="odm-page-desc">
-						所属客户 <a href="{{AppSubUrl}}/odm/customers/{{.BrandCustomer.ID}}">{{.BrandCustomer.CustomerName}}</a>
-						· <span class="ui mini label{{if ne .Brand.Status "enabled"}} basic{{end}}">{{if eq .Brand.Status "enabled"}}启用{{else}}停用{{end}}</span>
-					</p>
-				</div>
+				<h1 class="odm-page-head-title" id="odm-brand-detail-title">{{.Brand.BrandName}}</h1>
 			</div>
-			<div class="odm-page-actions">
+			<div class="odm-page-head-actions">
 				{{if .CanManageBrand}}<a class="ui button" href="{{AppSubUrl}}/odm/brands/{{.Brand.ID}}/edit">编辑品牌</a>{{end}}
-				<a class="odm-project-secondary-button" href="{{.ListReturnURL}}">{{svg "octicon-arrow-left"}} 品牌库</a>
+				<a class="odm-project-back-link" href="{{.ListReturnURL}}">{{svg "octicon-arrow-left"}} 品牌库</a>
 			</div>
-		</header>
+		</div>
+		<div class="ui attached segment odm-page-head-desc">
+			<p class="odm-page-desc">
+				所属客户 <a href="{{AppSubUrl}}/odm/customers/{{.BrandCustomer.ID}}">{{.BrandCustomer.CustomerName}}</a>
+				· <span class="ui mini label{{if ne .Brand.Status "enabled"}} basic{{end}}">{{if eq .Brand.Status "enabled"}}启用{{else}}停用{{end}}</span>
+			</p>
+		</div>
 
 		<section class="odm-brand-detail-card" aria-labelledby="odm-brand-detail-basic">
 			<h2 id="odm-brand-detail-basic">品牌资料</h2>

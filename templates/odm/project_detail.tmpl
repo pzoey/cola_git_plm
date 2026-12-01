@@ -1,39 +1,31 @@
 {{template "base/head" .}}
+{{template "odm/components/page_header" .}}
 
 <div role="main" aria-label="机会点详情" class="page-content odm-page odm-project-detail-page">
 	<div class="ui container">
 		{{template "base/alert" .}}
 
-		<nav class="odm-breadcrumb" aria-label="面包屑">
-			<a href="{{AppSubUrl}}/odm">工作台</a>
-			<span class="sep">/</span>
-			<a href="{{.ListReturnURL}}">机会点列表</a>
-			<span class="sep">/</span>
-			<span>{{.Project.ProjectName}}</span>
-		</nav>
-
-		<div class="odm-detail-header odm-project-detail-heading">
-			<div class="odm-page-header-main">
-				<div class="odm-detail-code"><span class="odm-project-code-label">机会点编号</span><code>{{.Project.ProjectCode}}</code></div>
-				<h1 class="odm-detail-title">{{.Project.ProjectName}}</h1>
-				<div class="odm-detail-meta">
-					客户 {{.Project.CustomerName}}
-					{{if .Project.Brand}}· 品牌 <a href="{{AppSubUrl}}/odm/brands/{{.Project.Brand.ID}}">{{.Project.Brand.BrandName}}</a>{{if ne .Project.Brand.Status "enabled"}}（已停用）{{end}}{{end}}
-					· 负责人 {{.Project.OwnerName}}
-					· 机会点类型 {{if .ProjectTypeName}}{{.ProjectTypeName}}{{else}}未分类{{end}}
-					{{if not .Project.PlanStartAt.IsZero}}
-						· 计划 {{.Project.PlanStartAt.Format "2006-01-02"}}
-						{{if not .Project.PlanEndAt.IsZero}}至 {{.Project.PlanEndAt.Format "2006-01-02"}}{{end}}
-					{{end}}
-				</div>
-			</div>
-			<div class="odm-page-actions odm-project-detail-actions">
+		<div class="ui top attached header flex-left-right odm-page-head">
+			<h1 class="odm-page-head-title">{{.Project.ProjectName}}</h1>
+			<div class="odm-page-head-actions odm-project-detail-actions">
 				<a class="ui button" href="{{AppSubUrl}}/odm/projects/{{.Project.ID}}/edit">编辑机会点资料</a>
+				<a class="ui primary button" href="{{AppSubUrl}}/odm/leads/new?project_id={{.Project.ID}}">{{svg "octicon-plus"}} 新建线索</a>
 				<a class="odm-project-back-link" href="{{.ListReturnURL}}">{{svg "octicon-arrow-left"}} 机会点列表</a>
+			</div>
+		</div>
+		<div class="ui attached segment odm-page-head-desc">
+			<div class="odm-detail-meta">
+				<span class="odm-detail-code"><span class="odm-project-code-label">机会点编号</span><code>{{.Project.ProjectCode}}</code></span>
 				<span class="odm-project-status is-execution">{{.Project.StatusLabel}}</span>
 				<span class="odm-project-status is-stage">{{.Project.StageLabel}}</span>
 				<span class="odm-project-status is-state">{{.Project.StateLabel}}</span>
-				<a class="ui primary button" href="{{AppSubUrl}}/odm/leads/new?project_id={{.Project.ID}}">{{svg "octicon-plus"}} 新建线索</a>
+				<span>客户 {{.Project.CustomerName}}</span>
+				{{if .Project.Brand}}<span>品牌 <a href="{{AppSubUrl}}/odm/brands/{{.Project.Brand.ID}}">{{.Project.Brand.BrandName}}</a>{{if ne .Project.Brand.Status "enabled"}}（已停用）{{end}}</span>{{end}}
+				<span>负责人 {{.Project.OwnerName}}</span>
+				<span>机会点类型 {{if .ProjectTypeName}}{{.ProjectTypeName}}{{else}}未分类{{end}}</span>
+				{{if not .Project.PlanStartAt.IsZero}}
+					<span>计划 {{.Project.PlanStartAt.Format "2006-01-02"}}{{if not .Project.PlanEndAt.IsZero}} 至 {{.Project.PlanEndAt.Format "2006-01-02"}}{{end}}</span>
+				{{end}}
 			</div>
 		</div>
 

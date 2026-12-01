@@ -1,55 +1,41 @@
 {{template "base/head" .}}
+{{template "odm/components/page_header" .}}
 
 <div role="main" aria-labelledby="odm-change-title" class="page-content odm-page odm-change-detail">
 	<div class="ui container">
 		{{template "base/alert" .}}
 
-		<nav class="odm-breadcrumb" aria-label="面包屑">
-			<a href="{{AppSubUrl}}/odm">工作台</a>
-			<span class="sep" aria-hidden="true">/</span>
-			<a href="{{AppSubUrl}}/odm/products">产品库</a>
-			<span class="sep" aria-hidden="true">/</span>
-			<a href="{{.ProductURL}}">{{or .Product.ProductName "产品工作台"}}</a>
-			<span class="sep" aria-hidden="true">/</span>
-			<a href="{{.HistoryURL}}">提交记录</a>
-			<span class="sep" aria-hidden="true">/</span>
-			<span aria-current="page">变更详情</span>
-		</nav>
-
-		<header class="odm-change-card odm-change-hero">
-			<div class="odm-page-header odm-change-heading">
-				<div class="odm-page-header-main">
-					<div class="odm-change-meta">{{svg "octicon-history"}} 工程变更详情</div>
-					<h1 class="odm-page-title" id="odm-change-title">{{or .Change.Title "未填写变更标题"}}</h1>
-					<div class="odm-change-meta odm-change-inline">
-						<span><strong>产品版本</strong>
-							{{with .CurrentVersion}}
-								{{or .VersionName .VersionCode "未命名版本"}}
-								{{if and .VersionName .VersionCode (ne .VersionName .VersionCode)}}
-									<span class="odm-change-badge">{{.VersionCode}}</span>
-								{{end}}
-							{{else}}未识别版本{{end}}
-						</span>
-						<span>{{svg "octicon-person"}} <strong>提交人</strong> {{or .AuthorName "未记录"}}</span>
-						<span>{{svg "octicon-clock"}} <strong>提交时间</strong>
-							{{with .CommittedAt}}{{if .IsZero}}未记录{{else}}{{DateUtils.TimeSince .}}{{end}}{{else}}未记录{{end}}
-						</span>
-					</div>
-				</div>
-				<div class="odm-page-actions">
-					{{if .CurrentVersionID}}
-						<a class="ui button" href="{{AppSubUrl}}/odm/products/{{.Product.ID}}/workspaces?version_id={{.CurrentVersionID}}">{{svg "octicon-history"}} 工程变更记录</a>
-					{{end}}
-					<a class="ui button" href="{{.HistoryURL}}">{{svg "octicon-arrow-left"}} 返回提交记录</a>
-					<a class="ui button" href="{{.ProductURL}}">返回产品工作台</a>
-				</div>
+		<div class="ui top attached header flex-left-right odm-page-head">
+			<h1 class="odm-page-head-title" id="odm-change-title">{{or .Change.Title "未填写变更标题"}}</h1>
+			<div class="odm-page-head-actions">
+				{{if .CurrentVersionID}}
+					<a class="ui button" href="{{AppSubUrl}}/odm/products/{{.Product.ID}}/workspaces?version_id={{.CurrentVersionID}}">{{svg "octicon-history"}} 工程变更记录</a>
+				{{end}}
+				<a class="odm-project-back-link" href="{{.HistoryURL}}">{{svg "octicon-arrow-left"}} 返回提交记录</a>
+				<a class="ui button" href="{{.ProductURL}}">返回产品工作台</a>
+			</div>
+		</div>
+		<div class="ui attached segment odm-page-head-desc">
+			<div class="odm-change-meta odm-change-inline">
+				<span><strong>产品版本</strong>
+					{{with .CurrentVersion}}
+						{{or .VersionName .VersionCode "未命名版本"}}
+						{{if and .VersionName .VersionCode (ne .VersionName .VersionCode)}}
+							<span class="odm-change-badge">{{.VersionCode}}</span>
+						{{end}}
+					{{else}}未识别版本{{end}}
+				</span>
+				<span>{{svg "octicon-person"}} <strong>提交人</strong> {{or .AuthorName "未记录"}}</span>
+				<span>{{svg "octicon-clock"}} <strong>提交时间</strong>
+					{{with .CommittedAt}}{{if .IsZero}}未记录{{else}}{{DateUtils.TimeSince .}}{{end}}{{else}}未记录{{end}}
+				</span>
 			</div>
 			<nav class="odm-change-overview odm-change-inline" aria-label="变更摘要">
 				{{with .Change.ChangeType}}<span class="odm-change-badge">{{.}}</span>{{end}}
 				<a class="odm-change-badge" href="#odm-change-bom">{{svg "octicon-list-unordered"}} BOM {{.BOMCount}} 项</a>
 				<a class="odm-change-badge" href="#odm-change-files">{{svg "octicon-file-diff"}} 工程资料 {{.FileCount}} 个文件</a>
 			</nav>
-		</header>
+		</div>
 
 		{{if or .Change.Reason .Change.Description .Change.Raw}}
 		<section class="odm-change-card" aria-labelledby="odm-change-notes">

@@ -1,29 +1,16 @@
 
 {{template "base/head" .}}
+{{template "odm/components/page_header" .}}
 
 <div class="page-content odm-page">
 	<div class="ui container">
 
-		<!-- 面包屑及操作 -->
-		<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:24px;">
-			<div class="ui breadcrumb">
-				<a class="section" href="{{AppSubUrl}}/odm">工作台</a>
-				<i class="right chevron icon divider"></i>
-				<a class="section" href="{{AppSubUrl}}/odm/products">产品库</a>
-				<i class="right chevron icon divider"></i>
-				<a class="section" href="{{.Product.Link}}">{{.Product.ProductName}}</a>
-				<i class="right chevron icon divider"></i>
-				<div class="active section">{{.Version.VersionCode}}</div>
-			</div>
-
-			<div style="display:flex;gap:8px;">
-				<a class="ui button" href="{{.Product.Link}}">
-					返回产品
-				</a>
-				<a class="ui primary button"
-					href="{{AppSubUrl}}/odm/product-versions/{{.Version.ID}}/edit">
-					{{svg "octicon-pencil"}} 编辑版本
-				</a>
+		<!-- 页头 -->
+		<div class="ui top attached header flex-left-right odm-page-head">
+			<h1 class="odm-page-head-title">{{if .Version.VersionName}}{{.Version.VersionName}}{{else}}{{.Version.VersionCode}}{{end}}</h1>
+			<div class="odm-page-head-actions">
+				<a class="ui primary button" href="{{AppSubUrl}}/odm/product-versions/{{.Version.ID}}/edit">{{svg "octicon-pencil"}} 编辑版本</a>
+				<a class="odm-project-back-link" href="{{.Product.Link}}">{{svg "octicon-arrow-left"}} 返回产品</a>
 			</div>
 		</div>
 

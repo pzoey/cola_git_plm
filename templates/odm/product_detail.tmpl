@@ -1,14 +1,14 @@
 {{template "base/head" .}}
+{{template "odm/components/page_header" .}}
 <div role="main" aria-label="产品工程工作台" class="page-content odm-page odm-engineering-page odm-product-detail-page">
 	<div class="ui container">
 		{{template "base/alert" .}}
-		<nav class="odm-breadcrumb" aria-label="面包屑">
-			<a href="{{AppSubUrl}}/odm">工作台</a>
-			<span class="sep">/</span>
-			<a href="{{AppSubUrl}}/odm/products">产品库</a>
-			<span class="sep">/</span>
-			<span>{{.Product.ProductName}}</span>
-		</nav>
+		<div class="ui top attached header flex-left-right odm-page-head">
+			<h1 class="odm-page-head-title">{{.Product.ProductName}}</h1>
+			<div class="odm-page-head-actions">
+				<a class="odm-project-back-link" href="{{AppSubUrl}}/odm/products">{{svg "octicon-arrow-left"}} 返回产品库</a>
+			</div>
+		</div>
 		<div class="odm-layout odm-product-detail-layout">
 			<div class="odm-layout-main">
 				<div class="ui segment odm-panel odm-product-version-hero">

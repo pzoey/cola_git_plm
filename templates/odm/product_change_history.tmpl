@@ -1,4 +1,5 @@
 {{template "base/head" .}}
+{{template "odm/components/page_header" .}}
 
 {{$productPath := printf "%s/odm/products/%d" AppSubUrl .Product.ID}}
 {{$productURL := $productPath}}
@@ -10,38 +11,28 @@
 	<div class="ui container">
 		{{template "base/alert" .}}
 
-		<nav class="odm-breadcrumb" aria-label="面包屑">
-			<a href="{{AppSubUrl}}/odm">工作台</a>
-			<span class="sep" aria-hidden="true">/</span>
-			<a href="{{AppSubUrl}}/odm/products">产品库</a>
-			<span class="sep" aria-hidden="true">/</span>
-			<a href="{{$productURL}}">{{.Product.ProductName}}</a>
-			<span class="sep" aria-hidden="true">/</span>
-			<span aria-current="page">提交记录</span>
-		</nav>
-
-		<header class="odm-page-header odm-history-card odm-history-hero">
-			<div class="odm-page-header-main">
-				<h1 class="odm-page-title" id="odm-history-title">提交记录</h1>
-				<div class="odm-page-desc odm-history-context">
-					<span><strong>产品</strong> {{.Product.ProductName}}</span>
-					{{with .CurrentVersion}}
-						<span>
-							<strong>版本</strong> {{or .VersionName .VersionCode "未命名版本"}}
-							{{if and .VersionName .VersionCode (ne .VersionName .VersionCode)}}
-								<span class="odm-history-badge">{{.VersionCode}}</span>
-							{{end}}
-						</span>
-					{{end}}
-				</div>
-			</div>
-			<div class="odm-page-actions">
+		<div class="ui top attached header flex-left-right odm-page-head">
+			<h1 class="odm-page-head-title" id="odm-history-title">提交记录</h1>
+			<div class="odm-page-head-actions">
 				{{with .CurrentVersion}}
 					<a class="ui button" href="{{$productPath}}/workspaces?version_id={{.ID}}">{{svg "octicon-history"}} 工程变更记录</a>
 				{{end}}
-				<a class="ui button" href="{{$productURL}}">{{svg "octicon-arrow-left"}} 返回产品工作台</a>
+				<a class="odm-project-back-link" href="{{$productURL}}">{{svg "octicon-arrow-left"}} 返回产品工作台</a>
 			</div>
-		</header>
+		</div>
+		<div class="ui attached segment odm-page-head-desc">
+			<p class="odm-page-desc odm-history-context">
+				<span><strong>产品</strong> {{.Product.ProductName}}</span>
+				{{with .CurrentVersion}}
+					<span>
+						<strong>版本</strong> {{or .VersionName .VersionCode "未命名版本"}}
+						{{if and .VersionName .VersionCode (ne .VersionName .VersionCode)}}
+							<span class="odm-history-badge">{{.VersionCode}}</span>
+						{{end}}
+					</span>
+				{{end}}
+			</p>
+		</div>
 
 		<section class="odm-history-card" aria-labelledby="odm-history-records">
 			<div class="odm-history-section">

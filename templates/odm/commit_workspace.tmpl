@@ -1,36 +1,27 @@
 {{template "base/head" .}}
+{{template "odm/components/page_header" .}}
 
 <div role="main" aria-label="工程变更工作区" class="page-content odm-page odm-engineering-page odm-workspace-page">
 	<div class="ui container">
 		{{template "base/alert" .}}
 
-		<nav class="odm-breadcrumb" aria-label="面包屑">
-			<a href="{{AppSubUrl}}/odm">工作台</a>
-			<span class="sep">/</span>
-			<a href="{{AppSubUrl}}/odm/products">产品库</a>
-			<span class="sep">/</span>
-			<a href="{{AppSubUrl}}/odm/products/{{.Product.ID}}?version_id={{.CurrentVersion.ID}}">{{.Product.ProductName}}</a>
-			<span class="sep">/</span>
-			<span>工程变更工作区</span>
-		</nav>
-
-		<div class="odm-page-header">
-			<div class="odm-page-header-main">
-				<h1 class="odm-page-title">工程变更工作区</h1>
-				<div class="odm-page-desc">
-					{{.Product.ProductName}}
-					· {{.CurrentVersion.VersionCode}} · 工作区修订 {{.Workspace.WorkspaceRevision}}
-					{{if .CurrentVersion.VersionName}} · {{.CurrentVersion.VersionName}}{{end}}
-				</div>
-			</div>
-			<div class="odm-page-actions">
+		<div class="ui top attached header flex-left-right odm-page-head">
+			<h1 class="odm-page-head-title">工程变更工作区</h1>
+			<div class="odm-page-head-actions">
 				<a class="ui button" href="{{AppSubUrl}}/odm/products/{{.Product.ID}}/workspaces?version_id={{.CurrentVersion.ID}}">
 					{{svg "octicon-history"}} 工程变更记录
 				</a>
-				<a class="ui button" href="{{AppSubUrl}}/odm/products/{{.Product.ID}}?tab={{if eq .WorkspaceTab "bom"}}bom{{else}}files{{end}}&amp;version_id={{.CurrentVersion.ID}}">
+				<a class="odm-project-back-link" href="{{AppSubUrl}}/odm/products/{{.Product.ID}}?tab={{if eq .WorkspaceTab "bom"}}bom{{else}}files{{end}}&amp;version_id={{.CurrentVersion.ID}}">
 					{{svg "octicon-arrow-left"}} 返回产品
 				</a>
 			</div>
+		</div>
+		<div class="ui attached segment odm-page-head-desc">
+			<p class="odm-page-desc">
+				{{.Product.ProductName}}
+				· {{.CurrentVersion.VersionCode}} · 工作区修订 {{.Workspace.WorkspaceRevision}}
+				{{if .CurrentVersion.VersionName}} · {{.CurrentVersion.VersionName}}{{end}}
+			</p>
 		</div>
 
 		<div class="odm-stat-grid">

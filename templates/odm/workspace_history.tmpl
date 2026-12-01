@@ -1,29 +1,21 @@
 {{template "base/head" .}}
+{{template "odm/components/page_header" .}}
 <div role="main" aria-label="工程变更记录" class="page-content odm-page odm-engineering-page odm-workspace-history-page">
 	<div class="ui container">
 		{{template "base/alert" .}}
-		<nav class="odm-breadcrumb" aria-label="面包屑">
-			<a href="{{AppSubUrl}}/odm">工作台</a>
-			<span class="sep" aria-hidden="true">/</span>
-			<a href="{{AppSubUrl}}/odm/products">产品库</a>
-			<span class="sep" aria-hidden="true">/</span>
-			<a href="{{AppSubUrl}}/odm/products/{{.Product.ID}}?tab=files&amp;version_id={{.CurrentVersionID}}">{{.Product.ProductName}}</a>
-			<span class="sep" aria-hidden="true">/</span>
-			<span aria-current="page">工程变更记录</span>
-		</nav>
-		<div class="odm-page-header">
-			<div class="odm-page-header-main">
-				<h1 class="odm-page-title">工程变更记录</h1>
-				<div class="odm-page-desc">
-					{{.Product.ProductName}}
-					{{with .CurrentVersion}} · {{if .VersionName}}{{.VersionName}} · {{end}}{{.VersionCode}}{{end}}
-					· 包含暂存、提交、恢复及完成的工作区记录
-				</div>
-			</div>
-			<div class="odm-page-actions">
+		<div class="ui top attached header flex-left-right odm-page-head">
+			<h1 class="odm-page-head-title">工程变更记录</h1>
+			<div class="odm-page-head-actions">
 				<a class="ui button" href="{{AppSubUrl}}/odm/products/{{.Product.ID}}/changes?version_id={{.CurrentVersionID}}">{{svg "octicon-history"}} 提交记录</a>
-				<a class="ui button" href="{{AppSubUrl}}/odm/products/{{.Product.ID}}?tab=files&amp;version_id={{.CurrentVersionID}}">{{svg "octicon-arrow-left"}} 返回产品</a>
+				<a class="odm-project-back-link" href="{{AppSubUrl}}/odm/products/{{.Product.ID}}?tab=files&amp;version_id={{.CurrentVersionID}}">{{svg "octicon-arrow-left"}} 返回产品</a>
 			</div>
+		</div>
+		<div class="ui attached segment odm-page-head-desc">
+			<p class="odm-page-desc">
+				{{.Product.ProductName}}
+				{{with .CurrentVersion}} · {{if .VersionName}}{{.VersionName}} · {{end}}{{.VersionCode}}{{end}}
+				· 包含暂存、提交、恢复及完成的工作区记录
+			</p>
 		</div>
 		{{template "odm/product_workspace_history" .}}
 		{{template "base/paginate" .}}

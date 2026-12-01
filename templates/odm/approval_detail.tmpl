@@ -1,29 +1,23 @@
 {{template "base/head" .}}
+{{template "odm/components/page_header" .}}
 
 <main class="page-content odm-page" aria-labelledby="odm-approval-detail-title">
 	<div class="ui container" style="max-width: 1000px;">
 		{{template "base/alert" .}}
 
-		<nav class="odm-breadcrumb" aria-label="面包屑">
-			{{if .AdminView}}
-				<a href="{{AppSubUrl}}/-/admin/odm/approvals/flows">审批流程</a>
-				<span class="sep" aria-hidden="true">/</span>
-				<a href="{{AppSubUrl}}/-/admin/odm/approvals">审批管理</a>
-			{{else}}
-				<a href="{{AppSubUrl}}/odm">工作台</a>
-				<span class="sep" aria-hidden="true">/</span>
-				<a href="{{AppSubUrl}}/-/approvals">我的审批</a>
-			{{end}}
-			<span class="sep" aria-hidden="true">/</span>
-			<span aria-current="page">#{{.Instance.ID}}</span>
-		</nav>
-
-		<h2 id="odm-approval-detail-title" class="ui header">
-			{{.Instance.BusinessTitle}}
-			<div class="sub header">
-				{{.ObjectName}} · 审批号 #{{.Instance.ID}} · 流程 v{{.Instance.DefinitionVersion}}
+		<div class="ui top attached header flex-left-right odm-page-head">
+			<h1 class="odm-page-head-title" id="odm-approval-detail-title">{{.Instance.BusinessTitle}}</h1>
+			<div class="odm-page-head-actions">
+				{{if .AdminView}}
+					<a class="odm-project-back-link" href="{{AppSubUrl}}/-/admin/odm/approvals">{{svg "octicon-arrow-left"}} 返回审批管理</a>
+				{{else}}
+					<a class="odm-project-back-link" href="{{AppSubUrl}}/-/approvals">{{svg "octicon-arrow-left"}} 返回我的审批</a>
+				{{end}}
 			</div>
-		</h2>
+		</div>
+		<div class="ui attached segment odm-page-head-desc">
+			<p class="odm-page-desc">{{.ObjectName}} · 审批号 #{{.Instance.ID}} · 流程 v{{.Instance.DefinitionVersion}}</p>
+		</div>
 
 		<div class="ui segment">
 			<div class="ui four statistics">

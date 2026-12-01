@@ -1,8 +1,16 @@
 {{template "base/head" .}}
+{{template "odm/components/page_header" .}}
 <main class="page-content odm-page odm-project-detail-page" aria-label="订单详情"><div class="ui container">
  {{template "base/alert" .}}
- <nav class="odm-breadcrumb" aria-label="面包屑"><a href="{{AppSubUrl}}/odm/projects">机会点</a><span class="sep">/</span><a href="{{AppSubUrl}}/odm/projects/{{.Order.ProjectID}}?tab=orders">{{.Order.Project.ProjectName}}</a><span class="sep">/</span><span>{{.Order.OrderCode}}</span></nav>
- <div class="odm-detail-header"><div><div class="odm-detail-code"><code>{{.Order.OrderCode}}</code></div><h1 class="odm-detail-title">{{.Order.OrderName}}</h1><div class="odm-detail-meta">客户：{{.Order.CustomerName}} · 下单日期：{{.Order.OrderedAt.Format "2006-01-02"}}</div></div><a class="ui button" href="{{AppSubUrl}}/odm/projects/{{.Order.ProjectID}}?tab=orders">返回订单清单</a></div>
+ <div class="ui top attached header flex-left-right odm-page-head">
+  <h1 class="odm-page-head-title">{{.Order.OrderName}}</h1>
+  <div class="odm-page-head-actions">
+   <a class="odm-project-back-link" href="{{AppSubUrl}}/odm/projects/{{.Order.ProjectID}}?tab=orders">{{svg "octicon-arrow-left"}} 返回订单清单</a>
+  </div>
+ </div>
+ <div class="ui attached segment odm-page-head-desc">
+  <p class="odm-page-desc"><code>{{.Order.OrderCode}}</code> · 客户：{{.Order.CustomerName}} · 下单日期：{{.Order.OrderedAt.Format "2006-01-02"}}</p>
+ </div>
  <div class="odm-stat-grid">
  <div class="odm-stat-card"><a href="#order-commercial"><div class="odm-stat-label">订单状态</div><div class="odm-stat-value">{{.Order.StatusLabel}}</div></a></div>
  <div class="odm-stat-card"><a href="#order-shipment-plans"><div class="odm-stat-label">计划发货</div><div class="odm-stat-value">{{.Order.PlannedQuantity}} 件</div></a></div>
