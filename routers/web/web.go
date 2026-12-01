@@ -540,6 +540,9 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 	m.Post("/-/approvals/tasks/{id}/decide", reqSignIn, odm.MyApprovalDecide)
 	m.Post("/-/approvals/{id}/resubmit", reqSignIn, odm.MyApprovalResubmit)
 	m.Post("/-/approvals/{id}/withdraw", reqSignIn, odm.MyApprovalWithdraw)
+	// Avatar menu theme switch. It sits outside /odm so the menu guard never
+	// redirects the POST of an account without the workbench page.
+	m.Post("/-/odm-theme", reqSignIn, odm.ThemeSwitch)
 	m.Get("/odm/demo", reqSignIn, odm.DemoPreview)
 	m.Get("/odm/demo/{page}", reqSignIn, odm.DemoPreview)
 	m.Get("/odm/projects", reqSignIn, odm.ProjectList)

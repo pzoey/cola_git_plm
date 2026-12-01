@@ -78,6 +78,7 @@ func MenuNavigation(ctx *context.Context) {
 		return
 	}
 	nav.Load()
+	publishThemeMenu(ctx)
 
 	if isAdminSitePath(ctx.Req.URL.Path) {
 		publishAdminSidebar(ctx)

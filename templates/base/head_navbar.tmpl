@@ -85,6 +85,26 @@
 						</a>
 					{{end}}
 
+					{{with .ODMThemeMenu}}
+						<div class="divider"></div>
+						<form id="odm-theme-form" method="post" action="{{AppSubUrl}}/-/odm-theme" hidden>
+							{{$.CsrfTokenHtml}}
+							<input type="hidden" name="redirect_to" value="{{$.CurrentURL}}">
+						</form>
+						{{if .Toggle}}
+							<button type="submit" class="item" form="odm-theme-form" name="theme" value="{{.Toggle.Name}}">
+								{{svg .Toggle.Icon}} {{.Toggle.Label}}
+							</button>
+						{{else}}
+							<div class="header">主题</div>
+							{{range .Items}}
+								<button type="submit" class="{{if .Active}}active {{end}}item" form="odm-theme-form" name="theme" value="{{.Name}}"{{if .Active}} aria-pressed="true"{{end}}>
+									{{svg .Icon}} {{.Label}}{{if .Active}} {{svg "octicon-check"}}{{end}}
+								</button>
+							{{end}}
+						{{end}}
+					{{end}}
+
 					{{if .IsAdmin}}
 						<div class="divider"></div>
 						<a class="{{if .PageIsAdmin}}active {{end}}item" href="{{AppSubUrl}}/-/admin">
