@@ -1,7 +1,8 @@
 {{template "base/head" .}}
 {{template "odm/components/form_style" .}}
+{{template "odm/components/detail_blocks_style" .}}
 
-<div role="main" aria-label="物料详情" class="page-content odm-page odm-engineering-page">
+<div role="main" aria-label="物料详情" class="page-content odm-page odm-engineering-page odm-material-detail-page odm-compact-detail">
 	<div class="ui container">
 		{{template "base/alert" .}}
 
@@ -28,7 +29,7 @@
 			<div class="odm-page-actions">
 				{{with .MaterialOpenInquiry}}<a class="ui primary button" href="{{AppSubUrl}}/odm/inquiries/{{.ID}}">继续询价</a>{{end}}
 				<a class="ui {{if not .MaterialOpenInquiry}}primary {{end}}button" href="{{AppSubUrl}}/odm/materials/{{.Material.ID}}/inquiries/new">发起询价</a><a class="ui button" href="{{AppSubUrl}}/odm/materials/{{.Material.ID}}/edit">维护物料</a>
-<a class="ui button" href="{{.ListReturnURL}}">返回物料库</a>
+<a class="odm-project-back-link" href="{{.ListReturnURL}}">{{svg "octicon-arrow-left"}} 返回物料库</a>
 			</div>
 		</div>
 
@@ -149,39 +150,21 @@
 					<div class="odm-panel-header">
 						<h3 class="odm-panel-title">物料属性</h3><span>{{.Material.InquiryStatusLabel}}</span>
 					</div>
-					<div class="odm-kv-row"><div class="odm-kv-label">物料分类负责人</div><div class="odm-kv-value">{{if and .MaterialCategoryOwner .MaterialCategoryOwner.Configured}}<strong>{{.MaterialCategoryOwner.DisplayName}}</strong>{{else}}<span class="text grey">待配置</span>{{end}}</div></div><div class="odm-kv-row"><div class="odm-kv-label">型号</div><div class="odm-kv-value">{{.Material.Model}}</div></div><div class="odm-kv-row"><div class="odm-kv-label">制造商</div><div class="odm-kv-value">{{.Material.Manufacturer}}</div></div>
+					<div class="odm-detail-side-row"><div class="odm-detail-side-label">物料分类负责人</div><div class="odm-detail-side-value">{{if and .MaterialCategoryOwner .MaterialCategoryOwner.Configured}}<strong>{{.MaterialCategoryOwner.DisplayName}}</strong>{{else}}<span class="text grey">待配置</span>{{end}}</div></div><div class="odm-detail-side-row"><div class="odm-detail-side-label">型号</div><div class="odm-detail-side-value">{{.Material.Model}}</div></div><div class="odm-detail-side-row"><div class="odm-detail-side-label">制造商</div><div class="odm-detail-side-value">{{.Material.Manufacturer}}</div></div>
  <form class="ui form" method="post" action="{{AppSubUrl}}/odm/materials/{{.Material.ID}}/inquiry-status">{{.CsrfTokenHtml}}<label>物料询价状态</label><select name="inquiry_status"><option value="pending" {{if eq .Material.InquiryStatus "pending"}}selected{{end}}>未询价</option><option value="processing" {{if eq .Material.InquiryStatus "processing"}}selected{{end}}>询价中</option><option value="completed" {{if eq .Material.InquiryStatus "completed"}}selected{{end}}>已完成</option></select><button class="ui tiny button" type="submit">保存状态</button></form>
-<div class="odm-kv-row">
-						<div class="odm-kv-label">规格</div>
-						<div class="odm-kv-value"><strong>{{if .Material.Specification}}{{.Material.Specification}}{{else}}未填写{{end}}</strong></div>
+{{template "odm/components/side_row" (dict "Label" "规格" "Value" .Material.Specification "Empty" "未填写")}}
+					{{template "odm/components/side_row" (dict "Label" "单位" "Value" .Material.Unit "Empty" "未填写")}}
+					{{template "odm/components/side_row" (dict "Label" "供应商" "Value" .Material.SupplierName "Empty" "未填写")}}
+					{{template "odm/components/side_row" (dict "Label" "供应商物料编码" "Value" .Material.SupplierMaterialCode "Empty" "未填写")}}
+					{{template "odm/components/side_row" (dict "Label" "品牌" "Value" .Material.Brand "Empty" "未填写")}}
+					{{template "odm/components/side_row" (dict "Label" "储存条件" "Value" .Material.StorageCondition "Empty" "未填写")}}
+					<div class="odm-detail-side-row">
+						<div class="odm-detail-side-label">保质期</div>
+						<div class="odm-detail-side-value">{{if gt .Material.ShelfLifeDays 0}}<strong>{{.Material.ShelfLifeDays}} 天</strong>{{else}}<span class="text grey">未填写</span>{{end}}</div>
 					</div>
-					<div class="odm-kv-row">
-						<div class="odm-kv-label">单位</div>
-						<div class="odm-kv-value"><strong>{{if .Material.Unit}}{{.Material.Unit}}{{else}}未填写{{end}}</strong></div>
-					</div>
-					<div class="odm-kv-row">
-						<div class="odm-kv-label">供应商</div>
-						<div class="odm-kv-value"><strong>{{if .Material.SupplierName}}{{.Material.SupplierName}}{{else}}未填写{{end}}</strong></div>
-					</div>
-					<div class="odm-kv-row">
-						<div class="odm-kv-label">供应商物料编码</div>
-						<div class="odm-kv-value"><strong>{{if .Material.SupplierMaterialCode}}{{.Material.SupplierMaterialCode}}{{else}}未填写{{end}}</strong></div>
-					</div>
-					<div class="odm-kv-row">
-						<div class="odm-kv-label">品牌</div>
-						<div class="odm-kv-value"><strong>{{if .Material.Brand}}{{.Material.Brand}}{{else}}未填写{{end}}</strong></div>
-					</div>
-					<div class="odm-kv-row">
-						<div class="odm-kv-label">储存条件</div>
-						<div class="odm-kv-value"><strong>{{if .Material.StorageCondition}}{{.Material.StorageCondition}}{{else}}未填写{{end}}</strong></div>
-					</div>
-					<div class="odm-kv-row">
-						<div class="odm-kv-label">保质期</div>
-						<div class="odm-kv-value">{{if gt .Material.ShelfLifeDays 0}}<strong>{{.Material.ShelfLifeDays}} 天</strong>{{else}}<span class="text grey">未填写</span>{{end}}</div>
-					</div>
-					<div class="odm-kv-row">
-						<div class="odm-kv-label">最小采购量</div>
-						<div class="odm-kv-value">{{if gt .Material.MinPurchaseQty 0.0}}<strong>{{.Material.MinPurchaseQty}}{{if .Material.Unit}} {{.Material.Unit}}{{end}}</strong>{{else}}<span class="text grey">未填写</span>{{end}}</div>
+					<div class="odm-detail-side-row">
+						<div class="odm-detail-side-label">最小采购量</div>
+						<div class="odm-detail-side-value">{{if gt .Material.MinPurchaseQty 0.0}}<strong>{{.Material.MinPurchaseQty}}{{if .Material.Unit}} {{.Material.Unit}}{{end}}</strong>{{else}}<span class="text grey">未填写</span>{{end}}</div>
 					</div>
 					<div class="ui divider"></div>
 					<h4 class="ui header">分类扩展属性{{if and .MaterialExtView (gt .MaterialExtView.SchemaVersion 0)}} <span class="tw-text-sm tw-font-normal">Schema v{{.MaterialExtView.SchemaVersion}}</span>{{end}}</h4>
@@ -190,9 +173,9 @@
 							<div class="ui warning message" role="alert">该物料保存的 Schema 版本无法读取：{{.MaterialExtView.Error}}</div>
 						{{else}}
 							{{range .MaterialExtView.Fields}}
-								<div class="odm-kv-row">
-									<div class="odm-kv-label">{{.Label}}</div>
-									<div class="odm-kv-value">{{if .Value}}<strong>{{.Value}}</strong>{{else}}<span class="text grey">未填写</span>{{end}}</div>
+								<div class="odm-detail-side-row">
+									<div class="odm-detail-side-label">{{.Label}}</div>
+									<div class="odm-detail-side-value">{{if .Value}}<strong>{{.Value}}</strong>{{else}}<span class="text grey">未填写</span>{{end}}</div>
 								</div>
 							{{else}}
 								<div class="text grey">当前 Schema 版本没有扩展字段</div>
@@ -200,9 +183,9 @@
 						{{end}}
 					{{else}}
 					{{range .MaterialAttributes}}
-						<div class="odm-kv-row">
-							<div class="odm-kv-label">{{.AttributeName}}</div>
-							<div class="odm-kv-value">
+						<div class="odm-detail-side-row">
+							<div class="odm-detail-side-label">{{.AttributeName}}</div>
+							<div class="odm-detail-side-value">
 								{{if .HasValue}}<strong>{{.DisplayValue}}</strong>{{if .Unit}} <span class="text grey">{{.Unit}}</span>{{end}}{{else}}<span class="text grey">未填写</span>{{end}}
 							</div>
 						</div>
@@ -211,9 +194,9 @@
 					{{end}}
 					{{end}}
 					{{if .Material.Remark}}
-						<div class="odm-kv-row">
-							<div class="odm-kv-label">备注</div>
-							<div class="odm-kv-value odm-pre">{{.Material.Remark}}</div>
+						<div class="odm-detail-side-row">
+							<div class="odm-detail-side-label">备注</div>
+							<div class="odm-detail-side-value odm-pre">{{.Material.Remark}}</div>
 						</div>
 					{{end}}
 				</div>
@@ -245,6 +228,7 @@
 .odm-album-actions{display:flex;flex-wrap:wrap;gap:4px}
 .odm-album-actions form{display:inline}
 </style>
+{{template "odm/detail_compact_style" .}}
 <script nonce="{{ctx.CspScriptNonce}}">
 (function () {
 	const album = document.getElementById('album');
