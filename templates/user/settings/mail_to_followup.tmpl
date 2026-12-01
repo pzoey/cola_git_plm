@@ -4,13 +4,13 @@
 {{template "user/settings/mail_nav" .}}
 {{$m := .MailMessage}}
 <section class="odm-mail-card">
-	<header class="odm-mail-head"><h1 class="odm-mail-subject">将邮件转为需求跟进</h1></header>
+	<header class="odm-mail-head"><h1 class="odm-mail-subject">将邮件转为工作事项跟进</h1></header>
 	<p class="help">跟进会保留邮件来源，原始邮件不会删除，处理状态也不会自动变更。</p>
 	{{if .ErrorMsg}}<div class="ui negative message">{{.ErrorMsg}}</div>{{end}}
 	<form method="post" class="ui form" action="{{AppSubUrl}}/user/settings/mail/messages/{{$m.ID}}/to-followup">
 		{{.CsrfTokenHtml}}
 		<div class="required field">
-			<label>关联需求</label>
+			<label>关联工作事项</label>
 			<select name="requirement_id" required>
 				<option value="">请选择需求</option>
 				{{range .Requirements}}
@@ -44,7 +44,7 @@
 			<textarea name="next_step" rows="2"></textarea>
 		</div>
 		<div class="required field">
-			<label>跟进后需求状态</label>
+			<label>跟进后工作事项状态</label>
 			<select name="status_after" required>
 				<option value="open" {{if eq .FormStatusAfter "open"}}selected{{end}}>待跟进</option>
 				<option value="in_progress" {{if eq .FormStatusAfter "in_progress"}}selected{{end}}>处理中</option>

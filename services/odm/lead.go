@@ -186,7 +186,7 @@ type LeadView struct {
 	FactoryPriceText      string
 	WeightedAmountText    string
 	BrandName             string
-	// Requirements are the requirements linked through odm_requirement_lead.
+	// Requirements are the requirements linked through odm_work_item_lead.
 	Requirements []*odm_model.ProjectRequirement
 }
 
@@ -257,10 +257,10 @@ func validateLeadAssociations(ctx context.Context, input *LeadInput) error {
 	if input.RequirementID > 0 {
 		requirement, err := odm_model.GetProjectRequirementByID(ctx, input.RequirementID)
 		if err != nil {
-			return fmt.Errorf("关联需求无效：%w", err)
+			return fmt.Errorf("关联工作事项无效：%w", err)
 		}
 		if requirement.CustomerID != input.CustomerID {
-			return fmt.Errorf("关联需求必须属于同一客户")
+			return fmt.Errorf("关联工作事项必须属于同一客户")
 		}
 	}
 	if input.ProductVersionID > 0 {
@@ -485,7 +485,7 @@ func CreateLead(ctx context.Context, doer *user_model.User, input LeadInput) (*o
 					return 0, "", err
 				}
 				if len(linked) > 0 {
-					return 0, "", fmt.Errorf("所选需求已归属其他线索，每条需求只归属一条线索")
+					return 0, "", fmt.Errorf("所选工作事项已归属其他线索，每条需求只归属一条线索")
 				}
 				if _, err := odm_model.InsertRequirementLead(ctx, input.RequirementID, lead.ID, doer.ID); err != nil {
 					return 0, "", err
@@ -544,7 +544,7 @@ func UpdateLead(ctx context.Context, doer *user_model.User, id int64, input Lead
 			return err
 		}
 		if len(linkedIDs) > 0 {
-			return fmt.Errorf("线索已关联需求，不能改到其他客户的机会点；请先解除需求关联")
+			return fmt.Errorf("线索已关联工作事项，不能改到其他客户的机会点；请先解除需求关联")
 		}
 	}
 	retailFen, factoryFen, err := parseLeadPrices(&input)

@@ -1,6 +1,6 @@
 {{template "base/head" .}}
 
-<main role="main" aria-label="{{if .IsEdit}}编辑需求{{else}}登记需求{{end}}" class="page-content odm-page odm-project-new-page odm-requirement-new-page">
+<main role="main" aria-label="{{if .IsEdit}}编辑工作事项{{else}}登记工作事项{{end}}" class="page-content odm-page odm-project-new-page odm-requirement-new-page">
 	<div class="ui container odm-requirement-new-container">
 		{{template "base/alert" .}}
 		{{if .ErrorMsg}}<div class="ui negative message" role="alert">保存未成功：{{.ErrorMsg}}</div>{{end}}
@@ -11,24 +11,24 @@
 		<nav class="odm-breadcrumb" aria-label="面包屑">
 			<a href="{{AppSubUrl}}/odm">工作台</a>
 			<span class="sep" aria-hidden="true">/</span>
-			<a href="{{AppSubUrl}}/odm/requirements">需求库</a>
+			<a href="{{AppSubUrl}}/odm/work-items">工作事项</a>
 			<span class="sep" aria-hidden="true">/</span>
-			<span aria-current="page">{{if .IsEdit}}编辑需求{{else}}登记需求{{end}}</span>
+			<span aria-current="page">{{if .IsEdit}}编辑工作事项{{else}}登记工作事项{{end}}</span>
 		</nav>
 
 		<header class="odm-project-new-heading">
 			<div>
-				<h1 class="odm-page-title">{{if .IsEdit}}编辑需求{{else}}登记需求{{end}}</h1>
-				<p>需求由 AR 或获授权人员整理登记。每条新需求必须归属一条线索，客户和机会点从线索取得。分类决定扩展字段和行动项。</p>
+				<h1 class="odm-page-title">{{if .IsEdit}}编辑工作事项{{else}}登记工作事项{{end}}</h1>
+				<p>需求由 AR 或获授权人员整理登记。每条新工作事项必须归属一条线索，客户和机会点从线索取得。分类决定扩展字段和行动项。</p>
 			</div>
 			{{if and (not .IsEdit) .SourceLead}}
 				<a class="odm-project-secondary-button" href="{{AppSubUrl}}/odm/leads/{{.SourceLead.ID}}?tab=requirements">{{svg "octicon-arrow-left"}} 返回线索</a>
 			{{else}}
-				<a class="odm-project-secondary-button" href="{{AppSubUrl}}/odm/requirements">{{svg "octicon-arrow-left"}} 返回需求库</a>
+				<a class="odm-project-secondary-button" href="{{AppSubUrl}}/odm/work-items">{{svg "octicon-arrow-left"}} 返回工作事项</a>
 			{{end}}
 		</header>
 
-		<form class="ui form odm-project-new-form odm-requirement-new-form" {{if and (not .IsEdit) .ErrorMsg}}data-requirement-posted="1" {{end}}method="post" enctype="multipart/form-data" action="{{AppSubUrl}}/odm/requirements{{if .IsEdit}}/{{.Requirement.ID}}/edit{{end}}">
+		<form class="ui form odm-project-new-form odm-requirement-new-form" {{if and (not .IsEdit) .ErrorMsg}}data-requirement-posted="1" {{end}}method="post" enctype="multipart/form-data" action="{{AppSubUrl}}/odm/work-items{{if .IsEdit}}/{{.Requirement.ID}}/edit{{end}}">
 			{{.CsrfTokenHtml}}
 			{{if and (not .IsEdit) .ApprovalSubmitToken}}<input type="hidden" name="submit_token" value="{{.ApprovalSubmitToken}}">{{end}}
 			{{if and (not .IsEdit) .LeadLocked .Form.LeadID}}<input type="hidden" name="lead_id" value="{{.Form.LeadID}}"><input type="hidden" name="lead_locked" value="1">{{end}}
@@ -40,9 +40,9 @@
 					<div class="field">
 						<label>所属线索</label>
 						<div class="odm-requirement-readonly-value">
-							{{range $i, $lead := .RequirementLeads}}{{if $i}}、{{end}}<a href="{{AppSubUrl}}/odm/leads/{{$lead.ID}}">{{if $lead.LeadCode}}{{$lead.LeadCode}} · {{end}}{{$lead.Name}}</a>{{else}}<span class="text grey">尚未归属线索（历史需求待确认）</span>{{end}}
+							{{range $i, $lead := .RequirementLeads}}{{if $i}}、{{end}}<a href="{{AppSubUrl}}/odm/leads/{{$lead.ID}}">{{if $lead.LeadCode}}{{$lead.LeadCode}} · {{end}}{{$lead.Name}}</a>{{else}}<span class="text grey">尚未归属线索（历史工作事项待确认）</span>{{end}}
 						</div>
-						<div class="odm-project-new-help">{{if gt (len .RequirementLeads) 1}}历史需求关联了多条线索，请在需求详情「所属线索」页签保留正确的一条。{{else if not .RequirementLeads}}请在需求详情「所属线索」页签新建线索或归属到同一客户的已有线索。{{else}}所属线索创建后不可在此修改。{{end}}</div>
+						<div class="odm-project-new-help">{{if gt (len .RequirementLeads) 1}}历史工作事项关联了多条线索，请在工作事项详情「所属线索」页签保留正确的一条。{{else if not .RequirementLeads}}请在工作事项详情「所属线索」页签新建线索或归属到同一客户的已有线索。{{else}}所属线索创建后不可在此修改。{{end}}</div>
 					</div>
 					<div class="field">
 						<label>客户</label>
@@ -51,13 +51,13 @@
 					<div class="field">
 						<label>机会点</label>
 						<div class="odm-requirement-readonly-value">{{if .FormProject}}<a href="{{AppSubUrl}}/odm/projects/{{.FormProject.ID}}">{{.FormProject.ProjectCode}} · {{.FormProject.ProjectName}}</a>{{else if .Form.ProjectID}}机会点 #{{.Form.ProjectID}}{{else}}<span class="text grey">所属线索未关联机会点</span>{{end}}</div>
-						<div class="odm-project-new-help">客户和机会点跟随所属线索，编辑需求时不可修改。</div>
+						<div class="odm-project-new-help">客户和机会点跟随所属线索，编辑工作事项时不可修改。</div>
 					</div>
 					{{else if .LeadLocked}}
 					<div class="field">
 						<label>所属线索</label>
 						<div class="odm-requirement-readonly-value">{{if .SourceLead}}<a href="{{AppSubUrl}}/odm/leads/{{.SourceLead.ID}}">{{if .SourceLead.LeadCode}}{{.SourceLead.LeadCode}} · {{end}}{{.SourceLead.Name}}</a>{{else}}线索 #{{.Form.LeadID}}{{end}}</div>
-						<div class="odm-project-new-help">每条需求只归属一条线索，保存后不可更换。</div>
+						<div class="odm-project-new-help">每条工作事项只归属一条线索，保存后不可更换。</div>
 					</div>
 					<div class="field">
 						<label>客户</label>
@@ -74,14 +74,14 @@
 					{{else}}
 					<div class="required field">
 						<label for="odm-requirement-lead">所属线索 <span class="odm-project-new-required" aria-hidden="true">*</span></label>
-						<select id="odm-requirement-lead" name="lead_id" class="ays-ignore" required aria-describedby="odm-requirement-lead-help" data-requirement-lead-picker data-new-url="{{AppSubUrl}}/odm/requirements/new" data-project-id="{{if .ProjectLocked}}{{.Form.ProjectID}}{{end}}">
+						<select id="odm-requirement-lead" name="lead_id" class="ays-ignore" required aria-describedby="odm-requirement-lead-help" data-requirement-lead-picker data-new-url="{{AppSubUrl}}/odm/work-items/new" data-project-id="{{if .ProjectLocked}}{{.Form.ProjectID}}{{end}}">
 							<option value="">选择所属线索</option>
 							{{range .LeadOptions}}
 								<option value="{{.ID}}" {{if eq $.Form.LeadID .ID}}selected{{end}}>{{.Label}}</option>
 							{{end}}
 						</select>
 						{{if .ProjectLocked}}<input type="hidden" name="project_id" value="{{.Form.ProjectID}}"><input type="hidden" name="project_locked" value="1">{{end}}
-						<div class="odm-project-new-help" id="odm-requirement-lead-help">{{if .LeadOptions}}选择所属线索后，客户和机会点按线索带入。每条新需求必须归属一条你有权查看的有效线索。{{if .SourceLead}}当前线索：客户 {{if .SourceLead.CustomerName}}{{.SourceLead.CustomerName}}{{else}}未关联{{end}}，机会点 {{if .SourceLead.ProjectName}}{{.SourceLead.ProjectName}}{{else}}未关联{{end}}。{{end}}{{else}}没有可选的有效线索，请先在机会点中新建线索，再从线索登记需求。{{end}}</div>
+						<div class="odm-project-new-help" id="odm-requirement-lead-help">{{if .LeadOptions}}选择所属线索后，客户和机会点按线索带入。每条新工作事项必须归属一条你有权查看的有效线索。{{if .SourceLead}}当前线索：客户 {{if .SourceLead.CustomerName}}{{.SourceLead.CustomerName}}{{else}}未关联{{end}}，机会点 {{if .SourceLead.ProjectName}}{{.SourceLead.ProjectName}}{{else}}未关联{{end}}。{{end}}{{else}}没有可选的有效线索，请先在机会点中新建线索，再从线索登记工作事项。{{end}}</div>
 					</div>
 					{{end}}
 					{{if and (not .IsEdit) .LeadStage}}
@@ -93,44 +93,44 @@
 					{{end}}
 					{{if .IsEdit}}
 					<div class="field">
-						<label>需求性质</label>
+						<label>工作事项性质</label>
 						<input type="text" value="{{if .RequirementHeritage}}{{.RequirementHeritage.NatureLabel}}{{else if .Requirement.IsChange}}变更{{else}}新增{{end}}" disabled>
 						{{if and .RequirementHeritage .RequirementHeritage.IsChange}}
 							<div class="odm-project-new-help">
-								原需求
+								原工作事项
 								{{if and .RequirementHeritage.Source .RequirementHeritage.Source.Readable}}
 									<a href="{{.RequirementHeritage.Source.URL}}">{{if .RequirementHeritage.Source.RequirementCode}}{{.RequirementHeritage.Source.RequirementCode}} · {{end}}{{.RequirementHeritage.Source.Title}}</a>
 								{{else if .RequirementHeritage.Source}}
 									{{if .RequirementHeritage.Source.RequirementCode}}{{.RequirementHeritage.Source.RequirementCode}} · {{end}}{{.RequirementHeritage.Source.Title}}{{if .RequirementHeritage.Source.UnavailableText}}（{{.RequirementHeritage.Source.UnavailableText}}）{{end}}
 								{{else}}
-									<span class="text grey">未关联原需求</span>
+									<span class="text grey">未关联原工作事项</span>
 								{{end}}
 							</div>
 						{{end}}
 					</div>
 					{{else}}
 					<div class="required field">
-						<label for="odm-requirement-nature">需求性质 <span class="odm-project-new-required" aria-hidden="true">*</span></label>
-						<select id="odm-requirement-nature" name="nature" class="ays-ignore" required data-requirement-nature data-new-url="{{AppSubUrl}}/odm/requirements/new">
+						<label for="odm-requirement-nature">工作事项性质 <span class="odm-project-new-required" aria-hidden="true">*</span></label>
+						<select id="odm-requirement-nature" name="nature" class="ays-ignore" required data-requirement-nature data-new-url="{{AppSubUrl}}/odm/work-items/new">
 							{{$nature := .Form.Nature}}{{if not $nature}}{{$nature = "new"}}{{end}}
 							<option value="new" {{if eq $nature "new"}}selected{{end}}>新增</option>
 							<option value="change" {{if eq $nature "change"}}selected{{end}}>变更</option>
 						</select>
-						<div class="odm-project-new-help">新增使用当前启用的配置。变更必须关联同线索下的原需求，并读取该原需求保存的配置版本。</div>
+						<div class="odm-project-new-help">新增使用当前启用的配置。变更必须关联同线索下的原工作事项，并读取该原工作事项保存的配置版本。</div>
 					</div>
 					{{if eq .Form.Nature "change"}}
 					<div class="required field">
-						<label for="odm-requirement-original">原需求 <span class="odm-project-new-required" aria-hidden="true">*</span></label>
+						<label for="odm-requirement-original">原工作事项 <span class="odm-project-new-required" aria-hidden="true">*</span></label>
 						{{if not .Form.LeadID}}
-							<div class="odm-project-new-help">请先选择所属线索，再选择原需求。</div>
+							<div class="odm-project-new-help">请先选择所属线索，再选择原工作事项。</div>
 						{{else}}
 							<select id="odm-requirement-original" name="source_requirement_id" class="ays-ignore" required data-requirement-source-picker>
-								<option value="">请选择原需求</option>
+								<option value="">请选择原工作事项</option>
 								{{range .SourceRequirementChoices}}
 									<option value="{{.ID}}" {{if eq .ID $.Form.SourceRequirementID}}selected{{end}}>{{if .RequirementCode}}{{.RequirementCode}} · {{end}}{{.Title}}</option>
 								{{end}}
 							</select>
-							{{if not .SourceRequirementChoices}}<div class="odm-project-new-help">当前线索下没有可读取的原需求。</div>{{end}}
+							{{if not .SourceRequirementChoices}}<div class="odm-project-new-help">当前线索下没有可读取的原工作事项。</div>{{end}}
 						{{end}}
 						{{if .ChangeSourceError}}<p class="ui warning message" role="alert">{{.ChangeSourceError}}</p>{{end}}
 					</div>
@@ -138,40 +138,40 @@
 					{{end}}
 					{{if and (not .IsEdit) .IsChangeRequirement .SelectedSourceRequirement}}
 					<div class="field">
-						<label>原需求摘要</label>
+						<label>原工作事项摘要</label>
 						<div class="odm-requirement-readonly-value">
-							<a href="{{AppSubUrl}}/odm/requirements/{{.SelectedSourceRequirement.ID}}" target="_blank" rel="noopener">{{if .SelectedSourceRequirement.RequirementCode}}{{.SelectedSourceRequirement.RequirementCode}} · {{end}}{{.SelectedSourceRequirement.Title}}</a>
-							{{with .SourceRequirementHeritage}}<div class="odm-project-new-help">性质：{{.NatureLabel}} · 分类：{{if $.RequirementCategory}}{{$.RequirementCategory.Name}}{{else}}未分类{{end}} · 需求 Schema {{if .SchemaVersion}}v{{.SchemaVersion}}{{else}}无扩展字段版本{{end}} · 行动项模板 {{if .TemplateVersion}}v{{.TemplateVersion}}{{if .TemplateName}}「{{.TemplateName}}」{{end}}{{else}}未保存{{end}}</div>{{end}}
+							<a href="{{AppSubUrl}}/odm/work-items/{{.SelectedSourceRequirement.ID}}" target="_blank" rel="noopener">{{if .SelectedSourceRequirement.RequirementCode}}{{.SelectedSourceRequirement.RequirementCode}} · {{end}}{{.SelectedSourceRequirement.Title}}</a>
+							{{with .SourceRequirementHeritage}}<div class="odm-project-new-help">性质：{{.NatureLabel}} · 分类：{{if $.RequirementCategory}}{{$.RequirementCategory.Name}}{{else}}未分类{{end}} · 工作事项 Schema {{if .SchemaVersion}}v{{.SchemaVersion}}{{else}}无扩展字段版本{{end}} · 行动项模板 {{if .TemplateVersion}}v{{.TemplateVersion}}{{if .TemplateName}}「{{.TemplateName}}」{{end}}{{else}}未保存{{end}}</div>{{end}}
 						</div>
-						<div class="odm-project-new-help">在新窗口打开原需求，不影响本页已填写的内容。</div>
+						<div class="odm-project-new-help">在新窗口打开原工作事项，不影响本页已填写的内容。</div>
 					</div>
 					{{end}}
 					<div class="required field">
-						<label for="odm-requirement-type">需求分类 <span class="odm-project-new-required" aria-hidden="true">*</span></label>
+						<label for="odm-requirement-type">工作事项分类 <span class="odm-project-new-required" aria-hidden="true">*</span></label>
 						{{if or .IsEdit (and (not .IsEdit) .IsChangeRequirement .SelectedSourceRequirement)}}
 							<input id="odm-requirement-type" type="text" value="{{if .RequirementCategory}}{{.RequirementCategory.Name}}{{else if .Form.RequirementType}}{{.Form.RequirementType}}{{else}}未分类{{end}}" disabled>
 							<input type="hidden" name="requirement_type_id" value="{{.Form.RequirementTypeID}}">
 							{{if .IsEdit}}
-							<div class="odm-project-new-help">需求分类创建后不可修改。如选错分类，请关闭该需求后按正确分类重新登记。{{if .Requirement.SchemaVersion}}扩展字段按创建时的 Schema 版本 v{{.Requirement.SchemaVersion}} 显示和校验。{{end}}</div>
+							<div class="odm-project-new-help">工作事项分类创建后不可修改。如选错分类，请关闭该工作事项后按正确分类重新登记。{{if .Requirement.SchemaVersion}}扩展字段按创建时的 Schema 版本 v{{.Requirement.SchemaVersion}} 显示和校验。{{end}}</div>
 							{{else}}
-							<div class="odm-project-new-help">变更需求的分类由原需求带出，不可修改。扩展字段和行动项按原需求保存的版本显示和校验。</div>
+							<div class="odm-project-new-help">变更工作事项的分类由原工作事项带出，不可修改。扩展字段和行动项按原工作事项保存的版本显示和校验。</div>
 							{{end}}
 						{{else if .IsChangeRequirement}}
-							<div class="odm-project-new-help">选择原需求后将带出分类，且不可修改。</div>
+							<div class="odm-project-new-help">选择原工作事项后将带出分类，且不可修改。</div>
 						{{else}}
 							<select id="odm-requirement-type" name="requirement_type_id" required data-requirement-category>
-								<option value="">请选择需求分类</option>
+								<option value="">请选择工作事项分类</option>
 								{{range .RequirementTypes}}
 									<option value="{{.ID}}" {{if eq .ID $.Form.RequirementTypeID}}selected{{end}}>{{.Name}}</option>
 								{{end}}
 							</select>
-							<div class="odm-project-new-help">分类决定扩展字段，保存后不可修改。{{if .LeadStageCategoryHint}}{{.LeadStageCategoryHint}}{{else if .NoActiveRequirementTypes}}当前没有启用的需求分类，请联系管理员在后台基础配置中维护。{{end}}</div>
+							<div class="odm-project-new-help">分类决定扩展字段，保存后不可修改。{{if .LeadStageCategoryHint}}{{.LeadStageCategoryHint}}{{else if .NoActiveRequirementTypes}}当前没有启用的工作事项分类，请联系管理员在后台基础配置中维护。{{end}}</div>
 						{{end}}
 					</div>
 					{{if not .IsEdit}}
 					<div class="field">
 						<label>配置版本</label>
-						<div class="odm-requirement-readonly-value">{{if .IsChangeRequirement}}{{if and .SelectedSourceRequirement .SourceRequirementHeritage}}沿用原需求：需求 Schema {{if .SourceRequirementHeritage.SchemaVersion}}v{{.SourceRequirementHeritage.SchemaVersion}}{{else}}无扩展字段版本{{end}} · 行动项模板 {{if .SourceRequirementHeritage.TemplateVersion}}v{{.SourceRequirementHeritage.TemplateVersion}}{{if .SourceRequirementHeritage.TemplateName}}「{{.SourceRequirementHeritage.TemplateName}}」{{end}}{{else}}未保存{{end}}{{else}}选择原需求后，沿用原需求保存的 Schema 和行动项模板版本。{{end}}{{else}}按所选分类当前启用的 Schema 和行动项模板，版本号见下方扩展字段和行动项标题。{{end}}</div>
+						<div class="odm-requirement-readonly-value">{{if .IsChangeRequirement}}{{if and .SelectedSourceRequirement .SourceRequirementHeritage}}沿用原工作事项：工作事项 Schema {{if .SourceRequirementHeritage.SchemaVersion}}v{{.SourceRequirementHeritage.SchemaVersion}}{{else}}无扩展字段版本{{end}} · 行动项模板 {{if .SourceRequirementHeritage.TemplateVersion}}v{{.SourceRequirementHeritage.TemplateVersion}}{{if .SourceRequirementHeritage.TemplateName}}「{{.SourceRequirementHeritage.TemplateName}}」{{end}}{{else}}未保存{{end}}{{else}}选择原工作事项后，沿用原工作事项保存的 Schema 和行动项模板版本。{{end}}{{else}}按所选分类当前启用的 Schema 和行动项模板，版本号见下方扩展字段和行动项标题。{{end}}</div>
 						{{if and .LeadStage .LeadStage.ChangeBlocked}}<p class="ui warning message" role="alert">{{.LeadStage.ChangeBlocked}}</p>{{end}}
 					</div>
 					{{end}}
@@ -181,7 +181,7 @@
 			{{if .RequirementBasisPending}}
 			<section class="odm-project-new-card" aria-labelledby="odm-requirement-new-pending">
 				<h2 id="odm-requirement-new-pending">{{svg "octicon-info" 16}} 请先确定登记依据</h2>
-				<p class="odm-project-new-help">{{if not .Form.LeadID}}请先选择所属线索。选定后按线索带入客户和机会点，再填写需求内容、扩展字段和行动项。{{else}}请先选择原需求，选定后按原需求保存的版本展示扩展字段和行动项。{{end}}</p>
+				<p class="odm-project-new-help">{{if not .Form.LeadID}}请先选择所属线索。选定后按线索带入客户和机会点，再填写需求内容、扩展字段和行动项。{{else}}请先选择原工作事项，选定后按原工作事项保存的版本展示扩展字段和行动项。{{end}}</p>
 			</section>
 			{{else}}
 			<section class="odm-project-new-card" aria-labelledby="odm-requirement-new-basic" data-dirty-group="基本信息">
@@ -219,7 +219,7 @@
 							<option value="exhibition" {{if eq $source "exhibition"}}selected{{end}}>展会</option>
 							<option value="other" {{if eq $source "other"}}selected{{end}}>其他</option>
 						</select>
-						{{if and .IsEdit .Form.SourceMailMessageID}}<input type="hidden" name="source_type" value="{{.Form.SourceType}}"><div class="odm-project-new-help">该需求来自邮件转换，来源与原始邮件追溯保持不变。</div>{{end}}
+						{{if and .IsEdit .Form.SourceMailMessageID}}<input type="hidden" name="source_type" value="{{.Form.SourceType}}"><div class="odm-project-new-help">该工作事项来自邮件转换，来源与原始邮件追溯保持不变。</div>{{end}}
 					</div>
 					<div class="field">
 						<label for="odm-requirement-owner">需求负责人</label>
@@ -232,11 +232,11 @@
 			<section class="odm-project-new-card" aria-labelledby="odm-requirement-new-content" data-dirty-group="需求内容">
 				<h2 id="odm-requirement-new-content">{{svg "octicon-note" 16}} 需求内容</h2>
 				<div class="field">
-					<label for="odm-requirement-title">需求标题 <span class="odm-project-new-required" aria-hidden="true">*</span></label>
+					<label for="odm-requirement-title">工作事项标题 <span class="odm-project-new-required" aria-hidden="true">*</span></label>
 					<input id="odm-requirement-title" name="title" value="{{.Form.Title}}" type="text" maxlength="255" required placeholder="简要描述客户希望解决的问题或目标">
 				</div>
 				<div class="field">
-					<label for="odm-requirement-description">需求描述</label>
+					<label for="odm-requirement-description">工作事项描述</label>
 					{{template "odm/requirement_editor" .}}
 				</div>
 			</section>
@@ -244,7 +244,7 @@
 			<section class="odm-project-new-card" aria-labelledby="odm-requirement-new-ext" data-dirty-group="扩展字段" data-requirement-ext-card {{if not .RequirementExtSections}}{{if not .RequirementExtLoadError}}hidden{{end}}{{end}}>
 				{{$extCardTitle := "分类扩展字段"}}{{range .RequirementExtSections}}{{if or $.IsEdit (eq .CategoryID $.Form.RequirementTypeID)}}{{$extCardTitle = .CardTitle}}{{end}}{{end}}
 				<h2 id="odm-requirement-new-ext">{{svg "octicon-list-unordered" 16}} <span data-requirement-ext-title>{{$extCardTitle}}</span></h2>
-				{{if .RequirementExtLoadError}}<p class="ui warning message" role="alert">该需求的分类 Schema 版本无法读取，扩展字段暂不能编辑：{{.RequirementExtLoadError}}</p>{{end}}
+				{{if .RequirementExtLoadError}}<p class="ui warning message" role="alert">该工作事项的分类 Schema 版本无法读取，扩展字段暂不能编辑：{{.RequirementExtLoadError}}</p>{{end}}
 				{{range .RequirementExtSections}}
 					<fieldset class="odm-requirement-ext-section" data-requirement-ext-category="{{.CategoryID}}" data-ext-card-title="{{.CardTitle}}" {{if and (not $.IsEdit) (ne .CategoryID $.Form.RequirementTypeID)}}disabled hidden{{end}}>
 						<legend class="odm-project-new-help">{{.CategoryName}} · Schema v{{.SchemaVersion}}</legend>
@@ -297,20 +297,20 @@
 			<section class="odm-project-new-card" aria-labelledby="odm-requirement-new-process" data-dirty-group="行动项" data-requirement-process-card {{if not .IsChangeRequirement}}hidden{{end}}>
 				<h2 id="odm-requirement-new-process">{{svg "octicon-tasklist" 16}} 行动项</h2>
 				{{if .IsChangeRequirement}}
-				<p class="odm-project-new-help">保存需求时按原需求保存的行动项生成归属于本次变更的「计划中」任务。模板带出的行动项不能删除；取消勾选必须填写跳过原因。点「+」添加手工行动项，点「-」删除该行；可调整顺序、负责人和计划日期；负责人留空时按默认规则分配。启动条件和完成必填字段按原需求保存的版本执行。</p>
+				<p class="odm-project-new-help">保存工作事项时按原工作事项保存的行动项生成归属于本次变更的「计划中」任务。模板带出的行动项不能删除；取消勾选必须填写跳过原因。点「+」添加手工行动项，点「-」删除该行；可调整顺序、负责人和计划日期；负责人留空时按默认规则分配。启动条件和完成必填字段按原工作事项保存的版本执行。</p>
 				{{else}}
-				<p class="odm-project-new-help">保存需求时按下列行动项生成「计划中」任务。模板带出的行动项不能删除，可取消勾选不生成；点「+」添加手工行动项，点「-」删除该行；可调整顺序、负责人和计划日期；负责人留空时按默认规则分配。启动条件和完成必填字段按模板执行，生成后不随模板新版本变化。</p>
+				<p class="odm-project-new-help">保存工作事项时按下列行动项生成「计划中」任务。模板带出的行动项不能删除，可取消勾选不生成；点「+」添加手工行动项，点「-」删除该行；可调整顺序、负责人和计划日期；负责人留空时按默认规则分配。启动条件和完成必填字段按模板执行，生成后不随模板新版本变化。</p>
 				{{end}}
 				{{if .ChangeProcessLoadError}}<p class="ui warning message" role="alert">{{.ChangeProcessLoadError}}</p>{{end}}
 				{{if and .IsChangeRequirement .SourceRequirementHeritage}}
 				<div class="odm-requirement-source-skipped">
-					<div class="odm-project-new-help"><strong>原需求登记时跳过、本次不再列出的行动项</strong></div>
+					<div class="odm-project-new-help"><strong>原工作事项登记时跳过、本次不再列出的行动项</strong></div>
 					{{if .SourceRequirementHeritage.Skipped}}
 					<ul class="odm-requirement-skip-list">
 						{{range .SourceRequirementHeritage.Skipped}}<li>{{if .Title}}{{.Title}}{{else}}{{.Key}}{{end}}：{{if .Reason}}{{.Reason}}{{else}}未记录原因{{end}}</li>{{end}}
 					</ul>
 					{{else}}
-					<p class="odm-project-new-help">原需求没有跳过的行动项。</p>
+					<p class="odm-project-new-help">原工作事项没有跳过的行动项。</p>
 					{{end}}
 				</div>
 				{{end}}
@@ -385,11 +385,11 @@
 			{{end}}
 
             <section class="odm-project-new-card" aria-labelledby="odm-requirement-attachments-title" data-dirty-group="附件">
-                <h2 id="odm-requirement-attachments-title">需求附件</h2>
+                <h2 id="odm-requirement-attachments-title">工作事项附件</h2>
                 {{if .RequirementAttachments}}
                 <ul class="odm-requirement-file-list">
                     {{range .RequirementAttachments}}
-                    <li><span><a href="{{AppSubUrl}}/odm/requirements/{{$.Requirement.ID}}/attachments/{{.ID}}">{{.Name}}</a> · {{FormatByteSize .Size}}<br><small>{{.UploaderName}} · {{DateUtils.AbsoluteShort .CreatedAt}}</small></span><label><input type="checkbox" name="remove_attachment_ids" value="{{.ID}}"> 保存时移除</label></li>
+                    <li><span><a href="{{AppSubUrl}}/odm/work-items/{{$.Requirement.ID}}/attachments/{{.ID}}">{{.Name}}</a> · {{FormatByteSize .Size}}<br><small>{{.UploaderName}} · {{DateUtils.AbsoluteShort .CreatedAt}}</small></span><label><input type="checkbox" name="remove_attachment_ids" value="{{.ID}}"> 保存时移除</label></li>
                     {{end}}
                 </ul>
                 {{end}}
@@ -397,8 +397,8 @@
                 <div class="field">
                     <label for="odm-requirement-files">添加附件（可多选）</label>
                     <input id="odm-requirement-files" type="file" name="attachments" multiple accept="{{.RequirementAttachmentTypes}}" data-requirement-files data-max-files="{{.RequirementAttachmentMaxFiles}}" data-max-size-mb="{{.RequirementAttachmentMaxSize}}"{{if .ReselectRequirementFiles}} data-reselect="1"{{end}}>
-                    <div class="odm-project-new-help">每条需求最多 {{.RequirementAttachmentMaxFiles}} 个附件；{{if lt .RequirementAttachmentMaxSize 0}}单个文件大小不限。{{else}}单个文件大小限制 {{.RequirementAttachmentMaxSize}} MB。{{end}}允许类型：{{.RequirementAttachmentTypes}}</div>
-                    <p data-requirement-file-status role="status">{{if .ReselectRequirementFiles}}请重新选择附件。{{else}}选择附件后保存需求。{{end}}</p>
+                    <div class="odm-project-new-help">每条工作事项最多 {{.RequirementAttachmentMaxFiles}} 个附件；{{if lt .RequirementAttachmentMaxSize 0}}单个文件大小不限。{{else}}单个文件大小限制 {{.RequirementAttachmentMaxSize}} MB。{{end}}允许类型：{{.RequirementAttachmentTypes}}</div>
+                    <p data-requirement-file-status role="status">{{if .ReselectRequirementFiles}}请重新选择附件。{{else}}选择附件后保存工作事项。{{end}}</p>
                     <ul class="odm-requirement-file-list" data-pending-requirement-files></ul>
                 </div>
                 {{else}}<p class="odm-project-new-help">系统已关闭新附件上传，已保存附件仍可下载。</p>{{end}}
@@ -408,8 +408,8 @@
 			{{end}}
 
 			<div class="odm-project-new-actions">
-				<a class="odm-project-secondary-button" href="{{AppSubUrl}}{{if .IsEdit}}/odm/requirements/{{.Requirement.ID}}{{else if and .LeadLocked .SourceLead}}/odm/leads/{{.SourceLead.ID}}?tab=requirements{{else}}/odm/requirements{{end}}">取消</a>
-				<button class="odm-project-primary-button" type="submit" {{if .RequirementBasisPending}}disabled title="请先确定登记依据"{{end}}>{{svg "octicon-check"}} 保存需求</button>
+				<a class="odm-project-secondary-button" href="{{AppSubUrl}}{{if .IsEdit}}/odm/work-items/{{.Requirement.ID}}{{else if and .LeadLocked .SourceLead}}/odm/leads/{{.SourceLead.ID}}?tab=requirements{{else}}/odm/work-items{{end}}">取消</a>
+				<button class="odm-project-primary-button" type="submit" {{if .RequirementBasisPending}}disabled title="请先确定登记依据"{{end}}>{{svg "octicon-check"}} 保存工作事项</button>
 			</div>
 		</form>
 	</div>
@@ -557,8 +557,8 @@
 	}
 	if(nature){
 		nature.addEventListener('change',function(){
-			const target=nature.value==='change'?'原需求保存的配置':'当前启用配置';
-			if(!confirmReload('切换需求性质会重新打开登记页，并按'+target+'展示字段和行动项。以下已填写内容不会保留：{groups}。确定切换？')){
+			const target=nature.value==='change'?'原工作事项保存的配置':'当前启用配置';
+			if(!confirmReload('切换工作事项性质会重新打开登记页，并按'+target+'展示字段和行动项。以下已填写内容不会保留：{groups}。确定切换？')){
 				restore(nature,'new');
 				return;
 			}
@@ -569,7 +569,7 @@
 	if(source){
 		source.addEventListener('change',function(){
 			if(!source.value)return;
-			if(!confirmReload('切换原需求会按新原需求保存的版本重新打开登记页。以下已填写内容不会保留：{groups}。确定切换？')){
+			if(!confirmReload('切换原工作事项会按新原工作事项保存的版本重新打开登记页。以下已填写内容不会保留：{groups}。确定切换？')){
 				restore(source,'');
 				return;
 			}

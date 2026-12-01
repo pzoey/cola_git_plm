@@ -85,14 +85,14 @@ func LeadStatusLabel(status string) string {
 }
 
 // Lead.RequirementID is deprecated: it was the legacy single-requirement link.
-// Since v419 requirement links live in odm_requirement_lead and the column is
+// Since v419 requirement links live in odm_work_item_lead and the column is
 // no longer written or read by the application.
 type Lead struct {
 	ID            int64  `xorm:"pk autoincr"`
 	LeadCode      string `xorm:"VARCHAR(100) NOT NULL UNIQUE"`
 	Name          string `xorm:"VARCHAR(255) NOT NULL"`
 	CustomerID    int64  `xorm:"NOT NULL INDEX"`
-	RequirementID int64  `xorm:"NOT NULL DEFAULT 0 INDEX"`
+	RequirementID int64  `xorm:"'work_item_id' NOT NULL DEFAULT 0 INDEX"`
 	ProjectID     int64  `xorm:"NOT NULL DEFAULT 0 INDEX"`
 	// ProductVersionID is the legacy single configuration version of the
 	// lead. It is no longer written by the lead form; it is kept for history
@@ -212,7 +212,7 @@ func applyLeadListFilters(countQuery, listQuery db.Engine, opts LeadListOptions)
 		listQuery = listQuery.Where("customer_id = ?", opts.CustomerID)
 	}
 	if opts.RequirementID > 0 {
-		condition := "id IN (SELECT lead_id FROM odm_requirement_lead WHERE requirement_id = ?)"
+		condition := "id IN (SELECT lead_id FROM odm_work_item_lead WHERE work_item_id = ?)"
 		countQuery = countQuery.Where(condition, opts.RequirementID)
 		listQuery = listQuery.Where(condition, opts.RequirementID)
 	}
@@ -286,7 +286,7 @@ func CountLeadsByRequirement(ctx context.Context, requirementID int64) (int64, e
 	if requirementID <= 0 {
 		return 0, nil
 	}
-	return db.GetEngine(ctx).Where("requirement_id = ?", requirementID).Count(new(RequirementLead))
+	return db.GetEngine(ctx).Where("work_item_id = ?", requirementID).Count(new(RequirementLead))
 }
 
 func CountLeadsByProject(ctx context.Context, projectID int64) (int64, error) {
@@ -334,13 +334,13 @@ func ListLeadFollowups(ctx context.Context, leadID int64, page, pageSize int) ([
 }
 
 // OpportunityRequirementCond selects the requirements of an opportunity: the
-// requirements linked (odm_requirement_lead) to leads of the opportunity, and
+// requirements linked (odm_work_item_lead) to leads of the opportunity, and
 // historical requirements owned directly by the opportunity (project_id),
 // which stay traceable (PRD §24.7).
 func OpportunityRequirementCond(projectID int64) builder.Cond {
 	return builder.Or(
 		builder.Eq{"project_id": projectID},
-		builder.Expr("id IN (SELECT rl.requirement_id FROM odm_requirement_lead rl INNER JOIN odm_lead l ON l.id = rl.lead_id WHERE l.project_id = ?)", projectID),
+		builder.Expr("id IN (SELECT rl.work_item_id FROM odm_work_item_lead rl INNER JOIN odm_lead l ON l.id = rl.lead_id WHERE l.project_id = ?)", projectID),
 	)
 }
 
@@ -361,12 +361,12 @@ func ListRequirementsForOpportunity(ctx context.Context, projectID int64, scope 
 	if scope != nil {
 		cond = cond.And(scope)
 	}
-	total, err := db.GetEngine(ctx).Table("odm_project_requirement").Where(cond).Count(new(ProjectRequirement))
+	total, err := db.GetEngine(ctx).Table("odm_work_item").Where(cond).Count(new(ProjectRequirement))
 	if err != nil {
 		return nil, 0, fmt.Errorf("统计机会点需求失败: %w", err)
 	}
 	items := make([]*ProjectRequirement, 0)
-	err = db.GetEngine(ctx).Table("odm_project_requirement").Where(cond).
+	err = db.GetEngine(ctx).Table("odm_work_item").Where(cond).
 		Desc("updated_at").Desc("id").Limit(pageSize, (page-1)*pageSize).Find(&items)
 	if err != nil {
 		return nil, 0, fmt.Errorf("查询机会点需求失败: %w", err)

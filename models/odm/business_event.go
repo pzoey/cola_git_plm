@@ -79,7 +79,7 @@ type BusinessEvent struct {
 	ID            int64     `xorm:"pk autoincr"`
 	EventKey      string    `xorm:"VARCHAR(191) NOT NULL UNIQUE"`
 	EventType     string    `xorm:"VARCHAR(64) NOT NULL INDEX"`
-	RequirementID int64     `xorm:"NOT NULL DEFAULT 0 INDEX"`
+	RequirementID int64     `xorm:"'work_item_id' NOT NULL DEFAULT 0 INDEX"`
 	TaskID        int64     `xorm:"NOT NULL DEFAULT 0 INDEX"`
 	Status        string    `xorm:"VARCHAR(30) NOT NULL DEFAULT ''"`
 	ResultText    string    `xorm:"TEXT"`
@@ -232,7 +232,7 @@ func ListBusinessEventDeliveries(ctx context.Context, opts BusinessEventDelivery
 		cond = cond.And(builder.Eq{"odm_business_event.event_type": opts.EventType})
 	}
 	if opts.RequirementID > 0 {
-		cond = cond.And(builder.Eq{"odm_business_event.requirement_id": opts.RequirementID})
+		cond = cond.And(builder.Eq{"odm_business_event.work_item_id": opts.RequirementID})
 	}
 	if opts.TaskID > 0 {
 		cond = cond.And(builder.Eq{"odm_business_event.task_id": opts.TaskID})

@@ -27,7 +27,7 @@ func readRequirementUploads(ctx *context.Context) ([]*multipart.FileHeader, []in
 			return nil, nil, false
 		}
 	} else if err := ctx.Req.ParseForm(); err != nil {
-		ctx.HTTPError(http.StatusBadRequest, "需求表单无效")
+		ctx.HTTPError(http.StatusBadRequest, "工作事项表单无效")
 		return nil, nil, false
 	}
 	var files []*multipart.FileHeader

@@ -16,7 +16,7 @@ import (
 
 // leadRequirementLinks is the audit snapshot of a lead's requirement links.
 type leadRequirementLinks struct {
-	LinkedRequirementIDs string `json:"linked_requirement_ids"`
+	LinkedRequirementIDs string `json:"linked_work_item_ids"`
 }
 
 // requirementLeadLinks is the audit snapshot of a requirement's lead links.
@@ -36,7 +36,7 @@ func joinIDs(ids []int64) string {
 func ensureRequirementLinkable(ctx context.Context, doer *user_model.User, requirementID int64) error {
 	requirement, err := odm_model.GetProjectRequirementByID(ctx, requirementID)
 	if err != nil {
-		return fmt.Errorf("关联需求无效：%w", err)
+		return fmt.Errorf("关联工作事项无效：%w", err)
 	}
 	return EnsureCanReadRequirement(ctx, doer, requirement)
 }
@@ -62,7 +62,7 @@ func loadLinkPair(ctx context.Context, doer *user_model.User, requirementID, lea
 	}
 	requirement, err := odm_model.GetProjectRequirementByID(ctx, requirementID)
 	if err != nil {
-		return nil, nil, fmt.Errorf("关联需求无效：%w", err)
+		return nil, nil, fmt.Errorf("关联工作事项无效：%w", err)
 	}
 	if err := EnsureCanReadRequirement(ctx, doer, requirement); err != nil {
 		return nil, nil, err
@@ -124,14 +124,14 @@ func LinkRequirementToLead(ctx context.Context, doer *user_model.User, requireme
 			return err
 		}
 		if existing != nil {
-			return fmt.Errorf("该需求已关联此线索")
+			return fmt.Errorf("该工作事项已关联此线索")
 		}
 		requirementBefore, err := odm_model.ListLeadIDsByRequirement(ctx, requirementID)
 		if err != nil {
 			return err
 		}
 		if len(requirementBefore) > 0 {
-			return fmt.Errorf("每条需求只归属一条线索，该需求已归属其他线索")
+			return fmt.Errorf("每条需求只归属一条线索，该工作事项已归属其他线索")
 		}
 		leadBefore, err := odm_model.ListRequirementIDsByLead(ctx, leadID)
 		if err != nil {
@@ -168,7 +168,7 @@ func UnlinkRequirementFromLead(ctx context.Context, doer *user_model.User, requi
 			linked = linked || id == leadID
 		}
 		if !linked {
-			return fmt.Errorf("该需求与线索没有关联")
+			return fmt.Errorf("该工作事项与线索没有关联")
 		}
 		if len(requirementBefore) <= 1 {
 			return fmt.Errorf("需求必须归属一条线索，不能解除唯一的线索关联")
@@ -178,7 +178,7 @@ func UnlinkRequirementFromLead(ctx context.Context, doer *user_model.User, requi
 			return err
 		}
 		if !removed {
-			return fmt.Errorf("该需求与线索没有关联")
+			return fmt.Errorf("该工作事项与线索没有关联")
 		}
 		return recordRequirementLinkChange(ctx, doer, requirementID, leadID, leadBefore, requirementBefore)
 	})

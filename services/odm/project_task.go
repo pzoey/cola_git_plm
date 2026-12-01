@@ -374,7 +374,7 @@ type UpdateProjectTaskInput struct {
 	// TaskType is only checked: the category is locked after creation, so a
 	// different value is rejected. Empty keeps the stored category.
 	TaskType string
-	// RequirementID links a historical task (requirement_id = 0) to its
+	// RequirementID links a historical task (work_item_id = 0) to its
 	// confirmed requirement. A linked requirement cannot be changed.
 	RequirementID int64
 	// ExtForm is the posted form with the extension fields; nil keeps the
@@ -499,7 +499,7 @@ func UpdateProjectTask(
 			"acceptance_criteria",
 			"result_text",
 			"started_at",
-			"requirement_id",
+			"work_item_id",
 			"ext_json",
 			"lead_id",
 			"project_id",

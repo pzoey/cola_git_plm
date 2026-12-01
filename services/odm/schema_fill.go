@@ -38,7 +38,7 @@ const (
 	FillObjectProductVersion = "product_version"
 	FillObjectBrand          = "brand"
 	// FillObjectBOM is a BOM line chosen as an inquiry source of the
-	// requirement (T09, odm_requirement_bom). requirement.bom is a
+	// requirement (T09, odm_work_item_bom). requirement.bom is a
 	// many-relation; template generation creates one task per chosen line
 	// (source FillObjectBOM). Tasks of lines with the same material refer to
 	// the same processing inquiry, so one material still has one open
@@ -85,14 +85,14 @@ type SchemaFillContext struct {
 	Requirement *odm_model.ProjectRequirement
 	// Lead is a lead already chosen at the create entry (the lead detail
 	// registration page). Linked leads of a saved requirement are also read
-	// from odm_requirement_lead.
+	// from odm_work_item_lead.
 	Lead *odm_model.Lead
 	// Pinned limits a many-relation to this record when generating one task
 	// of an expanded source set.
 	Pinned *SchemaFillSourceRef
 	// BOMIDs are BOM lines already chosen at the create entry and checked by
 	// the caller, used before the requirement is saved. Lines of a saved
-	// requirement are also read from odm_requirement_bom.
+	// requirement are also read from odm_work_item_bom.
 	BOMIDs []int64
 }
 
@@ -106,11 +106,11 @@ func fillIDField(label string) SchemaRelationField {
 func SchemaRelationCatalog() []SchemaRelationObject {
 	return []SchemaRelationObject{
 		{
-			Key: FillObjectRequirement, Label: "需求",
+			Key: FillObjectRequirement, Label: "工作事项",
 			Fields: []SchemaRelationField{
-				fillIDField("需求"),
-				{Key: "requirement_code", Label: "需求编号", ValueType: SchemaControlText},
-				{Key: "title", Label: "需求标题", ValueType: SchemaControlText},
+				fillIDField("工作事项"),
+				{Key: "requirement_code", Label: "工作事项编号", ValueType: SchemaControlText},
+				{Key: "title", Label: "工作事项标题", ValueType: SchemaControlText},
 			},
 			Relations: []SchemaRelationEdge{
 				{Key: "customer", Label: "客户", Target: FillObjectCustomer},
@@ -651,7 +651,7 @@ type fillRecord struct {
 
 func walkFillPath(ctx context.Context, fill *SchemaFillContext, parsed *schemaFillPath) ([]fillRecord, error) {
 	if fill == nil || fill.Requirement == nil {
-		return nil, fmt.Errorf("缺少需求创建上下文")
+		return nil, fmt.Errorf("缺少工作事项创建上下文")
 	}
 	current := []fillRecord{{
 		Object: FillObjectRequirement,
@@ -810,7 +810,7 @@ func listFillLeads(ctx context.Context, fill *SchemaFillContext) ([]*odm_model.L
 
 // listFillBOMs returns the chosen BOM lines of the requirement as fill
 // records, ordered by BOM line ID: the lines chosen at the entry
-// (fill.BOMIDs) and those saved in odm_requirement_bom. When the task of one
+// (fill.BOMIDs) and those saved in odm_work_item_bom. When the task of one
 // line is generated (Pinned BOM line), only that line is returned, so
 // material, version and quantity come from it.
 // A saved line uses its snapshot, so a line later removed from the formal

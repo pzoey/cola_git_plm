@@ -46,7 +46,7 @@ type ApprovalCreateRequest struct {
 
 // ErrRequirementReviewFlowMissing is returned when a requirement is created
 // while the requirement object has no enabled review flow.
-var ErrRequirementReviewFlowMissing = errors.New("需求未配置可用的评审流程，请联系管理员在「审批流程」中启用需求评审后再登记")
+var ErrRequirementReviewFlowMissing = errors.New("工作事项未配置可用的评审流程，请联系管理员在「审批流程」中启用工作事项评审后再登记")
 
 // ApprovalCreateResult reports what the create actually did. Pending means the
 // row exists but is not approved and is invisible outside the approval pages.

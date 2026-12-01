@@ -17,7 +17,7 @@
 			<div>
 				<h1 class="odm-page-title">{{if .IsEdit}}编辑线索{{else}}新建线索{{end}}</h1>
 				{{if .IsEdit}}
-				<p>线索跟进某个客户在所属机会点下的一款产品。机会点必填；最多绑定一个产品仓库，全新产品可暂不建仓；新需求在保存线索后从线索详情登记。</p>
+				<p>线索跟进某个客户在所属机会点下的一款产品。机会点必填；最多绑定一个产品仓库，全新产品可暂不建仓；新工作事项在保存线索后从线索详情登记。</p>
 				{{else}}
 				<p>在所属机会点下登记一条线索。客户和品牌沿用该机会点，不必再单独选择。产品仓库请在线索建立后办理。销售预期此处只登记预计金额和预计成交时间。</p>
 				{{end}}
@@ -173,7 +173,7 @@
 							<option value="">未设置</option>
 							{{range .LeadStageOptions}}<option value="{{.Code}}" {{if eq $.Form.BusinessStage .Code}}selected{{end}}>{{.Name}}{{if .Disabled}}（已停用）{{end}}</option>{{end}}
 						</select>
-						<div class="odm-project-new-help">业务阶段决定这条线索可以登记哪些需求分类，阶段由管理员在后台维护。</div>
+						<div class="odm-project-new-help">业务阶段决定这条线索可以登记哪些工作事项分类，阶段由管理员在后台维护。</div>
 					</div>
 					<div class="field">
 						<label for="odm-lead-mode">合作方式</label>
@@ -239,7 +239,7 @@
 					<div class="field odm-project-new-wide"><label for="odm-lead-ingredient">成分偏好</label><textarea id="odm-lead-ingredient" name="ingredient_preference" rows="2">{{.Form.IngredientPreference}}</textarea></div>
 					<div class="field odm-project-new-wide"><label for="odm-lead-packaging">包材要求</label><textarea id="odm-lead-packaging" name="packaging" rows="2">{{.Form.Packaging}}</textarea></div>
 				</div>
-				<div class="odm-project-new-help">产品品类在“销售预期”中填写。参考样请作为需求附件上传。</div>
+				<div class="odm-project-new-help">产品品类在“销售预期”中填写。参考样请作为工作事项附件上传。</div>
 			</section>
 
 			<section class="odm-project-new-card">

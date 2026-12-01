@@ -93,7 +93,7 @@ func loadMeiyuanV2Config() ([]*meiyuanRequirementFile, error) {
 			return nil, fmt.Errorf("配置文件 %s 格式错误：%w", name, err)
 		}
 		if validateCategoryCode(file.Category.Code) != nil || strings.TrimSpace(file.Category.Name) == "" {
-			return nil, fmt.Errorf("配置文件 %s 的需求分类缺少有效编码或名称", name)
+			return nil, fmt.Errorf("配置文件 %s 的工作事项分类缺少有效编码或名称", name)
 		}
 		if len(file.Schema.Schema) == 0 || len(file.Template.Config) == 0 {
 			return nil, fmt.Errorf("配置文件 %s 缺少 Schema 或行动项模板", name)
@@ -130,7 +130,7 @@ func ApplyMeiyuanV2Config(ctx context.Context, doer *user_model.User) (*MeiyuanV
 // collected locally and only kept when the transaction commits; a conflict
 // found after inserting the schema rolls the insert back.
 func installMeiyuanV2Category(ctx context.Context, doer *user_model.User, file *meiyuanRequirementFile, result *MeiyuanV2InitResult) {
-	label := fmt.Sprintf("需求分类 %s（%s）", file.Category.Code, file.Category.Name)
+	label := fmt.Sprintf("工作事项分类 %s（%s）", file.Category.Code, file.Category.Name)
 	local := &MeiyuanV2InitResult{}
 	status := ""
 	err := db.WithTx(ctx, func(ctx context.Context) error {
@@ -262,7 +262,7 @@ func applyMeiyuanV2Category(ctx context.Context, doer *user_model.User, file *me
 	// What is actually in effect before enabling.
 	current, err := odm_model.GetRequirementTypeByID(ctx, category.ID)
 	if err != nil || current == nil {
-		return "", fmt.Errorf("重新读取需求分类失败：%v", err)
+		return "", fmt.Errorf("重新读取工作事项分类失败：%v", err)
 	}
 	activeTpl, err := odm_model.GetActiveRequirementProcessTemplate(ctx, category.ID)
 	if err != nil {
@@ -314,7 +314,7 @@ func applyMeiyuanV2Category(ctx context.Context, doer *user_model.User, file *me
 	// Re-read: the pair new requirements use must now be v2 + v2.
 	after, err := odm_model.GetRequirementTypeByID(ctx, category.ID)
 	if err != nil || after == nil {
-		return "", fmt.Errorf("启用后重新读取需求分类失败：%v", err)
+		return "", fmt.Errorf("启用后重新读取工作事项分类失败：%v", err)
 	}
 	afterTpl, err := odm_model.GetActiveRequirementProcessTemplate(ctx, category.ID)
 	if err != nil {

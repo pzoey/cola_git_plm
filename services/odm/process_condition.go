@@ -411,7 +411,7 @@ func EvaluateTaskStartConditions(ctx context.Context, task *odm_model.ProjectTas
 		return &ProcessStartCheck{Ready: true}, nil
 	}
 	if requirement == nil {
-		return nil, fmt.Errorf("任务所属需求不存在")
+		return nil, fmt.Errorf("任务所属工作事项不存在")
 	}
 	return EvaluateProcessConditions(ctx, cfg.StartConditions, requirement), nil
 }

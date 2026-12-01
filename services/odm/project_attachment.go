@@ -237,7 +237,7 @@ func ListProjectAttachmentViews(ctx context.Context, doer *user_model.User, proj
 	}
 	for requirementID, files := range reqFiles {
 		requirement := reqMap[requirementID]
-		title := fmt.Sprintf("需求 #%d", requirementID)
+		title := fmt.Sprintf("工作事项 #%d", requirementID)
 		if requirement != nil {
 			title = requirement.Title
 		}

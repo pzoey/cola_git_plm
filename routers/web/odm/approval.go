@@ -103,7 +103,7 @@ func attachRequirementApprovalHeritage(ctx *context.Context, view *approvalInsta
 	}
 	item, err := odm_model.GetProjectRequirementByID(ctx, instance.BusinessID)
 	if err != nil {
-		if strings.Contains(err.Error(), "需求不存在") || strings.Contains(err.Error(), "需求ID无效") {
+		if strings.Contains(err.Error(), "工作事项不存在") || strings.Contains(err.Error(), "工作事项ID无效") {
 			return true
 		}
 		ctx.ServerErrorAuto(err)

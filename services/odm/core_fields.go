@@ -37,7 +37,7 @@ func ResolveBusinessOwner(ctx context.Context, name string, fallback, previous i
 
 func EnsureCanReadRequirement(ctx context.Context, doer *user_model.User, item *odm_model.ProjectRequirement) error {
 	if doer == nil || item == nil {
-		return fmt.Errorf("无权访问该需求")
+		return fmt.Errorf("无权访问该工作事项")
 	}
 	// 需求对象已在统一数据权限服务里注册了解析器（关联机会点时按机会点团队，
 	// 否则按负责人/创建人），这里直接复用，避免两处规则逐渐分叉。
@@ -63,10 +63,10 @@ func UpdateRequirement(ctx context.Context, doer *user_model.User, id int64, inp
 	// The category is fixed after creation (PRD §24.2): a wrong category is
 	// closed and registered again, so tasks and history keep one meaning.
 	if input.RequirementTypeID > 0 && input.RequirementTypeID != item.RequirementTypeID {
-		return fmt.Errorf("需求分类创建后不可修改；如选错分类，请关闭该需求后按正确分类重新登记")
+		return fmt.Errorf("工作事项分类创建后不可修改；如选错分类，请关闭该工作事项后按正确分类重新登记")
 	}
 	if name := strings.TrimSpace(input.RequirementType); input.RequirementTypeID == 0 && name != "" && name != item.RequirementType {
-		return fmt.Errorf("需求分类创建后不可修改；如选错分类，请关闭该需求后按正确分类重新登记")
+		return fmt.Errorf("工作事项分类创建后不可修改；如选错分类，请关闭该工作事项后按正确分类重新登记")
 	}
 	input.RequirementType, input.RequirementTypeID = item.RequirementType, item.RequirementTypeID
 	// Nature and the original requirement are fixed after creation, the
@@ -90,7 +90,7 @@ func UpdateRequirement(ctx context.Context, doer *user_model.User, id int64, inp
 	if requirementExtProvided(input) {
 		doc, err := RequirementSchemaDocument(ctx, item)
 		if err != nil {
-			return fmt.Errorf("读取该需求的分类 Schema 版本失败：%w", err)
+			return fmt.Errorf("读取该工作事项的分类 Schema 版本失败：%w", err)
 		}
 		// V2.18: with the first-round template's initiation only the
 		// registration fields are edited and merged onto the stored data.
@@ -124,7 +124,7 @@ func UpdateRequirement(ctx context.Context, doer *user_model.User, id int64, inp
 		sourceType = odm_model.RequirementSourceManual
 	}
 	if !odm_model.IsValidRequirementSource(sourceType) {
-		return fmt.Errorf("需求来源不正确")
+		return fmt.Errorf("工作事项来源不正确")
 	}
 	if item.SourceMailMessageID > 0 && sourceType != odm_model.RequirementSourceMail {
 		// Keep the original mail trace even if the displayed source is later adjusted.
@@ -155,17 +155,17 @@ func UpdateRequirement(ctx context.Context, doer *user_model.User, id int64, inp
 
 func validateRequirementInput(ctx context.Context, input RequirementInput, previousOwner, previousVersion int64) error {
 	if strings.TrimSpace(input.Title) == "" {
-		return fmt.Errorf("需求标题不能为空")
+		return fmt.Errorf("工作事项标题不能为空")
 	}
 	if utf8.RuneCountInString(strings.TrimSpace(input.Title)) > 255 || utf8.RuneCountInString(input.RequirementType) > 100 {
-		return fmt.Errorf("需求标题或类型超出允许长度")
+		return fmt.Errorf("工作事项标题或类型超出允许长度")
 	}
 	if input.OwnerID <= 0 {
-		return fmt.Errorf("需求负责人不正确")
+		return fmt.Errorf("工作事项负责人不正确")
 	}
 	owner, err := user_model.GetUserByID(ctx, input.OwnerID)
 	if err != nil || owner.IsOrganization() || ((!owner.IsActive || owner.ProhibitLogin) && input.OwnerID != previousOwner) {
-		return fmt.Errorf("需求负责人不是有效的系统用户")
+		return fmt.Errorf("工作事项负责人不是有效的系统用户")
 	}
 	if input.ProjectID < 0 || input.ProductVersionID < 0 {
 		return fmt.Errorf("产品版本无效")

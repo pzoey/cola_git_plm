@@ -29,6 +29,10 @@ var menuRouteAliases = []struct {
 	{"/odm/material-media/", ""},
 	// The design preview pages are part of the workbench.
 	{"/odm/demo", MenuCodeWorkbench},
+	// The work item menu path is /odm/work-items; keep the previous
+	// /odm/requirements routes inside the same guard and highlight.
+	{"/odm/requirements", "requirement"},
+	{"/odm/requirements/", "requirement"},
 }
 
 // MenuCodeForPath returns the menu code that owns a request path, or an empty

@@ -193,10 +193,10 @@ var subObjectParentFK = map[string]string{
 	"project_attachment":        "project_id",
 	"project_lifecycle_log":     "project_id",
 	"project_task_issue":        "task_id",
-	"requirement_followup":      "requirement_id",
-	"requirement_confirmation":  "requirement_id",
-	"requirement_attachment":    "requirement_id",
-	"requirement_lead":          "requirement_id",
+	"requirement_followup":      "work_item_id",
+	"requirement_confirmation":  "work_item_id",
+	"requirement_attachment":    "work_item_id",
+	"requirement_lead":          "work_item_id",
 	"material_inquiry_supplier": "inquiry_id",
 	"material_attachment":       "material_id",
 }
@@ -608,8 +608,8 @@ func projectTaskTeamCond(userID int64) builder.Cond {
 		// T04: a task belongs to a requirement; whoever may read the
 		// requirement in team scope sees its tasks (action items).
 		builder.And(
-			builder.Gt{"requirement_id": 0},
-			builder.In("requirement_id", builder.Select("id").From("odm_project_requirement").Where(requirementTeamCond(userID))),
+			builder.Gt{"work_item_id": 0},
+			builder.In("work_item_id", builder.Select("id").From("odm_work_item").Where(requirementTeamCond(userID))),
 		),
 		builder.And(
 			builder.Eq{"project_id": 0},

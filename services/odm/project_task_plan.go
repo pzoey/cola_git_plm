@@ -32,10 +32,10 @@ func loadTaskRequirement(ctx context.Context, doer *user_model.User, requirement
 	}
 	requirement, err := odm_model.GetProjectRequirementByID(ctx, requirementID)
 	if err != nil {
-		return nil, fmt.Errorf("所选需求不存在")
+		return nil, fmt.Errorf("所选工作事项不存在")
 	}
 	if err := EnsureCanReadRequirement(ctx, doer, requirement); err != nil {
-		return nil, fmt.Errorf("无权访问所选需求")
+		return nil, fmt.Errorf("无权访问所选工作事项")
 	}
 	if requirement.Status == odm_model.RequirementStatusClosed {
 		return nil, fmt.Errorf("需求已关闭，不能再添加任务")
@@ -119,14 +119,14 @@ func ReleaseProjectTask(ctx context.Context, doer *user_model.User, taskID int64
 			return fmt.Errorf("只有计划中的任务可以下达")
 		}
 		if task.RequirementID <= 0 {
-			return fmt.Errorf("任务未关联需求，不能下达")
+			return fmt.Errorf("任务未关联工作事项，不能下达")
 		}
 		requirement, err := odm_model.GetProjectRequirementByID(ctx, task.RequirementID)
 		if err != nil {
-			return fmt.Errorf("任务所属需求不存在")
+			return fmt.Errorf("任务所属工作事项不存在")
 		}
 		if !CanReleaseProjectTask(doer, task, requirement) {
-			return fmt.Errorf("只有需求负责人、任务发起人或管理员可以下达任务")
+			return fmt.Errorf("只有工作事项负责人、任务发起人或管理员可以下达任务")
 		}
 		// The requirement must be approved first; this takes precedence over
 		// the task's own approval and its start conditions.
@@ -265,7 +265,7 @@ func CountRequirementTasks(ctx context.Context, requirementID int64) (int64, err
 	if requirementID <= 0 {
 		return 0, nil
 	}
-	total, err := db.GetEngine(ctx).Where("requirement_id = ?", requirementID).Count(new(odm_model.ProjectTask))
+	total, err := db.GetEngine(ctx).Where("work_item_id = ?", requirementID).Count(new(odm_model.ProjectTask))
 	if err != nil {
 		return 0, fmt.Errorf("统计需求任务失败: %w", err)
 	}
@@ -280,7 +280,7 @@ func ListRequirementTasksPage(ctx context.Context, doer *user_model.User, requir
 		return nil, 0, nil
 	}
 	tasks := make([]*odm_model.ProjectTask, 0)
-	sess := db.GetEngine(ctx).Where("requirement_id = ?", requirement.ID).Asc("created_at", "id")
+	sess := db.GetEngine(ctx).Where("work_item_id = ?", requirement.ID).Asc("created_at", "id")
 	if page > 0 && pageSize > 0 {
 		sess = sess.Limit(pageSize, (page-1)*pageSize)
 	}

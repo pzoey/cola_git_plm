@@ -89,12 +89,12 @@ func MailBodyForRequirement(message *mail_model.Message) string {
 
 func MailSubjectOrDefault(message *mail_model.Message) string {
 	if message == nil {
-		return "邮件需求"
+		return "邮件工作事项"
 	}
 	if subject := strings.TrimSpace(message.Subject); subject != "" {
 		return subject
 	}
-	return "（无主题）邮件需求"
+	return "（无主题）邮件工作事项"
 }
 
 func CreateRequirementFromMail(ctx context.Context, doer *user_model.User, messageID int64, input RequirementInput) (*odm_model.ProjectRequirement, error) {
@@ -108,7 +108,7 @@ func CreateRequirementFromMail(ctx context.Context, doer *user_model.User, messa
 	input.SourceType = odm_model.RequirementSourceMail
 	input.SourceMailMessageID = message.ID
 	if strings.TrimSpace(input.SourceNote) == "" {
-		input.SourceNote = "由邮件转需求生成，原始邮件已保留。"
+		input.SourceNote = "由邮件转工作事项生成，原始邮件已保留。"
 	}
 	if strings.TrimSpace(input.Title) == "" {
 		input.Title = MailSubjectOrDefault(message)
@@ -186,7 +186,7 @@ func copyMailAttachmentsToRequirement(ctx context.Context, doer *user_model.User
 			return added, err
 		}
 		if _, err := db.GetEngine(ctx).Insert(attachment); err != nil {
-			return added, fmt.Errorf("保存需求附件失败：%w", err)
+			return added, fmt.Errorf("保存工作事项附件失败：%w", err)
 		}
 		added = append(added, attachment)
 	}

@@ -21,7 +21,7 @@ type RequirementFollowupType struct {
 	UpdatedAt   time.Time `xorm:"updated"`
 }
 
-func (RequirementFollowupType) TableName() string { return "odm_requirement_followup_type" }
+func (RequirementFollowupType) TableName() string { return "odm_work_item_followup_type" }
 
 func init() { db.RegisterModel(new(RequirementFollowupType)) }
 

@@ -20,7 +20,7 @@ import (
 // The lines come from the configuration versions of the product (Git
 // repository) bound to the lead; a lead that only has the legacy single
 // version offers that version. The chosen lines are saved with the
-// requirement in odm_requirement_bom. When a task category schema has an
+// requirement in odm_work_item_bom. When a task category schema has an
 // auto-fill path under requirement.bom, template generation groups the
 // chosen lines by material and creates one inquiry task per material
 // (source_object = "material", source_id = material ID), titled
@@ -230,7 +230,7 @@ func attachRequirementBOMsOnCreate(ctx context.Context, doer *user_model.User, r
 		return nil
 	}
 	if requirement == nil || requirement.ID <= 0 || doer == nil {
-		return fmt.Errorf("需求参数无效")
+		return fmt.Errorf("工作事项参数无效")
 	}
 	for _, line := range lines {
 		item := &odm_model.RequirementBOM{

@@ -55,9 +55,9 @@ type ProjectRequirement struct {
 	// RequirementType keeps the category name for existing readers; the
 	// stable category reference is RequirementTypeID (T03).
 	RequirementType string `xorm:"VARCHAR(100) INDEX"`
-	// RequirementTypeID is the requirement category (odm_requirement_type.id).
+	// RequirementTypeID is the requirement category (odm_work_item_type.id).
 	// It is fixed after creation (PRD §24.2).
-	RequirementTypeID int64 `xorm:"NOT NULL DEFAULT 0 INDEX"`
+	RequirementTypeID int64 `xorm:"'work_item_type_id' NOT NULL DEFAULT 0 INDEX"`
 	// SchemaVersion is the category schema version ExtJSON was saved with; 0
 	// means the category had no active schema and the record has no extension
 	// fields. A record keeps its version for display and edit.
@@ -69,7 +69,7 @@ type ProjectRequirement struct {
 	Nature string `xorm:"VARCHAR(20) NOT NULL DEFAULT 'new' INDEX"`
 	// SourceRequirementID is the original requirement of a change; 0 for a
 	// new requirement.
-	SourceRequirementID   int64     `xorm:"NOT NULL DEFAULT 0 INDEX"`
+	SourceRequirementID   int64     `xorm:"'source_work_item_id' NOT NULL DEFAULT 0 INDEX"`
 	Priority              string    `xorm:"VARCHAR(20) NOT NULL DEFAULT 'normal' INDEX"`
 	ExpectedCompletionAt  time.Time `xorm:"DATETIME"`
 	OwnerID               int64     `xorm:"NOT NULL INDEX"`
@@ -86,7 +86,12 @@ type ProjectRequirement struct {
 	UpdatedAt             time.Time `xorm:"updated"`
 }
 
-func (ProjectRequirement) TableName() string { return "odm_project_requirement" }
+func (ProjectRequirement) TableName() string { return "odm_work_item" }
+
+// WorkItem is the current name of the internal business object previously
+// called ProjectRequirement. The previous type name is kept so existing
+// call sites continue to compile.
+type WorkItem = ProjectRequirement
 
 // PriorityLabel returns the Chinese label of the requirement priority.
 func (r *ProjectRequirement) PriorityLabel() string { return RequirementPriorityLabel(r.Priority) }
@@ -149,7 +154,7 @@ func RequirementPriorityLabel(priority string) string {
 
 type RequirementFollowup struct {
 	ID                  int64     `xorm:"pk autoincr"`
-	RequirementID       int64     `xorm:"NOT NULL INDEX"`
+	RequirementID       int64     `xorm:"'work_item_id' NOT NULL INDEX"`
 	ContactedAt         time.Time `xorm:"DATETIME"`
 	ContactPerson       string    `xorm:"VARCHAR(255)"`
 	Content             string    `xorm:"TEXT NOT NULL"`
@@ -164,11 +169,11 @@ type RequirementFollowup struct {
 	CreatedAt           time.Time `xorm:"created"`
 }
 
-func (RequirementFollowup) TableName() string { return "odm_requirement_followup" }
+func (RequirementFollowup) TableName() string { return "odm_work_item_followup" }
 
 type RequirementConfirmation struct {
 	ID               int64     `xorm:"pk autoincr"`
-	RequirementID    int64     `xorm:"NOT NULL INDEX"`
+	RequirementID    int64     `xorm:"'work_item_id' NOT NULL INDEX"`
 	ConfirmationType string    `xorm:"VARCHAR(30) NOT NULL INDEX"`
 	Conclusion       string    `xorm:"VARCHAR(30) NOT NULL"`
 	Snapshot         string    `xorm:"TEXT"`
@@ -179,7 +184,7 @@ type RequirementConfirmation struct {
 	CreatedAt        time.Time `xorm:"created"`
 }
 
-func (RequirementConfirmation) TableName() string { return "odm_requirement_confirmation" }
+func (RequirementConfirmation) TableName() string { return "odm_work_item_confirmation" }
 
 func init() {
 	db.RegisterModel(new(ProjectRequirement))
@@ -212,8 +217,8 @@ func ListProjectRequirements(ctx context.Context, opts RequirementListOptions) (
 	if opts.PageSize <= 0 {
 		opts.PageSize = 20
 	}
-	countQuery := db.GetEngine(ctx).Table("odm_project_requirement")
-	listQuery := db.GetEngine(ctx).Table("odm_project_requirement")
+	countQuery := db.GetEngine(ctx).Table("odm_work_item")
+	listQuery := db.GetEngine(ctx).Table("odm_work_item")
 	if keyword := strings.TrimSpace(opts.Keyword); keyword != "" {
 		like := "%" + strings.ToLower(keyword) + "%"
 		condition := "(LOWER(requirement_code) LIKE ? OR LOWER(title) LIKE ? OR LOWER(description) LIKE ?)"
@@ -237,7 +242,7 @@ func ListProjectRequirements(ctx context.Context, opts RequirementListOptions) (
 		listQuery = listQuery.And("owner_id = ?", opts.OwnerID)
 	}
 	if opts.WithoutLead {
-		condition := "id NOT IN (SELECT requirement_id FROM odm_requirement_lead)"
+		condition := "id NOT IN (SELECT work_item_id FROM odm_work_item_lead)"
 		countQuery = countQuery.And(condition)
 		listQuery = listQuery.And(condition)
 	}
@@ -279,7 +284,7 @@ func GetProjectRequirementByID(ctx context.Context, id int64) (*ProjectRequireme
 
 func ListRequirementFollowups(ctx context.Context, requirementID int64) ([]*RequirementFollowup, error) {
 	items := make([]*RequirementFollowup, 0)
-	err := db.GetEngine(ctx).Where("requirement_id = ?", requirementID).Desc("contacted_at").Desc("id").Find(&items)
+	err := db.GetEngine(ctx).Where("work_item_id = ?", requirementID).Desc("contacted_at").Desc("id").Find(&items)
 	if err != nil {
 		return nil, fmt.Errorf("查询需求跟进失败: %w", err)
 	}
@@ -295,12 +300,12 @@ func ListRequirementFollowupsPage(ctx context.Context, requirementID int64, page
 	if pageSize <= 0 {
 		pageSize = 20
 	}
-	total, err := db.GetEngine(ctx).Where("requirement_id = ?", requirementID).Count(new(RequirementFollowup))
+	total, err := db.GetEngine(ctx).Where("work_item_id = ?", requirementID).Count(new(RequirementFollowup))
 	if err != nil {
 		return nil, 0, fmt.Errorf("统计需求跟进失败: %w", err)
 	}
 	items := make([]*RequirementFollowup, 0)
-	err = db.GetEngine(ctx).Where("requirement_id = ?", requirementID).Desc("contacted_at").Desc("id").Limit(pageSize, (page-1)*pageSize).Find(&items)
+	err = db.GetEngine(ctx).Where("work_item_id = ?", requirementID).Desc("contacted_at").Desc("id").Limit(pageSize, (page-1)*pageSize).Find(&items)
 	if err != nil {
 		return nil, 0, fmt.Errorf("查询需求跟进失败: %w", err)
 	}
@@ -309,7 +314,7 @@ func ListRequirementFollowupsPage(ctx context.Context, requirementID int64, page
 
 func ListRequirementConfirmations(ctx context.Context, requirementID int64) ([]*RequirementConfirmation, error) {
 	items := make([]*RequirementConfirmation, 0)
-	err := db.GetEngine(ctx).Where("requirement_id = ?", requirementID).Desc("confirmed_at").Desc("id").Find(&items)
+	err := db.GetEngine(ctx).Where("work_item_id = ?", requirementID).Desc("confirmed_at").Desc("id").Find(&items)
 	if err != nil {
 		return nil, fmt.Errorf("查询需求确认记录失败: %w", err)
 	}

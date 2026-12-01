@@ -28,7 +28,7 @@ var requirementContentPolicy = sync.OnceValue(func() *bluemonday.Policy {
 
 func normalizeRequirementDescription(input *RequirementInput) error {
 	if len(input.Description) > 60000 {
-		return fmt.Errorf("需求描述过长，请控制在 60000 字节以内")
+		return fmt.Errorf("工作事项描述过长，请控制在 60000 字节以内")
 	}
 	switch input.DescriptionFormat {
 	case "", "plain":
@@ -36,10 +36,10 @@ func normalizeRequirementDescription(input *RequirementInput) error {
 	case RequirementDescriptionHTML:
 		input.Description = requirementContentPolicy().Sanitize(input.Description)
 		if len(input.Description) > 60000 {
-			return fmt.Errorf("需求描述格式化后过长，请减少内容")
+			return fmt.Errorf("工作事项描述格式化后过长，请减少内容")
 		}
 	default:
-		return fmt.Errorf("需求描述格式不正确")
+		return fmt.Errorf("工作事项描述格式不正确")
 	}
 	return nil
 }

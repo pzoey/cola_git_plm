@@ -28,15 +28,15 @@
 		<div class="odm-schema-layout">
 			<div>
 				{{if not .Selected}}
-					<p class="text grey">该分类还没有行动项模板，登记需求时按现有流程手工添加行动项。新建草稿后编辑行动项，校验通过再发布。</p>
+					<p class="text grey">该分类还没有行动项模板，登记工作事项时按现有流程手工添加行动项。新建草稿后编辑行动项，校验通过再发布。</p>
 				{{else}}
 					{{$sel := .Selected}}
 					<h5 class="ui header">
 						版本 v{{$sel.Version}}{{if $sel.Name}} · {{$sel.Name}}{{end}}
 						{{if $sel.IsPublished}}<span class="ui mini green label">已发布</span>{{else}}<span class="ui mini yellow label">草稿</span>{{end}}
 						{{if $sel.IsPublished}}{{if $sel.Enabled}}<span class="ui mini basic label">启用</span>{{else}}<span class="ui mini basic grey label">停用</span>{{end}}{{end}}
-						{{if and .ActiveTemplate (eq $sel.ID .ActiveTemplate.ID)}}<span class="ui mini blue label">新需求使用</span>{{end}}
-						{{if $sel.RequirementSchemaVersion}}<span class="ui mini basic label">按需求 Schema v{{$sel.RequirementSchemaVersion}} 校验</span>{{end}}
+						{{if and .ActiveTemplate (eq $sel.ID .ActiveTemplate.ID)}}<span class="ui mini blue label">新工作事项使用</span>{{end}}
+						{{if $sel.RequirementSchemaVersion}}<span class="ui mini basic label">按工作事项 Schema v{{$sel.RequirementSchemaVersion}} 校验</span>{{end}}
 					</h5>
 					{{if $sel.Note}}<p class="odm-schema-help">说明：{{$sel.Note}}</p>{{end}}
 
@@ -66,7 +66,7 @@
 								<input type="hidden" name="enabled" value="{{if $sel.Enabled}}0{{else}}1{{end}}">
 								<button class="ui small basic button" type="submit">{{if $sel.Enabled}}停用此版本{{else}}启用此版本{{end}}</button>
 							</form>
-							<span class="odm-schema-help">停用后，新需求改用较早的已发布启用版本；都停用时按现有流程。已生成的任务不受影响。</span>
+							<span class="odm-schema-help">停用后，新工作事项改用较早的已发布启用版本；都停用时按现有流程。已生成的任务不受影响。</span>
 						</div>
 						<div class="ui form">
 							<div class="field">
@@ -84,7 +84,7 @@
 									每个行动项：<code>key</code>、<code>title</code>、<code>task_type</code>（任务分类编码）、可选 <code>work_goal</code>、<code>acceptance_criteria</code>、<code>suggested_role</code>、<code>assignee</code>（requirement_owner / creator / user，user 需 <code>assignee_user_id</code>）、<code>start_offset_days</code>、<code>due_offset_days</code>、
 									<code>start_conditions</code>（<code>{"field":"键","operator":"运算符","value":值}</code>，多个条件同时满足）、<code>complete_task_fields</code>、<code>complete_requirement_fields</code>（字段键数组）。顺序按数组顺序。保存时补全字段名称、来源和类型快照。
 									可选顶层 <code>"initiation":{"fields":[{"key":"...","required":true}]}</code>：决定需求登记（发起）填写哪些扩展字段、顺序与是否必填；行动项回填的执行结果字段不得列入；Schema 全局 required 中的字段必须列入发起并标为必填。不写 initiation 时按整份 Schema 登记。
-									当需求 Schema 同时有 <code>needs_purchase_check</code>（布尔）和 <code>purchase_status</code>（单选）时，字段目录含只读判定 <code>purchase_check_satisfied</code>（采购核查已满足），只能用于启动条件，例如 <code>{"field":"purchase_check_satisfied","operator":"eq","value":true}</code>。
+									当工作事项 Schema 同时有 <code>needs_purchase_check</code>（布尔）和 <code>purchase_status</code>（单选）时，字段目录含只读判定 <code>purchase_check_satisfied</code>（采购核查已满足），只能用于启动条件，例如 <code>{"field":"purchase_check_satisfied","operator":"eq","value":true}</code>。
 								</div>
 							</div>
 							<div class="field">

@@ -1,10 +1,10 @@
 {{template "admin/layout_head" (dict "pageClass" "admin odm")}}
 <div class="admin-setting-content">
-	<h4 class="ui top attached header">需求跟进类型</h4>
+	<h4 class="ui top attached header">工作事项跟进类型</h4>
 	<div class="ui attached segment">
 		{{template "base/alert" .}}
-		<p>维护需求跟进记录使用的分类。停用后不可用于新跟进，历史跟进仍保留原类型名称。</p>
-		<p><a href="{{AppSubUrl}}/-/admin/odm/requirement-types">管理需求类型</a></p>
+		<p>维护工作事项跟进记录使用的分类。停用后不可用于新跟进，历史跟进仍保留原类型名称。</p>
+		<p><a href="{{AppSubUrl}}/-/admin/odm/requirement-types">管理工作事项类型</a></p>
 		<form class="ui form" method="post" action="{{AppSubUrl}}/-/admin/odm/requirement-followup-types">
 			{{.CsrfTokenHtml}}
 			<input type="hidden" name="id" value="0">

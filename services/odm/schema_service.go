@@ -34,7 +34,7 @@ type SchemaCategory struct {
 func SchemaObjectLabel(objectType string) string {
 	switch objectType {
 	case odm_model.SchemaObjectRequirement:
-		return "需求分类"
+		return "工作事项分类"
 	case odm_model.SchemaObjectTask:
 		return "任务分类"
 	case odm_model.SchemaObjectMaterial:
@@ -155,7 +155,7 @@ func setCategoryActiveVersion(ctx context.Context, objectType string, categoryID
 	var column string
 	switch objectType {
 	case odm_model.SchemaObjectRequirement:
-		table = "odm_requirement_type"
+		table = "odm_work_item_type"
 		column = "active_schema_version"
 	case odm_model.SchemaObjectTask:
 		table = "odm_task_type"

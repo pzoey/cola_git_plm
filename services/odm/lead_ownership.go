@@ -150,7 +150,7 @@ func attachTaskSources(ctx context.Context, doer *user_model.User, items []*Proj
 	if err != nil {
 		return err
 	}
-	readable, err := odm_model.FilterIDsByScope(ctx, "odm_project_requirement", requirementIDs, scope)
+	readable, err := odm_model.FilterIDsByScope(ctx, "odm_work_item", requirementIDs, scope)
 	if err != nil {
 		return err
 	}

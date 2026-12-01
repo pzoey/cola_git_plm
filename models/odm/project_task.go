@@ -43,7 +43,7 @@ type ProjectTask struct {
 
 	// RequirementID is the requirement the task belongs to (T04). Every new
 	// task has one; historical tasks keep 0 until their owner is confirmed.
-	RequirementID int64 `xorm:"NOT NULL DEFAULT 0 INDEX"`
+	RequirementID int64 `xorm:"'work_item_id' NOT NULL DEFAULT 0 INDEX"`
 
 	// Process fields (T07): the requirement process instance, generated item,
 	// source template version and item key of a task generated from an

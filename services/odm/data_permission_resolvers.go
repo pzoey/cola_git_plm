@@ -42,7 +42,7 @@ func registerDataPermissionResolvers() {
 	})
 	RegisterDataPermissionResolver(DataPermissionResolver{
 		Key:         "requirement_scope",
-		Name:        "需求负责人 / 机会点团队",
+		Name:        "工作事项负责人 / 机会点团队",
 		Description: "关联机会点时按机会点团队判断，否则负责人、创建人可见",
 		CanRead:     canReadRequirementByID,
 	})

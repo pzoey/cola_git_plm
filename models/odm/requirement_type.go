@@ -31,7 +31,7 @@ type RequirementType struct {
 	UpdatedAt           time.Time `xorm:"updated"`
 }
 
-func (RequirementType) TableName() string { return "odm_requirement_type" }
+func (RequirementType) TableName() string { return "odm_work_item_type" }
 
 // BeforeInsert gives rows inserted without a code (tests, legacy callers) a
 // unique generated code so the UNIQUE(code) index never sees duplicates.

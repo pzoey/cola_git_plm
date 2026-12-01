@@ -23,7 +23,7 @@ func renderRequirementTypes(ctx *context.Context) {
 		ctx.ServerErrorAuto(err)
 		return
 	}
-	ctx.Data["Title"] = "需求类型"
+	ctx.Data["Title"] = "工作事项类型"
 	ctx.Data["PageIsAdminODMRequirementTypes"] = true
 	ctx.Data["RequirementTypes"] = types
 	ctx.HTML(http.StatusOK, templates.TplName("admin/odm/requirement_types"))
@@ -35,7 +35,7 @@ func RequirementTypeSave(ctx *context.Context) {
 	if err != nil {
 		ctx.Flash.Error(err.Error())
 	} else {
-		ctx.Flash.Success("需求类型已保存")
+		ctx.Flash.Success("工作事项类型已保存")
 	}
 	ctx.Redirect(setting.AppSubURL + "/-/admin/odm/requirement-types")
 }
@@ -104,7 +104,7 @@ func RequirementFollowupTypes(ctx *context.Context) {
 		ctx.ServerErrorAuto(err)
 		return
 	}
-	ctx.Data["Title"] = "需求跟进类型"
+	ctx.Data["Title"] = "工作事项跟进类型"
 	ctx.Data["PageIsAdminODMRequirementFollowupTypes"] = true
 	ctx.Data["RequirementFollowupTypes"] = types
 	ctx.HTML(http.StatusOK, templates.TplName("admin/odm/requirement_followup_types"))
@@ -116,7 +116,7 @@ func RequirementFollowupTypeSave(ctx *context.Context) {
 	if err != nil {
 		ctx.Flash.Error(err.Error())
 	} else {
-		ctx.Flash.Success("需求跟进类型已保存")
+		ctx.Flash.Success("工作事项跟进类型已保存")
 	}
 	ctx.Redirect(setting.AppSubURL + "/-/admin/odm/requirement-followup-types")
 }

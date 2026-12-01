@@ -175,7 +175,7 @@ func RemoveCustomer(ctx context.Context, actor *user_model.User, id int64) error
 			return err
 		}
 		if count > 0 {
-			return fmt.Errorf("该客户已经关联需求，不能删除，请停用客户")
+			return fmt.Errorf("该客户已经关联工作事项，不能删除，请停用客户")
 		}
 		count, err = odm_model.CountLeadsByCustomer(ctx, id)
 		if err != nil {

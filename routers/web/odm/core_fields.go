@@ -24,7 +24,7 @@ func readRequirementFields(ctx *context.Context) odm_service.RequirementInput {
 		CustomerID: ctx.FormInt64("customer_id"), ProjectID: ctx.FormInt64("project_id"),
 		ProductVersionID: ctx.FormInt64("product_version_id"), Title: ctx.FormTrim("title"),
 		Description: ctx.FormTrim("description"), DescriptionFormat: ctx.FormTrim("description_format"), ExpectedResult: ctx.FormTrim("expected_result"),
-		AcceptanceCriteria: ctx.FormTrim("acceptance_criteria"), RequirementTypeID: ctx.FormInt64("requirement_type_id"),
+		AcceptanceCriteria: ctx.FormTrim("acceptance_criteria"), RequirementTypeID: ctx.FormInt64("work_item_type_id"),
 		Priority: ctx.FormTrim("priority"), ExpectedCompletionDate: ctx.FormTrim("expected_completion_date"),
 		SourceType: ctx.FormTrim("source_type"), CreatedBy: ctx.Doer.ID,
 		SubmitToken: ctx.FormString("submit_token"),
@@ -33,7 +33,7 @@ func readRequirementFields(ctx *context.Context) odm_service.RequirementInput {
 		// read on create.
 		Process: odm_service.ReadRequirementProcessSelection(requirementPostedForm(ctx)),
 		LeadID:  ctx.FormInt64("lead_id"),
-		Nature:  ctx.FormTrim("nature"), SourceRequirementID: ctx.FormInt64("source_requirement_id"),
+		Nature:  ctx.FormTrim("nature"), SourceRequirementID: ctx.FormInt64("source_work_item_id"),
 		// T09: the BOM lines to quote, chosen on the create page of a lead.
 		BOMIDs: readInquiryBOMIDs(requirementPostedForm(ctx)),
 	}
@@ -273,7 +273,7 @@ func renderRequirementFields(ctx *context.Context, item *odm_model.ProjectRequir
 						}
 					}
 					if stageView.Hint == "" && len(filtered) == 0 {
-						stageView.Hint = "所属线索的业务阶段没有可发起的需求分类，请联系管理员在「线索业务阶段」中配置"
+						stageView.Hint = "所属线索的业务阶段没有可发起的工作事项分类，请联系管理员在「线索业务阶段」中配置"
 					}
 					if input.Nature != odm_model.RequirementNatureChange {
 						activeTypes = filtered
@@ -297,7 +297,7 @@ func renderRequirementFields(ctx *context.Context, item *odm_model.ProjectRequir
 				if stageName == "" {
 					stageName = "未设置"
 				}
-				stageView.ChangeBlocked = fmt.Sprintf("原需求分类「%s」不在线索阶段「%s」可发起范围内，保存时会被拒绝", category.Name, stageName)
+				stageView.ChangeBlocked = fmt.Sprintf("原工作事项分类「%s」不在线索阶段「%s」可发起范围内，保存时会被拒绝", category.Name, stageName)
 			}
 		} else {
 			sections, err := odm_service.RequirementExtFormsForNew(ctx, activeTypes, input.RequirementTypeID, posted, fieldErrs, requirementFillContext(ctx, input))
@@ -331,7 +331,7 @@ func renderRequirementFields(ctx *context.Context, item *odm_model.ProjectRequir
 	ctx.Data["RequirementTypes"] = activeTypes
 	ctx.Data["NoActiveRequirementTypes"] = len(activeTypes) == 0
 	ctx.Data["HasRequirementVersionOption"] = hasCurrentVersion
-	ctx.Data["Title"] = "登记需求"
+	ctx.Data["Title"] = "登记工作事项"
 	if item != nil {
 		ctx.Data["Title"] = "编辑需求"
 	}
@@ -359,15 +359,15 @@ func loadChangeRequirementForm(ctx *context.Context, input *odm_service.Requirem
 	}
 	source, err := odm_model.GetProjectRequirementByID(ctx, input.SourceRequirementID)
 	if err != nil {
-		if strings.Contains(err.Error(), "需求不存在") || strings.Contains(err.Error(), "需求ID无效") {
-			ctx.Data["ChangeSourceError"] = "原需求不存在"
+		if strings.Contains(err.Error(), "工作事项不存在") || strings.Contains(err.Error(), "工作事项ID无效") {
+			ctx.Data["ChangeSourceError"] = "原工作事项不存在"
 			return true
 		}
 		ctx.ServerErrorAuto(err)
 		return false
 	}
 	if err := odm_service.EnsureCanReadRequirement(ctx, ctx.Doer, source); err != nil {
-		ctx.Data["ChangeSourceError"] = "无权读取所选原需求"
+		ctx.Data["ChangeSourceError"] = "无权读取所选原工作事项"
 		return true
 	}
 	leadIDs, err := odm_model.ListLeadIDsByRequirement(ctx, source.ID)
@@ -383,11 +383,11 @@ func loadChangeRequirementForm(ctx *context.Context, input *odm_service.Requirem
 		}
 	}
 	if !sameLead {
-		ctx.Data["ChangeSourceError"] = "原需求与本次需求必须属于同一条线索"
+		ctx.Data["ChangeSourceError"] = "原工作事项与本次需求必须属于同一条线索"
 		return true
 	}
 	if input.RequirementTypeID > 0 && input.RequirementTypeID != source.RequirementTypeID {
-		ctx.Data["ChangeSourceError"] = "变更需求的分类必须与原需求一致"
+		ctx.Data["ChangeSourceError"] = "变更工作事项的分类必须与原工作事项一致"
 		return true
 	}
 	input.RequirementTypeID = source.RequirementTypeID
@@ -531,8 +531,8 @@ func RequirementUpdate(ctx *context.Context) {
 		renderRequirementFields(ctx, item, input, ownerName)
 		return
 	}
-	ctx.Flash.Success("需求已更新")
-	ctx.Redirect(fmt.Sprintf("%s/odm/requirements/%d", setting.AppSubURL, item.ID))
+	ctx.Flash.Success("工作事项已更新")
+	ctx.Redirect(fmt.Sprintf("%s/odm/work-items/%d", setting.AppSubURL, item.ID))
 }
 
 func readProjectFields(ctx *context.Context) odm_service.CreateProjectInput {

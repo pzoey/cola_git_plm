@@ -15,15 +15,15 @@ import (
 
 func requirementEventPayload(item *odm_model.ProjectRequirement) map[string]any {
 	return map[string]any{
-		"requirement_code":    item.RequirementCode,
-		"title":               item.Title,
-		"customer_id":         item.CustomerID,
-		"project_id":          item.ProjectID,
-		"requirement_type_id": item.RequirementTypeID,
-		"schema_version":      item.SchemaVersion,
-		"owner_id":            item.OwnerID,
-		"priority":            item.Priority,
-		"is_approved":         item.IsApproved,
+		"requirement_code":  item.RequirementCode,
+		"title":             item.Title,
+		"customer_id":       item.CustomerID,
+		"project_id":        item.ProjectID,
+		"work_item_type_id": item.RequirementTypeID,
+		"schema_version":    item.SchemaVersion,
+		"owner_id":          item.OwnerID,
+		"priority":          item.Priority,
+		"is_approved":       item.IsApproved,
 	}
 }
 

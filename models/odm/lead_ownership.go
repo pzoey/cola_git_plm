@@ -18,14 +18,14 @@ import (
 
 // LeadRequirementCond selects the requirements linked to one lead.
 func LeadRequirementCond(leadID int64) builder.Cond {
-	return builder.Expr("id IN (SELECT requirement_id FROM odm_requirement_lead WHERE lead_id = ?)", leadID)
+	return builder.Expr("id IN (SELECT work_item_id FROM odm_work_item_lead WHERE lead_id = ?)", leadID)
 }
 
 // LeadTaskCond selects the tasks of the requirements linked to one lead, plus
 // historical tasks recorded directly on the lead (lead_id).
 func LeadTaskCond(leadID int64) builder.Cond {
 	return builder.Or(
-		builder.Expr("requirement_id IN (SELECT requirement_id FROM odm_requirement_lead WHERE lead_id = ?)", leadID),
+		builder.Expr("work_item_id IN (SELECT work_item_id FROM odm_work_item_lead WHERE lead_id = ?)", leadID),
 		builder.Eq{"lead_id": leadID},
 	)
 }
@@ -35,8 +35,8 @@ func LeadTaskCond(leadID int64) builder.Cond {
 // the opportunity (project_id) or on one of its leads (lead_id).
 func OpportunityTaskCond(projectID int64) builder.Cond {
 	return builder.Or(
-		builder.Expr("requirement_id IN (SELECT rl.requirement_id FROM odm_requirement_lead rl INNER JOIN odm_lead l ON l.id = rl.lead_id WHERE l.project_id = ?)", projectID),
-		builder.Expr("requirement_id IN (SELECT id FROM odm_project_requirement WHERE project_id = ?)", projectID),
+		builder.Expr("work_item_id IN (SELECT rl.work_item_id FROM odm_work_item_lead rl INNER JOIN odm_lead l ON l.id = rl.lead_id WHERE l.project_id = ?)", projectID),
+		builder.Expr("work_item_id IN (SELECT id FROM odm_work_item WHERE project_id = ?)", projectID),
 		builder.Eq{"project_id": projectID},
 		builder.Expr("lead_id IN (SELECT id FROM odm_lead WHERE project_id = ?)", projectID),
 	)
@@ -59,12 +59,12 @@ func ListRequirementsByCond(ctx context.Context, cond, scope builder.Cond, page,
 	if scope != nil {
 		cond = builder.And(cond, scope)
 	}
-	total, err := db.GetEngine(ctx).Table("odm_project_requirement").Where(cond).Count(new(ProjectRequirement))
+	total, err := db.GetEngine(ctx).Table("odm_work_item").Where(cond).Count(new(ProjectRequirement))
 	if err != nil {
 		return nil, 0, fmt.Errorf("统计需求失败: %w", err)
 	}
 	items := make([]*ProjectRequirement, 0)
-	if err := db.GetEngine(ctx).Table("odm_project_requirement").Where(cond).
+	if err := db.GetEngine(ctx).Table("odm_work_item").Where(cond).
 		Desc("updated_at").Desc("id").Limit(pageSize, (page-1)*pageSize).Find(&items); err != nil {
 		return nil, 0, fmt.Errorf("查询需求失败: %w", err)
 	}
@@ -78,7 +78,7 @@ func ListAllRequirementsByCond(ctx context.Context, cond, scope builder.Cond) ([
 		cond = builder.And(cond, scope)
 	}
 	items := make([]*ProjectRequirement, 0)
-	if err := db.GetEngine(ctx).Table("odm_project_requirement").Where(cond).
+	if err := db.GetEngine(ctx).Table("odm_work_item").Where(cond).
 		Desc("updated_at").Desc("id").Find(&items); err != nil {
 		return nil, fmt.Errorf("查询需求失败: %w", err)
 	}
@@ -90,7 +90,7 @@ func CountRequirementsByCond(ctx context.Context, cond, scope builder.Cond) (int
 	if scope != nil {
 		cond = builder.And(cond, scope)
 	}
-	total, err := db.GetEngine(ctx).Table("odm_project_requirement").Where(cond).Count(new(ProjectRequirement))
+	total, err := db.GetEngine(ctx).Table("odm_work_item").Where(cond).Count(new(ProjectRequirement))
 	if err != nil {
 		return 0, fmt.Errorf("统计需求失败: %w", err)
 	}
@@ -136,7 +136,7 @@ func ListLeadIDsByRequirements(ctx context.Context, requirementIDs []int64) (map
 		return result, nil
 	}
 	rows := make([]*RequirementLead, 0)
-	if err := db.GetEngine(ctx).In("requirement_id", requirementIDs).Asc("requirement_id", "lead_id").Find(&rows); err != nil {
+	if err := db.GetEngine(ctx).In("work_item_id", requirementIDs).Asc("work_item_id", "lead_id").Find(&rows); err != nil {
 		return nil, fmt.Errorf("查询需求归属线索失败: %w", err)
 	}
 	for _, row := range rows {
@@ -180,7 +180,7 @@ func GetRequirementsByIDs(ctx context.Context, ids []int64) (map[int64]*ProjectR
 // LockRequirementForOwnership updates the requirement row inside the current
 // transaction, so concurrent writers of its lead ownership are serialized.
 func LockRequirementForOwnership(ctx context.Context, requirementID int64) error {
-	if _, err := db.GetEngine(ctx).Exec("UPDATE odm_project_requirement SET id = id WHERE id = ?", requirementID); err != nil {
+	if _, err := db.GetEngine(ctx).Exec("UPDATE odm_work_item SET id = id WHERE id = ?", requirementID); err != nil {
 		return fmt.Errorf("锁定需求归属失败: %w", err)
 	}
 	return nil

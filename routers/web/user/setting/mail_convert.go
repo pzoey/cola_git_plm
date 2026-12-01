@@ -98,7 +98,7 @@ func prepareMailLeadOptions(ctx *context.Context, matched []*odm_model.Customer)
 }
 
 func MailToRequirement(ctx *context.Context) {
-	if !prepareMailConvert(ctx, "转需求") {
+	if !prepareMailConvert(ctx, "转工作事项") {
 		return
 	}
 	types, err := odm_model.ListRequirementTypes(ctx)
@@ -128,7 +128,7 @@ func MailToRequirement(ctx *context.Context) {
 }
 
 func MailToRequirementPost(ctx *context.Context) {
-	if !prepareMailConvert(ctx, "转需求") {
+	if !prepareMailConvert(ctx, "转工作事项") {
 		return
 	}
 	types, err := odm_model.ListRequirementTypes(ctx)
@@ -171,7 +171,7 @@ func MailToRequirementPost(ctx *context.Context) {
 		return
 	}
 	ctx.Flash.Success("已将邮件转为需求，原始邮件和处理状态均未改动。")
-	ctx.Redirect(setting.AppSubURL + "/odm/requirements/" + strconv.FormatInt(item.ID, 10))
+	ctx.Redirect(setting.AppSubURL + "/odm/work-items/" + strconv.FormatInt(item.ID, 10))
 }
 
 func prepareFollowupOptions(ctx *context.Context) bool {
@@ -188,7 +188,7 @@ func prepareFollowupOptions(ctx *context.Context) bool {
 	ctx.Data["Requirements"] = requirements
 	ctx.Data["RequirementFollowupTypes"] = types
 	if ctx.Data["FormRequirementID"] == nil {
-		ctx.Data["FormRequirementID"] = ctx.FormInt64("requirement_id")
+		ctx.Data["FormRequirementID"] = ctx.FormInt64("work_item_id")
 	}
 	if ctx.Data["FormFollowupTypeID"] == nil {
 		ctx.Data["FormFollowupTypeID"] = ctx.FormInt64("followup_type_id")
@@ -204,7 +204,7 @@ func prepareFollowupOptions(ctx *context.Context) bool {
 }
 
 func MailToFollowup(ctx *context.Context) {
-	if !prepareMailConvert(ctx, "转需求跟进") {
+	if !prepareMailConvert(ctx, "转工作事项跟进") {
 		return
 	}
 	if !prepareFollowupOptions(ctx) {
@@ -222,7 +222,7 @@ func MailToFollowup(ctx *context.Context) {
 }
 
 func MailToFollowupPost(ctx *context.Context) {
-	if !prepareMailConvert(ctx, "转需求跟进") {
+	if !prepareMailConvert(ctx, "转工作事项跟进") {
 		return
 	}
 	if !prepareFollowupOptions(ctx) {
@@ -233,10 +233,10 @@ func MailToFollowupPost(ctx *context.Context) {
 		ctx.NotFound()
 		return
 	}
-	requirementID := ctx.FormInt64("requirement_id")
+	requirementID := ctx.FormInt64("work_item_id")
 	requirement, err := odm_model.GetProjectRequirementByID(ctx, requirementID)
 	if err != nil {
-		ctx.Data["ErrorMsg"] = "请选择有效需求"
+		ctx.Data["ErrorMsg"] = "请选择有效工作事项"
 		ctx.Data["FormContent"] = ctx.FormTrim("content")
 		ctx.Data["FormRequirementID"] = requirementID
 		ctx.Data["FormFollowupTypeID"] = ctx.FormInt64("followup_type_id")
@@ -261,5 +261,5 @@ func MailToFollowupPost(ctx *context.Context) {
 		return
 	}
 	ctx.Flash.Success("已将邮件转为需求跟进，原始邮件和处理状态均未改动。")
-	ctx.Redirect(setting.AppSubURL + "/odm/requirements/" + strconv.FormatInt(requirementID, 10))
+	ctx.Redirect(setting.AppSubURL + "/odm/work-items/" + strconv.FormatInt(requirementID, 10))
 }

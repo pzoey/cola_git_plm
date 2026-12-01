@@ -136,15 +136,15 @@
           {{end}}
         </section>
         <section class="odm-customer-card" aria-labelledby="odm-customer-requirements">
-          <h2 id="odm-customer-requirements">{{svg "octicon-inbox"}} 关联需求</h2>
+          <h2 id="odm-customer-requirements">{{svg "octicon-inbox"}} 关联工作事项</h2>
           {{if .Requirements}}
-            <div class="odm-customer-table-scroll" role="region" tabindex="0" aria-label="关联需求表格">
+            <div class="odm-customer-table-scroll" role="region" tabindex="0" aria-label="关联工作事项表格">
               <table class="ui very basic unstackable table odm-customer-table">
-                <thead><tr><th scope="col">需求标题 / 编号</th><th scope="col">状态</th><th scope="col">更新时间</th></tr></thead>
+                <thead><tr><th scope="col">工作事项标题 / 编号</th><th scope="col">状态</th><th scope="col">更新时间</th></tr></thead>
                 <tbody>
                   {{range $item := .Requirements}}
                     <tr>
-                      <td><a href="{{AppSubUrl}}/odm/requirements/{{$item.ID}}"><strong>{{$item.Title}}</strong></a><div class="tw-mt-1"><code>{{$item.RequirementCode}}</code></div></td>
+                      <td><a href="{{AppSubUrl}}/odm/work-items/{{$item.ID}}"><strong>{{$item.Title}}</strong></a><div class="tw-mt-1"><code>{{$item.RequirementCode}}</code></div></td>
                       <td><span class="ui mini label">{{$item.Status}}</span></td>
                       <td>{{DateUtils.TimeSince $item.UpdatedAt}}</td>
                     </tr>
@@ -153,7 +153,7 @@
               </table>
             </div>
           {{else}}
-            <div class="odm-customer-empty"><strong>暂无关联需求</strong>该客户目前没有可展示的需求。</div>
+            <div class="odm-customer-empty"><strong>暂无关联工作事项</strong>该客户目前没有可展示的工作事项。</div>
           {{end}}
         </section>
         <section class="odm-customer-card" aria-labelledby="odm-customer-leads">

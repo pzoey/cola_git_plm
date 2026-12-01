@@ -103,7 +103,7 @@ func EnsureCanCompleteProjectTask(ctx context.Context, doer *user_model.User, ta
 	if requirement == nil || requirement.ID != task.RequirementID {
 		loaded, err := odm_model.GetProjectRequirementByID(ctx, task.RequirementID)
 		if err != nil {
-			return fmt.Errorf("任务所属需求不存在")
+			return fmt.Errorf("任务所属工作事项不存在")
 		}
 		requirement = loaded
 	}
@@ -207,11 +207,11 @@ func completionDocs(ctx context.Context, task *odm_model.ProjectTask, requiremen
 	}
 	if len(cfg.CompleteRequirementFields) > 0 {
 		if requirement == nil {
-			return nil, nil, nil, nil, fmt.Errorf("任务所属需求不存在")
+			return nil, nil, nil, nil, fmt.Errorf("任务所属工作事项不存在")
 		}
 		if requirement.SchemaVersion > 0 {
 			if reqExtDoc, err = RequirementSchemaDocument(ctx, requirement); err != nil {
-				return nil, nil, nil, nil, fmt.Errorf("读取需求分类 Schema 失败：%w", err)
+				return nil, nil, nil, nil, fmt.Errorf("读取工作事项分类 Schema 失败：%w", err)
 			}
 		}
 	}
@@ -328,15 +328,15 @@ func completeProcessTask(ctx context.Context, doer *user_model.User, taskID int6
 	var requirement *odm_model.ProjectRequirement
 	if len(cfg.CompleteRequirementFields) > 0 {
 		if task.RequirementID <= 0 {
-			return fmt.Errorf("任务未关联需求，不能回填需求资料")
+			return fmt.Errorf("任务未关联工作事项，不能回填需求资料")
 		}
 		requirement = new(odm_model.ProjectRequirement)
 		has, err := db.GetEngine(ctx).ID(task.RequirementID).ForUpdate().Get(requirement)
 		if err != nil {
-			return fmt.Errorf("读取需求失败：%w", err)
+			return fmt.Errorf("读取工作事项失败：%w", err)
 		}
 		if !has {
-			return fmt.Errorf("任务所属需求不存在")
+			return fmt.Errorf("任务所属工作事项不存在")
 		}
 		if requirement.Status == odm_model.RequirementStatusClosed {
 			return fmt.Errorf("需求已关闭，不能回填需求资料")
@@ -358,7 +358,7 @@ func completeProcessTask(ctx context.Context, doer *user_model.User, taskID int6
 		failure.labels["task."+field.Key] = "任务·" + field.Label
 	}
 	for _, field := range reqDoc.Fields {
-		failure.labels["req."+field.Key] = "需求·" + field.Label
+		failure.labels["req."+field.Key] = "工作事项·" + field.Label
 	}
 
 	// 3. Only configured fields may be written.
@@ -367,7 +367,7 @@ func completeProcessTask(ctx context.Context, doer *user_model.User, taskID int6
 			failure.Unauthorized = append(failure.Unauthorized, "任务·"+key)
 		}
 		if key, ok := strings.CutPrefix(name, ProcessCompleteReqPrefix); ok && reqDoc.Field(key) == nil {
-			failure.Unauthorized = append(failure.Unauthorized, "需求·"+key)
+			failure.Unauthorized = append(failure.Unauthorized, "工作事项·"+key)
 		}
 	}
 	sort.Strings(failure.Unauthorized)

@@ -38,25 +38,25 @@ func resolveNewRequirementCategory(ctx context.Context, input *RequirementInput)
 	if input.RequirementTypeID > 0 {
 		found, err := odm_model.GetRequirementTypeByID(ctx, input.RequirementTypeID)
 		if err != nil {
-			return nil, fmt.Errorf("请选择有效的需求分类")
+			return nil, fmt.Errorf("请选择有效的工作事项分类")
 		}
 		item = found
 	} else {
 		name := strings.TrimSpace(input.RequirementType)
 		if name == "" {
-			return nil, fmt.Errorf("请选择需求分类")
+			return nil, fmt.Errorf("请选择工作事项分类")
 		}
 		found, err := odm_model.GetRequirementTypeByName(ctx, name)
 		if err != nil {
 			return nil, err
 		}
 		if found == nil {
-			return nil, fmt.Errorf("需求分类不存在，请选择后台启用的分类")
+			return nil, fmt.Errorf("工作事项分类不存在，请选择后台启用的分类")
 		}
 		item = found
 	}
 	if item.Status != "enabled" {
-		return nil, fmt.Errorf("需求分类「%s」已停用，请选择后台启用的分类", item.Name)
+		return nil, fmt.Errorf("工作事项分类「%s」已停用，请选择后台启用的分类", item.Name)
 	}
 	input.RequirementTypeID, input.RequirementType = item.ID, item.Name
 	return item, nil
@@ -81,7 +81,7 @@ func requirementExtValues(doc *SchemaDocument, categoryID int64, input Requireme
 	prefix := RequirementExtPrefix(categoryID)
 	for name := range input.ExtForm {
 		if strings.HasPrefix(name, SchemaFormPrefix) && !strings.HasPrefix(name, prefix) {
-			return nil, fmt.Errorf("提交的扩展字段不属于当前需求分类，请刷新页面后重试")
+			return nil, fmt.Errorf("提交的扩展字段不属于当前工作事项分类，请刷新页面后重试")
 		}
 	}
 	if doc == nil {
@@ -95,7 +95,7 @@ func requirementExtValues(doc *SchemaDocument, categoryID int64, input Requireme
 	}
 	if unknown := doc.UnknownFormKeys(input.ExtForm, prefix); len(unknown) > 0 {
 		sort.Strings(unknown)
-		return nil, fmt.Errorf("扩展字段 %s 不属于该需求分类的 Schema 版本", strings.Join(unknown, "、"))
+		return nil, fmt.Errorf("扩展字段 %s 不属于该工作事项分类的 Schema 版本", strings.Join(unknown, "、"))
 	}
 	return doc.ReadForm(input.ExtForm, prefix), nil
 }
@@ -111,7 +111,7 @@ func buildRequirementExt(ctx context.Context, fill *SchemaFillContext, doc *Sche
 	}
 	if doc == nil {
 		if len(values) > 0 {
-			return "", fmt.Errorf("该需求的分类 Schema 版本没有扩展字段，不能保存扩展数据")
+			return "", fmt.Errorf("该工作事项的分类 Schema 版本没有扩展字段，不能保存扩展数据")
 		}
 		return "", nil
 	}
@@ -199,7 +199,7 @@ func initiationDocument(doc *SchemaDocument, cfg *ProcessTemplateConfig) (*Schem
 		}
 		field := doc.Field(entry.Key)
 		if field == nil {
-			return nil, fmt.Errorf("配置错误：发起字段 %q 不在需求分类 Schema 中，请联系管理员", entry.Key)
+			return nil, fmt.Errorf("配置错误：发起字段 %q 不在工作事项分类 Schema 中，请联系管理员", entry.Key)
 		}
 		copied := *field
 		copied.Required = entry.Required
@@ -225,7 +225,7 @@ func requirementInitiationValues(doc, initDoc *SchemaDocument, categoryID int64,
 		prefix := RequirementExtPrefix(categoryID)
 		for name := range input.ExtForm {
 			if strings.HasPrefix(name, SchemaFormPrefix) && !strings.HasPrefix(name, prefix) {
-				return nil, fmt.Errorf("提交的扩展字段不属于当前需求分类，请刷新页面后重试")
+				return nil, fmt.Errorf("提交的扩展字段不属于当前工作事项分类，请刷新页面后重试")
 			}
 			if key, ok := strings.CutPrefix(name, prefix); ok && initDoc.Field(key) == nil {
 				rejected[key] = true
@@ -244,7 +244,7 @@ func requirementInitiationValues(doc, initDoc *SchemaDocument, categoryID int64,
 		sort.Strings(results)
 		sort.Strings(unknown)
 		if len(unknown) > 0 {
-			return nil, fmt.Errorf("扩展字段 %s 不属于该需求分类的 Schema 版本", strings.Join(unknown, "、"))
+			return nil, fmt.Errorf("扩展字段 %s 不属于该工作事项分类的 Schema 版本", strings.Join(unknown, "、"))
 		}
 		return nil, fmt.Errorf("扩展字段 %s 不是发起字段，由行动项完成时回填，登记时不能填写", strings.Join(results, "、"))
 	}
@@ -311,7 +311,7 @@ func mergeRequirementInitiationExt(ctx context.Context, doc *SchemaDocument, cfg
 		dec := json.NewDecoder(strings.NewReader(item.ExtJSON))
 		dec.UseNumber()
 		if err := dec.Decode(&stored); err != nil {
-			return "", fmt.Errorf("该需求已保存的扩展数据无法解析：%w", err)
+			return "", fmt.Errorf("该工作事项已保存的扩展数据无法解析：%w", err)
 		}
 		if stored == nil {
 			stored = map[string]any{}
@@ -342,7 +342,7 @@ func activeRequirementSchema(ctx context.Context, categoryID int64) (*SchemaDocu
 		return nil, 0, nil
 	}
 	if err != nil {
-		return nil, 0, fmt.Errorf("读取需求分类 Schema 失败：%w", err)
+		return nil, 0, fmt.Errorf("读取工作事项分类 Schema 失败：%w", err)
 	}
 	return doc, version, nil
 }
@@ -572,7 +572,7 @@ func RequirementExtForDisplay(ctx context.Context, item *odm_model.ProjectRequir
 		return view
 	}
 	if doc == nil {
-		view.Error = "需求分类缺失，无法读取扩展字段"
+		view.Error = "工作事项分类缺失，无法读取扩展字段"
 		return view
 	}
 	values := decodeRequirementExt(item.ExtJSON)
@@ -660,12 +660,12 @@ func requirementExtDisplayValue(field *SchemaField, value any) string {
 
 // requirementChangeFieldLabels names the requirement fields in the change log.
 var requirementChangeFieldLabels = map[string]string{
-	"RequirementCode": "需求编号", "CustomerID": "客户", "ProjectID": "机会点", "ProductVersionID": "产品版本",
-	"Title": "需求标题", "Description": "需求描述", "DescriptionFormat": "描述格式", "ExpectedResult": "预期结果",
-	"AcceptanceCriteria": "验收标准", "RequirementType": "需求分类", "RequirementTypeID": "需求分类 ID",
+	"RequirementCode": "工作事项编号", "CustomerID": "客户", "ProjectID": "机会点", "ProductVersionID": "产品版本",
+	"Title": "工作事项标题", "Description": "工作事项描述", "DescriptionFormat": "描述格式", "ExpectedResult": "预期结果",
+	"AcceptanceCriteria": "验收标准", "RequirementType": "工作事项分类", "RequirementTypeID": "工作事项分类 ID",
 	"SchemaVersion": "Schema 版本", "ExtJSON": "分类扩展字段", "Priority": "优先级",
-	"ExpectedCompletionAt": "期望完成日期", "OwnerID": "负责人", "Status": "需求状态",
-	"InternalReviewStatus": "内部评审状态", "CustomerConfirmStatus": "客户确认状态", "SourceType": "需求来源",
+	"ExpectedCompletionAt": "期望完成日期", "OwnerID": "负责人", "Status": "工作事项状态",
+	"InternalReviewStatus": "内部评审状态", "CustomerConfirmStatus": "客户确认状态", "SourceType": "工作事项来源",
 	"SourceMailMessageID": "来源邮件", "SourceNote": "来源说明", "IsApproved": "审批状态", "CreatedBy": "创建人",
 	"linked_lead_ids": "关联线索",
 }

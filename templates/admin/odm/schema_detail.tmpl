@@ -142,7 +142,7 @@
 					{{end}}
 
 					<h5 class="ui dividing header">默认填入来源路径</h5>
-					<p class="odm-schema-help">关联路径以 <code>requirement</code> 为起点，按对象关系逐段组合，最后一段为可读字段。<code>requirement.bom</code> 为登记需求时勾选的待询价 BOM 明细（多条），按其配置的行动项每条明细生成一个任务，例如 <code>requirement.bom.material.id</code>；<code>requirement.lead.product_version</code> 仍指线索的旧版单一产品版本。保存 Schema 时会检查路径、末端类型和目标控件是否匹配。</p>
+					<p class="odm-schema-help">关联路径以 <code>requirement</code> 为起点，按对象关系逐段组合，最后一段为可读字段。<code>requirement.bom</code> 为登记工作事项时勾选的待询价 BOM 明细（多条），按其配置的行动项每条明细生成一个任务，例如 <code>requirement.bom.material.id</code>；<code>requirement.lead.product_version</code> 仍指线索的旧版单一产品版本。保存 Schema 时会检查路径、末端类型和目标控件是否匹配。</p>
 					{{range .RelationCatalog}}
 						<h6 class="ui header">{{.Label}} <code>{{.Key}}</code></h6>
 						{{if .Fields}}

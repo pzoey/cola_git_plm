@@ -42,7 +42,7 @@ func RequirementList(ctx *context.Context) {
 	if !ok {
 		return
 	}
-	ctx.Data["Title"] = "需求库"
+	ctx.Data["Title"] = "工作事项"
 	ctx.Data["PageIsODMRequirements"] = true
 	ctx.Data["Requirements"] = rows
 	ctx.Data["Keyword"] = keyword
@@ -94,8 +94,8 @@ func requirementListRows(ctx *context.Context, items []*odm_model.ProjectRequire
 
 func RequirementNew(ctx *context.Context) {
 	input := odm_service.RequirementInput{
-		OwnerID: ctx.Doer.ID, RequirementTypeID: ctx.FormInt64("requirement_type_id"), LeadID: ctx.FormInt64("lead_id"),
-		Nature: ctx.FormTrim("nature"), SourceRequirementID: ctx.FormInt64("source_requirement_id"),
+		OwnerID: ctx.Doer.ID, RequirementTypeID: ctx.FormInt64("work_item_type_id"), LeadID: ctx.FormInt64("lead_id"),
+		Nature: ctx.FormTrim("nature"), SourceRequirementID: ctx.FormInt64("source_work_item_id"),
 	}
 	if projectID := ctx.FormInt64("project_id"); projectID > 0 {
 		if !requireProjectMembership(ctx, projectID) {
@@ -148,8 +148,8 @@ func RequirementCreate(ctx *context.Context) {
 		renderRequirementFields(ctx, nil, input, ownerName)
 		return
 	}
-	reportApprovalStatus(ctx, "需求已登记", item.IsApproved)
-	ctx.Redirect(setting.AppSubURL + "/odm/requirements/" + strconv.FormatInt(item.ID, 10))
+	reportApprovalStatus(ctx, "工作事项已登记", item.IsApproved)
+	ctx.Redirect(setting.AppSubURL + "/odm/work-items/" + strconv.FormatInt(item.ID, 10))
 }
 
 func RequirementDetail(ctx *context.Context) {
@@ -435,7 +435,7 @@ func normalizeRequirementTab(tab string) string {
 }
 
 func requirementPath(id int64) string {
-	return setting.AppSubURL + "/odm/requirements/" + strconv.FormatInt(id, 10)
+	return setting.AppSubURL + "/odm/work-items/" + strconv.FormatInt(id, 10)
 }
 
 func RequirementFollowupCreate(ctx *context.Context) {
@@ -469,7 +469,7 @@ func RequirementFollowupCreate(ctx *context.Context) {
 	if err != nil {
 		ctx.Flash.Error(err.Error())
 	} else {
-		ctx.Flash.Success("需求跟进已记录")
+		ctx.Flash.Success("工作事项跟进已记录")
 	}
 	ctx.Redirect(requirementPath(id) + "?tab=" + requirementTabFollowups)
 }
@@ -480,7 +480,7 @@ func RequirementLeadLink(ctx *context.Context) {
 	if err := odm_service.LinkRequirementToLead(ctx, ctx.Doer, id, ctx.FormInt64("lead_id")); err != nil {
 		ctx.Flash.Error(err.Error())
 	} else {
-		ctx.Flash.Success("需求已归属该线索")
+		ctx.Flash.Success("工作事项已归属该线索")
 	}
 	ctx.Redirect(requirementPath(id) + "?tab=" + requirementTabLeads)
 }

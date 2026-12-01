@@ -310,7 +310,7 @@ func TaskUpdate(ctx *context.Context) {
 		AcceptanceCriteria: ctx.FormTrim("acceptance_criteria"),
 		ResultText:         ctx.FormTrim("result_text"),
 		TaskType:           taskType,
-		RequirementID:      ctx.FormInt64("requirement_id"),
+		RequirementID:      ctx.FormInt64("work_item_id"),
 		LeadID:             leadID,
 		ProductID:          productID,
 		ProductVersionID:   versionID,
@@ -504,7 +504,7 @@ func TaskRelease(ctx *context.Context) {
 	}
 	target := taskDetailPath(detail.Task.ID)
 	if ctx.FormTrim("from") == "requirement" && detail.Task.RequirementID > 0 {
-		target = fmt.Sprintf("%s/odm/requirements/%d?tab=tasks#odm-requirement-tasks", setting.AppSubURL, detail.Task.RequirementID)
+		target = fmt.Sprintf("%s/odm/work-items/%d?tab=tasks#odm-requirement-tasks", setting.AppSubURL, detail.Task.RequirementID)
 	}
 	if err := odm_service.ReleaseProjectTask(ctx, ctx.Doer, detail.Task.ID); err != nil {
 		ctx.Flash.Error(err.Error())

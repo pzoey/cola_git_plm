@@ -1,6 +1,6 @@
 <div class="odm-requirement-editor" data-requirement-editor>
  <input type="hidden" class="ays-ignore" name="description_format" value="{{.Form.DescriptionFormat}}" data-description-format>
- <div class="odm-requirement-toolbar" role="toolbar" aria-label="需求描述格式" hidden>
+ <div class="odm-requirement-toolbar" role="toolbar" aria-label="工作事项描述格式" hidden>
   <button type="button" data-command="formatBlock" data-value="p" title="段落">正文</button>
   <button type="button" data-command="formatBlock" data-value="h2" title="二级标题">标题</button>
   <button type="button" data-command="formatBlock" data-value="h3" title="三级标题">小标题</button>
@@ -17,8 +17,8 @@
   <button type="button" data-cancel-link>取消</button>
   <span data-link-error role="status"></span>
  </div>
- <div id="odm-requirement-rich-editor" class="odm-rich-content" contenteditable="true" role="textbox" aria-multiline="true" aria-label="需求描述" hidden>{{.RequirementEditorHTML}}</div>
- <textarea id="odm-requirement-description" name="description" rows="8" placeholder="记录整理后的内部需求、业务背景、使用场景和当前已知信息">{{.Form.Description}}</textarea>
+ <div id="odm-requirement-rich-editor" class="odm-rich-content" contenteditable="true" role="textbox" aria-multiline="true" aria-label="工作事项描述" hidden>{{.RequirementEditorHTML}}</div>
+ <textarea id="odm-requirement-description" name="description" rows="8" placeholder="记录整理后的内部工作事项、业务背景、使用场景和当前已知信息">{{.Form.Description}}</textarea>
  <p class="odm-project-new-help">支持标题、段落、加粗、斜体、列表和链接。粘贴资料时保留文字，可重新设置格式。</p>
 </div>
 <style>
@@ -120,7 +120,7 @@ document.addEventListener('DOMContentLoaded', () => {
   if (pending.length && retained + pending.length > maxFiles) error = `附件总数超过 ${maxFiles} 个，请移除部分附件。`;
   if (maxBytes >= 0 && pending.some(file => file.size > maxBytes)) error = '所选附件超过单个文件大小限制，请移除超限文件。';
   picker.setCustomValidity(error);
-  status.textContent = error || (pending.length ? `待提交 ${pending.length} 个附件，保存需求后上传。` : (picker.dataset.reselect === '1' ? '请重新选择附件。' : '尚未选择新附件。'));
+  status.textContent = error || (pending.length ? `待提交 ${pending.length} 个附件，保存工作事项后上传。` : (picker.dataset.reselect === '1' ? '请重新选择附件。' : '尚未选择新附件。'));
  }
  function refresh() {
   const transfer = new DataTransfer(); pending.forEach(file => transfer.items.add(file)); picker.files = transfer.files;

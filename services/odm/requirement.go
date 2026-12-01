@@ -64,7 +64,7 @@ type RequirementInput struct {
 	// BOMIDs are the BOM lines to quote (T09), chosen on the create page of
 	// a lead. Each must belong to a configuration version of the product
 	// bound to the lead and be readable by the creator. They are saved in
-	// odm_requirement_bom before action items are generated; a task
+	// odm_work_item_bom before action items are generated; a task
 	// category with a requirement.bom auto-fill path gets one task per line.
 	BOMIDs []int64
 }
@@ -91,14 +91,14 @@ func CreateRequirement(ctx context.Context, input RequirementInput) (*odm_model.
 		// category has since been disabled.
 		category, err = odm_model.GetRequirementTypeByID(ctx, source.RequirementTypeID)
 		if err != nil {
-			return nil, fmt.Errorf("请选择有效的需求分类")
+			return nil, fmt.Errorf("请选择有效的工作事项分类")
 		}
 		input.RequirementTypeID, input.RequirementType = category.ID, category.Name
 		if inherited, err = loadInheritedProcess(ctx, source); err != nil {
 			return nil, err
 		}
 		if input.Process == nil {
-			return nil, fmt.Errorf("变更需求请确认行动项后再保存")
+			return nil, fmt.Errorf("变更工作事项请确认行动项后再保存")
 		}
 	} else if category, err = resolveNewRequirementCategory(ctx, &input); err != nil {
 		return nil, err
@@ -165,7 +165,7 @@ func CreateRequirement(ctx context.Context, input RequirementInput) (*odm_model.
 	var extJSON string
 	if initiation != nil {
 		if inherited == nil && input.Process != nil && input.Process.TemplateID > 0 && input.Process.TemplateID != usedTemplate.ID {
-			return nil, fmt.Errorf("该需求分类的行动项模板已更新，请刷新页面后重试")
+			return nil, fmt.Errorf("该工作事项分类的行动项模板已更新，请刷新页面后重试")
 		}
 		extJSON, err = buildRequirementInitiationExt(ctx, fill, schemaDoc, initiation, input.RequirementTypeID, input)
 	} else {
@@ -183,10 +183,10 @@ func CreateRequirement(ctx context.Context, input RequirementInput) (*odm_model.
 		return nil, fmt.Errorf("请选择客户")
 	}
 	if input.Title == "" {
-		return nil, fmt.Errorf("需求标题不能为空")
+		return nil, fmt.Errorf("工作事项标题不能为空")
 	}
 	if input.OwnerID <= 0 || input.CreatedBy <= 0 {
-		return nil, fmt.Errorf("需求负责人不正确")
+		return nil, fmt.Errorf("工作事项负责人不正确")
 	}
 	if _, err := odm_model.GetCustomerByID(ctx, input.CustomerID); err != nil {
 		return nil, fmt.Errorf("客户无效：%w", err)
@@ -201,7 +201,7 @@ func CreateRequirement(ctx context.Context, input RequirementInput) (*odm_model.
 		sourceType = odm_model.RequirementSourceManual
 	}
 	if !odm_model.IsValidRequirementSource(sourceType) {
-		return nil, fmt.Errorf("需求来源不正确")
+		return nil, fmt.Errorf("工作事项来源不正确")
 	}
 	if sourceType != odm_model.RequirementSourceMail {
 		input.SourceMailMessageID = 0
@@ -234,7 +234,7 @@ func CreateRequirement(ctx context.Context, input RequirementInput) (*odm_model.
 				CreatedBy:  input.CreatedBy,
 			}
 			if _, err := db.GetEngine(ctx).Insert(requirement); err != nil {
-				return 0, "", fmt.Errorf("创建需求失败：%w", err)
+				return 0, "", fmt.Errorf("创建工作事项失败：%w", err)
 			}
 			// Without an approval flow the requirement is effective at once;
 			// the T05 event is written in the same transaction.
@@ -312,7 +312,7 @@ func addRequirementFollowup(ctx context.Context, requirementID, actorID, followu
 			return err
 		}
 		if followupType.Status != "enabled" {
-			return fmt.Errorf("该需求跟进类型已停用，请选择启用的类型")
+			return fmt.Errorf("该工作事项跟进类型已停用，请选择启用的类型")
 		}
 		record := &odm_model.RequirementFollowup{
 			RequirementID: requirementID, ContactedAt: at, ContactPerson: strings.TrimSpace(contactPerson),
@@ -321,15 +321,15 @@ func addRequirementFollowup(ctx context.Context, requirementID, actorID, followu
 			SourceMailMessageID: sourceMailMessageID, CreatedBy: actorID,
 		}
 		if _, err := db.GetEngine(ctx).Insert(record); err != nil {
-			return fmt.Errorf("保存需求跟进失败：%w", err)
+			return fmt.Errorf("保存工作事项跟进失败：%w", err)
 		}
 		affected, err := db.GetEngine(ctx).ID(requirementID).Where("status = ?", item.Status).
 			Cols("status", "updated_by", "updated_at").Update(&odm_model.ProjectRequirement{Status: statusAfter, UpdatedBy: actorID, UpdatedAt: time.Now()})
 		if err != nil {
-			return fmt.Errorf("更新需求状态失败：%w", err)
+			return fmt.Errorf("更新工作事项状态失败：%w", err)
 		}
 		if affected != 1 {
-			return fmt.Errorf("需求状态已被其他跟进更新，请刷新页面后重试")
+			return fmt.Errorf("工作事项状态已被其他跟进更新，请刷新页面后重试")
 		}
 		return nil
 	})
@@ -342,10 +342,10 @@ func addRequirementFollowup(ctx context.Context, requirementID, actorID, followu
 // product version of the lead is still copied when the caller did not pick one.
 func applyLeadToNewRequirement(ctx context.Context, input *RequirementInput) error {
 	if input == nil {
-		return fmt.Errorf("需求参数无效")
+		return fmt.Errorf("工作事项参数无效")
 	}
 	if input.LeadID <= 0 {
-		return fmt.Errorf("新需求必须归属一条线索，请从线索登记需求或选择所属线索")
+		return fmt.Errorf("新需求必须归属一条线索，请从线索登记工作事项或选择所属线索")
 	}
 	if input.CreatedBy <= 0 {
 		return fmt.Errorf("请先登录")
@@ -362,7 +362,7 @@ func applyLeadToNewRequirement(ctx context.Context, input *RequirementInput) err
 		return fmt.Errorf("所选线索无效：%w", err)
 	}
 	if lead.CustomerID <= 0 {
-		return fmt.Errorf("所选线索没有客户，不能登记需求")
+		return fmt.Errorf("所选线索没有客户，不能登记工作事项")
 	}
 	if input.CustomerID > 0 && input.CustomerID != lead.CustomerID {
 		return fmt.Errorf("需求和线索必须属于同一客户")
@@ -378,7 +378,7 @@ func applyLeadToNewRequirement(ctx context.Context, input *RequirementInput) err
 	return nil
 }
 
-// attachRequirementLeadOnCreate writes odm_requirement_lead inside the
+// attachRequirementLeadOnCreate writes odm_work_item_lead inside the
 // requirement create transaction, after the approval instance exists and
 // before action items are generated. It does not go through the regular
 // link entry, which would reject a still-pending requirement as unwritable.

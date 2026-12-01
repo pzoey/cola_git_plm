@@ -15,12 +15,12 @@
 		<div class="odm-page-header">
 			<div class="odm-page-header-main">
 				<h1 class="odm-page-title">创建任务</h1>
-				<div class="odm-page-desc">每条任务必须关联一个需求；线索、机会点和产品为可选的业务背景。新任务保存为「计划中」，正式下达后才进入处理人的待办。</div>
+				<div class="odm-page-desc">每条任务必须关联一个工作事项；线索、机会点和产品为可选的业务背景。新任务保存为「计划中」，正式下达后才进入处理人的待办。</div>
 			</div>
 		</div>
 
 		<div class="ui segment odm-panel odm-task-create-panel">
-			<div class="odm-task-create-intro"><strong>填写任务信息</strong><span>标有 * 的字段为必填项；保存后为「计划中」，可继续调整处理人和时间，确认后在任务详情或需求详情中正式下达。</span></div>
+			<div class="odm-task-create-intro"><strong>填写任务信息</strong><span>标有 * 的字段为必填项；保存后为「计划中」，可继续调整处理人和时间，确认后在任务详情或工作事项详情中正式下达。</span></div>
 			<form class="ui form odm-task-create-form" method="post" action="{{AppSubUrl}}/odm/tasks">
 				{{template "odm/task_form_fields" .}}
 				<div class="required field odm-task-create-assignee" style="overflow:visible;">
@@ -34,7 +34,7 @@
 					<div class="text grey tw-text-sm tw-mt-1">输入至少 2 个字符，从系统用户中选择处理人。</div>
 				</div>
 				<div class="tw-flex tw-justify-end tw-gap-2 odm-task-create-actions">
-					<a class="ui button" href="{{if .FormLockedRequirement}}{{AppSubUrl}}/odm/requirements/{{.FormRequirementID}}?tab=tasks{{else}}{{AppSubUrl}}/odm/tasks{{end}}">取消</a>
+					<a class="ui button" href="{{if .FormLockedRequirement}}{{AppSubUrl}}/odm/work-items/{{.FormRequirementID}}?tab=tasks{{else}}{{AppSubUrl}}/odm/tasks{{end}}">取消</a>
 					<button class="ui primary button" type="submit">保存为计划中</button>
 				</div>
 			</form>

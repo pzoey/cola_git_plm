@@ -21,8 +21,8 @@ import (
 var leadStageCodePattern = regexp.MustCompile(`^[a-z][a-z0-9_]{1,29}$`)
 
 var (
-	errLeadStageMissing = errors.New("线索尚未设置业务阶段，不能登记需求")
-	errLeadStageInvalid = errors.New("线索的业务阶段无效或已停用，不能登记需求")
+	errLeadStageMissing = errors.New("线索尚未设置业务阶段，不能登记工作事项")
+	errLeadStageInvalid = errors.New("线索的业务阶段无效或已停用，不能登记工作事项")
 )
 
 // SaveLeadStage creates or updates one lead business stage. typeCodes are
@@ -86,7 +86,7 @@ func normalizeLeadStageTypeCodes(ctx context.Context, typeCodes []string) ([]str
 			continue
 		}
 		if !enabled[code] {
-			return nil, fmt.Errorf("需求分类 %s 不存在或已停用", code)
+			return nil, fmt.Errorf("工作事项分类 %s 不存在或已停用", code)
 		}
 		seen[code] = true
 		codes = append(codes, code)

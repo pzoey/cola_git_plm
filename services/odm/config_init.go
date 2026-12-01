@@ -149,7 +149,7 @@ func loadMeiyuanV1Config() (*meiyuanV1Config, error) {
 				return nil, err
 			}
 			if file.BusinessObjectCode != "requirement" || file.Spec == nil || strings.TrimSpace(file.Name) == "" {
-				return nil, fmt.Errorf("配置文件 %s 缺少需求对象、名称或审批节点", name)
+				return nil, fmt.Errorf("配置文件 %s 缺少工作事项对象、名称或审批节点", name)
 			}
 			if err := validateApprovalFlowShape(file.Spec); err != nil {
 				return nil, fmt.Errorf("配置文件 %s 的审批流程无效：%w", name, err)
@@ -173,7 +173,7 @@ func loadMeiyuanV1Config() (*meiyuanV1Config, error) {
 				return nil, err
 			}
 			if validateCategoryCode(file.Category.Code) != nil || strings.TrimSpace(file.Category.Name) == "" {
-				return nil, fmt.Errorf("配置文件 %s 的需求分类缺少有效编码或名称", name)
+				return nil, fmt.Errorf("配置文件 %s 的工作事项分类缺少有效编码或名称", name)
 			}
 			if file.Schema.Version <= 0 || file.Template.Version <= 0 || len(file.Template.Config) == 0 {
 				return nil, fmt.Errorf("配置文件 %s 缺少 Schema 或行动项模板版本", name)
@@ -217,7 +217,7 @@ func ApplyMeiyuanV1Config(ctx context.Context, doer *user_model.User) (*ConfigIn
 		installMeiyuanSchema(ctx, doer, file, "任务分类 "+file.CategoryCode, result)
 	}
 	for _, file := range cfg.Requirements {
-		label := fmt.Sprintf("需求分类 %s（%s）", file.Category.Code, file.Category.Name)
+		label := fmt.Sprintf("工作事项分类 %s（%s）", file.Category.Code, file.Category.Name)
 		installMeiyuanRequirementCategory(ctx, file, label, result)
 		installMeiyuanSchema(ctx, doer, &StandardSchemaFile{
 			Name: file.Name, ObjectType: odm_model.SchemaObjectRequirement, CategoryCode: file.Category.Code,
@@ -309,7 +309,7 @@ func installMeiyuanRequirementCategory(ctx context.Context, file *meiyuanRequire
 			Code: file.Category.Code, Name: file.Category.Name, Description: file.Category.Description,
 			Status: "enabled", SortOrder: file.Category.SortOrder,
 		}); err != nil {
-			return fmt.Errorf("创建需求分类失败：%w", err)
+			return fmt.Errorf("创建工作事项分类失败：%w", err)
 		}
 		result.Inserted = append(result.Inserted, label)
 		return nil

@@ -69,7 +69,7 @@
 					</td>
 					<td>
 						{{if .Event}}
-						{{if .Event.RequirementID}}<a href="{{AppSubUrl}}/odm/requirements/{{.Event.RequirementID}}">需求 #{{.Event.RequirementID}}</a>{{end}}
+						{{if .Event.RequirementID}}<a href="{{AppSubUrl}}/odm/work-items/{{.Event.RequirementID}}">工作事项 #{{.Event.RequirementID}}</a>{{end}}
 						{{if .Event.TaskID}}<br><a href="{{AppSubUrl}}/odm/tasks/{{.Event.TaskID}}">任务 #{{.Event.TaskID}}</a>{{end}}
 						{{end}}
 					</td>

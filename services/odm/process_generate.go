@@ -170,11 +170,11 @@ type ProcessFormSection struct {
 func ProcessAssigneeRuleLabel(rule string) string {
 	switch rule {
 	case ProcessAssigneeCreator:
-		return "需求创建人"
+		return "工作事项创建人"
 	case ProcessAssigneeUser:
 		return "指定用户"
 	}
-	return "需求负责人"
+	return "工作事项负责人"
 }
 
 // BuildRequirementProcessForm returns the action item card of every category
@@ -229,7 +229,7 @@ func BuildRequirementProcessForm(ctx context.Context, types []*odm_model.Require
 				row.CompleteFields = append(row.CompleteFields, "任务·"+field.Label)
 			}
 			for _, field := range item.CompleteRequirementFields {
-				row.CompleteFields = append(row.CompleteFields, "需求·"+field.Label)
+				row.CompleteFields = append(row.CompleteFields, "工作事项·"+field.Label)
 			}
 			if input := posted.Item(item.Key); usePosted && input != nil {
 				row.Include, row.AssigneeName, row.StartDate, row.DueDate, row.SortOrder = input.Include, input.AssigneeName, input.StartDate, input.DueDate, input.SortOrder
@@ -336,7 +336,7 @@ func BuildChangeRequirementProcessForm(ctx context.Context, source *odm_model.Pr
 				row.CompleteFields = append(row.CompleteFields, "任务·"+field.Label)
 			}
 			for _, field := range tplItem.CompleteRequirementFields {
-				row.CompleteFields = append(row.CompleteFields, "需求·"+field.Label)
+				row.CompleteFields = append(row.CompleteFields, "工作事项·"+field.Label)
 			}
 		} else if snap.Config != nil {
 			for _, cond := range snap.Config.StartConditions {
@@ -346,7 +346,7 @@ func BuildChangeRequirementProcessForm(ctx context.Context, source *odm_model.Pr
 				row.CompleteFields = append(row.CompleteFields, "任务·"+field.Label)
 			}
 			for _, field := range snap.Config.CompleteRequirementFields {
-				row.CompleteFields = append(row.CompleteFields, "需求·"+field.Label)
+				row.CompleteFields = append(row.CompleteFields, "工作事项·"+field.Label)
 			}
 		}
 		if snap.AssigneeID > 0 {
@@ -419,7 +419,7 @@ func generateRequirementProcess(ctx context.Context, initiator *user_model.User,
 		source, sourceErr := odm_model.GetProjectRequirementByID(ctx, requirement.SourceRequirementID)
 		if sourceErr != nil {
 			if isMissingRequirementError(sourceErr) {
-				return fmt.Errorf("原需求不存在")
+				return fmt.Errorf("原工作事项不存在")
 			}
 			return sourceErr
 		}
@@ -429,10 +429,10 @@ func generateRequirementProcess(ctx context.Context, initiator *user_model.User,
 		}
 		tpl = inherited.Template
 		if sel.TemplateID != tpl.ID {
-			return fmt.Errorf("行动项模板不属于原需求保存的版本，请刷新页面后重试")
+			return fmt.Errorf("行动项模板不属于原工作事项保存的版本，请刷新页面后重试")
 		}
 		if !tpl.IsPublished() {
-			return fmt.Errorf("无法读取原需求保存的行动项模板 v%d：模板未发布", tpl.Version)
+			return fmt.Errorf("无法读取原工作事项保存的行动项模板 v%d：模板未发布", tpl.Version)
 		}
 	} else {
 		tpl, err = odm_model.GetRequirementProcessTemplateByID(ctx, sel.TemplateID)
@@ -440,7 +440,7 @@ func generateRequirementProcess(ctx context.Context, initiator *user_model.User,
 			return err
 		}
 		if tpl == nil || tpl.RequirementTypeID != requirement.RequirementTypeID {
-			return fmt.Errorf("行动项模板不属于所选需求分类，请刷新页面后重试")
+			return fmt.Errorf("行动项模板不属于所选工作事项分类，请刷新页面后重试")
 		}
 		if !tpl.IsPublished() || !tpl.Enabled {
 			return fmt.Errorf("行动项模板 v%d 已停用或未发布，请刷新页面后重试", tpl.Version)
@@ -461,7 +461,7 @@ func generateRequirementProcess(ctx context.Context, initiator *user_model.User,
 
 	reqDoc, err := RequirementSchemaDocument(ctx, requirement)
 	if err != nil {
-		return fmt.Errorf("读取需求分类 Schema 失败：%w", err)
+		return fmt.Errorf("读取工作事项分类 Schema 失败：%w", err)
 	}
 	var items []*ProcessInstanceItem
 	var skipped []ProcessSkippedItem
@@ -773,7 +773,7 @@ func resolveChangeProcessItems(
 		}
 		if checkItem != nil {
 			if err := checkProcessItemSchemas(checkItem, reqDoc, taskDoc); err != nil {
-				return nil, nil, fmt.Errorf("行动项「%s」的配置与原需求保存的 Schema 版本不一致：%w", title, err)
+				return nil, nil, fmt.Errorf("行动项「%s」的配置与原工作事项保存的 Schema 版本不一致：%w", title, err)
 			}
 		}
 		item.TaskSchemaDoc = taskDoc

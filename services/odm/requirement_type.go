@@ -98,7 +98,7 @@ func SaveRequirementTypeWithCode(ctx context.Context, id int64, code, name, desc
 				return err
 			}
 			if existing != nil {
-				return fmt.Errorf("需求分类编码已存在")
+				return fmt.Errorf("工作事项分类编码已存在")
 			}
 		}
 		item := &odm_model.RequirementType{ID: id, Code: code, Name: name, Description: description, Status: status, SortOrder: sortOrder}
@@ -107,7 +107,7 @@ func SaveRequirementTypeWithCode(ctx context.Context, id int64, code, name, desc
 		} else {
 			_, err = db.GetEngine(ctx).ID(id).Cols("name", "description", "status", "sort_order").Update(item)
 			if err == nil && original.Name != name {
-				_, err = db.GetEngine(ctx).Exec("UPDATE odm_project_requirement SET requirement_type = ? WHERE requirement_type = ?", name, original.Name)
+				_, err = db.GetEngine(ctx).Exec("UPDATE odm_work_item SET requirement_type = ? WHERE requirement_type = ?", name, original.Name)
 			}
 		}
 		return err

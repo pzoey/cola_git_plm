@@ -20,7 +20,7 @@ import (
 // is changed or removed by a later engineering commit.
 type RequirementBOM struct {
 	ID               int64     `xorm:"pk autoincr"`
-	RequirementID    int64     `xorm:"NOT NULL INDEX UNIQUE(requirement_bom)"`
+	RequirementID    int64     `xorm:"'work_item_id' NOT NULL INDEX UNIQUE(requirement_bom)"`
 	BomID            int64     `xorm:"'bom_id' NOT NULL INDEX UNIQUE(requirement_bom)"`
 	ProductVersionID int64     `xorm:"NOT NULL DEFAULT 0 INDEX"`
 	MaterialID       int64     `xorm:"NOT NULL DEFAULT 0 INDEX"`
@@ -30,14 +30,14 @@ type RequirementBOM struct {
 	CreatedAt        time.Time `xorm:"created"`
 }
 
-func (RequirementBOM) TableName() string { return "odm_requirement_bom" }
+func (RequirementBOM) TableName() string { return "odm_work_item_bom" }
 
 func init() {
 	db.RegisterModel(new(RequirementBOM))
 }
 
 // InsertRequirementBOM stores one chosen line. The unique key
-// (requirement_id, bom_id) rejects a duplicate line.
+// (work_item_id, bom_id) rejects a duplicate line.
 func InsertRequirementBOM(ctx context.Context, item *RequirementBOM) error {
 	if item == nil || item.RequirementID <= 0 || item.BomID <= 0 {
 		return fmt.Errorf("需求或 BOM 明细参数无效")
@@ -54,7 +54,7 @@ func ListRequirementBOMs(ctx context.Context, requirementID int64) ([]*Requireme
 	if requirementID <= 0 {
 		return items, nil
 	}
-	if err := db.GetEngine(ctx).Where("requirement_id = ?", requirementID).Asc("id").Find(&items); err != nil {
+	if err := db.GetEngine(ctx).Where("work_item_id = ?", requirementID).Asc("id").Find(&items); err != nil {
 		return nil, fmt.Errorf("读取待询价 BOM 明细失败: %w", err)
 	}
 	return items, nil
@@ -66,7 +66,7 @@ func GetRequirementBOM(ctx context.Context, requirementID, bomID int64) (*Requir
 		return nil, nil
 	}
 	item := new(RequirementBOM)
-	has, err := db.GetEngine(ctx).Where("requirement_id = ? AND bom_id = ?", requirementID, bomID).Get(item)
+	has, err := db.GetEngine(ctx).Where("work_item_id = ? AND bom_id = ?", requirementID, bomID).Get(item)
 	if err != nil {
 		return nil, fmt.Errorf("读取待询价 BOM 明细失败: %w", err)
 	}
@@ -100,7 +100,7 @@ func ListRequirementBOMsByMaterial(ctx context.Context, requirementID, materialI
 	if requirementID <= 0 || materialID <= 0 {
 		return items, nil
 	}
-	if err := db.GetEngine(ctx).Where("requirement_id = ? AND material_id = ?", requirementID, materialID).Asc("bom_id").Find(&items); err != nil {
+	if err := db.GetEngine(ctx).Where("work_item_id = ? AND material_id = ?", requirementID, materialID).Asc("bom_id").Find(&items); err != nil {
 		return nil, fmt.Errorf("读取待询价 BOM 明细失败: %w", err)
 	}
 	return items, nil

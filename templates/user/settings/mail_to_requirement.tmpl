@@ -6,7 +6,7 @@
 <section class="odm-mail-card">
 	<header class="odm-mail-head"><h1 class="odm-mail-subject">将邮件转为需求</h1></header>
 	<p class="help">系统会预填邮件主题和正文，并复制附件到需求。原始邮件不会删除，处理状态也不会自动变更。</p>
-	<p class="help">每条新需求必须归属一条线索，客户和机会点按所选线索带入。</p>
+	<p class="help">每条新工作事项必须归属一条线索，客户和机会点按所选线索带入。</p>
 	{{if eq (len .MatchedCustomers) 1}}
 		<p class="help">已根据发件地址匹配到唯一客户：{{(index .MatchedCustomers 0).CustomerName}}，该客户的线索排在前面。</p>
 	{{else if gt (len .MatchedCustomers) 1}}
@@ -28,13 +28,13 @@
 			{{if not .LeadOptions}}<p class="help">没有可选的有效线索，请先在机会点中新建线索。</p>{{end}}
 		</div>
 		<div class="required field">
-			<label>需求标题</label>
+			<label>工作事项标题</label>
 			<input type="text" name="title" value="{{.FormTitle}}" required maxlength="255">
 		</div>
 		<div class="required field">
-			<label>需求类型</label>
+			<label>工作事项类型</label>
 			<select name="requirement_type" required>
-				<option value="">请选择需求类型</option>
+				<option value="">请选择工作事项类型</option>
 				{{range .RequirementTypes}}
 					{{if or (eq .Status "enabled") (eq .Name $.FormRequirementType)}}
 						<option value="{{.Name}}" {{if eq .Name $.FormRequirementType}}selected{{end}}>{{.Name}}</option>

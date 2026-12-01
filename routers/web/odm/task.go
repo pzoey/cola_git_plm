@@ -145,7 +145,7 @@ func TaskNew(ctx *context.Context) {
 func loadTaskNewRequirementAndCategory(ctx *context.Context) bool {
 	requirementID, _ := ctx.Data["FormRequirementID"].(int64)
 	if ctx.Data["FormRequirementID"] == nil {
-		requirementID = ctx.FormInt64("requirement_id")
+		requirementID = ctx.FormInt64("work_item_id")
 		ctx.Data["FormRequirementID"] = requirementID
 		ctx.Data["FormLockedRequirement"] = requirementID > 0
 	}
@@ -165,7 +165,7 @@ func loadTaskNewRequirementAndCategory(ctx *context.Context) bool {
 			return false
 		}
 		ctx.Data["RequirementOptions"] = options
-		newRequirementURL := setting.AppSubURL + "/odm/requirements/new"
+		newRequirementURL := setting.AppSubURL + "/odm/work-items/new"
 		query := url.Values{}
 		if leadID > 0 {
 			query.Set("lead_id", fmt.Sprintf("%d", leadID))
@@ -226,7 +226,7 @@ func TaskCreate(ctx *context.Context) {
 	versionID := ctx.FormInt64("product_version_id")
 	assigneeName := ctx.FormTrim("assignee_name")
 
-	requirementID := ctx.FormInt64("requirement_id")
+	requirementID := ctx.FormInt64("work_item_id")
 	taskTypeID := ctx.FormInt64("task_type_id")
 	task, err := createManualProjectTask(ctx, title, taskType, dueAt, leadID, projectID, productID, versionID, assigneeName)
 	if err != nil {
@@ -255,7 +255,7 @@ func TaskCreate(ctx *context.Context) {
 
 	reportApprovalStatus(ctx, "任务已保存为「计划中」，确认负责人和时间后请正式下达", task.IsApproved)
 	if ctx.FormBool("lock_requirement") {
-		ctx.Redirect(fmt.Sprintf("%s/odm/requirements/%d?tab=tasks#odm-requirement-tasks", setting.AppSubURL, task.RequirementID))
+		ctx.Redirect(fmt.Sprintf("%s/odm/work-items/%d?tab=tasks#odm-requirement-tasks", setting.AppSubURL, task.RequirementID))
 		return
 	}
 	ctx.Redirect(fmt.Sprintf("%s/odm/tasks/%d", setting.AppSubURL, task.ID))
@@ -318,7 +318,7 @@ func createManualProjectTask(
 	if title == "" {
 		return nil, fmt.Errorf("任务标题不能为空")
 	}
-	if ctx.FormInt64("requirement_id") <= 0 {
+	if ctx.FormInt64("work_item_id") <= 0 {
 		return nil, fmt.Errorf("任务必须关联一个需求，请先选择或新建需求")
 	}
 	if ctx.FormInt64("task_type_id") <= 0 && taskType == "" {
@@ -344,7 +344,7 @@ func createManualProjectTask(
 		ResultText:         ctx.FormTrim("result_text"),
 		TaskType:           taskType,
 		TaskTypeID:         ctx.FormInt64("task_type_id"),
-		RequirementID:      ctx.FormInt64("requirement_id"),
+		RequirementID:      ctx.FormInt64("work_item_id"),
 		LeadID:             leadID,
 		ProjectID:          projectID,
 		ProductID:          productID,

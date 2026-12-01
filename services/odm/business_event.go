@@ -461,7 +461,7 @@ func (defaultBusinessEventExecutor) Accepts(eventType string) bool {
 }
 
 func (defaultBusinessEventExecutor) Handle(_ context.Context, event *BusinessEventMessage, _ string) (string, error) {
-	summary := fmt.Sprintf("已接收「%s」：需求 #%d", odm_model.BusinessEventTypeLabel(event.EventType), event.RequirementID)
+	summary := fmt.Sprintf("已接收「%s」：工作事项 #%d", odm_model.BusinessEventTypeLabel(event.EventType), event.RequirementID)
 	if event.TaskID > 0 {
 		summary += fmt.Sprintf("，任务 #%d", event.TaskID)
 	}

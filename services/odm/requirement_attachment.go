@@ -63,7 +63,7 @@ func SaveRequirementContent(ctx context.Context, doer *user_model.User, id int64
 		if id > 0 {
 			// Serialize attachment count, removal, ownership and content updates on the
 			// requirement row. This also prevents concurrent edits exceeding MaxFiles.
-			if _, err := db.GetEngine(tx).Exec("UPDATE odm_project_requirement SET title = title WHERE id = ?", id); err != nil {
+			if _, err := db.GetEngine(tx).Exec("UPDATE odm_work_item SET title = title WHERE id = ?", id); err != nil {
 				return err
 			}
 			var err error
@@ -147,7 +147,7 @@ func SaveRequirementContent(ctx context.Context, doer *user_model.User, id int64
 			}
 		}
 		for _, attachment := range removed {
-			if _, err := db.GetEngine(tx).ID(attachment.ID).Where("requirement_id = ?", item.ID).Delete(new(odm_model.RequirementAttachment)); err != nil {
+			if _, err := db.GetEngine(tx).ID(attachment.ID).Where("work_item_id = ?", item.ID).Delete(new(odm_model.RequirementAttachment)); err != nil {
 				return err
 			}
 		}

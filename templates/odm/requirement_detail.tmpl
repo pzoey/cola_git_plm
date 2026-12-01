@@ -1,6 +1,6 @@
 {{template "base/head" .}}
 
-<div role="main" aria-label="需求详情" class="page-content odm-page odm-project-detail-page odm-compact-detail odm-requirement-detail-page">
+<div role="main" aria-label="工作事项详情" class="page-content odm-page odm-project-detail-page odm-compact-detail odm-requirement-detail-page">
 <style>
 .odm-requirement-detail-page .odm-detail-header{padding:22px 24px;background:var(--color-box-body);border:1px solid var(--color-secondary);border-radius:10px}
 .odm-requirement-detail-page .odm-detail-title{overflow-wrap:anywhere}
@@ -54,9 +54,9 @@
 		{{template "base/alert" .}}
 
 		<nav class="odm-breadcrumb" aria-label="面包屑">
-			<span class="odm-breadcrumb-group">需求与任务</span>
+			<span class="odm-breadcrumb-group">工作事项与任务</span>
 			<span class="sep" aria-hidden="true">/</span>
-			<a href="{{AppSubUrl}}/odm/requirements">需求库</a>
+			<a href="{{AppSubUrl}}/odm/work-items">工作事项</a>
 			<span class="sep" aria-hidden="true">/</span>
 			<span aria-current="page">{{.Requirement.RequirementCode}}</span>
 		</nav>
@@ -68,7 +68,7 @@
 					<span class="odm-requirement-heading-status {{if eq .Requirement.Status "closed"}}is-closed{{else if eq .Requirement.Status "in_progress"}}is-active{{else}}is-open{{end}}">
 						{{if eq .Requirement.Status "closed"}}已关闭{{else if eq .Requirement.Status "in_progress"}}处理中{{else}}待跟进{{end}}
 					</span>
-					<span class="odm-detail-code">需求编号 <code>{{.Requirement.RequirementCode}}</code></span>
+					<span class="odm-detail-code">工作事项编号 <code>{{.Requirement.RequirementCode}}</code></span>
 					{{if .PrimaryLead}}
 						<span>所属线索 <a href="{{AppSubUrl}}/odm/leads/{{.PrimaryLead.ID}}">{{if .PrimaryLead.LeadCode}}{{.PrimaryLead.LeadCode}} · {{end}}{{.PrimaryLead.Name}}</a>{{if gt .LeadTotal 1}} <a class="ui mini orange label" href="{{.Link}}?tab=leads">多线索待确认</a>{{end}}</span>
 					{{else}}
@@ -85,8 +85,8 @@
 			</div>
 			<div class="odm-page-actions odm-project-detail-actions">
 				{{if .CanAddRequirementTask}}<a class="ui primary button" href="{{AppSubUrl}}/odm/tasks/new?requirement_id={{.Requirement.ID}}">{{svg "octicon-plus"}} 添加行动项</a>{{end}}
-				<a class="ui button" href="{{AppSubUrl}}/odm/requirements/{{.Requirement.ID}}/edit">{{svg "octicon-pencil"}} 编辑需求</a>
-				<a class="odm-project-back-link" href="{{AppSubUrl}}/odm/requirements">{{svg "octicon-arrow-left"}} 返回需求库</a>
+				<a class="ui button" href="{{AppSubUrl}}/odm/work-items/{{.Requirement.ID}}/edit">{{svg "octicon-pencil"}} 编辑工作事项</a>
+				<a class="odm-project-back-link" href="{{AppSubUrl}}/odm/work-items">{{svg "octicon-arrow-left"}} 返回工作事项</a>
 			</div>
 		</header>
 
@@ -94,16 +94,16 @@
 			<h2 class="odm-panel-title" id="odm-requirement-overview-title">办理概况</h2>
 			<dl class="odm-requirement-overview-grid">
 				<div>
-					<dt>需求评审</dt>
+					<dt>工作事项评审</dt>
 					<dd>{{if .RequirementApproval}}{{if .RequirementApproval.InstanceID}}<a href="{{AppSubUrl}}/-/approvals/{{.RequirementApproval.InstanceID}}">{{.RequirementApproval.Label}}</a>{{else}}{{.RequirementApproval.Label}}{{end}} · {{end}}记录{{if .Requirement.IsApproved}}已生效{{else}}未生效{{end}}
-						<div class="odm-requirement-overview-note {{if .RequirementReleaseApproved}}is-ok{{else}}is-warn{{end}}">{{if .RequirementReleaseApproved}}需求已审批通过，满足启动条件的行动项可正式下达{{else}}需求未审批通过，计划中的行动项暂不能下达{{end}}</div>
+						<div class="odm-requirement-overview-note {{if .RequirementReleaseApproved}}is-ok{{else}}is-warn{{end}}">{{if .RequirementReleaseApproved}}工作事项已审批通过，满足启动条件的行动项可正式下达{{else}}需求未审批通过，计划中的行动项暂不能下达{{end}}</div>
 					</dd>
 				</div>
 				<div>
-					<dt>需求性质</dt>
+					<dt>工作事项性质</dt>
 					<dd>{{if .RequirementHeritage}}{{.RequirementHeritage.NatureLabel}}{{else if .Requirement.IsChange}}变更{{else}}新增{{end}}
 						{{if and .RequirementHeritage .RequirementHeritage.IsChange}}
-						<div class="odm-requirement-overview-note">原需求
+						<div class="odm-requirement-overview-note">原工作事项
 							{{if and .RequirementHeritage.Source .RequirementHeritage.Source.Readable}}<a href="{{.RequirementHeritage.Source.URL}}">{{if .RequirementHeritage.Source.RequirementCode}}{{.RequirementHeritage.Source.RequirementCode}} · {{end}}{{.RequirementHeritage.Source.Title}}</a>
 							{{else if .RequirementHeritage.Source}}{{if .RequirementHeritage.Source.RequirementCode}}{{.RequirementHeritage.Source.RequirementCode}} · {{end}}{{.RequirementHeritage.Source.Title}}{{if .RequirementHeritage.Source.UnavailableText}}（{{.RequirementHeritage.Source.UnavailableText}}）{{end}}
 							{{else}}未关联{{end}}
@@ -114,8 +114,8 @@
 				{{if .RequirementHeritage}}
 				<div>
 					<dt>配置版本</dt>
-					<dd>需求 Schema {{if .RequirementHeritage.SchemaVersion}}v{{.RequirementHeritage.SchemaVersion}}{{else}}无扩展字段版本{{end}} · 行动项模板 {{if .RequirementHeritage.TemplateVersion}}v{{.RequirementHeritage.TemplateVersion}}{{if .RequirementHeritage.TemplateName}}「{{.RequirementHeritage.TemplateName}}」{{end}}{{else}}未保存{{end}}
-						<div class="odm-requirement-overview-note">{{if .RequirementHeritage.IsChange}}沿用原需求{{else}}登记时启用版本{{end}}</div>
+					<dd>工作事项 Schema {{if .RequirementHeritage.SchemaVersion}}v{{.RequirementHeritage.SchemaVersion}}{{else}}无扩展字段版本{{end}} · 行动项模板 {{if .RequirementHeritage.TemplateVersion}}v{{.RequirementHeritage.TemplateVersion}}{{if .RequirementHeritage.TemplateName}}「{{.RequirementHeritage.TemplateName}}」{{end}}{{else}}未保存{{end}}
+						<div class="odm-requirement-overview-note">{{if .RequirementHeritage.IsChange}}沿用原工作事项{{else}}登记时启用版本{{end}}</div>
 					</dd>
 				</div>
 				<div>
@@ -143,8 +143,8 @@
 				<section class="odm-requirement-panel tw-mb-4" aria-labelledby="odm-requirement-content-title">
 					<div class="odm-panel-header"><h2 class="odm-panel-title" id="odm-requirement-content-title">需求内容</h2></div>
 					<div class="odm-requirement-content-block">
-						<div class="odm-requirement-content-label">需求描述</div>
-						<div class="odm-rich-content">{{if .Requirement.Description}}{{.RequirementDescriptionHTML}}{{else}}<span class="odm-requirement-empty">尚未补充需求描述</span>{{end}}</div>
+						<div class="odm-requirement-content-label">工作事项描述</div>
+						<div class="odm-rich-content">{{if .Requirement.Description}}{{.RequirementDescriptionHTML}}{{else}}<span class="odm-requirement-empty">尚未补充工作事项描述</span>{{end}}</div>
 					</div>
 					<div class="odm-requirement-content-block">
 						<div class="odm-requirement-content-label">预期结果</div>
@@ -175,14 +175,14 @@
 				{{end}}
 
 				<section class="odm-requirement-panel" aria-labelledby="odm-requirement-attachments-title">
-					<div class="odm-panel-header"><h2 class="odm-panel-title" id="odm-requirement-attachments-title">需求附件</h2><a href="{{AppSubUrl}}/odm/requirements/{{.Requirement.ID}}/edit">管理附件</a></div>
+					<div class="odm-panel-header"><h2 class="odm-panel-title" id="odm-requirement-attachments-title">工作事项附件</h2><a href="{{AppSubUrl}}/odm/work-items/{{.Requirement.ID}}/edit">管理附件</a></div>
 					{{if .RequirementAttachments}}
 					<ul class="odm-requirement-attachment-list">
 						{{range .RequirementAttachments}}
-						<li><div><a href="{{AppSubUrl}}/odm/requirements/{{$.Requirement.ID}}/attachments/{{.ID}}">{{.Name}}</a><div class="text grey">{{FormatByteSize .Size}} · {{.UploaderName}} · {{DateUtils.AbsoluteShort .CreatedAt}}</div></div><a class="ui small button" href="{{AppSubUrl}}/odm/requirements/{{$.Requirement.ID}}/attachments/{{.ID}}">下载</a></li>
+						<li><div><a href="{{AppSubUrl}}/odm/work-items/{{$.Requirement.ID}}/attachments/{{.ID}}">{{.Name}}</a><div class="text grey">{{FormatByteSize .Size}} · {{.UploaderName}} · {{DateUtils.AbsoluteShort .CreatedAt}}</div></div><a class="ui small button" href="{{AppSubUrl}}/odm/work-items/{{$.Requirement.ID}}/attachments/{{.ID}}">下载</a></li>
 						{{end}}
 					</ul>
-					{{else}}<p class="odm-requirement-empty">暂无需求附件，可通过编辑需求添加。</p>{{end}}
+					{{else}}<p class="odm-requirement-empty">暂无工作事项附件，可通过编辑工作事项添加。</p>{{end}}
 				</section>
 				</div>
 				{{end}}
@@ -236,7 +236,7 @@
 							<nav class="odm-project-pagination" aria-label="行动项分页">{{template "base/paginate" .}}</nav>
 						{{end}}
 					{{else}}
-						<div class="odm-empty"><div class="odm-empty-title">该需求还没有行动项</div><div class="odm-empty-desc">{{if .CanAddRequirementTask}}点击「添加行动项」安排第一项工作。{{else}}需求已关闭，不能再添加行动项。{{end}}</div></div>
+						<div class="odm-empty"><div class="odm-empty-title">该工作事项还没有行动项</div><div class="odm-empty-desc">{{if .CanAddRequirementTask}}点击「添加行动项」安排第一项工作。{{else}}工作事项已关闭，不能再添加行动项。{{end}}</div></div>
 					{{end}}
 					<section class="tw-mt-4" id="odm-requirement-skipped" aria-labelledby="odm-requirement-skipped-title">
 						<div class="odm-panel-header"><h3 class="odm-panel-title" id="odm-requirement-skipped-title">已跳过的行动项</h3></div>
@@ -254,7 +254,7 @@
 							<p class="odm-requirement-empty">无跳过行动项</p>
 							{{end}}
 						{{else}}
-							<p class="odm-requirement-empty">新增需求登记时未勾选的模板项不生成任务，也不记录原因</p>
+							<p class="odm-requirement-empty">新增工作事项登记时未勾选的模板项不生成任务，也不记录原因</p>
 						{{end}}
 					</section>
 				</div>
@@ -278,7 +278,7 @@
 											<td>{{$item.StatusLabel}}</td>
 											<td class="right aligned">
 												{{if gt (len $.Leads) 1}}
-												<form method="post" action="{{AppSubUrl}}/odm/requirements/{{$.Requirement.ID}}/leads/{{$item.ID}}/unlink" data-odm-confirm="该需求关联了多条线索（历史数据），确认移除这条线索？">
+												<form method="post" action="{{AppSubUrl}}/odm/work-items/{{$.Requirement.ID}}/leads/{{$item.ID}}/unlink" data-odm-confirm="该工作事项关联了多条线索（历史数据），确认移除这条线索？">
 													{{$.CsrfTokenHtml}}
 													<button class="ui mini basic button" type="submit">移除</button>
 												</form>
@@ -289,10 +289,10 @@
 								</tbody>
 							</table>
 						</div>
-						{{if gt (len .Leads) 1}}<p class="text grey tw-text-xs tw-mt-2"><span class="ui mini orange label">多线索待确认</span> 历史需求关联了多条线索。每条需求只归属一条线索，请保留正确的一条并移除其余。</p>{{end}}
-					{{else}}<div class="odm-empty"><div class="odm-empty-title">该历史需求尚未归属线索（待确认）</div><div class="odm-empty-desc">请新建线索或归属到同一客户的已有线索，每条需求只归属一条线索。</div></div>{{end}}
+						{{if gt (len .Leads) 1}}<p class="text grey tw-text-xs tw-mt-2"><span class="ui mini orange label">多线索待确认</span> 历史工作事项关联了多条线索。每条工作事项只归属一条线索，请保留正确的一条并移除其余。</p>{{end}}
+					{{else}}<div class="odm-empty"><div class="odm-empty-title">该历史工作事项尚未归属线索（待确认）</div><div class="odm-empty-desc">请新建线索或归属到同一客户的已有线索，每条工作事项只归属一条线索。</div></div>{{end}}
 					{{if .LinkableLeads}}
-						<form class="ui form tw-mt-3" method="post" action="{{AppSubUrl}}/odm/requirements/{{.Requirement.ID}}/leads">
+						<form class="ui form tw-mt-3" method="post" action="{{AppSubUrl}}/odm/work-items/{{.Requirement.ID}}/leads">
 							{{.CsrfTokenHtml}}
 							<div class="inline fields">
 								<div class="field">
@@ -317,7 +317,7 @@
 							<div class="text grey tw-text-xs tw-mt-1">记录客户沟通内容及后续行动</div>
 						</div>
 					</div>
-					<form class="ui form odm-requirement-followup-form" method="post" action="{{AppSubUrl}}/odm/requirements/{{.Requirement.ID}}/followups">
+					<form class="ui form odm-requirement-followup-form" method="post" action="{{AppSubUrl}}/odm/work-items/{{.Requirement.ID}}/followups">
 						{{.CsrfTokenHtml}}
 						<div class="two fields">
 							<div class="required field">
@@ -433,7 +433,7 @@
 								<div class="text grey tw-text-xs tw-mt-1"><code>{{.PrimaryLead.LeadCode}}</code>{{if gt .LeadTotal 1}} · 历史关联 {{.LeadTotal}} 条，<a href="{{.Link}}?tab=leads">待确认</a>{{end}}</div>
 							{{else}}
 								<span class="ui mini orange label">待确认</span>
-								<div class="text grey tw-text-xs tw-mt-1">历史需求尚未归属线索，<a href="{{.Link}}?tab=leads">去处理</a></div>
+								<div class="text grey tw-text-xs tw-mt-1">历史工作事项尚未归属线索，<a href="{{.Link}}?tab=leads">去处理</a></div>
 							{{end}}
 						</div>
 					</div>
@@ -485,7 +485,7 @@
 					</div>
 					{{end}}
 					<div class="odm-requirement-side-row">
-						<div class="odm-requirement-side-label">需求分类</div>
+						<div class="odm-requirement-side-label">工作事项分类</div>
 						<div class="odm-requirement-side-value">
 							{{if .RequirementCategory}}{{.RequirementCategory.Name}} <code>{{.RequirementCategory.Code}}</code>{{else if .Requirement.RequirementType}}{{.Requirement.RequirementType}}{{else}}<span class="text grey">未分类</span>{{end}}
 							<div class="text grey tw-text-xs tw-mt-1">创建后不可修改{{if .Requirement.SchemaVersion}} · Schema v{{.Requirement.SchemaVersion}}{{else}} · 无扩展字段版本{{end}}</div>

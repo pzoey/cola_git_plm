@@ -268,7 +268,7 @@ func init() {
 	registerMainObject("brand", "品牌", "客户名下的品牌库", new(odm_model.Brand), 20, "")
 	registerMainObject("lead", "线索", "销售线索及其跟进记录的业务主体", new(odm_model.Lead), 30, "lead_scope")
 	registerMainObject("project", "机会点", "销售机会点，承载订单、里程碑和任务", new(odm_model.Project), 40, "project_team")
-	registerMainObject("requirement", "需求", "客户需求及其跟进、确认记录", new(odm_model.ProjectRequirement), 50, "requirement_scope")
+	registerMainObject("requirement", "工作事项", "组织内部办理的工作事项及其跟进、确认记录", new(odm_model.ProjectRequirement), 50, "requirement_scope")
 	registerMainObject("project_task", "工作任务", "机会点或线索下的工作任务", new(odm_model.ProjectTask), 60, "")
 	registerMainObject("product", "产品", "产品主对象，对应唯一的工程仓库", new(odm_model.Product), 70, "product_team")
 	registerMainObject("product_version", "产品版本", "产品研发版本及其派生关系", new(odm_model.ProductVersion), 80, "product_version_team")
@@ -315,7 +315,7 @@ func init() {
 
 	registerSubObject("requirement_followup", "需求跟进", "需求的跟进与状态变更记录", new(odm_model.RequirementFollowup), 370, "requirement")
 	registerSubObject("requirement_confirmation", "需求确认", "需求内部评审与客户确认记录", new(odm_model.RequirementConfirmation), 371, "requirement")
-	registerSubObject("requirement_attachment", "需求附件", "需求正文与邮件转换带来的附件", new(odm_model.RequirementAttachment), 372, "requirement")
+	registerSubObject("requirement_attachment", "工作事项附件", "需求正文与邮件转换带来的附件", new(odm_model.RequirementAttachment), 372, "requirement")
 	registerSubObject("requirement_lead", "需求线索关联", "需求与线索的多对多关联", new(odm_model.RequirementLead), 373, "requirement")
 
 	registerSubObject("product_team", "产品团队", "产品研发团队", new(odm_model.ProductTeam), 380, "product")
@@ -441,4 +441,3 @@ func registerSubObject(code, name, description string, model any, sortOrder int,
 		Model:            model,
 	})
 }
-

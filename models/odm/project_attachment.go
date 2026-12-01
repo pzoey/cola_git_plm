@@ -43,7 +43,7 @@ func CountProjectAttachments(ctx context.Context, projectID int64) (int64, error
 
 func CountRequirementAttachmentsByProjectID(ctx context.Context, projectID int64) (int64, error) {
 	total, err := db.GetEngine(ctx).
-		Where("requirement_id IN (SELECT id FROM odm_project_requirement WHERE project_id = ?)", projectID).
+		Where("work_item_id IN (SELECT id FROM odm_work_item WHERE project_id = ?)", projectID).
 		Count(new(RequirementAttachment))
 	if err != nil {
 		return 0, fmt.Errorf("统计关联需求附件失败: %w", err)
@@ -86,7 +86,7 @@ func ListRequirementAttachmentsByRequirementIDs(ctx context.Context, requirement
 		return result, nil
 	}
 	items := make([]*RequirementAttachment, 0)
-	err := db.GetEngine(ctx).In("requirement_id", requirementIDs).Asc("id").Find(&items)
+	err := db.GetEngine(ctx).In("work_item_id", requirementIDs).Asc("id").Find(&items)
 	if err != nil {
 		return nil, fmt.Errorf("查询需求附件失败: %w", err)
 	}

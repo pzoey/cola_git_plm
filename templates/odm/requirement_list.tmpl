@@ -1,42 +1,42 @@
 {{template "base/head" .}}
 
-<main role="main" aria-label="需求库" class="page-content odm-page odm-project-list-page odm-product-list-page odm-requirement-list-page">
+<main role="main" aria-label="工作事项" class="page-content odm-page odm-project-list-page odm-product-list-page odm-requirement-list-page">
 	<div class="ui container odm-project-list-container">
 		{{template "base/alert" .}}
 
 		<nav class="odm-breadcrumb" aria-label="面包屑">
 			<a href="{{AppSubUrl}}/odm">工作台</a>
 			<span class="sep" aria-hidden="true">/</span>
-			<span aria-current="page">需求库</span>
+			<span aria-current="page">工作事项</span>
 		</nav>
 
 		<header class="odm-project-list-heading">
 			<div class="odm-project-list-heading-main">
-				<div class="odm-project-list-eyebrow"><span aria-hidden="true"></span> 业务资料 · 需求</div>
-				<h1 class="odm-page-title">需求库</h1>
-				<p class="odm-page-desc">集中查看内部需求及其当前跟进状态。</p>
+				<div class="odm-project-list-eyebrow"><span aria-hidden="true"></span> 业务资料 · 工作事项</div>
+				<h1 class="odm-page-title">工作事项</h1>
+				<p class="odm-page-desc">集中查看内部工作事项及其当前跟进状态。</p>
 			</div>
 			<div class="odm-page-actions">
-				<a class="odm-project-primary-button" href="{{AppSubUrl}}/odm/requirements/new">{{svg "octicon-plus"}} 登记需求</a>
+				<a class="odm-project-primary-button" href="{{AppSubUrl}}/odm/work-items/new">{{svg "octicon-plus"}} 登记工作事项</a>
 			</div>
 		</header>
 
-		<form method="get" action="{{AppSubUrl}}/odm/requirements" class="odm-project-filter-panel" role="search" aria-label="筛选需求">
+		<form method="get" action="{{AppSubUrl}}/odm/work-items" class="odm-project-filter-panel" role="search" aria-label="筛选工作事项">
 			<div class="odm-project-filter-heading">
-				<div class="odm-project-filter-title">{{svg "octicon-filter"}} 筛选需求</div>
+				<div class="odm-project-filter-title">{{svg "octicon-filter"}} 筛选工作事项</div>
 				{{if or .Keyword .Status}}
-					<a class="odm-project-clear-link" href="{{AppSubUrl}}/odm/requirements">{{svg "octicon-x-circle"}} 清除筛选</a>
+					<a class="odm-project-clear-link" href="{{AppSubUrl}}/odm/work-items">{{svg "octicon-x-circle"}} 清除筛选</a>
 				{{end}}
 			</div>
 			<div class="odm-project-filter-controls">
 				<div class="odm-project-search">
-					<label class="tw-sr-only" for="odm-requirement-keyword">搜索需求编号、标题或描述</label>
+					<label class="tw-sr-only" for="odm-requirement-keyword">搜索工作事项编号、标题或描述</label>
 					{{svg "octicon-search"}}
-					<input id="odm-requirement-keyword" type="search" name="q" value="{{.Keyword}}" placeholder="搜索需求编号、标题或描述">
+					<input id="odm-requirement-keyword" type="search" name="q" value="{{.Keyword}}" placeholder="搜索工作事项编号、标题或描述">
 					<button type="submit" class="odm-project-search-button">搜索</button>
 				</div>
 				<div class="odm-project-filter-select">
-					<label class="tw-sr-only" for="odm-requirement-status">需求状态</label>
+					<label class="tw-sr-only" for="odm-requirement-status">工作事项状态</label>
 					<select id="odm-requirement-status" name="status" data-odm-autosubmit>
 						<option value="" {{if eq .Status ""}}selected{{end}}>全部状态</option>
 						<option value="open" {{if eq .Status "open"}}selected{{end}}>待跟进</option>
@@ -47,26 +47,26 @@
 			</div>
 		</form>
 
-		<section class="odm-project-table-card" aria-label="需求清单">
+		<section class="odm-project-table-card" aria-label="工作事项清单">
 			<div class="odm-project-table-heading">
 				<div>
-					<h2>{{if or .Keyword .Status}}筛选结果{{else}}需求清单{{end}}</h2>
-					<p>仅展示当前账号有权查看的需求记录</p>
+					<h2>{{if or .Keyword .Status}}筛选结果{{else}}工作事项清单{{end}}</h2>
+					<p>仅展示当前账号有权查看的工作事项记录</p>
 				</div>
-				<div class="odm-project-total"><strong>{{.Total}}</strong><span>条需求</span></div>
+				<div class="odm-project-total"><strong>{{.Total}}</strong><span>条工作事项</span></div>
 			</div>
 
 			{{if .Requirements}}
-				<div class="odm-project-table-scroll odm-requirement-table-scroll" role="region" tabindex="0" aria-label="需求表格，可横向滚动查看完整字段">
-					<table class="ui table odm-project-table odm-requirement-table" aria-label="需求清单">
+				<div class="odm-project-table-scroll odm-requirement-table-scroll" role="region" tabindex="0" aria-label="工作事项表格，可横向滚动查看完整字段">
+					<table class="ui table odm-project-table odm-requirement-table" aria-label="工作事项清单">
 						<thead>
 							<tr>
-								<th scope="col">需求标题 / 编号</th>
+								<th scope="col">工作事项标题 / 编号</th>
 								<th scope="col">客户</th>
-								<th scope="col">需求分类</th>
+								<th scope="col">工作事项分类</th>
 								<th scope="col">优先级</th>
 								<th scope="col">所属线索</th>
-								<th scope="col">需求状态</th>
+								<th scope="col">工作事项状态</th>
 								<th scope="col">最近更新</th>
 							</tr>
 						</thead>
@@ -74,7 +74,7 @@
 							{{range $item := .Requirements}}
 								<tr>
 									<td class="odm-requirement-title-cell">
-										<a class="odm-project-name" title="{{$item.Title}}" href="{{AppSubUrl}}/odm/requirements/{{$item.ID}}">{{$item.Title}}</a>
+										<a class="odm-project-name" title="{{$item.Title}}" href="{{AppSubUrl}}/odm/work-items/{{$item.ID}}">{{$item.Title}}</a>
 										<code class="odm-project-code">{{$item.RequirementCode}}</code>
 									</td>
 									<td class="odm-project-secondary">{{if $item.CustomerName}}{{$item.CustomerName}}{{else}}客户 #{{$item.CustomerID}}{{end}}</td>
@@ -100,23 +100,23 @@
 					</table>
 				</div>
 				{{if gt .Page.Paginator.TotalPages 1}}
-					<nav class="odm-project-pagination" aria-label="需求列表分页">{{template "base/paginate" .}}</nav>
+					<nav class="odm-project-pagination" aria-label="工作事项列表分页">{{template "base/paginate" .}}</nav>
 				{{end}}
 			{{else}}
 				<div class="odm-project-empty">
 					<div class="odm-project-empty-icon" aria-hidden="true">{{svg "octicon-inbox" 24}}</div>
 					{{if gt .Page.Paginator.TotalPages 0}}
-						<h3>当前页没有需求</h3>
+						<h3>当前页没有工作事项</h3>
 						<p>列表数据可能已更新，请返回第一页继续查看。</p>
-						<a class="odm-project-secondary-button" href="{{AppSubUrl}}/odm/requirements{{if .Keyword}}?q={{urlquery .Keyword}}{{if .Status}}&amp;status={{.Status}}{{end}}{{else if .Status}}?status={{.Status}}{{end}}">返回第一页</a>
+						<a class="odm-project-secondary-button" href="{{AppSubUrl}}/odm/work-items{{if .Keyword}}?q={{urlquery .Keyword}}{{if .Status}}&amp;status={{.Status}}{{end}}{{else if .Status}}?status={{.Status}}{{end}}">返回第一页</a>
 					{{else if or .Keyword .Status}}
-						<h3>没有找到匹配的需求</h3>
-						<p>请调整关键词或状态筛选，也可以清除筛选查看全部可见需求。</p>
-						<a class="odm-project-secondary-button" href="{{AppSubUrl}}/odm/requirements">清除筛选</a>
+						<h3>没有找到匹配的工作事项</h3>
+						<p>请调整关键词或状态筛选，也可以清除筛选查看全部可见工作事项。</p>
+						<a class="odm-project-secondary-button" href="{{AppSubUrl}}/odm/work-items">清除筛选</a>
 					{{else}}
-						<h3>暂无需求</h3>
-						<p>当前账号暂无可查看的需求记录，可以登记一条需求。</p>
-						<a class="odm-project-primary-button" href="{{AppSubUrl}}/odm/requirements/new">{{svg "octicon-plus"}} 登记需求</a>
+						<h3>暂无工作事项</h3>
+						<p>当前账号暂无可查看的工作事项记录，可以登记一条工作事项。</p>
+						<a class="odm-project-primary-button" href="{{AppSubUrl}}/odm/work-items/new">{{svg "octicon-plus"}} 登记工作事项</a>
 					{{end}}
 				</div>
 			{{end}}

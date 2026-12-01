@@ -80,7 +80,7 @@ func normalizeRequirementNature(nature string) (string, error) {
 		return odm_model.RequirementNatureNew, nil
 	}
 	if !odm_model.IsValidRequirementNature(nature) {
-		return "", fmt.Errorf("需求性质只能是新增或变更")
+		return "", fmt.Errorf("工作事项性质只能是新增或变更")
 	}
 	return nature, nil
 }
@@ -91,7 +91,7 @@ func normalizeRequirementNature(nature string) (string, error) {
 // is rejected. New requirements must not carry a source id.
 func applyNewRequirementNature(ctx context.Context, doer *user_model.User, input *RequirementInput) (*odm_model.ProjectRequirement, error) {
 	if input == nil {
-		return nil, fmt.Errorf("需求参数无效")
+		return nil, fmt.Errorf("工作事项参数无效")
 	}
 	nature, err := normalizeRequirementNature(input.Nature)
 	if err != nil {
@@ -100,23 +100,23 @@ func applyNewRequirementNature(ctx context.Context, doer *user_model.User, input
 	input.Nature = nature
 	if nature == odm_model.RequirementNatureNew {
 		if input.SourceRequirementID != 0 {
-			return nil, fmt.Errorf("新增需求不能关联原需求")
+			return nil, fmt.Errorf("新增工作事项不能关联原工作事项")
 		}
 		input.SourceRequirementID = 0
 		return nil, nil
 	}
 	if input.SourceRequirementID <= 0 {
-		return nil, fmt.Errorf("变更需求必须关联原需求")
+		return nil, fmt.Errorf("变更工作事项必须关联原工作事项")
 	}
 	source, err := odm_model.GetProjectRequirementByID(ctx, input.SourceRequirementID)
 	if err != nil {
 		if isMissingRequirementError(err) {
-			return nil, fmt.Errorf("原需求不存在")
+			return nil, fmt.Errorf("原工作事项不存在")
 		}
 		return nil, err
 	}
 	if err := EnsureCanReadRequirement(ctx, doer, source); err != nil {
-		return nil, fmt.Errorf("无权读取所选原需求")
+		return nil, fmt.Errorf("无权读取所选原工作事项")
 	}
 	leadIDs, err := odm_model.ListLeadIDsByRequirement(ctx, source.ID)
 	if err != nil {
@@ -130,16 +130,16 @@ func applyNewRequirementNature(ctx context.Context, doer *user_model.User, input
 		}
 	}
 	if !sameLead {
-		return nil, fmt.Errorf("原需求与本次需求必须属于同一条线索")
+		return nil, fmt.Errorf("原工作事项与本次需求必须属于同一条线索")
 	}
 	if source.RequirementTypeID <= 0 {
-		return nil, fmt.Errorf("原需求没有需求分类，不能登记变更")
+		return nil, fmt.Errorf("原工作事项没有工作事项分类，不能登记变更")
 	}
 	if input.RequirementTypeID > 0 && input.RequirementTypeID != source.RequirementTypeID {
-		return nil, fmt.Errorf("变更需求的分类必须与原需求一致")
+		return nil, fmt.Errorf("变更工作事项的分类必须与原工作事项一致")
 	}
 	if name := strings.TrimSpace(input.RequirementType); name != "" && name != source.RequirementType {
-		return nil, fmt.Errorf("变更需求的分类必须与原需求一致")
+		return nil, fmt.Errorf("变更工作事项的分类必须与原工作事项一致")
 	}
 	input.RequirementTypeID = source.RequirementTypeID
 	input.RequirementType = source.RequirementType
@@ -151,7 +151,7 @@ func isMissingRequirementError(err error) bool {
 		return false
 	}
 	msg := err.Error()
-	return msg == "需求不存在" || msg == "需求ID无效"
+	return msg == "工作事项不存在" || msg == "工作事项ID无效"
 }
 
 // loadInheritedProcess reads the original requirement's first-round process
@@ -159,14 +159,14 @@ func isMissingRequirementError(err error) bool {
 // longer enabled. A missing instance is always an error.
 func loadInheritedProcess(ctx context.Context, source *odm_model.ProjectRequirement) (*inheritedProcess, error) {
 	if source == nil || source.ID <= 0 {
-		return nil, fmt.Errorf("原需求不存在")
+		return nil, fmt.Errorf("原工作事项不存在")
 	}
 	instance, err := odm_model.GetRequirementProcessInstance(ctx, source.ID, processFirstRound)
 	if err != nil {
 		return nil, err
 	}
 	if instance == nil {
-		return nil, fmt.Errorf("原需求没有保存行动项快照，不能登记变更")
+		return nil, fmt.Errorf("原工作事项没有保存行动项快照，不能登记变更")
 	}
 	tpl, err := inheritedProcessTemplate(ctx, source, instance)
 	if err != nil {
@@ -174,7 +174,7 @@ func loadInheritedProcess(ctx context.Context, source *odm_model.ProjectRequirem
 	}
 	items, err := ParseProcessInstanceItems(instance.ItemsJSON)
 	if err != nil {
-		return nil, fmt.Errorf("原需求没有保存行动项快照，不能登记变更")
+		return nil, fmt.Errorf("原工作事项没有保存行动项快照，不能登记变更")
 	}
 	return &inheritedProcess{Instance: instance, Template: tpl, Items: items}, nil
 }
@@ -186,14 +186,14 @@ func inheritedProcessTemplate(ctx context.Context, source *odm_model.ProjectRequ
 	if instance.TemplateID > 0 {
 		tpl, err = odm_model.GetRequirementProcessTemplateByID(ctx, instance.TemplateID)
 		if err != nil {
-			return nil, fmt.Errorf("无法读取原需求保存的行动项模板 v%d：%w", version, err)
+			return nil, fmt.Errorf("无法读取原工作事项保存的行动项模板 v%d：%w", version, err)
 		}
 	}
 	if tpl == nil || tpl.RequirementTypeID != source.RequirementTypeID || (version > 0 && tpl.Version != version) {
 		if version > 0 {
 			found, findErr := odm_model.GetRequirementProcessTemplate(ctx, source.RequirementTypeID, version)
 			if findErr != nil {
-				return nil, fmt.Errorf("无法读取原需求保存的行动项模板 v%d：%w", version, findErr)
+				return nil, fmt.Errorf("无法读取原工作事项保存的行动项模板 v%d：%w", version, findErr)
 			}
 			tpl = found
 		}
@@ -202,7 +202,7 @@ func inheritedProcessTemplate(ctx context.Context, source *odm_model.ProjectRequ
 		if version <= 0 {
 			version = 0
 		}
-		return nil, fmt.Errorf("无法读取原需求保存的行动项模板 v%d：模板不存在或尚未发布", version)
+		return nil, fmt.Errorf("无法读取原工作事项保存的行动项模板 v%d：模板不存在或尚未发布", version)
 	}
 	return tpl, nil
 }
@@ -270,7 +270,7 @@ func ListLeadRequirementChoices(ctx context.Context, doer *user_model.User, lead
 // extension values. Create-time defaults are applied when nothing was posted.
 func RequirementExtFormForChange(ctx context.Context, source *odm_model.ProjectRequirement, posted url.Values, errs FieldErrors, fill *SchemaFillContext) (*RequirementExtFormSection, error) {
 	if source == nil {
-		return nil, fmt.Errorf("原需求不存在")
+		return nil, fmt.Errorf("原工作事项不存在")
 	}
 	if source.SchemaVersion <= 0 {
 		return nil, nil
@@ -319,7 +319,7 @@ func RequirementExtFormForChange(ctx context.Context, source *odm_model.ProjectR
 // described in place; it does not fail the page.
 func LoadRequirementHeritage(ctx context.Context, doer *user_model.User, item *odm_model.ProjectRequirement) (*RequirementHeritageView, error) {
 	if item == nil {
-		return nil, fmt.Errorf("需求不存在")
+		return nil, fmt.Errorf("工作事项不存在")
 	}
 	view := &RequirementHeritageView{
 		Nature:        item.Nature,
@@ -373,13 +373,13 @@ func loadRequirementSourceView(ctx context.Context, doer *user_model.User, sourc
 	source, err := odm_model.GetProjectRequirementByID(ctx, sourceID)
 	if err != nil {
 		if isMissingRequirementError(err) {
-			return &RequirementSourceView{ID: sourceID, UnavailableText: "原需求不存在或已不可见"}, nil
+			return &RequirementSourceView{ID: sourceID, UnavailableText: "原工作事项不存在或已不可见"}, nil
 		}
 		return nil, err
 	}
 	view := &RequirementSourceView{ID: source.ID, RequirementCode: source.RequirementCode, Title: source.Title}
 	if err := EnsureCanReadRequirement(ctx, doer, source); err != nil {
-		view.UnavailableText = "无权读取所选原需求"
+		view.UnavailableText = "无权读取所选原工作事项"
 		return view, nil
 	}
 	view.Readable = true
@@ -388,21 +388,21 @@ func loadRequirementSourceView(ctx context.Context, doer *user_model.User, sourc
 }
 
 func requirementDetailURL(id int64) string {
-	return setting.AppSubURL + "/odm/requirements/" + strconv.FormatInt(id, 10)
+	return setting.AppSubURL + "/odm/work-items/" + strconv.FormatInt(id, 10)
 }
 
 // changeRequirementSchema returns the schema version saved on the original
 // requirement. A missing historical document is an error; version 0 is not.
 func changeRequirementSchema(ctx context.Context, source *odm_model.ProjectRequirement) (*SchemaDocument, int, error) {
 	if source == nil {
-		return nil, 0, fmt.Errorf("原需求不存在")
+		return nil, 0, fmt.Errorf("原工作事项不存在")
 	}
 	if source.SchemaVersion <= 0 {
 		return nil, 0, nil
 	}
 	doc, err := RequirementSchemaDocument(ctx, source)
 	if err != nil {
-		return nil, 0, fmt.Errorf("无法读取原需求保存的需求 Schema 版本 v%d：%w", source.SchemaVersion, err)
+		return nil, 0, fmt.Errorf("无法读取原工作事项保存的需求 Schema 版本 v%d：%w", source.SchemaVersion, err)
 	}
 	return doc, source.SchemaVersion, nil
 }

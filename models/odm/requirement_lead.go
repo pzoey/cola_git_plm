@@ -18,13 +18,13 @@ import (
 // confirmation (docs/cola_plm_doc/演示闭环跟进与测试包/sql/12_lead_ownership_pending.sql).
 type RequirementLead struct {
 	ID            int64     `xorm:"pk autoincr"`
-	RequirementID int64     `xorm:"NOT NULL INDEX UNIQUE(requirement_lead)"`
+	RequirementID int64     `xorm:"'work_item_id' NOT NULL INDEX UNIQUE(requirement_lead)"`
 	LeadID        int64     `xorm:"NOT NULL INDEX UNIQUE(requirement_lead)"`
 	CreatedBy     int64     `xorm:"NOT NULL DEFAULT 0"`
 	CreatedAt     time.Time `xorm:"created"`
 }
 
-func (RequirementLead) TableName() string { return "odm_requirement_lead" }
+func (RequirementLead) TableName() string { return "odm_work_item_lead" }
 
 func init() {
 	db.RegisterModel(new(RequirementLead))
@@ -36,7 +36,7 @@ func GetRequirementLead(ctx context.Context, requirementID, leadID int64) (*Requ
 		return nil, nil
 	}
 	item := new(RequirementLead)
-	has, err := db.GetEngine(ctx).Where("requirement_id = ? AND lead_id = ?", requirementID, leadID).Get(item)
+	has, err := db.GetEngine(ctx).Where("work_item_id = ? AND lead_id = ?", requirementID, leadID).Get(item)
 	if err != nil {
 		return nil, fmt.Errorf("读取需求线索关联失败: %w", err)
 	}
@@ -47,7 +47,7 @@ func GetRequirementLead(ctx context.Context, requirementID, leadID int64) (*Requ
 }
 
 // InsertRequirementLead stores a new link. Callers check for an existing link
-// first; the unique key (requirement_id, lead_id) rejects concurrent duplicates.
+// first; the unique key (work_item_id, lead_id) rejects concurrent duplicates.
 func InsertRequirementLead(ctx context.Context, requirementID, leadID, doerID int64) (*RequirementLead, error) {
 	if requirementID <= 0 || leadID <= 0 {
 		return nil, fmt.Errorf("需求或线索参数无效")
@@ -61,7 +61,7 @@ func InsertRequirementLead(ctx context.Context, requirementID, leadID, doerID in
 
 // DeleteRequirementLead removes one link and reports whether a row was removed.
 func DeleteRequirementLead(ctx context.Context, requirementID, leadID int64) (bool, error) {
-	affected, err := db.GetEngine(ctx).Where("requirement_id = ? AND lead_id = ?", requirementID, leadID).Delete(new(RequirementLead))
+	affected, err := db.GetEngine(ctx).Where("work_item_id = ? AND lead_id = ?", requirementID, leadID).Delete(new(RequirementLead))
 	if err != nil {
 		return false, fmt.Errorf("解除需求线索关联失败: %w", err)
 	}
@@ -86,8 +86,8 @@ func ListRequirementsByLead(ctx context.Context, leadID int64) ([]*ProjectRequir
 	if leadID <= 0 {
 		return items, nil
 	}
-	err := db.GetEngine(ctx).Table("odm_project_requirement").
-		Where("id IN (SELECT requirement_id FROM odm_requirement_lead WHERE lead_id = ?)", leadID).
+	err := db.GetEngine(ctx).Table("odm_work_item").
+		Where("id IN (SELECT work_item_id FROM odm_work_item_lead WHERE lead_id = ?)", leadID).
 		Desc("updated_at").Desc("id").Find(&items)
 	if err != nil {
 		return nil, fmt.Errorf("查询线索关联需求失败: %w", err)
@@ -101,8 +101,8 @@ func ListRequirementIDsByLead(ctx context.Context, leadID int64) ([]int64, error
 	if leadID <= 0 {
 		return ids, nil
 	}
-	if err := db.GetEngine(ctx).Table("odm_requirement_lead").Where("lead_id = ?", leadID).
-		Asc("requirement_id").Cols("requirement_id").Find(&ids); err != nil {
+	if err := db.GetEngine(ctx).Table("odm_work_item_lead").Where("lead_id = ?", leadID).
+		Asc("work_item_id").Cols("work_item_id").Find(&ids); err != nil {
 		return nil, fmt.Errorf("查询线索关联需求失败: %w", err)
 	}
 	return ids, nil
@@ -114,7 +114,7 @@ func ListLeadIDsByRequirement(ctx context.Context, requirementID int64) ([]int64
 	if requirementID <= 0 {
 		return ids, nil
 	}
-	if err := db.GetEngine(ctx).Table("odm_requirement_lead").Where("requirement_id = ?", requirementID).
+	if err := db.GetEngine(ctx).Table("odm_work_item_lead").Where("work_item_id = ?", requirementID).
 		Asc("lead_id").Cols("lead_id").Find(&ids); err != nil {
 		return nil, fmt.Errorf("查询需求关联线索失败: %w", err)
 	}

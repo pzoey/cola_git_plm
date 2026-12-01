@@ -3,8 +3,8 @@
 	<h4 class="ui top attached header">线索业务阶段</h4>
 	<div class="ui attached segment">
 		{{template "base/alert" .}}
-		<p>维护线索的业务阶段，并勾选每个阶段可以发起的需求分类（按分类编码保存）。只要有一个启用的阶段，登记需求和变更需求时都会按线索阶段校验分类；没有任何启用阶段时不限制。阶段不能删除，不再使用时停用。编辑已有需求不受影响。</p>
-		<p><a href="{{AppSubUrl}}/-/admin/odm/requirement-types">管理需求类型</a></p>
+		<p>维护线索的业务阶段，并勾选每个阶段可以发起的工作事项分类（按分类编码保存）。只要有一个启用的阶段，登记工作事项和变更工作事项时都会按线索阶段校验分类；没有任何启用阶段时不限制。阶段不能删除，不再使用时停用。编辑已有工作事项不受影响。</p>
+		<p><a href="{{AppSubUrl}}/-/admin/odm/requirement-types">管理工作事项类型</a></p>
 		<form class="ui form" method="post" action="{{AppSubUrl}}/-/admin/odm/lead-stages">
 			{{.CsrfTokenHtml}}
 			<input type="hidden" name="id" value="0">
@@ -15,11 +15,11 @@
 				<div class="four wide field"><label>状态</label><select name="status"><option value="enabled">启用</option><option value="disabled">停用</option></select></div>
 			</div>
 			<div class="field">
-				<label>可发起的需求分类</label>
+				<label>可发起的工作事项分类</label>
 				{{range .LeadStageNewTypes}}
 					<div class="ui checkbox tw-mr-4"><input type="checkbox" name="requirement_type_codes" value="{{.Code}}" id="odm-lead-stage-new-{{.Code}}"><label for="odm-lead-stage-new-{{.Code}}">{{.Name}}（{{.Code}}）</label></div>
 				{{else}}
-					<p class="muted">还没有启用的需求分类。</p>
+					<p class="muted">还没有启用的工作事项分类。</p>
 				{{end}}
 			</div>
 			<button class="ui primary button" type="submit">新增阶段</button>
@@ -36,18 +36,18 @@
 					<div class="four wide field"><label>状态</label><select name="status"><option value="enabled" {{if $stage.Enabled}}selected{{end}}>启用</option><option value="disabled" {{if not $stage.Enabled}}selected{{end}}>停用</option></select></div>
 				</div>
 				<div class="field">
-					<label>可发起的需求分类</label>
+					<label>可发起的工作事项分类</label>
 					{{range $stage.Types}}
 						<div class="ui checkbox tw-mr-4"><input type="checkbox" name="requirement_type_codes" value="{{.Code}}" id="odm-lead-stage-{{$stage.ID}}-{{.Code}}" {{if .Checked}}checked{{end}}><label for="odm-lead-stage-{{$stage.ID}}-{{.Code}}">{{.Name}}（{{.Code}}）</label></div>
 					{{else}}
-						<p class="muted">还没有启用的需求分类。</p>
+						<p class="muted">还没有启用的工作事项分类。</p>
 					{{end}}
 					{{if $stage.OtherCodes}}<div class="help">已保存但分类已停用或不存在：{{range $i, $code := $stage.OtherCodes}}{{if $i}}、{{end}}{{$code}}{{end}}。再次保存时会移除。</div>{{end}}
 				</div>
 				<button class="ui button" type="submit">保存</button>
 			</form>
 		{{else}}
-			<p class="muted">尚未配置线索业务阶段。没有启用的阶段时，登记需求不按阶段限制分类。</p>
+			<p class="muted">尚未配置线索业务阶段。没有启用的阶段时，登记工作事项不按阶段限制分类。</p>
 		{{end}}
 	</div>
 </div>

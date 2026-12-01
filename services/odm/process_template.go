@@ -275,7 +275,7 @@ func normalizeProcessTemplateConfigAt(ctx context.Context, requirementTypeID int
 	}
 	requirementCatalog, err := GetRequirementFieldCatalog(ctx, requirementTypeID, requirementSchemaVersion)
 	if err != nil {
-		return nil, 0, SchemaErrors{"读取需求分类字段目录失败：" + err.Error()}
+		return nil, 0, SchemaErrors{"读取工作事项分类字段目录失败：" + err.Error()}
 	}
 	errs := SchemaErrors{}
 	cfg.Name = strings.TrimSpace(cfg.Name)
@@ -333,7 +333,7 @@ func normalizeProcessInitiation(ctx context.Context, requirementTypeID int64, ca
 	if catalog.SchemaVersion > 0 {
 		loaded, _, err := LoadSchemaDocument(ctx, odm_model.SchemaObjectRequirement, requirementTypeID, catalog.SchemaVersion)
 		if err != nil {
-			return append(errs, fmt.Sprintf("发起字段：读取需求分类 Schema v%d 失败：%s", catalog.SchemaVersion, err.Error()))
+			return append(errs, fmt.Sprintf("发起字段：读取工作事项分类 Schema v%d 失败：%s", catalog.SchemaVersion, err.Error()))
 		}
 		doc = loaded
 	}
@@ -356,7 +356,7 @@ func normalizeProcessInitiation(ctx context.Context, requirementTypeID int64, ca
 				continue
 			}
 			if owner, ok := resultOwner[ref.Key]; ok && owner != item.Key {
-				errs = append(errs, fmt.Sprintf("需求字段 %q 同时由行动项 %q 和 %q 回填；有发起字段时每个结果字段只能由一个行动项回填", ref.Key, owner, item.Key))
+				errs = append(errs, fmt.Sprintf("工作事项字段 %q 同时由行动项 %q 和 %q 回填；有发起字段时每个结果字段只能由一个行动项回填", ref.Key, owner, item.Key))
 				continue
 			}
 			resultOwner[ref.Key] = item.Key
@@ -377,15 +377,15 @@ func normalizeProcessInitiation(ctx context.Context, requirementTypeID int64, ca
 		seen[field.Key] = true
 		entry := catalog.Field(field.Key)
 		if entry == nil {
-			errs = append(errs, fmt.Sprintf("发起字段 %q 不在该需求分类的字段目录中（Schema v%d）", field.Key, catalog.SchemaVersion))
+			errs = append(errs, fmt.Sprintf("发起字段 %q 不在该工作事项分类的字段目录中（Schema v%d）", field.Key, catalog.SchemaVersion))
 			continue
 		}
 		if entry.Source != FieldSourceExtension || doc == nil || doc.Field(field.Key) == nil {
-			errs = append(errs, fmt.Sprintf("发起字段 %q（%s）只能是需求分类 Schema 的扩展字段，公共字段和只读判定不能列入", field.Key, entry.Label))
+			errs = append(errs, fmt.Sprintf("发起字段 %q（%s）只能是工作事项分类 Schema 的扩展字段，公共字段和只读判定不能列入", field.Key, entry.Label))
 			continue
 		}
 		if owner, ok := resultOwner[field.Key]; ok {
-			errs = append(errs, fmt.Sprintf("需求字段 %q 已由行动项 %q 回填，是执行结果，不能同时列为发起字段", field.Key, owner))
+			errs = append(errs, fmt.Sprintf("工作事项字段 %q 已由行动项 %q 回填，是执行结果，不能同时列为发起字段", field.Key, owner))
 		}
 	}
 
@@ -393,10 +393,10 @@ func normalizeProcessInitiation(ctx context.Context, requirementTypeID int64, ca
 		for _, field := range doc.Fields {
 			if owner, ok := resultOwner[field.Key]; ok {
 				if field.Required {
-					errs = append(errs, fmt.Sprintf("需求字段 %q 由行动项 %q 回填，是执行结果，不能列入 Schema 全局 required", field.Key, owner))
+					errs = append(errs, fmt.Sprintf("工作事项字段 %q 由行动项 %q 回填，是执行结果，不能列入 Schema 全局 required", field.Key, owner))
 				}
 				if field.AutoFill {
-					errs = append(errs, fmt.Sprintf("需求字段 %q 由行动项 %q 回填，是执行结果，不能配置默认填入", field.Key, owner))
+					errs = append(errs, fmt.Sprintf("工作事项字段 %q 由行动项 %q 回填，是执行结果，不能配置默认填入", field.Key, owner))
 				}
 				continue
 			}
@@ -406,9 +406,9 @@ func normalizeProcessInitiation(ctx context.Context, requirementTypeID int64, ca
 			initiation := cfg.InitiationField(field.Key)
 			switch {
 			case initiation == nil:
-				errs = append(errs, fmt.Sprintf("需求字段 %q 在 Schema 全局 required 中，必须列入发起字段并标为必填", field.Key))
+				errs = append(errs, fmt.Sprintf("工作事项字段 %q 在 Schema 全局 required 中，必须列入发起字段并标为必填", field.Key))
 			case !initiation.Required:
-				errs = append(errs, fmt.Sprintf("需求字段 %q 在 Schema 全局 required 中，发起字段里也必须标为必填（required: true）", field.Key))
+				errs = append(errs, fmt.Sprintf("工作事项字段 %q 在 Schema 全局 required 中，发起字段里也必须标为必填（required: true）", field.Key))
 			}
 		}
 	}
@@ -491,7 +491,7 @@ func normalizeProcessItem(ctx context.Context, requirementCatalog *FieldCatalog,
 		cond.Key, cond.Operator = strings.TrimSpace(cond.Key), strings.TrimSpace(cond.Operator)
 		entry := requirementCatalog.Field(cond.Key)
 		if entry == nil {
-			errs = append(errs, fmt.Sprintf("%s的启动条件字段 %q 不在该需求分类的字段目录中（Schema v%d）", label, cond.Key, requirementCatalog.SchemaVersion))
+			errs = append(errs, fmt.Sprintf("%s的启动条件字段 %q 不在该工作事项分类的字段目录中（Schema v%d）", label, cond.Key, requirementCatalog.SchemaVersion))
 			continue
 		}
 		if cond.Operator == OperatorIsEmpty || cond.Operator == OperatorIsNotEmpty {
@@ -522,7 +522,7 @@ func normalizeProcessItem(ctx context.Context, requirementCatalog *FieldCatalog,
 	if taskCatalog != nil {
 		errs = append(errs, normalizeProcessFieldRefs(taskCatalog, item.CompleteTaskFields, processEditableTaskCommon, label+"的完成必填任务字段")...)
 	}
-	errs = append(errs, normalizeProcessFieldRefs(requirementCatalog, item.CompleteRequirementFields, processEditableRequirementCommon, label+"的完成必填需求字段")...)
+	errs = append(errs, normalizeProcessFieldRefs(requirementCatalog, item.CompleteRequirementFields, processEditableRequirementCommon, label+"的完成必填工作事项字段")...)
 	return errs
 }
 
@@ -570,7 +570,7 @@ func MarshalProcessTemplateConfig(cfg *ProcessTemplateConfig) (string, error) {
 func ensureProcessTemplateCategory(ctx context.Context, requirementTypeID int64) (*odm_model.RequirementType, error) {
 	typ, err := odm_model.GetRequirementTypeByID(ctx, requirementTypeID)
 	if err != nil || typ == nil {
-		return nil, fmt.Errorf("需求分类不存在")
+		return nil, fmt.Errorf("工作事项分类不存在")
 	}
 	return typ, nil
 }
@@ -646,7 +646,7 @@ func SaveProcessTemplateDraft(ctx context.Context, doer *user_model.User, requir
 		return err
 	}
 	affected, err := db.GetEngine(ctx).
-		Where("requirement_type_id = ? AND version = ? AND status = ?", requirementTypeID, version, odm_model.ProcessTemplateStatusDraft).
+		Where("work_item_type_id = ? AND version = ? AND status = ?", requirementTypeID, version, odm_model.ProcessTemplateStatusDraft).
 		Cols("name", "config_json", "requirement_schema_version", "note", "updated_by").
 		Update(&odm_model.RequirementProcessTemplate{
 			Name: cfg.Name, ConfigJSON: content, RequirementSchemaVersion: schemaVersion, Note: note, UpdatedBy: doer.ID,
@@ -713,7 +713,7 @@ func SetProcessTemplateEnabled(ctx context.Context, doer *user_model.User, requi
 		return err
 	}
 	affected, err := db.GetEngine(ctx).
-		Where("requirement_type_id = ? AND version = ? AND status = ?", requirementTypeID, version, odm_model.ProcessTemplateStatusPublished).
+		Where("work_item_type_id = ? AND version = ? AND status = ?", requirementTypeID, version, odm_model.ProcessTemplateStatusPublished).
 		Cols("enabled", "updated_by").
 		Update(&odm_model.RequirementProcessTemplate{Enabled: enabled, UpdatedBy: doer.ID})
 	if err != nil {
@@ -731,7 +731,7 @@ func DeleteProcessTemplateDraft(ctx context.Context, doer *user_model.User, requ
 		return err
 	}
 	affected, err := db.GetEngine(ctx).
-		Where("requirement_type_id = ? AND version = ? AND status = ?", requirementTypeID, version, odm_model.ProcessTemplateStatusDraft).
+		Where("work_item_type_id = ? AND version = ? AND status = ?", requirementTypeID, version, odm_model.ProcessTemplateStatusDraft).
 		Delete(new(odm_model.RequirementProcessTemplate))
 	if err != nil {
 		return fmt.Errorf("删除模板草稿失败：%w", err)
