@@ -89,7 +89,7 @@ func ProjectList(ctx *context.Context) {
 
 // ProjectNew renders the create-project form.
 func ProjectNew(ctx *context.Context) {
-	renderProjectFields(ctx, nil, odm_service.CreateProjectInput{OwnerName: ctx.Doer.Name, ProjectStatus: odm_model.ProjectStatusInProgress})
+	renderProjectFields(ctx, nil, odm_service.CreateProjectInput{OwnerName: ctx.Doer.Name, ProjectStatus: odm_model.ProjectStatusPendingFollowup})
 }
 
 // ProjectCreate creates a sales project.
@@ -244,15 +244,15 @@ func ProjectOrderCreate(ctx *context.Context) {
 	}
 	err := odm_service.CreateProjectOrder(ctx, odm_service.CreateOrderInput{
 		OrderCommercialInput: orderCommercialForm(ctx),
-		ProjectID:   projectID,
-		OrderCode:   ctx.FormTrim("order_code"),
-		OrderName:   ctx.FormTrim("order_name"),
-		Quantity:    ctx.FormInt64("quantity"),
-		Amount:      ctx.FormTrim("amount"),
-		OrderStatus: ctx.FormTrim("order_status"),
-		OrderedAt:   ctx.FormTrim("ordered_at"),
-		Remark:      ctx.FormTrim("remark"),
-		CreatedBy:   ctx.Doer.ID,
+		ProjectID:            projectID,
+		OrderCode:            ctx.FormTrim("order_code"),
+		OrderName:            ctx.FormTrim("order_name"),
+		Quantity:             ctx.FormInt64("quantity"),
+		Amount:               ctx.FormTrim("amount"),
+		OrderStatus:          ctx.FormTrim("order_status"),
+		OrderedAt:            ctx.FormTrim("ordered_at"),
+		Remark:               ctx.FormTrim("remark"),
+		CreatedBy:            ctx.Doer.ID,
 	})
 	if err != nil {
 		ctx.Flash.Error(err.Error())
@@ -455,4 +455,3 @@ func ProjectMilestoneComplete(ctx *context.Context) {
 	}
 	projectRedirect(ctx, projectID, "")
 }
-

@@ -66,6 +66,7 @@
 			<section class="odm-project-new-card" aria-labelledby="odm-project-new-plan">
 				<h2 id="odm-project-new-plan">{{svg "octicon-calendar" 16}} 计划与目标</h2>
 				<div class="odm-project-new-grid">
+					{{if .IsEdit}}
 					<div class="field odm-project-new-wide">
 						<label for="odm-new-project-status">机会点状态</label>
 						<select id="odm-new-project-status" name="project_status">
@@ -76,6 +77,13 @@
 							<option value="cancelled" {{if eq .Form.ProjectStatus "cancelled"}}selected{{end}}>已取消</option>
 						</select>
 					</div>
+					{{else}}
+					<div class="field odm-project-new-wide">
+						<label>机会点状态</label>
+						<input type="text" value="待跟进" readonly>
+						<div class="odm-project-new-help">新建时由系统初始化为「待跟进」，保存后再到编辑页调整。</div>
+					</div>
+					{{end}}
 					<div class="field">
 						<label for="odm-new-project-start">计划开始日期</label>
 						<input id="odm-new-project-start" type="date" name="plan_start_at" value="{{.Form.PlanStartDate}}">
@@ -85,10 +93,13 @@
 						<input id="odm-new-project-end" type="date" name="plan_end_at" value="{{.Form.PlanEndDate}}" aria-describedby="odm-new-project-date-hint">
 						<div id="odm-new-project-date-hint" class="odm-project-new-help">日期可留空。两项都填时，结束日期不得早于开始日期。</div>
 					</div>
+					{{if .IsEdit}}
 					<div class="field">
 						<label for="odm-new-project-opportunity-type">机会类型</label>
 						<input id="odm-new-project-opportunity-type" type="text" name="opportunity_type" value="{{.Form.OpportunityType}}" maxlength="100" placeholder="例如 年度合作、主题项目">
+						<div class="odm-project-new-help">这是自由文本备注，与上方可配置的「机会点类型」不是同一项。</div>
 					</div>
+					{{end}}
 					<div class="field">
 						<label for="odm-new-project-kickoff">立项日期</label>
 						<input id="odm-new-project-kickoff" type="date" name="kickoff_at" value="{{.Form.KickoffDate}}">
