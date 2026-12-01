@@ -1,16 +1,14 @@
 {{template "base/head" .}}
 {{template "odm/components/list_style" .}}
+{{template "odm/components/page_header" .}}
 
 <main class="page-content odm-page odm-project-list-page odm-product-list-page odm-customer-list-page odm-compact-list-page" aria-labelledby="odm-customer-list-title">
 	<div class="ui container odm-project-list-container">
 		{{template "base/alert" .}}
 
-		<nav class="odm-breadcrumb" aria-label="面包屑">
-			<span class="odm-breadcrumb-group">销售管理</span>
-			<span class="sep" aria-hidden="true">/</span>
-			<span aria-current="page">客户库</span>
-		</nav>
-		<h1 class="odm-page-title" id="odm-customer-list-title">客户库</h1>
+		<div class="ui top attached header flex-left-right odm-page-head">
+			<h1 class="odm-page-head-title" id="odm-customer-list-title">客户库</h1>
+		</div>
 
 		<section class="odm-project-table-card" aria-label="客户清单">
 			<div class="odm-list-toolbar">

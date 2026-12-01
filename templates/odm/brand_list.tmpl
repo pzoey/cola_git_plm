@@ -1,19 +1,17 @@
 {{template "base/head" .}}
 {{template "odm/components/list_style" .}}
+{{template "odm/components/page_header" .}}
 
 <main class="page-content odm-page odm-project-list-page odm-brand-list-page odm-compact-list-page" aria-labelledby="odm-brand-list-title">
 	<div class="ui container odm-project-list-container">
 		{{template "base/alert" .}}
 
-		<nav class="odm-breadcrumb" aria-label="面包屑">
-			<a href="{{AppSubUrl}}/odm">工作台</a>
-			<span class="sep" aria-hidden="true">/</span>
-			<span class="odm-breadcrumb-group">业务资料</span>
-			<span class="sep" aria-hidden="true">/</span>
-			<span aria-current="page">品牌库</span>
-		</nav>
-		<h1 class="odm-page-title" id="odm-brand-list-title">品牌库</h1>
-		<p class="odm-page-desc">品牌归属于客户，用于记录客户经营或委托开发的品牌信息；机会点可关联同客户下的品牌。停用品牌不再出现在机会点新建选择中，历史机会点仍可查看。</p>
+		<div class="ui top attached header flex-left-right odm-page-head">
+			<h1 class="odm-page-head-title" id="odm-brand-list-title">品牌库</h1>
+		</div>
+		<div class="ui attached segment odm-page-head-desc">
+			<p class="odm-page-desc">品牌归属于客户，用于记录客户经营或委托开发的品牌信息；机会点可关联同客户下的品牌。停用品牌不再出现在机会点新建选择中，历史机会点仍可查看。</p>
+		</div>
 
 		<section class="odm-project-table-card" aria-label="品牌清单">
 			<div class="odm-list-toolbar">

@@ -1,17 +1,17 @@
 {{template "base/head" .}}
 {{template "odm/components/list_style" .}}
+{{template "odm/components/page_header" .}}
 
 <main role="main" aria-label="工作任务" class="page-content odm-page odm-project-list-page odm-task-list-page odm-compact-list-page">
 	<div class="ui container odm-project-list-container">
 		{{template "base/alert" .}}
 
-		<nav class="odm-breadcrumb" aria-label="面包屑">
-			<a href="{{AppSubUrl}}/odm">工作台</a>
-			<span class="sep">/</span>
-			<span aria-current="page">工作任务</span>
-		</nav>
-		<h1 class="odm-page-title">工作任务</h1>
-		<p class="odm-page-desc">集中查看待处理、已发起及相关工作任务，跟踪任务进度与截止日期。</p>
+		<div class="ui top attached header flex-left-right odm-page-head">
+			<h1 class="odm-page-head-title">工作任务</h1>
+		</div>
+		<div class="ui attached segment odm-page-head-desc">
+			<p class="odm-page-desc">集中查看待处理、已发起及相关工作任务，跟踪任务进度与截止日期。</p>
+		</div>
 
 		<section class="odm-project-table-card" aria-label="工作任务清单">
 			<div class="odm-list-toolbar odm-list-toolbar-stack">

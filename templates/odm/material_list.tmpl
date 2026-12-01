@@ -1,17 +1,17 @@
 {{template "base/head" .}}
 {{template "odm/components/list_style" .}}
+{{template "odm/components/page_header" .}}
 
 <main class="page-content odm-page odm-engineering-page odm-project-list-page odm-product-list-page odm-compact-list-page" aria-labelledby="odm-material-list-title">
 	<div class="ui container odm-project-list-container">
 		{{template "base/alert" .}}
 
-		<nav class="odm-breadcrumb" aria-label="面包屑">
-			<a href="{{AppSubUrl}}/odm">工作台</a>
-			<span class="sep" aria-hidden="true">/</span>
-			<span aria-current="page">物料库</span>
-		</nav>
-		<h1 class="odm-page-title" id="odm-material-list-title">物料库</h1>
-		<p class="odm-page-desc">查找物料资料，进入详情查看物料参与的产品及版本。</p>
+		<div class="ui top attached header flex-left-right odm-page-head">
+			<h1 class="odm-page-head-title" id="odm-material-list-title">物料库</h1>
+		</div>
+		<div class="ui attached segment odm-page-head-desc">
+			<p class="odm-page-desc">查找物料资料，进入详情查看物料参与的产品及版本。</p>
+		</div>
 
 		<section class="odm-project-table-card" aria-labelledby="odm-material-results-title">
 			<div class="odm-list-toolbar">

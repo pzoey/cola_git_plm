@@ -9,7 +9,7 @@
   the top bar menu carries the same pages.
   Desktop business pages keep the top bar and side menu visible. The main column
   scrolls; a long side menu scrolls on its own. A directory under the current
-  group lists its pages. Breadcrumbs stick to the top of the main column.
+  group lists its pages.
 */}}
 {{$side := ctx.RootData.ODMSideGroup}}
 {{$collapsed := ctx.RootData.ODMSidebarCollapsed}}
@@ -47,7 +47,6 @@
 	.odm-app #navbar{flex:0 0 auto;z-index:200}
 	.odm-app .odm-shell{flex:1 1 auto;min-height:0;overflow:hidden}
 	.odm-app .odm-shell-main{overflow:auto}
-	.odm-app .odm-shell-main .odm-breadcrumb{position:sticky;top:0;z-index:40;margin-bottom:12px;padding-top:8px;padding-bottom:8px;background:var(--color-body)}
 }
 @media (max-width:767.98px){
 	.odm-shell,.odm-shell.is-collapsed{display:block}
