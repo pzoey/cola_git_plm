@@ -1,0 +1,13 @@
+<article class="odm-detail-feed odm-requirement-feed">
+	<div class="odm-detail-feed-meta odm-requirement-feed-meta">
+		{{if .Time}}<span>{{.Time}}</span>{{end}}
+		{{if .Author}}<span>{{.Author}}</span>{{end}}
+		{{if .Type}}<span>{{.Type}}</span>{{end}}
+		{{if .ContactPerson}}<span>联系人：{{.ContactPerson}}</span>{{end}}
+	</div>
+	{{if .StatusText}}<div class="text grey tw-text-xs tw-mb-2">{{.StatusText}}</div>{{end}}
+	<div class="odm-pre">{{.Content}}</div>
+	{{if .NextStep}}<div class="tw-mt-2 tw-text-sm"><span class="text grey">下一步计划：</span>{{.NextStep}}</div>{{end}}
+	{{if .MailHref}}<div class="tw-mt-2 tw-text-sm"><a href="{{.MailHref}}">查看来源邮件</a></div>{{end}}
+	{{if .ConversionText}}<div class="tw-mt-1 tw-text-sm"><span class="text grey">转化概率改为：</span>{{.ConversionText}}</div>{{end}}
+</article>

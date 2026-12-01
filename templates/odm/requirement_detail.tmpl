@@ -50,6 +50,7 @@
 .odm-requirement-detail-page .odm-requirement-overview-note{margin-top:2px;font-size:11px;line-height:1.5}
 </style>
 {{template "odm/detail_compact_style" .}}
+{{template "odm/components/detail_blocks_style" .}}
 	<div class="ui container">
 		{{template "base/alert" .}}
 
@@ -96,7 +97,7 @@
 				<div>
 					<dt>工作事项评审</dt>
 					<dd>{{if .RequirementApproval}}{{if .RequirementApproval.InstanceID}}<a href="{{AppSubUrl}}/-/approvals/{{.RequirementApproval.InstanceID}}">{{.RequirementApproval.Label}}</a>{{else}}{{.RequirementApproval.Label}}{{end}} · {{end}}记录{{if .Requirement.IsApproved}}已生效{{else}}未生效{{end}}
-						<div class="odm-requirement-overview-note {{if .RequirementReleaseApproved}}is-ok{{else}}is-warn{{end}}">{{if .RequirementReleaseApproved}}工作事项已审批通过，满足启动条件的行动项可正式下达{{else}}需求未审批通过，计划中的行动项暂不能下达{{end}}</div>
+						<div class="odm-requirement-overview-note {{if .RequirementReleaseApproved}}is-ok{{else}}is-warn{{end}}">{{if .RequirementReleaseApproved}}工作事项已审批通过，满足启动条件的行动项可正式下达{{else}}工作事项未审批通过，计划中的行动项暂不能下达{{end}}</div>
 					</dd>
 				</div>
 				<div>
@@ -131,7 +132,7 @@
 		<div class="odm-layout">
 			<div class="odm-layout-main">
 				<div class="ui top attached tabular menu stackable odm-tab-menu">
-					<a class="{{if eq .ActiveTab "content"}}active {{end}}item" href="{{.Link}}?tab=content">{{svg "octicon-note"}} 需求内容</a>
+					<a class="{{if eq .ActiveTab "content"}}active {{end}}item" href="{{.Link}}?tab=content">{{svg "octicon-note"}} 工作事项内容</a>
 					<a class="{{if eq .ActiveTab "tasks"}}active {{end}}item" href="{{.Link}}?tab=tasks">{{svg "octicon-checklist"}} 行动项{{if .TaskTotal}}（{{.TaskTotal}}）{{end}}</a>
 					<a class="{{if eq .ActiveTab "leads"}}active {{end}}item" href="{{.Link}}?tab=leads">{{svg "octicon-link"}} 所属线索{{if gt .LeadTotal 1}}（{{.LeadTotal}}）{{end}}</a>
 					<a class="{{if eq .ActiveTab "followups"}}active {{end}}item" href="{{.Link}}?tab=followups">{{svg "octicon-comment"}} 跟进记录{{if .FollowupTotal}}（{{.FollowupTotal}}）{{end}}</a>
@@ -141,7 +142,7 @@
 				{{if eq .ActiveTab "content"}}
 				<div class="ui bottom attached segment" id="odm-requirement-content">
 				<section class="odm-requirement-panel tw-mb-4" aria-labelledby="odm-requirement-content-title">
-					<div class="odm-panel-header"><h2 class="odm-panel-title" id="odm-requirement-content-title">需求内容</h2></div>
+					<div class="odm-panel-header"><h2 class="odm-panel-title" id="odm-requirement-content-title">工作事项内容</h2></div>
 					<div class="odm-requirement-content-block">
 						<div class="odm-requirement-content-label">工作事项描述</div>
 						<div class="odm-rich-content">{{if .Requirement.Description}}{{.RequirementDescriptionHTML}}{{else}}<span class="odm-requirement-empty">尚未补充工作事项描述</span>{{end}}</div>
@@ -174,16 +175,7 @@
 				</section>
 				{{end}}
 
-				<section class="odm-requirement-panel" aria-labelledby="odm-requirement-attachments-title">
-					<div class="odm-panel-header"><h2 class="odm-panel-title" id="odm-requirement-attachments-title">工作事项附件</h2><a href="{{AppSubUrl}}/odm/work-items/{{.Requirement.ID}}/edit">管理附件</a></div>
-					{{if .RequirementAttachments}}
-					<ul class="odm-requirement-attachment-list">
-						{{range .RequirementAttachments}}
-						<li><div><a href="{{AppSubUrl}}/odm/work-items/{{$.Requirement.ID}}/attachments/{{.ID}}">{{.Name}}</a><div class="text grey">{{FormatByteSize .Size}} · {{.UploaderName}} · {{DateUtils.AbsoluteShort .CreatedAt}}</div></div><a class="ui small button" href="{{AppSubUrl}}/odm/work-items/{{$.Requirement.ID}}/attachments/{{.ID}}">下载</a></li>
-						{{end}}
-					</ul>
-					{{else}}<p class="odm-requirement-empty">暂无工作事项附件，可通过编辑工作事项添加。</p>{{end}}
-				</section>
+				{{template "odm/components/attachment_list" (dict "Title" "工作事项附件" "ManageHref" (print (AppSubUrl) "/odm/work-items/" .Requirement.ID "/edit") "HrefPrefix" (print (AppSubUrl) "/odm/work-items/" .Requirement.ID "/attachments/") "Items" .RequirementAttachments "Empty" "暂无工作事项附件，可通过编辑工作事项添加。")}}
 				</div>
 				{{end}}
 
@@ -363,24 +355,16 @@
 
 					<div class="tw-mt-3">
 						{{range .Followups}}
-							<article class="odm-requirement-feed">
-								<div class="odm-requirement-feed-meta">
-									<span>{{DateUtils.AbsoluteShort .ContactedAt}}</span>
-									<span>{{if .CreatedByName}}{{.CreatedByName}}{{else}}用户 #{{.CreatedBy}}{{end}}</span>
-									<span>{{if .FollowupTypeName}}{{.FollowupTypeName}}{{else}}历史跟进（未分类）{{end}}</span>
-									{{if .ContactPerson}}<span>联系人：{{.ContactPerson}}</span>{{end}}
-								</div>
-								{{if .StatusBefore}}
-									<div class="text grey tw-text-xs tw-mb-2">状态：{{if eq .StatusBefore "open"}}待跟进{{else if eq .StatusBefore "in_progress"}}处理中{{else if eq .StatusBefore "closed"}}已关闭{{else}}{{.StatusBefore}}{{end}} → {{if eq .StatusAfter "open"}}待跟进{{else if eq .StatusAfter "in_progress"}}处理中{{else if eq .StatusAfter "closed"}}已关闭{{else}}{{.StatusAfter}}{{end}}</div>
-								{{else}}
-									<div class="text grey tw-text-xs tw-mb-2">历史记录未保存状态快照</div>
-								{{end}}
-								<div class="odm-pre">{{.Content}}</div>
-								{{if .NextStep}}
-									<div class="tw-mt-2 tw-text-sm"><span class="text grey">下一步计划：</span>{{.NextStep}}</div>
-								{{end}}
-								{{if .SourceMailMessageID}}<div class="tw-mt-2 tw-text-sm"><a href="{{AppSubUrl}}/user/settings/mail/messages/{{.SourceMailMessageID}}">查看来源邮件</a></div>{{end}}
-							</article>
+							{{$author := printf "用户 #%d" .CreatedBy}}{{if .CreatedByName}}{{$author = .CreatedByName}}{{end}}
+							{{$type := "历史跟进（未分类）"}}{{if .FollowupTypeName}}{{$type = .FollowupTypeName}}{{end}}
+							{{$status := "历史记录未保存状态快照"}}
+							{{if .StatusBefore}}
+								{{$before := .StatusBefore}}{{if eq .StatusBefore "open"}}{{$before = "待跟进"}}{{else if eq .StatusBefore "in_progress"}}{{$before = "处理中"}}{{else if eq .StatusBefore "closed"}}{{$before = "已关闭"}}{{end}}
+								{{$after := .StatusAfter}}{{if eq .StatusAfter "open"}}{{$after = "待跟进"}}{{else if eq .StatusAfter "in_progress"}}{{$after = "处理中"}}{{else if eq .StatusAfter "closed"}}{{$after = "已关闭"}}{{end}}
+								{{$status = printf "状态：%s → %s" $before $after}}
+							{{end}}
+							{{$mail := ""}}{{if .SourceMailMessageID}}{{$mail = print (AppSubUrl) "/user/settings/mail/messages/" .SourceMailMessageID}}{{end}}
+							{{template "odm/components/followup_item" (dict "Time" (DateUtils.AbsoluteShort .ContactedAt) "Author" $author "Type" $type "ContactPerson" .ContactPerson "StatusText" $status "Content" .Content "NextStep" .NextStep "MailHref" $mail)}}
 						{{else}}
 							<div class="odm-empty">
 								<div class="odm-empty-title">暂无跟进记录</div>
@@ -455,17 +439,11 @@
 						</div>
 					</div>
 					<div class="odm-requirement-side-row">
-						<div class="odm-requirement-side-label">需求负责人</div>
+						<div class="odm-requirement-side-label">工作事项负责人</div>
 						<div class="odm-requirement-side-value">{{if .RequirementOwnerName}}{{.RequirementOwnerName}}{{else}}用户 #{{.Requirement.OwnerID}}{{end}}</div>
 					</div>
-					<div class="odm-requirement-side-row">
-						<div class="odm-requirement-side-label">创建时间</div>
-						<div class="odm-requirement-side-value">{{DateUtils.AbsoluteShort .Requirement.CreatedAt}}</div>
-					</div>
-					<div class="odm-requirement-side-row">
-						<div class="odm-requirement-side-label">最近更新</div>
-						<div class="odm-requirement-side-value">{{DateUtils.AbsoluteShort .Requirement.UpdatedAt}}</div>
-					</div>
+					{{template "odm/components/side_row" (dict "Label" "创建时间" "Value" (DateUtils.AbsoluteShort .Requirement.CreatedAt))}}
+					{{template "odm/components/side_row" (dict "Label" "最近更新" "Value" (DateUtils.AbsoluteShort .Requirement.UpdatedAt))}}
 				</section>
 
 				<section class="ui segment odm-panel odm-requirement-panel" aria-labelledby="odm-requirement-actions-title">
@@ -477,7 +455,7 @@
 				</section>
 
 				<section class="ui segment odm-panel odm-requirement-panel" aria-labelledby="odm-requirement-status-title">
-					<div class="odm-panel-header"><h2 class="odm-panel-title" id="odm-requirement-status-title">需求信息</h2></div>
+					<div class="odm-panel-header"><h2 class="odm-panel-title" id="odm-requirement-status-title">工作事项信息</h2></div>
 					{{if not .RequirementHeritage}}
 					<div class="odm-requirement-side-row">
 						<div class="odm-requirement-side-label">行动项</div>
@@ -491,14 +469,8 @@
 							<div class="text grey tw-text-xs tw-mt-1">创建后不可修改{{if .Requirement.SchemaVersion}} · Schema v{{.Requirement.SchemaVersion}}{{else}} · 无扩展字段版本{{end}}</div>
 						</div>
 					</div>
-					<div class="odm-requirement-side-row">
-						<div class="odm-requirement-side-label">优先级</div>
-						<div class="odm-requirement-side-value">{{.Requirement.PriorityLabel}}</div>
-					</div>
-					<div class="odm-requirement-side-row">
-						<div class="odm-requirement-side-label">期望完成日期</div>
-						<div class="odm-requirement-side-value">{{if .Requirement.ExpectedCompletionDate}}{{.Requirement.ExpectedCompletionDate}}{{else}}<span class="text grey">未填写</span>{{end}}</div>
-					</div>
+					{{template "odm/components/side_row" (dict "Label" "优先级" "Value" .Requirement.PriorityLabel)}}
+					{{template "odm/components/side_row" (dict "Label" "期望完成日期" "Value" .Requirement.ExpectedCompletionDate "Empty" "未填写")}}
 				</section>
 			</aside>
 		</div>

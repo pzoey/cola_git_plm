@@ -1,0 +1,21 @@
+<section class="odm-requirement-panel" aria-labelledby="odm-detail-attachments-title">
+	<div class="odm-panel-header">
+		<h2 class="odm-panel-title" id="odm-detail-attachments-title">{{.Title}}</h2>
+		{{if .ManageHref}}<a href="{{.ManageHref}}">{{if .ManageLabel}}{{.ManageLabel}}{{else}}管理附件{{end}}</a>{{end}}
+	</div>
+	{{if .Items}}
+	<ul class="odm-detail-attachment-list odm-requirement-attachment-list">
+		{{range .Items}}
+		<li>
+			<div>
+				<a href="{{$.HrefPrefix}}{{.ID}}">{{.Name}}</a>
+				<div class="text grey">{{FormatByteSize .Size}} · {{.UploaderName}} · {{DateUtils.AbsoluteShort .CreatedAt}}</div>
+			</div>
+			<a class="ui small button" href="{{$.HrefPrefix}}{{.ID}}">下载</a>
+		</li>
+		{{end}}
+	</ul>
+	{{else}}
+	<p class="odm-detail-empty odm-requirement-empty">{{if .Empty}}{{.Empty}}{{else}}暂无附件{{end}}</p>
+	{{end}}
+</section>

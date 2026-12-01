@@ -1,0 +1,5 @@
+{{/* Label + plain Value, or Empty placeholder. Rows with links stay in the page and reuse the same classes. */}}
+<div class="odm-detail-side-row odm-requirement-side-row">
+	<div class="odm-detail-side-label odm-requirement-side-label">{{.Label}}</div>
+	<div class="odm-detail-side-value odm-requirement-side-value">{{if .Value}}{{.Value}}{{else}}<span class="text grey">{{if .Empty}}{{.Empty}}{{else}}未填写{{end}}</span>{{end}}</div>
+</div>
