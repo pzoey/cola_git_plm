@@ -8,6 +8,7 @@ import (
 	"html/template"
 	"net/http"
 	"strconv"
+	"time"
 
 	odm_model "gitea.dev/models/odm"
 	user_model "gitea.dev/models/user"
@@ -336,6 +337,15 @@ func RequirementDetail(ctx *context.Context) {
 	ctx.Data["Link"] = requirementPath(item.ID)
 	ctx.Data["Page"] = context.NewPagerBuilder(ctx).TotalCount(activeTotal).PerPageLimit(pageSize).CurPage(page).Build()
 	ctx.Data["CanAddRequirementTask"] = item.Status != odm_model.RequirementStatusClosed
+	agendaItems, err := odm_service.ListRequirementTasks(ctx, ctx.Doer, item)
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+	agendaTasks := odm_service.ProjectTasksFromRequirementTasks(agendaItems)
+	assignDetailAgenda(ctx, odm_service.TodoItemsFromTasks(agendaTasks, time.Now()),
+		append(odm_service.CalendarEventsFromTasks(agendaTasks), odm_service.CalendarEventsFromRequirements([]*odm_model.ProjectRequirement{item})...),
+		requirementPath(item.ID)+"?tab="+tab+"&")
 	ctx.HTML(http.StatusOK, tplRequirementDetail)
 }
 

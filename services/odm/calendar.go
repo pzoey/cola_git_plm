@@ -277,6 +277,17 @@ func CalendarEventsFromRequirements(items []*odm_model.ProjectRequirement) []*Ca
 	return events
 }
 
+// ProjectTasksFromRequirementTasks unwraps work-item action items for todo and calendar views.
+func ProjectTasksFromRequirementTasks(items []*RequirementTaskItem) []*ProjectTaskItem {
+	out := make([]*ProjectTaskItem, 0, len(items))
+	for _, item := range items {
+		if item != nil && item.ProjectTaskItem != nil {
+			out = append(out, item.ProjectTaskItem)
+		}
+	}
+	return out
+}
+
 func calendarDate(t time.Time) time.Time {
 	t = t.In(time.Local)
 	y, m, d := t.Date()

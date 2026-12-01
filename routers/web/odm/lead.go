@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	odm_model "gitea.dev/models/odm"
 	user_model "gitea.dev/models/user"
@@ -358,6 +359,14 @@ func LeadDetail(ctx *context.Context) {
 	ctx.Data["OrderTotal"] = orderTotal
 	ctx.Data["Link"] = leadPath(id)
 	ctx.Data["Page"] = context.NewPagerBuilder(ctx).TotalCount(activeTotal).PerPageLimit(pageSize).CurPage(page).Build()
+	agendaTasks, _, err := odm_service.ListLeadTasks(ctx, ctx.Doer, view.Lead, 1, 20)
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+	assignDetailAgenda(ctx, odm_service.TodoItemsFromTasks(agendaTasks, time.Now()),
+		append(odm_service.CalendarEventsFromTasks(agendaTasks), odm_service.CalendarEventsFromLeads([]*odm_model.Lead{view.Lead})...),
+		leadPath(id)+"?tab="+tab+"&")
 	ctx.HTML(http.StatusOK, tplLeadDetail)
 }
 

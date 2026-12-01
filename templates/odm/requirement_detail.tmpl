@@ -1,4 +1,5 @@
 {{template "base/head" .}}
+{{template "odm/components/form_style" .}}
 
 <div role="main" aria-label="工作事项详情" class="page-content odm-page odm-project-detail-page odm-compact-detail odm-requirement-detail-page">
 <style>
@@ -309,8 +310,9 @@
 							<div class="text grey tw-text-xs tw-mt-1">记录客户沟通内容及后续行动</div>
 						</div>
 					</div>
-					<form class="ui form odm-requirement-followup-form" method="post" action="{{AppSubUrl}}/odm/work-items/{{.Requirement.ID}}/followups">
+					<form class="ui form odm-form odm-requirement-followup-form" method="post" action="{{AppSubUrl}}/odm/work-items/{{.Requirement.ID}}/followups">
 						{{.CsrfTokenHtml}}
+						{{template "odm/components/form_alerts" (dict "Error" .ErrorMsg "Hint" "记录客户沟通内容及后续行动。提交失败时，错误会显示在本页顶部，并回到跟进页签。")}}
 						<div class="two fields">
 							<div class="required field">
 								<label>跟进类型</label>
@@ -454,6 +456,12 @@
 					</div>
 				</section>
 
+				<section class="ui segment odm-panel odm-requirement-panel">
+					{{template "odm/components/todo_list" (dict "Title" "行动项待办" "Desc" "本工作事项的行动项。" "MoreHref" (print "/odm/work-items/" .Requirement.ID "?tab=tasks") "MoreLabel" "查看行动项" "Items" .DetailTodos "EmptyTitle" "暂无行动项" "EmptyDesc" "本工作事项的行动项会显示在这里。")}}
+				</section>
+				<section class="ui segment odm-panel odm-requirement-panel">
+					{{template "odm/components/calendar" (dict "Title" "日程" "View" .DetailCalendar "NavBase" .CalendarNavBase "Empty" "本月暂无行动项截止日期或预计完成日")}}
+				</section>
 				<section class="ui segment odm-panel odm-requirement-panel" aria-labelledby="odm-requirement-status-title">
 					<div class="odm-panel-header"><h2 class="odm-panel-title" id="odm-requirement-status-title">工作事项信息</h2></div>
 					{{if not .RequirementHeritage}}

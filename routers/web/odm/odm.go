@@ -3,6 +3,7 @@ package odm
 import (
 	"net/http"
 	"strconv"
+	"time"
 
 	odm_model "gitea.dev/models/odm"
 	repo_model "gitea.dev/models/repo"
@@ -49,9 +50,19 @@ func Index(ctx *context.Context) {
 		return
 	}
 
+	year, month := odm_service.ParseCalendarMonth(ctx.FormTrim("cal"), time.Now())
+	calendar, calErr := odm_service.LoadWorkbenchCalendar(ctx, ctx.Doer, year, month)
+	if calErr != nil {
+		ctx.ServerErrorAuto(calErr)
+		return
+	}
+
 	ctx.Data["Title"] = "ODM 工作台"
 	ctx.Data["PageIsODMWorkbench"] = true
 	ctx.Data["Workbench"] = data
+	ctx.Data["WorkbenchTodos"] = odm_service.TodoItemsFromTasks(data.Todos, time.Now())
+	ctx.Data["WorkbenchCalendar"] = calendar
+	ctx.Data["CalendarNavBase"] = setting.AppSubURL + "/odm?"
 	ctx.HTML(http.StatusOK, "odm/index")
 }
 

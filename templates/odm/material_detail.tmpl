@@ -1,4 +1,5 @@
 {{template "base/head" .}}
+{{template "odm/components/form_style" .}}
 
 <div role="main" aria-label="物料详情" class="page-content odm-page odm-engineering-page">
 	<div class="ui container">
@@ -39,13 +40,14 @@
 						<span class="text grey">{{len .AlbumMedia}} / {{.AlbumMaxItems}}</span>
 						<button type="button" class="ui small button" id="odm-album-upload-open">{{svg "octicon-upload" 14}} 上传</button>
 					</div>
-					<form class="ui form odm-album-upload" id="odm-album-upload-form" method="post" enctype="multipart/form-data" action="{{AppSubUrl}}/odm/materials/{{.Material.ID}}/album" hidden>
+					<form class="ui form odm-form odm-album-upload" id="odm-album-upload-form" method="post" enctype="multipart/form-data" action="{{AppSubUrl}}/odm/materials/{{.Material.ID}}/album" hidden>
 						{{.CsrfTokenHtml}}
+						{{template "odm/components/form_alerts" (dict "Error" .ErrorMsg)}}
 						<div class="two fields">
 							<div class="field"><label for="odm-album-images">批量上传图片（PNG、JPEG、GIF、WebP）</label><input id="odm-album-images" type="file" name="images" multiple accept="image/png,image/jpeg,image/gif,image/webp"></div>
 							<div class="field"><label for="odm-album-videos">上传视频（MP4）</label><input id="odm-album-videos" type="file" name="videos" multiple accept="video/mp4,.mp4"></div>
 						</div>
-						<div class="odm-album-help text grey">单次最多 {{.AttachmentMaxFiles}} 个文件{{if ge .AttachmentMaxSize 0}}，单个文件不超过 {{.AttachmentMaxSize}} MB{{end}}；相册最多 {{.AlbumMaxItems}} 个图片或视频。未指定封面时，第一张图片作为封面。</div>
+						<p class="odm-form-hint odm-album-help">单次最多 {{.AttachmentMaxFiles}} 个文件{{if ge .AttachmentMaxSize 0}}，单个文件不超过 {{.AttachmentMaxSize}} MB{{end}}；相册最多 {{.AlbumMaxItems}} 个图片或视频。未指定封面时，第一张图片作为封面。</p>
 						<button class="ui small button" type="button" id="odm-album-upload-cancel">取消</button>
 						<button class="ui small primary button" type="submit">上传到相册</button>
 					</form>

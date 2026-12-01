@@ -88,40 +88,11 @@
 				</section>
 			</div>
 			<div class="odm-workbench-side">
-				<section class="odm-demo-card odm-workbench-todos" aria-labelledby="odm-workbench-todos-title">
-					<div class="odm-demo-section-heading">
-						<div><h2 class="odm-demo-card-title" id="odm-workbench-todos-title">我的待办</h2><p class="odm-demo-dashboard-meta">分配给你的最新待办，最多展示 8 项。</p></div>
-						<a class="odm-demo-text-link" href="{{AppSubUrl}}/odm/tasks?scope=assigned&amp;status=open">查看全部 {{svg "octicon-chevron-right"}}</a>
-					</div>
-					{{if .Workbench.Todos}}
-						<div class="odm-demo-dashboard-toolbar tw-hidden" data-workbench-filters>
-							<div class="odm-demo-dashboard-tabs" role="group" aria-label="筛选本页待办状态">
-								<button type="button" class="is-active" aria-pressed="true" data-workbench-status="">全部待办</button>
-								<button type="button" aria-pressed="false" data-workbench-status="pending">待处理</button>
-								<button type="button" aria-pressed="false" data-workbench-status="in_progress">处理中</button>
-							</div>
-							<label class="odm-demo-dashboard-search"><span class="tw-sr-only">筛选本页任务编号、标题或关联机会点</span><input type="search" placeholder="筛选本页待办…" data-workbench-search></label>
-						</div>
-						<div class="odm-demo-dashboard-list">
-							{{range $task := .Workbench.Todos}}
-								<article class="odm-demo-dashboard-item" data-workbench-task data-task-status="{{$task.TaskStatus}}">
-									<div class="odm-demo-dashboard-item-main">
-										<div class="odm-demo-dashboard-item-top"><code class="odm-demo-dashboard-id">{{$task.TaskCode}}</code><span class="odm-demo-badge {{if eq $task.TaskStatus "pending"}}odm-demo-badge-amber{{else}}odm-demo-badge-blue{{end}}">{{$task.StatusLabel}}</span></div>
-										<h3 class="odm-demo-dashboard-item-title"><a href="{{AppSubUrl}}/odm/tasks/{{$task.ID}}">{{$task.TaskTitle}}</a></h3>
-										{{if $task.ProjectName}}<div class="odm-demo-dashboard-meta">机会点 · <a href="{{AppSubUrl}}/odm/projects/{{$task.ProjectID}}">{{$task.ProjectName}}</a></div>{{end}}
-									</div>
-									<div class="odm-demo-dashboard-item-foot">
-										{{if $task.DueAt.IsZero}}<span class="odm-demo-dashboard-due">未设置截止日期</span>{{else}}<time class="odm-demo-dashboard-due" datetime="{{$task.DueAt.Format "2006-01-02"}}">截止 {{$task.DueAt.Format "2006-01-02"}}</time>{{end}}
-										<a class="odm-demo-btn odm-demo-btn-small" href="{{AppSubUrl}}/odm/tasks/{{$task.ID}}">处理任务 {{svg "octicon-arrow-right"}}</a>
-									</div>
-								</article>
-							{{end}}
-						</div>
-						<div class="odm-demo-empty tw-hidden" data-workbench-no-results><p>没有符合条件的待办</p><button type="button" class="odm-demo-btn" data-workbench-clear>清除筛选</button></div>
-						<p class="odm-demo-dashboard-meta odm-workbench-list-count" data-workbench-result-count aria-live="polite">本页展示 {{len .Workbench.Todos}} 项待办</p>
-					{{else}}
-						<div class="odm-demo-empty"><div class="odm-workbench-empty-icon" aria-hidden="true">{{svg "octicon-check-circle" 24}}</div><p class="odm-workbench-empty-title">暂无待办任务</p><p>分配给你且尚未结束的工作任务会显示在这里。</p><a class="odm-demo-btn" href="{{AppSubUrl}}/odm/tasks">查看工作任务</a></div>
-					{{end}}
+				<section class="odm-demo-card odm-workbench-todos">
+					{{template "odm/components/todo_list" (dict "TitleID" "odm-workbench-todos-title" "Title" "我的待办" "Desc" "分配给你的最新待办，最多展示 8 项。" "MoreHref" "/odm/tasks?scope=assigned&status=open" "MoreLabel" "查看全部" "Items" .WorkbenchTodos "EmptyTitle" "暂无待办任务" "EmptyDesc" "分配给你且尚未结束的工作任务会显示在这里。")}}
+				</section>
+				<section class="odm-demo-card odm-workbench-calendar">
+					{{template "odm/components/calendar" (dict "Title" "我的日历" "View" .WorkbenchCalendar "NavBase" .CalendarNavBase "Empty" "本月暂无任务截止日期、工作事项预计完成日或线索预计成交时间")}}
 				</section>
 				{{if or (.MenuNav.Can "task") (.MenuNav.Can "project") (.MenuNav.Can "product") (.MenuNav.Can "customer") (.MenuNav.Can "requirement")}}
 				<section class="odm-demo-card" aria-labelledby="odm-workbench-shortcuts-title">
