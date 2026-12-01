@@ -1,5 +1,7 @@
 {{template "base/head" .}}
-<main aria-label="任务详情" class="page-content odm-page odm-engineering-page odm-task-detail">
+{{template "odm/components/form_style" .}}
+{{template "odm/components/detail_blocks_style" .}}
+<main aria-label="任务详情" class="page-content odm-page odm-engineering-page odm-task-detail odm-compact-detail">
 	<div class="ui container">
 		{{template "base/alert" .}}
 		{{if .ErrorMsg}}<div class="ui negative message" role="alert">{{.ErrorMsg}}</div>{{end}}
@@ -17,7 +19,7 @@
 			</div>
 			<div class="odm-page-actions" aria-label="任务操作">
 				{{if .TaskRequirement}}<a class="ui button" href="{{AppSubUrl}}/odm/work-items/{{.TaskRequirement.ID}}?tab=tasks#odm-requirement-tasks">{{svg "octicon-arrow-left"}} 返回工作事项</a>{{end}}
-				<a class="ui button" href="{{.ListReturnURL}}">返回任务列表</a>
+				<a class="odm-project-back-link" href="{{.ListReturnURL}}">{{svg "octicon-arrow-left"}} 返回任务列表</a>
 				{{if and .CanReleaseTask .TaskRequirementNotApproved}}
 					{{/* the requirement approval takes precedence over the start conditions */}}
 				{{else if and .CanReleaseTask .TaskStartCheck (not .TaskStartCheck.Ready)}}
@@ -78,8 +80,8 @@
 				{{if .TaskCompletion}}
 					<section class="ui segment odm-task-complete" id="odm-task-complete" aria-labelledby="odm-task-complete-title">
 						<h2 id="odm-task-complete-title">完成任务</h2>
-						<p class="text grey tw-text-sm">以下字段均为必填。提交后在同一事务内保存任务结果、回填需求资料并完成任务；任一字段缺失或无效时全部不保存。</p>
-						<form class="ui form" method="post" action="{{AppSubUrl}}/odm/tasks/{{.Task.ID}}/complete" novalidate>
+						<form class="ui form odm-form" method="post" action="{{AppSubUrl}}/odm/tasks/{{.Task.ID}}/complete" novalidate>
+							{{template "odm/components/form_alerts" (dict "Hint" "以下字段均为必填。提交后在同一事务内保存任务结果、回填需求资料并完成任务；任一字段缺失或无效时全部不保存。")}}
 							{{.CsrfTokenHtml}}
 							<input type="hidden" name="complete.requirement_version" value="{{.TaskCompletion.RequirementVersion}}">
 							{{if .TaskCompletion.TaskFields}}
@@ -157,20 +159,20 @@
 			<aside class="odm-layout-side" aria-label="任务摘要">
 				<section class="ui segment odm-panel odm-task-aside">
 					<div class="odm-panel-header"><h2 class="odm-panel-title">任务摘要</h2></div>
-					<dl class="odm-task-summary">
-						<div><dt>所属工作事项</dt><dd>{{if .TaskRequirement}}<a href="{{AppSubUrl}}/odm/work-items/{{.TaskRequirement.ID}}?tab=tasks#odm-requirement-tasks">{{.TaskRequirement.Title}}</a><div class="odm-task-cell-detail">{{.TaskRequirement.RequirementCode}}</div>{{else}}尚未关联工作事项（历史任务）{{end}}</dd></div>
-						{{with .TaskSourceMaterial}}<div><dt>询价物料</dt><dd><a href="{{AppSubUrl}}/odm/materials/{{.MaterialID}}">{{if .MaterialName}}{{.MaterialName}}{{else if .MaterialCode}}{{.MaterialCode}}{{else}}物料 #{{.MaterialID}}{{end}}</a>{{if .MaterialCode}}<div class="odm-task-cell-detail">{{.MaterialCode}}</div>{{end}}{{range .Lines}}<div class="odm-task-cell-detail">{{if .VersionReadable}}<a href="{{AppSubUrl}}/odm/products/{{.ProductID}}?version_id={{.VersionID}}&amp;tab=bom{{if and (not .Removed) .BOMID}}#odm-bom-line-{{.BOMID}}{{end}}">{{.VersionLabel}}</a> · 用量 {{.Quantity}} {{.Unit}}{{else}}无权查看的配置版本{{end}}{{if .Removed}} · 该明细已被后续工程变更移除{{end}}</div>{{else}}<div class="odm-task-cell-detail">未找到关联的 BOM 明细</div>{{end}}</dd></div>
-						<div><dt>关联询价单</dt><dd>{{with .Inquiry}}<a href="{{AppSubUrl}}/odm/inquiries/{{.ID}}?from=task&amp;task_id={{$.Task.ID}}">{{.InquiryCode}}</a> <span class="ui basic label">{{.StatusLabel}}</span><div class="odm-task-cell-detail">{{with .Effective}}有效单价 {{.Price}} {{.Currency}}（{{.SupplierName}}）{{else}}尚未选定有效单价{{end}}</div>{{if $.TaskInquiryStateLabel}}<div class="odm-task-cell-detail"><strong>{{$.TaskInquiryStateLabel}}</strong></div>{{end}}{{else}}{{if gt $.Task.MaterialInquiryID 0}}{{$.TaskInquiryStateLabel}}{{else}}未关联询价单{{end}}{{end}}</dd></div>{{end}}
-						<div><dt>任务分类</dt><dd>{{.TaskCategoryName}}</dd></div>
-						<div><dt>关联线索</dt><dd>{{if .TaskView.LeadName}}<a href="{{AppSubUrl}}/odm/leads/{{.Task.LeadID}}">{{.TaskView.LeadName}}</a>{{if .TaskView.LeadCode}}<div class="odm-task-cell-detail">{{.TaskView.LeadCode}}</div>{{end}}{{else}}尚未关联线索{{end}}</dd></div>
-						<div><dt>所属机会点</dt><dd>{{if .TaskView.ProjectName}}<a href="{{AppSubUrl}}/odm/projects/{{.Task.ProjectID}}">{{.TaskView.ProjectName}}</a>{{if .TaskView.ProjectCode}}<div class="odm-task-cell-detail">{{.TaskView.ProjectCode}}</div>{{end}}{{else}}尚未归属机会点{{end}}</dd></div>
-						<div><dt>客户</dt><dd>{{if and .Project .Project.CustomerName}}{{.Project.CustomerName}}{{else}}未填写{{end}}</dd></div>
-						<div><dt>关联产品</dt><dd>{{if .TaskView.ProductName}}<a href="{{AppSubUrl}}/odm/products/{{.Task.ProductID}}{{if .Task.ProductVersionID}}?version_id={{.Task.ProductVersionID}}{{end}}">{{.TaskView.ProductName}}</a>{{if .TaskView.ProductCode}}<div class="odm-task-cell-detail">{{.TaskView.ProductCode}}</div>{{end}}{{else}}未关联产品{{end}}</dd></div>
-						<div><dt>产品版本</dt><dd>{{if .TaskView.VersionLabel}}{{.TaskView.VersionLabel}}{{else}}未关联版本{{end}}</dd></div>
-						<div><dt>发起人</dt><dd>{{.TaskView.InitiatorName}}</dd></div>
-						<div><dt>处理人</dt><dd>{{.Task.AssigneeName}}</dd></div>
-						<div><dt>计划完成时间</dt><dd>{{if .Task.DueAt.IsZero}}未设置{{else}}{{.Task.DueAt.Format "2006-01-02"}}{{end}}</dd></div>
-					</dl>
+					<div class="odm-task-side">
+						<div class="odm-detail-side-row"><div class="odm-detail-side-label">所属工作事项</div><div class="odm-detail-side-value">{{if .TaskRequirement}}<a href="{{AppSubUrl}}/odm/work-items/{{.TaskRequirement.ID}}?tab=tasks#odm-requirement-tasks">{{.TaskRequirement.Title}}</a><div class="odm-task-cell-detail">{{.TaskRequirement.RequirementCode}}</div>{{else}}尚未关联工作事项（历史任务）{{end}}</div></div>
+						{{with .TaskSourceMaterial}}<div class="odm-detail-side-row"><div class="odm-detail-side-label">询价物料</div><div class="odm-detail-side-value"><a href="{{AppSubUrl}}/odm/materials/{{.MaterialID}}">{{if .MaterialName}}{{.MaterialName}}{{else if .MaterialCode}}{{.MaterialCode}}{{else}}物料 #{{.MaterialID}}{{end}}</a>{{if .MaterialCode}}<div class="odm-task-cell-detail">{{.MaterialCode}}</div>{{end}}{{range .Lines}}<div class="odm-task-cell-detail">{{if .VersionReadable}}<a href="{{AppSubUrl}}/odm/products/{{.ProductID}}?version_id={{.VersionID}}&amp;tab=bom{{if and (not .Removed) .BOMID}}#odm-bom-line-{{.BOMID}}{{end}}">{{.VersionLabel}}</a> · 用量 {{.Quantity}} {{.Unit}}{{else}}无权查看的配置版本{{end}}{{if .Removed}} · 该明细已被后续工程变更移除{{end}}</div>{{else}}<div class="odm-task-cell-detail">未找到关联的 BOM 明细</div>{{end}}</div></div>
+						<div class="odm-detail-side-row"><div class="odm-detail-side-label">关联询价单</div><div class="odm-detail-side-value">{{with .Inquiry}}<a href="{{AppSubUrl}}/odm/inquiries/{{.ID}}?from=task&amp;task_id={{$.Task.ID}}">{{.InquiryCode}}</a> <span class="ui basic label">{{.StatusLabel}}</span><div class="odm-task-cell-detail">{{with .Effective}}有效单价 {{.Price}} {{.Currency}}（{{.SupplierName}}）{{else}}尚未选定有效单价{{end}}</div>{{if $.TaskInquiryStateLabel}}<div class="odm-task-cell-detail"><strong>{{$.TaskInquiryStateLabel}}</strong></div>{{end}}{{else}}{{if gt $.Task.MaterialInquiryID 0}}{{$.TaskInquiryStateLabel}}{{else}}未关联询价单{{end}}{{end}}</div></div>{{end}}
+						{{template "odm/components/side_row" (dict "Label" "任务分类" "Value" .TaskCategoryName)}}
+						<div class="odm-detail-side-row"><div class="odm-detail-side-label">关联线索</div><div class="odm-detail-side-value">{{if .TaskView.LeadName}}<a href="{{AppSubUrl}}/odm/leads/{{.Task.LeadID}}">{{.TaskView.LeadName}}</a>{{if .TaskView.LeadCode}}<div class="odm-task-cell-detail">{{.TaskView.LeadCode}}</div>{{end}}{{else}}尚未关联线索{{end}}</div></div>
+						<div class="odm-detail-side-row"><div class="odm-detail-side-label">所属机会点</div><div class="odm-detail-side-value">{{if .TaskView.ProjectName}}<a href="{{AppSubUrl}}/odm/projects/{{.Task.ProjectID}}">{{.TaskView.ProjectName}}</a>{{if .TaskView.ProjectCode}}<div class="odm-task-cell-detail">{{.TaskView.ProjectCode}}</div>{{end}}{{else}}尚未归属机会点{{end}}</div></div>
+						{{$taskCustomer := ""}}{{if and .Project .Project.CustomerName}}{{$taskCustomer = .Project.CustomerName}}{{end}}{{template "odm/components/side_row" (dict "Label" "客户" "Value" $taskCustomer "Empty" "未填写")}}
+						<div class="odm-detail-side-row"><div class="odm-detail-side-label">关联产品</div><div class="odm-detail-side-value">{{if .TaskView.ProductName}}<a href="{{AppSubUrl}}/odm/products/{{.Task.ProductID}}{{if .Task.ProductVersionID}}?version_id={{.Task.ProductVersionID}}{{end}}">{{.TaskView.ProductName}}</a>{{if .TaskView.ProductCode}}<div class="odm-task-cell-detail">{{.TaskView.ProductCode}}</div>{{end}}{{else}}未关联产品{{end}}</div></div>
+						{{template "odm/components/side_row" (dict "Label" "产品版本" "Value" .TaskView.VersionLabel "Empty" "未关联版本")}}
+						{{template "odm/components/side_row" (dict "Label" "发起人" "Value" .TaskView.InitiatorName)}}
+						{{template "odm/components/side_row" (dict "Label" "处理人" "Value" .Task.AssigneeName)}}
+						{{$taskDue := ""}}{{if not .Task.DueAt.IsZero}}{{$taskDue = .Task.DueAt.Format "2006-01-02"}}{{end}}{{template "odm/components/side_row" (dict "Label" "计划完成时间" "Value" $taskDue "Empty" "未设置")}}
+					</div>
 				</section>
 			</aside>
 		</div>
@@ -182,4 +184,5 @@
 @media (max-width: 900px){.odm-task-detail .odm-tab-menu .item{padding:10px !important}}
 @media (max-width: 600px){.odm-task-detail .odm-task-tab-segment > .ui.message,.odm-task-detail .odm-task-tab-segment > .odm-task-complete{margin:12px 16px 0}}
 </style>
+{{template "odm/detail_compact_style" .}}
 {{template "base/footer" .}}
