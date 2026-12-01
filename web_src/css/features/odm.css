@@ -584,11 +584,11 @@ a.odm-stat-card.ui.segment:hover {
 }
 
 .odm-diff-line.is-add {
-  background: rgba(46, 160, 67, 0.15);
+  background: var(--color-green-badge-bg);
 }
 
 .odm-diff-line.is-del {
-  background: rgba(248, 81, 73, 0.15);
+  background: var(--color-red-badge-bg);
 }
 
 .odm-diff-line.is-section {
@@ -641,21 +641,8 @@ a.odm-stat-card.ui.segment:hover {
 .odm-workbench {
   min-height: calc(100vh - 80px);
   padding: 30px 24px 48px;
-  background: #f4f6fb;
-  color: #25324a;
-  color-scheme: light;
-  --color-text: #334155;
-  --color-text-light: #64748b;
-  --color-text-light-1: #64748b;
-  --color-text-light-2: #94a3b8;
-  --color-primary: #4f46e5;
-  --color-secondary: #e2e8f0;
-  --color-secondary-alpha-40: #e2e8f0;
-  --color-box-body: #ffffff;
-  --color-box-header: #f1f5f9;
-  --color-markup-code-block: #f1f5f9;
-  --color-markup-code-inline: #f1f5f9;
-  --color-markup-table-even: #f1f5f9;
+  background: var(--color-box-header);
+  color: var(--color-text);
 }
 
 .odm-workbench .odm-workbench-container {
@@ -675,10 +662,10 @@ a.odm-stat-card.ui.segment:hover {
   gap: 20px;
   padding: 26px 28px;
   margin-bottom: 22px;
-  border: 1px solid #e0e5f3;
+  border: 1px solid var(--color-secondary);
   border-radius: 16px;
-  background: linear-gradient(110deg, #ffffff 35%, #eef2ff 100%);
-  box-shadow: 0 4px 16px rgb(38 53 87 / 3%);
+  background: linear-gradient(110deg, var(--color-box-body) 35%, var(--color-primary-alpha-10) 100%);
+  box-shadow: 0 4px 16px var(--color-shadow);
 }
 
 .odm-workbench .odm-workbench-eyebrow {
@@ -686,7 +673,7 @@ a.odm-stat-card.ui.segment:hover {
   align-items: center;
   gap: 8px;
   margin-bottom: 10px;
-  color: #6366a0;
+  color: var(--color-text-light-2);
   font-size: 12px;
   font-weight: 600;
 }
@@ -695,12 +682,12 @@ a.odm-stat-card.ui.segment:hover {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #6366f1;
+  background: var(--color-primary);
 }
 
 .odm-workbench .odm-workbench-heading h1 {
   margin: 0 0 8px;
-  color: #1e293b;
+  color: var(--color-text);
   font-size: 27px;
   font-weight: 700;
   letter-spacing: -0.03em;
@@ -708,7 +695,7 @@ a.odm-stat-card.ui.segment:hover {
 
 .odm-workbench .odm-workbench-heading p {
   margin: 0;
-  color: #64748b;
+  color: var(--color-text-light-2);
   font-size: 13px;
   line-height: 1.6;
 }
@@ -725,41 +712,41 @@ a.odm-stat-card.ui.segment:hover {
   justify-content: center;
   gap: 6px;
   padding: 9px 14px;
-  border: 1px solid #dce2ee;
+  border: 1px solid var(--color-secondary-dark-1);
   border-radius: 8px;
-  background: #ffffff;
-  color: #475569;
+  background: var(--color-box-body);
+  color: var(--color-text-light);
   font-size: 12px;
   font-weight: 500;
   line-height: 1.5;
 }
 
 .odm-workbench .odm-demo-btn:hover {
-  border-color: #c7d2fe;
-  background: #f8faff;
-  color: #4338ca;
+  border-color: var(--color-primary-alpha-40);
+  background: var(--color-box-body);
+  color: var(--color-primary);
 }
 
 .odm-workbench .odm-demo-btn-primary {
-  border-color: #4f46e5;
-  background: #4f46e5;
-  color: #ffffff;
-  box-shadow: 0 3px 8px rgb(79 70 229 / 14%);
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  color: var(--color-primary-contrast);
+  box-shadow: 0 3px 8px var(--color-primary-alpha-20);
 }
 
 .odm-workbench .odm-demo-btn-primary:hover {
-  border-color: #4338ca;
-  background: #4338ca;
-  color: #ffffff;
+  border-color: var(--color-primary-hover);
+  background: var(--color-primary-hover);
+  color: var(--color-primary-contrast);
 }
 
 .odm-workbench .odm-demo-card {
   min-width: 0;
   padding: 22px;
-  border: 1px solid #e5e9f2;
+  border: 1px solid var(--color-secondary);
   border-radius: 12px;
-  background: #ffffff;
-  box-shadow: 0 3px 12px rgb(38 53 87 / 3%);
+  background: var(--color-box-body);
+  box-shadow: 0 3px 12px var(--color-shadow);
 }
 
 .odm-workbench .odm-workbench-metrics {
@@ -776,8 +763,8 @@ a.odm-stat-card.ui.segment:hover {
 }
 
 .odm-workbench a.odm-workbench-metric:hover {
-  border-color: #c7d2fe;
-  box-shadow: 0 5px 18px rgb(79 70 229 / 7%);
+  border-color: var(--color-primary-alpha-40);
+  box-shadow: 0 5px 18px var(--color-primary-alpha-10);
 }
 
 .odm-workbench .odm-workbench-metric-top {
@@ -788,7 +775,7 @@ a.odm-stat-card.ui.segment:hover {
 }
 
 .odm-workbench .odm-demo-metric-label {
-  color: #64748b;
+  color: var(--color-text-light-2);
   font-size: 12px;
 }
 
@@ -803,29 +790,29 @@ a.odm-stat-card.ui.segment:hover {
 }
 
 .odm-workbench .is-blue {
-  background: #edf4ff;
-  color: #3b82c4;
+  background: var(--color-primary-alpha-10);
+  color: var(--color-primary);
 }
 
 .odm-workbench .is-violet {
-  background: #f0edff;
-  color: #7c63d9;
+  background: var(--color-primary-alpha-10);
+  color: var(--color-primary);
 }
 
 .odm-workbench .is-teal {
-  background: #e9f7f3;
-  color: #279779;
+  background: var(--color-green-badge-bg);
+  color: var(--color-green);
 }
 
 .odm-workbench .is-amber {
-  background: #fff5e5;
-  color: #c08a32;
+  background: var(--color-orange-badge-bg);
+  color: var(--color-orange);
 }
 
 .odm-workbench .odm-demo-metric-value {
   display: block;
   margin-top: 10px;
-  color: #1e293b;
+  color: var(--color-text);
   font-size: 30px;
   font-weight: 650;
   line-height: 1.3;
@@ -839,7 +826,7 @@ a.odm-stat-card.ui.segment:hover {
 
 .odm-workbench .odm-demo-dashboard-hint {
   margin-top: 7px;
-  color: #94a3b8;
+  color: var(--color-text-light-3);
   font-size: 11px;
   line-height: 1.5;
 }
@@ -867,7 +854,7 @@ a.odm-stat-card.ui.segment:hover {
   gap: 12px;
   padding-bottom: 16px;
   margin-bottom: 4px;
-  border-bottom: 1px solid #f0f2f7;
+  border-bottom: 1px solid var(--color-secondary);
 }
 
 .odm-workbench .odm-demo-card-title {
@@ -875,7 +862,7 @@ a.odm-stat-card.ui.segment:hover {
   align-items: center;
   gap: 8px;
   margin: 0;
-  color: #25324a;
+  color: var(--color-text);
   font-size: 15px;
   font-weight: 650;
 }
@@ -884,13 +871,13 @@ a.odm-stat-card.ui.segment:hover {
   width: 4px;
   height: 15px;
   border-radius: 3px;
-  background: #818cf8;
+  background: var(--color-primary-light-2);
   content: "";
 }
 
 .odm-workbench .odm-demo-dashboard-meta {
   margin-top: 7px;
-  color: #7a879b;
+  color: var(--color-text-light-2);
   font-size: 12px;
   line-height: 1.6;
   overflow-wrap: anywhere;
@@ -903,13 +890,13 @@ a.odm-stat-card.ui.segment:hover {
   flex-shrink: 0;
   border: 0;
   background: none;
-  color: #6366c9;
+  color: var(--color-primary);
   font-size: 12px;
 }
 
 .odm-workbench .odm-demo-text-link:hover,
 .odm-workbench .odm-demo-dashboard-meta a:hover {
-  color: #4338ca;
+  color: var(--color-primary);
 }
 
 .odm-workbench .odm-demo-badge {
@@ -917,29 +904,29 @@ a.odm-stat-card.ui.segment:hover {
   align-items: center;
   padding: 3px 8px;
   border-radius: 6px;
-  background: #f0f3f8;
-  color: #64748b;
+  background: var(--color-box-header);
+  color: var(--color-text-light-2);
   font-size: 11px;
   font-weight: 500;
 }
 
 .odm-workbench .odm-demo-badge-blue {
-  background: #edf4ff;
-  color: #4876b7;
+  background: var(--color-primary-alpha-10);
+  color: var(--color-primary);
 }
 
 .odm-workbench .odm-demo-badge-amber {
-  background: #fff5e5;
-  color: #b48028;
+  background: var(--color-orange-badge-bg);
+  color: var(--color-orange);
 }
 
 .odm-workbench .odm-demo-project-item {
   padding: 18px 20px;
   margin-top: 16px;
-  border: 1px solid #ecf0f7;
-  border-left: 3px solid #c7d2fe;
+  border: 1px solid var(--color-secondary);
+  border-left: 3px solid var(--color-primary-alpha-40);
   border-radius: 9px;
-  background: #fafbfe;
+  background: var(--color-box-body);
 }
 
 .odm-workbench .odm-demo-project-head,
@@ -954,14 +941,14 @@ a.odm-stat-card.ui.segment:hover {
   padding: 0;
   border: 0;
   background: transparent;
-  color: #94a3b8;
+  color: var(--color-text-light-3);
   font-size: 11px;
 }
 
 .odm-workbench .odm-demo-project-title {
   display: inline-block;
   margin-top: 10px;
-  color: #334155;
+  color: var(--color-text);
   font-size: 15px;
   font-weight: 600;
   overflow-wrap: anywhere;
@@ -969,7 +956,7 @@ a.odm-stat-card.ui.segment:hover {
 
 .odm-workbench .odm-demo-project-title:hover,
 .odm-workbench .odm-demo-dashboard-item-title a:hover {
-  color: #4f46e5;
+  color: var(--color-primary);
 }
 
 .odm-workbench .odm-workbench-progress-label {
@@ -977,7 +964,7 @@ a.odm-stat-card.ui.segment:hover {
   justify-content: space-between;
   gap: 10px;
   margin: 14px 0 7px;
-  color: #94a3b8;
+  color: var(--color-text-light-3);
   font-size: 11px;
 }
 
@@ -985,14 +972,14 @@ a.odm-stat-card.ui.segment:hover {
   height: 6px;
   overflow: hidden;
   border-radius: 6px;
-  background: #e9edf6;
+  background: var(--color-secondary);
 }
 
 .odm-workbench .odm-demo-progress > span {
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: linear-gradient(90deg, #a5b4fc, #6366f1);
+  background: linear-gradient(90deg, var(--color-primary-alpha-30), var(--color-primary));
 }
 
 .odm-workbench .odm-demo-dashboard-toolbar {
@@ -1009,7 +996,7 @@ a.odm-stat-card.ui.segment:hover {
   gap: 4px;
   padding: 3px;
   border-radius: 8px;
-  background: #f3f5fa;
+  background: var(--color-box-header);
 }
 
 .odm-workbench .odm-demo-dashboard-tabs button {
@@ -1018,29 +1005,29 @@ a.odm-stat-card.ui.segment:hover {
   border: 0;
   border-radius: 6px;
   background: transparent;
-  color: #94a3b8;
+  color: var(--color-text-light-3);
   font-size: 12px;
 }
 
 .odm-workbench .odm-demo-dashboard-tabs button.is-active {
-  background: #ffffff;
-  color: #6366c9;
+  background: var(--color-box-body);
+  color: var(--color-primary);
   font-weight: 600;
-  box-shadow: 0 1px 4px rgb(38 53 87 / 6%);
+  box-shadow: 0 1px 4px var(--color-shadow);
 }
 
 .odm-workbench .odm-demo-dashboard-search input {
   width: 100%;
   padding: 9px 12px;
-  border: 1px solid #e5e9f2;
+  border: 1px solid var(--color-secondary);
   border-radius: 8px;
-  background: #fafbfe;
-  color: #475569;
+  background: var(--color-box-body);
+  color: var(--color-text-light);
   font-size: 12px;
 }
 
 .odm-workbench .odm-demo-dashboard-search input::placeholder {
-  color: #94a3b8;
+  color: var(--color-text-light-3);
 }
 
 .odm-workbench .odm-demo-dashboard-list {
@@ -1053,7 +1040,7 @@ a.odm-stat-card.ui.segment:hover {
   flex-direction: column;
   gap: 10px;
   padding: 16px 0;
-  border-bottom: 1px solid #f0f2f7;
+  border-bottom: 1px solid var(--color-secondary);
 }
 
 .odm-workbench .odm-demo-dashboard-item:last-child {
@@ -1062,7 +1049,7 @@ a.odm-stat-card.ui.segment:hover {
 
 .odm-workbench .odm-demo-dashboard-item-title {
   margin: 8px 0 4px;
-  color: #334155;
+  color: var(--color-text);
   font-size: 13px;
   font-weight: 600;
   line-height: 1.6;
@@ -1084,7 +1071,7 @@ a.odm-stat-card.ui.segment:hover {
 }
 
 .odm-workbench .odm-demo-dashboard-due {
-  color: #94a3b8;
+  color: var(--color-text-light-3);
   font-size: 11px;
 }
 
@@ -1100,7 +1087,7 @@ a.odm-stat-card.ui.segment:hover {
 .odm-workbench .odm-workbench-timeline {
   padding-left: 18px;
   margin: 22px 0 0;
-  border-left: 2px solid #edf0f7;
+  border-left: 2px solid var(--color-secondary);
 }
 
 .odm-workbench .odm-demo-timeline-item {
@@ -1114,9 +1101,9 @@ a.odm-stat-card.ui.segment:hover {
   left: -23px;
   width: 8px;
   height: 8px;
-  border: 2px solid #eef2ff;
+  border: 2px solid var(--color-primary-alpha-40);
   border-radius: 50%;
-  background: #818cf8;
+  background: var(--color-primary-light-2);
   content: "";
 }
 
@@ -1125,12 +1112,12 @@ a.odm-stat-card.ui.segment:hover {
   align-items: center;
   flex-wrap: wrap;
   gap: 6px 10px;
-  color: #94a3b8;
+  color: var(--color-text-light-3);
   font-size: 12px;
 }
 
 .odm-workbench .odm-workbench-activity-heading strong {
-  color: #475569;
+  color: var(--color-text-light);
 }
 
 .odm-workbench .odm-workbench-log {
@@ -1138,9 +1125,9 @@ a.odm-stat-card.ui.segment:hover {
   padding: 12px 14px;
   margin-top: 10px;
   overflow: auto;
-  border: 1px solid #edf0f7;
+  border: 1px solid var(--color-secondary);
   border-radius: 8px;
-  background: #fafbfe;
+  background: var(--color-box-body);
   overflow-wrap: anywhere;
 }
 
@@ -1152,10 +1139,10 @@ a.odm-stat-card.ui.segment:hover {
   min-height: 190px;
   padding: 28px 16px;
   margin-top: 18px;
-  border: 1px dashed #e1e6f1;
+  border: 1px dashed var(--color-secondary);
   border-radius: 10px;
-  background: linear-gradient(135deg, #fafbff, #f7f9fc);
-  color: #94a3b8;
+  background: linear-gradient(135deg, var(--color-box-body), var(--color-box-header));
+  color: var(--color-text-light-3);
   font-size: 12px;
   text-align: center;
 }
@@ -1169,14 +1156,14 @@ a.odm-stat-card.ui.segment:hover {
 }
 
 .odm-workbench .odm-workbench-empty-title {
-  color: #64748b;
+  color: var(--color-text-light-2);
   font-size: 13px;
   font-weight: 600;
 }
 
 .odm-workbench .odm-workbench-empty-icon {
   margin-bottom: 8px;
-  color: #818cf8;
+  color: var(--color-primary-light-2);
 }
 
 .odm-workbench .odm-workbench-shortcuts {
@@ -1189,7 +1176,7 @@ a.odm-stat-card.ui.segment:hover {
 .odm-workbench a:focus-visible,
 .odm-workbench button:focus-visible,
 .odm-workbench input:focus-visible {
-  outline: 2px solid #818cf8;
+  outline: 2px solid var(--color-primary);
   outline-offset: 3px;
 }
 
@@ -1255,13 +1242,8 @@ a.odm-stat-card.ui.segment:hover {
   min-height: calc(100vh - 80px);
   padding: 24px 24px 48px;
   overflow-x: clip;
-  background: #f4f6fb;
-  color: #334155;
-  color-scheme: light;
-  --color-text: #334155;
-  --color-text-light: #64748b;
-  --color-primary: #4f46e5;
-  --color-secondary: #e2e8f0;
+  background: var(--color-box-header);
+  color: var(--color-text);
 }
 
 .odm-project-list-page > .odm-project-list-container {
@@ -1273,11 +1255,11 @@ a.odm-stat-card.ui.segment:hover {
 
 .odm-project-list-page .odm-breadcrumb {
   margin-bottom: 14px;
-  color: #8490a4;
+  color: var(--color-text-light-2);
 }
 
 .odm-project-list-page .odm-breadcrumb a {
-  color: #6366c9;
+  color: var(--color-primary);
 }
 
 .odm-project-list-heading {
@@ -1298,7 +1280,7 @@ a.odm-stat-card.ui.segment:hover {
   align-items: center;
   gap: 8px;
   margin-bottom: 7px;
-  color: #7779ad;
+  color: var(--color-text-light-2);
   font-size: 12px;
   font-weight: 600;
 }
@@ -1307,18 +1289,18 @@ a.odm-stat-card.ui.segment:hover {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #818cf8;
+  background: var(--color-primary-light-2);
 }
 
 .odm-project-list-page .odm-page-title {
   margin-bottom: 5px;
-  color: #202d43;
+  color: var(--color-text);
   font-size: 26px;
   letter-spacing: -0.025em;
 }
 
 .odm-project-list-page .odm-page-desc {
-  color: #758198;
+  color: var(--color-text-light-2);
   font-size: 13px;
 }
 
@@ -1330,46 +1312,46 @@ a.odm-stat-card.ui.segment:hover {
   gap: 7px;
   min-height: 38px;
   padding: 8px 14px;
-  border: 1px solid #4f46e5;
+  border: 1px solid var(--color-primary);
   border-radius: 8px;
-  background: #4f46e5;
-  color: #fff;
+  background: var(--color-primary);
+  color: var(--color-primary-contrast);
   font-size: 12px;
   font-weight: 600;
   line-height: 1.5;
   text-decoration: none;
   white-space: nowrap;
-  box-shadow: 0 2px 6px rgb(79 70 229 / 12%);
+  box-shadow: 0 2px 6px var(--color-primary-alpha-10);
 }
 
 .odm-project-primary-button:hover {
-  border-color: #4338ca;
-  background: #4338ca;
-  color: #fff;
+  border-color: var(--color-primary-hover);
+  background: var(--color-primary-hover);
+  color: var(--color-primary-contrast);
   text-decoration: none;
 }
 
 .odm-project-secondary-button {
-  border-color: #dce2ee;
-  background: #fff;
-  color: #536078;
+  border-color: var(--color-secondary-dark-1);
+  background: var(--color-box-body);
+  color: var(--color-text-light);
   box-shadow: none;
 }
 
 .odm-project-secondary-button:hover {
-  border-color: #c7d2fe;
-  background: #f8faff;
-  color: #4338ca;
+  border-color: var(--color-primary-alpha-40);
+  background: var(--color-box-body);
+  color: var(--color-primary);
   text-decoration: none;
 }
 
 .odm-project-filter-panel,
 .odm-project-table-card {
   min-width: 0;
-  border: 1px solid #e5e9f2;
+  border: 1px solid var(--color-secondary);
   border-radius: 11px;
-  background: #fff;
-  box-shadow: 0 3px 12px rgb(38 53 87 / 3%);
+  background: var(--color-box-body);
+  box-shadow: 0 3px 12px var(--color-shadow);
 }
 
 .odm-project-filter-panel {
@@ -1389,26 +1371,26 @@ a.odm-stat-card.ui.segment:hover {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  color: #344158;
+  color: var(--color-text);
   font-size: 13px;
   font-weight: 650;
 }
 
 .odm-project-filter-title svg {
-  color: #8184c9;
+  color: var(--color-primary);
 }
 
 .odm-project-clear-link {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  color: #7b8498;
+  color: var(--color-text-light-2);
   font-size: 12px;
   text-decoration: none;
 }
 
 .odm-project-clear-link:hover {
-  color: #4f46e5;
+  color: var(--color-primary);
 }
 
 .odm-project-filter-controls {
@@ -1430,7 +1412,7 @@ a.odm-stat-card.ui.segment:hover {
   left: 12px;
   width: 15px;
   height: 15px;
-  color: #98a2b4;
+  color: var(--color-text-light-3);
   pointer-events: none;
 }
 
@@ -1439,23 +1421,23 @@ a.odm-stat-card.ui.segment:hover {
   min-width: 0;
   height: 38px;
   padding: 8px 82px 8px 36px;
-  border: 1px solid #e1e6ef;
+  border: 1px solid var(--color-secondary);
   border-radius: 7px;
-  background: #fbfcfe;
-  color: #344158;
+  background: var(--color-box-body);
+  color: var(--color-text);
   font-size: 12px;
   box-shadow: none;
 }
 
 .odm-project-search input:focus,
 .odm-project-filter-select select:focus {
-  border-color: #a5a8ed;
+  border-color: var(--color-primary);
   outline: 0;
-  box-shadow: 0 0 0 3px rgb(99 102 241 / 10%);
+  box-shadow: 0 0 0 3px var(--color-primary-alpha-10);
 }
 
 .odm-project-search input::placeholder {
-  color: #a0a9b8;
+  color: var(--color-text-light-3);
 }
 
 .odm-project-search-button {
@@ -1465,16 +1447,16 @@ a.odm-stat-card.ui.segment:hover {
   padding: 0 12px;
   border: 0;
   border-radius: 5px;
-  background: #eef0ff;
-  color: #5759b2;
+  background: var(--color-primary-alpha-10);
+  color: var(--color-primary);
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
 }
 
 .odm-project-search-button:hover {
-  background: #e3e5ff;
-  color: #4338ca;
+  background: var(--color-primary-alpha-20);
+  color: var(--color-primary);
 }
 
 .odm-project-filter-select {
@@ -1485,10 +1467,10 @@ a.odm-stat-card.ui.segment:hover {
   width: 100%;
   height: 38px;
   padding: 7px 30px 7px 11px;
-  border: 1px solid #e1e6ef;
+  border: 1px solid var(--color-secondary);
   border-radius: 7px;
-  background-color: #fbfcfe;
-  color: #536078;
+  background-color: var(--color-box-body);
+  color: var(--color-text-light);
   font-size: 12px;
 }
 
@@ -1502,19 +1484,19 @@ a.odm-stat-card.ui.segment:hover {
   justify-content: space-between;
   gap: 16px;
   padding: 16px 19px;
-  border-bottom: 1px solid #edf0f5;
+  border-bottom: 1px solid var(--color-secondary);
 }
 
 .odm-project-table-heading h2 {
   margin: 0;
-  color: #2d3a50;
+  color: var(--color-text);
   font-size: 14px;
   font-weight: 650;
 }
 
 .odm-project-table-heading p {
   margin: 5px 0 0;
-  color: #8a95a7;
+  color: var(--color-text-light-2);
   font-size: 11px;
 }
 
@@ -1522,13 +1504,13 @@ a.odm-stat-card.ui.segment:hover {
   display: inline-flex;
   align-items: baseline;
   gap: 5px;
-  color: #8a95a7;
+  color: var(--color-text-light-2);
   font-size: 11px;
   white-space: nowrap;
 }
 
 .odm-project-total strong {
-  color: #505d75;
+  color: var(--color-text-light);
   font-size: 17px;
   font-weight: 650;
   font-variant-numeric: tabular-nums;
@@ -1543,7 +1525,7 @@ a.odm-stat-card.ui.segment:hover {
 }
 
 .odm-project-table-scroll:focus-visible {
-  outline: 2px solid #818cf8;
+  outline: 2px solid var(--color-primary);
   outline-offset: -2px;
 }
 
@@ -1555,16 +1537,16 @@ a.odm-stat-card.ui.segment:hover {
   border-radius: 0;
   border-collapse: separate;
   border-spacing: 0;
-  color: #435069;
+  color: var(--color-text-light);
   font-size: 12px;
 }
 
 .odm-project-table.ui.table thead th {
   padding: 12px 13px;
   border: 0;
-  border-bottom: 1px solid #e8ecf3;
-  background: #f7f8fc;
-  color: #7a8599;
+  border-bottom: 1px solid var(--color-secondary);
+  background: var(--color-box-header);
+  color: var(--color-text-light-2);
   font-size: 11px;
   font-weight: 600;
   white-space: nowrap;
@@ -1573,8 +1555,8 @@ a.odm-stat-card.ui.segment:hover {
 .odm-project-table.ui.table tbody td {
   padding: 13px;
   border: 0;
-  border-bottom: 1px solid #eff1f6;
-  background: #fff;
+  border-bottom: 1px solid var(--color-secondary);
+  background: var(--color-box-body);
   vertical-align: middle;
 }
 
@@ -1583,7 +1565,7 @@ a.odm-stat-card.ui.segment:hover {
 }
 
 .odm-project-table.ui.table tbody tr:hover td {
-  background: #fafbff;
+  background: var(--color-box-body);
 }
 
 .odm-project-table .odm-project-name-column {
@@ -1604,13 +1586,13 @@ a.odm-stat-card.ui.segment:hover {
   overflow-wrap: anywhere;
   border: 0;
   background: transparent;
-  color: #99a3b3;
+  color: var(--color-text-light-3);
   font-size: 10px;
 }
 
 .odm-project-name {
   display: block;
-  color: #344158;
+  color: var(--color-text);
   font-size: 12px;
   font-weight: 650;
   line-height: 1.55;
@@ -1619,13 +1601,13 @@ a.odm-stat-card.ui.segment:hover {
 }
 
 .odm-project-name:hover {
-  color: #4f46e5;
+  color: var(--color-primary);
   text-decoration: none;
 }
 
 .odm-project-secondary {
   max-width: 180px;
-  color: #69768c;
+  color: var(--color-text-light-2);
   overflow-wrap: anywhere;
 }
 
@@ -1642,43 +1624,43 @@ a.odm-stat-card.ui.segment:hover {
 }
 
 .odm-project-stage {
-  background: #f0efff;
-  color: #6b65b6;
+  background: var(--color-primary-alpha-10);
+  color: var(--color-primary);
 }
 
 .odm-project-status.is-pending {
-  background: #fff5e6;
-  color: #a9782c;
+  background: var(--color-orange-badge-bg);
+  color: var(--color-orange);
 }
 
 .odm-project-status.is-progress {
-  background: #edf4ff;
-  color: #4777b5;
+  background: var(--color-primary-alpha-10);
+  color: var(--color-primary);
 }
 
 .odm-project-status.is-completed {
-  background: #eaf6f0;
-  color: #398568;
+  background: var(--color-green-badge-bg);
+  color: var(--color-green);
 }
 
 .odm-project-status.is-cancelled {
-  background: #f1f2f5;
-  color: #7b8492;
+  background: var(--color-box-header);
+  color: var(--color-text-light-2);
 }
 
 .odm-project-status.is-neutral {
-  background: #f1f3f7;
-  color: #68758a;
+  background: var(--color-box-header);
+  color: var(--color-text-light-2);
 }
 
 .odm-project-number {
-  color: #435069;
+  color: var(--color-text-light);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
 .odm-project-unset {
-  color: #9aa3b2;
+  color: var(--color-text-light-3);
   font-size: 11px;
   white-space: nowrap;
 }
@@ -1701,14 +1683,14 @@ a.odm-stat-card.ui.segment:hover {
 }
 
 .odm-project-progress-label strong {
-  color: #5962b4;
+  color: var(--color-primary);
   font-size: 12px;
   font-weight: 650;
   font-variant-numeric: tabular-nums;
 }
 
 .odm-project-progress-label span {
-  color: #9aa3b2;
+  color: var(--color-text-light-3);
   font-size: 10px;
 }
 
@@ -1716,19 +1698,19 @@ a.odm-stat-card.ui.segment:hover {
   height: 6px;
   overflow: hidden;
   border-radius: 8px;
-  background: #edf0f6;
+  background: var(--color-box-header);
 }
 
 .odm-project-progress-track > span {
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: linear-gradient(90deg, #a5b4fc, #6366d9);
+  background: linear-gradient(90deg, var(--color-primary-alpha-30), var(--color-primary));
 }
 
 .odm-project-pagination {
   padding: 8px 16px 2px;
-  border-top: 1px solid #edf0f5;
+  border-top: 1px solid var(--color-secondary);
 }
 
 .odm-project-pagination .center.page.buttons {
@@ -1753,13 +1735,13 @@ a.odm-stat-card.ui.segment:hover {
   height: 46px;
   margin-bottom: 13px;
   border-radius: 12px;
-  background: #f0efff;
-  color: #7776c5;
+  background: var(--color-primary-alpha-10);
+  color: var(--color-primary);
 }
 
 .odm-project-empty h3 {
   margin: 0;
-  color: #45516a;
+  color: var(--color-text-light);
   font-size: 14px;
   font-weight: 650;
 }
@@ -1767,7 +1749,7 @@ a.odm-stat-card.ui.segment:hover {
 .odm-project-empty p {
   max-width: 420px;
   margin: 7px 0 16px;
-  color: #8a95a7;
+  color: var(--color-text-light-2);
   font-size: 12px;
   line-height: 1.7;
 }
@@ -1775,7 +1757,7 @@ a.odm-stat-card.ui.segment:hover {
 .odm-project-list-page a:focus-visible,
 .odm-project-list-page button:focus-visible,
 .odm-project-list-page select:focus-visible {
-  outline: 2px solid #818cf8;
+  outline: 2px solid var(--color-primary);
   outline-offset: 2px;
 }
 
@@ -1843,66 +1825,66 @@ a.odm-stat-card.ui.segment:hover {
 }
 
 .odm-project-lifecycle.is-active {
-  background: #edf4ff;
-  color: #4777b5;
+  background: var(--color-primary-alpha-10);
+  color: var(--color-primary);
 }
 
 .odm-project-lifecycle.is-paused {
-  background: #fff5e6;
-  color: #a9782c;
+  background: var(--color-orange-badge-bg);
+  color: var(--color-orange);
 }
 
 .odm-project-lifecycle.is-terminated {
-  background: #fff0ef;
-  color: #b85d58;
+  background: var(--color-red-badge-bg);
+  color: var(--color-red);
 }
 
 .odm-project-lifecycle.is-lost,
 .odm-project-lifecycle.is-unknown {
-  background: #f1f2f5;
-  color: #7b8492;
+  background: var(--color-box-header);
+  color: var(--color-text-light-2);
 }
 
 .odm-project-lifecycle.is-completed {
-  background: #eaf6f0;
-  color: #398568;
+  background: var(--color-green-badge-bg);
+  color: var(--color-green);
 }
 
 /* Sales project detail: page-scoped presentation layer. */
-.odm-project-detail-page{min-height:calc(100vh - 64px);padding-bottom:48px;background:#f4f6fb;color-scheme:light;--color-text:#334155;--color-text-light:#64748b;--color-text-light-1:#64748b;--color-primary:#4f46e5;--color-secondary:#e2e8f0;--color-secondary-alpha-40:#e2e8f0;--color-box-body:#fff;--color-box-header:#f1f5f9}
+.odm-project-detail-page{min-height:calc(100vh - 64px);padding-bottom:48px;background:var(--color-box-header)}
 .odm-project-detail-page>.ui.container{max-width:1440px;padding-top:24px}
 .odm-project-detail-page .odm-breadcrumb{margin-bottom:14px}
-.odm-project-detail-page .odm-detail-header{padding:24px 26px;margin-bottom:18px;border:1px solid #e2e8f0;border-radius:14px;background:linear-gradient(112deg,#fff 38%,#eef2ff 100%);box-shadow:0 3px 14px rgb(38 53 87 / 4%)}
-.odm-project-detail-page .odm-detail-title{max-width:900px;overflow-wrap:anywhere;color:#1e293b;font-size:27px;letter-spacing:-.025em}
+.odm-project-detail-page .odm-detail-header{padding:24px 26px;margin-bottom:18px;border:1px solid var(--color-secondary);border-radius:14px;background:linear-gradient(112deg,var(--color-box-body) 38%,var(--color-primary-alpha-10) 100%);box-shadow:0 3px 14px var(--color-shadow)}
+.odm-project-detail-page .odm-detail-title{max-width:900px;overflow-wrap:anywhere;color:var(--color-text);font-size:27px;letter-spacing:-.025em}
 .odm-project-detail-page .odm-detail-code{display:flex;align-items:center;gap:9px}
-.odm-project-detail-page .odm-project-code-label,.odm-project-detail-page .odm-project-panel-hint,.odm-project-detail-page .odm-project-section-kicker{color:#8793a7;font-size:11px;letter-spacing:.02em}
-.odm-project-detail-page .odm-detail-code code{padding:3px 7px;border:1px solid #e5eaf3;border-radius:5px;background:#f8faff;color:#64748b}
-.odm-project-detail-page .odm-detail-meta{display:flex;flex-wrap:wrap;gap:4px 14px;color:#64748b;font-size:13px}
+.odm-project-detail-page .odm-project-code-label,.odm-project-detail-page .odm-project-panel-hint,.odm-project-detail-page .odm-project-section-kicker{color:var(--color-text-light-2);font-size:11px;letter-spacing:.02em}
+.odm-project-detail-page .odm-detail-code code{padding:3px 7px;border:1px solid var(--color-secondary);border-radius:5px;background:var(--color-box-body);color:var(--color-text-light-2)}
+.odm-project-detail-page .odm-detail-meta{display:flex;flex-wrap:wrap;gap:4px 14px;color:var(--color-text-light-2);font-size:13px}
 .odm-project-detail-page .odm-project-detail-actions{justify-content:flex-end;gap:7px}
-.odm-project-detail-page .odm-project-back-link{display:inline-flex;align-items:center;gap:5px;padding:8px 10px;border:1px solid #dce2ee;border-radius:7px;color:#58657a;font-size:12px}
+.odm-project-detail-page .odm-project-back-link{display:inline-flex;align-items:center;gap:5px;padding:8px 10px;border:1px solid var(--color-secondary-dark-1);border-radius:7px;color:var(--color-text-light);font-size:12px}
 .odm-project-detail-page .odm-project-status{display:inline-flex;align-items:center;padding:5px 9px;border-radius:6px;font-size:11px;font-weight:600;white-space:nowrap}
-.odm-project-detail-page .odm-project-status.is-execution{background:#edf4ff;color:#4776b7}
-.odm-project-detail-page .odm-project-status.is-stage{background:#f0edff;color:#725bc3}
-.odm-project-detail-page .odm-project-status.is-state{background:#e9f7f3;color:#27856f}
+.odm-project-detail-page .odm-project-status.is-execution{background:var(--color-primary-alpha-10);color:var(--color-primary)}
+.odm-project-detail-page .odm-project-status.is-stage{background:var(--color-primary-alpha-10);color:var(--color-primary)}
+.odm-project-detail-page .odm-project-status.is-state{background:var(--color-green-badge-bg);color:var(--color-green)}
 .odm-project-detail-page .odm-project-detail-actions .ui.button{margin:0;border-radius:7px;font-size:12px}
-.odm-project-detail-page .odm-project-lifecycle-panel,.odm-project-detail-page .odm-panel.ui.segment{border:1px solid #e5e9f2;border-radius:11px;box-shadow:0 2px 9px rgb(38 53 87 / 3%)}
+.odm-project-detail-page .odm-project-lifecycle-panel,.odm-project-detail-page .odm-panel.ui.segment{border:1px solid var(--color-secondary);border-radius:11px;box-shadow:0 2px 9px var(--color-shadow)}
 .odm-project-detail-page .odm-project-lifecycle-panel{padding:16px 18px;margin-bottom:18px}
 .odm-project-detail-page .odm-project-lifecycle-panel .odm-panel-header{margin-bottom:10px}
 .odm-project-detail-page .odm-project-lifecycle-panel .ui.label{border-radius:5px}
 .odm-project-detail-page .odm-project-target-overview{margin-bottom:20px}
-.odm-project-detail-page .odm-project-section-kicker{margin:0 0 8px 2px;font-weight:650;color:#64748b}
+.odm-project-detail-page .odm-project-section-kicker{margin:0 0 8px 2px;font-weight:650;color:var(--color-text-light-2)}
 .odm-project-detail-page .odm-stat-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:0}
-.odm-project-detail-page .odm-stat-card.ui.segment{min-width:0;padding:15px 17px;border:1px solid #e5e9f2;border-radius:10px;background:#fff;box-shadow:0 2px 8px rgb(38 53 87 / 3%)}
+.odm-project-detail-page .odm-stat-card.ui.segment{min-width:0;padding:15px 17px;border:1px solid var(--color-secondary);border-radius:10px;background:var(--color-box-body);box-shadow:0 2px 8px var(--color-shadow)}
 .odm-project-detail-page .odm-stat-label{font-size:11px;letter-spacing:.02em}
 .odm-project-detail-page .odm-stat-value{font-size:21px;overflow-wrap:anywhere}
 .odm-project-detail-page .odm-layout{grid-template-columns:minmax(0,3fr) minmax(270px,1fr);gap:18px}
 .odm-project-detail-page .odm-panel.ui.segment{padding:18px;margin-bottom:16px}
-.odm-project-detail-page .odm-panel-header{padding-bottom:10px;border-bottom:1px solid #f0f2f7}
-.odm-project-detail-page .odm-panel-title{color:#27364d;font-size:15px;font-weight:650}
+.odm-project-detail-page .odm-panel-header{padding-bottom:10px;border-bottom:1px solid var(--color-secondary)}
+.odm-project-detail-page .odm-panel-title{color:var(--color-text);font-size:15px;font-weight:650}
 .odm-project-detail-page .odm-project-panel-hint{margin-top:4px;letter-spacing:0}
 .odm-project-detail-page .odm-table-wrap{max-width:100%;overflow-x:auto}
 .odm-project-detail-page .odm-table-wrap .ui.table{min-width:680px;font-size:12px}
-.odm-project-detail-page .odm-table-wrap .ui.table th{color:#738096;font-size:11px;white-space:nowrap}
+.odm-project-detail-page .odm-table-wrap .ui.table th{color:var(--color-text-light-2);font-size:11px;white-space:nowrap}
 .odm-project-detail-page .odm-table-wrap .ui.table td{vertical-align:top}
 .odm-project-detail-page .odm-table-wrap .ui.table td.right.aligned{font-variant-numeric:tabular-nums}
 .odm-project-detail-page .odm-feed-item{padding:16px 0}
@@ -1910,11 +1892,11 @@ a.odm-stat-card.ui.segment:hover {
 .odm-project-detail-page .odm-feed-item .markup img{max-width:100%;height:auto}
 .odm-project-detail-page .odm-side-item{padding:13px 0}
 .odm-project-detail-page .odm-side-item strong{overflow-wrap:anywhere}
-.odm-project-detail-page .odm-project-maintenance{margin-top:10px;border:1px solid #e7ebf3;border-radius:8px;background:#fafbfe}
-.odm-project-detail-page .odm-project-maintenance>summary{display:flex;align-items:center;gap:8px;padding:10px 12px;color:#5865a6;cursor:pointer;font-size:12px;font-weight:600;list-style:none}
+.odm-project-detail-page .odm-project-maintenance{margin-top:10px;border:1px solid var(--color-secondary);border-radius:8px;background:var(--color-box-body)}
+.odm-project-detail-page .odm-project-maintenance>summary{display:flex;align-items:center;gap:8px;padding:10px 12px;color:var(--color-text-light-2);cursor:pointer;font-size:12px;font-weight:600;list-style:none}
 .odm-project-detail-page .odm-project-maintenance>summary::-webkit-details-marker{display:none}
 .odm-project-detail-page .odm-project-maintenance>summary::before{content:"＋";font-size:14px;line-height:1}
-.odm-project-detail-page .odm-project-maintenance[open]>summary{border-bottom:1px solid #e7ebf3}
+.odm-project-detail-page .odm-project-maintenance[open]>summary{border-bottom:1px solid var(--color-secondary)}
 .odm-project-detail-page .odm-project-maintenance[open]>summary::before{content:"−"}
 .odm-project-detail-page .odm-project-maintenance>form{padding:12px}
 .odm-project-detail-page .odm-project-inline-maintenance{flex:1 1 220px;min-width:200px;margin-top:0}
@@ -1922,18 +1904,18 @@ a.odm-stat-card.ui.segment:hover {
 .odm-project-detail-page .odm-project-inline-maintenance>form{padding:10px}
 .odm-project-detail-page .odm-project-create-maintenance{margin-top:14px}
 .odm-project-detail-page .odm-project-side-maintenance{margin-top:12px}
-.odm-project-detail-page .odm-project-maintenance summary:focus-visible,.odm-project-detail-page .odm-project-back-link:focus-visible{outline:2px solid #6366f1;outline-offset:2px}
-.odm-project-detail-page .odm-empty,.odm-project-detail-page .text.grey{color:#8793a7}
+.odm-project-detail-page .odm-project-maintenance summary:focus-visible,.odm-project-detail-page .odm-project-back-link:focus-visible{outline:2px solid var(--color-primary);outline-offset:2px}
+.odm-project-detail-page .odm-empty,.odm-project-detail-page .text.grey{color:var(--color-text-light-2)}
 .odm-project-detail-page #customer-messages,.odm-project-detail-page #project-orders,.odm-project-detail-page #project-tasks,.odm-project-detail-page #project-logs{scroll-margin-top:20px}
 @media(max-width:992px){.odm-project-detail-page .odm-layout{grid-template-columns:1fr}.odm-project-detail-page .odm-layout-side{order:2}.odm-project-detail-page .odm-layout-main{order:1}}
 @media(max-width:767px){.odm-project-detail-page{padding-left:10px;padding-right:10px}.odm-project-detail-page .odm-detail-header{padding:18px}.odm-project-detail-page .odm-detail-title{font-size:22px}.odm-project-detail-page .odm-project-detail-actions{justify-content:flex-start}.odm-project-detail-page .odm-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.odm-project-detail-page .odm-panel.ui.segment{padding:14px}}
 @media(max-width:420px){.odm-project-detail-page .odm-stat-grid{grid-template-columns:1fr 1fr;gap:8px}.odm-project-detail-page .odm-stat-card.ui.segment{padding:12px}.odm-project-detail-page .odm-stat-value{font-size:18px}}
 
 /* Keep project identity and lifecycle controls in the local context rail. */
-.odm-project-detail-page .odm-project-basic-panel .odm-project-basic-row{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:9px 0;border-bottom:1px solid #f0f2f7;font-size:12px}
+.odm-project-detail-page .odm-project-basic-panel .odm-project-basic-row{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:9px 0;border-bottom:1px solid var(--color-secondary);font-size:12px}
 .odm-project-detail-page .odm-project-basic-panel .odm-project-basic-row:last-child{border-bottom:0}
-.odm-project-detail-page .odm-project-basic-panel .odm-project-basic-row>span{flex:0 0 auto;color:#8793a7}
-.odm-project-detail-page .odm-project-basic-panel .odm-project-basic-row>strong{min-width:0;text-align:right;color:#475569;overflow-wrap:anywhere}
+.odm-project-detail-page .odm-project-basic-panel .odm-project-basic-row>span{flex:0 0 auto;color:var(--color-text-light-2)}
+.odm-project-detail-page .odm-project-basic-panel .odm-project-basic-row>strong{min-width:0;text-align:right;color:var(--color-text-light);overflow-wrap:anywhere}
 .odm-project-detail-page .odm-layout-side .odm-project-lifecycle-panel{padding:16px}
 .odm-project-detail-page .odm-layout-side .odm-project-lifecycle-panel .three.fields{display:grid;grid-template-columns:1fr;gap:8px;margin:0 0 10px}
 .odm-project-detail-page .odm-layout-side .odm-project-lifecycle-panel .three.fields>.field{width:100%;padding:0}
@@ -1942,14 +1924,8 @@ a.odm-stat-card.ui.segment:hover {
 .odm-project-new-page {
   min-height: calc(100vh - 80px);
   padding: 24px 24px 40px;
-  background: #f4f6fb;
-  color: #334155;
-  color-scheme: light;
-  --color-text: #334155;
-  --color-text-light: #64748b;
-  --color-primary: #4f46e5;
-  --color-secondary: #e2e8f0;
-  --color-placeholder-text: #64748b;
+  background: var(--color-box-header);
+  color: var(--color-text);
 }
 
 .odm-project-new-page .odm-project-new-container {
@@ -1972,14 +1948,14 @@ a.odm-stat-card.ui.segment:hover {
 
 .odm-project-new-page .odm-page-title {
   margin: 0 0 4px;
-  color: #202d43;
+  color: var(--color-text);
   font-size: 26px;
   letter-spacing: -0.025em;
 }
 
 .odm-project-new-page .odm-project-new-heading p {
   margin: 0;
-  color: #64748b;
+  color: var(--color-text-light-2);
   font-size: 13px;
 }
 
@@ -1991,10 +1967,10 @@ a.odm-stat-card.ui.segment:hover {
 .odm-project-new-page .odm-project-new-card {
   min-width: 0;
   padding: 16px 20px 18px;
-  border: 1px solid #e5e9f2;
+  border: 1px solid var(--color-secondary);
   border-radius: 11px;
-  background: #fff;
-  box-shadow: 0 3px 12px rgb(38 53 87 / 3%);
+  background: var(--color-box-body);
+  box-shadow: 0 3px 12px var(--color-shadow);
 }
 
 .odm-project-new-page .odm-project-new-card h2 {
@@ -2003,13 +1979,13 @@ a.odm-stat-card.ui.segment:hover {
   gap: 8px;
   margin: 0 0 13px;
   padding-bottom: 10px;
-  border-bottom: 1px solid #edf0f6;
-  color: #27364d;
+  border-bottom: 1px solid var(--color-secondary);
+  color: var(--color-text);
   font-size: 15px;
 }
 
 .odm-project-new-page .odm-project-new-card h2 .svg {
-  color: #4f46e5;
+  color: var(--color-primary);
 }
 
 .odm-project-new-page .odm-project-new-grid {
@@ -2033,13 +2009,13 @@ a.odm-stat-card.ui.segment:hover {
 
 .odm-project-new-page .ui.form .field > label {
   margin: 0 0 5px;
-  color: #334155;
+  color: var(--color-text);
   font-size: 13px;
 }
 
 .odm-project-new-page .odm-project-new-required,
 .odm-project-new-page .odm-project-new-help.text.red {
-  color: #b42318;
+  color: var(--color-red);
 }
 
 .odm-project-new-page .ui.form input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]),
@@ -2048,10 +2024,10 @@ a.odm-stat-card.ui.segment:hover {
   width: 100%;
   min-width: 0;
   min-height: 38px;
-  border-color: #dce2ee;
+  border-color: var(--color-secondary-dark-1);
   border-radius: 8px;
-  background: #fff;
-  color: #334155;
+  background: var(--color-box-body);
+  color: var(--color-text);
   font-size: 14px;
 }
 
@@ -2062,8 +2038,8 @@ a.odm-stat-card.ui.segment:hover {
 .odm-project-new-page .ui.form input:focus,
 .odm-project-new-page .ui.form select:focus,
 .odm-project-new-page .ui.form textarea:focus {
-  border-color: #6366f1;
-  box-shadow: 0 0 0 2px #e0e7ff;
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 2px var(--color-primary-alpha-40);
 }
 
 .odm-project-new-page .ui.fluid.search {
@@ -2080,9 +2056,9 @@ a.odm-stat-card.ui.segment:hover {
   max-height: 240px;
   margin-top: 5px;
   overflow: auto;
-  border-color: #dce2ee;
-  background: #fff;
-  color: #334155;
+  border-color: var(--color-secondary-dark-1);
+  background: var(--color-box-body);
+  color: var(--color-text);
 }
 
 .odm-project-new-page .ui.search > .results:empty {
@@ -2090,23 +2066,23 @@ a.odm-stat-card.ui.segment:hover {
 }
 
 .odm-project-new-page .ui.search > .results .result {
-  border-color: #edf0f6;
-  background: #fff;
+  border-color: var(--color-secondary);
+  background: var(--color-box-body);
 }
 
 .odm-project-new-page .ui.search > .results .result:is(:hover, .active) {
-  background: #eef2ff;
+  background: var(--color-primary-alpha-10);
 }
 
 .odm-project-new-page .ui.search > .results .title,
 .odm-project-new-page .ui.search > .results .description {
-  color: #334155;
+  color: var(--color-text);
   overflow-wrap: anywhere;
 }
 
 .odm-project-new-page .odm-project-new-help {
   margin-top: 4px;
-  color: #64748b;
+  color: var(--color-text-light-2);
   font-size: 12px;
   line-height: 1.45;
 }
@@ -2116,10 +2092,10 @@ a.odm-stat-card.ui.segment:hover {
   align-items: flex-start;
   gap: 8px;
   padding: 9px 11px;
-  border: 1px solid #f5dfa7;
+  border: 1px solid var(--color-warning-border);
   border-radius: 8px;
-  background: #fffbeb;
-  color: #854d0e;
+  background: var(--color-orange-badge-bg);
+  color: var(--color-orange);
   font-size: 13px;
 }
 
@@ -2133,9 +2109,9 @@ a.odm-stat-card.ui.segment:hover {
 
 .odm-project-new-page .odm-project-primary-button:disabled {
   cursor: not-allowed;
-  border-color: #dce2ee;
-  background: #e2e8f0;
-  color: #64748b;
+  border-color: var(--color-secondary-dark-1);
+  background: var(--color-secondary);
+  color: var(--color-text-light-2);
   box-shadow: none;
 }
 
@@ -2177,23 +2153,23 @@ a.odm-stat-card.ui.segment:hover {
 
 .odm-product-list-page .odm-product-updated {
   width: 21%;
-  color: #64748b;
+  color: var(--color-text-light-2);
   overflow-wrap: anywhere;
 }
 
 .odm-product-list-page .odm-project-name {
-  color: #3745a3;
+  color: var(--color-primary);
   font-size: 13px;
 }
 
 .odm-product-list-page .odm-project-code {
   margin: 3px 0 0;
-  color: #64748b;
+  color: var(--color-text-light-2);
   font-size: 11px;
 }
 
 .odm-product-list-page .odm-product-description {
-  color: #64748b;
+  color: var(--color-text-light-2);
   line-height: 1.55;
 }
 
@@ -2441,7 +2417,7 @@ a.odm-stat-card.ui.segment:hover {
 }
 
 .odm-organization dialog::backdrop {
-  background: rgb(0 0 0 / 45%);
+  background: var(--color-overlay-backdrop);
 }
 
 .odm-organization dialog.odm-account-wide-dialog {
