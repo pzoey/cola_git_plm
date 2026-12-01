@@ -5,6 +5,7 @@ package odm
 
 import (
 	"net/http"
+	"strings"
 
 	"gitea.dev/modules/httplib"
 	"gitea.dev/modules/setting"
@@ -29,6 +30,20 @@ func publishSideMenu(ctx *context.Context, nav *odm_service.Navigation) {
 	}
 	ctx.Data["ODMSideGroup"] = side
 	ctx.Data["ODMSidebarCollapsed"] = ctx.GetSiteCookie(odmSidebarCookie) == "collapsed"
+}
+
+const odmAdminSidebarCookie = "odm_admin_sidebar"
+
+func isAdminSitePath(path string) bool {
+	path = strings.TrimPrefix(path, setting.AppSubURL)
+	return path == "/-/admin" || strings.HasPrefix(path, "/-/admin/")
+}
+
+// publishAdminSidebar lets the admin layout reuse the front-end side menu look
+// and remember its own collapsed state, separate from the business sidebar.
+func publishAdminSidebar(ctx *context.Context) {
+	ctx.Data["ODMAdminPage"] = true
+	ctx.Data["ODMAdminSidebarCollapsed"] = ctx.GetSiteCookie(odmAdminSidebarCookie) == "collapsed"
 }
 
 // hideSideMenu removes the business side menu from a page that keeps its own
@@ -63,6 +78,10 @@ func MenuNavigation(ctx *context.Context) {
 		return
 	}
 	nav.Load()
+
+	if isAdminSitePath(ctx.Req.URL.Path) {
+		publishAdminSidebar(ctx)
+	}
 
 	if nav.ActiveCode == "" {
 		return
