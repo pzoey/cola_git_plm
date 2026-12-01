@@ -625,6 +625,7 @@ func CreateProject(ctx context.Context, input CreateProjectInput) (*odm_model.Pr
 				CustomerID:              input.CustomerID,
 				CustomerName:            input.CustomerName,
 				BrandID:                 input.BrandID,
+				ProductCategories:       odm_model.JoinProductCategories(input.ProductCategories),
 				OwnerID:                 ownerID,
 				ProjectStatus:           input.ProjectStatus,
 				ProjectStage:            odm_model.ProjectStageDemand,

@@ -589,18 +589,13 @@ func renderProjectFields(ctx *context.Context, item *odm_model.Project, input od
 	ctx.Data["Brands"], ctx.Data["CanCreateBrand"] = brands, odm_service.CanCreateBrand(ctx.Doer)
 	ctx.Data["ProductCategories"] = odm_model.ProductCategories
 	selected := map[string]bool{}
-	for _, category := range input.ProductCategories {
+	source := input.ProductCategories
+	if item != nil && len(source) == 0 {
+		source = odm_model.SplitProductCategories(item.ProductCategories)
+	}
+	for _, category := range source {
 		if category != "" {
 			selected[category] = true
-		}
-	}
-	if item != nil {
-		if leads, _, err := odm_model.ListLeads(ctx, odm_model.LeadListOptions{ProjectID: item.ID, Page: 1, PageSize: 1000}); err == nil {
-			for _, lead := range leads {
-				if lead.ProductCategory != "" {
-					selected[lead.ProductCategory] = true
-				}
-			}
 		}
 	}
 	ctx.Data["SelectedCategories"] = selected
@@ -669,13 +664,6 @@ func ProjectUpdate(ctx *context.Context) {
 		ctx.Data["ErrorMsg"] = err.Error()
 		renderProjectFields(ctx, item, input)
 		return
-	}
-	if item, err = odm_model.GetProjectByID(ctx, id); err == nil {
-		if syncErr := odm_service.SyncOpportunityCategoryLeads(ctx, ctx.Doer, item, input.ProductCategories); syncErr != nil {
-			ctx.Flash.Warning("机会点资料已更新，但部分品类线索未创建：" + syncErr.Error())
-			projectRedirect(ctx, id, "")
-			return
-		}
 	}
 	ctx.Flash.Success("机会点资料已更新")
 	projectRedirect(ctx, id, "")

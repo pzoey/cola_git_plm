@@ -13,7 +13,7 @@
 		<header class="odm-project-new-heading">
 			<div>
 				<h1 class="odm-page-title" id="odm-project-new-title">{{if .IsEdit}}编辑机会点资料{{else}}新增机会点{{end}}</h1>
-				<p>填写客户、品牌和合作信息，建立机会点。勾选产品品类后，系统会为尚未建立的品类创建对应线索。</p>
+				<p>填写客户、品牌和合作信息，建立机会点。产品品类表示本机会点管理的产品大类，保存后不会自动创建线索。</p>
 			</div>
 			<a class="odm-project-secondary-button" href="{{AppSubUrl}}/odm/projects">{{svg "octicon-arrow-left"}} 返回机会点列表</a>
 		</header>
@@ -124,7 +124,7 @@
 								<label class="odm-category-option"><input type="checkbox" name="product_categories" value="{{.}}" {{if index $.SelectedCategories .}}checked{{end}}> {{.}}</label>
 							{{end}}
 						</div>
-						<div class="odm-project-new-help">勾选后，系统会为尚未创建的品类自动生成一条线索。取消勾选不会删除已有线索。</div>
+						<div class="odm-project-new-help">勾选本机会点管理的产品大类。保存后不会自动创建线索，请再到线索中单独登记。</div>
 					</div>
 					<div class="field odm-project-new-wide">
 						<label for="odm-new-project-pain">客户痛点</label>

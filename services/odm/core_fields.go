@@ -321,10 +321,11 @@ func UpdateProjectMainInfo(ctx context.Context, doer *user_model.User, id int64,
 	project.TargetLaunchAt = targetLaunchAt
 	project.CooperationBackground = strings.TrimSpace(input.CooperationBackground)
 	project.CloseReason = strings.TrimSpace(input.CloseReason)
+	project.ProductCategories = odm_model.JoinProductCategories(input.ProductCategories)
 	return db.WithTx(ctx, func(ctx context.Context) error {
 		if _, err := db.GetEngine(ctx).ID(id).Cols(
 			"project_name", "owner_id", "description", "project_type_id", "project_status",
-			"plan_start_at", "plan_end_at", "brand_id",
+			"plan_start_at", "plan_end_at", "brand_id", "product_categories",
 			"opportunity_type", "kickoff_at", "customer_pain_points",
 			"annual_purchase_amount_fen", "expected_gross_margin_bp", "target_launch_at",
 			"cooperation_background", "close_reason",

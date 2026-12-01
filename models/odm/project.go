@@ -55,6 +55,7 @@ type Project struct {
 	CustomerID              int64     `xorm:"NOT NULL DEFAULT 0 INDEX"`
 	CustomerName            string    `xorm:"VARCHAR(255) NOT NULL"`
 	BrandID                 int64     `xorm:"NOT NULL DEFAULT 0 INDEX"`
+	ProductCategories       string    `xorm:"VARCHAR(255) NOT NULL DEFAULT ''"`
 	OwnerID                 int64     `xorm:"NOT NULL INDEX"`
 	ProjectStatus           string    `xorm:"VARCHAR(30) NOT NULL INDEX"`
 	ProjectStage            string    `xorm:"VARCHAR(30) NOT NULL DEFAULT 'demand' INDEX"`
@@ -84,42 +85,42 @@ func (Project) TableName() string { return "odm_project" }
 
 // ProjectOrder is an order associated with a sales project.
 type ProjectOrder struct {
-	CustomerID int64 `xorm:"NOT NULL DEFAULT 0 INDEX"`
-	CustomerName string `xorm:"VARCHAR(255) NOT NULL DEFAULT ''"`
-	CustomerPO string `xorm:"VARCHAR(100) NOT NULL DEFAULT ''"`
-	ContactName string `xorm:"VARCHAR(100) NOT NULL DEFAULT ''"`
-	ContactPhone string `xorm:"VARCHAR(50) NOT NULL DEFAULT ''"`
-	ShippingAddress string `xorm:"VARCHAR(500) NOT NULL DEFAULT ''"`
-	PaymentTerms string `xorm:"VARCHAR(255) NOT NULL DEFAULT ''"`
-	ShippingMethod string `xorm:"VARCHAR(100) NOT NULL DEFAULT ''"`
-	InvoiceType string `xorm:"VARCHAR(100) NOT NULL DEFAULT ''"`
-	Currency string `xorm:"VARCHAR(10) NOT NULL DEFAULT 'CNY'"`
-	ExchangeRateMicros int64 `xorm:"NOT NULL DEFAULT 1000000"`
-	DepositRateBp int64 `xorm:"NOT NULL DEFAULT 0"`
-	PriceListName string `xorm:"VARCHAR(255) NOT NULL DEFAULT ''"`
-	FSCNote string `xorm:"TEXT"`
-	ImportantNote string `xorm:"TEXT"`
-	CurrencyAmountFen int64 `xorm:"NOT NULL DEFAULT 0"`
-	Revision int64 `xorm:"NOT NULL DEFAULT 0"`
-	ID          int64     `xorm:"pk autoincr"`
-	ProjectID   int64     `xorm:"NOT NULL INDEX"`
-	OrderCode   string    `xorm:"VARCHAR(64) NOT NULL UNIQUE"`
-	OrderName   string    `xorm:"VARCHAR(255)"`
-	Quantity    int64     `xorm:"NOT NULL DEFAULT 0"`
-	AmountFen   int64     `xorm:"NOT NULL DEFAULT 0"`
-	OrderStatus string    `xorm:"VARCHAR(30) NOT NULL"`
-	OrderedAt   time.Time `xorm:"DATETIME"`
-	Remark      string    `xorm:"VARCHAR(500)"`
-	CreatedBy   int64     `xorm:"NOT NULL"`
-	CreatedAt   time.Time `xorm:"created"`
-	UpdatedAt   time.Time `xorm:"updated"`
+	CustomerID         int64     `xorm:"NOT NULL DEFAULT 0 INDEX"`
+	CustomerName       string    `xorm:"VARCHAR(255) NOT NULL DEFAULT ''"`
+	CustomerPO         string    `xorm:"VARCHAR(100) NOT NULL DEFAULT ''"`
+	ContactName        string    `xorm:"VARCHAR(100) NOT NULL DEFAULT ''"`
+	ContactPhone       string    `xorm:"VARCHAR(50) NOT NULL DEFAULT ''"`
+	ShippingAddress    string    `xorm:"VARCHAR(500) NOT NULL DEFAULT ''"`
+	PaymentTerms       string    `xorm:"VARCHAR(255) NOT NULL DEFAULT ''"`
+	ShippingMethod     string    `xorm:"VARCHAR(100) NOT NULL DEFAULT ''"`
+	InvoiceType        string    `xorm:"VARCHAR(100) NOT NULL DEFAULT ''"`
+	Currency           string    `xorm:"VARCHAR(10) NOT NULL DEFAULT 'CNY'"`
+	ExchangeRateMicros int64     `xorm:"NOT NULL DEFAULT 1000000"`
+	DepositRateBp      int64     `xorm:"NOT NULL DEFAULT 0"`
+	PriceListName      string    `xorm:"VARCHAR(255) NOT NULL DEFAULT ''"`
+	FSCNote            string    `xorm:"TEXT"`
+	ImportantNote      string    `xorm:"TEXT"`
+	CurrencyAmountFen  int64     `xorm:"NOT NULL DEFAULT 0"`
+	Revision           int64     `xorm:"NOT NULL DEFAULT 0"`
+	ID                 int64     `xorm:"pk autoincr"`
+	ProjectID          int64     `xorm:"NOT NULL INDEX"`
+	OrderCode          string    `xorm:"VARCHAR(64) NOT NULL UNIQUE"`
+	OrderName          string    `xorm:"VARCHAR(255)"`
+	Quantity           int64     `xorm:"NOT NULL DEFAULT 0"`
+	AmountFen          int64     `xorm:"NOT NULL DEFAULT 0"`
+	OrderStatus        string    `xorm:"VARCHAR(30) NOT NULL"`
+	OrderedAt          time.Time `xorm:"DATETIME"`
+	Remark             string    `xorm:"VARCHAR(500)"`
+	CreatedBy          int64     `xorm:"NOT NULL"`
+	CreatedAt          time.Time `xorm:"created"`
+	UpdatedAt          time.Time `xorm:"updated"`
 }
 
 func (ProjectOrder) TableName() string { return "odm_project_order" }
 
 type ProjectOrderDelivery struct {
-	OrderLineID int64 `xorm:"NOT NULL DEFAULT 0 INDEX"`
-	ShipmentPlanID int64 `xorm:"NOT NULL DEFAULT 0 INDEX"`
+	OrderLineID    int64     `xorm:"NOT NULL DEFAULT 0 INDEX"`
+	ShipmentPlanID int64     `xorm:"NOT NULL DEFAULT 0 INDEX"`
 	ID             int64     `xorm:"pk autoincr"`
 	OrderID        int64     `xorm:"NOT NULL INDEX"`
 	DeliveryNo     string    `xorm:"VARCHAR(64)"`
@@ -846,4 +847,3 @@ func UpdateProjectAdvanceFields(ctx context.Context, project *Project) error {
 	}
 	return nil
 }
-

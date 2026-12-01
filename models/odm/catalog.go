@@ -5,8 +5,9 @@ package odm
 
 import "strings"
 
-// Shared product categories used by requirements and leads. One lead corresponds
-// to one category; an opportunity may create or link a lead per selected category.
+// Shared product categories used by opportunities, leads and requirements.
+// An opportunity records the product classes it manages; a lead follows one
+// concrete product and may also store a single category.
 var ProductCategories = []string{"唇部", "面部", "眼部", "护肤", "香氛", "套装"}
 
 var BrandPositionings = []string{"大众", "中端", "高端", "奢华"}
@@ -64,4 +65,17 @@ func NormalizeProductCategories(values []string) []string {
 		out = append(out, value)
 	}
 	return out
+}
+
+// JoinProductCategories stores normalized categories in one VARCHAR field.
+func JoinProductCategories(values []string) string {
+	return strings.Join(NormalizeProductCategories(values), ",")
+}
+
+// SplitProductCategories reads categories saved by JoinProductCategories.
+func SplitProductCategories(raw string) []string {
+	if strings.TrimSpace(raw) == "" {
+		return nil
+	}
+	return NormalizeProductCategories(strings.Split(raw, ","))
 }
