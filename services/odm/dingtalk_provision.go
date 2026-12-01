@@ -54,6 +54,9 @@ type DingTalkProvisionPreviewRow struct {
 	BoundUserID       int64
 	BoundUsername     string
 	MissingRoleIDs    []int64
+	// EmailGenerated is set when Email is a system placeholder because
+	// DingTalk did not provide a usable work mailbox.
+	EmailGenerated bool
 }
 
 // DingTalkProvisionPreview is the classified list for one department.
@@ -81,6 +84,8 @@ type DingTalkProvisionExecuteResult struct {
 	UserID          int64
 	Username        string
 	InitialPassword string
+	Email           string
+	EmailGenerated  bool
 }
 
 type dingTalkProvisionContext struct {
@@ -304,6 +309,8 @@ func executeDingTalkProvisionItem(ctx context.Context, doer *user_model.User, ro
 		}
 		var userID int64
 		username := row.ProposedUsername
+		var createdEmail string
+		var emailGenerated bool
 		err = withOrganizationWrite(ctx, func(ctx context.Context) error {
 			if err := requireDingTalkProvisionIdle(ctx); err != nil {
 				return err
@@ -315,7 +322,12 @@ func executeDingTalkProvisionItem(ctx context.Context, doer *user_model.User, ro
 			if employee.PLMUserID != nil && *employee.PLMUserID > 0 {
 				return invalidOrg("该钉钉人员已绑定账号，请重新预览")
 			}
-			email := strings.TrimSpace(employee.Email)
+			email, generatedMail, err := resolveDingTalkProvisionEmail(employee.OrganizationEmployee)
+			if err != nil {
+				return err
+			}
+			emailGenerated = generatedMail
+			createdEmail = email
 			user := &user_model.User{
 				Name:               username,
 				Email:              email,
@@ -345,7 +357,13 @@ func executeDingTalkProvisionItem(ctx context.Context, doer *user_model.User, ro
 		result.UserID = userID
 		result.Username = username
 		result.InitialPassword = generated
-		result.Reason = "已创建账号并绑定，首次登录须修改密码"
+		result.Email = createdEmail
+		result.EmailGenerated = emailGenerated
+		if emailGenerated {
+			result.Reason = "已创建账号并绑定。邮箱为系统生成的占位邮箱 " + createdEmail + "，仅用于开户，请用钉钉登录。首次登录须修改密码"
+		} else {
+			result.Reason = "已创建账号并绑定，首次登录须修改密码"
+		}
 		return result
 	default:
 		result.Reason = "不支持的执行分类"
@@ -451,17 +469,14 @@ func classifyDingTalkProvisionEmployee(ctx context.Context, pc *dingTalkProvisio
 		}
 		return row, nil
 	}
-	email := row.Email
-	if email == "" {
+	email, emailGenerated, err := resolveDingTalkProvisionEmail(employee)
+	if err != nil {
 		row.Category = DingTalkProvisionConflict
-		row.Reason = "钉钉未提供邮箱，无法创建账号"
+		row.Reason = err.Error()
 		return row, nil
 	}
-	if !validation.IsEmailAddressValid(email) {
-		row.Category = DingTalkProvisionConflict
-		row.Reason = "钉钉邮箱格式无效，无法创建账号"
-		return row, nil
-	}
+	row.Email = email
+	row.EmailGenerated = emailGenerated
 	existing, err := findProvisionUserByEmail(ctx, email)
 	if err != nil {
 		return nil, err
@@ -485,7 +500,11 @@ func classifyDingTalkProvisionEmployee(ctx context.Context, pc *dingTalkProvisio
 		row.SuggestedUserID = existing.ID
 		row.SuggestedUsername = existing.Name
 		row.SuggestedFullName = existing.FullName
-		row.Reason = "邮箱与已有账号完全一致，须由管理员确认后绑定"
+		if emailGenerated {
+			row.Reason = "系统生成的占位邮箱与已有账号完全一致，须由管理员确认后绑定"
+		} else {
+			row.Reason = "邮箱与已有账号完全一致，须由管理员确认后绑定"
+		}
 		return row, nil
 	}
 	username, reason := proposeDingTalkProvisionUsername(employee)
@@ -505,8 +524,83 @@ func classifyDingTalkProvisionEmployee(ctx context.Context, pc *dingTalkProvisio
 	}
 	row.Category = DingTalkProvisionCreateAndBind
 	row.ProposedUsername = username
-	row.Reason = "将创建新账号并绑定"
+	if emailGenerated {
+		row.Reason = "将创建新账号并绑定。钉钉未提供有效工作邮箱，将使用系统生成的占位邮箱 " + email + "，仅用于开户，请用钉钉登录"
+	} else {
+		row.Reason = "将创建新账号并绑定"
+	}
 	return row, nil
+}
+
+const dingTalkPlaceholderEmailDomain = "dingtalk.invalid"
+
+// resolveDingTalkProvisionEmail returns a usable mailbox for account creation.
+// A valid DingTalk address is kept; otherwise a stable placeholder at
+// dingtalk.invalid is derived from the DingTalk userid, job number, or
+// employee id, so the same person gets the same address on every preview
+// and execute. The placeholder is only an account identifier; the person
+// should sign in with DingTalk.
+func resolveDingTalkProvisionEmail(employee *odm_model.OrganizationEmployee) (string, bool, error) {
+	if employee == nil {
+		return "", false, fmt.Errorf("人员无效")
+	}
+	email := strings.TrimSpace(employee.Email)
+	if email != "" && validation.IsEmailAddressValid(email) {
+		return email, false, nil
+	}
+	placeholder, err := dingTalkProvisionPlaceholderEmail(employee)
+	if err != nil {
+		return "", true, err
+	}
+	return placeholder, true, nil
+}
+
+func dingTalkProvisionPlaceholderEmail(employee *odm_model.OrganizationEmployee) (string, error) {
+	if employee == nil {
+		return "", fmt.Errorf("人员无效")
+	}
+	local := dingTalkPlaceholderEmailLocal(employee.ExternalUserID)
+	if local == "" {
+		local = dingTalkPlaceholderEmailLocal(employee.JobNumber)
+	}
+	if local == "" && employee.ID > 0 {
+		local = fmt.Sprintf("emp%d", employee.ID)
+	}
+	if local == "" {
+		return "", fmt.Errorf("钉钉未提供有效工作邮箱，且缺少可用于生成占位邮箱的钉钉账号、工号和人员编号")
+	}
+	email := "dt." + local + "@" + dingTalkPlaceholderEmailDomain
+	if !validation.IsEmailAddressValid(email) {
+		return "", fmt.Errorf("无法生成有效的占位邮箱")
+	}
+	return email, nil
+}
+
+func dingTalkPlaceholderEmailLocal(raw string) string {
+	raw = strings.ToLower(strings.TrimSpace(raw))
+	var b strings.Builder
+	lastSep := false
+	for _, r := range raw {
+		ok := (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9')
+		if ok {
+			b.WriteRune(r)
+			lastSep = false
+			continue
+		}
+		if b.Len() == 0 || lastSep {
+			continue
+		}
+		if r == '-' || r == '_' || r == '.' {
+			b.WriteByte('-')
+			lastSep = true
+		}
+	}
+	local := strings.Trim(b.String(), "-")
+	if len(local) > 48 {
+		local = local[:48]
+		local = strings.Trim(local, "-")
+	}
+	return local
 }
 
 func proposeDingTalkProvisionUsername(employee *odm_model.OrganizationEmployee) (string, string) {

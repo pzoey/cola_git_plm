@@ -107,7 +107,7 @@
 						</td>
 						<td>{{if .Name}}{{.Name}}{{else}}—{{end}}</td>
 						<td><code>{{.ExternalUserID}}</code>{{if .JobNumber}} / {{.JobNumber}}{{end}}</td>
-						<td>{{if .Email}}{{.Email}}{{else}}—{{end}}</td>
+						<td>{{if .Email}}<code>{{.Email}}</code>{{if .EmailGenerated}} <span class="ui mini basic label">系统生成占位邮箱</span>{{end}}{{else}}—{{end}}</td>
 						<td>{{if .DepartmentNames}}{{StringUtils.Join .DepartmentNames "、"}}{{else}}—{{end}}</td>
 						<td>{{.CategoryLabel}}</td>
 						<td>
