@@ -42,7 +42,7 @@
 						{{range .Executors}}<option value="{{.Key}}" {{if eq .Key $.Filter.ExecutorKey}}selected{{end}}>{{.Key}}</option>{{end}}
 					</select>
 				</div>
-				<div class="two wide field"><label>需求ID</label><input type="number" min="0" name="requirement_id" value="{{if .Filter.RequirementID}}{{.Filter.RequirementID}}{{end}}"></div>
+				<div class="two wide field"><label>工作事项ID</label><input type="number" min="0" name="requirement_id" value="{{if .Filter.RequirementID}}{{.Filter.RequirementID}}{{end}}"></div>
 				<div class="two wide field"><label>任务ID</label><input type="number" min="0" name="task_id" value="{{if .Filter.TaskID}}{{.Filter.TaskID}}{{end}}"></div>
 				<div class="three wide field"><label>&nbsp;</label><button class="ui primary button" type="submit">筛选</button></div>
 			</div>

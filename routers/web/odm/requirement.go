@@ -94,8 +94,8 @@ func requirementListRows(ctx *context.Context, items []*odm_model.ProjectRequire
 
 func RequirementNew(ctx *context.Context) {
 	input := odm_service.RequirementInput{
-		OwnerID: ctx.Doer.ID, RequirementTypeID: ctx.FormInt64("work_item_type_id"), LeadID: ctx.FormInt64("lead_id"),
-		Nature: ctx.FormTrim("nature"), SourceRequirementID: ctx.FormInt64("source_work_item_id"),
+		OwnerID: ctx.Doer.ID, RequirementTypeID: ctx.FormInt64("requirement_type_id"), LeadID: ctx.FormInt64("lead_id"),
+		Nature: ctx.FormTrim("nature"), SourceRequirementID: ctx.FormInt64("source_requirement_id"),
 	}
 	if projectID := ctx.FormInt64("project_id"); projectID > 0 {
 		if !requireProjectMembership(ctx, projectID) {

@@ -145,7 +145,7 @@ func TaskNew(ctx *context.Context) {
 func loadTaskNewRequirementAndCategory(ctx *context.Context) bool {
 	requirementID, _ := ctx.Data["FormRequirementID"].(int64)
 	if ctx.Data["FormRequirementID"] == nil {
-		requirementID = ctx.FormInt64("work_item_id")
+		requirementID = ctx.FormInt64("requirement_id")
 		ctx.Data["FormRequirementID"] = requirementID
 		ctx.Data["FormLockedRequirement"] = requirementID > 0
 	}
@@ -226,7 +226,7 @@ func TaskCreate(ctx *context.Context) {
 	versionID := ctx.FormInt64("product_version_id")
 	assigneeName := ctx.FormTrim("assignee_name")
 
-	requirementID := ctx.FormInt64("work_item_id")
+	requirementID := ctx.FormInt64("requirement_id")
 	taskTypeID := ctx.FormInt64("task_type_id")
 	task, err := createManualProjectTask(ctx, title, taskType, dueAt, leadID, projectID, productID, versionID, assigneeName)
 	if err != nil {
@@ -318,7 +318,7 @@ func createManualProjectTask(
 	if title == "" {
 		return nil, fmt.Errorf("任务标题不能为空")
 	}
-	if ctx.FormInt64("work_item_id") <= 0 {
+	if ctx.FormInt64("requirement_id") <= 0 {
 		return nil, fmt.Errorf("任务必须关联一个需求，请先选择或新建需求")
 	}
 	if ctx.FormInt64("task_type_id") <= 0 && taskType == "" {
@@ -344,7 +344,7 @@ func createManualProjectTask(
 		ResultText:         ctx.FormTrim("result_text"),
 		TaskType:           taskType,
 		TaskTypeID:         ctx.FormInt64("task_type_id"),
-		RequirementID:      ctx.FormInt64("work_item_id"),
+		RequirementID:      ctx.FormInt64("requirement_id"),
 		LeadID:             leadID,
 		ProjectID:          projectID,
 		ProductID:          productID,

@@ -55,7 +55,7 @@ func readLeadFields(ctx *context.Context) odm_service.LeadInput {
 	return odm_service.LeadInput{
 		Name:                ctx.FormTrim("name"),
 		CustomerID:          ctx.FormInt64("customer_id"),
-		RequirementID:       ctx.FormInt64("work_item_id"),
+		RequirementID:       ctx.FormInt64("requirement_id"),
 		ProjectID:           ctx.FormInt64("project_id"),
 		ProductID:           ctx.FormInt64("product_id"),
 		SalesExpectation:    ctx.FormTrim("sales_expectation"),
@@ -461,7 +461,7 @@ func LeadDelete(ctx *context.Context) {
 // of the same customer to the lead; the service refuses owned requirements.
 func LeadRequirementLink(ctx *context.Context) {
 	id := ctx.PathParamInt64("id")
-	if err := odm_service.LinkRequirementToLead(ctx, ctx.Doer, ctx.FormInt64("work_item_id"), id); err != nil {
+	if err := odm_service.LinkRequirementToLead(ctx, ctx.Doer, ctx.FormInt64("requirement_id"), id); err != nil {
 		ctx.Flash.Error(err.Error())
 	} else {
 		ctx.Flash.Success("已关联工作事项")
@@ -473,7 +473,7 @@ func LeadRequirementLink(ctx *context.Context) {
 // with several leads; the service refuses to remove the only link.
 func LeadRequirementUnlink(ctx *context.Context) {
 	id := ctx.PathParamInt64("id")
-	if err := odm_service.UnlinkRequirementFromLead(ctx, ctx.Doer, ctx.PathParamInt64("work_item_id"), id); err != nil {
+	if err := odm_service.UnlinkRequirementFromLead(ctx, ctx.Doer, ctx.PathParamInt64("requirement_id"), id); err != nil {
 		ctx.Flash.Error(err.Error())
 	} else {
 		ctx.Flash.Success("已解除与需求的关联")

@@ -310,7 +310,7 @@ func TaskUpdate(ctx *context.Context) {
 		AcceptanceCriteria: ctx.FormTrim("acceptance_criteria"),
 		ResultText:         ctx.FormTrim("result_text"),
 		TaskType:           taskType,
-		RequirementID:      ctx.FormInt64("work_item_id"),
+		RequirementID:      ctx.FormInt64("requirement_id"),
 		LeadID:             leadID,
 		ProductID:          productID,
 		ProductVersionID:   versionID,

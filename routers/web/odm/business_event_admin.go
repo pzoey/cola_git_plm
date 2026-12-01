@@ -56,7 +56,7 @@ func AdminBusinessEvents(ctx *context.Context) {
 		Status:        ctx.FormTrim("status"),
 		EventType:     ctx.FormTrim("event_type"),
 		ExecutorKey:   ctx.FormTrim("executor"),
-		RequirementID: ctx.FormInt64("work_item_id"),
+		RequirementID: ctx.FormInt64("requirement_id"),
 		TaskID:        ctx.FormInt64("task_id"),
 		Page:          page,
 		PageSize:      adminBusinessEventPageSize,
@@ -124,7 +124,7 @@ func AdminBusinessEvents(ctx *context.Context) {
 			values.Set("executor", opts.ExecutorKey)
 		}
 		if opts.RequirementID > 0 {
-			values.Set("work_item_id", strconv.FormatInt(opts.RequirementID, 10))
+			values.Set("requirement_id", strconv.FormatInt(opts.RequirementID, 10))
 		}
 		if opts.TaskID > 0 {
 			values.Set("task_id", strconv.FormatInt(opts.TaskID, 10))

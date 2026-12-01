@@ -214,14 +214,14 @@ func productVersionCommonFields() []*FieldCatalogEntry {
 var schemaReservedKeys = map[string][]string{
 	odm_model.SchemaObjectRequirement: {
 		"id", "requirement_code", "customer_id", "project_id", "product_version_id", "title", "description",
-		"description_format", "expected_result", "acceptance_criteria", "requirement_type", "work_item_type_id",
+		"description_format", "expected_result", "acceptance_criteria", "requirement_type", "requirement_type_id",
 		"owner_id", "status", "internal_review_status", "customer_confirm_status", "source_type",
 		"source_mail_message_id", "source_note", "is_approved", "created_by", "created_at", "updated_at",
 		"ext_json", "schema_version", "priority", "expected_completion_at", "approval_status", "updated_by",
 	},
 	odm_model.SchemaObjectTask: {
 		"id", "task_code", "task_title", "description", "work_goal", "acceptance_criteria", "result_text",
-		"task_type", "task_type_id", "work_item_id", "project_id", "lead_id", "product_id", "product_version_id",
+		"task_type", "task_type_id", "requirement_id", "project_id", "lead_id", "product_id", "product_version_id",
 		"branch_name", "business_type", "business_id", "initiator_id", "assignee_id", "task_status",
 		"workflow_instance_id", "started_at", "due_at", "completed_at", "is_approved", "created_at", "updated_at",
 		"ext_json", "schema_version", "priority", "approval_status", "released_at", "released_by",

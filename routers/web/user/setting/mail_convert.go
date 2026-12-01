@@ -188,7 +188,7 @@ func prepareFollowupOptions(ctx *context.Context) bool {
 	ctx.Data["Requirements"] = requirements
 	ctx.Data["RequirementFollowupTypes"] = types
 	if ctx.Data["FormRequirementID"] == nil {
-		ctx.Data["FormRequirementID"] = ctx.FormInt64("work_item_id")
+		ctx.Data["FormRequirementID"] = ctx.FormInt64("requirement_id")
 	}
 	if ctx.Data["FormFollowupTypeID"] == nil {
 		ctx.Data["FormFollowupTypeID"] = ctx.FormInt64("followup_type_id")
@@ -233,7 +233,7 @@ func MailToFollowupPost(ctx *context.Context) {
 		ctx.NotFound()
 		return
 	}
-	requirementID := ctx.FormInt64("work_item_id")
+	requirementID := ctx.FormInt64("requirement_id")
 	requirement, err := odm_model.GetProjectRequirementByID(ctx, requirementID)
 	if err != nil {
 		ctx.Data["ErrorMsg"] = "请选择有效工作事项"

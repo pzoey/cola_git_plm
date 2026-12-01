@@ -24,7 +24,7 @@ func readRequirementFields(ctx *context.Context) odm_service.RequirementInput {
 		CustomerID: ctx.FormInt64("customer_id"), ProjectID: ctx.FormInt64("project_id"),
 		ProductVersionID: ctx.FormInt64("product_version_id"), Title: ctx.FormTrim("title"),
 		Description: ctx.FormTrim("description"), DescriptionFormat: ctx.FormTrim("description_format"), ExpectedResult: ctx.FormTrim("expected_result"),
-		AcceptanceCriteria: ctx.FormTrim("acceptance_criteria"), RequirementTypeID: ctx.FormInt64("work_item_type_id"),
+		AcceptanceCriteria: ctx.FormTrim("acceptance_criteria"), RequirementTypeID: ctx.FormInt64("requirement_type_id"),
 		Priority: ctx.FormTrim("priority"), ExpectedCompletionDate: ctx.FormTrim("expected_completion_date"),
 		SourceType: ctx.FormTrim("source_type"), CreatedBy: ctx.Doer.ID,
 		SubmitToken: ctx.FormString("submit_token"),
@@ -33,7 +33,7 @@ func readRequirementFields(ctx *context.Context) odm_service.RequirementInput {
 		// read on create.
 		Process: odm_service.ReadRequirementProcessSelection(requirementPostedForm(ctx)),
 		LeadID:  ctx.FormInt64("lead_id"),
-		Nature:  ctx.FormTrim("nature"), SourceRequirementID: ctx.FormInt64("source_work_item_id"),
+		Nature:  ctx.FormTrim("nature"), SourceRequirementID: ctx.FormInt64("source_requirement_id"),
 		// T09: the BOM lines to quote, chosen on the create page of a lead.
 		BOMIDs: readInquiryBOMIDs(requirementPostedForm(ctx)),
 	}
