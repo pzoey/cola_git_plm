@@ -412,8 +412,8 @@
 {{if and (not .IsEdit) .InquiryBOM}}{{template "odm/material_media_preview" .}}{{end}}
 
 <style>
-.odm-requirement-new-page .odm-requirement-new-container{max-width:1040px}
-.odm-requirement-new-page .odm-requirement-new-form{max-width:980px}
+.odm-requirement-new-page .odm-requirement-new-container{max-width:min(1040px,100%)}
+.odm-requirement-new-page .odm-requirement-new-form{max-width:min(980px,100%)}
 .odm-requirement-new-page .odm-project-new-actions{display:flex;justify-content:flex-end;gap:10px;padding-top:4px}
 .odm-requirement-new-page .odm-project-new-actions .button{margin:0}
 .odm-requirement-new-page .odm-project-new-help{margin-top:6px;color:var(--color-text-light-2);font-size:12px;line-height:1.5}

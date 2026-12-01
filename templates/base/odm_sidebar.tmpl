@@ -16,7 +16,12 @@
 <style>
 .odm-shell{display:grid;grid-template-columns:200px minmax(0,1fr);align-items:stretch}
 .odm-shell.is-collapsed{grid-template-columns:56px minmax(0,1fr)}
-.odm-shell-main{min-width:0;min-height:0}
+.odm-shell-main{min-width:0;min-height:0;container-type:inline-size;container-name:odm-main}
+/* Main column content follows the sidebar width; list pages keep their own padding. */
+.odm-shell-main .ui.container{box-sizing:border-box;width:auto;max-width:min(1280px,calc(100% - 2 * var(--page-margin-x)))}
+.odm-shell-main .odm-project-detail-page>.ui.container{max-width:min(1440px,calc(100% - 2 * var(--page-margin-x)))}
+.odm-shell-main .odm-project-list-page>.odm-project-list-container,.odm-shell-main .odm-project-list-container{width:100%;max-width:min(1440px,100%)}
+.odm-shell-main .odm-project-new-container{max-width:min(880px,100%)}
 .odm-sidebar{box-sizing:border-box;min-height:0;height:100%;overflow-x:hidden;overflow-y:auto;padding:10px 8px;border-right:1px solid var(--color-secondary);background:var(--color-box-body);color:var(--color-text)}
 .odm-sidebar-head{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:32px;margin-bottom:6px;padding:0 2px 0 10px}
 .odm-sidebar-title{overflow:hidden;color:var(--color-text-light-2);font-size:12px;font-weight:600;white-space:nowrap;text-overflow:ellipsis}
@@ -51,6 +56,22 @@
 @media (max-width:767.98px){
 	.odm-shell,.odm-shell.is-collapsed{display:block}
 	.odm-sidebar{display:none}
+}
+@container odm-main (max-width:992px){
+	.odm-shell-main .odm-layout,
+	.odm-shell-main .odm-project-detail-page .odm-layout{grid-template-columns:minmax(0,1fr)}
+	.odm-shell-main .odm-layout-side{order:2}
+	.odm-shell-main .odm-layout-main{order:1}
+}
+@container odm-main (max-width:900px){
+	.odm-shell-main .odm-product-detail-page .odm-product-detail-layout{grid-template-columns:minmax(0,1fr)}
+	.odm-shell-main .odm-project-filter-controls{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+	.odm-shell-main .odm-project-search{grid-column:1/-1}
+}
+@container odm-main (max-width:600px){
+	.odm-shell-main .odm-project-filter-controls,
+	.odm-shell-main .odm-project-list-page .odm-project-filter-controls{grid-template-columns:minmax(0,1fr)}
+	.odm-shell-main .odm-project-search{grid-column:auto}
 }
 </style>
 <aside class="odm-sidebar" aria-label="{{$side.Name}}菜单">
