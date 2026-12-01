@@ -1,0 +1,6 @@
+{{/* Expects the page context (with .Page). Optional .ListPaginationLabel. */}}
+{{if and .Page .Page.Paginator (gt .Page.Paginator.TotalPages 1)}}
+	<nav class="odm-project-pagination" aria-label="{{if .ListPaginationLabel}}{{.ListPaginationLabel}}{{else}}列表分页{{end}}">
+		{{template "base/paginate" .}}
+	</nav>
+{{end}}

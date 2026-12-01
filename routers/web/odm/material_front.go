@@ -50,11 +50,13 @@ func FrontMaterialList(ctx *context.Context) {
 	ctx.Data["Materials"] = materials
 	ctx.Data["Keyword"] = keyword
 	ctx.Data["Total"] = total
+	ctx.Data["ListPaginationLabel"] = "物料列表分页"
 	ctx.Data["Page"] = context.NewPagerBuilder(ctx).
 		TotalCount(total).
 		PerPageLimit(pageSize).
 		CurPage(page).
 		Build()
+	rememberListQuery(ctx, "/odm/materials", listReturnCookieMaterials)
 	ctx.HTML(http.StatusOK, tplFrontMaterialList)
 }
 
@@ -70,6 +72,7 @@ func FrontMaterialDetail(ctx *context.Context) {
 		ctx.NotFound()
 		return
 	}
+	assignListReturnURL(ctx, "/odm/materials", listReturnCookieMaterials)
 	attributes, err := odm_service.MaterialAttributeDisplays(ctx, material)
 	if err != nil {
 		ctx.ServerErrorAuto(err)

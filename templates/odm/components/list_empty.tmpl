@@ -1,0 +1,12 @@
+{{/* Compact list empty state. Pass Icon, Title, Desc, and optional ActionHref/ActionLabel or SecondaryHref/SecondaryLabel. */}}
+<div class="odm-project-empty">
+	{{if .Icon}}<div class="odm-project-empty-icon" aria-hidden="true">{{svg .Icon 24}}</div>{{end}}
+	{{if .Title}}<h3>{{.Title}}</h3>{{end}}
+	{{if .Desc}}<p>{{.Desc}}</p>{{end}}
+	{{if and .ActionHref .ActionLabel}}
+		<a class="odm-project-primary-button" href="{{.ActionHref}}">{{if .ActionIcon}}{{svg .ActionIcon}} {{end}}{{.ActionLabel}}</a>
+	{{end}}
+	{{if and .SecondaryHref .SecondaryLabel}}
+		<a class="odm-project-secondary-button" href="{{.SecondaryHref}}">{{.SecondaryLabel}}</a>
+	{{end}}
+</div>

@@ -36,7 +36,7 @@
     {{template "base/alert" .}}
     <nav class="odm-breadcrumb" aria-label="面包屑">
       <a href="{{AppSubUrl}}/odm">工作台</a><span class="sep" aria-hidden="true">/</span>
-      <a href="{{AppSubUrl}}/odm/customers">客户库</a><span class="sep" aria-hidden="true">/</span>
+      <a href="{{.ListReturnURL}}">客户库</a><span class="sep" aria-hidden="true">/</span>
       <span aria-current="page">{{.Customer.CustomerName}}</span>
     </nav>
 

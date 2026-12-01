@@ -216,11 +216,13 @@ func FrontCustomerList(ctx *context.Context) {
 	ctx.Data["Customers"] = customers
 	ctx.Data["Keyword"] = keyword
 	ctx.Data["Total"] = total
+	ctx.Data["ListPaginationLabel"] = "客户列表分页"
 	ctx.Data["Page"] = context.NewPagerBuilder(ctx).
 		TotalCount(total).
 		PerPageLimit(pageSize).
 		CurPage(page).
 		Build()
+	rememberListQuery(ctx, "/odm/customers", listReturnCookieCustomers)
 	ctx.HTML(http.StatusOK, tplCustomerList)
 }
 
@@ -236,6 +238,7 @@ func FrontCustomerDetail(ctx *context.Context) {
 		ctx.NotFound()
 		return
 	}
+	assignListReturnURL(ctx, "/odm/customers", listReturnCookieCustomers)
 
 	projects, err := odm_service.ListCustomerProjects(ctx, customer)
 	if err != nil {

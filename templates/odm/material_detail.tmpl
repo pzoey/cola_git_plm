@@ -7,7 +7,7 @@
 		<nav class="odm-breadcrumb" aria-label="面包屑">
 			<a href="{{AppSubUrl}}/odm">工作台</a>
 			<span class="sep">/</span>
-			<a href="{{AppSubUrl}}/odm/materials">物料库</a>
+			<a href="{{.ListReturnURL}}">物料库</a>
 			<span class="sep">/</span>
 			<span>{{.Material.MaterialName}}</span>
 		</nav>
@@ -27,7 +27,7 @@
 			<div class="odm-page-actions">
 				{{with .MaterialOpenInquiry}}<a class="ui primary button" href="{{AppSubUrl}}/odm/inquiries/{{.ID}}">继续询价</a>{{end}}
 				<a class="ui {{if not .MaterialOpenInquiry}}primary {{end}}button" href="{{AppSubUrl}}/odm/materials/{{.Material.ID}}/inquiries/new">发起询价</a><a class="ui button" href="{{AppSubUrl}}/odm/materials/{{.Material.ID}}/edit">维护物料</a>
-<a class="ui button" href="{{AppSubUrl}}/odm/materials">返回物料库</a>
+<a class="ui button" href="{{.ListReturnURL}}">返回物料库</a>
 			</div>
 		</div>
 
