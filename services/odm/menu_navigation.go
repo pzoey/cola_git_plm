@@ -280,7 +280,10 @@ func buildNavigationNodes(nodes []*MenuTreeNode, isSiteAdmin bool, activeCode st
 
 func hasActiveNode(nodes []*NavigationNode) bool {
 	for _, node := range nodes {
-		if node.Active {
+		if node == nil {
+			continue
+		}
+		if node.Active || hasActiveNode(node.Children) {
 			return true
 		}
 	}

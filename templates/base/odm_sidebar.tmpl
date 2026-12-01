@@ -7,14 +7,17 @@
   a class; the page, its query and its page number stay as they are.
   Rendered by base/head inside .odm-shell; hidden at the narrow breakpoint, where
   the top bar menu carries the same pages.
+  Desktop business pages keep the top bar and side menu visible. The main column
+  scrolls; a long side menu scrolls on its own. A directory under the current
+  group lists its pages. Breadcrumbs stick to the top of the main column.
 */}}
 {{$side := ctx.RootData.ODMSideGroup}}
 {{$collapsed := ctx.RootData.ODMSidebarCollapsed}}
 <style>
-.odm-shell{display:grid;grid-template-columns:200px minmax(0,1fr);align-items:start}
+.odm-shell{display:grid;grid-template-columns:200px minmax(0,1fr);align-items:stretch}
 .odm-shell.is-collapsed{grid-template-columns:56px minmax(0,1fr)}
-.odm-shell-main{min-width:0}
-.odm-sidebar{position:sticky;top:0;box-sizing:border-box;min-height:calc(100vh - 49px);max-height:100vh;overflow-x:hidden;overflow-y:auto;padding:10px 8px;border-right:1px solid #e5e9f2;background:#fff;color:#334155;color-scheme:light}
+.odm-shell-main{min-width:0;min-height:0}
+.odm-sidebar{box-sizing:border-box;min-height:0;height:100%;overflow-x:hidden;overflow-y:auto;padding:10px 8px;border-right:1px solid #e5e9f2;background:#fff;color:#334155;color-scheme:light}
 .odm-sidebar-head{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:32px;margin-bottom:6px;padding:0 2px 0 10px}
 .odm-sidebar-title{overflow:hidden;color:#7a8599;font-size:12px;font-weight:600;white-space:nowrap;text-overflow:ellipsis}
 .odm-sidebar-toggle{display:inline-flex;flex:0 0 28px;align-items:center;justify-content:center;width:28px;height:28px;padding:0;border:1px solid transparent;border-radius:6px;background:transparent;color:#64748b;cursor:pointer}
@@ -25,14 +28,27 @@
 .odm-sidebar-item.active{background:#eef0ff;color:#4338ca;font-weight:600}
 .odm-sidebar-item-icon{display:inline-flex;flex:0 0 16px;align-items:center;justify-content:center}
 .odm-sidebar-item-label{overflow:hidden;text-overflow:ellipsis}
+.odm-sidebar-dir{margin:4px 0 2px}
+.odm-sidebar-dir-title{display:flex;align-items:center;gap:10px;min-height:28px;padding:0 10px;color:#7a8599;font-size:11px;font-weight:600;letter-spacing:.02em;white-space:nowrap}
+.odm-sidebar-dir-list{display:flex;flex-direction:column;gap:2px;margin:0;padding:0;list-style:none}
 .odm-sidebar a:focus-visible,.odm-sidebar button:focus-visible{outline:2px solid #818cf8;outline-offset:1px}
 .odm-sidebar-icon-expand{display:none}
 .odm-shell.is-collapsed .odm-sidebar-icon-expand{display:inline-flex}
 .odm-shell.is-collapsed .odm-sidebar-icon-collapse{display:none}
 .odm-shell.is-collapsed .odm-sidebar-head{justify-content:center;padding:0}
 .odm-shell.is-collapsed .odm-sidebar-item{justify-content:center;gap:0;padding:0}
+.odm-shell.is-collapsed .odm-sidebar-dir{margin:2px 0}
+.odm-shell.is-collapsed .odm-sidebar-dir-title,
 .odm-shell.is-collapsed .odm-sidebar-title,
 .odm-shell.is-collapsed .odm-sidebar-item-label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (min-width:768px){
+	body:has(.odm-app){overflow:hidden}
+	.odm-app{display:flex;flex-direction:column;flex:1 1 auto;min-height:0;overflow:hidden}
+	.odm-app #navbar{flex:0 0 auto;z-index:200}
+	.odm-app .odm-shell{flex:1 1 auto;min-height:0;overflow:hidden}
+	.odm-app .odm-shell-main{overflow:auto}
+	.odm-app .odm-shell-main .odm-breadcrumb{position:sticky;top:0;z-index:40;margin-bottom:12px;padding-top:8px;padding-bottom:8px;background:var(--color-body,#fff)}
+}
 @media (max-width:767.98px){
 	.odm-shell,.odm-shell.is-collapsed{display:block}
 	.odm-sidebar{display:none}
@@ -55,6 +71,25 @@
 							<span class="odm-sidebar-item-icon" aria-hidden="true">{{if $node.Icon}}{{svg $node.Icon 16}}{{else}}{{svg "octicon-dot-fill" 16}}{{end}}</span>
 							<span class="odm-sidebar-item-label">{{$node.Name}}</span>
 						</a>
+					</li>
+				{{else if $node.IsGroup}}
+					<li class="odm-sidebar-dir{{if $node.Active}} is-active{{end}}">
+						<div class="odm-sidebar-dir-title">
+							<span class="odm-sidebar-item-icon" aria-hidden="true">{{if $node.Icon}}{{svg $node.Icon 16}}{{else}}{{svg "octicon-file-directory" 16}}{{end}}</span>
+							<span class="odm-sidebar-item-label">{{$node.Name}}</span>
+						</div>
+						<ul class="odm-sidebar-dir-list">
+							{{range $child := $node.Children}}
+								{{if $child.HasPage}}
+									<li>
+										<a class="odm-sidebar-item{{if $child.Active}} active{{end}}" href="{{AppSubUrl}}{{$child.Path}}" aria-label="{{$child.Name}}" data-tooltip-content="{{$child.Name}}" data-tooltip-placement="right"{{if $child.Active}} aria-current="page"{{end}}>
+											<span class="odm-sidebar-item-icon" aria-hidden="true">{{if $child.Icon}}{{svg $child.Icon 16}}{{else}}{{svg "octicon-dot-fill" 16}}{{end}}</span>
+											<span class="odm-sidebar-item-label">{{$child.Name}}</span>
+										</a>
+									</li>
+								{{end}}
+							{{end}}
+						</ul>
 					</li>
 				{{end}}
 			{{end}}
