@@ -1,0 +1,99 @@
+{{/* Shared ODM page header (docs/cola_plm_doc/05_ODM前端组件规范.md).
+     Style only: include once after base/head. Markup is written on the page.
+
+     Title bar:
+       <div class="ui top attached header flex-left-right odm-page-head">
+         <h1 class="odm-page-head-title" id="...">标题</h1>
+         <div class="odm-page-head-actions">可选按钮、返回链接</div>
+       </div>
+     Optional description / detail meta (omit the whole block when empty):
+       <div class="ui attached segment odm-page-head-desc">
+         <p class="odm-page-desc">说明</p>
+       </div>
+     List pages usually omit the actions slot; the create button stays in the
+     list toolbar. Product list is the exception: create stays in the header.
+     Detail and form pages put actions and a back link on the right. */}}
+<style>
+.odm-page-head.ui.attached.header,
+.odm-page-head.ui.top.attached.header,
+.odm-page-head.ui.top.attached.header:first-child{
+	margin-top:0;
+	color:var(--color-text);
+	background:var(--color-box-header);
+	border:1px solid var(--color-secondary);
+	border-radius:0.28571429rem;
+	box-shadow:none;
+	position:static;
+}
+.odm-page-head.ui.top.attached.header{
+	margin-bottom:16px;
+	padding:0.78571429rem 1rem;
+}
+.odm-page-head.ui.top.attached.header:has(+ .odm-page-head-desc){
+	margin-bottom:0;
+	border-bottom-left-radius:0;
+	border-bottom-right-radius:0;
+}
+.odm-page-head .odm-page-head-title{
+	margin:0;
+	min-width:0;
+	flex:1;
+	font-size:1.15rem;
+	font-weight:var(--font-weight-medium);
+	line-height:1.35;
+	color:var(--color-text);
+	overflow-wrap:anywhere;
+}
+.odm-page-head .odm-page-head-actions{
+	display:flex;
+	flex-wrap:wrap;
+	align-items:center;
+	justify-content:flex-end;
+	gap:8px;
+	margin-left:auto;
+}
+.odm-page-head .odm-page-head-actions .ui.button,
+.odm-page-head .odm-page-head-actions form{
+	margin:0;
+}
+.odm-page-head-desc.ui.attached.segment{
+	margin:0 0 16px;
+	padding:0.75rem 1rem;
+	color:var(--color-text);
+	background:var(--color-box-body);
+	border:1px solid var(--color-secondary);
+	border-top:none;
+	border-radius:0 0 0.28571429rem 0.28571429rem;
+	box-shadow:none;
+	position:static;
+}
+.odm-page-head-desc .odm-page-desc,
+.odm-page-head-desc>p{
+	margin:0;
+	color:var(--color-text-light-2);
+	font-size:13px;
+	line-height:1.6;
+}
+.odm-engineering-page .odm-page-head.ui.attached.header,
+.odm-engineering-page .odm-page-head.ui.top.attached.header{
+	border-radius:0.28571429rem;
+	box-shadow:none;
+	border-color:var(--color-secondary);
+	background:var(--color-box-header);
+}
+.odm-engineering-page .odm-page-head.ui.top.attached.header:has(+ .odm-page-head-desc){
+	border-radius:0.28571429rem 0.28571429rem 0 0;
+}
+.odm-engineering-page .odm-page-head-desc.ui.attached.segment,
+.odm-engineering-page .odm-page-head-desc.ui.segment{
+	border-radius:0 0 0.28571429rem 0.28571429rem;
+	border:1px solid var(--color-secondary);
+	border-top:none;
+	background:var(--color-box-body);
+	color:var(--color-text);
+}
+@media (max-width:767.98px){
+	.odm-page-head.ui.top.attached.header{align-items:flex-start}
+	.odm-page-head .odm-page-head-actions{justify-content:flex-start;width:100%;margin-left:0}
+}
+</style>

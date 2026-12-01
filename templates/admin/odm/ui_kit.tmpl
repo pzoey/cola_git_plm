@@ -3,6 +3,7 @@
      Fixed sample data only; switch the theme to check light and dark mode.
      Add every new or changed component here as well. */}}
 {{template "odm/components/list_style" .}}
+{{template "odm/components/page_header" .}}
 {{template "odm/components/form_style" .}}
 {{template "odm/components/detail_blocks_style" .}}
 {{template "odm/detail_compact_style" .}}
@@ -24,15 +25,12 @@
 		</nav>
 	</div>
 
-	<h4 class="ui top attached header" id="odm-ui-kit-list">列表：list_style、list_empty、list_pagination</h4>
+	<h4 class="ui top attached header" id="odm-ui-kit-list">列表：page_header、list_style、list_empty、list_pagination</h4>
 	<div class="ui attached segment">
 		<div class="odm-project-list-page odm-compact-list-page odm-ui-kit-frame">
-			<nav class="odm-breadcrumb" aria-label="面包屑">
-				<span class="odm-breadcrumb-group">销售管理</span>
-				<span class="sep" aria-hidden="true">/</span>
-				<span aria-current="page">示例列表</span>
-			</nav>
-			<h1 class="odm-page-title">示例列表</h1>
+			<div class="ui top attached header flex-left-right odm-page-head">
+				<h1 class="odm-page-head-title">示例列表</h1>
+			</div>
 			<section class="odm-project-table-card" aria-label="示例清单">
 				<div class="odm-list-toolbar">
 					<form method="get" action="{{AppSubUrl}}/-/admin/odm/ui-kit" class="odm-list-toolbar-form" role="search" aria-label="搜索示例">
@@ -83,25 +81,25 @@
 		</div>
 	</div>
 
-	<h4 class="ui top attached header" id="odm-ui-kit-detail">详情：detail_compact_style、side_row</h4>
+	<h4 class="ui top attached header" id="odm-ui-kit-detail">详情：page_header、detail_compact_style、side_row</h4>
 	<div class="ui attached segment">
 		<div class="odm-project-detail-page odm-compact-detail odm-ui-kit-frame">
-			<header class="odm-detail-header odm-project-detail-heading">
-				<div class="odm-page-header-main">
-					<h1 class="odm-detail-title">示例线索</h1>
-					<div class="odm-detail-meta">
-						<span class="odm-project-status is-state">跟进中</span>
-						<span class="odm-detail-code"><span class="odm-project-code-label">线索编号</span><code>LD-0001</code></span>
-						<span>客户 <a href="#odm-ui-kit-list">示例客户 A</a></span>
-						<span>负责人 张三</span>
-					</div>
-				</div>
-				<div class="odm-page-actions odm-project-detail-actions">
+			<div class="ui top attached header flex-left-right odm-page-head">
+				<h1 class="odm-page-head-title">示例线索</h1>
+				<div class="odm-page-head-actions">
 					<a class="ui primary button" href="#odm-ui-kit-detail">{{svg "octicon-plus"}} 主操作</a>
 					<a class="ui button" href="#odm-ui-kit-detail">{{svg "octicon-pencil"}} 次操作</a>
 					<a class="odm-project-back-link" href="#odm-ui-kit-list">{{svg "octicon-arrow-left"}} 返回列表</a>
 				</div>
-			</header>
+			</div>
+			<div class="ui attached segment odm-page-head-desc">
+				<div class="odm-detail-meta">
+					<span class="odm-project-status is-state">跟进中</span>
+					<span class="odm-detail-code"><span class="odm-project-code-label">线索编号</span><code>LD-0001</code></span>
+					<span>客户 <a href="#odm-ui-kit-list">示例客户 A</a></span>
+					<span>负责人 张三</span>
+				</div>
+			</div>
 			<div class="ui top attached tabular menu stackable odm-tab-menu">
 				<a class="active item" href="#odm-ui-kit-detail">当前页签</a>
 				<a class="item" href="#odm-ui-kit-detail">其他页签</a>
@@ -114,8 +112,17 @@
 		</div>
 	</div>
 
-	<h4 class="ui top attached header" id="odm-ui-kit-form">表单：form_style、form_alerts</h4>
+	<h4 class="ui top attached header" id="odm-ui-kit-form">表单：page_header、form_style、form_alerts</h4>
 	<div class="ui attached segment">
+		<div class="ui top attached header flex-left-right odm-page-head">
+			<h1 class="odm-page-head-title">编辑示例</h1>
+			<div class="odm-page-head-actions">
+				<a class="ui button" href="#odm-ui-kit-detail">{{svg "octicon-arrow-left"}} 返回</a>
+			</div>
+		</div>
+		<div class="ui attached segment odm-page-head-desc">
+			<p class="odm-page-desc">表单页同样使用细线框页头，右侧保留返回链接。</p>
+		</div>
 		<form class="ui form odm-form odm-detail-followup-form" method="get" action="{{AppSubUrl}}/-/admin/odm/ui-kit">
 			{{template "odm/components/form_alerts" (dict "Error" .UIKitFormError "Hint" "示例提示：提交失败时，错误显示在表单顶部。")}}
 			<div class="required field error">

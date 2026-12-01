@@ -2,7 +2,7 @@
 
 2026-12-01 · 依据 [03 第 2、3 项](03_美源演示准备专项开发任务.md)、[04 开发方案](04_美源演示准备专项开发方案.md) 和 [PRD §8.3](ColaGitPLM_产品需求规格书_PRD.md#83-odm-列表详情与左侧菜单)
 
-新做或改造的 ODM 列表页、详情页，必须用本文列出的组件，不再在页面里另写一套。组件都放在 `templates/odm/components/`，样式写在组件自带的内联 `<style>` 里，改模板即可生效，不用重建前端。
+新做或改造的 ODM 列表页、详情页和表单页，必须用本文列出的组件，不再在页面里另写一套。组件都放在 `templates/odm/components/`，样式写在组件自带的内联 `<style>` 里，改模板即可生效，不用重建前端。
 
 组件样板页：`/-/admin/odm/ui-kit`，仅站点管理员可进，入口在管理后台侧栏「系统维护 → ODM 组件样板」。页面用写死的示例数据，不读写数据库。改完组件后在这里切换白天、黑夜主题各看一遍。
 
@@ -18,11 +18,17 @@
 
 ## 2 组件清单
 
+### 页头
+
+| 组件 | 用途 | 参数 / 上下文 | 引用写法 | 当前引用页面 |
+|---|---|---|---|---|
+| `page_header` | 内容页顶部的细线框页头，形式对齐管理后台的 `ui top attached header` 与 `ui attached segment`。标题在细线框内，可选说明或详情摘要在下方同一组线框里，右侧可放操作和返回链接。不吸顶。 | 传页面上下文 `.`，只输出样式。页面根节点无需额外 class。标题栏写 `ui top attached header flex-left-right odm-page-head`，标题用 `h1.odm-page-head-title`，右侧操作用 `odm-page-head-actions`。有说明或详情摘要时再写 `ui attached segment odm-page-head-desc`，说明用 `odm-page-desc`；没有说明则不要输出这段。颜色只用主题变量。 | `{{template "odm/components/page_header" .}}`，放在 `base/head` 之后。标题和按钮写在页面里。 | 样板页的列表和详情示例；接入后覆盖 ODM 列表、详情和表单内容页 |
+
 ### 列表
 
 | 组件 | 用途 | 参数 / 上下文 | 引用写法 | 当前引用页面 |
 |---|---|---|---|---|
-| `list_style` | 紧凑列表的面包屑、标题、筛选工具栏、表格和分页样式 | 传页面上下文 `.`。页面根节点加 `odm-project-list-page odm-compact-list-page`，工具栏用 `odm-list-toolbar`、`odm-list-toolbar-form`、`odm-list-toolbar-actions`、`odm-list-count` | `{{template "odm/components/list_style" .}}`，放在 `base/head` 之后 | 客户库、物料库、品牌库、机会点、线索、工作事项、工作任务列表 |
+| `list_style` | 紧凑列表的筛选工具栏、表格和分页样式。页头用 `page_header`，不要再写面包屑。列表的新建按钮放在工具栏，不放在页头（产品库除外）。 | 传页面上下文 `.`。页面根节点加 `odm-project-list-page odm-compact-list-page`，工具栏用 `odm-list-toolbar`、`odm-list-toolbar-form`、`odm-list-toolbar-actions`、`odm-list-count` | `{{template "odm/components/list_style" .}}`，放在 `base/head` 之后，并同时引入 `page_header` | 客户库、物料库、品牌库、机会点、线索、工作事项、工作任务列表 |
 | `list_empty` | 列表空状态 | `Icon`、`Title`、`Desc`；可选 `ActionHref`/`ActionLabel`/`ActionIcon` 主操作，`SecondaryHref`/`SecondaryLabel` 次操作 | `{{template "odm/components/list_empty" (dict "Icon" "octicon-people" "Title" "暂无客户" "Desc" "…" "SecondaryHref" .ListClearURL "SecondaryLabel" "清除搜索")}}` | 同上 7 个列表 |
 | `list_pagination` | 表格底部分页，总页数大于 1 才显示 | 页面上下文里的 `.Page`（`context.NewPagerBuilder(ctx)…Build()`）；可选 `.ListPaginationLabel` | `{{template "odm/components/list_pagination" .}}` | 同上 7 个列表 |
 
@@ -30,7 +36,7 @@
 
 | 组件 | 用途 | 参数 / 上下文 | 引用写法 | 当前引用页面 |
 |---|---|---|---|---|
-| `detail_compact_style`（`templates/odm/`） | 紧凑页头、页签、面板间距 | 页面根节点加 `odm-project-detail-page odm-compact-detail`；页头用 `odm-detail-header`、`odm-detail-title`、`odm-detail-meta`，页签用 `odm-tab-menu` | 放在页面自己的 `<style>` 之后：`{{template "odm/detail_compact_style" .}}` | 线索详情、工作事项详情、工作任务详情、物料详情 |
+| `detail_compact_style`（`templates/odm/`） | 紧凑详情的页签、摘要行和面板间距。页头改用 `page_header`，标题和操作在细线框标题栏，编号等摘要放在下方说明段，不要再写面包屑或圆角渐变页头。 | 页面根节点加 `odm-project-detail-page odm-compact-detail`；摘要用 `odm-detail-meta`，页签用 `odm-tab-menu` | 放在页面自己的 `<style>` 之后：`{{template "odm/detail_compact_style" .}}`，并同时引入 `page_header` | 线索详情、工作事项详情、工作任务详情、物料详情 |
 | `detail_blocks_style` | 侧栏信息行、跟进、附件、指标卡的共用样式 | 传 `.`，每页引用一次 | `{{template "odm/components/detail_blocks_style" .}}` | 线索详情、工作事项详情、工作任务详情、物料详情 |
 | `side_row` | 侧栏「标签：值」一行 | `Label`、`Value`；可选 `Empty`（默认「未填写」）。值里有链接时在页面里直接写同类名的行 | `{{template "odm/components/side_row" (dict "Label" "负责人" "Value" $owner)}}` | 线索详情、工作事项详情、工作任务详情、物料详情 |
 | `followup_item` | 一条跟进或进展记录 | `Time`、`Author`、`Type`、`ContactPerson`、`StatusText`、`Content`、`NextStep`、`MailHref`、`ConversionText`，缺省的不显示 | `{{template "odm/components/followup_item" (dict "Time" (DateUtils.AbsoluteShort .CreatedAt) "Author" $author "Content" .Content)}}` | 线索详情、工作事项详情 |
