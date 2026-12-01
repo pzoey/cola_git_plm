@@ -2042,7 +2042,7 @@ a.odm-stat-card.ui.segment:hover {
   color: #b42318;
 }
 
-.odm-project-new-page .ui.form input:not([type="hidden"]),
+.odm-project-new-page .ui.form input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]),
 .odm-project-new-page .ui.form select,
 .odm-project-new-page .ui.form textarea {
   width: 100%;

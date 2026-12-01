@@ -189,6 +189,8 @@
 <style>
 .odm-category-options { display: flex; flex-wrap: wrap; gap: 10px 16px; }
 .odm-category-option { display: inline-flex; align-items: center; gap: 6px; font-weight: 400; }
+/* Compiled odm.css used to set width/min-height on every input, which made category checkboxes untouchable. */
+.odm-project-new-page .ui.form .odm-category-option input[type="checkbox"] { width: auto; min-width: 0; min-height: 0; height: auto; margin: 0; accent-color: #6366f1; flex: 0 0 auto; }
 .odm-brand-picker { display: flex; gap: 8px; align-items: center; }
 .odm-brand-picker select { flex: 1 1 auto; min-width: 0; }
 .odm-brand-picker .odm-project-secondary-button { white-space: nowrap; }
