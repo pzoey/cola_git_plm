@@ -37,14 +37,16 @@
 					<div class="odm-panel-header">
 						<h3 class="odm-panel-title">相册</h3>
 						<span class="text grey">{{len .AlbumMedia}} / {{.AlbumMaxItems}}</span>
+						<button type="button" class="ui small button" id="odm-album-upload-open">{{svg "octicon-upload" 14}} 上传</button>
 					</div>
-					<form class="ui form odm-album-upload" method="post" enctype="multipart/form-data" action="{{AppSubUrl}}/odm/materials/{{.Material.ID}}/album">
+					<form class="ui form odm-album-upload" id="odm-album-upload-form" method="post" enctype="multipart/form-data" action="{{AppSubUrl}}/odm/materials/{{.Material.ID}}/album" hidden>
 						{{.CsrfTokenHtml}}
 						<div class="two fields">
 							<div class="field"><label for="odm-album-images">批量上传图片（PNG、JPEG、GIF、WebP）</label><input id="odm-album-images" type="file" name="images" multiple accept="image/png,image/jpeg,image/gif,image/webp"></div>
 							<div class="field"><label for="odm-album-videos">上传视频（MP4）</label><input id="odm-album-videos" type="file" name="videos" multiple accept="video/mp4,.mp4"></div>
 						</div>
 						<div class="odm-album-help text grey">单次最多 {{.AttachmentMaxFiles}} 个文件{{if ge .AttachmentMaxSize 0}}，单个文件不超过 {{.AttachmentMaxSize}} MB{{end}}；相册最多 {{.AlbumMaxItems}} 个图片或视频。未指定封面时，第一张图片作为封面。</div>
+						<button class="ui small button" type="button" id="odm-album-upload-cancel">取消</button>
 						<button class="ui small primary button" type="submit">上传到相册</button>
 					</form>
 					{{if .AlbumMedia}}
@@ -56,9 +58,12 @@
 							</button>
 							{{if eq .ID $.MaterialCoverID}}<span class="ui mini green label odm-album-cover-badge">封面</span>{{end}}
 							<div class="odm-album-name" title="{{.Name}}">{{.Name}}</div>
-							<form class="odm-album-caption" method="post" action="{{AppSubUrl}}/odm/materials/{{$.Material.ID}}/album/{{.ID}}/caption">
+							{{if .Caption}}<div class="odm-album-caption-text">{{.Caption}}</div>{{else}}<div class="odm-album-caption-text is-empty">暂无说明</div>{{end}}
+							<button type="button" class="ui mini button" data-odm-album-caption-open>{{if .Caption}}编辑说明{{else}}添加说明{{end}}</button>
+							<form class="odm-album-caption" method="post" action="{{AppSubUrl}}/odm/materials/{{$.Material.ID}}/album/{{.ID}}/caption" hidden>
 								{{$.CsrfTokenHtml}}
 								<input name="caption" maxlength="80" value="{{.Caption}}" placeholder="添加说明" aria-label="{{.Name}} 的说明">
+								<button class="ui mini button" type="button" data-odm-album-caption-cancel>取消</button>
 								<button class="ui mini button" type="submit">保存</button>
 							</form>
 							<div class="odm-album-actions">
@@ -217,7 +222,13 @@
 
 {{template "odm/material_media_preview" .}}
 <style>
+#album .odm-panel-header{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#album .odm-panel-header .odm-panel-title{margin:0;flex:1 1 auto}
 #album .odm-album-upload{margin-bottom:14px}
+.odm-album-caption-text{font-size:12px;line-height:1.4;color:var(--color-text);overflow-wrap:anywhere}
+.odm-album-caption-text.is-empty{color:var(--color-text-light)}
+#album .odm-album-item.is-editing-caption .odm-album-caption-text,
+#album .odm-album-item.is-editing-caption [data-odm-album-caption-open]{display:none}
 #album .odm-album-help{margin:0 0 8px;font-size:12px}
 .odm-album-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:12px}
 .odm-album-item{position:relative;display:flex;flex-direction:column;gap:6px;padding:8px;border:1px solid var(--color-secondary);border-radius:8px}
@@ -232,4 +243,45 @@
 .odm-album-actions{display:flex;flex-wrap:wrap;gap:4px}
 .odm-album-actions form{display:inline}
 </style>
+<script nonce="{{ctx.CspScriptNonce}}">
+(function () {
+	const album = document.getElementById('album');
+	if (!album) return;
+	const openBtn = document.getElementById('odm-album-upload-open');
+	const cancelBtn = document.getElementById('odm-album-upload-cancel');
+	const form = document.getElementById('odm-album-upload-form');
+	function showUpload(show) {
+		if (!form || !openBtn) return;
+		form.hidden = !show;
+		openBtn.hidden = show;
+		if (show) {
+			const field = document.getElementById('odm-album-images');
+			if (field) field.focus();
+		} else {
+			openBtn.focus();
+		}
+	}
+	if (openBtn) openBtn.addEventListener('click', function () { showUpload(true); });
+	if (cancelBtn) cancelBtn.addEventListener('click', function () { showUpload(false); });
+	if (form && window.location.hash === '#album' && document.querySelector('.ui.negative.message, .ui.error.message')) {
+		showUpload(true);
+	}
+	album.addEventListener('click', function (event) {
+		const openCaption = event.target.closest('[data-odm-album-caption-open]');
+		const cancelCaption = event.target.closest('[data-odm-album-caption-cancel]');
+		if (!openCaption && !cancelCaption) return;
+		const item = event.target.closest('.odm-album-item');
+		if (!item) return;
+		const captionForm = item.querySelector('.odm-album-caption');
+		if (!captionForm) return;
+		const editing = Boolean(openCaption);
+		item.classList.toggle('is-editing-caption', editing);
+		captionForm.hidden = !editing;
+		if (editing) {
+			const field = captionForm.querySelector('input[name="caption"]');
+			if (field) field.focus();
+		}
+	});
+})();
+</script>
 {{template "base/footer" .}}
