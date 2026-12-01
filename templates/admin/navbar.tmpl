@@ -59,7 +59,7 @@
 					<li><a class="odm-sidebar-item{{if .PageIsAdminDingTalk}} active{{end}}" href="{{AppSubUrl}}/-/admin/odm/dingtalk" aria-label="钉钉集成" data-tooltip-content="钉钉集成" data-tooltip-placement="right"{{if .PageIsAdminDingTalk}} aria-current="page"{{end}}><span class="odm-sidebar-item-icon" aria-hidden="true">{{svg "octicon-dot-fill" 16}}</span><span class="odm-sidebar-item-label">钉钉集成</span></a></li>
 				</ul>
 			</li>
-			<li class="odm-sidebar-dir{{if or .PageIsAdminDashboard .PageIsAdminSelfCheck}} is-active{{end}}">
+			<li class="odm-sidebar-dir{{if or .PageIsAdminDashboard .PageIsAdminSelfCheck .PageIsAdminODMUIKit}} is-active{{end}}">
 				<div class="odm-sidebar-dir-title">
 					<span class="odm-sidebar-item-icon" aria-hidden="true">{{svg "octicon-tools" 16}}</span>
 					<span class="odm-sidebar-item-label">{{ctx.Locale.Tr "admin.maintenance"}}</span>
@@ -67,6 +67,7 @@
 				<ul class="odm-sidebar-dir-list">
 					<li><a class="odm-sidebar-item{{if .PageIsAdminDashboard}} active{{end}}" href="{{AppSubUrl}}/-/admin" aria-label="{{ctx.Locale.Tr "admin.dashboard"}}" data-tooltip-content="{{ctx.Locale.Tr "admin.dashboard"}}" data-tooltip-placement="right"{{if .PageIsAdminDashboard}} aria-current="page"{{end}}><span class="odm-sidebar-item-icon" aria-hidden="true">{{svg "octicon-dot-fill" 16}}</span><span class="odm-sidebar-item-label">{{ctx.Locale.Tr "admin.dashboard"}}</span></a></li>
 					<li><a class="odm-sidebar-item{{if .PageIsAdminSelfCheck}} active{{end}}" href="{{AppSubUrl}}/-/admin/self_check" aria-label="{{ctx.Locale.Tr "admin.self_check"}}" data-tooltip-content="{{ctx.Locale.Tr "admin.self_check"}}" data-tooltip-placement="right"{{if .PageIsAdminSelfCheck}} aria-current="page"{{end}}><span class="odm-sidebar-item-icon" aria-hidden="true">{{svg "octicon-dot-fill" 16}}</span><span class="odm-sidebar-item-label">{{ctx.Locale.Tr "admin.self_check"}}</span></a></li>
+					<li><a class="odm-sidebar-item{{if .PageIsAdminODMUIKit}} active{{end}}" href="{{AppSubUrl}}/-/admin/odm/ui-kit" aria-label="ODM 组件样板" data-tooltip-content="ODM 组件样板" data-tooltip-placement="right"{{if .PageIsAdminODMUIKit}} aria-current="page"{{end}}><span class="odm-sidebar-item-icon" aria-hidden="true">{{svg "octicon-dot-fill" 16}}</span><span class="odm-sidebar-item-label">ODM 组件样板</span></a></li>
 				</ul>
 			</li>
 			<li class="odm-sidebar-dir{{if or .PageIsAdminUsers .PageIsAdminODMOrganization .PageIsAdminODMRoles .PageIsAdminODMMenus .PageIsAdminBadges .PageIsAdminEmails .PageIsAdminOrganizations .PageIsAdminAuthentications}} is-active{{end}}">

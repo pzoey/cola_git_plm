@@ -1,0 +1,202 @@
+{{template "admin/layout_head" (dict "pageClass" "admin odm")}}
+{{/* ODM component sample page (docs/cola_plm_doc/05_ODM前端组件规范.md).
+     Fixed sample data only; switch the theme to check light and dark mode.
+     Add every new or changed component here as well. */}}
+{{template "odm/components/list_style" .}}
+{{template "odm/components/form_style" .}}
+{{template "odm/components/detail_blocks_style" .}}
+{{template "odm/detail_compact_style" .}}
+<div class="admin-setting-content odm-ui-kit">
+	<h4 class="ui top attached header">ODM 组件样板</h4>
+	<div class="ui attached segment">
+		<p>本页用写死的示例数据展示 ODM 通用组件，不读写数据库。切换用户设置中的主题后刷新本页，即可检查白天和黑夜模式。组件用法见《05_ODM前端组件规范》。</p>
+		<nav class="odm-ui-kit-index" aria-label="样板目录">
+			<a href="#odm-ui-kit-list">列表</a>
+			<a href="#odm-ui-kit-detail">详情</a>
+			<a href="#odm-ui-kit-form">表单</a>
+			<a href="#odm-ui-kit-todo">待办</a>
+			<a href="#odm-ui-kit-calendar">日历</a>
+			<a href="#odm-ui-kit-sidebar">侧栏</a>
+			<a href="#odm-ui-kit-metric">指标卡</a>
+			<a href="#odm-ui-kit-attachment">附件</a>
+			<a href="#odm-ui-kit-followup">跟进</a>
+			<a href="#odm-ui-kit-empty">空状态</a>
+		</nav>
+	</div>
+
+	<h4 class="ui top attached header" id="odm-ui-kit-list">列表：list_style、list_empty、list_pagination</h4>
+	<div class="ui attached segment">
+		<div class="odm-project-list-page odm-compact-list-page odm-ui-kit-frame">
+			<nav class="odm-breadcrumb" aria-label="面包屑">
+				<span class="odm-breadcrumb-group">销售管理</span>
+				<span class="sep" aria-hidden="true">/</span>
+				<span aria-current="page">示例列表</span>
+			</nav>
+			<h1 class="odm-page-title">示例列表</h1>
+			<section class="odm-project-table-card" aria-label="示例清单">
+				<div class="odm-list-toolbar">
+					<form method="get" action="{{AppSubUrl}}/-/admin/odm/ui-kit" class="odm-list-toolbar-form" role="search" aria-label="搜索示例">
+						<div class="odm-project-search">
+							<label class="tw-sr-only" for="odm-ui-kit-keyword">搜索示例</label>
+							{{svg "octicon-search"}}
+							<input id="odm-ui-kit-keyword" type="search" name="q" value="{{.Keyword}}" placeholder="搜索示例名称或编码">
+							<button type="submit" class="odm-project-search-button">搜索</button>
+						</div>
+						<div class="odm-project-filter-select">
+							<label class="tw-sr-only" for="odm-ui-kit-status">状态</label>
+							<select id="odm-ui-kit-status" name="status">
+								<option value="">全部状态</option>
+								<option value="enabled">启用</option>
+							</select>
+						</div>
+						{{if .Keyword}}
+							<a class="odm-project-clear-link" href="{{AppSubUrl}}/-/admin/odm/ui-kit">{{svg "octicon-x-circle"}} 清除</a>
+						{{end}}
+					</form>
+					<div class="odm-list-toolbar-actions">
+						<div class="odm-list-count" role="status">共<strong>{{.Total}}</strong>条</div>
+						<a class="odm-project-primary-button" href="#odm-ui-kit-list">{{svg "octicon-plus"}} 新建</a>
+					</div>
+				</div>
+				<div class="odm-project-table-scroll" role="region" tabindex="0" aria-label="示例表格，可横向滚动">
+					<table class="ui unstackable table odm-project-table" aria-label="示例清单">
+						<thead>
+							<tr>
+								<th scope="col">名称 / 编码</th>
+								<th scope="col">国家 / 地区</th>
+								<th scope="col">联系人</th>
+							</tr>
+						</thead>
+						<tbody>
+							{{range .UIKitRows}}
+								<tr>
+									<td><a class="odm-project-name" href="#odm-ui-kit-detail">{{.Name}}</a> <code class="odm-project-code">{{.Code}}</code></td>
+									<td>{{.Country}}</td>
+									<td>{{if .Contact}}{{.Contact}}{{else}}—{{end}}</td>
+								</tr>
+							{{end}}
+						</tbody>
+					</table>
+				</div>
+				{{template "odm/components/list_pagination" .}}
+			</section>
+		</div>
+	</div>
+
+	<h4 class="ui top attached header" id="odm-ui-kit-detail">详情：detail_compact_style、side_row</h4>
+	<div class="ui attached segment">
+		<div class="odm-project-detail-page odm-compact-detail odm-ui-kit-frame">
+			<header class="odm-detail-header odm-project-detail-heading">
+				<div class="odm-page-header-main">
+					<h1 class="odm-detail-title">示例线索</h1>
+					<div class="odm-detail-meta">
+						<span class="odm-project-status is-state">跟进中</span>
+						<span class="odm-detail-code"><span class="odm-project-code-label">线索编号</span><code>LD-0001</code></span>
+						<span>客户 <a href="#odm-ui-kit-list">示例客户 A</a></span>
+						<span>负责人 张三</span>
+					</div>
+				</div>
+				<div class="odm-page-actions odm-project-detail-actions">
+					<a class="ui primary button" href="#odm-ui-kit-detail">{{svg "octicon-plus"}} 主操作</a>
+					<a class="ui button" href="#odm-ui-kit-detail">{{svg "octicon-pencil"}} 次操作</a>
+					<a class="odm-project-back-link" href="#odm-ui-kit-list">{{svg "octicon-arrow-left"}} 返回列表</a>
+				</div>
+			</header>
+			<div class="ui top attached tabular menu stackable odm-tab-menu">
+				<a class="active item" href="#odm-ui-kit-detail">当前页签</a>
+				<a class="item" href="#odm-ui-kit-detail">其他页签</a>
+			</div>
+			<div class="ui bottom attached segment">
+				{{template "odm/components/side_row" (dict "Label" "客户" "Value" "示例客户 A")}}
+				{{template "odm/components/side_row" (dict "Label" "预计金额" "Value" "￥120,000（60%）")}}
+				{{template "odm/components/side_row" (dict "Label" "产品品类" "Value" "" "Empty" "未填写")}}
+			</div>
+		</div>
+	</div>
+
+	<h4 class="ui top attached header" id="odm-ui-kit-form">表单：form_style、form_alerts</h4>
+	<div class="ui attached segment">
+		<form class="ui form odm-form odm-detail-followup-form" method="get" action="{{AppSubUrl}}/-/admin/odm/ui-kit">
+			{{template "odm/components/form_alerts" (dict "Error" .UIKitFormError "Hint" "示例提示：提交失败时，错误显示在表单顶部。")}}
+			<div class="required field error">
+				<label for="odm-ui-kit-content">进展内容</label>
+				<textarea id="odm-ui-kit-content" rows="2" placeholder="示例错误状态"></textarea>
+			</div>
+			<div class="field">
+				<label for="odm-ui-kit-next">下一步计划</label>
+				<input id="odm-ui-kit-next" type="text" placeholder="示例输入">
+				<p class="odm-form-hint">字段下方的提示文字。</p>
+			</div>
+			<button class="ui primary button" type="button">保存</button>
+			<button class="ui button" type="button">取消</button>
+		</form>
+	</div>
+
+	<h4 class="ui top attached header" id="odm-ui-kit-todo">待办：todo_list</h4>
+	<div class="ui attached segment">
+		{{template "odm/components/todo_list" (dict "Title" "待办任务" "Desc" "第一条为逾期示例。" "MoreHref" "/-/admin/odm/ui-kit#odm-ui-kit-todo" "MoreLabel" "查看全部" "Items" .UIKitTodos)}}
+	</div>
+
+	<h4 class="ui top attached header" id="odm-ui-kit-calendar">日历：calendar</h4>
+	<div class="ui attached segment">
+		{{template "odm/components/calendar" (dict "Title" "日程" "View" .UIKitCalendar "NavBase" .UIKitCalendarNavBase "Empty" "本月暂无示例事件")}}
+	</div>
+
+	<h4 class="ui top attached header" id="odm-ui-kit-sidebar">侧栏：base/odm_sidebar</h4>
+	<div class="ui attached segment">
+		<p>前台侧栏由 base/head 按当前业务组渲染，需在任一 ODM 业务页查看。下面是同一套类名的静态示例；本页左侧的后台侧栏也使用同一外观。</p>
+		<div class="odm-ui-kit-sidebar">
+			<aside class="odm-sidebar" aria-label="示例菜单">
+				<div class="odm-sidebar-head"><span class="odm-sidebar-title">销售管理</span></div>
+				<ul class="odm-sidebar-list">
+					<li><a class="odm-sidebar-item active" href="#odm-ui-kit-sidebar" aria-current="page"><span class="odm-sidebar-item-icon" aria-hidden="true">{{svg "octicon-people" 16}}</span><span class="odm-sidebar-item-label">客户库</span></a></li>
+					<li><a class="odm-sidebar-item" href="#odm-ui-kit-sidebar"><span class="odm-sidebar-item-icon" aria-hidden="true">{{svg "octicon-briefcase" 16}}</span><span class="odm-sidebar-item-label">机会点</span></a></li>
+					<li class="odm-sidebar-dir">
+						<div class="odm-sidebar-dir-title"><span class="odm-sidebar-item-icon" aria-hidden="true">{{svg "octicon-file-directory" 16}}</span><span class="odm-sidebar-item-label">示例目录</span></div>
+						<ul class="odm-sidebar-dir-list">
+							<li><a class="odm-sidebar-item" href="#odm-ui-kit-sidebar"><span class="odm-sidebar-item-icon" aria-hidden="true">{{svg "octicon-dot-fill" 16}}</span><span class="odm-sidebar-item-label">线索</span></a></li>
+						</ul>
+					</li>
+				</ul>
+			</aside>
+		</div>
+	</div>
+
+	<h4 class="ui top attached header" id="odm-ui-kit-metric">指标卡：metric_card</h4>
+	<div class="ui attached segment">
+		<div class="odm-metric-grid">
+			{{template "odm/components/metric_card" (dict "Label" "预计金额" "Value" "￥120,000")}}
+			{{template "odm/components/metric_card" (dict "Label" "转化概率" "Value" "60%")}}
+			{{template "odm/components/metric_card" (dict "Label" "预计成交时间" "Value" "")}}
+		</div>
+	</div>
+
+	<h4 class="ui top attached header" id="odm-ui-kit-attachment">附件：attachment_list</h4>
+	<div class="ui attached segment">
+		{{template "odm/components/attachment_list" (dict "Title" "示例附件" "ManageHref" "#odm-ui-kit-attachment" "HrefPrefix" "#odm-ui-kit-attachment-" "Items" .UIKitAttachments)}}
+		{{template "odm/components/attachment_list" (dict "Title" "空附件示例" "Empty" "暂无附件")}}
+	</div>
+
+	<h4 class="ui top attached header" id="odm-ui-kit-followup">跟进：followup_item</h4>
+	<div class="ui attached segment">
+		{{template "odm/components/followup_item" (dict "Time" (DateUtils.AbsoluteShort .UIKitFollowupTime) "Author" "张三" "Type" "电话" "ContactPerson" "李四" "StatusText" "状态：待跟进 → 跟进中" "Content" "示例跟进内容：客户确认样品颜色。" "NextStep" "下周提交报价" "ConversionText" "60%")}}
+	</div>
+
+	<h4 class="ui top attached header" id="odm-ui-kit-empty">空状态</h4>
+	<div class="ui attached segment">
+		<div class="odm-project-list-page odm-compact-list-page odm-ui-kit-frame">
+			<section class="odm-project-table-card" aria-label="空列表示例">
+				{{template "odm/components/list_empty" (dict "Icon" "octicon-people" "Title" "暂无示例数据" "Desc" "列表空状态，可带主操作和次操作。" "ActionHref" "#odm-ui-kit-empty" "ActionLabel" "新建" "ActionIcon" "octicon-plus" "SecondaryHref" "#odm-ui-kit-empty" "SecondaryLabel" "清除筛选")}}
+			</section>
+		</div>
+		{{template "odm/components/todo_list" (dict "Title" "空待办" "EmptyTitle" "暂无待办" "EmptyDesc" "待办为空时的说明。")}}
+		{{template "odm/components/calendar" (dict "Title" "无日历数据")}}
+	</div>
+</div>
+<style>
+.odm-ui-kit .odm-ui-kit-index{display:flex;flex-wrap:wrap;gap:6px 14px}
+.odm-ui-kit .odm-ui-kit-frame{min-height:0;padding:0;background:transparent}
+.odm-ui-kit .odm-ui-kit-sidebar{width:200px;height:220px;border:1px solid var(--color-secondary);border-radius:8px;overflow:hidden}
+.odm-ui-kit .odm-ui-kit-sidebar .odm-sidebar{border-right:0}
+</style>
+{{template "admin/layout_footer" .}}

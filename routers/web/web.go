@@ -1145,6 +1145,7 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 		// Task categories and the category schema framework (T02).
 		m.Get("/task-types", odm.AdminTaskTypes)
 		m.Post("/task-types", odm.AdminTaskTypeSave)
+		m.Get("/ui-kit", odm.AdminUIKit)
 		m.Get("/schemas", odm.AdminSchemaList)
 		m.Post("/schemas/initialize", odm.AdminSchemaInitialize)
 		m.Get("/schemas/{object_type}/{category_id}", odm.AdminSchemaDetail)
