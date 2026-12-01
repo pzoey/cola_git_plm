@@ -16,7 +16,11 @@
 		<header class="odm-project-new-heading">
 			<div>
 				<h1 class="odm-page-title">{{if .IsEdit}}编辑线索{{else}}新建线索{{end}}</h1>
+				{{if .IsEdit}}
 				<p>线索跟进某个客户在所属机会点下的一款产品。机会点必填；最多绑定一个产品仓库，全新产品可暂不建仓；新需求在保存线索后从线索详情登记。</p>
+				{{else}}
+				<p>在所属机会点下登记一条线索。客户和品牌沿用该机会点，不必再单独选择。产品仓库请在线索建立后办理。销售预期此处只登记预计金额和预计成交时间。</p>
+				{{end}}
 			</div>
 			<a class="odm-project-secondary-button" href="{{if .IsEdit}}{{AppSubUrl}}/odm/leads/{{.Lead.ID}}{{else}}{{AppSubUrl}}/odm/leads{{end}}">{{svg "octicon-arrow-left"}} 返回</a>
 		</header>
@@ -29,6 +33,7 @@
 			<section class="odm-project-new-card">
 				<h2>{{svg "octicon-organization" 16}} 客户与关联</h2>
 				<div class="odm-project-new-grid">
+					{{if .IsEdit}}
 					<div class="required field">
 						<label for="odm-lead-customer">客户 <span class="odm-project-new-required">*</span></label>
 						<select id="odm-lead-customer" name="customer_id" required {{if .ProjectLocked}}disabled{{end}}>
@@ -39,29 +44,18 @@
 						</select>
 						{{if .ProjectLocked}}<input type="hidden" name="customer_id" value="{{.Form.CustomerID}}">{{end}}
 					</div>
+					{{end}}
 					<div class="required field">
 						<label for="odm-lead-name">线索名称 <span class="odm-project-new-required">*</span></label>
 						<input id="odm-lead-name" type="text" name="name" value="{{.Form.Name}}" maxlength="255" required placeholder="例如某客户某系列产品的年度意向">
 					</div>
-					{{if not .IsEdit}}
-					<div class="field">
-						<label for="odm-lead-requirement">归属需求（可选）</label>
-						<select id="odm-lead-requirement" name="requirement_id">
-							<option value="0">暂不指定需求</option>
-							{{range .Requirements}}
-								<option value="{{.ID}}" data-customer-id="{{.CustomerID}}" {{if eq $.Form.RequirementID .ID}}selected{{end}}>{{.Title}}（{{.RequirementCode}}）</option>
-							{{end}}
-						</select>
-						<div class="odm-project-new-help">仅显示所选客户尚未归属线索的需求。每条需求只归属一条线索；新需求请保存线索后在线索详情页「登记需求」。</div>
-					</div>
-					{{end}}
 					<div class="required field">
-						<label for="odm-lead-project">所属机会点 <span class="odm-project-new-required">*</span></label>
+						<label {{if not .ProjectLocked}}for="odm-lead-project"{{end}}>所属机会点 <span class="odm-project-new-required">*</span></label>
 						{{if .ProjectLocked}}
 							<input type="hidden" name="project_id" value="{{.Form.ProjectID}}">
 							{{range .Projects}}{{if eq $.Form.ProjectID .ID}}<input type="text" value="{{.ProjectName}}（{{.ProjectCode}}）" readonly>{{end}}{{end}}
 							<div class="odm-project-new-help">已从当前机会点带入，归属机会点不可更改。</div>
-						{{else}}
+						{{else if .IsEdit}}
 							<select id="odm-lead-project" name="project_id" required>
 								<option value="">选择所属机会点</option>
 								{{range .Projects}}
@@ -69,11 +63,35 @@
 								{{end}}
 							</select>
 							<div class="odm-project-new-help">线索必须归属一个机会点，选项按所选客户过滤。</div>
+						{{else}}
+							<select id="odm-lead-project" name="project_id" required>
+								<option value="">选择所属机会点</option>
+								{{range .Projects}}
+									<option value="{{.ID}}" data-customer-id="{{.CustomerID}}" data-customer-name="{{.CustomerName}}" data-brand-name="{{if .BrandID}}{{index $.BrandNames .BrandID}}{{end}}" {{if eq $.Form.ProjectID .ID}}selected{{end}}>{{.ProjectName}}（{{.ProjectCode}}）</option>
+								{{end}}
+							</select>
+							<div class="odm-project-new-help">先选择机会点，客户和品牌随机会点带入。</div>
 						{{end}}
 					</div>
+					{{if not .IsEdit}}
+					{{$customerName := ""}}
+					{{$brandName := ""}}
+					{{range .Projects}}{{if eq $.Form.ProjectID .ID}}{{$customerName = .CustomerName}}{{if .BrandID}}{{$brandName = index $.BrandNames .BrandID}}{{end}}{{end}}{{end}}
+					<div class="field">
+						<label for="odm-lead-customer-display">客户</label>
+						<input id="odm-lead-customer-display" type="text" value="{{$customerName}}" readonly>
+						<div class="odm-project-new-help">沿用所属机会点的客户，不能在本表单更改。</div>
+					</div>
+					<div class="field">
+						<label for="odm-lead-brand-display">品牌</label>
+						<input id="odm-lead-brand-display" type="text" value="{{if $brandName}}{{$brandName}}{{else if $.Form.ProjectID}}机会点尚未选择品牌{{end}}" readonly>
+						<div class="odm-project-new-help">沿用所属机会点的品牌，不能在本表单更改。</div>
+					</div>
+					{{end}}
 				</div>
 			</section>
 
+			{{if .IsEdit}}
 			<section class="odm-project-new-card">
 				<h2>{{svg "octicon-package" 16}} 产品仓库（可选）</h2>
 				<div class="odm-project-new-grid">
@@ -102,13 +120,16 @@
 					{{end}}
 				</div>
 			</section>
+			{{end}}
 
 			<section class="odm-project-new-card">
 				<h2>{{svg "octicon-graph" 16}} 销售预期</h2>
+				{{if .IsEdit}}
 				<div class="field">
 					<label for="odm-lead-expectation">销售预期说明</label>
 					<textarea id="odm-lead-expectation" name="sales_expectation" rows="4" placeholder="记录销售计划、目标或客户沟通中的关键预期">{{.Form.SalesExpectation}}</textarea>
 				</div>
+				{{end}}
 				<div class="odm-project-new-grid">
 					<div class="field">
 						<label for="odm-lead-category">产品品类</label>
@@ -117,6 +138,7 @@
 							{{range .ProductCategories}}<option value="{{.}}" {{if eq $.Form.ProductCategory .}}selected{{end}}>{{.}}</option>{{end}}
 						</select>
 					</div>
+					{{if .IsEdit}}
 					<div class="field">
 						<label for="odm-lead-first-qty">首批订单量</label>
 						<input id="odm-lead-first-qty" type="number" name="first_order_quantity" min="0" step="1" value="{{.Form.FirstOrderQuantity}}">
@@ -134,11 +156,13 @@
 						<label for="odm-lead-factory">出厂价（元）</label>
 						<input id="odm-lead-factory" type="text" name="factory_price" value="{{.FormFactoryPrice}}" inputmode="decimal" placeholder="例如 35.00">
 					</div>
+					{{end}}
 					<div class="field">
 						<label for="odm-lead-amount">预计金额（元）</label>
 						<input id="odm-lead-amount" type="text" name="expected_amount" value="{{.FormExpectedAmount}}" placeholder="例如 120000.00">
-						<div class="odm-project-new-help">请手工填写预计金额。出厂价乘以数量仅供参考，不会自动覆盖这里的数字。</div>
+						<div class="odm-project-new-help">{{if .IsEdit}}请手工填写预计金额。出厂价乘以数量仅供参考，不会自动覆盖这里的数字。{{else}}新建时销售预期只登记预计金额和预计成交时间。{{end}}</div>
 					</div>
+					{{if .IsEdit}}
 					<div class="field">
 						<label for="odm-lead-rate">转化概率（%）</label>
 						<input id="odm-lead-rate" type="number" name="conversion_rate" min="0" max="100" step="1" value="{{.Form.ConversionRate}}">
@@ -171,6 +195,7 @@
 						<label for="odm-lead-moq">MOQ 要求</label>
 						<input id="odm-lead-moq" type="text" name="moq_requirement" value="{{.Form.MOQRequirement}}" maxlength="255">
 					</div>
+					{{end}}
 					<div class="field">
 						<label for="odm-lead-close">预计成交时间</label>
 						<input id="odm-lead-close" type="date" name="expected_close_at" value="{{.FormExpectedCloseAt}}">
@@ -183,6 +208,7 @@
 				</div>
 			</section>
 
+			{{if .IsEdit}}
 			<section class="odm-project-new-card">
 				<h2>{{svg "octicon-tag" 16}} 品牌</h2>
 				<div class="odm-project-new-grid">
@@ -200,6 +226,7 @@
 					</div>
 				</div>
 			</section>
+			{{end}}
 
 			<section class="odm-project-new-card">
 				<h2>{{svg "octicon-package" 16}} 产品细节</h2>
@@ -255,7 +282,6 @@
 <script nonce="{{ctx.CspScriptNonce}}">
 (function(){
 	const customer=document.getElementById('odm-lead-customer');
-	const requirement=document.getElementById('odm-lead-requirement');
 	const project=document.getElementById('odm-lead-project');
 	const brand=document.getElementById('odm-lead-brand');
 	function filterByCustomer(select){
@@ -268,9 +294,24 @@
 			if(!match&&option.selected){select.value='0';}
 		});
 	}
-	if(customer){
-		customer.addEventListener('change',function(){filterByCustomer(requirement);filterByCustomer(project);filterByCustomer(brand);});
-		filterByCustomer(requirement);filterByCustomer(project);filterByCustomer(brand);
+	if(customer && customer.tagName === 'SELECT'){
+		customer.addEventListener('change',function(){filterByCustomer(project);filterByCustomer(brand);});
+		filterByCustomer(project);filterByCustomer(brand);
+	}
+	const customerDisplay=document.getElementById('odm-lead-customer-display');
+	const brandDisplay=document.getElementById('odm-lead-brand-display');
+	function fillFromProject(){
+		if(!project||!customerDisplay)return;
+		const option=project.options[project.selectedIndex];
+		const hasProject=option && option.value;
+		customerDisplay.value=hasProject ? (option.dataset.customerName || '') : '';
+		if(brandDisplay){
+			const name=hasProject ? (option.dataset.brandName || '') : '';
+			brandDisplay.value=name || (hasProject ? '机会点尚未选择品牌' : '');
+		}
+	}
+	if(project && customerDisplay){
+		project.addEventListener('change', fillFromProject);
 	}
 })();
 </script>

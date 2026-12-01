@@ -18,13 +18,12 @@ import (
 type LeadInput struct {
 	Name       string
 	CustomerID int64
-	// RequirementID optionally assigns one requirement that has no lead yet
-	// when the lead is created (for example from the requirement page).
-	// Updates ignore it.
+	// RequirementID is ignored on create. Updates also ignore it; links are
+	// maintained through the dedicated actions after the lead exists.
 	RequirementID int64
 	ProjectID     int64
-	// ProductID is the one product (Git repository) the lead follows; 0 for a
-	// brand-new product without a repository yet. Once set it cannot be
+	// ProductID is ignored on create; the warehouse is bound later. On update
+	// it remains the one product the lead follows, and once set it cannot be
 	// changed or cleared (PRD §24.1, §24.7).
 	ProductID int64
 	// ProductVersionID is the legacy single configuration version. The lead
@@ -354,12 +353,54 @@ func normalizeLeadInput(input *LeadInput) (int64, *time.Time, error) {
 	return amountFen, closeAt, nil
 }
 
+// applyCreateLeadDefaults drops legacy create parameters and derives the
+// customer and brand from the opportunity. Expected amount and close date are
+// kept; other sales-forecast fields are cleared so old form posts and query
+// parameters cannot write them.
+func applyCreateLeadDefaults(ctx context.Context, input *LeadInput) error {
+	if input == nil {
+		return fmt.Errorf("线索参数无效")
+	}
+	if input.ProjectID <= 0 {
+		return fmt.Errorf("请选择所属机会点")
+	}
+	project, err := odm_model.GetProjectByID(ctx, input.ProjectID)
+	if err != nil {
+		return fmt.Errorf("所属机会点无效：%w", err)
+	}
+	if project.CustomerID <= 0 {
+		return fmt.Errorf("所属机会点尚未关联客户，无法登记线索")
+	}
+	input.CustomerID = project.CustomerID
+	input.BrandID = project.BrandID
+	input.RequirementID = 0
+	input.ProductID = 0
+	input.ProductVersionID = 0
+	input.BusinessStage = ""
+	input.SalesExpectation = ""
+	input.TargetQuantity = 0
+	input.FirstOrderQuantity = 0
+	input.AnnualQuantity = 0
+	input.TargetRetailPrice = ""
+	input.FactoryPrice = ""
+	input.PaymentTerms = ""
+	input.DeliveryRequirement = ""
+	input.MOQRequirement = ""
+	input.CooperationMode = ""
+	input.ConversionRate = 0
+	input.BrandPositionNote = ""
+	return nil
+}
+
 func CreateLead(ctx context.Context, doer *user_model.User, input LeadInput) (*odm_model.Lead, error) {
 	if doer == nil || doer.ID <= 0 {
 		return nil, fmt.Errorf("请先登录")
 	}
 	if input.CreatedBy <= 0 {
 		input.CreatedBy = doer.ID
+	}
+	if err := applyCreateLeadDefaults(ctx, &input); err != nil {
+		return nil, err
 	}
 	amountFen, closeAt, err := normalizeLeadInput(&input)
 	if err != nil {

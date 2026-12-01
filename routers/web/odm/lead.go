@@ -168,9 +168,16 @@ func renderLeadFields(ctx *context.Context, item *odm_model.Lead, input odm_serv
 		return
 	}
 	ctx.Data["LeadStageOptions"] = stageOptions
+	brandNames := map[int64]string{}
 	if brands, err := odm_service.ListBrandOptions(ctx); err == nil {
 		ctx.Data["Brands"] = brands
+		for _, brand := range brands {
+			if brand != nil {
+				brandNames[brand.ID] = brand.BrandName
+			}
+		}
 	}
+	ctx.Data["BrandNames"] = brandNames
 	if item == nil {
 		ctx.Data["ApprovalSubmitToken"] = odm_service.NewApprovalTraceID()
 	}
@@ -179,24 +186,8 @@ func renderLeadFields(ctx *context.Context, item *odm_model.Lead, input odm_serv
 
 func LeadNew(ctx *context.Context) {
 	input := odm_service.LeadInput{OwnerID: ctx.Doer.ID}
-	if customerID := ctx.FormInt64("customer_id"); customerID > 0 {
-		if _, err := odm_service.GetCustomerForUser(ctx, ctx.Doer, customerID); err == nil {
-			input.CustomerID = customerID
-		}
-	}
-	if requirementID := ctx.FormInt64("requirement_id"); requirementID > 0 {
-		if requirement, err := odm_model.GetProjectRequirementByID(ctx, requirementID); err == nil {
-			if err := odm_service.EnsureCanReadRequirement(ctx, ctx.Doer, requirement); err == nil {
-				input.RequirementID = requirement.ID
-				input.CustomerID = requirement.CustomerID
-				// A lead always belongs to an opportunity; preselect the
-				// requirement's historical opportunity when it has one.
-				if requirement.ProjectID > 0 {
-					input.ProjectID = requirement.ProjectID
-				}
-			}
-		}
-	}
+	// Customer, brand and legacy requirement/product query parameters are
+	// ignored; the create form starts from the opportunity when one is given.
 	if projectID := ctx.FormInt64("project_id"); projectID > 0 {
 		if !requireProjectMembership(ctx, projectID) {
 			return
@@ -207,9 +198,8 @@ func LeadNew(ctx *context.Context) {
 			return
 		}
 		input.ProjectID = project.ID
-		if input.CustomerID == 0 {
-			input.CustomerID = project.CustomerID
-		}
+		input.CustomerID = project.CustomerID
+		input.BrandID = project.BrandID
 		ctx.Data["ProjectLocked"] = true
 	}
 	renderLeadFields(ctx, nil, input, ctx.Doer.Name)
