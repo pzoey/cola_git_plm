@@ -5,7 +5,7 @@
 		{{if .ErrorMsg}}<div class="ui negative message" role="alert">{{.ErrorMsg}}</div>{{end}}
 		<nav class="odm-breadcrumb" aria-label="面包屑">
 			<a href="{{AppSubUrl}}/odm">工作台</a><span class="sep">/</span>
-			<a href="{{AppSubUrl}}/odm/tasks">工作任务</a><span class="sep">/</span>
+			<a href="{{.ListReturnURL}}">工作任务</a><span class="sep">/</span>
 			<span aria-current="page">{{.Task.TaskTitle}}</span>
 		</nav>
 
@@ -17,7 +17,7 @@
 			</div>
 			<div class="odm-page-actions" aria-label="任务操作">
 				{{if .TaskRequirement}}<a class="ui button" href="{{AppSubUrl}}/odm/work-items/{{.TaskRequirement.ID}}?tab=tasks#odm-requirement-tasks">{{svg "octicon-arrow-left"}} 返回工作事项</a>{{end}}
-				<a class="ui button" href="{{AppSubUrl}}/odm/tasks">返回任务列表</a>
+				<a class="ui button" href="{{.ListReturnURL}}">返回任务列表</a>
 				{{if and .CanReleaseTask .TaskRequirementNotApproved}}
 					{{/* the requirement approval takes precedence over the start conditions */}}
 				{{else if and .CanReleaseTask .TaskStartCheck (not .TaskStartCheck.Ready)}}

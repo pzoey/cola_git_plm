@@ -67,9 +67,16 @@ func assignListFilterURLs(ctx *context.Context, path string) {
 	raw := encodeListQuery(values)
 	if raw == "" {
 		ctx.Data["ListFirstPageURL"] = base
-		return
+	} else {
+		ctx.Data["ListFirstPageURL"] = base + "?" + raw
 	}
-	ctx.Data["ListFirstPageURL"] = base + "?" + raw
+	values.Del("q")
+	withoutKeyword := encodeListQuery(values)
+	if withoutKeyword == "" {
+		ctx.Data["ListKeywordClearURL"] = base
+	} else {
+		ctx.Data["ListKeywordClearURL"] = base + "?" + withoutKeyword
+	}
 }
 
 func assignListReturnURL(ctx *context.Context, path, cookieName string) {

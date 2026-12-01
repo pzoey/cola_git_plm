@@ -1,6 +1,7 @@
 {{template "base/head" .}}
+{{template "odm/components/list_style" .}}
 
-<main role="main" aria-label="线索列表" class="page-content odm-page odm-project-list-page odm-lead-list-page">
+<main role="main" aria-label="线索列表" class="page-content odm-page odm-project-list-page odm-lead-list-page odm-compact-list-page">
 	<div class="ui container odm-project-list-container">
 		{{template "base/alert" .}}
 
@@ -9,58 +10,42 @@
 			<span class="sep" aria-hidden="true">/</span>
 			<span aria-current="page">线索</span>
 		</nav>
-
-		<header class="odm-project-list-heading">
-			<div class="odm-project-list-heading-main">
-				<div class="odm-project-list-eyebrow"><span aria-hidden="true"></span> 销售业务 · 线索</div>
-				<h1 class="odm-page-title">线索</h1>
-				<p class="odm-page-desc">记录客户针对产品品类的销售预期、转化概率与预计成交安排。每条线索跟进一个产品仓库，全新产品可暂不建仓。</p>
-			</div>
-			<div class="odm-page-actions">
-				<a class="odm-project-primary-button" href="{{AppSubUrl}}/odm/leads/new">{{svg "octicon-plus"}} 新建线索</a>
-			</div>
-		</header>
-
-		<form method="get" action="{{AppSubUrl}}/odm/leads" class="odm-project-filter-panel" role="search" aria-label="筛选线索">
-			<div class="odm-project-filter-heading">
-				<div class="odm-project-filter-title">{{svg "octicon-filter"}} 筛选线索</div>
-				{{if or .Keyword .Status}}
-					<a class="odm-project-clear-link" href="{{AppSubUrl}}/odm/leads">{{svg "octicon-x-circle"}} 清除筛选</a>
-				{{end}}
-			</div>
-			<div class="odm-project-filter-controls">
-				<div class="odm-project-search">
-					<label class="tw-sr-only" for="odm-lead-keyword">搜索线索编号、名称或销售预期</label>
-					{{svg "octicon-search"}}
-					<input id="odm-lead-keyword" type="search" name="q" value="{{.Keyword}}" placeholder="搜索线索编号、名称或销售预期">
-					<button type="submit" class="odm-project-search-button">搜索</button>
-				</div>
-				<div class="odm-project-filter-select">
-					<label class="tw-sr-only" for="odm-lead-status">线索状态</label>
-					<select id="odm-lead-status" name="status" data-odm-autosubmit>
-						<option value="" {{if eq .Status ""}}selected{{end}}>全部状态</option>
-						<option value="open" {{if eq .Status "open"}}selected{{end}}>待跟进</option>
-						<option value="in_progress" {{if eq .Status "in_progress"}}selected{{end}}>推进中</option>
-						<option value="won" {{if eq .Status "won"}}selected{{end}}>已成交</option>
-						<option value="lost" {{if eq .Status "lost"}}selected{{end}}>未成交</option>
-						<option value="cancelled" {{if eq .Status "cancelled"}}selected{{end}}>已取消</option>
-					</select>
-				</div>
-			</div>
-		</form>
+		<h1 class="odm-page-title">线索</h1>
+		<p class="odm-page-desc">记录客户针对产品品类的销售预期、转化概率与预计成交安排。每条线索跟进一个产品仓库，全新产品可暂不建仓。</p>
 
 		<section class="odm-project-table-card" aria-label="线索清单">
-			<div class="odm-project-table-heading">
-				<div>
-					<h2>{{if or .Keyword .Status}}筛选结果{{else}}线索清单{{end}}</h2>
-					<p>仅展示当前账号作为负责人、创建人或所属机会点团队成员可见的线索</p>
+			<div class="odm-list-toolbar">
+				<form method="get" action="{{AppSubUrl}}/odm/leads" class="odm-list-toolbar-form" role="search" aria-label="筛选线索">
+					<div class="odm-project-search">
+						<label class="tw-sr-only" for="odm-lead-keyword">搜索线索编号、名称或销售预期</label>
+						{{svg "octicon-search"}}
+						<input id="odm-lead-keyword" type="search" name="q" value="{{.Keyword}}" placeholder="搜索线索编号、名称或销售预期">
+						<button type="submit" class="odm-project-search-button">搜索</button>
+					</div>
+					<div class="odm-project-filter-select">
+						<label class="tw-sr-only" for="odm-lead-status">线索状态</label>
+						<select id="odm-lead-status" name="status" data-odm-autosubmit>
+							<option value="" {{if eq .Status ""}}selected{{end}}>全部状态</option>
+							<option value="open" {{if eq .Status "open"}}selected{{end}}>待跟进</option>
+							<option value="in_progress" {{if eq .Status "in_progress"}}selected{{end}}>推进中</option>
+							<option value="won" {{if eq .Status "won"}}selected{{end}}>已成交</option>
+							<option value="lost" {{if eq .Status "lost"}}selected{{end}}>未成交</option>
+							<option value="cancelled" {{if eq .Status "cancelled"}}selected{{end}}>已取消</option>
+						</select>
+					</div>
+					{{if or .Keyword .Status}}
+						<a class="odm-project-clear-link" href="{{AppSubUrl}}/odm/leads">{{svg "octicon-x-circle"}} 清除筛选</a>
+					{{end}}
+				</form>
+				<div class="odm-list-toolbar-actions">
+					<a class="odm-project-primary-button" href="{{AppSubUrl}}/odm/leads/new">{{svg "octicon-plus"}} 新建线索</a>
+					<div class="odm-list-count" role="status">{{if or .Keyword .Status}}找到{{else}}共{{end}}<strong>{{.Total}}</strong>条线索</div>
 				</div>
-				<div class="odm-project-total"><strong>{{.Total}}</strong><span>条线索</span></div>
 			</div>
 
 			{{if .Leads}}
 				<div class="odm-project-table-scroll" role="region" tabindex="0" aria-label="线索表格，可横向滚动查看完整字段">
-					<table class="ui table odm-project-table">
+					<table class="ui table odm-project-table" style="min-width:1100px">
 						<thead>
 							<tr>
 								<th scope="col">线索名称 / 编号</th>
@@ -100,26 +85,13 @@
 						</tbody>
 					</table>
 				</div>
-				{{if and .Page .Page.Paginator (gt .Page.Paginator.TotalPages 1)}}
-					<nav class="odm-project-pagination" aria-label="线索列表分页">{{template "base/paginate" .}}</nav>
-				{{end}}
+				{{template "odm/components/list_pagination" .}}
+			{{else if or .Keyword .Status}}
+				{{template "odm/components/list_empty" (dict "Icon" "octicon-light-bulb" "Title" "没有找到匹配的线索" "Desc" "尝试调整关键词或筛选条件，也可以清除筛选查看全部可见线索。" "SecondaryHref" .ListClearURL "SecondaryLabel" "清除筛选条件")}}
 			{{else}}
-				<div class="odm-project-empty">
-					<div class="odm-project-empty-icon" aria-hidden="true">{{svg "octicon-light-bulb" 24}}</div>
-					{{if or .Keyword .Status}}
-						<h3>没有找到匹配的线索</h3>
-						<p>尝试调整关键词或筛选条件，也可以清除筛选查看全部可见线索。</p>
-						<a class="odm-project-secondary-button" href="{{AppSubUrl}}/odm/leads">清除筛选条件</a>
-					{{else}}
-						<h3>暂无线索</h3>
-						<p>新建线索后，可在此查看销售预期与推进状态。</p>
-						<a class="odm-project-primary-button" href="{{AppSubUrl}}/odm/leads/new">{{svg "octicon-plus"}} 新建线索</a>
-					{{end}}
-				</div>
+				{{template "odm/components/list_empty" (dict "Icon" "octicon-light-bulb" "Title" "暂无线索" "Desc" "新建线索后，可在此查看销售预期与推进状态。" "ActionHref" (print AppSubUrl "/odm/leads/new") "ActionIcon" "octicon-plus" "ActionLabel" "新建线索")}}
 			{{end}}
 		</section>
 	</div>
 </main>
 {{template "base/footer" .}}
-
-

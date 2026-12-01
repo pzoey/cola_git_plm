@@ -48,7 +48,9 @@ func RequirementList(ctx *context.Context) {
 	ctx.Data["Keyword"] = keyword
 	ctx.Data["Status"] = status
 	ctx.Data["Total"] = total
+	ctx.Data["ListPaginationLabel"] = "工作事项列表分页"
 	ctx.Data["Page"] = context.NewPagerBuilder(ctx).TotalCount(total).PerPageLimit(20).CurPage(page).Build()
+	rememberListQuery(ctx, "/odm/work-items", listReturnCookieWorkItems)
 	ctx.HTML(http.StatusOK, tplRequirementList)
 }
 
@@ -163,6 +165,7 @@ func RequirementDetail(ctx *context.Context) {
 		ctx.NotFound()
 		return
 	}
+	assignListReturnURL(ctx, "/odm/work-items", listReturnCookieWorkItems)
 	if item.ProjectID > 0 {
 		allowed, err := odm_service.CanReadProject(ctx, ctx.Doer, item.ProjectID)
 		if err != nil {

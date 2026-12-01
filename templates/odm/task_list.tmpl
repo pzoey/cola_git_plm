@@ -1,6 +1,7 @@
 {{template "base/head" .}}
+{{template "odm/components/list_style" .}}
 
-<main role="main" aria-label="工作任务" class="page-content odm-page odm-project-list-page odm-task-list-page">
+<main role="main" aria-label="工作任务" class="page-content odm-page odm-project-list-page odm-task-list-page odm-compact-list-page">
 	<div class="ui container odm-project-list-container">
 		{{template "base/alert" .}}
 
@@ -9,53 +10,43 @@
 			<span class="sep">/</span>
 			<span aria-current="page">工作任务</span>
 		</nav>
-
-
-		<header class="odm-project-list-heading">
-			<div class="odm-project-list-heading-main">
-				<div class="odm-project-list-eyebrow"><span aria-hidden="true"></span> 业务协同 · 任务管理</div>
-				<h1 class="odm-page-title">工作任务</h1>
-				<p class="odm-page-desc">集中查看待处理、已发起及相关工作任务，跟踪任务进度与截止日期。</p>
-			</div>
-			<div class="odm-page-actions"><a class="odm-project-primary-button" href="{{AppSubUrl}}/odm/tasks/new">{{svg "octicon-plus"}} 创建任务</a></div>
-		</header>
-
-		<section class="odm-project-filter-panel" aria-label="任务筛选">
-			<div class="odm-project-filter-heading">
-				<div class="odm-project-filter-title">{{svg "octicon-filter"}} 筛选任务</div>
-				{{if or .Keyword (ne .Status "open") (ne .Scope "assigned")}}
-					<a class="odm-project-clear-link" href="{{AppSubUrl}}/odm/tasks">{{svg "octicon-x-circle"}} 重置筛选</a>
-				{{end}}
-			</div>
-			<nav class="odm-task-scopes" aria-label="任务范围">
-				<a class="{{if eq .Scope "assigned"}}active{{end}}" {{if eq .Scope "assigned"}}aria-current="page"{{end}} href="{{AppSubUrl}}/odm/tasks?scope=assigned&amp;status={{.Status}}&amp;q={{urlquery .Keyword}}">待我处理</a>
-				<a class="{{if eq .Scope "initiated"}}active{{end}}" {{if eq .Scope "initiated"}}aria-current="page"{{end}} href="{{AppSubUrl}}/odm/tasks?scope=initiated&amp;status={{.Status}}&amp;q={{urlquery .Keyword}}">我发起的</a>
-				<a class="{{if eq .Scope "all"}}active{{end}}" {{if eq .Scope "all"}}aria-current="page"{{end}} href="{{AppSubUrl}}/odm/tasks?scope=all&amp;status={{.Status}}&amp;q={{urlquery .Keyword}}">全部</a>
-			</nav>
-			<form method="get" action="{{AppSubUrl}}/odm/tasks" class="odm-project-filter-controls" role="search" aria-label="搜索任务">
-				<input type="hidden" name="scope" value="{{.Scope}}">
-				<div class="odm-project-search">
-					<label class="tw-sr-only" for="odm-task-keyword">搜索任务标题或编号</label>
-					{{svg "octicon-search"}}
-					<input id="odm-task-keyword" type="search" name="q" value="{{.Keyword}}" placeholder="搜索任务标题或编号">
-					<button type="submit" class="odm-project-search-button">搜索</button>
-				</div>
-				<div class="odm-project-filter-select">
-					<label class="tw-sr-only" for="odm-task-status">任务状态</label>
-					<select id="odm-task-status" name="status" data-odm-autosubmit>
-						<option value="open" {{if eq .Status "open"}}selected{{end}}>进行中</option>
-						<option value="planned" {{if eq .Status "planned"}}selected{{end}}>计划中（未下达）</option>
-						<option value="done" {{if eq .Status "done"}}selected{{end}}>已结束</option>
-						<option value="all" {{if eq .Status "all"}}selected{{end}}>全部状态</option>
-					</select>
-				</div>
-			</form>
-		</section>
+		<h1 class="odm-page-title">工作任务</h1>
+		<p class="odm-page-desc">集中查看待处理、已发起及相关工作任务，跟踪任务进度与截止日期。</p>
 
 		<section class="odm-project-table-card" aria-label="工作任务清单">
-			<div class="odm-project-table-heading">
-				<div><h2>{{if .Keyword}}搜索结果{{else}}任务清单{{end}}</h2><p>仅展示当前账号有权查看的任务</p></div>
-				<div class="odm-project-total"><strong>{{.Total}}</strong><span>项任务</span></div>
+			<div class="odm-list-toolbar odm-list-toolbar-stack">
+				<nav class="odm-task-scopes" aria-label="任务范围">
+					<a class="{{if eq .Scope "assigned"}}active{{end}}" {{if eq .Scope "assigned"}}aria-current="page"{{end}} href="{{AppSubUrl}}/odm/tasks?scope=assigned&amp;status={{.Status}}&amp;q={{urlquery .Keyword}}">待我处理</a>
+					<a class="{{if eq .Scope "initiated"}}active{{end}}" {{if eq .Scope "initiated"}}aria-current="page"{{end}} href="{{AppSubUrl}}/odm/tasks?scope=initiated&amp;status={{.Status}}&amp;q={{urlquery .Keyword}}">我发起的</a>
+					<a class="{{if eq .Scope "all"}}active{{end}}" {{if eq .Scope "all"}}aria-current="page"{{end}} href="{{AppSubUrl}}/odm/tasks?scope=all&amp;status={{.Status}}&amp;q={{urlquery .Keyword}}">全部</a>
+				</nav>
+				<div class="odm-list-toolbar-row">
+					<form method="get" action="{{AppSubUrl}}/odm/tasks" class="odm-list-toolbar-form" role="search" aria-label="搜索任务">
+						<input type="hidden" name="scope" value="{{.Scope}}">
+						<div class="odm-project-search">
+							<label class="tw-sr-only" for="odm-task-keyword">搜索任务标题或编号</label>
+							{{svg "octicon-search"}}
+							<input id="odm-task-keyword" type="search" name="q" value="{{.Keyword}}" placeholder="搜索任务标题或编号">
+							<button type="submit" class="odm-project-search-button">搜索</button>
+						</div>
+						<div class="odm-project-filter-select">
+							<label class="tw-sr-only" for="odm-task-status">任务状态</label>
+							<select id="odm-task-status" name="status" data-odm-autosubmit>
+								<option value="open" {{if eq .Status "open"}}selected{{end}}>进行中</option>
+								<option value="planned" {{if eq .Status "planned"}}selected{{end}}>计划中（未下达）</option>
+								<option value="done" {{if eq .Status "done"}}selected{{end}}>已结束</option>
+								<option value="all" {{if eq .Status "all"}}selected{{end}}>全部状态</option>
+							</select>
+						</div>
+						{{if or .Keyword (ne .Status "open") (ne .Scope "assigned")}}
+							<a class="odm-project-clear-link" href="{{AppSubUrl}}/odm/tasks">{{svg "octicon-x-circle"}} 重置筛选</a>
+						{{end}}
+					</form>
+					<div class="odm-list-toolbar-actions">
+						<a class="odm-project-primary-button" href="{{AppSubUrl}}/odm/tasks/new">{{svg "octicon-plus"}} 创建任务</a>
+						<div class="odm-list-count" role="status">{{if .Keyword}}找到{{else}}共{{end}}<strong>{{.Total}}</strong>项任务</div>
+					</div>
+				</div>
 			</div>
 
 		{{if .Tasks}}
@@ -134,45 +125,34 @@
 					</tbody>
 				</table>
 			</div>
-			{{if gt .Page.Paginator.TotalPages 1}}<nav class="odm-project-pagination" aria-label="任务列表分页">{{template "base/paginate" .}}</nav>{{end}}
+			{{template "odm/components/list_pagination" .}}
+		{{else if gt .Total 0}}
+			{{template "odm/components/list_empty" (dict "Icon" "octicon-checklist" "Title" "当前页没有任务" "Desc" "列表可能已更新，请返回第一页继续查看。" "SecondaryHref" .ListFirstPageURL "SecondaryLabel" "返回第一页")}}
+		{{else if .Keyword}}
+			{{template "odm/components/list_empty" (dict "Icon" "octicon-checklist" "Title" "没有找到匹配的任务" "Desc" "尝试其他标题或编号，或清除关键词继续查看。" "SecondaryHref" .ListKeywordClearURL "SecondaryLabel" "清除搜索")}}
+		{{else if eq .Status "done"}}
+			{{template "odm/components/list_empty" (dict "Icon" "octicon-checklist" "Title" "暂无已结束任务" "Desc" "当前任务范围内没有已结束的记录。")}}
+		{{else if eq .Scope "assigned"}}
+			{{template "odm/components/list_empty" (dict "Icon" "octicon-checklist" "Title" "暂无待处理任务" "Desc" "分配给你的任务会显示在这里。")}}
+		{{else if eq .Scope "initiated"}}
+			{{template "odm/components/list_empty" (dict "Icon" "octicon-checklist" "Title" "暂无我发起的任务" "Desc" "你创建的任务会显示在这里。")}}
 		{{else}}
-
-			<div class="odm-project-empty">
-				<div class="odm-project-empty-icon" aria-hidden="true">{{svg "octicon-checklist" 24}}</div>
-				{{if gt .Total 0}}
-					<h3>当前页没有任务</h3>
-					<p>列表可能已更新，请返回第一页继续查看。</p>
-					<a class="odm-project-secondary-button" href="{{AppSubUrl}}/odm/tasks?scope={{.Scope}}&amp;status={{.Status}}&amp;q={{urlquery .Keyword}}">返回第一页</a>
-				{{else if .Keyword}}
-					<h3>没有找到匹配的任务</h3>
-					<p>尝试其他标题或编号，或清除关键词继续查看。</p>
-					<a class="odm-project-secondary-button" href="{{AppSubUrl}}/odm/tasks?scope={{.Scope}}&amp;status={{.Status}}">清除搜索</a>
-				{{else if eq .Status "done"}}
-					<h3>暂无已结束任务</h3><p>当前任务范围内没有已结束的记录。</p>
-				{{else if eq .Scope "assigned"}}
-					<h3>暂无待处理任务</h3><p>分配给你的任务会显示在这里。</p>
-				{{else if eq .Scope "initiated"}}
-					<h3>暂无我发起的任务</h3><p>你创建的任务会显示在这里。</p>
-				{{else}}
-					<h3>暂无可见任务</h3><p>当前范围内没有可查看的任务。</p>
-				{{end}}
-			</div>
+			{{template "odm/components/list_empty" (dict "Icon" "octicon-checklist" "Title" "暂无可见任务" "Desc" "当前范围内没有可查看的任务。")}}
 		{{end}}
 		</section>
 	</div>
 </main>
 
 <style>
-.odm-task-list-page .odm-task-scopes{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px;border-bottom:1px solid var(--color-secondary)}
+.odm-task-list-page .odm-task-scopes{display:flex;flex-wrap:wrap;gap:8px;border-bottom:1px solid var(--color-secondary)}
 .odm-task-list-page .odm-task-scopes a{padding:9px 13px;color:var(--color-text-light);border-bottom:2px solid transparent;text-decoration:none;font-weight:600}
 .odm-task-list-page .odm-task-scopes a.active{color:var(--color-primary);border-bottom-color:var(--color-primary)}
 .odm-task-list-page .odm-task-table-scroll{overflow-x:auto}
 .odm-task-list-page .odm-task-table{min-width:1120px}
 .odm-task-list-page .odm-task-title-cell{min-width:210px;max-width:320px}
 .odm-task-list-page .odm-task-title-cell .odm-project-name{display:block;overflow-wrap:anywhere}
-.odm-task-list-page .odm-task-table td{vertical-align:middle}
 .odm-task-list-page .odm-task-table td a{overflow-wrap:anywhere}
 .odm-task-list-page .odm-task-table code{white-space:normal;overflow-wrap:anywhere}
-@media(max-width:767px){.odm-task-list-page .odm-project-filter-controls{gap:12px}.odm-task-list-page .odm-task-scopes a{padding:8px 10px}}
+@media(max-width:767px){.odm-task-list-page .odm-task-scopes a{padding:8px 10px}}
 </style>
 {{template "base/footer" .}}

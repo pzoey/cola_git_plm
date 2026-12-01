@@ -79,11 +79,13 @@ func ProjectList(ctx *context.Context) {
 	ctx.Data["Projects"] = items
 	ctx.Data["Total"] = total
 	ctx.Data["Link"] = setting.AppSubURL + "/odm/projects"
+	ctx.Data["ListPaginationLabel"] = "机会点列表分页"
 	ctx.Data["Page"] = context.NewPagerBuilder(ctx).
 		TotalCount(total).
 		PerPageLimit(pageSize).
 		CurPage(page).
 		Build()
+	rememberListQuery(ctx, "/odm/projects", listReturnCookieProjects)
 	ctx.HTML(http.StatusOK, tplProjectList)
 }
 
@@ -111,6 +113,7 @@ func ProjectDetail(ctx *context.Context) {
 	if !requireProjectMembership(ctx, projectID) {
 		return
 	}
+	assignListReturnURL(ctx, "/odm/projects", listReturnCookieProjects)
 	tab := odm_service.NormalizeProjectDetailTab(ctx.FormTrim("tab"))
 	page := ctx.FormInt("page")
 	if page <= 0 {

@@ -57,7 +57,7 @@
 		<nav class="odm-breadcrumb" aria-label="面包屑">
 			<span class="odm-breadcrumb-group">工作事项与任务</span>
 			<span class="sep" aria-hidden="true">/</span>
-			<a href="{{AppSubUrl}}/odm/work-items">工作事项</a>
+			<a href="{{.ListReturnURL}}">工作事项</a>
 			<span class="sep" aria-hidden="true">/</span>
 			<span aria-current="page">{{.Requirement.RequirementCode}}</span>
 		</nav>
@@ -87,7 +87,7 @@
 			<div class="odm-page-actions odm-project-detail-actions">
 				{{if .CanAddRequirementTask}}<a class="ui primary button" href="{{AppSubUrl}}/odm/tasks/new?requirement_id={{.Requirement.ID}}">{{svg "octicon-plus"}} 添加行动项</a>{{end}}
 				<a class="ui button" href="{{AppSubUrl}}/odm/work-items/{{.Requirement.ID}}/edit">{{svg "octicon-pencil"}} 编辑工作事项</a>
-				<a class="odm-project-back-link" href="{{AppSubUrl}}/odm/work-items">{{svg "octicon-arrow-left"}} 返回工作事项</a>
+				<a class="odm-project-back-link" href="{{.ListReturnURL}}">{{svg "octicon-arrow-left"}} 返回工作事项</a>
 			</div>
 		</header>
 

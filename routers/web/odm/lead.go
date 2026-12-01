@@ -47,7 +47,9 @@ func LeadList(ctx *context.Context) {
 	ctx.Data["Keyword"] = keyword
 	ctx.Data["Status"] = status
 	ctx.Data["Total"] = total
+	ctx.Data["ListPaginationLabel"] = "线索列表分页"
 	ctx.Data["Page"] = context.NewPagerBuilder(ctx).TotalCount(total).PerPageLimit(20).CurPage(page).Build()
+	rememberListQuery(ctx, "/odm/leads", listReturnCookieLeads)
 	ctx.HTML(http.StatusOK, tplLeadList)
 }
 
@@ -258,6 +260,7 @@ func LeadDetail(ctx *context.Context) {
 		ctx.NotFound()
 		return
 	}
+	assignListReturnURL(ctx, "/odm/leads", listReturnCookieLeads)
 	ctx.Data["LeadBusinessStageLabel"] = leadStageLabel(ctx, view.Lead.BusinessStage)
 	tab := normalizeLeadTab(ctx.FormTrim("tab"))
 	page := ctx.FormInt("page")

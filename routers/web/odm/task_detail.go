@@ -181,6 +181,7 @@ func TaskDetail(ctx *context.Context) {
 }
 
 func renderTaskDetail(ctx *context.Context, detail *odm_service.ProjectTaskDetailData) {
+	assignListReturnURL(ctx, "/odm/tasks", listReturnCookieTasks)
 	assignTaskPageData(ctx, detail)
 	history, err := odm_service.TaskWorkspaceHistory(ctx, ctx.Doer, detail.Task.ID)
 	if err != nil {

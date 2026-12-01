@@ -70,11 +70,13 @@ func FrontTaskList(ctx *context.Context) {
 	ctx.Data["Scope"] = scope
 	ctx.Data["Status"] = status
 	ctx.Data["Total"] = total
+	ctx.Data["ListPaginationLabel"] = "任务列表分页"
 	ctx.Data["Page"] = context.NewPagerBuilder(ctx).
 		TotalCount(total).
 		PerPageLimit(pageSize).
 		CurPage(page).
 		Build()
+	rememberListQuery(ctx, "/odm/tasks", listReturnCookieTasks)
 	ctx.HTML(http.StatusOK, tplFrontTaskList)
 }
 
