@@ -1,63 +1,22 @@
-/* Product/material workspaces use the same light surfaces and quiet controls as
- * /odm/demo, including when the surrounding Gitea navigation uses a dark theme.
- * Scope tokens to these pages so other business screens retain their settings. */
+/* Product/material workspaces: quiet controls and rounded panels. Colors come
+ * from the Gitea theme variables, so these pages follow light and dark mode.
+ * The --odm-* aliases keep semantic label colors in one place. */
 .odm-engineering-page {
-  color-scheme: light;
   color: var(--color-text);
   background: var(--color-body);
-  --color-body: #f9fafb;
-  --color-text: #374151;
-  --color-text-dark: #111827;
-  --color-text-light: #6b7280;
-  --color-text-light-1: #6b7280;
-  --color-text-light-2: #6b7280;
-  --color-text-light-3: #9ca3af;
-  --color-primary: #4f46e5;
-  --color-primary-dark-1: #4338ca;
-  --color-primary-hover: #4338ca;
-  --color-primary-contrast: #fff;
-  --color-secondary: #e5e7eb;
-  --color-secondary-dark-1: #d1d5db;
-  --color-secondary-light-1: #f3f4f6;
-  --color-secondary-alpha-40: #e5e7eb;
-  --color-secondary-bg: #f3f4f6;
-  --color-box-body: #fff;
-  --color-box-header: #f9fafb;
-  --color-box-body-highlight: #f9fafb;
-  --color-button: #fff;
-  --color-hover: #f3f4f6;
-  --color-hover-opaque: #f3f4f6;
-  --color-active: #eef2ff;
-  --color-menu: #fff;
-  --color-input-text: #374151;
-  --color-input-background: #fff;
-  --color-input-border: #d1d5db;
-  --color-input-toggle-background: #f3f4f6;
-  --color-light: #f3f4f6;
-  --color-light-border: #e5e7eb;
-  --color-label-text: #4b5563;
-  --color-label-bg: #f3f4f6;
-  --color-label-active-bg: #e5e7eb;
-  --color-label-hover-bg: #e5e7eb;
-  --color-info-text: #3730a3;
-  --color-info-bg: #eef2ff;
-  --color-info-border: #e0e7ff;
-  --color-warning-text: #92400e;
-  --color-warning-bg: #fffbeb;
-  --color-warning-border: #fde68a;
-  --odm-amber-text: #92400e;
-  --odm-amber-bg: #fef3c7;
-  --odm-amber-border: #fde68a;
-  --odm-blue-text: #1d4ed8;
-  --odm-blue-bg: #eff6ff;
-  --odm-blue-border: #dbeafe;
-  --odm-green-text: #047857;
-  --odm-green-bg: #ecfdf5;
-  --odm-green-border: #d1fae5;
-  --odm-red-text: #b91c1c;
-  --odm-red-bg: #fef2f2;
-  --odm-red-border: #fecaca;
-  --odm-focus: #6366f1;
+  --odm-amber-text: var(--color-orange);
+  --odm-amber-bg: var(--color-orange-badge-bg);
+  --odm-amber-border: var(--color-warning-border);
+  --odm-blue-text: var(--color-primary);
+  --odm-blue-bg: var(--color-primary-alpha-10);
+  --odm-blue-border: var(--color-primary-alpha-30);
+  --odm-green-text: var(--color-green);
+  --odm-green-bg: var(--color-green-badge-bg);
+  --odm-green-border: var(--color-success-border);
+  --odm-red-text: var(--color-red);
+  --odm-red-bg: var(--color-red-badge-bg);
+  --odm-red-border: var(--color-error-border);
+  --odm-focus: var(--color-primary);
 }
 
 .odm-release-dialog.odm-engineering-page {
@@ -106,15 +65,15 @@
 }
 
 .odm-engineering-page .ui.primary.button {
-  color: var(--color-box-body);
+  color: var(--color-primary-contrast);
   background: var(--color-primary);
   border-color: var(--color-primary);
 }
 
 .odm-engineering-page .ui.primary.button:hover {
-  color: var(--color-box-body);
-  background: var(--color-primary-dark-1);
-  border-color: var(--color-primary-dark-1);
+  color: var(--color-primary-contrast);
+  background: var(--color-primary-hover);
+  border-color: var(--color-primary-hover);
 }
 
 .odm-engineering-page .ui.basic.label {
