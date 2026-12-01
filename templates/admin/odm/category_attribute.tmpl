@@ -168,9 +168,9 @@
 
 <!-- 属性选择弹窗 -->
 <div id="attribute-picker-modal"
-	style="display:none;position:fixed;inset:0;z-index:1100;background:rgba(0,0,0,.55);padding:30px 16px;overflow-y:auto;">
+	style="display:none;position:fixed;inset:0;z-index:1100;background:var(--color-overlay-backdrop);padding:30px 16px;overflow-y:auto;">
 
-	<div style="background:var(--color-body);color:var(--color-text);border:1px solid var(--color-border);border-radius:8px;width:100%;max-width:720px;margin:5vh auto;padding:24px;">
+	<div style="background:var(--color-body);color:var(--color-text);border:1px solid var(--color-secondary);border-radius:8px;width:100%;max-width:720px;margin:5vh auto;padding:24px;">
 
 		<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;">
 			<div>
@@ -197,7 +197,7 @@
 
 		<!-- 属性候选列表 -->
 		<div id="attribute-picker-list"
-			style="max-height:400px;overflow-y:auto;border:1px solid var(--color-border);border-radius:6px;">
+			style="max-height:400px;overflow-y:auto;border:1px solid var(--color-secondary);border-radius:6px;">
 
 			{{range .AvailableAttributes}}
 			<div class="attribute-picker-item"
@@ -205,7 +205,7 @@
 				data-name="{{.AttributeName}}"
 				data-code="{{.AttributeCode}}"
 				data-type="{{.DataType}}"
-				style="display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px;border-bottom:1px solid var(--color-border);">
+				style="display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px;border-bottom:1px solid var(--color-secondary);">
 
 				<div style="min-width:0;">
 					<div><strong>{{.AttributeName}}</strong></div>

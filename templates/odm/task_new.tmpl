@@ -42,17 +42,17 @@
 	</div>
 </div>
 <style>
-.odm-page:has(.odm-task-create-form){background:#f5f7fb;min-height:calc(100vh - 60px)}
-.odm-task-create-panel{max-width:980px;margin:20px auto!important;padding:28px!important;border:1px solid #e3e9f1!important;border-radius:12px!important;box-shadow:0 4px 18px rgba(25,45,75,.04)!important}
-.odm-task-create-intro{display:flex;flex-direction:column;gap:5px;padding-bottom:18px;margin-bottom:22px;border-bottom:1px solid #e9edf4}
-.odm-task-create-intro strong{font-size:17px;color:#26364a}
-.odm-task-create-intro span{font-size:13px;color:#69798b}
-.odm-task-create-form .field>label{font-weight:600!important;color:#334155!important;margin-bottom:8px!important}
+.odm-page:has(.odm-task-create-form){background:var(--color-box-header);min-height:calc(100vh - 60px)}
+.odm-task-create-panel{max-width:980px;margin:20px auto!important;padding:28px!important;border:1px solid var(--color-secondary)!important;border-radius:12px!important;box-shadow:0 4px 18px var(--color-shadow)!important}
+.odm-task-create-intro{display:flex;flex-direction:column;gap:5px;padding-bottom:18px;margin-bottom:22px;border-bottom:1px solid var(--color-secondary)}
+.odm-task-create-intro strong{font-size:17px;color:var(--color-text)}
+.odm-task-create-intro span{font-size:13px;color:var(--color-text-light-2)}
+.odm-task-create-form .field>label{font-weight:600!important;color:var(--color-text)!important;margin-bottom:8px!important}
 .odm-task-create-form input,.odm-task-create-form select{min-height:40px!important;border-radius:6px!important}
 .odm-task-create-form .two.fields{margin-bottom:12px!important}
 .odm-task-create-form .field{min-width:0}
-.odm-task-create-form .odm-task-create-assignee{padding-top:18px;margin-top:20px!important;border-top:1px solid #e9edf4}
-.odm-task-create-actions{padding-top:20px;margin-top:18px;border-top:1px solid #e9edf4}
+.odm-task-create-form .odm-task-create-assignee{padding-top:18px;margin-top:20px!important;border-top:1px solid var(--color-secondary)}
+.odm-task-create-actions{padding-top:20px;margin-top:18px;border-top:1px solid var(--color-secondary)}
 @media(max-width:767px){.odm-task-create-panel{padding:18px!important;margin:12px 0!important}.odm-task-create-form .two.fields{display:block!important}.odm-task-create-form .two.fields>.field{width:100%!important;margin:0 0 16px!important}.odm-task-create-actions{flex-wrap:wrap}}
 </style>
 {{template "odm/task_form_filter_script" .}}

@@ -444,25 +444,25 @@
 <style>
 /* 线索详情沿用机会点详情的 ODM 页面样式（odm-project-detail-page），以下补齐线索页自有区块与页签。 */
 .odm-lead-detail-page .odm-tab-menu{display:flex;flex-wrap:wrap;gap:3px;background:transparent;border:0;margin:0}
-.odm-lead-detail-page .odm-tab-menu .item{border:0 !important;border-radius:8px !important;padding:12px 13px !important;color:#6b7280}
-.odm-lead-detail-page .odm-tab-menu .active.item{background:#fff !important;color:#4338ca !important;box-shadow:inset 0 -3px #4f46e5;font-weight:600}
-.odm-lead-detail-page .ui.bottom.attached.segment{padding:20px 22px;margin-top:0;background:#fff;border:1px solid #e5e7eb;border-radius:0 0 12px 12px;box-shadow:none}
+.odm-lead-detail-page .odm-tab-menu .item{border:0 !important;border-radius:8px !important;padding:12px 13px !important;color:var(--color-text-light-2)}
+.odm-lead-detail-page .odm-tab-menu .active.item{background:var(--color-box-body) !important;color:var(--color-primary) !important;box-shadow:inset 0 -3px var(--color-primary);font-weight:600}
+.odm-lead-detail-page .ui.bottom.attached.segment{padding:20px 22px;margin-top:0;background:var(--color-box-body);border:1px solid var(--color-secondary);border-radius:0 0 12px 12px;box-shadow:none}
 .odm-lead-detail-page .odm-project-pagination{margin-top:16px}
 .odm-lead-detail-page .odm-detail-meta a{color:inherit;text-decoration:underline;text-underline-offset:2px}
 .odm-lead-detail-page .odm-requirement-panel{padding:18px}
-.odm-lead-detail-page .odm-requirement-content-block{padding:14px 0;border-bottom:1px solid #f0f2f7}
+.odm-lead-detail-page .odm-requirement-content-block{padding:14px 0;border-bottom:1px solid var(--color-secondary)}
 .odm-lead-detail-page .odm-requirement-content-block:first-of-type{padding-top:4px}
 .odm-lead-detail-page .odm-requirement-content-block:last-child{padding-bottom:0;border-bottom:0}
-.odm-lead-detail-page .odm-requirement-content-label{margin-bottom:7px;color:#8793a7;font-size:12px;font-weight:600}
-.odm-lead-detail-page .odm-requirement-empty{color:#8793a7;font-size:13px}
-.odm-lead-detail-page .odm-requirement-followup-form{padding:16px;background:#fafbfe;border:1px solid #e7ebf3;border-radius:8px}
+.odm-lead-detail-page .odm-requirement-content-label{margin-bottom:7px;color:var(--color-text-light-2);font-size:12px;font-weight:600}
+.odm-lead-detail-page .odm-requirement-empty{color:var(--color-text-light-2);font-size:13px}
+.odm-lead-detail-page .odm-requirement-followup-form{padding:16px;background:var(--color-box-body);border:1px solid var(--color-secondary);border-radius:8px}
 .odm-lead-detail-page .odm-requirement-followup-form .field:last-of-type{margin-bottom:12px}
-.odm-lead-detail-page .odm-requirement-feed{padding:16px 0;border-bottom:1px solid #f0f2f7}
+.odm-lead-detail-page .odm-requirement-feed{padding:16px 0;border-bottom:1px solid var(--color-secondary)}
 .odm-lead-detail-page .odm-requirement-feed:last-child{border-bottom:0;padding-bottom:0}
-.odm-lead-detail-page .odm-requirement-feed-meta{display:flex;flex-wrap:wrap;gap:8px;color:#8793a7;font-size:12px;margin-bottom:8px}
-.odm-lead-detail-page .odm-requirement-side-row{padding:10px 0;border-bottom:1px solid #f0f2f7}
+.odm-lead-detail-page .odm-requirement-feed-meta{display:flex;flex-wrap:wrap;gap:8px;color:var(--color-text-light-2);font-size:12px;margin-bottom:8px}
+.odm-lead-detail-page .odm-requirement-side-row{padding:10px 0;border-bottom:1px solid var(--color-secondary)}
 .odm-lead-detail-page .odm-requirement-side-row:last-child{border-bottom:0;padding-bottom:0}
-.odm-lead-detail-page .odm-requirement-side-label{margin-bottom:4px;color:#8793a7;font-size:12px}
+.odm-lead-detail-page .odm-requirement-side-label{margin-bottom:4px;color:var(--color-text-light-2);font-size:12px}
 .odm-lead-detail-page .odm-requirement-side-value{overflow-wrap:anywhere}
 @media(max-width:900px){.odm-lead-detail-page .odm-tab-menu .item{padding:10px !important}.odm-lead-detail-page .ui.bottom.attached.segment{padding:14px}}
 @media(max-width:600px){.odm-lead-detail-page .odm-requirement-panel{padding:14px}}

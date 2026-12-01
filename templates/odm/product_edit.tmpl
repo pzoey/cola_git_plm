@@ -1,20 +1,20 @@
 {{template "base/head" .}}
 <style>
-.odm-product-edit {padding: 20px 0 40px; background: #f4f7fb; min-height: calc(100vh - 100px);}
+.odm-product-edit {padding: 20px 0 40px; background: var(--color-box-header); min-height: calc(100vh - 100px);}
 .odm-product-edit .odm-edit-wrap {max-width: 960px; margin: 0 auto;}
-.odm-product-edit .odm-edit-crumb {display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:13px;margin-bottom:16px;color:#64748b;overflow-wrap:anywhere;}
-.odm-product-edit .odm-edit-crumb a {color:#476987;}
+.odm-product-edit .odm-edit-crumb {display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:13px;margin-bottom:16px;color:var(--color-text-light-2);overflow-wrap:anywhere;}
+.odm-product-edit .odm-edit-crumb a {color:var(--color-text-light);}
 .odm-product-edit .odm-edit-heading {display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:16px;}
 .odm-product-edit .odm-edit-heading h1 {font-size:24px;line-height:1.35;margin:0 0 6px;overflow-wrap:anywhere;}
-.odm-product-edit .odm-edit-heading p {color:#64748b;margin:0;font-size:13px;}
-.odm-product-edit .odm-edit-card {background:#fff;border:1px solid #dce5ee;border-radius:10px;padding:22px;margin-bottom:14px;box-shadow:0 2px 8px rgba(30,55,85,.035);}
+.odm-product-edit .odm-edit-heading p {color:var(--color-text-light-2);margin:0;font-size:13px;}
+.odm-product-edit .odm-edit-card {background:var(--color-box-body);border:1px solid var(--color-secondary-dark-1);border-radius:10px;padding:22px;margin-bottom:14px;box-shadow:0 2px 8px var(--color-shadow);}
 .odm-product-edit .odm-edit-section-title {font-size:15px;font-weight:600;margin:0 0 6px;}
-.odm-product-edit .odm-edit-section-desc {font-size:12px;color:#718096;margin:0 0 18px;}
+.odm-product-edit .odm-edit-section-desc {font-size:12px;color:var(--color-text-light-2);margin:0 0 18px;}
 .odm-product-edit .ui.form .field>label {font-size:13px;font-weight:600;margin-bottom:7px;}
 .odm-product-edit .ui.form input,.odm-product-edit .ui.form select,.odm-product-edit .ui.form textarea {max-width:100%;border-radius:6px;}
-.odm-product-edit .ui.form input[readonly] {background:#f5f7fa;color:#64748b;}
+.odm-product-edit .ui.form input[readonly] {background:var(--color-box-header);color:var(--color-text-light-2);}
 .odm-product-edit .ui.form textarea {min-height:120px;resize:vertical;overflow-wrap:anywhere;}
-.odm-product-edit .odm-edit-hint {font-size:12px;color:#718096;margin-top:6px;line-height:1.5;}
+.odm-product-edit .odm-edit-hint {font-size:12px;color:var(--color-text-light-2);margin-top:6px;line-height:1.5;}
 .odm-product-edit .odm-edit-actions {display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap;}
 @media(max-width:767px){.odm-product-edit{padding:14px 0 28px}.odm-product-edit .odm-edit-card{padding:16px}.odm-product-edit .odm-edit-heading h1{font-size:21px}.odm-product-edit .ui.form .two.fields{display:block}.odm-product-edit .odm-edit-actions .button{flex:1;margin:0}}
 </style>

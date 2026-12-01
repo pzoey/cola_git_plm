@@ -59,23 +59,23 @@
   </div>
 </div>
 <style>
-.odm-task-assign{background:#f5f7fb;min-height:calc(100vh - 60px)}
-.odm-task-assign .odm-task-assign-header{display:flex;align-items:flex-start;justify-content:space-between;gap:1rem;flex-wrap:wrap;padding:1.2rem 1.5rem;margin:1rem 0;background:#fff;border:1px solid #dfe7f1;border-radius:10px}
+.odm-task-assign{background:var(--color-box-header);min-height:calc(100vh - 60px)}
+.odm-task-assign .odm-task-assign-header{display:flex;align-items:flex-start;justify-content:space-between;gap:1rem;flex-wrap:wrap;padding:1.2rem 1.5rem;margin:1rem 0;background:var(--color-box-body);border:1px solid var(--color-secondary);border-radius:10px}
 .odm-task-assign .odm-task-assign-header .odm-page-header-main{min-width:0;flex:1 1 320px}
 .odm-task-assign .odm-page-title{overflow-wrap:anywhere;margin:.35rem 0;line-height:1.35}
-.odm-task-assign .odm-task-assign-code{color:#64748b;font-size:13px}
-.odm-task-assign .odm-task-assign-panel{max-width:980px;margin:20px auto!important;padding:28px!important;border:1px solid #e3e9f1!important;border-radius:12px!important;box-shadow:0 4px 18px rgba(25,45,75,.04)!important}
-.odm-task-assign .odm-task-assign-intro{display:flex;flex-direction:column;gap:5px;padding-bottom:18px;margin-bottom:20px;border-bottom:1px solid #e9edf4}
-.odm-task-assign .odm-task-assign-intro strong{font-size:17px;color:#26364a}
-.odm-task-assign .odm-task-assign-intro span,.odm-task-assign .odm-task-assign-help{font-size:13px;color:#69798b;line-height:1.6}
-.odm-task-assign .odm-task-assign-current{padding:14px 16px;background:#f8fafc;border:1px solid #e5ebf3;border-radius:8px;margin-bottom:24px;min-width:0}
-.odm-task-assign .odm-task-assign-caption{font-size:13px;color:#64748b;margin-bottom:6px}
-.odm-task-assign .odm-task-assign-person{font-size:15px;font-weight:600;color:#334155;overflow-wrap:anywhere}
+.odm-task-assign .odm-task-assign-code{color:var(--color-text-light-2);font-size:13px}
+.odm-task-assign .odm-task-assign-panel{max-width:980px;margin:20px auto!important;padding:28px!important;border:1px solid var(--color-secondary)!important;border-radius:12px!important;box-shadow:0 4px 18px var(--color-shadow)!important}
+.odm-task-assign .odm-task-assign-intro{display:flex;flex-direction:column;gap:5px;padding-bottom:18px;margin-bottom:20px;border-bottom:1px solid var(--color-secondary)}
+.odm-task-assign .odm-task-assign-intro strong{font-size:17px;color:var(--color-text)}
+.odm-task-assign .odm-task-assign-intro span,.odm-task-assign .odm-task-assign-help{font-size:13px;color:var(--color-text-light-2);line-height:1.6}
+.odm-task-assign .odm-task-assign-current{padding:14px 16px;background:var(--color-box-header);border:1px solid var(--color-secondary);border-radius:8px;margin-bottom:24px;min-width:0}
+.odm-task-assign .odm-task-assign-caption{font-size:13px;color:var(--color-text-light-2);margin-bottom:6px}
+.odm-task-assign .odm-task-assign-person{font-size:15px;font-weight:600;color:var(--color-text);overflow-wrap:anywhere}
 .odm-task-assign .odm-task-assign-form .field{min-width:0}
-.odm-task-assign .odm-task-assign-form .field>label{font-weight:600!important;color:#334155!important;margin-bottom:8px!important}
+.odm-task-assign .odm-task-assign-form .field>label{font-weight:600!important;color:var(--color-text)!important;margin-bottom:8px!important}
 .odm-task-assign .odm-task-assign-form input{min-height:40px!important;border-radius:6px!important;min-width:0}
 .odm-task-assign .odm-task-assign-help{margin-top:8px}
-.odm-task-assign .odm-task-assign-actions{display:flex;justify-content:flex-end;gap:.5rem;flex-wrap:wrap;padding-top:20px;margin-top:22px;border-top:1px solid #e9edf4}
+.odm-task-assign .odm-task-assign-actions{display:flex;justify-content:flex-end;gap:.5rem;flex-wrap:wrap;padding-top:20px;margin-top:22px;border-top:1px solid var(--color-secondary)}
 @media(max-width:767px){.odm-task-assign .odm-task-assign-header{padding:1rem}.odm-task-assign .odm-task-assign-panel{padding:18px!important;margin:12px 0!important}.odm-task-assign .odm-task-assign-header>.button{margin:0}.odm-task-assign .odm-task-assign-actions .button{margin:0}}
 </style>
 {{template "base/footer" .}}

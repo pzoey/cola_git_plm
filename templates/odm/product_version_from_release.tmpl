@@ -27,26 +27,26 @@
  </div>
 </main>
 <style>
-.odm-upgrade-page{background:#f3f6fb;min-height:calc(100vh - 110px);padding-bottom:44px}
+.odm-upgrade-page{background:var(--color-box-header);min-height:calc(100vh - 110px);padding-bottom:44px}
 .odm-upgrade-container{max-width:1080px!important}
-.odm-upgrade-intro{display:flex;flex-direction:column;gap:5px;background:#edf4fc;border:1px solid #d5e4f5;border-radius:10px;padding:15px 20px;margin:16px 0;color:#304b67}
+.odm-upgrade-intro{display:flex;flex-direction:column;gap:5px;background:var(--color-primary-alpha-10);border:1px solid var(--color-primary-alpha-40);border-radius:10px;padding:15px 20px;margin:16px 0;color:var(--color-text)}
 .odm-upgrade-intro strong{font-size:15px}.odm-upgrade-intro span{font-size:13px;line-height:1.6}
-.odm-upgrade-baseline>.ui.segment,.odm-upgrade-baseline>form>.ui.segment,.odm-upgrade-version>.ui.segment{background:#fff;border:1px solid #dce5f0;border-radius:12px;box-shadow:0 2px 8px #203b5810;padding:20px 24px;margin:0 0 16px}
-.odm-upgrade-page h2.ui.dividing.header{font-size:17px;color:#24384e;padding-bottom:12px;margin-bottom:18px}
-.odm-upgrade-page h3.ui.dividing.header{font-size:15px;color:#35485e;margin-top:22px}
+.odm-upgrade-baseline>.ui.segment,.odm-upgrade-baseline>form>.ui.segment,.odm-upgrade-version>.ui.segment{background:var(--color-box-body);border:1px solid var(--color-secondary);border-radius:12px;box-shadow:0 2px 8px var(--color-shadow);padding:20px 24px;margin:0 0 16px}
+.odm-upgrade-page h2.ui.dividing.header{font-size:17px;color:var(--color-text);padding-bottom:12px;margin-bottom:18px}
+.odm-upgrade-page h3.ui.dividing.header{font-size:15px;color:var(--color-text);margin-top:22px}
 .odm-upgrade-page .odm-kv-row{display:flex;gap:16px;align-items:baseline;min-width:0;padding:5px 0;overflow-wrap:anywhere}
-.odm-upgrade-page .odm-kv-label{flex:0 0 90px;color:#75869a}
+.odm-upgrade-page .odm-kv-label{flex:0 0 90px;color:var(--color-text-light-2)}
 .odm-upgrade-page .odm-kv-row strong,.odm-upgrade-page .ui.message,.odm-upgrade-page code{overflow-wrap:anywhere;word-break:break-word}
-.odm-upgrade-page .ui.form .field>label{font-weight:600;color:#35485e;margin-bottom:7px}
-.odm-upgrade-page .ui.form input,.odm-upgrade-page .ui.form select,.odm-upgrade-page .ui.form textarea{max-width:100%;border-color:#d6e0eb;border-radius:7px}
+.odm-upgrade-page .ui.form .field>label{font-weight:600;color:var(--color-text);margin-bottom:7px}
+.odm-upgrade-page .ui.form input,.odm-upgrade-page .ui.form select,.odm-upgrade-page .ui.form textarea{max-width:100%;border-color:var(--color-secondary-dark-1);border-radius:7px}
 .odm-upgrade-page .ui.form select{width:100%;text-overflow:ellipsis}
 .odm-upgrade-version .two.fields,#version-attributes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px 20px}
 .odm-upgrade-version .two.fields>.field,#version-attributes>.field{width:auto!important;min-width:0;margin:0!important;padding:0!important}
 .odm-upgrade-version #version-attributes>.muted{grid-column:1/-1}
-.odm-upgrade-note{display:flex;gap:8px;align-items:flex-start;font-size:13px;line-height:1.6;color:#637b93;margin:10px 0 16px}
+.odm-upgrade-note{display:flex;gap:8px;align-items:flex-start;font-size:13px;line-height:1.6;color:var(--color-text-light-2);margin:10px 0 16px}
 .odm-upgrade-note svg{flex:none;margin-top:2px}
-.odm-upgrade-empty{background:#fff;border:1px dashed #cbd9e8;border-radius:10px;padding:20px 24px;margin-bottom:16px;color:#35485e}
-.odm-upgrade-empty p{margin:7px 0 0;color:#75869a}
+.odm-upgrade-empty{background:var(--color-box-body);border:1px dashed var(--color-secondary-dark-1);border-radius:10px;padding:20px 24px;margin-bottom:16px;color:var(--color-text)}
+.odm-upgrade-empty p{margin:7px 0 0;color:var(--color-text-light-2)}
 .odm-upgrade-actions{display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap;padding:8px 0}
 .odm-upgrade-actions .button{margin:0}
 @media(max-width:700px){.odm-upgrade-baseline>.ui.segment,.odm-upgrade-baseline>form>.ui.segment,.odm-upgrade-version>.ui.segment{padding:17px 15px}.odm-upgrade-version .two.fields,#version-attributes{grid-template-columns:minmax(0,1fr)}.odm-upgrade-page .odm-kv-row{flex-direction:column;gap:2px}.odm-upgrade-page .odm-kv-label{flex-basis:auto}.odm-upgrade-actions .button{flex:1 1 100%;text-align:center}}
