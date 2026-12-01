@@ -2,8 +2,6 @@
 <style>
 .odm-product-edit {padding: 20px 0 40px; background: var(--color-box-header); min-height: calc(100vh - 100px);}
 .odm-product-edit .odm-edit-wrap {max-width: 960px; margin: 0 auto;}
-.odm-product-edit .odm-edit-crumb {display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:13px;margin-bottom:16px;color:var(--color-text-light-2);overflow-wrap:anywhere;}
-.odm-product-edit .odm-edit-crumb a {color:var(--color-text-light);}
 .odm-product-edit .odm-edit-heading {display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:16px;}
 .odm-product-edit .odm-edit-heading h1 {font-size:24px;line-height:1.35;margin:0 0 6px;overflow-wrap:anywhere;}
 .odm-product-edit .odm-edit-heading p {color:var(--color-text-light-2);margin:0;font-size:13px;}
@@ -22,10 +20,10 @@
   <div class="ui container">
     <div class="odm-edit-wrap">
       {{template "base/alert" .}}
-      <nav class="odm-edit-crumb" aria-label="面包屑">
-        <a href="{{AppSubUrl}}/odm">工作台</a><span>/</span>
-        <a href="{{AppSubUrl}}/odm/products">产品库</a><span>/</span>
-        <a href="{{AppSubUrl}}/odm/products/{{.Product.ID}}{{if .CurrentVersionID}}?version_id={{.CurrentVersionID}}{{end}}">{{.Product.ProductName}}</a><span>/</span>
+      <nav class="odm-breadcrumb" aria-label="面包屑">
+        <a href="{{AppSubUrl}}/odm">工作台</a><span class="sep" aria-hidden="true">/</span>
+        <a href="{{AppSubUrl}}/odm/products">产品库</a><span class="sep" aria-hidden="true">/</span>
+        <a href="{{AppSubUrl}}/odm/products/{{.Product.ID}}{{if .CurrentVersionID}}?version_id={{.CurrentVersionID}}{{end}}">{{.Product.ProductName}}</a><span class="sep" aria-hidden="true">/</span>
         <span aria-current="page">编辑主要信息</span>
       </nav>
       <header class="odm-edit-heading">
