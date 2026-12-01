@@ -1,0 +1,68 @@
+# ODM 前端组件规范
+
+2026-12-01 · 依据 [03 第 2、3 项](03_美源演示准备专项开发任务.md)、[04 开发方案](04_美源演示准备专项开发方案.md) 和 [PRD §8.3](ColaGitPLM_产品需求规格书_PRD.md#83-odm-列表详情与左侧菜单)
+
+新做或改造的 ODM 列表页、详情页，必须用本文列出的组件，不再在页面里另写一套。组件都放在 `templates/odm/components/`，样式写在组件自带的内联 `<style>` 里，改模板即可生效，不用重建前端。
+
+组件样板页：`/-/admin/odm/ui-kit`，仅站点管理员可进，入口在管理后台侧栏「系统维护 → ODM 组件样板」。页面用写死的示例数据，不读写数据库。改完组件后在这里切换白天、黑夜主题各看一遍。
+
+## 1 通用规则
+
+- **颜色。** 只用 `web_src/css/themes/theme-gitea-light.css` 和 `theme-gitea-dark.css` 都定义了的 `--color-*` 变量，不写 `#hex`、`rgb()`、`white` 或带固定色的渐变，`var()` 不带回退值。不在页面上覆盖 `--color-text`、`--color-primary` 等主题变量，不写 `color-scheme: light`。常用对应：正文 `--color-text`，次要文字 `--color-text-light-2`，卡片底 `--color-box-body`，表头和浅底 `--color-box-header`，分隔线 `--color-secondary`，主色 `--color-primary`，主色按钮上的文字 `--color-primary-contrast`，主色浅底 `--color-primary-alpha-10`，逾期 `--color-orange`，错误 `--color-red`，成功 `--color-green`，状态浅底 `--color-{green,orange,red}-badge-bg`，阴影 `--color-shadow`，遮罩 `--color-overlay-backdrop`。
+- **样式位置。** 组件样式写在组件模板的内联 `<style>`。页面只补本页特有的布局，同样遵守颜色规则。`web_src/css/features/odm.css` 只放已有的全局类，改它需要重建前端。
+- **CSP。** 内联 `<script>` 必须带 `nonce="{{ctx.CspScriptNonce}}"`，不写 `onclick`、`onchange` 等内联事件。确认框用 `data-odm-confirm="提示文字"`，下拉自动提交用 `data-odm-autosubmit`（需要触发表单校验时写 `="request"`），删除父元素用 `data-odm-remove-parent`。这些属性由 `templates/odm/csp_events.tmpl` 统一绑定，`base/footer` 已引入。
+- **Flash。** 处理完重定向时写 `ctx.Flash.Error(msg)` 或 `ctx.Flash.Success(msg)`，不带第二个参数；当前请求直接渲染页面时写 `ctx.Flash.Error(msg, true)`。页面用 `{{template "base/alert" .}}` 显示。
+- **列表筛选、分页和返回。** 筛选用 GET 表单，不带 `page` 字段，搜索或清除后回到第 1 页。翻页由 `base/paginate` 保留其余查询参数。列表处理函数调用 `rememberListQuery`，详情处理函数调用 `assignListReturnURL`，详情页的返回链接用 `.ListReturnURL`，从详情回到列表时保留原来的筛选和页码。
+- **空状态。** 列表区分三种情况：当前页越界（给「返回第一页」）、有筛选无结果（给「清除搜索」）、本来没有数据（可给新建入口）。待办、日历、附件和跟进都要有空状态文字。
+- **维护。** 新增或修改组件，同一次提交里更新本规范和样板页（`templates/admin/odm/ui_kit.tmpl` 及 `routers/web/odm/ui_kit_admin.go` 的示例数据）。
+
+## 2 组件清单
+
+### 列表
+
+| 组件 | 用途 | 参数 / 上下文 | 引用写法 | 当前引用页面 |
+|---|---|---|---|---|
+| `list_style` | 紧凑列表的面包屑、标题、筛选工具栏、表格和分页样式 | 传页面上下文 `.`。页面根节点加 `odm-project-list-page odm-compact-list-page`，工具栏用 `odm-list-toolbar`、`odm-list-toolbar-form`、`odm-list-toolbar-actions`、`odm-list-count` | `{{template "odm/components/list_style" .}}`，放在 `base/head` 之后 | 客户库、物料库、机会点、线索、工作事项、工作任务列表 |
+| `list_empty` | 列表空状态 | `Icon`、`Title`、`Desc`；可选 `ActionHref`/`ActionLabel`/`ActionIcon` 主操作，`SecondaryHref`/`SecondaryLabel` 次操作 | `{{template "odm/components/list_empty" (dict "Icon" "octicon-people" "Title" "暂无客户" "Desc" "…" "SecondaryHref" .ListClearURL "SecondaryLabel" "清除搜索")}}` | 同上 6 个列表 |
+| `list_pagination` | 表格底部分页，总页数大于 1 才显示 | 页面上下文里的 `.Page`（`context.NewPagerBuilder(ctx)…Build()`）；可选 `.ListPaginationLabel` | `{{template "odm/components/list_pagination" .}}` | 同上 6 个列表 |
+
+### 详情
+
+| 组件 | 用途 | 参数 / 上下文 | 引用写法 | 当前引用页面 |
+|---|---|---|---|---|
+| `detail_compact_style`（`templates/odm/`） | 紧凑页头、页签、面板间距 | 页面根节点加 `odm-project-detail-page odm-compact-detail`；页头用 `odm-detail-header`、`odm-detail-title`、`odm-detail-meta`，页签用 `odm-tab-menu` | 放在页面自己的 `<style>` 之后：`{{template "odm/detail_compact_style" .}}` | 线索详情、工作事项详情 |
+| `detail_blocks_style` | 侧栏信息行、跟进、附件、指标卡的共用样式 | 传 `.`，每页引用一次 | `{{template "odm/components/detail_blocks_style" .}}` | 线索详情、工作事项详情 |
+| `side_row` | 侧栏「标签：值」一行 | `Label`、`Value`；可选 `Empty`（默认「未填写」）。值里有链接时在页面里直接写同类名的行 | `{{template "odm/components/side_row" (dict "Label" "负责人" "Value" $owner)}}` | 线索详情、工作事项详情 |
+| `followup_item` | 一条跟进或进展记录 | `Time`、`Author`、`Type`、`ContactPerson`、`StatusText`、`Content`、`NextStep`、`MailHref`、`ConversionText`，缺省的不显示 | `{{template "odm/components/followup_item" (dict "Time" (DateUtils.AbsoluteShort .CreatedAt) "Author" $author "Content" .Content)}}` | 线索详情、工作事项详情 |
+| `attachment_list` | 附件区块 | `Title`；`Items` 每项要有 `ID`、`Name`、`Size`、`UploaderName`、`CreatedAt`；`HrefPrefix` 为含 `AppSubUrl` 的下载前缀，后面拼 `ID`；可选 `ManageHref`/`ManageLabel`、`Empty` | `{{template "odm/components/attachment_list" (dict "Title" "工作事项附件" "HrefPrefix" (print (AppSubUrl) "/odm/work-items/" .Requirement.ID "/attachments/") "Items" .RequirementAttachments)}}` | 工作事项详情 |
+| `metric_card` | 指标卡，值为空显示「—」 | `Label`、`Value`；外层用 `<div class="odm-metric-grid">` 排列 | `{{template "odm/components/metric_card" (dict "Label" "预计金额" "Value" .Lead.ExpectedAmountText)}}` | 线索详情 |
+
+### 表单、待办、日历
+
+| 组件 | 用途 | 参数 / 上下文 | 引用写法 | 当前引用页面 |
+|---|---|---|---|---|
+| `form_style` | 表单提示、错误和错误字段边框 | 传 `.`；提示用 `odm-form-hint`，出错字段加 `field error` | `{{template "odm/components/form_style" .}}` | 线索详情、工作事项详情、物料详情 |
+| `form_alerts` | 表单顶部的错误和提示 | `Error`、`Hint`，都可为空 | `{{template "odm/components/form_alerts" (dict "Error" .ErrorMsg "Hint" "…")}}` | 线索详情、工作事项详情、物料详情 |
+| `todo_list` | 待办列表，逾期项标橙色 | `Title`、可选 `TitleID`、`Desc`、`MoreHref`（不带 `AppSubUrl`）、`MoreLabel`；`Items` 为 `[]*odm_service.TodoItemView`；`EmptyTitle`、`EmptyDesc` | `{{template "odm/components/todo_list" (dict "Title" "待办任务" "Items" .DetailTodos "EmptyTitle" "暂无待办任务")}}` | 工作台、线索详情、工作事项详情 |
+| `calendar` | 服务端渲染的月历和当月事件列表 | `Title`；`View` 为 `*odm_service.CalendarView`；`NavBase` 为带 `?` 或 `&` 结尾的当前地址，组件在后面拼 `cal=YYYY-MM`；可选 `Empty`。不传 `View` 显示「暂无日历数据」 | `{{template "odm/components/calendar" (dict "Title" "日程" "View" .DetailCalendar "NavBase" .CalendarNavBase)}}` | 工作台、线索详情、工作事项详情 |
+
+### 侧栏
+
+`templates/base/odm_sidebar.tmpl` 是前台业务左侧菜单，由 `base/head` 在 `ctx.RootData.ODMSideGroup` 有值时自动渲染，页面不需要引用。菜单项来自菜单资源和账号授权，组件本身不判断权限。收展状态存在 cookie `odm_sidebar`。管理后台侧栏在 `templates/admin/navbar.tmpl`，外观相同，收展状态存在 `odm_admin_sidebar`。新增后台页面时在对应目录下加一项，并在处理函数里设置 `PageIsAdmin…` 标记。
+
+## 3 后端辅助函数
+
+| 位置 | 函数 | 用法 |
+|---|---|---|
+| `routers/web/odm/list_query.go` | `rememberListQuery(ctx, path, cookie)` | 列表处理函数里调用。保存当前筛选到 cookie，并设置 `ListClearURL`、`ListFirstPageURL`、`ListKeywordClearURL` 给空状态用。只保存 `allowedListQueryKeys` 里的参数，长度超过 512 字节不保存。 |
+| 同上 | `assignListReturnURL(ctx, path, cookie)` | 详情处理函数里调用，设置 `ListReturnURL`。 |
+| 同上 | `listReturnCookie*` 常量 | 每个列表一个 cookie，如 `odm_list_customers`。新列表在这里加常量。 |
+| `routers/web/odm/detail_agenda.go` | `assignDetailAgenda(ctx, todos, events, navBase)` | 详情页侧栏待办和日历。读取 `cal` 参数，设置 `DetailTodos`、`DetailCalendar`、`CalendarNavBase`。 |
+| `services/odm/calendar.go` | `TodoItemView`、`CalendarEvent`、`CalendarView` | 待办和日历的视图结构。 |
+| 同上 | `ParseCalendarMonth`、`BuildCalendarView` | 解析 `cal=YYYY-MM`，按周一开头排出月历。 |
+| 同上 | `TodoItemsFromTasks`、`CalendarEventsFromTasks`、`CalendarEventsFromLeads`、`CalendarEventsFromRequirements`、`ProjectTasksFromRequirementTasks` | 把已有任务、线索、工作事项转换成待办和日历事件。 |
+| 同上 | `LoadWorkbenchCalendar` | 工作台日历，按当前账号可读范围取数，每类最多 80 条。 |
+
+## 4 不按本规范的页面
+
+以下页面有意保留固定颜色：素材大图预览（`material_media_preview`）和物料视频占位块保持深色；钉钉「美源车间」页（`templates/odm/workshop/`）是封闭移动入口，固定浅色；`templates/odm/demo/` 是原型页，使用写死的演示数据和配色；`base/head` 里公共登录页固定浅色。改造这些页面时另行确认。
