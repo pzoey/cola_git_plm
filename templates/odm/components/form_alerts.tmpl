@@ -1,0 +1,3 @@
+{{/* Pass Error and/or Hint. Rendered at the top of a form. */}}
+{{if .Error}}<div class="ui negative message odm-form-error" role="alert">{{.Error}}</div>{{end}}
+{{if .Hint}}<p class="odm-form-hint">{{.Hint}}</p>{{end}}

@@ -1,0 +1,43 @@
+{{/* Shared todo list. Pass Title, optional Desc/MoreHref/MoreLabel, Items (TodoItemView), EmptyTitle, EmptyDesc. */}}
+<section class="odm-todo-list" {{if .TitleID}}aria-labelledby="{{.TitleID}}"{{else}}aria-label="{{if .Title}}{{.Title}}{{else}}待办{{end}}"{{end}}>
+	<div class="odm-todo-heading">
+		<div>
+			<h2 class="odm-todo-title" {{if .TitleID}}id="{{.TitleID}}"{{end}}>{{if .Title}}{{.Title}}{{else}}待办{{end}}</h2>
+			{{if .Desc}}<p class="odm-todo-desc">{{.Desc}}</p>{{end}}
+		</div>
+		{{if .MoreHref}}<a class="odm-todo-more" href="{{AppSubUrl}}{{.MoreHref}}">{{if .MoreLabel}}{{.MoreLabel}}{{else}}查看全部{{end}}</a>{{end}}
+	</div>
+	{{if .Items}}
+		<ul class="odm-todo-items">
+			{{range .Items}}
+				<li class="odm-todo-item{{if .Overdue}} is-overdue{{end}}">
+					<div class="odm-todo-item-main">
+						{{if .Status}}<span class="odm-todo-status">{{.Status}}</span>{{end}}
+						<a class="odm-todo-item-title" href="{{AppSubUrl}}{{.Href}}">{{.Title}}</a>
+						{{if .Meta}}<div class="odm-todo-meta">{{.Meta}}</div>{{end}}
+					</div>
+					<div class="odm-todo-item-due">{{if .DueText}}{{.DueText}}{{else}}未设置截止日期{{end}}</div>
+				</li>
+			{{end}}
+		</ul>
+	{{else}}
+		<div class="odm-todo-empty">
+			<p class="odm-todo-empty-title">{{if .EmptyTitle}}{{.EmptyTitle}}{{else}}暂无待办{{end}}</p>
+			{{if .EmptyDesc}}<p>{{.EmptyDesc}}</p>{{end}}
+		</div>
+	{{end}}
+</section>
+<style>
+.odm-todo-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:12px}
+.odm-todo-title{margin:0;font-size:16px;line-height:1.4}
+.odm-todo-desc,.odm-todo-meta,.odm-todo-item-due{margin:4px 0 0;color:#8793a7;font-size:12px}
+.odm-todo-more{font-size:13px;white-space:nowrap}
+.odm-todo-items{list-style:none;margin:0;padding:0}
+.odm-todo-item{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid #f0f2f7}
+.odm-todo-item:last-child{border-bottom:0}
+.odm-todo-item-title{font-weight:600;overflow-wrap:anywhere}
+.odm-todo-status{display:inline-block;margin:0 6px 0 0;padding:1px 6px;border:1px solid #e5e9f2;border-radius:4px;color:#59677d;font-size:11px}
+.odm-todo-item.is-overdue .odm-todo-item-due{color:#c2410c;font-weight:600}
+.odm-todo-empty{padding:18px 8px;color:#8793a7;font-size:13px}
+.odm-todo-empty-title{margin:0 0 4px;color:#334155;font-weight:600}
+</style>

@@ -1,0 +1,73 @@
+{{/* Server-rendered month calendar. Pass Title, View (*CalendarView), optional NavBase (full path with existing query prefix). */}}
+<section class="odm-calendar" aria-label="{{if .Title}}{{.Title}}{{else}}日历{{end}}">
+	<div class="odm-calendar-heading">
+		<h2 class="odm-calendar-title">{{if .Title}}{{.Title}}{{else}}日历{{end}}</h2>
+		{{if .View}}
+			<nav class="odm-calendar-nav" aria-label="切换月份">
+				<a href="{{.NavBase}}cal={{.View.PrevQuery}}">上个月</a>
+				<strong>{{.View.Title}}</strong>
+				<a href="{{.NavBase}}cal={{.View.NextQuery}}">下个月</a>
+				<a href="{{.NavBase}}cal={{.View.TodayQuery}}">本月</a>
+			</nav>
+		{{end}}
+	</div>
+	{{if not .View}}
+		<div class="odm-calendar-empty">暂无日历数据</div>
+	{{else}}
+		<table class="odm-calendar-grid" aria-label="{{.View.Title}}">
+			<thead>
+				<tr>
+					<th scope="col">一</th><th scope="col">二</th><th scope="col">三</th><th scope="col">四</th><th scope="col">五</th><th scope="col">六</th><th scope="col">日</th>
+				</tr>
+			</thead>
+			<tbody>
+				{{range .View.Weeks}}
+					<tr>
+						{{range .}}
+							<td class="{{if not .InMonth}}is-outside{{end}}{{if .IsToday}} is-today{{end}}{{if .HasEvents}} has-events{{end}}">
+								<span class="odm-calendar-day">{{.Day}}</span>
+								{{if .HasEvents}}<span class="odm-calendar-dot" aria-hidden="true"></span>{{end}}
+							</td>
+						{{end}}
+					</tr>
+				{{end}}
+			</tbody>
+		</table>
+		{{if .View.EventDays}}
+			<ol class="odm-calendar-agenda">
+				{{range .View.EventDays}}
+					<li>
+						<h3>{{.Date.Format "01月02日"}}</h3>
+						<ul>
+							{{range .Events}}
+								<li><span class="odm-calendar-kind">{{.KindLabel}}</span> <a href="{{AppSubUrl}}{{.Href}}">{{.Title}}</a></li>
+							{{end}}
+						</ul>
+					</li>
+				{{end}}
+			</ol>
+		{{else}}
+			<div class="odm-calendar-empty">{{if .Empty}}{{.Empty}}{{else}}本月暂无截止日期、预计完成日或预计成交时间{{end}}</div>
+		{{end}}
+	{{end}}
+</section>
+<style>
+.odm-calendar-heading{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.odm-calendar-title{margin:0;font-size:16px}
+.odm-calendar-nav{display:flex;flex-wrap:wrap;align-items:center;gap:10px;font-size:13px}
+.odm-calendar-grid{width:100%;border-collapse:collapse;table-layout:fixed}
+.odm-calendar-grid th,.odm-calendar-grid td{border:1px solid #edf0f5;text-align:center;padding:6px 0;font-size:12px}
+.odm-calendar-grid th{background:#f7f8fb;color:#7a8599;font-weight:600}
+.odm-calendar-grid td{height:42px;vertical-align:top}
+.odm-calendar-grid td.is-outside{color:#c0c6d2}
+.odm-calendar-grid td.is-today{background:#eef2ff}
+.odm-calendar-grid td.has-events .odm-calendar-day{font-weight:700}
+.odm-calendar-dot{display:block;width:6px;height:6px;margin:4px auto 0;border-radius:50%;background:#4f46e5}
+.odm-calendar-agenda{list-style:none;margin:14px 0 0;padding:0}
+.odm-calendar-agenda>li{padding:8px 0;border-top:1px solid #f0f2f7}
+.odm-calendar-agenda h3{margin:0 0 6px;font-size:13px}
+.odm-calendar-agenda ul{list-style:none;margin:0;padding:0}
+.odm-calendar-agenda ul li{margin:4px 0;overflow-wrap:anywhere;font-size:13px}
+.odm-calendar-kind{display:inline-block;margin-right:6px;color:#7a8599;font-size:12px}
+.odm-calendar-empty{padding:16px 8px;color:#8793a7;font-size:13px}
+</style>
