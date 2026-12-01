@@ -27,6 +27,7 @@ const (
 	DingTalkProvisionBindExisting  = "bind_existing"
 	DingTalkProvisionAlreadyBound  = "already_bound"
 	DingTalkProvisionConflict      = "conflict"
+	DingTalkProvisionPendingManual = "pending_manual"
 )
 
 // DingTalkProvisionRuleInput is the department rule submitted from the admin page.
@@ -35,6 +36,10 @@ type DingTalkProvisionRuleInput struct {
 	IncludeDescendants bool
 	AutoEnabled        bool
 	RoleIDs            []int64
+	// SkipPlaceholderEmail is only used by auto-provision preview. It is not
+	// saved with the department rule. When set, people without a valid work
+	// mailbox are left for an administrator to provision manually.
+	SkipPlaceholderEmail bool
 }
 
 // DingTalkProvisionPreviewRow is one in-service directory person in the preview.
@@ -89,14 +94,15 @@ type DingTalkProvisionExecuteResult struct {
 }
 
 type dingTalkProvisionContext struct {
-	department  *odm_model.Department
-	include     bool
-	roleIDs     []int64
-	deptIDs     []int64
-	departments map[int64]*odm_model.Department
-	children    map[int64][]int64
-	rules       []*odm_model.DingTalkDeptProvision
-	ruleRoles   map[int64][]int64
+	department           *odm_model.Department
+	include              bool
+	roleIDs              []int64
+	deptIDs              []int64
+	departments          map[int64]*odm_model.Department
+	children             map[int64][]int64
+	rules                []*odm_model.DingTalkDeptProvision
+	ruleRoles            map[int64][]int64
+	skipPlaceholderEmail bool
 }
 
 func requireDingTalkProvisionIdle(ctx context.Context) error {
@@ -409,14 +415,15 @@ func buildDingTalkProvisionContext(ctx context.Context, input DingTalkProvisionR
 		ruleRoles[rule.ID] = normalizeRoleIDs(ids)
 	}
 	return &dingTalkProvisionContext{
-		department:  department,
-		include:     input.IncludeDescendants,
-		roleIDs:     roleIDs,
-		deptIDs:     deptIDs,
-		departments: departments,
-		children:    children,
-		rules:       rules,
-		ruleRoles:   ruleRoles,
+		department:           department,
+		include:              input.IncludeDescendants,
+		roleIDs:              roleIDs,
+		deptIDs:              deptIDs,
+		departments:          departments,
+		children:             children,
+		rules:                rules,
+		ruleRoles:            ruleRoles,
+		skipPlaceholderEmail: input.SkipPlaceholderEmail,
 	}, nil
 }
 
@@ -469,6 +476,11 @@ func classifyDingTalkProvisionEmployee(ctx context.Context, pc *dingTalkProvisio
 		}
 		return row, nil
 	}
+	if pc != nil && pc.skipPlaceholderEmail && !dingTalkHasValidWorkEmail(employee) {
+		row.Category = DingTalkProvisionPendingManual
+		row.Reason = "钉钉未提供有效工作邮箱，已跳过自动开通，请由管理员在部门开通页手动执行"
+		return row, nil
+	}
 	email, emailGenerated, err := resolveDingTalkProvisionEmail(employee)
 	if err != nil {
 		row.Category = DingTalkProvisionConflict
@@ -493,7 +505,11 @@ func classifyDingTalkProvisionEmployee(ctx context.Context, pc *dingTalkProvisio
 		}
 		if other != nil {
 			row.Category = DingTalkProvisionConflict
-			row.Reason = "该邮箱对应的 PLM 账号已绑定其他钉钉人员"
+			if emailGenerated {
+				row.Reason = "系统生成的占位邮箱 " + email + " 已被账号 " + existing.Name + " 占用，且该账号已绑定其他钉钉人员"
+			} else {
+				row.Reason = "该邮箱对应的 PLM 账号已绑定其他钉钉人员"
+			}
 			return row, nil
 		}
 		row.Category = DingTalkProvisionBindExisting
@@ -525,7 +541,7 @@ func classifyDingTalkProvisionEmployee(ctx context.Context, pc *dingTalkProvisio
 	row.Category = DingTalkProvisionCreateAndBind
 	row.ProposedUsername = username
 	if emailGenerated {
-		row.Reason = "将创建新账号并绑定。钉钉未提供有效工作邮箱，将使用系统生成的占位邮箱 " + email + "，仅用于开户，请用钉钉登录"
+		row.Reason = "钉钉未提供有效工作邮箱，自动开通不会处理此人。将使用系统生成的占位邮箱 " + email + "，仅用于开户，请用钉钉登录"
 	} else {
 		row.Reason = "将创建新账号并绑定"
 	}
@@ -534,19 +550,26 @@ func classifyDingTalkProvisionEmployee(ctx context.Context, pc *dingTalkProvisio
 
 const dingTalkPlaceholderEmailDomain = "dingtalk.invalid"
 
+func dingTalkHasValidWorkEmail(employee *odm_model.OrganizationEmployee) bool {
+	if employee == nil {
+		return false
+	}
+	email := strings.TrimSpace(employee.Email)
+	return email != "" && validation.IsEmailAddressValid(email)
+}
+
 // resolveDingTalkProvisionEmail returns a usable mailbox for account creation.
 // A valid DingTalk address is kept; otherwise a stable placeholder at
-// dingtalk.invalid is derived from the DingTalk userid, job number, or
-// employee id, so the same person gets the same address on every preview
-// and execute. The placeholder is only an account identifier; the person
-// should sign in with DingTalk.
+// dingtalk.invalid is derived from the DingTalk userid or job number, always
+// ending with the employee id, so the same person gets the same unique
+// address on every preview and execute. The placeholder is only an account
+// identifier; the person should sign in with DingTalk.
 func resolveDingTalkProvisionEmail(employee *odm_model.OrganizationEmployee) (string, bool, error) {
 	if employee == nil {
 		return "", false, fmt.Errorf("人员无效")
 	}
-	email := strings.TrimSpace(employee.Email)
-	if email != "" && validation.IsEmailAddressValid(email) {
-		return email, false, nil
+	if dingTalkHasValidWorkEmail(employee) {
+		return strings.TrimSpace(employee.Email), false, nil
 	}
 	placeholder, err := dingTalkProvisionPlaceholderEmail(employee)
 	if err != nil {
@@ -559,17 +582,36 @@ func dingTalkProvisionPlaceholderEmail(employee *odm_model.OrganizationEmployee)
 	if employee == nil {
 		return "", fmt.Errorf("人员无效")
 	}
-	local := dingTalkPlaceholderEmailLocal(employee.ExternalUserID)
-	if local == "" {
-		local = dingTalkPlaceholderEmailLocal(employee.JobNumber)
+	if employee.ID <= 0 {
+		return "", fmt.Errorf("钉钉未提供有效工作邮箱，且缺少可用于生成占位邮箱的人员编号")
 	}
-	if local == "" && employee.ID > 0 {
-		local = fmt.Sprintf("emp%d", employee.ID)
+	body := dingTalkPlaceholderEmailLocal(employee.ExternalUserID)
+	if body == "" {
+		body = dingTalkPlaceholderEmailLocal(employee.JobNumber)
 	}
-	if local == "" {
-		return "", fmt.Errorf("钉钉未提供有效工作邮箱，且缺少可用于生成占位邮箱的钉钉账号、工号和人员编号")
+	suffix := fmt.Sprintf("e%d", employee.ID)
+	const maxLocal = 64
+	prefix := "dt."
+	reserved := len(prefix) + len(suffix)
+	if body != "" {
+		reserved++
 	}
-	email := "dt." + local + "@" + dingTalkPlaceholderEmailDomain
+	if reserved > maxLocal {
+		return "", fmt.Errorf("无法生成有效的占位邮箱")
+	}
+	if body != "" {
+		limit := maxLocal - reserved
+		if len(body) > limit {
+			body = strings.Trim(body[:limit], "-")
+		}
+	}
+	var local string
+	if body == "" {
+		local = prefix + suffix
+	} else {
+		local = prefix + body + "." + suffix
+	}
+	email := local + "@" + dingTalkPlaceholderEmailDomain
 	if !validation.IsEmailAddressValid(email) {
 		return "", fmt.Errorf("无法生成有效的占位邮箱")
 	}
@@ -956,6 +998,8 @@ func DingTalkProvisionCategoryLabel(category string) string {
 		return "已绑定"
 	case DingTalkProvisionConflict:
 		return "冲突待处理"
+	case DingTalkProvisionPendingManual:
+		return "待手动开通"
 	default:
 		return category
 	}
@@ -969,7 +1013,7 @@ func (r *DingTalkProvisionPreviewRow) CategoryLabel() string {
 }
 
 func (r *DingTalkProvisionPreviewRow) CanExecute() bool {
-	return r != nil && r.Category != DingTalkProvisionConflict
+	return r != nil && r.Category != DingTalkProvisionConflict && r.Category != DingTalkProvisionPendingManual
 }
 
 func (r *DingTalkProvisionExecuteResult) CategoryLabel() string {
@@ -1014,10 +1058,11 @@ func AutoProvisionDingTalkNewMembers(ctx context.Context, doer *user_model.User)
 			continue
 		}
 		preview, err := PreviewDingTalkDeptProvision(ctx, DingTalkProvisionRuleInput{
-			DepartmentID:       rule.DepartmentID,
-			IncludeDescendants: rule.IncludeDescendants,
-			AutoEnabled:        true,
-			RoleIDs:            roleIDs,
+			DepartmentID:         rule.DepartmentID,
+			IncludeDescendants:   rule.IncludeDescendants,
+			AutoEnabled:          true,
+			RoleIDs:              roleIDs,
+			SkipPlaceholderEmail: true,
 		})
 		if err != nil {
 			failed++
@@ -1028,6 +1073,9 @@ func AutoProvisionDingTalkNewMembers(ctx context.Context, doer *user_model.User)
 		}
 		for _, row := range preview.Rows {
 			if row == nil || row.Category != DingTalkProvisionCreateAndBind {
+				continue
+			}
+			if row.EmailGenerated || strings.HasSuffix(strings.ToLower(strings.TrimSpace(row.Email)), "@"+dingTalkPlaceholderEmailDomain) {
 				continue
 			}
 			result := executeDingTalkProvisionItem(ctx, ruleDoer, preview.RoleIDs, DingTalkProvisionExecuteItem{
