@@ -10,7 +10,7 @@
 	</h4>
 
 	<div class="ui attached segment">
-		<div style="margin-bottom:12px;color:var(--color-text-secondary);">
+		<div style="margin-bottom:12px;color:var(--color-text-light-2);">
 			勾选该账号拥有的全部角色后保存。保存会整体替换该账号的角色集合，但不会修改它的部门归属、业务团队归属，也不会修改任何业务数据。停用的角色保留勾选，恢复启用后重新生效。
 		</div>
 
@@ -24,7 +24,7 @@
 					<label style="display:inline-flex;align-items:center;gap:8px;">
 						<input type="checkbox" name="role_ids" value="{{.ID}}" {{if index $.AssignedIDs .ID}}checked{{end}} {{if and (not .Enabled) (not (index $.AssignedIDs .ID))}}disabled{{end}}>
 						<span>{{.Name}}</span>
-						<code style="font-size:11px;color:var(--color-text-secondary);">{{.Code}}</code>
+						<code style="font-size:11px;color:var(--color-text-light-2);">{{.Code}}</code>
 						{{if .IsSystem}}
 							<span class="ui mini basic label">系统内置</span>
 						{{end}}
@@ -33,7 +33,7 @@
 						{{end}}
 					</label>
 					{{if .Description}}
-						<div style="margin-left:26px;font-size:12px;color:var(--color-text-secondary);">{{.Description}}</div>
+						<div style="margin-left:26px;font-size:12px;color:var(--color-text-light-2);">{{.Description}}</div>
 					{{end}}
 					{{if and (not .Enabled) (index $.AssignedIDs .ID)}}
 						<input type="hidden" name="role_ids" value="{{.ID}}">

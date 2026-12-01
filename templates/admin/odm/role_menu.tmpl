@@ -5,7 +5,7 @@
 			<label style="display:inline-flex;align-items:center;gap:8px;">
 				<input type="checkbox" name="menu_ids" value="{{.ID}}" {{if .Checked}}checked{{end}} {{if not .Selectable}}disabled{{end}}>
 				<span>{{.Name}}</span>
-				<code style="font-size:11px;color:var(--color-text-secondary);">{{.Code}}</code>
+				<code style="font-size:11px;color:var(--color-text-light-2);">{{.Code}}</code>
 				{{if .IsGroup}}<span class="ui mini basic label">分组</span>{{end}}
 				{{if not .Enabled}}<span class="ui mini grey label">已停用</span>{{end}}
 				{{if not .Selectable}}<span class="ui mini basic label" data-tooltip-content="已停用的菜单不再展示；保留勾选以便重新启用后自动恢复">停用中</span>{{end}}

@@ -10,7 +10,7 @@
 	</h4>
 
 	<div class="ui attached segment">
-		<div style="color:var(--color-text-secondary);">
+		<div style="color:var(--color-text-light-2);">
 			菜单资源由源码注册、服务启动时自动同步到数据库，这里是只读清单。管理员只能启用或停用已有菜单，不能自行新增没有对应前端页面的路径。停用的菜单不再向任何用户展示，也不会出现在角色菜单配置中可选。
 		</div>
 	</div>
@@ -35,7 +35,7 @@
 					<td>
 						{{if .IsGroup}}<strong>{{.Name}}</strong>{{else}}{{.Name}}{{end}}
 						{{if .IsGroup}}<span class="ui mini basic label">分组</span>{{end}}
-						{{if .Description}}<div style="font-size:12px;color:var(--color-text-secondary);">{{.Description}}</div>{{end}}
+						{{if .Description}}<div style="font-size:12px;color:var(--color-text-light-2);">{{.Description}}</div>{{end}}
 					</td>
 					<td><code>{{.Code}}</code></td>
 					<td>{{if .ParentCode}}<code>{{.ParentCode}}</code>{{else}}<span class="tw-text-secondary">—</span>{{end}}</td>
