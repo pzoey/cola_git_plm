@@ -1,14 +1,11 @@
-<nav class="odm-breadcrumb" aria-label="面包屑">
-	<a href="{{AppSubUrl}}/odm/products">产品库</a><span class="sep">/</span>
-	<a href="{{AppSubUrl}}/odm/products/new">产品创建与演进</a><span class="sep">/</span>
-	<span>{{.WizardTitle}}</span>
-</nav>
-<div class="odm-page-header">
-	<div class="odm-page-header-main">
-		<h1 class="odm-page-title">{{.WizardTitle}}</h1>
-		<div class="odm-page-desc">{{.WizardDescription}}</div>
+<div class="ui top attached header flex-left-right odm-page-head">
+	<h1 class="odm-page-head-title">{{.WizardTitle}}</h1>
+	<div class="odm-page-head-actions">
+		<a class="odm-project-back-link" href="{{AppSubUrl}}/odm/products/new">{{svg "octicon-arrow-left"}} 重新选择操作</a>
 	</div>
-	<div class="odm-page-actions"><a class="ui button" href="{{AppSubUrl}}/odm/products/new">重新选择操作</a></div>
+</div>
+<div class="ui attached segment odm-page-head-desc">
+	<p class="odm-page-desc">{{.WizardDescription}}</p>
 </div>
 <ol class="odm-wizard-steps" aria-label="操作步骤">
 	<li>选择操作</li>

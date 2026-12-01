@@ -1,7 +1,12 @@
 {{template "base/head" .}}
+{{template "odm/components/page_header" .}}
 <main class="page-content odm-page odm-engineering-page"><div class="ui container">{{template "base/alert" .}}
- <nav class="odm-breadcrumb" aria-label="面包屑"><a href="{{AppSubUrl}}/odm">工作台</a><span class="sep" aria-hidden="true">/</span>{{if .ProductID}}<a href="{{AppSubUrl}}/odm/products">产品库</a>{{else}}<a href="{{AppSubUrl}}/odm/materials">物料库</a>{{end}}<span class="sep" aria-hidden="true">/</span><span aria-current="page">{{if .ProductID}}批量发起物料询价{{else}}发起询价{{end}}</span></nav>
- <div class="odm-page-header"><h1 class="odm-page-title">{{if .ProductID}}批量发起物料询价{{else}}发起询价{{end}}</h1><a class="ui button" href="{{.ReturnURL}}">返回</a></div>
+ <div class="ui top attached header flex-left-right odm-page-head">
+  <h1 class="odm-page-head-title">{{if .ProductID}}批量发起物料询价{{else}}发起询价{{end}}</h1>
+  <div class="odm-page-head-actions">
+   <a class="odm-project-back-link" href="{{.ReturnURL}}">{{svg "octicon-arrow-left"}} 返回</a>
+  </div>
+ </div>
  <section class="ui segment odm-panel"><form class="ui form" method="post" enctype="multipart/form-data" action="{{.FormAction}}">{{.CsrfTokenHtml}}
  {{if .ProductID}}<input type="hidden" name="version_id" value="{{.CurrentVersionID}}">{{end}}
  <div class="two fields"><div class="required field"><label>询价主题</label><input name="subject" maxlength="255" required value="{{.Subject}}"></div><div class="field"><label>期望报价日期</label><input type="date" name="expected_quote_date"></div></div>

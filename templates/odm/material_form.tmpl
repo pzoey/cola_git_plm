@@ -1,7 +1,17 @@
 {{template "base/head" .}}
+{{template "odm/components/page_header" .}}
 <main class="page-content odm-page odm-engineering-page"><div class="ui container">{{template "base/alert" .}}
- <nav class="odm-breadcrumb" aria-label="面包屑"><a href="{{AppSubUrl}}/odm">工作台</a><span class="sep" aria-hidden="true">/</span>{{if .Workspace}}<a href="{{AppSubUrl}}/odm/products">产品库</a>{{else}}<a href="{{AppSubUrl}}/odm/materials">物料库</a>{{if .Material}}<span class="sep" aria-hidden="true">/</span><a href="{{AppSubUrl}}/odm/materials/{{.Material.ID}}">{{.Material.MaterialName}}</a>{{end}}{{end}}<span class="sep" aria-hidden="true">/</span><span aria-current="page">{{if .Workspace}}添加物料{{else if .Material}}维护物料{{else}}物料录入{{end}}</span></nav>
- <div class="odm-page-header"><div><h1 class="odm-page-title">{{if .Workspace}}添加物料{{else if .Material}}维护物料{{else}}物料录入{{end}}</h1>{{if .Workspace}}<p class="odm-page-desc">建档操作先进入当前工程变更待提交清单，提交成功后生成独立物料档案。</p>{{end}}</div><a class="ui button" href="{{if .Workspace}}{{AppSubUrl}}/odm/products/{{.ProductID}}?version_id={{.CurrentVersionID}}{{else}}{{AppSubUrl}}/odm/materials{{end}}">返回</a></div>
+ <div class="ui top attached header flex-left-right odm-page-head">
+  <h1 class="odm-page-head-title">{{if .Workspace}}添加物料{{else if .Material}}维护物料{{else}}物料录入{{end}}</h1>
+  <div class="odm-page-head-actions">
+   <a class="odm-project-back-link" href="{{if .Workspace}}{{AppSubUrl}}/odm/products/{{.ProductID}}?version_id={{.CurrentVersionID}}{{else}}{{AppSubUrl}}/odm/materials{{end}}">{{svg "octicon-arrow-left"}} 返回</a>
+  </div>
+ </div>
+ {{if .Workspace}}
+ <div class="ui attached segment odm-page-head-desc">
+  <p class="odm-page-desc">建档操作先进入当前工程变更待提交清单，提交成功后生成独立物料档案。</p>
+ </div>
+ {{end}}
  <section class="ui segment odm-panel">
  <form class="ui form" method="get" action="{{.FormAction}}">
   {{if .Workspace}}<input type="hidden" name="version_id" value="{{.CurrentVersionID}}">{{end}}

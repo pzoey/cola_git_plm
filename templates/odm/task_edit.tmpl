@@ -1,25 +1,17 @@
 {{template "base/head" .}}
+{{template "odm/components/page_header" .}}
 
 <div role="main" aria-label="编辑任务" class="page-content odm-page odm-task-edit">
   <div class="ui container">
     {{template "base/alert" .}}
-    <nav class="odm-breadcrumb" aria-label="面包屑">
-      <a href="{{AppSubUrl}}/odm">工作台</a>
-      <span class="sep">/</span>
-      <a href="{{AppSubUrl}}/odm/tasks">工作任务</a>
-      <span class="sep">/</span>
-      <a href="{{AppSubUrl}}/odm/tasks/{{.Task.ID}}">{{.Task.TaskTitle}}</a>
-      <span class="sep">/</span>
-      <span aria-current="page">编辑任务</span>
-    </nav>
-
-    <div class="odm-task-edit-header">
-      <div class="odm-page-header-main">
-        <div class="odm-task-edit-code">编辑任务 · <code>{{.Task.TaskCode}}</code></div>
-        <h1 class="odm-page-title">{{.Task.TaskTitle}}</h1>
-        <div class="odm-page-desc">修改任务基本信息和关联对象。已归属的机会点不可在此更改，处理人请在任务详情中使用「指派任务」维护。</div>
+    <div class="ui top attached header flex-left-right odm-page-head">
+      <h1 class="odm-page-head-title">{{.Task.TaskTitle}}</h1>
+      <div class="odm-page-head-actions">
+        <a class="odm-project-back-link" href="{{AppSubUrl}}/odm/tasks/{{.Task.ID}}">{{svg "octicon-arrow-left"}} 返回任务详情</a>
       </div>
-      <a class="ui button" href="{{AppSubUrl}}/odm/tasks/{{.Task.ID}}">返回任务详情</a>
+    </div>
+    <div class="ui attached segment odm-page-head-desc">
+      <p class="odm-page-desc">编辑任务 · <code>{{.Task.TaskCode}}</code>。修改任务基本信息和关联对象。已归属的机会点不可在此更改，处理人请在任务详情中使用「指派任务」维护。</p>
     </div>
 
     <div class="ui segment odm-panel odm-task-edit-panel">

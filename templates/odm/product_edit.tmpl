@@ -1,4 +1,5 @@
 {{template "base/head" .}}
+{{template "odm/components/page_header" .}}
 <style>
 .odm-product-edit {padding: 20px 0 40px; background: var(--color-box-header); min-height: calc(100vh - 100px);}
 .odm-product-edit .odm-edit-wrap {max-width: 960px; margin: 0 auto;}
@@ -20,17 +21,15 @@
   <div class="ui container">
     <div class="odm-edit-wrap">
       {{template "base/alert" .}}
-      <nav class="odm-breadcrumb" aria-label="面包屑">
-        <a href="{{AppSubUrl}}/odm">工作台</a><span class="sep" aria-hidden="true">/</span>
-        <a href="{{AppSubUrl}}/odm/products">产品库</a><span class="sep" aria-hidden="true">/</span>
-        <a href="{{AppSubUrl}}/odm/products/{{.Product.ID}}{{if .CurrentVersionID}}?version_id={{.CurrentVersionID}}{{end}}">{{.Product.ProductName}}</a><span class="sep" aria-hidden="true">/</span>
-        <span aria-current="page">编辑主要信息</span>
-      </nav>
-      <header class="odm-edit-heading">
-        <div><h1>{{svg "octicon-pencil"}} 编辑产品主要信息</h1>
-          <p>维护产品主档的名称、分类、状态和描述，不修改产品版本或工程资料。</p>
+      <div class="ui top attached header flex-left-right odm-page-head">
+        <h1 class="odm-page-head-title">编辑产品主要信息</h1>
+        <div class="odm-page-head-actions">
+          <a class="odm-project-back-link" href="{{AppSubUrl}}/odm/products/{{.Product.ID}}{{if .CurrentVersionID}}?version_id={{.CurrentVersionID}}{{end}}">{{svg "octicon-arrow-left"}} 返回产品</a>
         </div>
-      </header>
+      </div>
+      <div class="ui attached segment odm-page-head-desc">
+        <p class="odm-page-desc">维护产品主档的名称、分类、状态和描述，不修改产品版本或工程资料。</p>
+      </div>
       <form class="ui form odm-edit-card" method="get" action="{{AppSubUrl}}/odm/products/{{.Product.ID}}/edit">
  {{if .CurrentVersionID}}<input type="hidden" name="version_id" value="{{.CurrentVersionID}}">{{end}}
  <div class="field"><label>选择分类并加载属性</label><select name="category_id">{{range .Categories}}<option value="{{.ID}}" {{if eq $.Product.CategoryID .ID}}selected{{end}}>{{.Name}}</option>{{end}}</select></div>

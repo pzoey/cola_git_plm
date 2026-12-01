@@ -1,20 +1,17 @@
 {{template "base/head" .}}
+{{template "odm/components/page_header" .}}
 <main class="page-content odm-page odm-project-list-page odm-product-list-page odm-product-wizard-page">
  <div class="ui container odm-project-list-container">
   {{template "base/alert" .}}
-  <nav class="odm-breadcrumb" aria-label="面包屑">
-   <a href="{{AppSubUrl}}/odm">工作台</a><span class="sep">/</span>
-   <a href="{{AppSubUrl}}/odm/products">产品库</a><span class="sep">/</span>
-   <span aria-current="page">产品创建与演进</span>
-  </nav>
-  <header class="odm-project-list-heading">
-   <div class="odm-project-list-heading-main">
-    <div class="odm-project-list-eyebrow"><span aria-hidden="true"></span> 产品工程 · 创建向导</div>
-    <h1 class="odm-page-title">产品创建与演进</h1>
-    <p class="odm-page-desc">选择新建、升级或派生，明确本次操作将创建的产品和版本。</p>
+  <div class="ui top attached header flex-left-right odm-page-head">
+   <h1 class="odm-page-head-title">产品创建与演进</h1>
+   <div class="odm-page-head-actions">
+    <a class="odm-project-back-link" href="{{AppSubUrl}}/odm/products">{{svg "octicon-arrow-left"}} 返回产品库</a>
    </div>
-   <div class="odm-page-actions"><a class="odm-project-secondary-button" href="{{AppSubUrl}}/odm/products">返回产品库</a></div>
-  </header>
+  </div>
+  <div class="ui attached segment odm-page-head-desc">
+   <p class="odm-page-desc">选择新建、升级或派生，明确本次操作将创建的产品和版本。</p>
+  </div>
   <div class="odm-wizard-mode-grid" aria-label="选择产品创建方式">
    <a class="odm-wizard-mode-card" href="{{AppSubUrl}}/odm/products/new?mode=new">
     <span class="odm-wizard-mode-icon">{{svg "octicon-package" 24}}</span>

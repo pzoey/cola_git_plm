@@ -1,9 +1,17 @@
 {{template "base/head" .}}
+{{template "odm/components/page_header" .}}
 <main class="page-content odm-page odm-project-new-page">
 	<div class="ui container odm-project-new-container">
 		{{template "base/alert" .}}
-		<nav class="odm-breadcrumb"><a href="{{AppSubUrl}}/odm/products">产品库</a><span>/</span><a href="{{AppSubUrl}}/odm/products/{{.Product.ID}}?version_id={{.Version.ID}}">{{.Product.ProductName}} · {{.Version.VersionCode}}</a><span>/</span><span>编辑版本信息</span></nav>
-		<h1>编辑版本信息</h1>
+		<div class="ui top attached header flex-left-right odm-page-head">
+			<h1 class="odm-page-head-title">编辑版本信息</h1>
+			<div class="odm-page-head-actions">
+				<a class="odm-project-back-link" href="{{AppSubUrl}}/odm/products/{{.Product.ID}}?version_id={{.Version.ID}}&amp;tab=info">{{svg "octicon-arrow-left"}} 返回产品</a>
+			</div>
+		</div>
+		<div class="ui attached segment odm-page-head-desc">
+			<p class="odm-page-desc">{{.Product.ProductName}} · {{.Version.VersionCode}}</p>
+		</div>
 		<form class="ui form odm-project-new-form" method="post" action="{{AppSubUrl}}/odm/products/{{.Product.ID}}/versions/{{.Version.ID}}/edit">
 			{{.CsrfTokenHtml}}
 			<section class="odm-project-new-card">

@@ -1,29 +1,24 @@
 {{template "base/head" .}}
+{{template "odm/components/page_header" .}}
 
 <main role="main" aria-label="{{if .IsEdit}}编辑线索{{else}}新建线索{{end}}" class="page-content odm-page odm-project-new-page odm-lead-new-page">
 	<div class="ui container odm-requirement-new-container">
 		{{template "base/alert" .}}
 		{{if .ErrorMsg}}<div class="ui negative message">{{.ErrorMsg}}</div>{{end}}
 
-		<nav class="odm-breadcrumb" aria-label="面包屑">
-			<a href="{{AppSubUrl}}/odm">工作台</a>
-			<span class="sep" aria-hidden="true">/</span>
-			<a href="{{AppSubUrl}}/odm/leads">线索</a>
-			<span class="sep" aria-hidden="true">/</span>
-			<span aria-current="page">{{if .IsEdit}}编辑线索{{else}}新建线索{{end}}</span>
-		</nav>
-
-		<header class="odm-project-new-heading">
-			<div>
-				<h1 class="odm-page-title">{{if .IsEdit}}编辑线索{{else}}新建线索{{end}}</h1>
-				{{if .IsEdit}}
-				<p>线索跟进某个客户在所属机会点下的一款产品。机会点必填；最多绑定一个产品仓库，全新产品可暂不建仓；新工作事项在保存线索后从线索详情登记。</p>
-				{{else}}
-				<p>在所属机会点下登记一条线索。客户和品牌沿用该机会点，不必再单独选择。产品仓库请在线索建立后办理。销售预期此处只登记预计金额和预计成交时间。</p>
-				{{end}}
+		<div class="ui top attached header flex-left-right odm-page-head">
+			<h1 class="odm-page-head-title">{{if .IsEdit}}编辑线索{{else}}新建线索{{end}}</h1>
+			<div class="odm-page-head-actions">
+				<a class="odm-project-back-link" href="{{if .IsEdit}}{{AppSubUrl}}/odm/leads/{{.Lead.ID}}{{else}}{{AppSubUrl}}/odm/leads{{end}}">{{svg "octicon-arrow-left"}} 返回</a>
 			</div>
-			<a class="odm-project-secondary-button" href="{{if .IsEdit}}{{AppSubUrl}}/odm/leads/{{.Lead.ID}}{{else}}{{AppSubUrl}}/odm/leads{{end}}">{{svg "octicon-arrow-left"}} 返回</a>
-		</header>
+		</div>
+		<div class="ui attached segment odm-page-head-desc">
+			{{if .IsEdit}}
+			<p class="odm-page-desc">线索跟进某个客户在所属机会点下的一款产品。机会点必填；最多绑定一个产品仓库，全新产品可暂不建仓；新工作事项在保存线索后从线索详情登记。</p>
+			{{else}}
+			<p class="odm-page-desc">在所属机会点下登记一条线索。客户和品牌沿用该机会点，不必再单独选择。产品仓库请在线索建立后办理。销售预期此处只登记预计金额和预计成交时间。</p>
+			{{end}}
+		</div>
 
 		<form class="ui form odm-project-new-form" method="post" action="{{AppSubUrl}}/odm/leads{{if .IsEdit}}/{{.Lead.ID}}/edit{{end}}" id="odm-lead-form">
 			{{.CsrfTokenHtml}}

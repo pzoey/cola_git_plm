@@ -1,4 +1,5 @@
 {{template "base/head" .}}
+{{template "odm/components/page_header" .}}
 
 <div class="page-content odm-page">
     <div class="ui container">
@@ -6,14 +7,14 @@
         {{template "base/alert" .}}
 
         <div style="margin-bottom:24px;">
-            <nav class="odm-breadcrumb" aria-label="面包屑"><a href="{{AppSubUrl}}/odm">工作台</a><span class="sep" aria-hidden="true">/</span><a href="{{AppSubUrl}}/odm/products">产品库</a><span class="sep" aria-hidden="true">/</span><span aria-current="page">创建产品升级版本</span></nav>
-
-            <h2 class="ui header">
-                创建产品升级版本
-            </h2>
-
-            <div class="muted">
-                为已有产品建立新的研发版本。
+            <div class="ui top attached header flex-left-right odm-page-head">
+                <h1 class="odm-page-head-title">创建产品升级版本</h1>
+                <div class="odm-page-head-actions">
+                    <a class="odm-project-back-link" href="{{AppSubUrl}}/odm/products">{{svg "octicon-arrow-left"}} 返回产品库</a>
+                </div>
+            </div>
+            <div class="ui attached segment odm-page-head-desc">
+                <p class="odm-page-desc">为已有产品建立新的研发版本。</p>
             </div>
         </div>
 

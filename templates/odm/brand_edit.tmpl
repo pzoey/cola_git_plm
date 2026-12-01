@@ -1,4 +1,5 @@
 {{template "base/head" .}}
+{{template "odm/components/page_header" .}}
 
 <style>
 .odm-brand-edit .odm-brand-edit-card { background: var(--color-box-body); border: 1px solid var(--color-secondary); border-radius: 8px; padding: 20px; max-width: 720px; }
@@ -11,21 +12,15 @@
 	<div class="ui container">
 		{{template "base/alert" .}}
 
-		<nav class="odm-breadcrumb" aria-label="面包屑">
-			<a href="{{AppSubUrl}}/odm">工作台</a>
-			<span class="sep" aria-hidden="true">/</span>
-			<a href="{{AppSubUrl}}/odm/brands">品牌库</a>
-			<span class="sep" aria-hidden="true">/</span>
-			{{if .Brand}}<a href="{{AppSubUrl}}/odm/brands/{{.Brand.ID}}">{{.Brand.BrandName}}</a><span class="sep" aria-hidden="true">/</span>{{end}}
-			<span aria-current="page">{{if .Brand}}维护品牌{{else}}新增品牌{{end}}</span>
-		</nav>
-
-		<header class="odm-project-list-heading">
-			<div class="odm-project-list-heading-main">
-				<h1 class="odm-page-title" id="odm-brand-edit-title">{{if .Brand}}维护品牌 · {{.Brand.BrandName}}{{else}}新增品牌{{end}}</h1>
-				<p class="odm-page-desc">{{if .Brand}}品牌归属于所选客户；已被机会点引用的品牌不能更换所属客户。{{else}}请先选择所属客户，同一客户下品牌名称不可重复。{{end}}</p>
+		<div class="ui top attached header flex-left-right odm-page-head">
+			<h1 class="odm-page-head-title" id="odm-brand-edit-title">{{if .Brand}}维护品牌 · {{.Brand.BrandName}}{{else}}新增品牌{{end}}</h1>
+			<div class="odm-page-head-actions">
+				<a class="odm-project-back-link" href="{{if .Brand}}{{AppSubUrl}}/odm/brands/{{.Brand.ID}}{{else}}{{AppSubUrl}}/odm/brands{{end}}">{{svg "octicon-arrow-left"}} 返回</a>
 			</div>
-		</header>
+		</div>
+		<div class="ui attached segment odm-page-head-desc">
+			<p class="odm-page-desc">{{if .Brand}}品牌归属于所选客户；已被机会点引用的品牌不能更换所属客户。{{else}}请先选择所属客户，同一客户下品牌名称不可重复。{{end}}</p>
+		</div>
 
 		{{if .ErrorMsg}}<div class="ui negative message" role="alert">{{.ErrorMsg}}</div>{{end}}
 

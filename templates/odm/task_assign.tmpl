@@ -1,25 +1,17 @@
 {{template "base/head" .}}
+{{template "odm/components/page_header" .}}
 
 <div role="main" aria-label="指派任务" class="page-content odm-page odm-task-assign">
   <div class="ui container">
     {{template "base/alert" .}}
-    <nav class="odm-breadcrumb" aria-label="面包屑">
-      <a href="{{AppSubUrl}}/odm">工作台</a>
-      <span class="sep">/</span>
-      <a href="{{AppSubUrl}}/odm/tasks">工作任务</a>
-      <span class="sep">/</span>
-      <a href="{{AppSubUrl}}/odm/tasks/{{.Task.ID}}">{{.Task.TaskTitle}}</a>
-      <span class="sep">/</span>
-      <span aria-current="page">指派任务</span>
-    </nav>
-
-    <div class="odm-task-assign-header">
-      <div class="odm-page-header-main">
-        <div class="odm-task-assign-code">指派任务 · <code>{{.Task.TaskCode}}</code></div>
-        <h1 class="odm-page-title">{{.Task.TaskTitle}}</h1>
-        <div class="odm-page-desc">调整任务处理人，指派完成后返回任务详情。</div>
+    <div class="ui top attached header flex-left-right odm-page-head">
+      <h1 class="odm-page-head-title">指派任务</h1>
+      <div class="odm-page-head-actions">
+        <a class="odm-project-back-link" href="{{AppSubUrl}}/odm/tasks/{{.Task.ID}}">{{svg "octicon-arrow-left"}} 返回任务详情</a>
       </div>
-      <a class="ui button" href="{{AppSubUrl}}/odm/tasks/{{.Task.ID}}">返回任务详情</a>
+    </div>
+    <div class="ui attached segment odm-page-head-desc">
+      <p class="odm-page-desc"><code>{{.Task.TaskCode}}</code> {{.Task.TaskTitle}}。调整任务处理人，指派完成后返回任务详情。</p>
     </div>
 
     <div class="ui segment odm-panel odm-task-assign-panel">

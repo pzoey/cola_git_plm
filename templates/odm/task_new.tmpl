@@ -1,22 +1,18 @@
 {{template "base/head" .}}
+{{template "odm/components/page_header" .}}
 
 <div role="main" aria-label="创建任务" class="page-content odm-page">
 	<div class="ui container">
 		{{template "base/alert" .}}
 
-		<nav class="odm-breadcrumb" aria-label="面包屑">
-			<a href="{{AppSubUrl}}/odm">工作台</a>
-			<span class="sep">/</span>
-			<a href="{{AppSubUrl}}/odm/tasks">工作任务</a>
-			<span class="sep">/</span>
-			<span aria-current="page">创建任务</span>
-		</nav>
-
-		<div class="odm-page-header">
-			<div class="odm-page-header-main">
-				<h1 class="odm-page-title">创建任务</h1>
-				<div class="odm-page-desc">每条任务必须关联一个工作事项；线索、机会点和产品为可选的业务背景。新任务保存为「计划中」，正式下达后才进入处理人的待办。</div>
+		<div class="ui top attached header flex-left-right odm-page-head">
+			<h1 class="odm-page-head-title">创建任务</h1>
+			<div class="odm-page-head-actions">
+				<a class="odm-project-back-link" href="{{AppSubUrl}}/odm/tasks">{{svg "octicon-arrow-left"}} 返回任务列表</a>
 			</div>
+		</div>
+		<div class="ui attached segment odm-page-head-desc">
+			<p class="odm-page-desc">每条任务必须关联一个工作事项；线索、机会点和产品为可选的业务背景。新任务保存为「计划中」，正式下达后才进入处理人的待办。</p>
 		</div>
 
 		<div class="ui segment odm-panel odm-task-create-panel">

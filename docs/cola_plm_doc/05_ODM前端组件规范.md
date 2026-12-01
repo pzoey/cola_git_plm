@@ -22,7 +22,7 @@
 
 | 组件 | 用途 | 参数 / 上下文 | 引用写法 | 当前引用页面 |
 |---|---|---|---|---|
-| `page_header` | 内容页顶部的细线框页头，形式对齐管理后台的 `ui top attached header` 与 `ui attached segment`。标题在细线框内，可选说明或详情摘要在下方同一组线框里，右侧可放操作和返回链接。不吸顶。 | 传页面上下文 `.`，只输出样式。页面根节点无需额外 class。标题栏写 `ui top attached header flex-left-right odm-page-head`，标题用 `h1.odm-page-head-title`，右侧操作用 `odm-page-head-actions`。有说明或详情摘要时再写 `ui attached segment odm-page-head-desc`，说明用 `odm-page-desc`；没有说明则不要输出这段。颜色只用主题变量。 | `{{template "odm/components/page_header" .}}`，放在 `base/head` 之后。标题和按钮写在页面里。 | 样板页的列表和详情示例；接入后覆盖 ODM 列表、详情和表单内容页 |
+| `page_header` | 内容页顶部的细线框页头，形式对齐管理后台的 `ui top attached header` 与 `ui attached segment`。标题在细线框内，可选说明或详情摘要在下方同一组线框里，右侧可放操作和返回链接。不吸顶。 | 传页面上下文 `.`，只输出样式。页面根节点无需额外 class。标题栏写 `ui top attached header flex-left-right odm-page-head`，标题用 `h1.odm-page-head-title`，右侧操作用 `odm-page-head-actions`。有说明或详情摘要时再写 `ui attached segment odm-page-head-desc`，说明用 `odm-page-desc`；没有说明则不要输出这段。颜色只用主题变量。 | `{{template "odm/components/page_header" .}}`，放在 `base/head` 之后。标题和按钮写在页面里。 | 样板页的列表、详情和表单示例；前台列表、详情和表单内容页（不含工作台、演示页和美源车间） |
 
 ### 列表
 
