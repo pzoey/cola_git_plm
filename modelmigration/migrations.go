@@ -520,6 +520,7 @@ func prepareMigrationTasks() []*migration {
 		newMigration(440, "Add ODM lead business stages and lead business stage", v30.AddODMLeadStage),
 		newMigration(441, "Add ODM DingTalk department account provision rules", v30.AddODMDingTalkDeptProvision),
 		newMigration(442, "Add ODM material album cover and media caption", v30.AddODMMaterialAlbum),
+		newMigration(443, "Add ODM project product categories", v30.AddODMProjectProductCategories),
 	}
 	return preparedMigrations
 }
