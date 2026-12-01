@@ -22,17 +22,17 @@
 
 | 组件 | 用途 | 参数 / 上下文 | 引用写法 | 当前引用页面 |
 |---|---|---|---|---|
-| `list_style` | 紧凑列表的面包屑、标题、筛选工具栏、表格和分页样式 | 传页面上下文 `.`。页面根节点加 `odm-project-list-page odm-compact-list-page`，工具栏用 `odm-list-toolbar`、`odm-list-toolbar-form`、`odm-list-toolbar-actions`、`odm-list-count` | `{{template "odm/components/list_style" .}}`，放在 `base/head` 之后 | 客户库、物料库、机会点、线索、工作事项、工作任务列表 |
-| `list_empty` | 列表空状态 | `Icon`、`Title`、`Desc`；可选 `ActionHref`/`ActionLabel`/`ActionIcon` 主操作，`SecondaryHref`/`SecondaryLabel` 次操作 | `{{template "odm/components/list_empty" (dict "Icon" "octicon-people" "Title" "暂无客户" "Desc" "…" "SecondaryHref" .ListClearURL "SecondaryLabel" "清除搜索")}}` | 同上 6 个列表 |
-| `list_pagination` | 表格底部分页，总页数大于 1 才显示 | 页面上下文里的 `.Page`（`context.NewPagerBuilder(ctx)…Build()`）；可选 `.ListPaginationLabel` | `{{template "odm/components/list_pagination" .}}` | 同上 6 个列表 |
+| `list_style` | 紧凑列表的面包屑、标题、筛选工具栏、表格和分页样式 | 传页面上下文 `.`。页面根节点加 `odm-project-list-page odm-compact-list-page`，工具栏用 `odm-list-toolbar`、`odm-list-toolbar-form`、`odm-list-toolbar-actions`、`odm-list-count` | `{{template "odm/components/list_style" .}}`，放在 `base/head` 之后 | 客户库、物料库、品牌库、机会点、线索、工作事项、工作任务列表 |
+| `list_empty` | 列表空状态 | `Icon`、`Title`、`Desc`；可选 `ActionHref`/`ActionLabel`/`ActionIcon` 主操作，`SecondaryHref`/`SecondaryLabel` 次操作 | `{{template "odm/components/list_empty" (dict "Icon" "octicon-people" "Title" "暂无客户" "Desc" "…" "SecondaryHref" .ListClearURL "SecondaryLabel" "清除搜索")}}` | 同上 7 个列表 |
+| `list_pagination` | 表格底部分页，总页数大于 1 才显示 | 页面上下文里的 `.Page`（`context.NewPagerBuilder(ctx)…Build()`）；可选 `.ListPaginationLabel` | `{{template "odm/components/list_pagination" .}}` | 同上 7 个列表 |
 
 ### 详情
 
 | 组件 | 用途 | 参数 / 上下文 | 引用写法 | 当前引用页面 |
 |---|---|---|---|---|
-| `detail_compact_style`（`templates/odm/`） | 紧凑页头、页签、面板间距 | 页面根节点加 `odm-project-detail-page odm-compact-detail`；页头用 `odm-detail-header`、`odm-detail-title`、`odm-detail-meta`，页签用 `odm-tab-menu` | 放在页面自己的 `<style>` 之后：`{{template "odm/detail_compact_style" .}}` | 线索详情、工作事项详情 |
-| `detail_blocks_style` | 侧栏信息行、跟进、附件、指标卡的共用样式 | 传 `.`，每页引用一次 | `{{template "odm/components/detail_blocks_style" .}}` | 线索详情、工作事项详情 |
-| `side_row` | 侧栏「标签：值」一行 | `Label`、`Value`；可选 `Empty`（默认「未填写」）。值里有链接时在页面里直接写同类名的行 | `{{template "odm/components/side_row" (dict "Label" "负责人" "Value" $owner)}}` | 线索详情、工作事项详情 |
+| `detail_compact_style`（`templates/odm/`） | 紧凑页头、页签、面板间距 | 页面根节点加 `odm-project-detail-page odm-compact-detail`；页头用 `odm-detail-header`、`odm-detail-title`、`odm-detail-meta`，页签用 `odm-tab-menu` | 放在页面自己的 `<style>` 之后：`{{template "odm/detail_compact_style" .}}` | 线索详情、工作事项详情、工作任务详情、物料详情 |
+| `detail_blocks_style` | 侧栏信息行、跟进、附件、指标卡的共用样式 | 传 `.`，每页引用一次 | `{{template "odm/components/detail_blocks_style" .}}` | 线索详情、工作事项详情、工作任务详情、物料详情 |
+| `side_row` | 侧栏「标签：值」一行 | `Label`、`Value`；可选 `Empty`（默认「未填写」）。值里有链接时在页面里直接写同类名的行 | `{{template "odm/components/side_row" (dict "Label" "负责人" "Value" $owner)}}` | 线索详情、工作事项详情、工作任务详情、物料详情 |
 | `followup_item` | 一条跟进或进展记录 | `Time`、`Author`、`Type`、`ContactPerson`、`StatusText`、`Content`、`NextStep`、`MailHref`、`ConversionText`，缺省的不显示 | `{{template "odm/components/followup_item" (dict "Time" (DateUtils.AbsoluteShort .CreatedAt) "Author" $author "Content" .Content)}}` | 线索详情、工作事项详情 |
 | `attachment_list` | 附件区块 | `Title`；`Items` 每项要有 `ID`、`Name`、`Size`、`UploaderName`、`CreatedAt`；`HrefPrefix` 为含 `AppSubUrl` 的下载前缀，后面拼 `ID`；可选 `ManageHref`/`ManageLabel`、`Empty` | `{{template "odm/components/attachment_list" (dict "Title" "工作事项附件" "HrefPrefix" (print (AppSubUrl) "/odm/work-items/" .Requirement.ID "/attachments/") "Items" .RequirementAttachments)}}` | 工作事项详情 |
 | `metric_card` | 指标卡，值为空显示「—」 | `Label`、`Value`；外层用 `<div class="odm-metric-grid">` 排列 | `{{template "odm/components/metric_card" (dict "Label" "预计金额" "Value" .Lead.ExpectedAmountText)}}` | 线索详情 |
@@ -41,14 +41,18 @@
 
 | 组件 | 用途 | 参数 / 上下文 | 引用写法 | 当前引用页面 |
 |---|---|---|---|---|
-| `form_style` | 表单提示、错误和错误字段边框 | 传 `.`；提示用 `odm-form-hint`，出错字段加 `field error` | `{{template "odm/components/form_style" .}}` | 线索详情、工作事项详情、物料详情 |
-| `form_alerts` | 表单顶部的错误和提示 | `Error`、`Hint`，都可为空 | `{{template "odm/components/form_alerts" (dict "Error" .ErrorMsg "Hint" "…")}}` | 线索详情、工作事项详情、物料详情 |
+| `form_style` | 表单提示、错误和错误字段边框 | 传 `.`；提示用 `odm-form-hint`，出错字段加 `field error` | `{{template "odm/components/form_style" .}}` | 线索详情、工作事项详情、工作任务详情、物料详情 |
+| `form_alerts` | 表单顶部的错误和提示 | `Error`、`Hint`，都可为空 | `{{template "odm/components/form_alerts" (dict "Error" .ErrorMsg "Hint" "…")}}` | 线索详情、工作事项详情、工作任务详情、物料详情 |
 | `todo_list` | 待办列表，逾期项标橙色 | `Title`、可选 `TitleID`、`Desc`、`MoreHref`（不带 `AppSubUrl`）、`MoreLabel`；`Items` 为 `[]*odm_service.TodoItemView`；`EmptyTitle`、`EmptyDesc` | `{{template "odm/components/todo_list" (dict "Title" "待办任务" "Items" .DetailTodos "EmptyTitle" "暂无待办任务")}}` | 工作台、线索详情、工作事项详情 |
 | `calendar` | 服务端渲染的月历和当月事件列表 | `Title`；`View` 为 `*odm_service.CalendarView`；`NavBase` 为带 `?` 或 `&` 结尾的当前地址，组件在后面拼 `cal=YYYY-MM`；可选 `Empty`。不传 `View` 显示「暂无日历数据」 | `{{template "odm/components/calendar" (dict "Title" "日程" "View" .DetailCalendar "NavBase" .CalendarNavBase)}}` | 工作台、线索详情、工作事项详情 |
 
 ### 侧栏
 
 `templates/base/odm_sidebar.tmpl` 是前台业务左侧菜单，由 `base/head` 在 `ctx.RootData.ODMSideGroup` 有值时自动渲染，页面不需要引用。菜单项来自菜单资源和账号授权，组件本身不判断权限。收展状态存在 cookie `odm_sidebar`。管理后台侧栏在 `templates/admin/navbar.tmpl`，外观相同，收展状态存在 `odm_admin_sidebar`。新增后台页面时在对应目录下加一项，并在处理函数里设置 `PageIsAdmin…` 标记。
+
+### 主题切换
+
+头像菜单的主题切换由 `routers/web/odm/theme.go` 提供：`MenuNavigation` 发布 `ODMThemeMenu`，`templates/base/head_navbar.tmpl` 渲染；站点启用 `gitea-auto` 时显示白天、黑夜、跟随系统三项，否则显示单个切换按钮。表单提交到 `POST /-/odm-theme`，保存到个人主题后回到原页面。页面不需要引用，新页面只要颜色全部用主题变量即可跟随切换。
 
 ## 3 后端辅助函数
 
