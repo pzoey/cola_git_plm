@@ -203,11 +203,12 @@ func init() {
 	registerMenuPage("workbench", "工作台", "business", "/odm", "octicon-home", "odm/index", "个人工作台与待办概览。", 11)
 	// The business pages are grouped into top bar dropdowns. Codes and paths stay
 	// unchanged, so the stored role grants keep pointing at the same pages.
-	registerMenuSubGroup("business_sales", "销售管理", "business", "octicon-organization", "客户、品牌、机会点与线索。", 12)
+	registerMenuSubGroup("business_sales", "销售管理", "business", "octicon-organization", "客户、品牌、机会点、线索与订单。", 12)
 	registerMenuPage("customer", "客户库", "business_sales", "/odm/customers", "octicon-organization", "odm/customer_list", "客户档案、归属与客户团队。", 13)
 	registerMenuPage("brand", "品牌管理", "business_sales", "/odm/brands", "octicon-tag", "odm/brand_list", "客户下属品牌档案。", 14)
 	registerMenuPage("project", "机会点管理", "business_sales", "/odm/projects", "octicon-graph", "odm/project_list", "机会点阶段、订单与回款。", 15)
 	registerMenuPage("lead", "线索管理", "business_sales", "/odm/leads", "octicon-light-bulb", "odm/lead_list", "销售线索登记与跟进。", 16)
+	registerMenuPage("order", "订单管理", "business_sales", "/odm/orders", "octicon-credit-card", "odm/order_list", "查看已有订单及明细入口。", 17)
 	registerMenuSubGroup("business_work", "工作事项与任务", "business", "octicon-checklist", "工作事项、工作任务与审批。", 17)
 	registerMenuPage("requirement", "工作事项", "business_work", "/odm/work-items", "octicon-checklist", "odm/requirement_list", "工作事项登记、跟进与转化。", 18)
 	registerMenuPage("task", "工作任务", "business_work", "/odm/tasks", "octicon-tasklist", "odm/task_list", "工作任务分派与完成情况。", 19)

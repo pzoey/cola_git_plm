@@ -236,11 +236,12 @@ const (
 	leadTabTasks        = "tasks"
 	leadTabProfile      = "profile"
 	leadTabFollowups    = "followups"
+	leadTabOrders       = "orders"
 )
 
 func normalizeLeadTab(tab string) string {
 	switch tab {
-	case leadTabRequirements, leadTabTasks, leadTabProfile, leadTabFollowups:
+	case leadTabRequirements, leadTabTasks, leadTabProfile, leadTabFollowups, leadTabOrders:
 		return tab
 	default:
 		return leadTabProduct
@@ -281,6 +282,11 @@ func LeadDetail(ctx *context.Context) {
 		return
 	}
 	_, followupTotal, err := odm_model.ListLeadFollowups(ctx, id, 1, 1)
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+	orderTotal, err := odm_model.CountProjectOrdersByLeadID(ctx, id)
 	if err != nil {
 		ctx.ServerErrorAuto(err)
 		return
@@ -328,6 +334,14 @@ func LeadDetail(ctx *context.Context) {
 		}
 		ctx.Data["Followups"] = followups
 		activeTotal = total
+	case leadTabOrders:
+		orders, total, err := odm_service.ListLeadOrderItems(ctx, id)
+		if err != nil {
+			ctx.ServerErrorAuto(err)
+			return
+		}
+		ctx.Data["LeadOrders"] = orders
+		activeTotal = total
 	}
 
 	ctx.Data["Title"] = view.Name
@@ -338,6 +352,7 @@ func LeadDetail(ctx *context.Context) {
 	ctx.Data["RequirementTotal"] = requirementTotal
 	ctx.Data["TaskTotal"] = taskTotal
 	ctx.Data["FollowupTotal"] = followupTotal
+	ctx.Data["OrderTotal"] = orderTotal
 	ctx.Data["Link"] = leadPath(id)
 	ctx.Data["Page"] = context.NewPagerBuilder(ctx).TotalCount(activeTotal).PerPageLimit(pageSize).CurPage(page).Build()
 	ctx.HTML(http.StatusOK, tplLeadDetail)

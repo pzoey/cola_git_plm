@@ -37,6 +37,7 @@
 					<a class="{{if eq .ActiveTab "tasks"}}active {{end}}item" href="{{.Link}}?tab=tasks">{{svg "octicon-checklist"}} 工作任务{{if .TaskTotal}}（{{.TaskTotal}}）{{end}}</a>
 					<a class="{{if eq .ActiveTab "profile"}}active {{end}}item" href="{{.Link}}?tab=profile">{{svg "octicon-note"}} 线索资料</a>
 					<a class="{{if eq .ActiveTab "followups"}}active {{end}}item" href="{{.Link}}?tab=followups">{{svg "octicon-comment"}} 进展记录{{if .FollowupTotal}}（{{.FollowupTotal}}）{{end}}</a>
+					<a class="{{if eq .ActiveTab "orders"}}active {{end}}item" href="{{.Link}}?tab=orders">{{svg "octicon-credit-card"}} 订单{{if .OrderTotal}}（{{.OrderTotal}}）{{end}}</a>
 				</div>
 
 				{{if eq .ActiveTab "product"}}
@@ -313,6 +314,53 @@
 						{{end}}
 					</div>
 				</section>
+				</div>
+				{{end}}
+
+				{{if eq .ActiveTab "orders"}}
+				<div class="ui bottom attached segment" id="lead-orders">
+					<div class="odm-panel-header">
+						<div>
+							<h2 class="odm-panel-title">本线索订单</h2>
+							<div class="text grey tw-text-xs tw-mt-1">按订单明细中的线索编号汇总，只读查看。新建订单仍在所属机会点办理。</div>
+						</div>
+					</div>
+					{{if .LeadOrders}}
+						<div class="odm-table-wrap">
+							<table class="ui very basic table">
+								<thead>
+									<tr>
+										<th>订单编号 / 名称</th>
+										<th>客户 PO</th>
+										<th>机会点</th>
+										<th>金额</th>
+										<th>状态</th>
+										<th>交付 / 回款</th>
+									</tr>
+								</thead>
+								<tbody>
+									{{range $item := .LeadOrders}}
+										<tr>
+											<td>
+												<a href="{{AppSubUrl}}/odm/projects/{{$item.ProjectID}}/orders/{{$item.ID}}"><code>{{$item.OrderCode}}</code></a>
+												<div>{{if $item.OrderName}}{{$item.OrderName}}{{else}}<span class="text grey">未填写名称</span>{{end}}</div>
+											</td>
+											<td>{{if $item.CustomerPO}}{{$item.CustomerPO}}{{else}}—{{end}}</td>
+											<td>{{if $item.ProjectID}}<a href="{{AppSubUrl}}/odm/projects/{{$item.ProjectID}}?tab=orders">{{if $item.ProjectName}}{{$item.ProjectName}}{{else}}机会点 #{{$item.ProjectID}}{{end}}</a>{{else}}—{{end}}</td>
+											<td>{{$item.AmountText}}</td>
+											<td>{{$item.StatusLabel}}</td>
+											<td>{{$item.DeliveryStatusLabel}} / {{$item.PaymentStatusLabel}}</td>
+										</tr>
+									{{end}}
+								</tbody>
+							</table>
+						</div>
+					{{else}}
+						<div class="odm-empty">
+							<div class="odm-empty-title">该线索还没有关联订单</div>
+							<div class="odm-empty-desc">现有订单若在明细中填写了本线索，将出现在这里。本页不提供从线索新建订单。</div>
+						</div>
+					{{end}}
 				</div>
 				{{end}}
 			</div>

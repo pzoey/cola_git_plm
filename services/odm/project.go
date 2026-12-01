@@ -104,6 +104,13 @@ type ProjectOrderView struct {
 	Payments              []*ProjectOrderPaymentView
 }
 
+// OrderListItem is a read-only order row for the order list or a lead tab.
+type OrderListItem struct {
+	*ProjectOrderView
+	ProjectName string
+	ProjectCode string
+}
+
 // ProjectProductView is a product linked to a project.
 type ProjectProductView struct {
 	ProductID     int64
@@ -876,6 +883,106 @@ func listProjectOrderViewsPaged(ctx context.Context, projectID int64, page, page
 		orderViews = append(orderViews, view)
 	}
 	return orderViews, total, nil
+}
+
+func decorateProjectOrderViews(ctx context.Context, orders []*odm_model.ProjectOrder) ([]*ProjectOrderView, error) {
+	orderIDs := make([]int64, 0, len(orders))
+	for _, order := range orders {
+		orderIDs = append(orderIDs, order.ID)
+	}
+	deliveries, err := odm_model.ListOrderDeliveries(ctx, orderIDs)
+	if err != nil {
+		return nil, err
+	}
+	payments, err := odm_model.ListOrderPayments(ctx, orderIDs)
+	if err != nil {
+		return nil, err
+	}
+	orderViews := make([]*ProjectOrderView, 0, len(orders))
+	for _, order := range orders {
+		view := &ProjectOrderView{ProjectOrder: order, StatusLabel: projectOrderStatusLabels[order.OrderStatus], AmountText: FormatFen(order.AmountFen), Deliveries: deliveries[order.ID]}
+		for _, payment := range payments[order.ID] {
+			view.Payments = append(view.Payments, &ProjectOrderPaymentView{ProjectOrderPayment: payment, AmountText: FormatFen(payment.AmountFen)})
+		}
+		var received int64
+		for _, payment := range view.Payments {
+			received += payment.AmountFen
+		}
+		view.ReceivedAmountText = FormatFen(received)
+		view.OutstandingAmountText = FormatFen(max(int64(0), order.AmountFen-received))
+		view.DeliveryStatusLabel = deriveOrderDeliveryStatus(order, view.Deliveries)
+		view.PaymentStatusLabel = deriveOrderPaymentStatus(order, received)
+		orderViews = append(orderViews, view)
+	}
+	return orderViews, nil
+}
+
+func attachOrderProjects(ctx context.Context, views []*ProjectOrderView) ([]*OrderListItem, error) {
+	ids := make([]int64, 0, len(views))
+	seen := map[int64]struct{}{}
+	for _, view := range views {
+		if view.ProjectID == 0 {
+			continue
+		}
+		if _, ok := seen[view.ProjectID]; ok {
+			continue
+		}
+		seen[view.ProjectID] = struct{}{}
+		ids = append(ids, view.ProjectID)
+	}
+	projects, err := odm_model.GetProjectsByIDs(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	items := make([]*OrderListItem, 0, len(views))
+	for _, view := range views {
+		item := &OrderListItem{ProjectOrderView: view}
+		if project := projects[view.ProjectID]; project != nil {
+			item.ProjectName = project.ProjectName
+			item.ProjectCode = project.ProjectCode
+		}
+		items = append(items, item)
+	}
+	return items, nil
+}
+
+// ListVisibleOrderItems lists orders the caller may see through project scope.
+func ListVisibleOrderItems(ctx context.Context, doer *user_model.User, keyword, status string, page, pageSize int) ([]*OrderListItem, int64, error) {
+	orders, total, err := ListVisibleOrders(ctx, doer, keyword, status, page, pageSize)
+	if err != nil {
+		return nil, 0, err
+	}
+	views, err := decorateProjectOrderViews(ctx, orders)
+	if err != nil {
+		return nil, 0, err
+	}
+	items, err := attachOrderProjects(ctx, views)
+	if err != nil {
+		return nil, 0, err
+	}
+	return items, total, nil
+}
+
+// ListLeadOrderItems lists orders that have a line for the lead. The caller
+// must already be allowed to read the lead.
+func ListLeadOrderItems(ctx context.Context, leadID int64) ([]*OrderListItem, int64, error) {
+	total, err := odm_model.CountProjectOrdersByLeadID(ctx, leadID)
+	if err != nil {
+		return nil, 0, err
+	}
+	orders, err := odm_model.ListProjectOrdersByLeadID(ctx, leadID)
+	if err != nil {
+		return nil, 0, err
+	}
+	views, err := decorateProjectOrderViews(ctx, orders)
+	if err != nil {
+		return nil, 0, err
+	}
+	items, err := attachOrderProjects(ctx, views)
+	if err != nil {
+		return nil, 0, err
+	}
+	return items, total, nil
 }
 
 func listProjectProductViewsPaged(ctx context.Context, doer *user_model.User, projectID int64, page, pageSize int) ([]*ProjectProductView, int64, error) {

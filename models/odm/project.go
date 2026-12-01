@@ -563,6 +563,84 @@ func ListProjectOrdersPaged(ctx context.Context, projectID int64, page, pageSize
 	return orders, total, nil
 }
 
+func applyProjectOrderListFilters(query db.Engine, projectScope builder.Cond, keyword, status string) db.Engine {
+	if projectScope != nil {
+		query = query.Where(builder.In("project_id", builder.Select("id").From("odm_project").Where(projectScope)))
+	}
+	if status = strings.TrimSpace(status); status != "" {
+		query = query.Where("order_status = ?", status)
+	}
+	if keyword = strings.TrimSpace(keyword); keyword != "" {
+		like := "%" + strings.ToLower(keyword) + "%"
+		query = query.Where("(LOWER(order_code) LIKE ? OR LOWER(order_name) LIKE ? OR LOWER(customer_name) LIKE ? OR LOWER(customer_po) LIKE ?)", like, like, like, like)
+	}
+	return query
+}
+
+// ListProjectOrdersScoped lists orders whose opportunity is inside projectScope.
+func ListProjectOrdersScoped(ctx context.Context, projectScope builder.Cond, keyword, status string, page, pageSize int) ([]*ProjectOrder, int64, error) {
+	if page <= 0 {
+		page = 1
+	}
+	if pageSize <= 0 {
+		pageSize = 20
+	}
+	total, err := applyProjectOrderListFilters(db.GetEngine(ctx).Table("odm_project_order"), projectScope, keyword, status).Count(new(ProjectOrder))
+	if err != nil {
+		return nil, 0, fmt.Errorf("统计订单失败: %w", err)
+	}
+	orders := make([]*ProjectOrder, 0)
+	if err := applyProjectOrderListFilters(db.GetEngine(ctx).Table("odm_project_order"), projectScope, keyword, status).Desc("ordered_at").Desc("id").Limit(pageSize, (page-1)*pageSize).Find(&orders); err != nil {
+		return nil, 0, fmt.Errorf("查询订单失败: %w", err)
+	}
+	return orders, total, nil
+}
+
+// ListProjectOrdersByLeadID returns orders that have at least one line for the lead.
+func ListProjectOrdersByLeadID(ctx context.Context, leadID int64) ([]*ProjectOrder, error) {
+	orders := make([]*ProjectOrder, 0)
+	if leadID <= 0 {
+		return orders, nil
+	}
+	err := db.GetEngine(ctx).Table("odm_project_order").
+		Where("id IN (SELECT DISTINCT order_id FROM odm_project_order_line WHERE lead_id = ?)", leadID).
+		Desc("ordered_at").Desc("id").
+		Find(&orders)
+	if err != nil {
+		return nil, fmt.Errorf("查询线索订单失败: %w", err)
+	}
+	return orders, nil
+}
+
+func CountProjectOrdersByLeadID(ctx context.Context, leadID int64) (int64, error) {
+	if leadID <= 0 {
+		return 0, nil
+	}
+	total, err := db.GetEngine(ctx).Table("odm_project_order").
+		Where("id IN (SELECT DISTINCT order_id FROM odm_project_order_line WHERE lead_id = ?)", leadID).
+		Count(new(ProjectOrder))
+	if err != nil {
+		return 0, fmt.Errorf("统计线索订单失败: %w", err)
+	}
+	return total, nil
+}
+
+// GetProjectsByIDs returns a map of projects keyed by id.
+func GetProjectsByIDs(ctx context.Context, ids []int64) (map[int64]*Project, error) {
+	result := make(map[int64]*Project, len(ids))
+	if len(ids) == 0 {
+		return result, nil
+	}
+	items := make([]*Project, 0, len(ids))
+	if err := db.GetEngine(ctx).In("id", ids).Find(&items); err != nil {
+		return nil, fmt.Errorf("批量读取机会点失败: %w", err)
+	}
+	for _, item := range items {
+		result[item.ID] = item
+	}
+	return result, nil
+}
+
 func GetProjectOrderByID(ctx context.Context, id int64) (*ProjectOrder, error) {
 	if id <= 0 {
 		return nil, fmt.Errorf("订单ID无效")

@@ -45,6 +45,15 @@ func ListVisibleProjects(ctx context.Context, doer *user_model.User, keyword, st
 	return odm_model.ListProjectsScoped(ctx, scope, keyword, status, stage, page, pageSize, customerIDs...)
 }
 
+// ListVisibleOrders lists orders of projects inside the caller's data scope.
+func ListVisibleOrders(ctx context.Context, doer *user_model.User, keyword, status string, page, pageSize int) ([]*odm_model.ProjectOrder, int64, error) {
+	scope, err := DataScopeCond(ctx, doer, "project")
+	if err != nil {
+		return nil, 0, err
+	}
+	return odm_model.ListProjectOrdersScoped(ctx, scope, keyword, status, page, pageSize)
+}
+
 // CountVisibleProjects counts projects inside the caller's data scope.
 func CountVisibleProjects(ctx context.Context, doer *user_model.User, status string) (int64, error) {
 	scope, err := DataScopeCond(ctx, doer, "project")

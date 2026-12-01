@@ -568,6 +568,7 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 	m.Post("/odm/requirements/{id}/followups", reqSignIn, odm.RequirementFollowupCreate)
 	m.Post("/odm/requirements/{id}/leads", reqSignIn, odm.RequirementLeadLink)
 	m.Post("/odm/requirements/{id}/leads/{lead_id}/unlink", reqSignIn, odm.RequirementLeadUnlink)
+	m.Get("/odm/orders", reqSignIn, odm.OrderList)
 	m.Get("/odm/leads", reqSignIn, odm.LeadList)
 	m.Get("/odm/leads/new", reqSignIn, odm.LeadNew)
 	m.Post("/odm/leads", reqSignIn, odm.LeadCreate)

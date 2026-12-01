@@ -1,0 +1,113 @@
+{{template "base/head" .}}
+
+<main role="main" aria-label="订单列表" class="page-content odm-page odm-project-list-page">
+	<div class="ui container odm-project-list-container">
+		{{template "base/alert" .}}
+
+		<nav class="odm-breadcrumb" aria-label="面包屑">
+			<span class="odm-breadcrumb-group">销售管理</span>
+			<span class="sep" aria-hidden="true">/</span>
+			<span aria-current="page">订单管理</span>
+		</nav>
+
+		<header class="odm-project-list-heading">
+			<div class="odm-project-list-heading-main">
+				<div class="odm-project-list-eyebrow"><span aria-hidden="true"></span> 销售业务 · 订单</div>
+				<h1 class="odm-page-title">订单管理</h1>
+				<p class="odm-page-desc">查看当前账号可见机会点下的已有订单。新建订单仍在所属机会点办理。本页为只读汇总。</p>
+			</div>
+		</header>
+
+		<form method="get" action="{{AppSubUrl}}/odm/orders" class="odm-project-filter-panel" role="search" aria-label="筛选订单">
+			<div class="odm-project-filter-heading">
+				<div class="odm-project-filter-title">{{svg "octicon-filter"}} 筛选订单</div>
+				{{if or .Keyword .Status}}
+					<a class="odm-project-clear-link" href="{{AppSubUrl}}/odm/orders">{{svg "octicon-x-circle"}} 清除筛选</a>
+				{{end}}
+			</div>
+			<div class="odm-project-filter-controls">
+				<div class="odm-project-search">
+					<label class="tw-sr-only" for="odm-order-keyword">搜索订单编号、名称、客户或客户 PO</label>
+					{{svg "octicon-search"}}
+					<input id="odm-order-keyword" type="search" name="q" value="{{.Keyword}}" placeholder="搜索订单编号、名称、客户或客户 PO">
+					<button type="submit" class="odm-project-search-button">搜索</button>
+				</div>
+				<div class="odm-project-filter-select">
+					<label class="tw-sr-only" for="odm-order-status">订单状态</label>
+					<select id="odm-order-status" name="status" data-odm-autosubmit>
+						<option value="" {{if eq .Status ""}}selected{{end}}>全部状态</option>
+						<option value="draft" {{if eq .Status "draft"}}selected{{end}}>草稿</option>
+						<option value="confirmed" {{if eq .Status "confirmed"}}selected{{end}}>已确认</option>
+						<option value="delivered" {{if eq .Status "delivered"}}selected{{end}}>已交付</option>
+						<option value="cancelled" {{if eq .Status "cancelled"}}selected{{end}}>已取消</option>
+					</select>
+				</div>
+			</div>
+		</form>
+
+		<section class="odm-project-table-card" aria-label="订单清单">
+			<div class="odm-project-table-heading">
+				<div>
+					<h2>{{if or .Keyword .Status}}筛选结果{{else}}订单清单{{end}}</h2>
+					<p>仅展示当前账号可见机会点下的订单，点击编号打开原订单详情</p>
+				</div>
+				<div class="odm-project-total"><strong>{{.Total}}</strong><span>条订单</span></div>
+			</div>
+
+			{{if .Orders}}
+				<div class="odm-project-table-scroll" role="region" tabindex="0" aria-label="订单表格，可横向滚动查看完整字段">
+					<table class="ui table odm-project-table">
+						<thead>
+							<tr>
+								<th scope="col">订单编号 / 名称</th>
+								<th scope="col">客户</th>
+								<th scope="col">客户 PO</th>
+								<th scope="col">机会点</th>
+								<th scope="col">币种</th>
+								<th scope="col">数量</th>
+								<th scope="col">金额</th>
+								<th scope="col">状态</th>
+								<th scope="col">交付 / 回款</th>
+								<th scope="col">下单日期</th>
+							</tr>
+						</thead>
+						<tbody>
+							{{range $item := .Orders}}
+								<tr>
+									<td>
+										<a href="{{AppSubUrl}}/odm/projects/{{$item.ProjectID}}/orders/{{$item.ID}}"><code>{{$item.OrderCode}}</code></a>
+										<div>{{if $item.OrderName}}{{$item.OrderName}}{{else}}<span class="text grey">未填写名称</span>{{end}}</div>
+									</td>
+									<td>{{if $item.CustomerName}}{{$item.CustomerName}}{{else}}—{{end}}</td>
+									<td>{{if $item.CustomerPO}}{{$item.CustomerPO}}{{else}}—{{end}}</td>
+									<td>
+										{{if $item.ProjectID}}
+											<a href="{{AppSubUrl}}/odm/projects/{{$item.ProjectID}}?tab=orders">{{if $item.ProjectName}}{{$item.ProjectName}}{{else}}机会点 #{{$item.ProjectID}}{{end}}</a>
+											{{if $item.ProjectCode}}<div class="text grey tw-text-xs"><code>{{$item.ProjectCode}}</code></div>{{end}}
+										{{else}}—{{end}}
+									</td>
+									<td>{{$item.Currency}}</td>
+									<td>{{$item.Quantity}}</td>
+									<td>{{$item.AmountText}}</td>
+									<td>{{$item.StatusLabel}}</td>
+									<td>{{$item.DeliveryStatusLabel}} / {{$item.PaymentStatusLabel}}</td>
+									<td>{{if $item.OrderedAt}}{{DateUtils.AbsoluteShort $item.OrderedAt}}{{else}}—{{end}}</td>
+								</tr>
+							{{end}}
+						</tbody>
+					</table>
+				</div>
+				{{if and .Page .Page.Paginator (gt .Page.Paginator.TotalPages 1)}}
+					<nav class="odm-project-pagination" aria-label="订单列表分页">{{template "base/paginate" .}}</nav>
+				{{end}}
+			{{else}}
+				<div class="odm-empty">
+					<div class="odm-empty-title">{{if or .Keyword .Status}}没有符合条件的订单{{else}}暂无可见订单{{end}}</div>
+					<div class="odm-empty-desc">可在所属机会点的订单页签中登记订单。一单一线索还是一单多线索尚未单独约定，本列表按现有订单头展示。</div>
+				</div>
+			{{end}}
+		</section>
+	</div>
+</main>
+
+{{template "base/footer" .}}
