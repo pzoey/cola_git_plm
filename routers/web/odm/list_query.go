@@ -20,6 +20,7 @@ const (
 	listReturnCookieLeads     = "odm_list_leads"
 	listReturnCookieWorkItems = "odm_list_work_items"
 	listReturnCookieTasks     = "odm_list_tasks"
+	listReturnCookieBrands    = "odm_list_brands"
 	listReturnCookieMaxAge    = 7 * 24 * 60 * 60
 	listReturnCookieMaxBytes  = 512
 )
@@ -32,6 +33,7 @@ var allowedListQueryKeys = map[string]bool{
 	"scope":          true,
 	"inquiry_status": true,
 	"sort":           true,
+	"customer_id":    true,
 }
 
 func rememberListQuery(ctx *context.Context, path, cookieName string) {

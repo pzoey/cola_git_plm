@@ -1,63 +1,58 @@
 {{template "base/head" .}}
+{{template "odm/components/list_style" .}}
 
-<main class="page-content odm-page odm-project-list-page odm-product-list-page" aria-labelledby="odm-brand-list-title">
+<main class="page-content odm-page odm-project-list-page odm-brand-list-page odm-compact-list-page" aria-labelledby="odm-brand-list-title">
 	<div class="ui container odm-project-list-container">
 		{{template "base/alert" .}}
 
 		<nav class="odm-breadcrumb" aria-label="面包屑">
 			<a href="{{AppSubUrl}}/odm">工作台</a>
 			<span class="sep" aria-hidden="true">/</span>
+			<span class="odm-breadcrumb-group">业务资料</span>
+			<span class="sep" aria-hidden="true">/</span>
 			<span aria-current="page">品牌库</span>
 		</nav>
+		<h1 class="odm-page-title" id="odm-brand-list-title">品牌库</h1>
+		<p class="odm-page-desc">品牌归属于客户，用于记录客户经营或委托开发的品牌信息；机会点可关联同客户下的品牌。停用品牌不再出现在机会点新建选择中，历史机会点仍可查看。</p>
 
-		<header class="odm-project-list-heading">
-			<div class="odm-project-list-heading-main">
-				<div class="odm-project-list-eyebrow"><span aria-hidden="true"></span> 业务资料 · 品牌管理</div>
-				<h1 class="odm-page-title" id="odm-brand-list-title">品牌库</h1>
-				<p class="odm-page-desc">品牌归属于客户，用于记录客户经营或委托开发的品牌信息；机会点可关联同客户下的品牌。</p>
-			</div>
-			{{if .CanCreateBrand}}
-				<a class="odm-project-primary-button" href="{{AppSubUrl}}/odm/brands/new">{{svg "octicon-plus"}} 新增品牌</a>
-			{{end}}
-		</header>
-
-		<form method="get" action="{{AppSubUrl}}/odm/brands" class="odm-project-filter-panel" role="search" aria-label="筛选品牌">
-			<div class="odm-project-filter-heading">
-				<div class="odm-project-filter-title">{{svg "octicon-filter"}} 筛选品牌</div>
-				{{if or .Keyword .Status .SelectedCustomerID}}
-					<a class="odm-project-clear-link" href="{{AppSubUrl}}/odm/brands">{{svg "octicon-x-circle"}} 清除筛选</a>
-				{{end}}
-			</div>
-			<div class="odm-project-filter-controls">
-				<div class="odm-project-search">
-					<label class="tw-sr-only" for="odm-brand-keyword">按品牌名称搜索</label>
-					{{svg "octicon-search"}}
-					<input id="odm-brand-keyword" type="search" name="q" value="{{.Keyword}}" placeholder="搜索品牌名称">
-				</div>
-				<label class="tw-sr-only" for="odm-brand-customer">按所属客户筛选</label>
-				<select id="odm-brand-customer" name="customer_id">
-					<option value="0">全部客户</option>
-					{{range .BrandCustomers}}
-						<option value="{{.ID}}" {{if eq $.SelectedCustomerID .ID}}selected{{end}}>{{.CustomerName}}</option>
+		<section class="odm-project-table-card" aria-label="品牌清单">
+			<div class="odm-list-toolbar">
+				{{/* A GET form without a page field: filtering or clearing always
+				     starts again from page 1. */}}
+				<form method="get" action="{{AppSubUrl}}/odm/brands" class="odm-list-toolbar-form" role="search" aria-label="筛选品牌">
+					<div class="odm-project-search">
+						<label class="tw-sr-only" for="odm-brand-keyword">按品牌名称搜索</label>
+						{{svg "octicon-search"}}
+						<input id="odm-brand-keyword" type="search" name="q" value="{{.Keyword}}" placeholder="搜索品牌名称">
+						<button type="submit" class="odm-project-search-button">筛选</button>
+					</div>
+					<div class="odm-project-filter-select">
+						<label class="tw-sr-only" for="odm-brand-customer">按所属客户筛选</label>
+						<select id="odm-brand-customer" name="customer_id">
+							<option value="0">全部客户</option>
+							{{range .BrandCustomers}}
+								<option value="{{.ID}}" {{if eq $.SelectedCustomerID .ID}}selected{{end}}>{{.CustomerName}}</option>
+							{{end}}
+						</select>
+					</div>
+					<div class="odm-project-filter-select">
+						<label class="tw-sr-only" for="odm-brand-status">按状态筛选</label>
+						<select id="odm-brand-status" name="status">
+							<option value="">全部状态</option>
+							<option value="enabled" {{if eq .Status "enabled"}}selected{{end}}>启用</option>
+							<option value="disabled" {{if eq .Status "disabled"}}selected{{end}}>停用</option>
+						</select>
+					</div>
+					{{if or .Keyword .Status .SelectedCustomerID}}
+						<a class="odm-project-clear-link" href="{{AppSubUrl}}/odm/brands">{{svg "octicon-x-circle"}} 清除筛选</a>
 					{{end}}
-				</select>
-				<label class="tw-sr-only" for="odm-brand-status">按状态筛选</label>
-				<select id="odm-brand-status" name="status">
-					<option value="">全部状态</option>
-					<option value="enabled" {{if eq .Status "enabled"}}selected{{end}}>启用</option>
-					<option value="disabled" {{if eq .Status "disabled"}}selected{{end}}>停用</option>
-				</select>
-				<button type="submit" class="odm-project-search-button">筛选</button>
-			</div>
-		</form>
-
-		<section class="odm-project-table-card" aria-labelledby="odm-brand-results-title">
-			<div class="odm-project-table-heading">
-				<div>
-					<h2 id="odm-brand-results-title">{{if or .Keyword .Status .SelectedCustomerID}}筛选结果{{else}}品牌清单{{end}}</h2>
-					<p>停用品牌不再出现在机会点新建选择中，历史机会点仍可查看。</p>
+				</form>
+				<div class="odm-list-toolbar-actions">
+					{{if .CanCreateBrand}}
+						<a class="odm-project-primary-button" href="{{AppSubUrl}}/odm/brands/new">{{svg "octicon-plus"}} 新增品牌</a>
+					{{end}}
+					<div class="odm-list-count" role="status">{{if or .Keyword .Status .SelectedCustomerID}}找到{{else}}共{{end}}<strong>{{.Total}}</strong>个品牌</div>
 				</div>
-				<div class="odm-project-total"><strong>{{.Total}}</strong><span>个品牌</span></div>
 			</div>
 
 			{{if .Brands}}
@@ -92,32 +87,17 @@
 						</tbody>
 					</table>
 				</div>
+			{{else if .Total}}
+				{{template "odm/components/list_empty" (dict "Icon" "octicon-tag" "Title" "当前页没有品牌" "Desc" "列表可能已更新，请返回第一页继续查看。" "SecondaryHref" .ListFirstPageURL "SecondaryLabel" "返回第一页")}}
+			{{else if or .Keyword .Status .SelectedCustomerID}}
+				{{template "odm/components/list_empty" (dict "Icon" "octicon-tag" "Title" "没有匹配的品牌" "Desc" "请调整品牌名称、所属客户或状态筛选条件。" "SecondaryHref" .ListClearURL "SecondaryLabel" "清除筛选")}}
+			{{else if .CanCreateBrand}}
+				{{template "odm/components/list_empty" (dict "Icon" "octicon-tag" "Title" "暂无品牌" "Desc" "可在品牌库直接新增品牌，并选择所属客户。" "SecondaryHref" (print (AppSubUrl) "/odm/brands/new") "SecondaryLabel" "新增品牌")}}
 			{{else}}
-				<div class="odm-project-empty">
-					<div class="odm-project-empty-icon" aria-hidden="true">{{svg "octicon-tag" 24}}</div>
-					{{if .Total}}
-						<h3>当前页没有品牌</h3>
-						<p>列表可能已更新，请返回第一页继续查看。</p>
-						<a class="odm-project-secondary-button" href="{{AppSubUrl}}/odm/brands">返回第一页</a>
-					{{else if or .Keyword .Status .SelectedCustomerID}}
-						<h3>没有匹配的品牌</h3>
-						<p>请调整品牌名称、所属客户或状态筛选条件。</p>
-						<a class="odm-project-secondary-button" href="{{AppSubUrl}}/odm/brands">清除筛选</a>
-					{{else}}
-						<h3>暂无品牌</h3>
-						<p>可在品牌库直接新增品牌，并选择所属客户。</p>
-						{{if $.CanCreateBrand}}
-							<a class="odm-project-secondary-button" href="{{AppSubUrl}}/odm/brands/new">{{svg "octicon-plus"}} 新增品牌</a>
-						{{end}}
-					{{end}}
-				</div>
+				{{template "odm/components/list_empty" (dict "Icon" "octicon-tag" "Title" "暂无品牌" "Desc" "可在品牌库直接新增品牌，并选择所属客户。")}}
 			{{end}}
 
-			{{if gt .Page.Paginator.TotalPages 1}}
-				<nav class="odm-project-pagination" aria-label="品牌列表分页">
-					{{template "base/paginate" .}}
-				</nav>
-			{{end}}
+			{{template "odm/components/list_pagination" (dict "Page" .Page "ListPaginationLabel" "品牌列表分页")}}
 		</section>
 	</div>
 </main>

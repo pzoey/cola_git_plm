@@ -21,7 +21,7 @@
 		<nav class="odm-breadcrumb" aria-label="面包屑">
 			<a href="{{AppSubUrl}}/odm">工作台</a>
 			<span class="sep" aria-hidden="true">/</span>
-			<a href="{{AppSubUrl}}/odm/brands">品牌库</a>
+			<a href="{{.ListReturnURL}}">品牌库</a>
 			<span class="sep" aria-hidden="true">/</span>
 			<span aria-current="page">{{.Brand.BrandName}}</span>
 		</nav>
@@ -43,7 +43,7 @@
 			</div>
 			<div class="odm-page-actions">
 				{{if .CanManageBrand}}<a class="ui button" href="{{AppSubUrl}}/odm/brands/{{.Brand.ID}}/edit">编辑品牌</a>{{end}}
-				<a class="odm-project-secondary-button" href="{{AppSubUrl}}/odm/brands">{{svg "octicon-arrow-left"}} 品牌库</a>
+				<a class="odm-project-secondary-button" href="{{.ListReturnURL}}">{{svg "octicon-arrow-left"}} 品牌库</a>
 			</div>
 		</header>
 

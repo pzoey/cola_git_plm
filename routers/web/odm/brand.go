@@ -140,6 +140,7 @@ func renderBrandListPage(ctx *context.Context, admin bool) {
 		ctx.HTML(http.StatusOK, tplAdminBrandList)
 		return
 	}
+	rememberListQuery(ctx, "/odm/brands", listReturnCookieBrands)
 	ctx.HTML(http.StatusOK, tplBrandList)
 }
 
@@ -174,6 +175,7 @@ func BrandDetail(ctx *context.Context) {
 	ctx.Data["PageIsODMBrands"] = true
 	ctx.Data["Brand"], ctx.Data["BrandCustomer"], ctx.Data["BrandProjectCount"] = brand, customer, references
 	ctx.Data["CanManageBrand"] = odm_service.CanManageBrand(ctx.Doer)
+	assignListReturnURL(ctx, "/odm/brands", listReturnCookieBrands)
 	ctx.HTML(http.StatusOK, tplBrandDetail)
 }
 
