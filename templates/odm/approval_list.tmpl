@@ -1,19 +1,16 @@
 {{template "base/head" .}}
+{{template "odm/components/page_header" .}}
 
 <main class="page-content odm-page" aria-labelledby="odm-approval-list-title">
 	<div class="ui container" style="max-width: 1100px;">
 		{{template "base/alert" .}}
 
-		<nav class="odm-breadcrumb" aria-label="面包屑">
-			<a href="{{AppSubUrl}}/odm">工作台</a>
-			<span class="sep" aria-hidden="true">/</span>
-			<span aria-current="page">我的审批</span>
-		</nav>
-
-		<h2 id="odm-approval-list-title" class="ui header">
-			我的审批
-			<div class="sub header">待处理的审批节点，以及我发起的提交。</div>
-		</h2>
+		<div class="ui top attached header flex-left-right odm-page-head">
+			<h1 class="odm-page-head-title" id="odm-approval-list-title">我的审批</h1>
+		</div>
+		<div class="ui attached segment odm-page-head-desc">
+			<p class="odm-page-desc">待处理的审批节点，以及我发起的提交。</p>
+		</div>
 
 		<h4 class="ui top attached header">
 			待我审批

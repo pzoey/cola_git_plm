@@ -1,25 +1,19 @@
 {{template "base/head" .}}
+{{template "odm/components/page_header" .}}
 
 <main class="page-content odm-page odm-project-list-page odm-product-list-page" aria-labelledby="odm-product-list-title">
 	<div class="ui container odm-project-list-container">
 		{{template "base/alert" .}}
 
-		<nav class="odm-breadcrumb" aria-label="面包屑">
-			<a href="{{AppSubUrl}}/odm">工作台</a>
-			<span class="sep" aria-hidden="true">/</span>
-			<span aria-current="page">产品库</span>
-		</nav>
-
-		<header class="odm-project-list-heading">
-			<div class="odm-project-list-heading-main">
-				<div class="odm-project-list-eyebrow"><span aria-hidden="true"></span> 产品工程 · 产品管理</div>
-				<h1 class="odm-page-title" id="odm-product-list-title">产品库</h1>
-				<p class="odm-page-desc">查找产品，进入工程工作台查看版本与工程资料。</p>
-			</div>
-			<div class="odm-page-actions">
+		<div class="ui top attached header flex-left-right odm-page-head">
+			<h1 class="odm-page-head-title" id="odm-product-list-title">产品库</h1>
+			<div class="odm-page-head-actions">
 				<a class="odm-project-primary-button" href="{{AppSubUrl}}/odm/products/new">{{svg "octicon-plus"}} 创建产品</a>
 			</div>
-		</header>
+		</div>
+		<div class="ui attached segment odm-page-head-desc">
+			<p class="odm-page-desc">查找产品，进入工程工作台查看版本与工程资料。</p>
+		</div>
 
 		<form method="get" action="{{AppSubUrl}}/odm/products" class="odm-project-filter-panel" role="search" aria-label="搜索产品">
 			<div class="odm-project-filter-heading">

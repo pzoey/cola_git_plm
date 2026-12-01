@@ -1,22 +1,16 @@
 {{template "base/head" .}}
+{{template "odm/components/page_header" .}}
 
 <main role="main" aria-label="订单列表" class="page-content odm-page odm-project-list-page">
 	<div class="ui container odm-project-list-container">
 		{{template "base/alert" .}}
 
-		<nav class="odm-breadcrumb" aria-label="面包屑">
-			<span class="odm-breadcrumb-group">销售管理</span>
-			<span class="sep" aria-hidden="true">/</span>
-			<span aria-current="page">订单管理</span>
-		</nav>
-
-		<header class="odm-project-list-heading">
-			<div class="odm-project-list-heading-main">
-				<div class="odm-project-list-eyebrow"><span aria-hidden="true"></span> 销售业务 · 订单</div>
-				<h1 class="odm-page-title">订单管理</h1>
-				<p class="odm-page-desc">查看当前账号可见机会点下的已有订单。新建订单仍在所属机会点办理。本页为只读汇总。</p>
-			</div>
-		</header>
+		<div class="ui top attached header flex-left-right odm-page-head">
+			<h1 class="odm-page-head-title">订单管理</h1>
+		</div>
+		<div class="ui attached segment odm-page-head-desc">
+			<p class="odm-page-desc">查看当前账号可见机会点下的已有订单。新建订单仍在所属机会点办理。本页为只读汇总。</p>
+		</div>
 
 		<form method="get" action="{{AppSubUrl}}/odm/orders" class="odm-project-filter-panel" role="search" aria-label="筛选订单">
 			<div class="odm-project-filter-heading">
