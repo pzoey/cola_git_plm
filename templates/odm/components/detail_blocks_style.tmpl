@@ -1,23 +1,23 @@
 {{/* Shared detail blocks used by work-item and lead detail: side info, follow-up feed, attachments, metric cards. Inline so no frontend rebuild is needed. Old odm-requirement-* class names stay as aliases. */}}
 <style>
-.odm-detail-side-row,.odm-requirement-side-row{display:grid;grid-template-columns:84px minmax(0,1fr);gap:8px;align-items:baseline;padding:7px 0;border-bottom:1px solid #f0f2f7}
+.odm-detail-side-row,.odm-requirement-side-row{display:grid;grid-template-columns:84px minmax(0,1fr);gap:8px;align-items:baseline;padding:7px 0;border-bottom:1px solid var(--color-secondary)}
 .odm-detail-side-row:last-child,.odm-requirement-side-row:last-child{border-bottom:0;padding-bottom:0}
-.odm-detail-side-label,.odm-requirement-side-label{margin:0;color:#8793a7;font-size:12px}
+.odm-detail-side-label,.odm-requirement-side-label{margin:0;color:var(--color-text-light-2);font-size:12px}
 .odm-detail-side-value,.odm-requirement-side-value{overflow-wrap:anywhere}
-.odm-detail-followup-form,.odm-requirement-followup-form{padding:16px;background:#fafbfe;border:1px solid #e7ebf3;border-radius:8px}
+.odm-detail-followup-form,.odm-requirement-followup-form{padding:16px;background:var(--color-box-body);border:1px solid var(--color-secondary);border-radius:8px}
 .odm-detail-followup-form .field:last-of-type,.odm-requirement-followup-form .field:last-of-type{margin-bottom:12px}
-.odm-detail-feed,.odm-requirement-feed{padding:12px 0;border-bottom:1px solid #f0f2f7}
+.odm-detail-feed,.odm-requirement-feed{padding:12px 0;border-bottom:1px solid var(--color-secondary)}
 .odm-detail-feed:last-child,.odm-requirement-feed:last-child{border-bottom:0;padding-bottom:0}
-.odm-detail-feed-meta,.odm-requirement-feed-meta{display:flex;flex-wrap:wrap;gap:8px;color:#8793a7;font-size:12px;margin-bottom:8px}
+.odm-detail-feed-meta,.odm-requirement-feed-meta{display:flex;flex-wrap:wrap;gap:8px;color:var(--color-text-light-2);font-size:12px;margin-bottom:8px}
 .odm-detail-attachment-list,.odm-requirement-attachment-list{list-style:none;margin:0;padding:0}
-.odm-detail-attachment-list li,.odm-requirement-attachment-list li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid #edf0f5;overflow-wrap:anywhere}
+.odm-detail-attachment-list li,.odm-requirement-attachment-list li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--color-secondary);overflow-wrap:anywhere}
 .odm-detail-attachment-list li>div,.odm-requirement-attachment-list li>div{min-width:0}
 .odm-detail-attachment-list .button,.odm-requirement-attachment-list .button{flex-shrink:0}
 .odm-metric-grid,.odm-stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
-.odm-metric-card,.odm-stat-card{margin:0 !important;padding:12px 14px !important;border:1px solid #e5e9f2;border-radius:10px;box-shadow:none}
-.odm-metric-label,.odm-stat-label{color:#8793a7;font-size:12px}
+.odm-metric-card,.odm-stat-card{margin:0 !important;padding:12px 14px !important;border:1px solid var(--color-secondary);border-radius:10px;box-shadow:none}
+.odm-metric-label,.odm-stat-label{color:var(--color-text-light-2);font-size:12px}
 .odm-metric-value,.odm-stat-value{margin-top:4px;font-size:16px;font-weight:600;overflow-wrap:anywhere}
-.odm-detail-empty,.odm-requirement-empty{color:#8793a7;font-size:13px}
+.odm-detail-empty,.odm-requirement-empty{color:var(--color-text-light-2);font-size:13px}
 @media(max-width:767.98px){
 	.odm-detail-side-row,.odm-requirement-side-row{grid-template-columns:76px minmax(0,1fr)}
 }
