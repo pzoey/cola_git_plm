@@ -6,7 +6,7 @@
 <div class="odm-grid-toolbar">
 	<div class="odm-grid-toolbar-left">
 		{{with .ListGrid}}
-			<form method="get" action="{{.Action}}" class="odm-grid-search" role="search">
+			<form method="get" action="{{.Action}}" class="odm-grid-search ignore-dirty" role="search">
 				{{range .KeywordKeep}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}
 				{{svg "octicon-search" 14}}
 				<input type="search" name="q" value="{{.Keyword}}" placeholder="{{if $.ListToolbar}}{{$.ListToolbar.Placeholder}}{{else}}支持文本类字段的检索{{end}}" aria-label="{{if $.ListToolbar}}{{$.ListToolbar.Placeholder}}{{else}}关键字检索{{end}}">

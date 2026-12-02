@@ -4,7 +4,7 @@
 导出所选、导出全部筛选结果和编辑已移到工具栏右侧图标（odm/components/list_toolbar），仍提交本表单；
 只有导出或编辑而没有批量操作时，表单隐藏，只承载勾选。 */}}
 {{with .ListBatch}}
-<form id="odm-batch-form" class="odm-list-batch" method="post" data-odm-batch aria-label="批量操作"{{if not .Actions}} hidden{{end}}>
+<form id="odm-batch-form" class="odm-list-batch ignore-dirty" method="post" data-odm-batch aria-label="批量操作"{{if not .Actions}} hidden{{end}}>
 	{{$.CsrfTokenHtml}}
 	<input type="hidden" name="redirect_to" value="{{$.CurrentURL}}">
 	<span class="odm-list-batch-count" data-odm-batch-count role="status">未勾选记录</span>

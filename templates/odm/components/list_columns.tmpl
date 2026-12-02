@@ -3,7 +3,7 @@
 {{$last := len .Choices}}
 <details class="odm-list-columns">
 	<summary class="ui tiny basic icon button" title="列设置" aria-label="列设置">{{svg "octicon-gear" 14}}</summary>
-	<form class="odm-list-columns-panel" method="post" action="{{AppSubUrl}}/odm/list-columns/{{.Code}}" data-odm-columns>
+	<form class="odm-list-columns-panel ignore-dirty" method="post" action="{{AppSubUrl}}/odm/list-columns/{{.Code}}" data-odm-columns>
 		{{$.CsrfTokenHtml}}
 		<input type="hidden" name="redirect_to" value="{{$.CurrentURL}}">
 		<p class="odm-list-columns-hint">勾选要显示的列，用右侧按钮调整顺序。</p>

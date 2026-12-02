@@ -19,7 +19,7 @@
 					</div>
 				{{end}}
 				{{if $h.Filterable}}
-					<form method="get" action="{{$h.Action}}" class="odm-th-form">
+					<form method="get" action="{{$h.Action}}" class="odm-th-form ignore-dirty">
 						{{range $h.Keep}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}
 						{{if $h.HasDefault}}<input type="hidden" name="f_{{$h.Key}}" value="__all__">{{end}}
 						<div class="odm-th-title"><span>筛选</span>{{if $h.Active}}<a href="{{$h.ClearURL}}">清除筛选</a>{{end}}</div>

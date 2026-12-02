@@ -419,6 +419,8 @@ data attributes instead and this script binds them by delegation:
 	document.addEventListener('change', function (event) {
 		const select = event.target;
 		if (!(select instanceof Element) || !select.hasAttribute('data-odm-autosubmit') || !select.form) return;
+		// 自动提交的下拉是筛选、分页这类导航操作，不算未保存的修改，提交前排除离开确认。
+		select.form.classList.add('ignore-dirty');
 		if (select.getAttribute('data-odm-autosubmit') === 'request' && select.form.requestSubmit) {
 			select.form.requestSubmit();
 		} else {

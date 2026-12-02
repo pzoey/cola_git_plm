@@ -28,7 +28,7 @@
 		<a class="{{if not .HasNext}}disabled {{end}}item navigation" {{if .HasNext}}href="{{.LastURL}}"{{end}} title="末页" aria-label="末页">{{svg "gitea-double-chevron-right" 16}}</a>
 	</div>
 	{{end}}
-	<form class="odm-list-pager-size" method="post" action="{{AppSubUrl}}/odm/list-page-size/{{.Code}}">
+	<form class="odm-list-pager-size ignore-dirty" method="post" action="{{AppSubUrl}}/odm/list-page-size/{{.Code}}">
 		<input type="hidden" name="redirect_to" value="{{.RedirectTo}}">
 		<label>每页
 			<select name="limit" data-odm-autosubmit aria-label="每页条数">
