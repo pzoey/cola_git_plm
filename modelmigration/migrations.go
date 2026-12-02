@@ -527,6 +527,7 @@ func prepareMigrationTasks() []*migration {
 		newMigration(447, "Add ODM print template", v30.AddODMPrintTemplate),
 		newMigration(448, "Add ODM resignation handover record", v30.AddODMOffboardingRecord),
 		newMigration(449, "Add ODM task columns to notification", v30.AddODMTaskNotificationColumns),
+		newMigration(450, "Add ODM customer contact table and drop single contact columns", v30.AddODMCustomerContact),
 	}
 	return preparedMigrations
 }

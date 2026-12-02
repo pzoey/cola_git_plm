@@ -167,9 +167,24 @@ func init() {
 		&ListColumn{Key: "name", Label: "客户名称 / 编码", Fixed: true, ExportAlso: "code", Text: func(r any) string { return r.(*odm_model.Customer).CustomerName }},
 		&ListColumn{Key: "code", Label: "客户编码", Text: func(r any) string { return r.(*odm_model.Customer).CustomerCode }},
 		&ListColumn{Key: "country", Label: "国家 / 地区", Default: true, Text: func(r any) string { return strings.TrimSpace(r.(*odm_model.Customer).Country) }},
-		&ListColumn{Key: "contact", Label: "联系人", Default: true, Text: func(r any) string { return strings.TrimSpace(r.(*odm_model.Customer).ContactName) }},
-		&ListColumn{Key: "phone", Label: "联系电话", Text: func(r any) string { return strings.TrimSpace(r.(*odm_model.Customer).ContactPhone) }},
-		&ListColumn{Key: "email", Label: "联系邮箱", Text: func(r any) string { return strings.TrimSpace(r.(*odm_model.Customer).ContactEmail) }},
+		&ListColumn{Key: "contact", Label: "主联系人", Default: true, Text: func(r any) string {
+			if c := r.(*odm_model.Customer).PrimaryContact; c != nil {
+				return strings.TrimSpace(c.Name)
+			}
+			return ""
+		}},
+		&ListColumn{Key: "phone", Label: "主联系人电话", Text: func(r any) string {
+			if c := r.(*odm_model.Customer).PrimaryContact; c != nil {
+				return strings.TrimSpace(c.Phone)
+			}
+			return ""
+		}},
+		&ListColumn{Key: "email", Label: "主联系人邮箱", Text: func(r any) string {
+			if c := r.(*odm_model.Customer).PrimaryContact; c != nil {
+				return strings.TrimSpace(c.Email)
+			}
+			return ""
+		}},
 		&ListColumn{Key: "address", Label: "地址", Text: func(r any) string { return strings.TrimSpace(r.(*odm_model.Customer).Address) }},
 		&ListColumn{Key: "customer_type", Label: "客户类型", Text: func(r any) string { return strings.TrimSpace(r.(*odm_model.Customer).CustomerType) }},
 		&ListColumn{Key: "cooperation_status", Label: "合作状态", Text: func(r any) string { return strings.TrimSpace(r.(*odm_model.Customer).CooperationStatus) }},

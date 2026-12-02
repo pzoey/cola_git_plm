@@ -288,9 +288,6 @@ var CustomerImportFields = []ImportField{
 	{"customer_code", "客户编码", true},
 	{"customer_name", "客户名称", true},
 	{"country", "国家 / 地区", false},
-	{"contact_name", "联系人", false},
-	{"contact_phone", "联系电话", false},
-	{"contact_email", "联系邮箱", false},
 	{"address", "地址", false},
 	{"customer_type", "客户类型", false},
 	{"cooperation_status", "合作状态", false},
@@ -300,8 +297,10 @@ var CustomerImportFields = []ImportField{
 	{"remark", "备注", false},
 }
 
-// ImportCustomers creates one customer per valid row through CreateCustomer.
-// Import only adds records: a row whose code already exists is rejected.
+// ImportCustomers creates one customer per valid row through ImportCustomer, so
+// imported customers take effect without the create approval. Import only adds
+// records: a row whose code already exists is rejected. Contacts are not
+// imported; they are maintained on the customer detail page.
 func ImportCustomers(ctx context.Context, doer *user_model.User, r io.Reader) (*ImportResult, error) {
 	rows, err := readImportRows(r, CustomerImportFields)
 	if err != nil {
@@ -319,9 +318,8 @@ func ImportCustomers(ctx context.Context, doer *user_model.User, r io.Reader) (*
 			result.fail(row.Line, err)
 			continue
 		}
-		created, err := CreateCustomer(ctx, doer, CustomerInput{
+		created, err := ImportCustomer(ctx, doer, CustomerInput{
 			CustomerCode: v["customer_code"], CustomerName: v["customer_name"], Country: v["country"],
-			ContactName: v["contact_name"], ContactPhone: v["contact_phone"], ContactEmail: v["contact_email"],
 			Address: v["address"], OwnerID: ownerID, Status: "enabled", Remark: v["remark"],
 			CustomerType: v["customer_type"], CooperationStatus: v["cooperation_status"], Market: v["market"], Scale: v["scale"],
 		})

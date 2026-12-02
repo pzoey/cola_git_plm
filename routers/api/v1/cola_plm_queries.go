@@ -24,10 +24,16 @@ func colaDetailURL(kind string, id int64) string {
 	return fmt.Sprintf("%sodm/%s/%d", setting.AppURL, kind, id)
 }
 
+// colaCustomerSummary keeps the public contact_name/contact_email keys; they
+// now come from the customer's primary contact (empty when it has none).
 func colaCustomerSummary(row *odm_model.Customer) map[string]any {
+	contactName, contactEmail := "", ""
+	if row.PrimaryContact != nil {
+		contactName, contactEmail = row.PrimaryContact.Name, row.PrimaryContact.Email
+	}
 	return map[string]any{"id":row.ID, "code":row.CustomerCode, "name":row.CustomerName,
 		"customer_code":row.CustomerCode, "customer_name":row.CustomerName,
-		"contact_name":row.ContactName, "contact_email":row.ContactEmail,
+		"contact_name":contactName, "contact_email":contactEmail,
 		"status":row.Status, "owner_id":row.OwnerID, "url":colaDetailURL("customers", row.ID)}
 }
 
@@ -53,7 +59,19 @@ func colaSearchCustomers(ctx *webctx.APIContext) {
 func colaCustomerDetail(ctx *webctx.APIContext) {
 	row, err := odm_service.GetCustomerForUser(ctx, ctx.Doer, ctx.PathParamInt64("id"))
 	if err != nil { ctx.APIErrorNotFound(); return }
-	ctx.JSON(http.StatusOK, colaCustomerSummary(row))
+	contacts, err := odm_service.ListCustomerContacts(ctx, row.ID)
+	if err != nil { ctx.APIErrorInternal(err); return }
+	for _, contact := range contacts {
+		if contact.IsPrimary { row.PrimaryContact = contact; break }
+	}
+	result := colaCustomerSummary(row)
+	items := make([]map[string]any, 0, len(contacts))
+	for _, contact := range contacts {
+		items = append(items, map[string]any{"id":contact.ID, "name":contact.Name, "email":contact.Email,
+			"phone":contact.Phone, "title":contact.Title, "is_primary":contact.IsPrimary})
+	}
+	result["contacts"] = items
+	ctx.JSON(http.StatusOK, result)
 }
 
 func colaProjectSummary(row *odm_model.Project) map[string]any {

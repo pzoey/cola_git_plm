@@ -98,6 +98,7 @@ func init() {
 		menuButton{"team-manage", "管理客户团队"},
 		menuButton{"export", "导出客户"},
 		menuButton{"import", "导入客户"},
+		menuButton{"contact-manage", "维护客户联系人"},
 	)
 	registerMenuButtons("brand",
 		menuButton{"add", "新增品牌"},

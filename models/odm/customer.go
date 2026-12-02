@@ -20,9 +20,6 @@ type Customer struct {
 	CustomerCode string `xorm:"VARCHAR(100) NOT NULL UNIQUE"`
 	CustomerName string `xorm:"VARCHAR(255) NOT NULL"`
 	Country      string `xorm:"VARCHAR(100)"`
-	ContactName  string `xorm:"VARCHAR(100)"`
-	ContactPhone string `xorm:"VARCHAR(50)"`
-	ContactEmail string `xorm:"VARCHAR(255)"`
 	Address      string `xorm:"VARCHAR(500)"`
 	OwnerID      int64  `xorm:"NOT NULL DEFAULT 0 INDEX"`
 
@@ -40,6 +37,10 @@ type Customer struct {
 
 	CreatedAt time.Time `xorm:"created"`
 	UpdatedAt time.Time `xorm:"updated"`
+
+	// PrimaryContact is filled only by the list services for display and
+	// export. It is not a column and is never part of a change snapshot.
+	PrimaryContact *CustomerContact `xorm:"-" json:"-"`
 }
 
 func (Customer) TableName() string {
@@ -77,7 +78,7 @@ func ListCustomers(ctx context.Context, opts CustomerListOptions) ([]*Customer, 
 
 	if keyword := strings.TrimSpace(opts.Keyword); keyword != "" {
 		like := "%" + strings.ToLower(keyword) + "%"
-		condition := "(LOWER(customer_code) LIKE ? OR LOWER(customer_name) LIKE ? OR LOWER(country) LIKE ? OR LOWER(contact_name) LIKE ?)"
+		condition := "(LOWER(customer_code) LIKE ? OR LOWER(customer_name) LIKE ? OR LOWER(country) LIKE ? OR id IN (SELECT customer_id FROM odm_customer_contact WHERE LOWER(name) LIKE ?))"
 		countQuery = countQuery.Where(condition, like, like, like, like)
 		listQuery = listQuery.Where(condition, like, like, like, like)
 	}
@@ -92,7 +93,6 @@ func ListCustomers(ctx context.Context, opts CustomerListOptions) ([]*Customer, 
 		exact         bool
 	}{
 		{"customer_code", opts.Code, true}, {"customer_name", opts.Name, false},
-		{"contact_name", opts.ContactName, false}, {"contact_email", opts.ContactEmail, true},
 	} {
 		if value := strings.ToLower(strings.TrimSpace(filter.value)); value != "" {
 			condition := "LOWER(" + filter.column + ") = ?"
@@ -103,6 +103,17 @@ func ListCustomers(ctx context.Context, opts CustomerListOptions) ([]*Customer, 
 			countQuery = countQuery.And(condition, value)
 			listQuery = listQuery.And(condition, value)
 		}
+	}
+	// Contact filters match any contact of the customer, not only the primary one.
+	if value := strings.ToLower(strings.TrimSpace(opts.ContactName)); value != "" {
+		condition := "id IN (SELECT customer_id FROM odm_customer_contact WHERE LOWER(name) LIKE ?)"
+		countQuery = countQuery.And(condition, "%"+value+"%")
+		listQuery = listQuery.And(condition, "%"+value+"%")
+	}
+	if value := strings.ToLower(strings.TrimSpace(opts.ContactEmail)); value != "" {
+		condition := "id IN (SELECT customer_id FROM odm_customer_contact WHERE email = ?)"
+		countQuery = countQuery.And(condition, value)
+		listQuery = listQuery.And(condition, value)
 	}
 	if opts.Scope != nil {
 		countQuery = countQuery.Where(opts.Scope)
@@ -174,9 +185,6 @@ func UpdateCustomer(ctx context.Context, customer *Customer) error {
 		Cols(
 			"customer_name",
 			"country",
-			"contact_name",
-			"contact_phone",
-			"contact_email",
 			"address",
 			"owner_id",
 			"status",
@@ -227,7 +235,10 @@ func DeleteCustomer(ctx context.Context, id int64) error {
 		if affected == 0 {
 			return fmt.Errorf("客户不存在")
 		}
-		_, err = db.GetEngine(ctx).Where("customer_id = ?", id).Delete(new(CustomerTeamMember))
+		if _, err = db.GetEngine(ctx).Where("customer_id = ?", id).Delete(new(CustomerTeamMember)); err != nil {
+			return err
+		}
+		_, err = db.GetEngine(ctx).Where("customer_id = ?", id).Delete(new(CustomerContact))
 		return err
 	})
 }

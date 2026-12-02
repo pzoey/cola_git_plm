@@ -150,9 +150,6 @@ func readCustomerInput(ctx *context.Context) odm_service.CustomerInput {
 		CustomerCode:      ctx.FormTrim("customer_code"),
 		CustomerName:      ctx.FormTrim("customer_name"),
 		Country:           ctx.FormTrim("country"),
-		ContactName:       ctx.FormTrim("contact_name"),
-		ContactPhone:      ctx.FormTrim("contact_phone"),
-		ContactEmail:      ctx.FormTrim("contact_email"),
 		Address:           ctx.FormTrim("address"),
 		OwnerID:           ownerID,
 		Status:            ctx.FormTrim("status"),
@@ -249,6 +246,18 @@ func FrontCustomerDetail(ctx *context.Context) {
 		return
 	}
 	ctx.Data["CustomerBrands"] = brands
+	contacts, err := odm_service.ListCustomerContacts(ctx, customer.ID)
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+	ctx.Data["CustomerContacts"] = contacts
+	for _, contact := range contacts {
+		if contact.IsPrimary {
+			ctx.Data["CustomerPrimaryContact"] = contact
+			break
+		}
+	}
 	canManage := odm_service.CanManageCustomerTeam(ctx.Doer)
 	ctx.Data["CanManageCustomerTeam"] = canManage
 	ctx.Data["CanCreateBrand"] = odm_service.CanCreateBrand(ctx.Doer)
@@ -309,6 +318,50 @@ func finishCustomerTeamAction(ctx *context.Context, err error, success string) {
 		ctx.Flash.Success(success)
 	}
 	ctx.Redirect(setting.AppSubURL + fmt.Sprintf("/odm/customers/%d", ctx.PathParamInt64("id")))
+}
+
+func readCustomerContactInput(ctx *context.Context) odm_service.CustomerContactInput {
+	return odm_service.CustomerContactInput{
+		Name: ctx.FormTrim("name"), Email: ctx.FormTrim("email"), Phone: ctx.FormTrim("phone"),
+		Title: ctx.FormTrim("title"), Remark: ctx.FormTrim("remark"), IsPrimary: ctx.FormString("is_primary") != "",
+	}
+}
+
+// CustomerContactCreate, CustomerContactUpdate, CustomerContactSetPrimary and
+// CustomerContactDelete maintain the contacts of a customer from the detail
+// page. The routes hold odm:customer:contact-manage; the service checks the
+// customer's data permission.
+func CustomerContactCreate(ctx *context.Context) {
+	_, err := odm_service.CreateCustomerContact(ctx, ctx.Doer, ctx.PathParamInt64("id"), readCustomerContactInput(ctx))
+	finishCustomerContactAction(ctx, err, "客户联系人已添加")
+}
+
+func CustomerContactUpdate(ctx *context.Context) {
+	err := odm_service.UpdateCustomerContact(ctx, ctx.Doer, ctx.PathParamInt64("id"), ctx.PathParamInt64("contact_id"), readCustomerContactInput(ctx))
+	finishCustomerContactAction(ctx, err, "客户联系人已更新")
+}
+
+func CustomerContactSetPrimary(ctx *context.Context) {
+	err := odm_service.SetPrimaryCustomerContact(ctx, ctx.Doer, ctx.PathParamInt64("id"), ctx.PathParamInt64("contact_id"))
+	finishCustomerContactAction(ctx, err, "已设为主联系人")
+}
+
+func CustomerContactDelete(ctx *context.Context) {
+	err := odm_service.DeleteCustomerContact(ctx, ctx.Doer, ctx.PathParamInt64("id"), ctx.PathParamInt64("contact_id"))
+	finishCustomerContactAction(ctx, err, "客户联系人已删除")
+}
+
+func finishCustomerContactAction(ctx *context.Context, err error, success string) {
+	if errors.Is(err, odm_service.ErrCustomerContactPermission) {
+		ctx.Status(http.StatusForbidden)
+		return
+	}
+	if err != nil {
+		ctx.Flash.Error(err.Error())
+	} else {
+		ctx.Flash.Success(success)
+	}
+	ctx.Redirect(customerDetailURL(ctx.PathParamInt64("id")))
 }
 
 // CustomerSearchCandidates returns enabled customers for the project-create search box.

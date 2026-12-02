@@ -39,26 +39,10 @@
 					</div>
 				</div>
 
-				<div class="two fields">
-					<div class="field">
-						<label for="odm-customer-country">国家/地区</label>
-						<input id="odm-customer-country" type="text" name="country" value="{{.CustomerForm.Country}}" maxlength="100">
-					</div>
-					<div class="field">
-						<label for="odm-customer-contact">联系人</label>
-						<input id="odm-customer-contact" type="text" name="contact_name" value="{{.CustomerForm.ContactName}}" maxlength="100">
-					</div>
-				</div>
-
-				<div class="two fields">
-					<div class="field">
-						<label for="odm-customer-phone">联系电话</label>
-						<input id="odm-customer-phone" type="text" name="contact_phone" value="{{.CustomerForm.ContactPhone}}" maxlength="50">
-					</div>
-					<div class="field">
-						<label for="odm-customer-email">联系邮箱</label>
-						<input id="odm-customer-email" type="text" name="contact_email" value="{{.CustomerForm.ContactEmail}}" maxlength="255">
-					</div>
+				<div class="field">
+					<label for="odm-customer-country">国家/地区</label>
+					<input id="odm-customer-country" type="text" name="country" value="{{.CustomerForm.Country}}" maxlength="100">
+					<div class="odm-form-hint">联系人与邮箱请在客户详情页的「客户联系人」中维护。</div>
 				</div>
 
 				{{if .Customer}}

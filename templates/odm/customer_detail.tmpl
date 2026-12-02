@@ -90,6 +90,38 @@
 			{{else}}<div class="odm-customer-empty"><strong>暂无团队成员</strong>{{if and $.CanManageCustomerTeam ($.MenuNav.HasPerm "odm:customer:team-manage")}}点击「添加成员」选择参与客户协作的人员。{{else}}客户团队成员将在此展示。{{end}}</div>{{end}}
 			{{if and $.CanManageCustomerTeam ($.MenuNav.HasPerm "odm:customer:team-manage")}}<p class="odm-customer-team-note">负责人单独分配。移除团队成员不会调整客户负责人或其已有关联业务。</p>{{end}}
 		</section>
+        <section class="odm-customer-card" aria-labelledby="odm-customer-contacts-title">
+          <div class="odm-customer-team-heading">
+            <h2 id="odm-customer-contacts-title">{{svg "octicon-mail"}} 客户联系人 <span class="ui mini label">共 {{len .CustomerContacts}} 人</span></h2>
+            {{if $.MenuNav.HasPerm "odm:customer:contact-manage"}}<div class="odm-customer-team-actions"><button type="button" class="ui tiny primary button show-modal" data-modal="#odm-customer-contact-add-modal">{{svg "octicon-plus"}} 新增联系人</button></div>{{end}}
+          </div>
+          {{if .CustomerContacts}}
+            <div class="odm-customer-table-scroll" role="region" tabindex="0" aria-label="客户联系人表格，可横向滚动">
+              <table class="ui very basic unstackable table odm-customer-table">
+                <thead><tr><th scope="col">姓名 / 职务</th><th scope="col">邮箱</th><th scope="col">电话</th><th scope="col">备注</th>{{if $.MenuNav.HasPerm "odm:customer:contact-manage"}}<th scope="col" class="right aligned">操作</th>{{end}}</tr></thead>
+                <tbody>
+                  {{range $contact := .CustomerContacts}}
+                    <tr>
+                      <td><strong>{{$contact.Name}}</strong>{{if $contact.IsPrimary}} <span class="ui mini green label">主联系人</span>{{end}}{{if $contact.Title}}<div class="odm-customer-muted">{{$contact.Title}}</div>{{end}}</td>
+                      <td><a href="mailto:{{$contact.Email}}">{{$contact.Email}}</a></td>
+                      <td>{{if $contact.Phone}}{{$contact.Phone}}{{else}}<span class="odm-customer-muted">—</span>{{end}}</td>
+                      <td class="odm-customer-brand-desc">{{if $contact.Remark}}{{$contact.Remark}}{{else}}<span class="odm-customer-muted">—</span>{{end}}</td>
+                      {{if $.MenuNav.HasPerm "odm:customer:contact-manage"}}<td class="right aligned">
+                        <div class="odm-customer-team-actions tw-justify-end">
+                          {{if not $contact.IsPrimary}}<form method="post" action="{{AppSubUrl}}/odm/customers/{{$.Customer.ID}}/contacts/{{$contact.ID}}/primary">{{$.CsrfTokenHtml}}<button type="submit" class="ui tiny basic button">设为主联系人</button></form>{{end}}
+                          <button type="button" class="ui tiny basic button show-modal" data-modal="#odm-customer-contact-edit-{{$contact.ID}}">编辑</button>
+                          <form method="post" action="{{AppSubUrl}}/odm/customers/{{$.Customer.ID}}/contacts/{{$contact.ID}}/delete" data-odm-confirm="确定删除联系人「{{$contact.Name}}」吗？{{if $contact.IsPrimary}}删除后将由排序最靠前的联系人自动成为主联系人。{{end}}">{{$.CsrfTokenHtml}}<button type="submit" class="ui tiny basic red button" aria-label="删除联系人{{$contact.Name}}">删除</button></form>
+                        </div>
+                      </td>{{end}}
+                    </tr>
+                  {{end}}
+                </tbody>
+              </table>
+            </div>
+          {{else}}
+            <div class="odm-customer-empty"><strong>暂无联系人</strong>{{if $.MenuNav.HasPerm "odm:customer:contact-manage"}}点击「新增联系人」记录客户方的联系人与邮箱，第一位联系人会自动成为主联系人。{{else}}客户方联系人将在此展示。{{end}}</div>
+          {{end}}
+        </section>
         <section class="odm-customer-card" aria-labelledby="odm-customer-brands">
           <h2 id="odm-customer-brands">{{svg "octicon-tag"}} 品牌 <span class="ui mini label">共 {{len .CustomerBrands}} 个</span></h2>
           {{if .CustomerBrands}}
@@ -202,9 +234,13 @@
         <section class="odm-customer-card" aria-labelledby="odm-customer-contact">
           <h2 id="odm-customer-contact">{{svg "octicon-person"}} 联系信息</h2>
           <div class="odm-customer-fields">
-            <div class="odm-customer-field"><div class="odm-customer-field-label">联系人</div><div class="odm-customer-field-value">{{if .Customer.ContactName}}{{.Customer.ContactName}}{{else}}<span class="odm-customer-muted">未填写</span>{{end}}</div></div>
-            <div class="odm-customer-field"><div class="odm-customer-field-label">联系电话</div><div class="odm-customer-field-value">{{if .Customer.ContactPhone}}{{.Customer.ContactPhone}}{{else}}<span class="odm-customer-muted">未填写</span>{{end}}</div></div>
-            <div class="odm-customer-field"><div class="odm-customer-field-label">联系邮箱</div><div class="odm-customer-field-value">{{if .Customer.ContactEmail}}<a href="mailto:{{.Customer.ContactEmail}}">{{.Customer.ContactEmail}}</a>{{else}}<span class="odm-customer-muted">未填写</span>{{end}}</div></div>
+            {{with .CustomerPrimaryContact}}
+            <div class="odm-customer-field"><div class="odm-customer-field-label">主联系人</div><div class="odm-customer-field-value">{{.Name}}{{if .Title}}<div class="odm-customer-muted">{{.Title}}</div>{{end}}</div></div>
+            <div class="odm-customer-field"><div class="odm-customer-field-label">联系电话</div><div class="odm-customer-field-value">{{if .Phone}}{{.Phone}}{{else}}<span class="odm-customer-muted">未填写</span>{{end}}</div></div>
+            <div class="odm-customer-field"><div class="odm-customer-field-label">联系邮箱</div><div class="odm-customer-field-value"><a href="mailto:{{.Email}}">{{.Email}}</a></div></div>
+            {{else}}
+            <div class="odm-customer-field"><div class="odm-customer-field-label">主联系人</div><div class="odm-customer-field-value"><span class="odm-customer-muted">暂无联系人，请在「客户联系人」中添加</span></div></div>
+            {{end}}
             <div class="odm-customer-field"><div class="odm-customer-field-label">联系地址</div><div class="odm-customer-field-value">{{if .Customer.Address}}{{.Customer.Address}}{{else}}<span class="odm-customer-muted">未填写</span>{{end}}</div></div>
           </div>
         </section>
@@ -237,6 +273,50 @@
 {{end}}
 {{if $.MenuNav.HasPerm "odm:customer:owner-change"}}
 {{template "odm/components/owner_picker" (dict "ID" "odm-customer-owner-modal" "Title" "调整客户负责人" "Context" (print .Customer.CustomerName " · " .Customer.CustomerCode) "Label" "负责人" "Action" (print AppSubUrl "/odm/customers/" .Customer.ID "/owner") "Csrf" .CsrfTokenHtml "KeepTeam" true "Submit" "保存负责人")}}
+{{end}}
+{{if $.MenuNav.HasPerm "odm:customer:contact-manage"}}
+<dialog id="odm-customer-contact-add-modal" class="modal-dialog odm-customer-dialog" aria-labelledby="odm-customer-contact-add-title">
+	<div class="header"><span id="odm-customer-contact-add-title">新增客户联系人</span><button type="button" class="close-modal" aria-label="关闭"></button></div>
+	<form class="ui form" method="post" action="{{AppSubUrl}}/odm/customers/{{.Customer.ID}}/contacts">
+		{{.CsrfTokenHtml}}
+		<div class="content">
+			<div class="odm-customer-dialog-context">{{.Customer.CustomerName}} · {{.Customer.CustomerCode}}</div>
+			<div class="two fields">
+				<div class="required field"><label for="odm-contact-add-name">姓名</label><input id="odm-contact-add-name" type="text" name="name" value="" maxlength="100" required></div>
+				<div class="required field"><label for="odm-contact-add-email">邮箱</label><input id="odm-contact-add-email" type="email" name="email" value="" maxlength="255" required></div>
+			</div>
+			<div class="two fields">
+				<div class="field"><label for="odm-contact-add-phone">电话</label><input id="odm-contact-add-phone" type="text" name="phone" value="" maxlength="50"></div>
+				<div class="field"><label for="odm-contact-add-title">职务</label><input id="odm-contact-add-title" type="text" name="title" value="" maxlength="100"></div>
+			</div>
+			<div class="field"><label for="odm-contact-add-remark">备注</label><input id="odm-contact-add-remark" type="text" name="remark" value="" maxlength="500"></div>
+			<div class="field"><div class="ui checkbox"><input id="odm-contact-add-primary" type="checkbox" name="is_primary" value="1"><label for="odm-contact-add-primary">设为主联系人{{if not .CustomerContacts}}（第一位联系人自动成为主联系人）{{end}}</label></div></div>
+		</div>
+		<div class="actions"><button type="button" class="ui cancel button">取消</button><button type="submit" class="ui primary button">保存联系人</button></div>
+	</form>
+</dialog>
+{{range $contact := .CustomerContacts}}
+<dialog id="odm-customer-contact-edit-{{$contact.ID}}" class="modal-dialog odm-customer-dialog" aria-labelledby="odm-customer-contact-edit-title-{{$contact.ID}}">
+	<div class="header"><span id="odm-customer-contact-edit-title-{{$contact.ID}}">编辑客户联系人</span><button type="button" class="close-modal" aria-label="关闭"></button></div>
+	<form class="ui form" method="post" action="{{AppSubUrl}}/odm/customers/{{$.Customer.ID}}/contacts/{{$contact.ID}}">
+		{{$.CsrfTokenHtml}}
+		<div class="content">
+			<div class="odm-customer-dialog-context">{{$.Customer.CustomerName}} · {{$.Customer.CustomerCode}}</div>
+			<div class="two fields">
+				<div class="required field"><label for="odm-contact-edit-{{$contact.ID}}-name">姓名</label><input id="odm-contact-edit-{{$contact.ID}}-name" type="text" name="name" value="{{$contact.Name}}" maxlength="100" required></div>
+				<div class="required field"><label for="odm-contact-edit-{{$contact.ID}}-email">邮箱</label><input id="odm-contact-edit-{{$contact.ID}}-email" type="email" name="email" value="{{$contact.Email}}" maxlength="255" required></div>
+			</div>
+			<div class="two fields">
+				<div class="field"><label for="odm-contact-edit-{{$contact.ID}}-phone">电话</label><input id="odm-contact-edit-{{$contact.ID}}-phone" type="text" name="phone" value="{{$contact.Phone}}" maxlength="50"></div>
+				<div class="field"><label for="odm-contact-edit-{{$contact.ID}}-title">职务</label><input id="odm-contact-edit-{{$contact.ID}}-title" type="text" name="title" value="{{$contact.Title}}" maxlength="100"></div>
+			</div>
+			<div class="field"><label for="odm-contact-edit-{{$contact.ID}}-remark">备注</label><input id="odm-contact-edit-{{$contact.ID}}-remark" type="text" name="remark" value="{{$contact.Remark}}" maxlength="500"></div>
+			{{if not $contact.IsPrimary}}<div class="field"><div class="ui checkbox"><input id="odm-contact-edit-{{$contact.ID}}-primary" type="checkbox" name="is_primary" value="1"><label for="odm-contact-edit-{{$contact.ID}}-primary">设为主联系人</label></div></div>{{end}}
+		</div>
+		<div class="actions"><button type="button" class="ui cancel button">取消</button><button type="submit" class="ui primary button">保存修改</button></div>
+	</form>
+</dialog>
+{{end}}
 {{end}}
 {{template "base/footer" .}}
 

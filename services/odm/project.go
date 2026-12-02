@@ -1216,6 +1216,17 @@ func CreateProjectOrder(ctx context.Context, input CreateOrderInput) error {
 	if err := applyOrderCommercial(order, input.OrderCommercialInput); err != nil {
 		return err
 	}
+	// An order created without its own contact snapshots the customer's primary
+	// contact name and phone.
+	if order.ContactName == "" && order.ContactPhone == "" && order.CustomerID > 0 {
+		contact, err := odm_model.GetPrimaryCustomerContact(ctx, order.CustomerID)
+		if err != nil {
+			return err
+		}
+		if contact != nil {
+			order.ContactName, order.ContactPhone = contact.Name, contact.Phone
+		}
+	}
 	order.AmountFen, err = orderMultiply(order.CurrencyAmountFen, order.ExchangeRateMicros, 1000000)
 	if err != nil {
 		return err

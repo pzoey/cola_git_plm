@@ -675,6 +675,10 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 	m.Post("/odm/customers/{id}/owner", reqSignIn, odm.ReqPerm("odm:customer:owner-change"), odm.CustomerOwnerUpdate)
 	m.Post("/odm/customers/{id}/team/members", reqSignIn, odm.ReqPerm("odm:customer:team-manage"), odm.CustomerTeamMemberAdd)
 	m.Post("/odm/customers/{id}/team/members/{user_id}/remove", reqSignIn, odm.ReqPerm("odm:customer:team-manage"), odm.CustomerTeamMemberRemove)
+	m.Post("/odm/customers/{id}/contacts", reqSignIn, odm.ReqPerm("odm:customer:contact-manage"), odm.CustomerContactCreate)
+	m.Post("/odm/customers/{id}/contacts/{contact_id}", reqSignIn, odm.ReqPerm("odm:customer:contact-manage"), odm.CustomerContactUpdate)
+	m.Post("/odm/customers/{id}/contacts/{contact_id}/primary", reqSignIn, odm.ReqPerm("odm:customer:contact-manage"), odm.CustomerContactSetPrimary)
+	m.Post("/odm/customers/{id}/contacts/{contact_id}/delete", reqSignIn, odm.ReqPerm("odm:customer:contact-manage"), odm.CustomerContactDelete)
 
 	// Brand library (customer-scoped master data)
 	m.Get("/odm/brands", reqSignIn, odm.BrandList)

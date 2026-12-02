@@ -380,7 +380,7 @@ func FindCustomersByContactEmail(ctx context.Context, email string) ([]*Customer
 	if email == "" {
 		return items, nil
 	}
-	err := db.GetEngine(ctx).Where("LOWER(contact_email) = ?", email).Asc("id").Find(&items)
+	err := db.GetEngine(ctx).Where("id IN (SELECT customer_id FROM odm_customer_contact WHERE email = ?)", email).Asc("id").Find(&items)
 	if err != nil {
 		return nil, fmt.Errorf("按联系邮箱查找客户失败: %w", err)
 	}

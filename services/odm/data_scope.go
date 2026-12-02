@@ -184,6 +184,7 @@ var dataScopeRules = map[string]dataScopeRule{
 // are always reached through an already checked parent.
 var subObjectParentFK = map[string]string{
 	"customer_team_member":      "customer_id",
+	"customer_contact":          "customer_id",
 	"lead_followup":             "lead_id",
 	"project_team":              "project_id",
 	"project_order":             "project_id",

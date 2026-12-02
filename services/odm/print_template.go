@@ -134,8 +134,11 @@ func BuildOrderPrintDoc(ctx context.Context, doer *user_model.User, projectID, o
 	}
 	if o.CustomerID > 0 {
 		if c, err := odm_model.GetCustomerByID(ctx, o.CustomerID); err == nil && c != nil {
-			doc.Customer = OrderPrintCustomer{Name: c.CustomerName, Code: c.CustomerCode, Country: c.Country, Address: c.Address,
-				ContactName: c.ContactName, ContactPhone: c.ContactPhone, ContactEmail: c.ContactEmail}
+			doc.Customer = OrderPrintCustomer{Name: c.CustomerName, Code: c.CustomerCode, Country: c.Country, Address: c.Address}
+			// The customer contact printed on an order is the primary contact.
+			if contact, err := odm_model.GetPrimaryCustomerContact(ctx, c.ID); err == nil && contact != nil {
+				doc.Customer.ContactName, doc.Customer.ContactPhone, doc.Customer.ContactEmail = contact.Name, contact.Phone, contact.Email
+			}
 			if o.CustomerName != "" {
 				doc.Customer.Name = o.CustomerName
 			}
@@ -197,8 +200,8 @@ func init() {
 			{".Order.Amount", "订单金额（订单币种）"}, {".Order.BaseAmount", "订单金额（人民币）"},
 			{".Order.FSCNote", "FSC 说明"}, {".Order.ImportantNote", "重要说明"}, {".Order.Remark", "备注"},
 			{".Customer.Name", "客户名称"}, {".Customer.Code", "客户编码"}, {".Customer.Country", "国家 / 地区"},
-			{".Customer.Address", "客户地址"}, {".Customer.ContactName", "客户联系人"}, {".Customer.ContactPhone", "客户电话"},
-			{".Customer.ContactEmail", "客户邮箱"}, {".Project.Name", "机会点名称"}, {".Project.Code", "机会点编号"},
+			{".Customer.Address", "客户地址"}, {".Customer.ContactName", "客户主联系人"}, {".Customer.ContactPhone", "客户主联系人电话"},
+			{".Customer.ContactEmail", "客户主联系人邮箱"}, {".Project.Name", "机会点名称"}, {".Project.Code", "机会点编号"},
 			{"range .Lines：.No .Type .CustomerPO .ProductCode .ProductName .Specification .Unit .Quantity .UnitPrice .Amount .Remark", "订单明细"},
 			{"range .Plans：.Code .LineNo .ProductName .Quantity .PlannedShipAt .PlannedArrivalAt .ShippingMethod .SupplyType .Warehouse .ShippingAddress .Remark", "发货计划"},
 		},

@@ -17,9 +17,6 @@ type CustomerInput struct {
 	CustomerCode      string
 	CustomerName      string
 	Country           string
-	ContactName       string
-	ContactPhone      string
-	ContactEmail      string
 	Address           string
 	OwnerID           int64
 	Status            string
@@ -44,7 +41,15 @@ func ListCustomersForUser(ctx context.Context, doer *user_model.User, opts odm_m
 		return nil, 0, err
 	}
 	opts.Scope = scope
-	return odm_model.ListCustomers(ctx, opts)
+	customers, total, err := odm_model.ListCustomers(ctx, opts)
+	if err != nil {
+		return nil, 0, err
+	}
+	// List, export and API output show the primary contact of each customer.
+	if err := odm_model.LoadPrimaryContacts(ctx, customers); err != nil {
+		return nil, 0, err
+	}
+	return customers, total, nil
 }
 
 func GetCustomer(ctx context.Context, id int64) (*odm_model.Customer, error) {
@@ -64,23 +69,30 @@ func GetCustomerForUser(ctx context.Context, doer *user_model.User, id int64) (*
 	return customer, nil
 }
 
-func CreateCustomer(ctx context.Context, actor *user_model.User, input CustomerInput) (*ApprovalCreateResult, error) {
+// prepareCustomerCreate normalizes and checks a new customer shared by the
+// manual create and the import entry.
+func prepareCustomerCreate(ctx context.Context, input *CustomerInput) error {
 	input.normalize()
 	if err := input.Validate(true); err != nil {
-		return nil, err
+		return err
 	}
 	if err := validateCustomerOwner(ctx, input.OwnerID); err != nil {
-		return nil, err
+		return err
 	}
-
 	exists, err := customerCodeExists(ctx, input.CustomerCode, 0)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	if exists {
-		return nil, fmt.Errorf("客户编码已经存在")
+		return fmt.Errorf("客户编码已经存在")
 	}
+	return nil
+}
 
+func CreateCustomer(ctx context.Context, actor *user_model.User, input CustomerInput) (*ApprovalCreateResult, error) {
+	if err := prepareCustomerCreate(ctx, &input); err != nil {
+		return nil, err
+	}
 	return CreateBusinessWithApproval(ctx, ApprovalCreateRequest{
 		BusinessType: "customer",
 		Title:        input.CustomerName,
@@ -95,6 +107,33 @@ func CreateCustomer(ctx context.Context, actor *user_model.User, input CustomerI
 			return customer.ID, customer.CustomerName, nil
 		},
 	})
+}
+
+// ImportCustomer is the customer import entry. Imported customers take effect
+// directly and skip the create approval; manual creation (CreateCustomer) still
+// follows the approval flow.
+func ImportCustomer(ctx context.Context, actor *user_model.User, input CustomerInput) (*ApprovalCreateResult, error) {
+	if err := requireApprovalActor(actor); err != nil {
+		return nil, err
+	}
+	if err := prepareCustomerCreate(ctx, &input); err != nil {
+		return nil, err
+	}
+	traceID := NewApprovalTraceID()
+	var businessID int64
+	err := db.WithTx(ctx, func(ctx context.Context) error {
+		customer := input.toModel(0)
+		customer.IsApproved = true
+		if err := odm_model.CreateCustomer(ctx, customer); err != nil {
+			return err
+		}
+		businessID = customer.ID
+		return recordBusinessCreate(ctx, "customer", customer.ID, actor, traceID)
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &ApprovalCreateResult{BusinessID: businessID, IsApproved: true, TraceID: traceID}, nil
 }
 
 func UpdateCustomer(ctx context.Context, actor *user_model.User, id int64, input CustomerInput) error {
@@ -224,9 +263,6 @@ func (input *CustomerInput) normalize() {
 	input.CustomerCode = strings.TrimSpace(input.CustomerCode)
 	input.CustomerName = strings.TrimSpace(input.CustomerName)
 	input.Country = strings.TrimSpace(input.Country)
-	input.ContactName = strings.TrimSpace(input.ContactName)
-	input.ContactPhone = strings.TrimSpace(input.ContactPhone)
-	input.ContactEmail = strings.TrimSpace(input.ContactEmail)
 	input.Address = strings.TrimSpace(input.Address)
 	input.Status = strings.TrimSpace(input.Status)
 	input.Remark = strings.TrimSpace(input.Remark)
@@ -261,9 +297,6 @@ func (input CustomerInput) toModel(id int64) *odm_model.Customer {
 		CustomerCode:      input.CustomerCode,
 		CustomerName:      input.CustomerName,
 		Country:           input.Country,
-		ContactName:       input.ContactName,
-		ContactPhone:      input.ContactPhone,
-		ContactEmail:      input.ContactEmail,
 		Address:           input.Address,
 		OwnerID:           input.OwnerID,
 		Status:            input.Status,

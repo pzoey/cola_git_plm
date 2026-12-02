@@ -17,6 +17,7 @@
 - **字号与界面大小。** 新写的 ODM 字号和列表行距写成 `calc(N * var(--odm-px))`，N 为原像素值。`--odm-px` 由 `density_style` 定义，大号为 `1px`，中号、小号按比例缩小。
 - **批量与导出。** 勾选、全选、计数和未勾选提示由 `csp_events` 绑定（`data-odm-batch`、`data-odm-select-all`、`data-odm-batch-count`；打开选人弹窗的按钮写 `data-odm-batch-requires="odm-batch-form"`，未勾选时拦下），页面不写脚本。
 - **调整负责人统一「点按钮→弹窗选人」。** 客户、线索、机会点的负责人和任务处理人，单条和批量都用 `owner_picker`；编辑表单里负责人只读显示，新建表单保持原样。选人脚本在 `csp_events`（`data-odm-owner-*`），不写内联事件。批量路由复用对应的单条按钮权限和单条服务，逐条校验数据权限；失败原因只在 Flash 里列前 5 条。
+- **客户详情的「客户联系人」卡片。** 只放在客户详情主栏，位于「客户人员」之后：表格列出姓名/职务、邮箱、电话、备注，主联系人带绿色「主联系人」标签；新增和编辑用 `<dialog class="modal-dialog">`（`show-modal`，每个联系人一个编辑弹窗，不用脚本回填），删除用 `data-odm-confirm`，非主联系人带「设为主联系人」按钮。操作区按 `$.MenuNav.HasPerm "odm:customer:contact-manage"` 显示。侧栏「联系信息」只显示主联系人摘要和地址。客户联系人没有独立列表页和菜单。
 - **组织用户管理与离职弹窗。** 组织用户管理页在 `/-/admin/users`，模板 `admin/odm/organization` 套 `admin/layout_head` 管理后台布局和后台侧栏，并高亮当前页；主体仍是 `admin/odm/organization_body`（脚本仍是 `odm-organization.ts`，人员行带 `data-user-id`）。非站点管理员进入时，后台侧栏只保留其有权限的入口（至少「组织用户管理」）。「办理离职」按钮放在人员列表工具栏（「新增账户」左侧），有 `odm:admin_users:resign` 即显示，不必先勾选；弹窗是页面内的 `<dialog class="modal-dialog">`，脚本内联并带 CSP nonce，列表项用 DOM 构建、不拼 HTML。钉钉通讯录开启时部门树仍只读，人员多选框保持可勾选。没有 `odm:admin_users:manage` 时写操作按钮带 `disabled`。审批流程、打印模板等 `/odm` 下的系统管理页仍使用「系统管理」业务侧栏。
 - **维护。** 新增或修改组件，同一次提交里更新本规范和样板页（`templates/admin/odm/ui_kit.tmpl` 及 `routers/web/odm/ui_kit_admin.go` 的示例数据）。
 

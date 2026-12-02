@@ -294,6 +294,7 @@ func init() {
 
 	// 子业务对象必须声明所属主对象，数据权限随主对象。
 	registerSubObject("customer_team_member", "客户团队成员", "客户团队成员关系", new(odm_model.CustomerTeamMember), 310, "customer")
+	registerSubObject("customer_contact", "客户联系人", "客户方的外部联系人与邮箱", new(odm_model.CustomerContact), 311, "customer")
 
 	registerSubObject("lead_followup", "线索跟进", "线索的进展记录", new(odm_model.LeadFollowup), 320, "lead")
 
