@@ -252,13 +252,17 @@ data attributes instead and this script binds them by delegation:
 		}, true);
 	})();
 	(function bindListGrid() {
-		const menuSelector = 'details[data-odm-th-menu][open], details.odm-grid-menu[open]';
+		// 列头筛选、工具栏下拉、列设置三类弹层都用 position:fixed 按按钮位置摆放，
+		// 不会被列表卡片的 overflow:hidden 或表格滚动容器裁掉。
+		const menuMatch = 'details[data-odm-th-menu], details.odm-grid-menu, details.odm-list-columns';
+		const panelSelector = '.odm-th-panel, .odm-grid-menu-panel, .odm-list-columns-panel';
+		const menuSelector = 'details[data-odm-th-menu][open], details.odm-grid-menu[open], details.odm-list-columns[open]';
 		const closeMenus = function (except) {
 			document.querySelectorAll(menuSelector).forEach(function (menu) { if (menu !== except) menu.open = false; });
 		};
 		const place = function (menu) {
-			const panel = menu.querySelector('.odm-th-panel');
-			const toggle = menu.querySelector('summary');
+			const panel = menu.querySelector(panelSelector);
+			const toggle = menu.querySelector(':scope > summary');
 			if (!panel || !toggle) return;
 			const rect = toggle.getBoundingClientRect();
 			const width = panel.offsetWidth || 260;
@@ -281,10 +285,10 @@ data attributes instead and this script binds them by delegation:
 		document.addEventListener('toggle', function (event) {
 			const menu = event.target;
 			if (!(menu instanceof HTMLDetailsElement) || !menu.open) return;
-			if (!menu.hasAttribute('data-odm-th-menu') && !menu.classList.contains('odm-grid-menu')) return;
+			if (!menu.matches(menuMatch)) return;
 			closeMenus(menu);
-			if (!menu.hasAttribute('data-odm-th-menu')) return;
 			place(menu);
+			if (!menu.hasAttribute('data-odm-th-menu')) return;
 			const form = menu.querySelector('.odm-th-form');
 			if (form) {
 				syncAllBox(form);
@@ -301,13 +305,13 @@ data attributes instead and this script binds them by delegation:
 				if (menu) menu.open = false;
 				return;
 			}
-			if (!target.closest('details[data-odm-th-menu], details.odm-grid-menu')) closeMenus(null);
+			if (!target.closest(menuMatch)) closeMenus(null);
 		});
 		document.addEventListener('keydown', function (event) { if (event.key === 'Escape') closeMenus(null); });
 		window.addEventListener('scroll', function (event) {
 			const source = event.target instanceof Element ? event.target : null;
-			if (source && source.closest('.odm-th-panel')) return;
-			document.querySelectorAll('details[data-odm-th-menu][open]').forEach(function (menu) { menu.open = false; });
+			if (source && source.closest(panelSelector)) return;
+			closeMenus(null);
 		}, true);
 		window.addEventListener('resize', function () { closeMenus(null); });
 		document.addEventListener('change', function (event) {
