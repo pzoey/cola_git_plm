@@ -1,0 +1,114 @@
+{{template "base/head" .}}
+{{template "odm/components/page_header" .}}
+{{template "odm/components/form_style" .}}
+
+<style>
+.odm-customer-form .odm-customer-form-card { background: var(--color-box-body); border: 1px solid var(--color-secondary); border-radius: 8px; padding: 20px; max-width: 880px; }
+.odm-customer-form .odm-customer-form-actions { display: flex; gap: 8px; margin-top: 18px; }
+</style>
+
+<main class="page-content odm-page odm-customer-form" aria-labelledby="odm-customer-form-title">
+	<div class="ui container">
+		{{template "base/alert" .}}
+
+		<div class="ui top attached header flex-left-right odm-page-head">
+			<h1 class="odm-page-head-title" id="odm-customer-form-title">{{if .Customer}}编辑客户 · {{.Customer.CustomerName}}{{else}}新增客户{{end}}</h1>
+			<div class="odm-page-head-actions">
+				<a class="odm-project-back-link" href="{{AppSubUrl}}/odm/customers{{if .Customer}}/{{.Customer.ID}}{{end}}">{{svg "octicon-arrow-left"}} 返回</a>
+			</div>
+		</div>
+		<div class="ui attached segment odm-page-head-desc">
+			<p class="odm-page-desc">{{if .Customer}}客户编码创建后不可修改。启用或停用请在客户详情页操作。{{else}}客户编码全局唯一，创建后不可修改。新建客户按已配置的审批流程生效。{{end}}</p>
+		</div>
+
+		{{template "odm/components/form_alerts" (dict "Error" .ErrorMsg)}}
+
+		<section class="odm-customer-form-card">
+			<form class="ui form" method="post" action="{{if .Customer}}{{AppSubUrl}}/odm/customers/{{.Customer.ID}}/edit{{else}}{{AppSubUrl}}/odm/customers/new{{end}}">
+				{{.CsrfTokenHtml}}
+				{{if not .Customer}}<input type="hidden" name="submit_token" value="{{.ApprovalSubmitToken}}">{{end}}
+
+				<div class="two fields">
+					<div class="required field">
+						<label for="odm-customer-code">客户编码</label>
+						<input id="odm-customer-code" type="text" name="customer_code" value="{{.CustomerForm.CustomerCode}}" placeholder="例如：CUS-001" maxlength="100" {{if .Customer}}readonly{{end}} required>
+					</div>
+					<div class="required field">
+						<label for="odm-customer-name">客户名称</label>
+						<input id="odm-customer-name" type="text" name="customer_name" value="{{.CustomerForm.CustomerName}}" maxlength="255" required>
+					</div>
+				</div>
+
+				<div class="two fields">
+					<div class="field">
+						<label for="odm-customer-country">国家/地区</label>
+						<input id="odm-customer-country" type="text" name="country" value="{{.CustomerForm.Country}}" maxlength="100">
+					</div>
+					<div class="field">
+						<label for="odm-customer-contact">联系人</label>
+						<input id="odm-customer-contact" type="text" name="contact_name" value="{{.CustomerForm.ContactName}}" maxlength="100">
+					</div>
+				</div>
+
+				<div class="two fields">
+					<div class="field">
+						<label for="odm-customer-phone">联系电话</label>
+						<input id="odm-customer-phone" type="text" name="contact_phone" value="{{.CustomerForm.ContactPhone}}" maxlength="50">
+					</div>
+					<div class="field">
+						<label for="odm-customer-email">联系邮箱</label>
+						<input id="odm-customer-email" type="text" name="contact_email" value="{{.CustomerForm.ContactEmail}}" maxlength="255">
+					</div>
+				</div>
+
+				<div class="field">
+					<label for="odm-customer-owner">客户负责人</label>
+					<select id="odm-customer-owner" name="owner_id" class="ui search dropdown">
+						<option value="0" {{if eq .CustomerForm.OwnerID 0}}selected{{end}}>暂未分配</option>
+						{{if .CustomerOwnerUnavailable}}<option value="{{.CustomerForm.OwnerID}}" selected>原选择人员不可用，请重新分配（#{{.CustomerForm.OwnerID}}）</option>{{end}}
+						{{range .CustomerUsers}}<option value="{{.ID}}" {{if eq $.CustomerForm.OwnerID .ID}}selected{{end}}>{{if .FullName}}{{.FullName}} · {{end}}{{.Name}}</option>{{end}}
+					</select>
+					<div class="odm-form-hint">选择有效的系统人员，负责该客户的业务跟进。</div>
+				</div>
+
+				<div class="field">
+					<label for="odm-customer-address">地址</label>
+					<input id="odm-customer-address" type="text" name="address" value="{{.CustomerForm.Address}}" maxlength="500">
+				</div>
+
+				<div class="two fields">
+					<div class="field">
+						<label for="odm-customer-type">客户类型</label>
+						<input id="odm-customer-type" type="text" name="customer_type" value="{{.CustomerForm.CustomerType}}" maxlength="100" placeholder="可选">
+					</div>
+					<div class="field">
+						<label for="odm-customer-coop">合作状态</label>
+						<input id="odm-customer-coop" type="text" name="cooperation_status" value="{{.CustomerForm.CooperationStatus}}" maxlength="100" placeholder="可选">
+					</div>
+				</div>
+				<div class="two fields">
+					<div class="field">
+						<label for="odm-customer-market">所属市场</label>
+						<input id="odm-customer-market" type="text" name="market" value="{{.CustomerForm.Market}}" maxlength="100" placeholder="可选">
+					</div>
+					<div class="field">
+						<label for="odm-customer-scale">规模</label>
+						<input id="odm-customer-scale" type="text" name="scale" value="{{.CustomerForm.Scale}}" maxlength="100" placeholder="可选">
+					</div>
+				</div>
+
+				<div class="field">
+					<label for="odm-customer-remark">备注</label>
+					<textarea id="odm-customer-remark" name="remark" rows="4">{{.CustomerForm.Remark}}</textarea>
+				</div>
+
+				<div class="odm-customer-form-actions">
+					<button type="submit" class="ui primary button">{{if .Customer}}保存修改{{else}}创建客户{{end}}</button>
+					<a class="ui button" href="{{AppSubUrl}}/odm/customers{{if .Customer}}/{{.Customer.ID}}{{end}}">取消</a>
+				</div>
+			</form>
+		</section>
+	</div>
+</main>
+
+{{template "base/footer" .}}

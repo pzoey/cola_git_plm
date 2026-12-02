@@ -32,6 +32,20 @@
     <div class="ui top attached header flex-left-right odm-page-head">
       <h1 class="odm-page-head-title" id="odm-customer-title">{{.Customer.CustomerName}}</h1>
       <div class="odm-page-head-actions">
+        {{if $.MenuNav.HasPerm "odm:customer:edit"}}<a class="ui button" href="{{AppSubUrl}}/odm/customers/{{.Customer.ID}}/edit">编辑客户</a>{{end}}
+        {{if $.MenuNav.HasPerm "odm:customer:status"}}
+          <form class="tw-inline" method="post" action="{{AppSubUrl}}/odm/customers/{{.Customer.ID}}/status" data-odm-confirm="{{if eq .Customer.Status "enabled"}}确定停用该客户吗？{{else}}确定启用该客户吗？{{end}}">
+            {{.CsrfTokenHtml}}
+            <input type="hidden" name="status" value="{{if eq .Customer.Status "enabled"}}disabled{{else}}enabled{{end}}">
+            <button class="ui button" type="submit">{{if eq .Customer.Status "enabled"}}停用{{else}}启用{{end}}</button>
+          </form>
+        {{end}}
+        {{if $.MenuNav.HasPerm "odm:customer:delete"}}
+          <form class="tw-inline" method="post" action="{{AppSubUrl}}/odm/customers/{{.Customer.ID}}/delete" data-odm-confirm="确定删除该客户吗？已被机会点或工作事项引用的客户不能删除，请改为停用。">
+            {{.CsrfTokenHtml}}
+            <button class="ui red basic button" type="submit">删除</button>
+          </form>
+        {{end}}
         <a class="odm-project-back-link" href="{{.ListReturnURL}}">{{svg "octicon-arrow-left"}} 返回客户库</a>
       </div>
     </div>

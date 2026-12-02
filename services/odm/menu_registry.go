@@ -237,6 +237,11 @@ func ValidateMenuResourceRegistry() error {
 			problems = append(problems, fmt.Errorf("高风险按钮 %s 未登记", perms))
 		}
 	}
+	for perms := range restrictedButtonRoles {
+		if !IsRegisteredPerms(perms) {
+			problems = append(problems, fmt.Errorf("限定角色的按钮 %s 未登记", perms))
+		}
+	}
 
 	if len(problems) > 0 {
 		return errors.Join(problems...)

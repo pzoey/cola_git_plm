@@ -185,12 +185,31 @@ var highRiskButtonPerms = map[string]bool{
 	"odm:customer:owner-change":   true,
 	"odm:product:release-approve": true,
 	"odm:material:album-delete":   true,
+	"odm:customer:status":         true,
+	"odm:customer:delete":         true,
+	"odm:brand:delete":            true,
+	"odm:material:delete":         true,
 }
 
 var highRiskButtonRoles = map[string]bool{
 	odm_model.RoleCodeEnterpriseAdmin: true,
 	odm_model.RoleCodeSalesManager:    true,
 	odm_model.RoleCodeProductOwner:    true,
+}
+
+// restrictedButtonRoles limits a few ordinary buttons to the listed built-in
+// roles instead of every built-in role that holds the page. The role still
+// needs the page; the system administrator keeps every button anyway.
+var restrictedButtonRoles = map[string]map[string]bool{
+	"odm:material:purchase-price": purchaseButtonRoles,
+	"odm:material:status":         purchaseButtonRoles,
+}
+
+// purchaseButtonRoles are the built-in roles that maintain purchase data.
+var purchaseButtonRoles = map[string]bool{
+	odm_model.RoleCodeEnterpriseAdmin: true,
+	odm_model.RoleCodeProductOwner:    true,
+	odm_model.RoleCodePurchaser:       true,
 }
 
 // IsHighRiskButton reports whether a button is granted by default only to the
@@ -274,6 +293,9 @@ func (c *roleButtonCatalog) defaultButtons(roleCode string, granted map[int64]bo
 		}
 		highRisk := IsHighRiskButton(button.Perms)
 		if highRisk && !highRiskButtonRoles[roleCode] {
+			continue
+		}
+		if roles, ok := restrictedButtonRoles[button.Perms]; ok && !roles[roleCode] {
 			continue
 		}
 		buttons = append(buttons, &RoleDefaultButton{Button: button, Page: page, HighRisk: highRisk})

@@ -26,6 +26,9 @@
 					{{end}}
 				</form>
 				<div class="odm-list-toolbar-actions">
+					{{if $.MenuNav.HasPerm "odm:customer:add"}}
+						<a class="odm-project-primary-button" href="{{AppSubUrl}}/odm/customers/new">{{svg "octicon-plus"}} 新增客户</a>
+					{{end}}
 					<div class="odm-list-count" role="status">{{if .Keyword}}找到{{else}}共{{end}}<strong>{{.Total}}</strong>个客户</div>
 				</div>
 			</div>

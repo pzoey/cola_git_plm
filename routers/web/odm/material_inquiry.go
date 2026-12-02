@@ -87,14 +87,39 @@ func FrontMaterialSave(ctx *context.Context) {
 	input, err := readMaterialInput(ctx)
 	input.Model = ctx.FormTrim("model")
 	input.Manufacturer = ctx.FormTrim("manufacturer")
-	// Front-office maintenance cannot enable/disable master data.
-	input.Status = "enabled"
 	id := ctx.PathParamInt64("id")
 	productID := ctx.PathParamInt64("productID")
 	versionID := ctx.FormInt64("version_id")
 	if err != nil {
 		ctx.HTTPError(http.StatusBadRequest, err.Error())
 		return
+	}
+	var existing *odm_model.Material
+	if id > 0 {
+		existing, err = odm_service.EnsureMaterialAccess(ctx, ctx.Doer, id)
+		if err != nil {
+			ctx.NotFound()
+			return
+		}
+	}
+	// The form never changes the status: enabling or disabling has its own
+	// button (odm:material:status). A new material starts enabled.
+	input.Status = "enabled"
+	if existing != nil {
+		input.Status = existing.Status
+	}
+	// Purchase price, shelf life, minimum order quantity and storage condition
+	// are only read from the form with odm:material:purchase-price; without it
+	// the stored values are kept and a new material leaves them empty.
+	if !hasPerm(ctx, "odm:material:purchase-price") {
+		input.PurchasePrice, input.Currency, input.MinPurchaseQty, input.ShelfLifeDays, input.StorageCondition = 0, "", 0, 0, ""
+		if existing != nil {
+			input.PurchasePrice = existing.PurchasePrice
+			input.Currency = existing.Currency
+			input.MinPurchaseQty = existing.MinPurchaseQty
+			input.ShelfLifeDays = existing.ShelfLifeDays
+			input.StorageCondition = existing.StorageCondition
+		}
 	}
 	if productID > 0 {
 		expected, err := readWorkspaceExpectation(ctx)

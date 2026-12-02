@@ -13,6 +13,19 @@
 				{{with .MaterialOpenInquiry}}<a class="ui primary button" href="{{AppSubUrl}}/odm/inquiries/{{.ID}}">继续询价</a>{{end}}
 				{{if $.MenuNav.HasPerm "odm:material:inquiry-add"}}<a class="ui {{if not .MaterialOpenInquiry}}primary {{end}}button" href="{{AppSubUrl}}/odm/materials/{{.Material.ID}}/inquiries/new">发起询价</a>{{end}}
 				{{if $.MenuNav.HasPerm "odm:material:edit"}}<a class="ui button" href="{{AppSubUrl}}/odm/materials/{{.Material.ID}}/edit">维护物料</a>{{end}}
+				{{if $.MenuNav.HasPerm "odm:material:status"}}
+					<form class="tw-inline" method="post" action="{{AppSubUrl}}/odm/materials/{{.Material.ID}}/status" data-odm-confirm="{{if eq .Material.Status "enabled"}}确定停用该物料吗？停用后不能再加入 BOM。{{else}}确定启用该物料吗？{{end}}">
+						{{.CsrfTokenHtml}}
+						<input type="hidden" name="status" value="{{if eq .Material.Status "enabled"}}disabled{{else}}enabled{{end}}">
+						<button class="ui button" type="submit">{{if eq .Material.Status "enabled"}}停用{{else}}启用{{end}}</button>
+					</form>
+				{{end}}
+				{{if $.MenuNav.HasPerm "odm:material:delete"}}
+					<form class="tw-inline" method="post" action="{{AppSubUrl}}/odm/materials/{{.Material.ID}}/delete" data-odm-confirm="确定删除该物料吗？已被 BOM、询价或产品引用的物料不能删除，请改为停用。">
+						{{.CsrfTokenHtml}}
+						<button class="ui red basic button" type="submit">删除</button>
+					</form>
+				{{end}}
 				<a class="odm-project-back-link" href="{{.ListReturnURL}}">{{svg "octicon-arrow-left"}} 返回物料库</a>
 			</div>
 		</div>
@@ -21,7 +34,7 @@
 			<div class="odm-detail-meta">{{if .Material.CategoryName}}{{.Material.CategoryName}}{{else}}未分类{{end}} · 物料分类负责人：{{if and .MaterialCategoryOwner .MaterialCategoryOwner.Configured}}{{.MaterialCategoryOwner.DisplayName}}{{else}}待配置{{end}}</div>
 			<div class="odm-detail-meta" aria-label="询价概况">
 				<strong>询价概况</strong>
-				· 当前询价状态：<span class="ui basic label">{{.Material.InquiryStatusLabel}}</span>
+				· 当前询价状态：<span class="ui basic label">{{.Material.InquiryStatusLabel}}</span>{{if ne .Material.Status "enabled"}} · <span class="ui basic label">已停用</span>{{end}}
 				· 当前有效单价：{{with .MaterialEffectiveInquiry}}{{with $.MaterialEffectiveQuote}}<strong>{{.Price}} {{.Currency}}</strong>（{{.SupplierName}}）{{end}} 来源询价单 <a href="{{AppSubUrl}}/odm/inquiries/{{.ID}}">{{.InquiryCode}}</a>{{else}}<span class="text grey">暂无已完成的有效单价</span>{{end}}
 				· 进行中的询价单：{{with .MaterialOpenInquiry}}<a href="{{AppSubUrl}}/odm/inquiries/{{.ID}}">{{.InquiryCode}}</a>{{else}}<span class="text grey">无</span>{{end}}
 			</div>
@@ -151,6 +164,11 @@
 					{{template "odm/components/side_row" (dict "Label" "供应商" "Value" .Material.SupplierName "Empty" "未填写")}}
 					{{template "odm/components/side_row" (dict "Label" "供应商物料编码" "Value" .Material.SupplierMaterialCode "Empty" "未填写")}}
 					{{template "odm/components/side_row" (dict "Label" "品牌" "Value" .Material.Brand "Empty" "未填写")}}
+					{{if $.MenuNav.HasPerm "odm:material:purchase-price"}}
+					<div class="odm-detail-side-row">
+						<div class="odm-detail-side-label">采购价格</div>
+						<div class="odm-detail-side-value">{{if gt .Material.PurchasePrice 0.0}}<strong>{{.Material.Currency}} {{.Material.PurchasePrice}}</strong>{{else}}<span class="text grey">未填写</span>{{end}}</div>
+					</div>
 					{{template "odm/components/side_row" (dict "Label" "储存条件" "Value" .Material.StorageCondition "Empty" "未填写")}}
 					<div class="odm-detail-side-row">
 						<div class="odm-detail-side-label">保质期</div>
@@ -160,6 +178,7 @@
 						<div class="odm-detail-side-label">最小采购量</div>
 						<div class="odm-detail-side-value">{{if gt .Material.MinPurchaseQty 0.0}}<strong>{{.Material.MinPurchaseQty}}{{if .Material.Unit}} {{.Material.Unit}}{{end}}</strong>{{else}}<span class="text grey">未填写</span>{{end}}</div>
 					</div>
+					{{end}}
 					<div class="ui divider"></div>
 					<h4 class="ui header">分类扩展属性{{if and .MaterialExtView (gt .MaterialExtView.SchemaVersion 0)}} <span class="tw-text-sm tw-font-normal">Schema v{{.MaterialExtView.SchemaVersion}}</span>{{end}}</h4>
 					{{if and .MaterialExtView (gt .MaterialExtView.SchemaVersion 0)}}

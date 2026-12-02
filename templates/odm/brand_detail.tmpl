@@ -30,6 +30,19 @@
 			</div>
 			<div class="odm-page-head-actions">
 				{{if and .CanManageBrand ($.MenuNav.HasPerm "odm:brand:edit")}}<a class="ui button" href="{{AppSubUrl}}/odm/brands/{{.Brand.ID}}/edit">编辑品牌</a>{{end}}
+				{{if and .CanManageBrand ($.MenuNav.HasPerm "odm:brand:status")}}
+					<form class="tw-inline" method="post" action="{{AppSubUrl}}/odm/brands/{{.Brand.ID}}/status" data-odm-confirm="{{if eq .Brand.Status "enabled"}}确定停用该品牌吗？停用后新建机会点不能再选它。{{else}}确定启用该品牌吗？{{end}}">
+						{{.CsrfTokenHtml}}
+						<input type="hidden" name="status" value="{{if eq .Brand.Status "enabled"}}disabled{{else}}enabled{{end}}">
+						<button class="ui button" type="submit">{{if eq .Brand.Status "enabled"}}停用{{else}}启用{{end}}</button>
+					</form>
+				{{end}}
+				{{if and .CanManageBrand (not .BrandProjectCount) ($.MenuNav.HasPerm "odm:brand:delete")}}
+					<form class="tw-inline" method="post" action="{{AppSubUrl}}/odm/brands/{{.Brand.ID}}/delete" data-odm-confirm="确定删除该品牌吗？删除后不能恢复。">
+						{{.CsrfTokenHtml}}
+						<button class="ui red basic button" type="submit">删除</button>
+					</form>
+				{{end}}
 				<a class="odm-project-back-link" href="{{.ListReturnURL}}">{{svg "octicon-arrow-left"}} 品牌库</a>
 			</div>
 		</div>
@@ -84,7 +97,7 @@
 		</section>
 
 		{{if .BrandProjectCount}}
-			<p class="text grey tw-text-sm">该品牌已被 {{.BrandProjectCount}} 个机会点使用，因此不能物理删除；如需停用，请在品牌编辑页调整状态。</p>
+			<p class="text grey tw-text-sm">该品牌已被 {{.BrandProjectCount}} 个机会点使用，因此不能物理删除；如需停用，请使用页头的「停用」。</p>
 		{{end}}
 	</div>
 </main>

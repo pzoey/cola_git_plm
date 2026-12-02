@@ -57,3 +57,14 @@ func renderPermNoAccess(ctx *context.Context, perms string) {
 	ctx.Data["NoAccessPermsName"] = name
 	ctx.HTML(http.StatusForbidden, tplMenuNoAccess)
 }
+
+// hasPerm reports whether the signed-in account holds one button permission in
+// the current request. Handlers use it for a field level rule inside a form
+// whose route is already guarded by another identifier.
+func hasPerm(ctx *context.Context, perms string) bool {
+	nav, _ := ctx.Data["MenuNav"].(*odm_service.Navigation)
+	if nav == nil {
+		nav = odm_service.BuildNavigation(ctx, ctx.Doer, ctx.Req.URL.Path)
+	}
+	return nav.HasPerm(perms)
+}

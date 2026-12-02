@@ -78,12 +78,18 @@ func init() {
 		menuButton{"issue-create", "创建关联 Issue"},
 	)
 	registerMenuButtons("customer",
+		menuButton{"add", "新增客户"},
+		menuButton{"edit", "编辑客户资料"},
+		menuButton{"status", "启用或停用客户"},
+		menuButton{"delete", "删除客户"},
 		menuButton{"owner-change", "变更客户负责人"},
 		menuButton{"team-manage", "管理客户团队"},
 	)
 	registerMenuButtons("brand",
 		menuButton{"add", "新增品牌"},
 		menuButton{"edit", "编辑品牌"},
+		menuButton{"status", "启用或停用品牌"},
+		menuButton{"delete", "删除品牌"},
 	)
 	registerMenuButtons("product",
 		menuButton{"add", "新建、升级或派生产品"},
@@ -102,6 +108,9 @@ func init() {
 	registerMenuButtons("material",
 		menuButton{"add", "新增物料"},
 		menuButton{"edit", "编辑物料"},
+		menuButton{"purchase-price", "查看和维护采购价、保质期、最小采购量、贮存条件"},
+		menuButton{"status", "启用或停用物料"},
+		menuButton{"delete", "删除物料"},
 		menuButton{"album-edit", "上传和维护相册"},
 		menuButton{"album-delete", "删除相册图片或视频"},
 		menuButton{"inquiry-add", "发起询价"},

@@ -6,163 +6,14 @@ package odm
 import (
 	"encoding/json"
 	"fmt"
-	"net/http"
 	"strconv"
 	"strings"
 
 	odm_model "gitea.dev/models/odm"
 	"gitea.dev/modules/setting"
-	"gitea.dev/modules/templates"
 	"gitea.dev/services/context"
 	odm_service "gitea.dev/services/odm"
-
-	"gitea.dev/modules/log"
 )
-
-const (
-	tplMaterialList templates.TplName = "admin/odm/material_list"
-	tplMaterialEdit templates.TplName = "admin/odm/material_edit"
-)
-
-// MaterialList renders the material management page.
-func MaterialList(ctx *context.Context) {
-	page := ctx.FormInt("page")
-	if page <= 0 {
-		page = 1
-	}
-
-	pageSize := setting.UI.Admin.UserPagingNum
-	if pageSize <= 0 {
-		pageSize = 20
-	}
-
-	keyword := ctx.FormTrim("q")
-	status := ctx.FormTrim("status")
-	categoryID := ctx.FormInt64("category_id")
-	supplierID := ctx.FormInt64("supplier_id")
-
-	if status != "" && status != "enabled" && status != "disabled" {
-		status = ""
-	}
-
-	materials, total, err := odm_service.ListMaterialsForUser(
-		ctx,
-		ctx.Doer,
-		odm_model.MaterialListOptions{
-			Keyword:    keyword,
-			Status:     status,
-			CategoryID: categoryID,
-			SupplierID: supplierID,
-			Page:       page,
-			PageSize:   pageSize,
-		},
-	)
-	if err != nil {
-		ctx.ServerErrorAuto(err)
-		return
-	}
-
-	categories, _, err := odm_service.ListCategories(
-		ctx,
-		odm_model.CategoryListOptions{
-			Status:   "enabled",
-			Page:     1,
-			PageSize: 1000,
-		},
-	)
-	if err != nil {
-		ctx.ServerErrorAuto(err)
-		return
-	}
-
-	suppliers, _, err := odm_service.ListSuppliersForUser(
-		ctx,
-		ctx.Doer,
-		odm_model.SupplierListOptions{
-			Status:   "enabled",
-			Page:     1,
-			PageSize: 1000,
-		},
-	)
-	if err != nil {
-		ctx.ServerErrorAuto(err)
-		return
-	}
-
-	ctx.Data["Title"] = "物料管理"
-	ctx.Data["Materials"] = materials
-	ctx.Data["Categories"] = categories
-	ctx.Data["Suppliers"] = suppliers
-	ctx.Data["Keyword"] = keyword
-	ctx.Data["Status"] = status
-	ctx.Data["CategoryID"] = categoryID
-	ctx.Data["SupplierID"] = supplierID
-	ctx.Data["Total"] = total
-	ctx.Data["PageIsAdminODMMaterials"] = true
-
-	ctx.Data["Page"] = context.NewPagerBuilder(ctx).
-		TotalCount(total).
-		PerPageLimit(pageSize).
-		CurPage(page).
-		Build()
-
-	ctx.HTML(http.StatusOK, tplMaterialList)
-}
-
-// MaterialNew renders the material creation page.
-func MaterialNew(ctx *context.Context) {
-	categoryID := ctx.FormInt64("category_id")
-
-	log.Info(
-		"ODM MaterialNew: URL=%s, categoryID=%d",
-		ctx.Req.URL.String(),
-		categoryID,
-	)
-
-	if err := loadMaterialEditData(ctx, nil, categoryID); err != nil {
-		ctx.ServerErrorAuto(err)
-		return
-	}
-
-	ctx.Data["Title"] = "新增物料"
-	ctx.Data["SelectedCategoryID"] = categoryID
-	ctx.Data["PageIsAdminODMMaterials"] = true
-	ctx.Data["ApprovalSubmitToken"] = odm_service.NewApprovalTraceID()
-
-	ctx.HTML(http.StatusOK, tplMaterialEdit)
-}
-
-// MaterialEdit renders the material editing page.
-func MaterialEdit(ctx *context.Context) {
-	id := ctx.PathParamInt64("id")
-	if id <= 0 {
-		ctx.NotFound()
-		return
-	}
-
-	material, err := odm_service.GetMaterialForUser(ctx, ctx.Doer, id)
-	if err != nil {
-		ctx.NotFound()
-		return
-	}
-
-	categoryID := ctx.FormInt64("category_id")
-	if categoryID <= 0 {
-		categoryID = material.CategoryID
-	}
-
-	if err := loadMaterialEditData(ctx, material, categoryID); err != nil {
-		ctx.ServerErrorAuto(err)
-		return
-	}
-
-	ctx.Data["Title"] = "编辑物料"
-	ctx.Data["Material"] = material
-	ctx.Data["SelectedCategoryID"] = categoryID
-	ctx.Data["PageIsAdminODMMaterials"] = true
-
-	ctx.HTML(http.StatusOK, tplMaterialEdit)
-}
 
 // loadMaterialEditData loads categories, suppliers and dynamic attributes.
 
@@ -242,7 +93,6 @@ func loadMaterialEditData(
 
 	if selectedCategoryID <= 0 {
 		ctx.Data["MaterialAttributeFields"] = []odm_service.WizardAttribute{}
-		ctx.Data["PageIsAdminODMMaterials"] = true
 		return attachMaterialCategoryOwner(ctx, 0)
 	}
 
@@ -268,8 +118,6 @@ func loadMaterialEditData(
 	}
 	ctx.Data["MaterialAttributeFields"] = fields
 
-	ctx.Data["PageIsAdminODMMaterials"] = true
-
 	if err := attachMaterialSchemaForm(ctx, material, selectedCategoryID); err != nil {
 		return err
 	}
@@ -277,108 +125,45 @@ func loadMaterialEditData(
 	return attachMaterialCategoryOwner(ctx, selectedCategoryID)
 }
 
-// MaterialCreate handles material creation.
-func MaterialCreate(ctx *context.Context) {
-	var material *odm_model.Material
-	input, err := readMaterialInput(ctx)
-	if err == nil {
-		material, err = odm_service.CreateMaterial(ctx, input)
-	}
-	if err != nil {
-		renderMaterialInputError(ctx, nil, input, err)
-		return
-	}
-	reportApprovalStatus(ctx, "物料创建成功", material.IsApproved)
-	ctx.Redirect(setting.AppSubURL + "/-/admin/odm/materials")
-}
-
-func MaterialUpdate(ctx *context.Context) {
-	id := ctx.PathParamInt64("id")
-	material, err := odm_service.GetMaterialForUser(ctx, ctx.Doer, id)
-	if err != nil {
-		ctx.NotFound()
-		return
-	}
-	input, err := readMaterialInput(ctx)
-	if err == nil {
-		err = odm_service.UpdateMaterial(ctx, id, input)
-	}
-	if err != nil {
-		renderMaterialInputError(ctx, material, input, err)
-		return
-	}
-	ctx.Flash.Success("物料更新成功")
-	ctx.Redirect(setting.AppSubURL + "/-/admin/odm/materials")
-}
-
-func renderMaterialInputError(ctx *context.Context, original *odm_model.Material, input odm_service.MaterialInput, inputErr error) {
-	material := &odm_model.Material{
-		MaterialCode: input.MaterialCode, MaterialName: input.MaterialName, CategoryID: input.CategoryID,
-		Specification: input.Specification, Unit: input.Unit, SupplierID: input.SupplierID,
-		SupplierMaterialCode: input.SupplierMaterialCode, Brand: input.Brand, ShelfLifeDays: input.ShelfLifeDays,
-		PurchasePrice: input.PurchasePrice, Currency: input.Currency, MinPurchaseQty: input.MinPurchaseQty,
-		StorageCondition: input.StorageCondition, Status: input.Status, Remark: input.Remark,
-		SchemaVersion: input.SchemaVersion, ExtJSON: input.ExtJSON,
-	}
-	if original != nil {
-		material.ID = original.ID
-		material.MaterialCode = original.MaterialCode
-		material.SchemaVersion = original.SchemaVersion
-		material.ExtJSON = original.ExtJSON
-		if input.CategoryID == original.CategoryID && original.SchemaVersion > 0 {
-			material.SchemaVersion = original.SchemaVersion
-			material.ExtJSON = original.ExtJSON
-		}
-	}
-	ctx.Data["ErrorMsg"] = inputErr.Error()
-	if err := loadMaterialEditData(ctx, material, input.CategoryID, input.Attributes); err != nil {
-		ctx.ServerErrorAuto(err)
-		return
-	}
-	ctx.Data["Material"] = material
-	ctx.Data["SelectedCategoryID"] = input.CategoryID
-	ctx.Data["Title"] = "维护物料"
-	ctx.HTML(http.StatusOK, tplMaterialEdit)
-}
-
-// MaterialUpdateStatus handles material status changes.
+// MaterialUpdateStatus enables or disables one material from its detail page.
 func MaterialUpdateStatus(ctx *context.Context) {
 	id := ctx.PathParamInt64("id")
 	if id <= 0 {
 		ctx.NotFound()
 		return
 	}
-
-	if err := odm_service.SetMaterialStatus(
-		ctx,
-		id,
-		ctx.FormTrim("status"),
-	); err != nil {
-		ctx.Flash.Error(err.Error(), true)
-		ctx.Redirect(setting.AppSubURL + "/-/admin/odm/materials")
+	if _, err := odm_service.GetMaterialForUser(ctx, ctx.Doer, id); err != nil {
+		ctx.NotFound()
 		return
 	}
-
+	if err := odm_service.SetMaterialStatus(ctx, id, ctx.FormTrim("status")); err != nil {
+		ctx.Flash.Error(err.Error())
+		ctx.Redirect(materialURL(id))
+		return
+	}
 	ctx.Flash.Success("物料状态更新成功")
-	ctx.Redirect(setting.AppSubURL + "/-/admin/odm/materials")
+	ctx.Redirect(materialURL(id))
 }
 
-// MaterialDelete handles material deletion.
+// MaterialDelete removes one material; the service refuses a material that a
+// BOM, an inquiry or a product still references.
 func MaterialDelete(ctx *context.Context) {
 	id := ctx.PathParamInt64("id")
 	if id <= 0 {
 		ctx.NotFound()
 		return
 	}
-
-	if err := odm_service.RemoveMaterial(ctx, id); err != nil {
-		ctx.Flash.Error(err.Error(), true)
-		ctx.Redirect(setting.AppSubURL + "/-/admin/odm/materials")
+	if _, err := odm_service.GetMaterialForUser(ctx, ctx.Doer, id); err != nil {
+		ctx.NotFound()
 		return
 	}
-
+	if err := odm_service.RemoveMaterial(ctx, id); err != nil {
+		ctx.Flash.Error(err.Error())
+		ctx.Redirect(materialURL(id))
+		return
+	}
 	ctx.Flash.Success("物料删除成功")
-	ctx.Redirect(setting.AppSubURL + "/-/admin/odm/materials")
+	ctx.Redirect(setting.AppSubURL + "/odm/materials")
 }
 
 // readMaterialInput reads the material form.

@@ -20,53 +20,10 @@ import (
 )
 
 const (
-	tplAdminCustomerList templates.TplName = "admin/odm/customer_list"
-	tplAdminCustomerEdit templates.TplName = "admin/odm/customer_edit"
-	tplCustomerList      templates.TplName = "odm/customer_list"
-	tplCustomerDetail    templates.TplName = "odm/customer_detail"
+	tplCustomerForm   templates.TplName = "odm/customer_form"
+	tplCustomerList   templates.TplName = "odm/customer_list"
+	tplCustomerDetail templates.TplName = "odm/customer_detail"
 )
-
-func CustomerList(ctx *context.Context) {
-	page := ctx.FormInt("page")
-	if page <= 0 {
-		page = 1
-	}
-	pageSize := setting.UI.Admin.UserPagingNum
-	if pageSize <= 0 {
-		pageSize = 20
-	}
-
-	keyword := ctx.FormTrim("q")
-	status := ctx.FormTrim("status")
-	if status != "" && status != "enabled" && status != "disabled" {
-		status = ""
-	}
-
-	customers, total, err := odm_service.ListCustomersForUser(ctx, ctx.Doer, odm_model.CustomerListOptions{
-		Keyword:  keyword,
-		Status:   status,
-		Page:     page,
-		PageSize: pageSize,
-	})
-	if err != nil {
-		ctx.ServerErrorAuto(err)
-		return
-	}
-
-	ctx.Data["Title"] = "客户管理"
-	ctx.Data["PageIsODMCustomers"] = true
-	ctx.Data["Customers"] = customers
-	ctx.Data["Keyword"] = keyword
-	ctx.Data["Status"] = status
-	ctx.Data["Total"] = total
-	ctx.Data["PageIsAdminODMCustomers"] = true
-	ctx.Data["Page"] = context.NewPagerBuilder(ctx).
-		TotalCount(total).
-		PerPageLimit(pageSize).
-		CurPage(page).
-		Build()
-	ctx.HTML(http.StatusOK, tplAdminCustomerList)
-}
 
 func CustomerNew(ctx *context.Context) {
 	if !loadCustomerUsers(ctx, 0) {
@@ -76,8 +33,7 @@ func CustomerNew(ctx *context.Context) {
 	ctx.Data["Title"] = "新增客户"
 	ctx.Data["ApprovalSubmitToken"] = odm_service.NewApprovalTraceID()
 	ctx.Data["PageIsODMCustomers"] = true
-	ctx.Data["PageIsAdminODMCustomers"] = true
-	ctx.HTML(http.StatusOK, tplAdminCustomerEdit)
+	ctx.HTML(http.StatusOK, tplCustomerForm)
 }
 
 func CustomerEdit(ctx *context.Context) {
@@ -98,19 +54,20 @@ func CustomerEdit(ctx *context.Context) {
 	if !loadCustomerUsers(ctx, customer.OwnerID) {
 		return
 	}
-	ctx.Data["PageIsAdminODMCustomers"] = true
-	ctx.HTML(http.StatusOK, tplAdminCustomerEdit)
+	ctx.HTML(http.StatusOK, tplCustomerForm)
 }
 
 func CustomerCreate(ctx *context.Context) {
 	input := readCustomerInput(ctx)
+	// Enabling or disabling is a separate operation with its own permission.
+	input.Status = "enabled"
 	result, err := odm_service.CreateCustomer(ctx, ctx.Doer, input)
 	if err != nil {
 		renderCustomerInputError(ctx, nil, input, err)
 		return
 	}
 	reportApprovalResult(ctx, "客户创建成功", result)
-	ctx.Redirect(setting.AppSubURL + "/-/admin/odm/customers")
+	ctx.Redirect(setting.AppSubURL + "/odm/customers")
 }
 
 func CustomerUpdate(ctx *context.Context) {
@@ -125,42 +82,59 @@ func CustomerUpdate(ctx *context.Context) {
 		return
 	}
 	input := readCustomerInput(ctx)
+	// The edit form never changes the status; that needs odm:customer:status.
+	input.Status = customer.Status
 	if err := odm_service.UpdateCustomer(ctx, ctx.Doer, id, input); err != nil {
 		renderCustomerInputError(ctx, customer, input, err)
 		return
 	}
 	ctx.Flash.Success("客户更新成功")
-	ctx.Redirect(setting.AppSubURL + "/-/admin/odm/customers")
+	ctx.Redirect(customerDetailURL(id))
 }
 
+func customerDetailURL(id int64) string {
+	return setting.AppSubURL + "/odm/customers/" + strconv.FormatInt(id, 10)
+}
+
+// CustomerUpdateStatus enables or disables one customer the caller may read.
 func CustomerUpdateStatus(ctx *context.Context) {
 	id := ctx.PathParamInt64("id")
 	if id <= 0 {
 		ctx.NotFound()
 		return
 	}
+	if _, err := odm_service.GetCustomerForUser(ctx, ctx.Doer, id); err != nil {
+		ctx.NotFound()
+		return
+	}
 	if err := odm_service.SetCustomerStatus(ctx, id, ctx.FormTrim("status")); err != nil {
-		ctx.Flash.Error(err.Error(), true)
-		ctx.Redirect(setting.AppSubURL + "/-/admin/odm/customers")
+		ctx.Flash.Error(err.Error())
+		ctx.Redirect(customerDetailURL(id))
 		return
 	}
 	ctx.Flash.Success("客户状态更新成功")
-	ctx.Redirect(setting.AppSubURL + "/-/admin/odm/customers")
+	ctx.Redirect(customerDetailURL(id))
 }
 
+// CustomerDelete removes one customer the caller may read; the service refuses
+// a customer that opportunities or work items still reference.
 func CustomerDelete(ctx *context.Context) {
 	id := ctx.PathParamInt64("id")
 	if id <= 0 {
 		ctx.NotFound()
 		return
 	}
+	if _, err := odm_service.GetCustomerForUser(ctx, ctx.Doer, id); err != nil {
+		ctx.NotFound()
+		return
+	}
 	if err := odm_service.RemoveCustomer(ctx, ctx.Doer, id); err != nil {
-		ctx.Flash.Error(err.Error(), true)
-		ctx.Redirect(setting.AppSubURL + "/-/admin/odm/customers")
+		ctx.Flash.Error(err.Error())
+		ctx.Redirect(customerDetailURL(id))
 		return
 	}
 	ctx.Flash.Success("客户删除成功")
-	ctx.Redirect(setting.AppSubURL + "/-/admin/odm/customers")
+	ctx.Redirect(setting.AppSubURL + "/odm/customers")
 }
 
 func readCustomerInput(ctx *context.Context) odm_service.CustomerInput {
@@ -359,17 +333,20 @@ func CustomerSearchCandidates(ctx *context.Context) {
 }
 
 func renderCustomerInputError(ctx *context.Context, original *odm_model.Customer, input odm_service.CustomerInput, inputErr error) {
-	ctx.Data["Title"], ctx.Data["PageIsAdminODMCustomers"] = "维护客户", true
+	ctx.Data["Title"] = "维护客户"
 	ctx.Data["Customer"], ctx.Data["CustomerForm"] = original, input
 	if original != nil {
 		input.CustomerCode = original.CustomerCode
 		ctx.Data["CustomerForm"] = input
 	}
 	ctx.Data["ErrorMsg"] = inputErr.Error()
+	if original == nil {
+		ctx.Data["ApprovalSubmitToken"] = input.SubmitToken
+	}
 	if !loadCustomerUsers(ctx, input.OwnerID) {
 		return
 	}
-	ctx.HTML(http.StatusOK, tplAdminCustomerEdit)
+	ctx.HTML(http.StatusOK, tplCustomerForm)
 }
 
 // Reuse the system user search and standard searchable dropdown. Inactive,

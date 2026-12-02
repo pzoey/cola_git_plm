@@ -16,11 +16,9 @@ import (
 )
 
 const (
-	tplAdminBrandList templates.TplName = "admin/odm/brand_list"
-	tplAdminBrandEdit templates.TplName = "admin/odm/brand_edit"
-	tplBrandList      templates.TplName = "odm/brand_list"
-	tplBrandDetail    templates.TplName = "odm/brand_detail"
-	tplBrandEdit      templates.TplName = "odm/brand_edit"
+	tplBrandList   templates.TplName = "odm/brand_list"
+	tplBrandDetail templates.TplName = "odm/brand_detail"
+	tplBrandEdit   templates.TplName = "odm/brand_edit"
 )
 
 const brandPageSize = 20
@@ -88,7 +86,7 @@ func loadBrandFormCustomers(ctx *context.Context, selectedID int64) bool {
 	return true
 }
 
-func renderBrandListPage(ctx *context.Context, admin bool) {
+func renderBrandListPage(ctx *context.Context) {
 	page := ctx.FormInt("page")
 	if page <= 0 {
 		page = 1
@@ -135,23 +133,13 @@ func renderBrandListPage(ctx *context.Context, admin bool) {
 		CurPage(page).
 		Build()
 
-	if admin {
-		ctx.Data["PageIsAdminODMBrands"] = true
-		ctx.HTML(http.StatusOK, tplAdminBrandList)
-		return
-	}
 	rememberListQuery(ctx, "/odm/brands", listReturnCookieBrands)
 	ctx.HTML(http.StatusOK, tplBrandList)
 }
 
 // BrandList is the signed-in brand library.
 func BrandList(ctx *context.Context) {
-	renderBrandListPage(ctx, false)
-}
-
-// AdminBrandList is the administrator brand maintenance list.
-func AdminBrandList(ctx *context.Context) {
-	renderBrandListPage(ctx, true)
+	renderBrandListPage(ctx)
 }
 
 // BrandDetail shows one brand and the opportunities that reference it.
@@ -196,7 +184,7 @@ func loadBrandForView(ctx *context.Context) (*odm_model.Brand, bool) {
 // BrandEdit renders the front brand form for customer master-data managers.
 func BrandEdit(ctx *context.Context) {
 	if !odm_service.CanManageBrand(ctx.Doer) {
-		ctx.Flash.Error(odm_service.ErrBrandPermission.Error(), true)
+		ctx.Flash.Error(odm_service.ErrBrandPermission.Error())
 		ctx.Redirect(setting.AppSubURL + "/odm/brands")
 		return
 	}
@@ -223,7 +211,7 @@ func BrandUpdate(ctx *context.Context) {
 	input := readBrandInput(ctx)
 	if err := odm_service.UpdateBrand(ctx, ctx.Doer, brand.ID, input); err != nil {
 		if errors.Is(err, odm_service.ErrBrandPermission) {
-			ctx.Flash.Error(err.Error(), true)
+			ctx.Flash.Error(err.Error())
 			ctx.Redirect(setting.AppSubURL + "/odm/brands")
 			return
 		}
@@ -237,7 +225,7 @@ func BrandUpdate(ctx *context.Context) {
 // BrandNew renders the front-office brand create form.
 func BrandNew(ctx *context.Context) {
 	if !odm_service.CanCreateBrand(ctx.Doer) {
-		ctx.Flash.Error(odm_service.ErrBrandPermission.Error(), true)
+		ctx.Flash.Error(odm_service.ErrBrandPermission.Error())
 		ctx.Redirect(setting.AppSubURL + "/odm/brands")
 		return
 	}
@@ -253,7 +241,7 @@ func BrandCreate(ctx *context.Context) {
 	brand, err := odm_service.CreateBrand(ctx, ctx.Doer, input)
 	if err != nil {
 		if errors.Is(err, odm_service.ErrBrandPermission) {
-			ctx.Flash.Error(err.Error(), true)
+			ctx.Flash.Error(err.Error())
 			ctx.Redirect(setting.AppSubURL + "/odm/brands")
 			return
 		}
@@ -303,96 +291,41 @@ func BrandInlineCreate(ctx *context.Context) {
 	})
 }
 
-func AdminBrandNew(ctx *context.Context) {
-	renderBrandEditPage(ctx, tplAdminBrandEdit, nil, odm_service.BrandInput{Status: odm_model.BrandStatusEnabled}, "")
-}
-
-func AdminBrandCreate(ctx *context.Context) {
-	input := readBrandInput(ctx)
-	brand, err := odm_service.CreateBrand(ctx, ctx.Doer, input)
-	if err != nil {
-		renderBrandEditPage(ctx, tplAdminBrandEdit, nil, input, err.Error())
+// BrandUpdateStatus enables or disables one brand from its detail page.
+func BrandUpdateStatus(ctx *context.Context) {
+	brand, ok := loadBrandForView(ctx)
+	if !ok {
 		return
 	}
-	reportApprovalStatus(ctx, "品牌「"+brand.BrandName+"」创建成功", brand.IsApproved)
-	ctx.Redirect(setting.AppSubURL + "/-/admin/odm/brands")
-}
-
-func AdminBrandEdit(ctx *context.Context) {
-	id := ctx.PathParamInt64("id")
-	if id <= 0 {
-		ctx.NotFound()
-		return
-	}
-	brand, err := odm_service.GetBrandForUser(ctx, ctx.Doer, id)
-	if err != nil {
-		ctx.NotFound()
-		return
-	}
-	renderBrandEditPage(ctx, tplAdminBrandEdit, brand, odm_service.BrandInput{
-		CustomerID:  brand.CustomerID,
-		BrandName:   brand.BrandName,
-		Description: brand.Description,
-		LogoURL:     brand.LogoURL,
-		Status:      brand.Status,
-		Positioning: brand.Positioning,
-	}, "")
-}
-
-func AdminBrandUpdate(ctx *context.Context) {
-	id := ctx.PathParamInt64("id")
-	if id <= 0 {
-		ctx.NotFound()
-		return
-	}
-	brand, err := odm_service.GetBrandForUser(ctx, ctx.Doer, id)
-	if err != nil {
-		ctx.NotFound()
-		return
-	}
-	input := readBrandInput(ctx)
-	if err := odm_service.UpdateBrand(ctx, ctx.Doer, id, input); err != nil {
-		if errors.Is(err, odm_service.ErrBrandPermission) {
-			ctx.Flash.Error(err.Error(), true)
-			ctx.Redirect(setting.AppSubURL + "/-/admin/odm/brands")
-			return
-		}
-		renderBrandEditPage(ctx, tplAdminBrandEdit, brand, input, err.Error())
-		return
-	}
-	ctx.Flash.Success("品牌已更新")
-	ctx.Redirect(setting.AppSubURL + "/-/admin/odm/brands")
-}
-
-func AdminBrandUpdateStatus(ctx *context.Context) {
-	err := odm_service.SetBrandStatus(ctx, ctx.Doer, ctx.PathParamInt64("id"), ctx.FormTrim("status"))
-	if err != nil {
-		ctx.Flash.Error(err.Error(), true)
-		ctx.Redirect(setting.AppSubURL + "/-/admin/odm/brands")
+	detailURL := setting.AppSubURL + "/odm/brands/" + strconv.FormatInt(brand.ID, 10)
+	if err := odm_service.SetBrandStatus(ctx, ctx.Doer, brand.ID, ctx.FormTrim("status")); err != nil {
+		ctx.Flash.Error(err.Error())
+		ctx.Redirect(detailURL)
 		return
 	}
 	ctx.Flash.Success("品牌状态更新成功")
-	ctx.Redirect(setting.AppSubURL + "/-/admin/odm/brands")
+	ctx.Redirect(detailURL)
 }
 
-func AdminBrandDelete(ctx *context.Context) {
-	err := odm_service.RemoveBrand(ctx, ctx.Doer, ctx.PathParamInt64("id"))
-	if err != nil {
-		ctx.Flash.Error(err.Error(), true)
-		ctx.Redirect(setting.AppSubURL + "/-/admin/odm/brands")
+// BrandDelete removes one brand that no opportunity references.
+func BrandDelete(ctx *context.Context) {
+	brand, ok := loadBrandForView(ctx)
+	if !ok {
+		return
+	}
+	if err := odm_service.RemoveBrand(ctx, ctx.Doer, brand.ID); err != nil {
+		ctx.Flash.Error(err.Error())
+		ctx.Redirect(setting.AppSubURL + "/odm/brands/" + strconv.FormatInt(brand.ID, 10))
 		return
 	}
 	ctx.Flash.Success("品牌删除成功")
-	ctx.Redirect(setting.AppSubURL + "/-/admin/odm/brands")
+	ctx.Redirect(setting.AppSubURL + "/odm/brands")
 }
 
 func renderBrandEditPage(ctx *context.Context, tpl templates.TplName, brand *odm_model.Brand, input odm_service.BrandInput, errorMsg string) {
 	ctx.Data["Brand"], ctx.Data["BrandForm"], ctx.Data["ErrorMsg"] = brand, input, errorMsg
 	ctx.Data["PageIsODMBrands"] = true
 	ctx.Data["BrandPositionings"] = odm_model.BrandPositionings
-	if tpl == tplAdminBrandEdit {
-		ctx.Data["PageIsAdminODMBrands"] = true
-	}
 	if brand != nil {
 		ctx.Data["Title"] = "维护品牌 · " + brand.BrandName
 		references, err := odm_model.CountProjectsByBrand(ctx, brand.ID)

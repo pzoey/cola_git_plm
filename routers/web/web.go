@@ -630,8 +630,16 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 	m.Post("/odm/products/{id}/workspace/materials/cancel", reqSignIn, odm.ReqPerm("odm:product:workspace-edit"), odm.WorkspaceMaterialCancel)
 	m.Post("/odm/products/{id}/workspace/task", reqSignIn, odm.ReqPerm("odm:product:workspace-edit"), odm.WorkspaceTaskLink)
 	m.Get("/odm/materials/{id}", reqSignIn, odm.FrontMaterialDetail)
+	m.Post("/odm/materials/{id}/status", reqSignIn, odm.ReqPerm("odm:material:status"), odm.MaterialUpdateStatus)
+	m.Post("/odm/materials/{id}/delete", reqSignIn, odm.ReqPerm("odm:material:delete"), odm.MaterialDelete)
 	m.Get("/odm/customers", reqSignIn, odm.FrontCustomerList)
 	m.Get("/odm/customers/search", reqSignIn, odm.CustomerSearchCandidates)
+	m.Get("/odm/customers/new", reqSignIn, odm.ReqPerm("odm:customer:add"), odm.CustomerNew)
+	m.Post("/odm/customers/new", reqSignIn, odm.ReqPerm("odm:customer:add"), odm.CustomerCreate)
+	m.Get("/odm/customers/{id}/edit", reqSignIn, odm.ReqPerm("odm:customer:edit"), odm.CustomerEdit)
+	m.Post("/odm/customers/{id}/edit", reqSignIn, odm.ReqPerm("odm:customer:edit"), odm.CustomerUpdate)
+	m.Post("/odm/customers/{id}/status", reqSignIn, odm.ReqPerm("odm:customer:status"), odm.CustomerUpdateStatus)
+	m.Post("/odm/customers/{id}/delete", reqSignIn, odm.ReqPerm("odm:customer:delete"), odm.CustomerDelete)
 	m.Get("/odm/customers/{id}", reqSignIn, odm.FrontCustomerDetail)
 	m.Post("/odm/customers/{id}/owner", reqSignIn, odm.ReqPerm("odm:customer:owner-change"), odm.CustomerOwnerUpdate)
 	m.Post("/odm/customers/{id}/team/members", reqSignIn, odm.ReqPerm("odm:customer:team-manage"), odm.CustomerTeamMemberAdd)
@@ -646,6 +654,8 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 	m.Get("/odm/brands/{id}", reqSignIn, odm.BrandDetail)
 	m.Get("/odm/brands/{id}/edit", reqSignIn, odm.ReqPerm("odm:brand:edit"), odm.BrandEdit)
 	m.Post("/odm/brands/{id}/edit", reqSignIn, odm.ReqPerm("odm:brand:edit"), odm.BrandUpdate)
+	m.Post("/odm/brands/{id}/status", reqSignIn, odm.ReqPerm("odm:brand:status"), odm.BrandUpdateStatus)
+	m.Post("/odm/brands/{id}/delete", reqSignIn, odm.ReqPerm("odm:brand:delete"), odm.BrandDelete)
 	m.Get("/odm/tasks", reqSignIn, odm.FrontTaskList)
 	m.Get("/odm/tasks/new", reqSignIn, odm.ReqPerm("odm:task:add"), odm.TaskNew)
 	m.Post("/odm/tasks", reqSignIn, odm.ReqPerm("odm:task:add"), odm.TaskCreate)
@@ -1236,32 +1246,14 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 		m.Post("/categories/{id}/attributes", odm.CategoryAttributeCreate)
 		m.Post("/categories/{id}/attributes/delete", odm.CategoryAttributeDelete)
 
-		// Material management
-		m.Get("/materials", odm.MaterialList)
-		m.Get("/materials/new", odm.MaterialNew)
-		m.Post("/materials/new", odm.MaterialCreate)
-		m.Get("/materials/{id}/edit", odm.MaterialEdit)
-		m.Post("/materials/{id}/edit", odm.MaterialUpdate)
-		m.Post("/materials/{id}/status", odm.MaterialUpdateStatus)
-		m.Post("/materials/{id}/delete", odm.MaterialDelete)
-
-		// Customer management
-		m.Get("/customers", odm.CustomerList)
-		m.Get("/customers/new", odm.CustomerNew)
-		m.Post("/customers/new", odm.CustomerCreate)
-		m.Get("/customers/{id}/edit", odm.CustomerEdit)
-		m.Post("/customers/{id}/edit", odm.CustomerUpdate)
-		m.Post("/customers/{id}/status", odm.CustomerUpdateStatus)
-		m.Post("/customers/{id}/delete", odm.CustomerDelete)
-
-		// Brand management
-		m.Get("/brands", odm.AdminBrandList)
-		m.Get("/brands/new", odm.AdminBrandNew)
-		m.Post("/brands/new", odm.AdminBrandCreate)
-		m.Get("/brands/{id}/edit", odm.AdminBrandEdit)
-		m.Post("/brands/{id}/edit", odm.AdminBrandUpdate)
-		m.Post("/brands/{id}/status", odm.AdminBrandUpdateStatus)
-		m.Post("/brands/{id}/delete", odm.AdminBrandDelete)
+		// Materials, customers and brands moved to the front end; the old
+		// admin addresses answer with a redirect to the new pages.
+		m.Get("/materials", odm.AdminLegacyRedirect)
+		m.Get("/materials/*", odm.AdminLegacyRedirect)
+		m.Get("/customers", odm.AdminLegacyRedirect)
+		m.Get("/customers/*", odm.AdminLegacyRedirect)
+		m.Get("/brands", odm.AdminLegacyRedirect)
+		m.Get("/brands/*", odm.AdminLegacyRedirect)
 
 		// Supplier management
 		m.Get("/suppliers", odm.SupplierList)
