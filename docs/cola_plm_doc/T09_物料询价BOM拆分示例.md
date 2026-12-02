@@ -4,7 +4,7 @@
 
 ## 1. 任务分类与 Schema
 
-后台「任务分类」新建 `material_quote`（名称「物料询价」）。在 `/-/admin/odm/schemas` 为该分类新建草稿，粘贴下面的 Schema，校验 → 发布 → 设为当前版本：
+后台「任务分类」新建 `material_quote`（名称「物料询价」）。在 `/odm/schemas` 为该分类新建草稿，粘贴下面的 Schema，校验 → 发布 → 设为当前版本：
 
 ```json
 {
