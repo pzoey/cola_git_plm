@@ -20,9 +20,10 @@ const tplMenuNoAccess = "odm/no_access"
 // the toggle in base/odm_sidebar writes it without reloading the page.
 const odmSidebarCookie = "odm_sidebar"
 
-// publishSideMenu hands the business group of the current page to base/head and
-// base/footer, which wrap the page in the side menu layout. Pages outside a
-// business group (workbench, admin, mail,「美源车间」) get nothing.
+// publishSideMenu hands the side menu group of the current page to base/head
+// and base/footer, which wrap the page in the side menu layout. Pages outside
+// a side-menu group (workbench, /-/admin, mail,「美源车间」) get nothing; the
+// 「系统管理」pages under /odm use the same side menu as the business groups.
 func publishSideMenu(ctx *context.Context, nav *odm_service.Navigation) {
 	side := nav.SideGroup()
 	if side == nil {

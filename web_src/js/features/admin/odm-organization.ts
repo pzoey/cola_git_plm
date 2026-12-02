@@ -119,7 +119,7 @@ export function initODMOrganization() {
   }
 
   function selectionChanged() {
-    selectAll.disabled = organizationReadOnly || people.length === 0;
+    selectAll.disabled = people.length === 0;
     selectAll.checked = people.length > 0 && people.every((person) => selected.has(person.id));
     selectAll.indeterminate = selected.size > 0 && !selectAll.checked;
     batchButton.disabled = organizationReadOnly || selected.size === 0;
@@ -186,7 +186,6 @@ export function initODMOrganization() {
       const checkbox = document.createElement('input');
       checkbox.type = 'checkbox';
       checkbox.checked = selected.has(person.id);
-      checkbox.disabled = organizationReadOnly;
       checkbox.setAttribute('aria-label', `选择 ${nameOf(person)}`);
       checkbox.addEventListener('change', () => {
         if (checkbox.checked) selected.add(person.id);

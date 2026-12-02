@@ -5,7 +5,6 @@
 	<h1 class="ui header">组织用户管理</h1>
 	<div class="odm-organization-toolbar">
 		<button type="button" class="ui small primary button" data-digital-open{{if not .OrgUsersSiteAdmin}} hidden{{end}}>设置数字员工</button>
-		{{if $.MenuNav.HasPerm "odm:admin_users:resign"}}<button type="button" class="ui small button show-modal" data-modal="#odm-resign-dialog" data-odm-resign-open>办理离职</button>{{end}}
 	</div>
 	<p role="status" data-org-message></p>
 	<div class="odm-organization-layout">
@@ -41,6 +40,7 @@
 				<button class="ui small button">查询</button>
 			</form>
 			<div class="odm-organization-toolbar">
+				{{if $.MenuNav.HasPerm "odm:admin_users:resign"}}<button type="button" class="ui small button show-modal" data-modal="#odm-resign-dialog" data-odm-resign-open>办理离职</button>{{end}}
 				<button type="button" class="ui small primary button" data-org-action="new-person"{{if not $canManage}} disabled{{end}}>新增账户</button>
 				{{if .OrgUsersSiteAdmin}}<a class="ui small basic button" href="{{AppSubUrl}}/-/admin/users/new">高级新建</a>{{end}}
 				<button type="button" class="ui small button" data-org-action="add-existing"{{if not $canManage}} disabled{{end}}>添加已有用户</button>

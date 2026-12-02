@@ -193,19 +193,23 @@ func (n *Navigation) TopGroups() []*NavigationNode {
 	return withoutAvatarMenuNodes(n.Groups)
 }
 
-// SideGroup returns the business group that owns the current page, for the
-// left side menu (T16). Only a sub group of a primary root group qualifies, so
-// the workbench, the admin pages, the mail page and the「美源车间」entry never
-// get a side menu. It returns nil when the current page is not inside such a
-// group or the account holds no page of it. The children are already filtered
-// by the grants and carry the Active flag, so a detail page highlights the
-// list page it belongs to.
+// SideGroup returns the group that owns the current page, for the left side
+// menu (T16). A sub group of a primary root group qualifies, so the workbench
+// (a direct child of「业务应用」), the mail page and the「美源车间」entry never
+// get a side menu. The「系统管理」dropdown is the exception: its pages under
+// /odm (not /-/admin, which already use the admin layout sidebar) also get
+// this side menu, with the current page marked Active. It returns nil when
+// the current page is not inside such a group or the account holds no page of
+// it. The children are already filtered by the grants.
 func (n *Navigation) SideGroup() *NavigationNode {
 	if n == nil || n.ActiveCode == "" {
 		return nil
 	}
 	for _, root := range n.TopGroups() {
 		if root.Presentation != MenuNavPrimary {
+			if root.Code == "system" && root.Active && !navigationActivePageIsAdminPath(root) {
+				return root
+			}
 			continue
 		}
 		for _, child := range root.Children {
@@ -215,6 +219,27 @@ func (n *Navigation) SideGroup() *NavigationNode {
 		}
 	}
 	return nil
+}
+
+// navigationActivePageIsAdminPath reports whether the highlighted page of this
+// group lives under /-/admin and therefore already has the admin sidebar.
+func navigationActivePageIsAdminPath(group *NavigationNode) bool {
+	var walk func(nodes []*NavigationNode) bool
+	walk = func(nodes []*NavigationNode) bool {
+		for _, node := range nodes {
+			if node == nil {
+				continue
+			}
+			if !node.IsGroup && node.Active && isAdminMenuPath(node.Path) {
+				return true
+			}
+			if walk(node.Children) {
+				return true
+			}
+		}
+		return false
+	}
+	return group != nil && walk(group.Children)
 }
 
 // IsActive reports whether the current request belongs to the menu code.

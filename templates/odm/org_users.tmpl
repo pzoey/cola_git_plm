@@ -252,4 +252,51 @@
 })();
 </script>
 {{end}}
+{{/* 不依赖重建前端：钉钉启用时旧版脚本会禁用人员多选框，且行上没有 data-user-id。 */}}
+<script nonce="{{ctx.CspScriptNonce}}">
+(function () {
+	const root = document.querySelector('[data-organization]');
+	if (!root) return;
+	const table = root.querySelector('[data-people-rows]');
+	const selectAll = root.querySelector('[data-org-select-all]');
+	let items = [];
+	const origFetch = window.fetch;
+	window.fetch = function () {
+		const args = arguments;
+		return origFetch.apply(this, args).then(function (resp) {
+			try {
+				const req = args[0];
+				const url = String((req && req.url) || req || '');
+				if (resp.ok && /\/organization\/users(\?|$)/.test(url)) {
+					resp.clone().json().then(function (data) {
+						if (data && Array.isArray(data.items)) items = data.items;
+					}).catch(function () {});
+				}
+			} catch (e) {}
+			return resp;
+		});
+	};
+	const apply = function () {
+		if (!table) return;
+		const boxes = table.querySelectorAll('input[type="checkbox"]');
+		boxes.forEach(function (box) { box.disabled = false; });
+		if (selectAll) selectAll.disabled = boxes.length === 0;
+		const rows = table.querySelectorAll('tr');
+		rows.forEach(function (row) {
+			if (row.dataset.userId) return;
+			const cells = row.cells;
+			if (!cells || cells.length < 3) return;
+			const username = (cells[2].textContent || '').trim();
+			for (let i = 0; i < items.length; i++) {
+				if (items[i] && items[i].name === username) {
+					row.dataset.userId = String(items[i].id);
+					return;
+				}
+			}
+		});
+	};
+	if (table) new MutationObserver(apply).observe(table, {childList: true, subtree: true});
+	apply();
+})();
+</script>
 {{template "base/footer" .}}
