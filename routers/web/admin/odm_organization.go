@@ -12,10 +12,14 @@ import (
 	odm_service "gitea.dev/services/odm"
 )
 
+// ODMOrganization answers the old account management address. The page moved
+// to /odm/org-users and is authorized by the admin_users menu grant.
 func ODMOrganization(ctx *context.Context) {
-	ctx.Data["Title"] = "账户管理"
-	ctx.Data["PageIsAdminUsers"] = true
-	ctx.HTML(http.StatusOK, "admin/odm/organization")
+	target := setting.AppSubURL + "/odm/org-users"
+	if ctx.Req.URL.RawQuery != "" {
+		target += "?" + ctx.Req.URL.RawQuery
+	}
+	ctx.Redirect(target, http.StatusFound)
 }
 
 func ODMDingTalk(ctx *context.Context) {

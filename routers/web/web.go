@@ -555,6 +555,18 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 	m.Post("/odm/projects/batch/owner", reqSignIn, odm.ReqPerm("odm:project:owner-change"), odm.ProjectBatchOwner)
 	// Person picker of the owner change dialogs: active, sign-in allowed staff only.
 	m.Get("/odm/people/search", reqSignIn, odm.StaffSearch)
+	// Organization user page (admin_users), moved out of the admin area. The
+	// menu guard checks the page grant for the page and its data routes;
+	// writes also need odm:admin_users:manage (OrgUsersDataGuard).
+	m.Get("/odm/org-users", reqSignIn, odm.OrgUsersPage)
+	m.Get("/odm/org-users/dingtalk/settings", reqSignIn, odm.OrgUsersDingTalkSettings)
+	m.Group("/odm/org-users/data", func() {
+		org_routes.Register(m, func(handler func(*context.Base)) any {
+			return func(ctx *context.Context) { handler(ctx.Base) }
+		}, true)
+	}, reqSignIn, odm.OrgUsersDataGuard)
+	m.Get("/odm/org-users/{id}/resign", reqSignIn, odm.ReqPerm("odm:admin_users:resign"), odm.OffboardingPreview)
+	m.Post("/odm/org-users/{id}/resign", reqSignIn, odm.ReqPerm("odm:admin_users:resign"), odm.OffboardingSubmit)
 	m.Get("/odm/work-items", reqSignIn, odm.RequirementList)
 	m.Get("/odm/work-items/new", reqSignIn, odm.ReqPerm("odm:requirement:add"), odm.RequirementNew)
 	m.Post("/odm/work-items", reqSignIn, odm.ReqPerm("odm:requirement:add"), odm.RequirementCreate)
@@ -1230,7 +1242,7 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 	// ODM management
 	m.Group("/-/admin/odm", func() {
 		m.Get("/organization", func(ctx *context.Context) {
-			ctx.Redirect(setting.AppSubURL + "/-/admin/users")
+			ctx.Redirect(setting.AppSubURL + "/odm/org-users")
 		})
 		m.Get("/dingtalk", admin.ODMDingTalk)
 		m.Post("/dingtalk/notices/{id}/retry", admin.ODMDingTalkNoticeRetry)

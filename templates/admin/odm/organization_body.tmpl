@@ -1,8 +1,11 @@
-{{template "admin/layout_head" (dict "pageClass" "admin odm")}}
-<section class="odm-organization ui form" data-organization="{{AppSubUrl}}/-/admin/odm/organization/data" data-dingtalk="{{AppSubUrl}}/-/admin/odm/dingtalk/data" data-accounts-url="{{AppSubUrl}}/-/admin/users">
-	<h1 class="ui header">账户管理</h1>
+{{/* 组织用户管理（admin_users）的页面主体：部门树、人员列表和各弹窗。数据接口在 /odm/org-users/data，
+读取按页面授权，写入要求 odm:admin_users:manage；Token、数字员工、钉钉开通等仍只限系统管理员。 */}}
+{{$canManage := $.MenuNav.HasPerm "odm:admin_users:manage"}}
+<section class="odm-organization ui form" data-organization="{{AppSubUrl}}/odm/org-users/data" data-dingtalk="{{if .OrgUsersSiteAdmin}}{{AppSubUrl}}/-/admin/odm/dingtalk/data{{else}}{{AppSubUrl}}/odm/org-users/dingtalk{{end}}" data-accounts-url="{{AppSubUrl}}/-/admin/users">
+	<h1 class="ui header">组织用户管理</h1>
 	<div class="odm-organization-toolbar">
-		<button type="button" class="ui small primary button" data-digital-open>设置数字员工</button>
+		<button type="button" class="ui small primary button" data-digital-open{{if not .OrgUsersSiteAdmin}} hidden{{end}}>设置数字员工</button>
+		{{if $.MenuNav.HasPerm "odm:admin_users:resign"}}<button type="button" class="ui small button show-modal" data-modal="#odm-resign-dialog" data-odm-resign-open>办理离职</button>{{end}}
 	</div>
 	<p role="status" data-org-message></p>
 	<div class="odm-organization-layout">
@@ -10,7 +13,7 @@
 			<h2 class="ui small header">部门</h2>
 			<div class="odm-organization-toolbar">
 				<input type="search" data-tree-search aria-label="搜索部门" placeholder="搜索部门">
-				<button type="button" class="ui small button" data-org-action="new-root">新增根部门</button>
+				<button type="button" class="ui small button" data-org-action="new-root"{{if not $canManage}} disabled{{end}}>新增根部门</button>
 			</div>
 			<nav aria-label="部门列表" class="odm-organization-tree">
 				<button type="button" class="ui small basic button" data-org-scope="all">全部账户</button>
@@ -22,10 +25,10 @@
 			<h2 class="ui small header" data-org-title>全部账户</h2>
 			<p data-org-summary></p>
 			<div class="odm-organization-toolbar" data-department-actions hidden>
-				<button type="button" class="ui small button" data-org-action="new-child">新增下级</button>
-				<button type="button" class="ui small button" data-org-action="edit-department">编辑部门</button>
-				<button type="button" class="ui small button" data-org-action="toggle-department">停用</button>
-				<button type="button" class="ui small negative basic button" data-org-action="delete-department">删除</button>
+				<button type="button" class="ui small button" data-org-action="new-child"{{if not $canManage}} disabled{{end}}>新增下级</button>
+				<button type="button" class="ui small button" data-org-action="edit-department"{{if not $canManage}} disabled{{end}}>编辑部门</button>
+				<button type="button" class="ui small button" data-org-action="toggle-department"{{if not $canManage}} disabled{{end}}>停用</button>
+				<button type="button" class="ui small negative basic button" data-org-action="delete-department"{{if not $canManage}} disabled{{end}}>删除</button>
 			</div>
 			<form data-people-filter class="odm-organization-toolbar">
 				<input type="search" name="q" aria-label="搜索人员" placeholder="姓名、用户名或邮箱">
@@ -38,12 +41,12 @@
 				<button class="ui small button">查询</button>
 			</form>
 			<div class="odm-organization-toolbar">
-				<button type="button" class="ui small primary button" data-org-action="new-person">新增账户</button>
-				<a class="ui small basic button" href="{{AppSubUrl}}/-/admin/users/new">高级新建</a>
-				<button type="button" class="ui small button" data-org-action="add-existing">添加已有用户</button>
+				<button type="button" class="ui small primary button" data-org-action="new-person"{{if not $canManage}} disabled{{end}}>新增账户</button>
+				{{if .OrgUsersSiteAdmin}}<a class="ui small basic button" href="{{AppSubUrl}}/-/admin/users/new">高级新建</a>{{end}}
+				<button type="button" class="ui small button" data-org-action="add-existing"{{if not $canManage}} disabled{{end}}>添加已有用户</button>
 				<button type="button" class="ui small button" data-org-action="batch" disabled>批量调整部门</button>
-				<a class="ui small basic button" href="{{AppSubUrl}}/-/admin/odm/user-roles">角色分配</a>
-				<a class="ui small basic button" href="{{AppSubUrl}}/-/admin/users/dingtalk-provision">按钉钉部门开通账号</a>
+				{{if .OrgUsersSiteAdmin}}<a class="ui small basic button" href="{{AppSubUrl}}/-/admin/odm/user-roles">角色分配</a>{{end}}
+				{{if .OrgUsersSiteAdmin}}<a class="ui small basic button" href="{{AppSubUrl}}/-/admin/users/dingtalk-provision">按钉钉部门开通账号</a>{{end}}
 			</div>
 			<div class="odm-organization-table">
 				<table class="ui compact unstackable table">
@@ -177,5 +180,3 @@
 		</form>
 	</dialog>
 </section>
-{{template "admin/layout_footer" .}}
-

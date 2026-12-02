@@ -180,6 +180,8 @@ export function initODMOrganization() {
     rows.replaceChildren();
     for (const person of people) {
       const row = rows.insertRow();
+      // The resignation dialog of the page template reads the ticked row's id.
+      row.dataset.userId = String(person.id);
       const cell = row.insertCell();
       const checkbox = document.createElement('input');
       checkbox.type = 'checkbox';

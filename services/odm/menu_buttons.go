@@ -82,6 +82,13 @@ func init() {
 		menuButton{"issue-create", "创建关联 Issue"},
 		menuButton{"export", "导出任务"},
 	)
+	// Organization user page: maintaining departments, people and accounts,
+	// and the resignation handover. Token, digital employee and DingTalk
+	// provisioning stay limited to site administrators.
+	registerMenuButtons("admin_users",
+		menuButton{"manage", "维护部门、人员与账户"},
+		menuButton{"resign", "办理离职"},
+	)
 	registerMenuButtons("customer",
 		menuButton{"add", "新增客户"},
 		menuButton{"edit", "编辑客户资料"},

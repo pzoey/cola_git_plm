@@ -21,7 +21,7 @@ var builtinRoleDefaultMenus = []struct {
 	MenuCodes []string
 }{
 	{odm_model.RoleCodeEnterpriseAdmin, []string{"workbench", "customer", "brand", "project", "lead", "requirement", "task", "approvals", "product", "material", "supplier", "category", "attribute", MenuCodeMail,
-		"requirement_type", "requirement_followup_type", "task_type", "schema", "process_template", "lead_stage", "project_type", "project_stage", "approval_flow", "print_template"}},
+		"requirement_type", "requirement_followup_type", "task_type", "schema", "process_template", "lead_stage", "project_type", "project_stage", "approval_flow", "print_template", "admin_users"}},
 	{odm_model.RoleCodeSales, []string{"workbench", "customer", "brand", "project", "lead", "requirement", "task", "approvals", MenuCodeMail}},
 	{odm_model.RoleCodeSalesManager, []string{"workbench", "customer", "brand", "project", "lead", "requirement", "task", "approvals", MenuCodeMail}},
 	{odm_model.RoleCodeRND, []string{"workbench", "requirement", "task", "approvals", "product", "material"}},
@@ -186,6 +186,7 @@ var highRiskButtonPerms = map[string]bool{
 	"odm:customer:owner-change":   true,
 	"odm:lead:owner-change":       true,
 	"odm:project:owner-change":    true,
+	"odm:admin_users:resign":      true,
 	"odm:product:release-approve": true,
 	"odm:material:album-delete":   true,
 	"odm:customer:status":         true,
@@ -222,6 +223,8 @@ var restrictedButtonRoles = map[string]map[string]bool{
 	"odm:print_template:edit":     enterpriseAdminButtonRoles,
 	"odm:print_template:status":   enterpriseAdminButtonRoles,
 	"odm:print_template:delete":   enterpriseAdminButtonRoles,
+	"odm:admin_users:manage":      enterpriseAdminButtonRoles,
+	"odm:admin_users:resign":      enterpriseAdminButtonRoles,
 }
 
 // enterpriseAdminButtonRoles keeps a configuration button to the enterprise

@@ -2619,3 +2619,24 @@ a.odm-stat-card.ui.segment:hover {
   color: var(--color-text);
   font-size: calc(14 * var(--odm-px));
 }
+
+/* Resignation handover dialog of the organization user page. */
+.odm-resign-dialog {
+  width: min(calc(640 * var(--odm-px)), 94vw);
+}
+
+.odm-resign-table td,
+.odm-resign-table th {
+  font-size: calc(13 * var(--odm-px));
+}
+
+.odm-resign-approvals {
+  margin: 0 0 calc(8 * var(--odm-px));
+  padding-left: calc(18 * var(--odm-px));
+  color: var(--color-text-light-1);
+  font-size: calc(13 * var(--odm-px));
+}
+
+.odm-org-users-container {
+  padding: 0 calc(16 * var(--odm-px));
+}

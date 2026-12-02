@@ -1,0 +1,255 @@
+{{template "base/head" .}}
+{{template "odm/components/page_header" .}}
+
+<main class="page-content odm-page odm-org-users-page" aria-label="组织用户管理">
+	<div class="ui fluid container odm-org-users-container">
+		{{template "base/alert" .}}
+		{{template "admin/odm/organization_body" .}}
+	</div>
+</main>
+
+{{if $.MenuNav.HasPerm "odm:admin_users:resign"}}
+<dialog id="odm-resign-dialog" class="modal-dialog odm-resign-dialog" data-odm-resign data-url="{{AppSubUrl}}/odm/org-users/" data-search-url="{{AppSubUrl}}/odm/people/search" aria-labelledby="odm-resign-title">
+	<div class="header"><span id="odm-resign-title">办理离职</span><button type="button" class="close-modal" aria-label="关闭"></button></div>
+	<div class="content ui form">
+		<p class="ui error message" data-resign-error role="alert" hidden></p>
+		<div class="field" data-resign-pick-person>
+			<label for="odm-resign-person-q">离职人员</label>
+			<div class="odm-form-hint">可先在人员列表中勾选一人再点「办理离职」，或在这里搜索。</div>
+			<input id="odm-resign-person-q" type="search" autocomplete="off" placeholder="输入姓名、用户名或邮箱" data-resign-person-search>
+			<ul class="odm-owner-dialog-results" data-resign-person-results aria-label="可选离职人员"></ul>
+		</div>
+		<div data-resign-body hidden>
+			<div class="odm-owner-dialog-context" data-resign-person role="status"></div>
+			<div class="field">
+				<label>继承人（同一主部门的在职人员，不含下级部门）</label>
+				<ul class="odm-owner-dialog-results" data-resign-candidates aria-label="同部门继承人"></ul>
+			</div>
+			<div class="field">
+				<label><input type="checkbox" data-resign-cross> 同部门没有合适人选，改选其他部门人员</label>
+			</div>
+			<div data-resign-cross-fields hidden>
+				<div class="field">
+					<label for="odm-resign-other-q">搜索其他部门人员</label>
+					<input id="odm-resign-other-q" type="search" autocomplete="off" placeholder="输入姓名、用户名或邮箱" data-resign-other-search>
+					<ul class="odm-owner-dialog-results" data-resign-other-results aria-label="其他部门继承人"></ul>
+				</div>
+				<div class="required field">
+					<label for="odm-resign-reason">改选原因</label>
+					<textarea id="odm-resign-reason" rows="2" maxlength="500" data-resign-reason></textarea>
+				</div>
+			</div>
+			<div class="odm-owner-dialog-chosen" data-resign-successor role="status">尚未选择继承人</div>
+			<h3 class="ui small header">将转移给继承人的数据</h3>
+			<table class="ui very compact table odm-resign-table">
+				<thead><tr><th scope="col">数据</th><th scope="col" class="right aligned">条数</th></tr></thead>
+				<tbody data-resign-items></tbody>
+			</table>
+			<div data-resign-approvals-block hidden>
+				<h3 class="ui small header">待处理审批（不转移，仅列出）</h3>
+				<ul class="odm-resign-approvals" data-resign-approvals></ul>
+			</div>
+			<div class="odm-form-hint">确认后，该人员标记为离职并禁止登录，账号不删除；未完成的工作任务改由继承人处理并通知继承人；任务模板中的固定人员不变。</div>
+		</div>
+	</div>
+	<div class="actions">
+		<button type="button" class="ui cancel button">取消</button>
+		<button type="button" class="ui red button" data-resign-submit disabled>确认办理离职</button>
+	</div>
+</dialog>
+<script nonce="{{ctx.CspScriptNonce}}">
+(function () {
+	const dialog = document.querySelector('[data-odm-resign]');
+	if (!dialog || dialog.hasAttribute('data-bound')) return;
+	dialog.setAttribute('data-bound', '');
+	const base = dialog.getAttribute('data-url');
+	const searchURL = dialog.getAttribute('data-search-url');
+	const q = function (sel) { return dialog.querySelector(sel); };
+	const state = {userId: 0, successorId: 0, cross: false};
+	const timers = {};
+	const csrf = function () { return (window.config && window.config.csrfToken) || ''; };
+	const showError = function (message) {
+		const box = q('[data-resign-error]');
+		box.textContent = message || '';
+		box.hidden = !message;
+	};
+	const labelOf = function (item) {
+		let label = item.full_name ? item.full_name + '（' + item.name + '）' : item.name;
+		if (item.department_name) label += ' · ' + item.department_name;
+		return label;
+	};
+	const getJSON = function (url) {
+		return fetch(url, {headers: {Accept: 'application/json'}, credentials: 'same-origin'}).then(function (resp) {
+			return resp.json().catch(function () { return {}; }).then(function (data) {
+				if (!resp.ok) throw new Error(data.message || data.errorMessage || '加载失败');
+				return data;
+			});
+		});
+	};
+	const options = function (list, items, attr, empty) {
+		list.replaceChildren();
+		if (!items.length) {
+			const li = document.createElement('li');
+			li.className = 'odm-owner-dialog-empty';
+			li.textContent = empty;
+			list.append(li);
+			return;
+		}
+		items.forEach(function (item) {
+			const li = document.createElement('li');
+			const button = document.createElement('button');
+			button.type = 'button';
+			button.className = 'odm-owner-dialog-option';
+			button.setAttribute(attr, String(item.id));
+			button.setAttribute('aria-pressed', 'false');
+			button.textContent = labelOf(item);
+			li.append(button);
+			list.append(li);
+		});
+	};
+	const refreshSubmit = function () {
+		const reason = q('[data-resign-reason]').value.trim();
+		q('[data-resign-submit]').disabled = !state.userId || !state.successorId || (state.cross && !reason);
+	};
+	const chooseSuccessor = function (button) {
+		state.successorId = Number(button.getAttribute('data-resign-successor-pick'));
+		dialog.querySelectorAll('[data-resign-successor-pick]').forEach(function (el) {
+			el.setAttribute('aria-pressed', el === button ? 'true' : 'false');
+		});
+		q('[data-resign-successor]').textContent = '继承人：' + button.textContent;
+		refreshSubmit();
+	};
+	const resetSuccessor = function () {
+		state.successorId = 0;
+		q('[data-resign-successor]').textContent = '尚未选择继承人';
+		dialog.querySelectorAll('[data-resign-successor-pick]').forEach(function (el) { el.setAttribute('aria-pressed', 'false'); });
+		refreshSubmit();
+	};
+	const render = function (preview) {
+		q('[data-resign-pick-person]').hidden = true;
+		q('[data-resign-body]').hidden = false;
+		let text = '离职人员：' + labelOf({name: preview.name, full_name: preview.full_name}) + ' · 主部门：' + (preview.department_name || '未分配');
+		if (preview.resigned) text += '（已是离职状态）';
+		q('[data-resign-person]').textContent = text;
+		options(q('[data-resign-candidates]'), preview.candidates || [], 'data-resign-successor-pick', '同一主部门没有在职且账号可用的人员，请改选其他部门人员并填写原因');
+		const tbody = q('[data-resign-items]');
+		tbody.replaceChildren();
+		(preview.items || []).forEach(function (item) {
+			const row = tbody.insertRow();
+			row.insertCell().textContent = item.label;
+			const cell = row.insertCell();
+			cell.className = 'right aligned';
+			cell.textContent = String(item.count);
+		});
+		const approvals = preview.pending_approvals || [];
+		q('[data-resign-approvals-block]').hidden = approvals.length === 0;
+		const list = q('[data-resign-approvals]');
+		list.replaceChildren();
+		approvals.forEach(function (item) {
+			const li = document.createElement('li');
+			li.textContent = (item.business_title || ('审批 #' + item.instance_id)) + (item.step_name ? ' · ' + item.step_name : '');
+			list.append(li);
+		});
+		if (!(preview.candidates || []).length) {
+			q('[data-resign-cross]').checked = true;
+			q('[data-resign-cross]').dispatchEvent(new Event('change', {bubbles: true}));
+		}
+	};
+	const load = function (userId) {
+		state.userId = userId;
+		resetSuccessor();
+		showError('');
+		getJSON(base + userId + '/resign').then(render).catch(function (err) { showError(err.message); });
+	};
+	const reset = function () {
+		state.userId = 0;
+		state.cross = false;
+		showError('');
+		q('[data-resign-pick-person]').hidden = false;
+		q('[data-resign-body]').hidden = true;
+		q('[data-resign-person-search]').value = '';
+		q('[data-resign-person-results]').replaceChildren();
+		q('[data-resign-cross]').checked = false;
+		q('[data-resign-cross-fields]').hidden = true;
+		q('[data-resign-reason]').value = '';
+		q('[data-resign-other-search]').value = '';
+		q('[data-resign-other-results]').replaceChildren();
+		resetSuccessor();
+	};
+	const search = function (input, list, attr) {
+		getJSON(searchURL + '?q=' + encodeURIComponent(input.value.trim())).then(function (data) {
+			const items = (data.items || []).filter(function (item) { return item.id !== state.userId; });
+			options(list, items, attr, '未找到在职且账号可用的人员');
+		}).catch(function (err) { showError(err.message); });
+	};
+	document.addEventListener('click', function (event) {
+		const target = event.target instanceof Element ? event.target : null;
+		if (!target) return;
+		if (target.closest('[data-odm-resign-open]')) {
+			reset();
+			const ticked = Array.from(document.querySelectorAll('[data-people-rows] tr')).filter(function (row) {
+				const box = row.querySelector('input[type=checkbox]');
+				return box && box.checked && row.dataset.userId;
+			});
+			if (ticked.length === 1) load(Number(ticked[0].dataset.userId));
+			else if (ticked.length > 1) showError('一次只能为一名人员办理离职，请在下面搜索选择');
+			return;
+		}
+		if (!dialog.contains(target)) return;
+		const person = target.closest('[data-resign-person-pick]');
+		if (person) {
+			load(Number(person.getAttribute('data-resign-person-pick')));
+			return;
+		}
+		const successor = target.closest('[data-resign-successor-pick]');
+		if (successor) {
+			chooseSuccessor(successor);
+			return;
+		}
+		if (target.closest('[data-resign-submit]')) {
+			const reason = q('[data-resign-reason]').value.trim();
+			if (!window.confirm('确认为该人员办理离职？业务数据将转移给继承人，账号将禁止登录。')) return;
+			const button = q('[data-resign-submit]');
+			button.disabled = true;
+			fetch(base + state.userId + '/resign', {
+				method: 'POST',
+				credentials: 'same-origin',
+				headers: {'Content-Type': 'application/json', Accept: 'application/json', 'X-Csrf-Token': csrf()},
+				body: JSON.stringify({successor_id: state.successorId, cross_department: state.cross, reason: reason}),
+			}).then(function (resp) {
+				return resp.json().catch(function () { return {}; }).then(function (data) {
+					if (!resp.ok) throw new Error(data.message || data.errorMessage || '办理离职失败');
+					window.location.reload();
+				});
+			}).catch(function (err) {
+				showError(err.message);
+				refreshSubmit();
+			});
+		}
+	});
+	dialog.addEventListener('change', function (event) {
+		if (!(event.target instanceof Element) || !event.target.matches('[data-resign-cross]')) return;
+		state.cross = event.target.checked;
+		q('[data-resign-cross-fields]').hidden = !state.cross;
+		q('[data-resign-other-results]').replaceChildren();
+		resetSuccessor();
+		if (state.cross) search(q('[data-resign-other-search]'), q('[data-resign-other-results]'), 'data-resign-successor-pick');
+	});
+	dialog.addEventListener('input', function (event) {
+		const target = event.target instanceof Element ? event.target : null;
+		if (!target) return;
+		if (target.matches('[data-resign-reason]')) {
+			refreshSubmit();
+			return;
+		}
+		const pairs = [['[data-resign-person-search]', '[data-resign-person-results]', 'data-resign-person-pick'], ['[data-resign-other-search]', '[data-resign-other-results]', 'data-resign-successor-pick']];
+		pairs.forEach(function (pair) {
+			if (!target.matches(pair[0])) return;
+			window.clearTimeout(timers[pair[0]]);
+			timers[pair[0]] = window.setTimeout(function () { search(target, q(pair[1]), pair[2]); }, 250);
+		});
+	});
+})();
+</script>
+{{end}}
+{{template "base/footer" .}}

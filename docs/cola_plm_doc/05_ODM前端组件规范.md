@@ -17,6 +17,7 @@
 - **字号与界面大小。** 新写的 ODM 字号和列表行距写成 `calc(N * var(--odm-px))`，N 为原像素值。`--odm-px` 由 `density_style` 定义，大号为 `1px`，中号、小号按比例缩小。
 - **批量与导出。** 勾选、全选、计数和未勾选提示由 `csp_events` 绑定（`data-odm-batch`、`data-odm-select-all`、`data-odm-batch-count`；打开选人弹窗的按钮写 `data-odm-batch-requires="odm-batch-form"`，未勾选时拦下），页面不写脚本。
 - **调整负责人统一「点按钮→弹窗选人」。** 客户、线索、机会点的负责人和任务处理人，单条和批量都用 `owner_picker`；编辑表单里负责人只读显示，新建表单保持原样。选人脚本在 `csp_events`（`data-odm-owner-*`），不写内联事件。批量路由复用对应的单条按钮权限和单条服务，逐条校验数据权限；失败原因只在 Flash 里列前 5 条。
+- **组织用户管理与离职弹窗。** 组织用户管理页 `odm/org_users` 套前台布局，主体复用 `admin/odm/organization_body`（脚本仍是 `odm-organization.ts`，人员行带 `data-user-id`）。「办理离职」弹窗是页面内的 `<dialog class="modal-dialog">`，脚本内联并带 CSP nonce，列表项用 DOM 构建、不拼 HTML；没有 `odm:admin_users:manage` 时写操作按钮带 `disabled`。
 - **维护。** 新增或修改组件，同一次提交里更新本规范和样板页（`templates/admin/odm/ui_kit.tmpl` 及 `routers/web/odm/ui_kit_admin.go` 的示例数据）。
 
 ## 2 组件清单
