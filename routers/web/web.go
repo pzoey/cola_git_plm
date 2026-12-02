@@ -546,130 +546,132 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 	m.Get("/odm/demo", reqSignIn, odm.DemoPreview)
 	m.Get("/odm/demo/{page}", reqSignIn, odm.DemoPreview)
 	m.Get("/odm/projects", reqSignIn, odm.ProjectList)
-	m.Get("/odm/projects/new", reqSignIn, odm.ProjectNew)
-	m.Post("/odm/projects", reqSignIn, odm.ProjectCreate)
+	m.Get("/odm/projects/new", reqSignIn, odm.ReqPerm("odm:project:add"), odm.ProjectNew)
+	m.Post("/odm/projects", reqSignIn, odm.ReqPerm("odm:project:add"), odm.ProjectCreate)
 	m.Get("/odm/projects/{id}", reqSignIn, odm.ProjectDetail)
-	m.Get("/odm/projects/{id}/edit", reqSignIn, odm.ProjectEdit)
-	m.Post("/odm/projects/{id}/edit", reqSignIn, odm.ProjectUpdate)
+	m.Get("/odm/projects/{id}/edit", reqSignIn, odm.ReqPerm("odm:project:edit"), odm.ProjectEdit)
+	m.Post("/odm/projects/{id}/edit", reqSignIn, odm.ReqPerm("odm:project:edit"), odm.ProjectUpdate)
 	m.Get("/odm/work-items", reqSignIn, odm.RequirementList)
-	m.Get("/odm/work-items/new", reqSignIn, odm.RequirementNew)
-	m.Post("/odm/work-items", reqSignIn, odm.RequirementCreate)
+	m.Get("/odm/work-items/new", reqSignIn, odm.ReqPerm("odm:requirement:add"), odm.RequirementNew)
+	m.Post("/odm/work-items", reqSignIn, odm.ReqPerm("odm:requirement:add"), odm.RequirementCreate)
 	m.Get("/odm/work-items/{id}", reqSignIn, odm.RequirementDetail)
 	m.Get("/odm/work-items/{id}/attachments/{attachmentID}", reqSignIn, odm.RequirementAttachmentDownload)
-	m.Get("/odm/work-items/{id}/edit", reqSignIn, odm.RequirementEdit)
-	m.Post("/odm/work-items/{id}/edit", reqSignIn, odm.RequirementUpdate)
-	m.Post("/odm/work-items/{id}/followups", reqSignIn, odm.RequirementFollowupCreate)
-	m.Post("/odm/work-items/{id}/leads", reqSignIn, odm.RequirementLeadLink)
-	m.Post("/odm/work-items/{id}/leads/{lead_id}/unlink", reqSignIn, odm.RequirementLeadUnlink)
+	m.Get("/odm/work-items/{id}/edit", reqSignIn, odm.ReqPerm("odm:requirement:edit"), odm.RequirementEdit)
+	m.Post("/odm/work-items/{id}/edit", reqSignIn, odm.ReqPerm("odm:requirement:edit"), odm.RequirementUpdate)
+	m.Post("/odm/work-items/{id}/followups", reqSignIn, odm.ReqPerm("odm:requirement:followup-add"), odm.RequirementFollowupCreate)
+	m.Post("/odm/work-items/{id}/leads", reqSignIn, odm.ReqPerm("odm:requirement:lead-link"), odm.RequirementLeadLink)
+	m.Post("/odm/work-items/{id}/leads/{lead_id}/unlink", reqSignIn, odm.ReqPerm("odm:requirement:lead-link"), odm.RequirementLeadUnlink)
 	m.Get("/odm/requirements", reqSignIn, odm.RequirementList)
-	m.Get("/odm/requirements/new", reqSignIn, odm.RequirementNew)
-	m.Post("/odm/requirements", reqSignIn, odm.RequirementCreate)
+	m.Get("/odm/requirements/new", reqSignIn, odm.ReqPerm("odm:requirement:add"), odm.RequirementNew)
+	m.Post("/odm/requirements", reqSignIn, odm.ReqPerm("odm:requirement:add"), odm.RequirementCreate)
 	m.Get("/odm/requirements/{id}", reqSignIn, odm.RequirementDetail)
 	m.Get("/odm/requirements/{id}/attachments/{attachmentID}", reqSignIn, odm.RequirementAttachmentDownload)
-	m.Get("/odm/requirements/{id}/edit", reqSignIn, odm.RequirementEdit)
-	m.Post("/odm/requirements/{id}/edit", reqSignIn, odm.RequirementUpdate)
-	m.Post("/odm/requirements/{id}/followups", reqSignIn, odm.RequirementFollowupCreate)
-	m.Post("/odm/requirements/{id}/leads", reqSignIn, odm.RequirementLeadLink)
-	m.Post("/odm/requirements/{id}/leads/{lead_id}/unlink", reqSignIn, odm.RequirementLeadUnlink)
+	m.Get("/odm/requirements/{id}/edit", reqSignIn, odm.ReqPerm("odm:requirement:edit"), odm.RequirementEdit)
+	m.Post("/odm/requirements/{id}/edit", reqSignIn, odm.ReqPerm("odm:requirement:edit"), odm.RequirementUpdate)
+	m.Post("/odm/requirements/{id}/followups", reqSignIn, odm.ReqPerm("odm:requirement:followup-add"), odm.RequirementFollowupCreate)
+	m.Post("/odm/requirements/{id}/leads", reqSignIn, odm.ReqPerm("odm:requirement:lead-link"), odm.RequirementLeadLink)
+	m.Post("/odm/requirements/{id}/leads/{lead_id}/unlink", reqSignIn, odm.ReqPerm("odm:requirement:lead-link"), odm.RequirementLeadUnlink)
 	m.Get("/odm/orders", reqSignIn, odm.OrderList)
 	m.Get("/odm/leads", reqSignIn, odm.LeadList)
-	m.Get("/odm/leads/new", reqSignIn, odm.LeadNew)
-	m.Post("/odm/leads", reqSignIn, odm.LeadCreate)
+	m.Get("/odm/leads/new", reqSignIn, odm.ReqPerm("odm:lead:add"), odm.LeadNew)
+	m.Post("/odm/leads", reqSignIn, odm.ReqPerm("odm:lead:add"), odm.LeadCreate)
 	m.Get("/odm/leads/{id}", reqSignIn, odm.LeadDetail)
-	m.Get("/odm/leads/{id}/edit", reqSignIn, odm.LeadEdit)
-	m.Post("/odm/leads/{id}/edit", reqSignIn, odm.LeadUpdate)
-	m.Post("/odm/leads/{id}/followups", reqSignIn, odm.LeadFollowupCreate)
-	m.Post("/odm/leads/{id}/delete", reqSignIn, odm.LeadDelete)
-	m.Post("/odm/leads/{id}/requirements", reqSignIn, odm.LeadRequirementLink)
-	m.Post("/odm/leads/{id}/requirements/{requirement_id}/unlink", reqSignIn, odm.LeadRequirementUnlink)
-	m.Post("/odm/projects/{id}/advance", reqSignIn, odm.ProjectAdvance)
-	m.Post("/odm/projects/{id}/attachments", reqSignIn, odm.ProjectAttachmentCreate)
+	m.Get("/odm/leads/{id}/edit", reqSignIn, odm.ReqPerm("odm:lead:edit"), odm.LeadEdit)
+	m.Post("/odm/leads/{id}/edit", reqSignIn, odm.ReqPerm("odm:lead:edit"), odm.LeadUpdate)
+	m.Post("/odm/leads/{id}/followups", reqSignIn, odm.ReqPerm("odm:lead:followup-add"), odm.LeadFollowupCreate)
+	m.Post("/odm/leads/{id}/delete", reqSignIn, odm.ReqPerm("odm:lead:delete"), odm.LeadDelete)
+	m.Post("/odm/leads/{id}/requirements", reqSignIn, odm.ReqPerm("odm:lead:requirement-link"), odm.LeadRequirementLink)
+	m.Post("/odm/leads/{id}/requirements/{requirement_id}/unlink", reqSignIn, odm.ReqPerm("odm:lead:requirement-link"), odm.LeadRequirementUnlink)
+	m.Post("/odm/projects/{id}/advance", reqSignIn, odm.ReqPerm("odm:project:advance"), odm.ProjectAdvance)
+	m.Post("/odm/projects/{id}/attachments", reqSignIn, odm.ReqPerm("odm:project:attachment-upload"), odm.ProjectAttachmentCreate)
 	m.Get("/odm/projects/{id}/attachments/{attachmentID}", reqSignIn, odm.ProjectAttachmentDownload)
-	m.Post("/odm/projects/{id}/orders", reqSignIn, odm.ProjectOrderCreate)
+	m.Post("/odm/projects/{id}/orders", reqSignIn, odm.ReqPerm("odm:project:order-add"), odm.ProjectOrderCreate)
 	m.Get("/odm/projects/{id}/orders/{order_id}", reqSignIn, odm.ProjectOrderDetail)
-	m.Post("/odm/projects/{id}/orders/{order_id}/edit", reqSignIn, odm.ProjectOrderUpdate)
-	m.Post("/odm/projects/{id}/orders/{order_id}/lines", reqSignIn, odm.ProjectOrderLineSave)
-	m.Post("/odm/projects/{id}/orders/{order_id}/lines/{line_id}", reqSignIn, odm.ProjectOrderLineSave)
-	m.Post("/odm/projects/{id}/orders/{order_id}/shipment-plans", reqSignIn, odm.ProjectOrderShipmentPlanSave)
-	m.Post("/odm/projects/{id}/orders/{order_id}/shipment-plans/{plan_id}", reqSignIn, odm.ProjectOrderShipmentPlanSave)
-	m.Post("/odm/projects/{id}/orders/{order_id}/deliveries", reqSignIn, odm.ProjectOrderDeliveryCreate)
-	m.Post("/odm/projects/{id}/orders/{order_id}/payments", reqSignIn, odm.ProjectOrderPaymentCreate)
+	m.Post("/odm/projects/{id}/orders/{order_id}/edit", reqSignIn, odm.ReqPerm("odm:project:order-edit"), odm.ProjectOrderUpdate)
+	m.Post("/odm/projects/{id}/orders/{order_id}/lines", reqSignIn, odm.ReqPerm("odm:project:order-edit"), odm.ProjectOrderLineSave)
+	m.Post("/odm/projects/{id}/orders/{order_id}/lines/{line_id}", reqSignIn, odm.ReqPerm("odm:project:order-edit"), odm.ProjectOrderLineSave)
+	m.Post("/odm/projects/{id}/orders/{order_id}/shipment-plans", reqSignIn, odm.ReqPerm("odm:project:order-edit"), odm.ProjectOrderShipmentPlanSave)
+	m.Post("/odm/projects/{id}/orders/{order_id}/shipment-plans/{plan_id}", reqSignIn, odm.ReqPerm("odm:project:order-edit"), odm.ProjectOrderShipmentPlanSave)
+	m.Post("/odm/projects/{id}/orders/{order_id}/deliveries", reqSignIn, odm.ReqPerm("odm:project:order-delivery"), odm.ProjectOrderDeliveryCreate)
+	m.Post("/odm/projects/{id}/orders/{order_id}/payments", reqSignIn, odm.ReqPerm("odm:project:order-payment"), odm.ProjectOrderPaymentCreate)
 	m.Post("/odm/projects/{id}/products", reqSignIn, odm.ProjectProductAdd)
-	m.Post("/odm/projects/{id}/products/{product_id}/remove", reqSignIn, odm.ProjectProductRemove)
-	m.Post("/odm/projects/{id}/logs", reqSignIn, odm.ProjectLogCreate)
+	m.Post("/odm/projects/{id}/products/{product_id}/remove", reqSignIn, odm.ReqPerm("odm:project:product-remove"), odm.ProjectProductRemove)
+	m.Post("/odm/projects/{id}/logs", reqSignIn, odm.ReqPerm("odm:project:log-add"), odm.ProjectLogCreate)
 	m.Get("/odm/projects/{id}/logs/{log_id}/attachments/{attachment_id}", reqSignIn, odm.ProjectLogAttachment)
-	m.Post("/odm/projects/{id}/milestones", reqSignIn, odm.ProjectMilestoneCreate)
-	m.Post("/odm/projects/{id}/milestones/{milestone_id}/complete", reqSignIn, odm.ProjectMilestoneComplete)
+	m.Post("/odm/projects/{id}/milestones", reqSignIn, odm.ReqPerm("odm:project:milestone-add"), odm.ProjectMilestoneCreate)
+	m.Post("/odm/projects/{id}/milestones/{milestone_id}/complete", reqSignIn, odm.ReqPerm("odm:project:milestone-complete"), odm.ProjectMilestoneComplete)
 	m.Get("/odm/materials", reqSignIn, odm.FrontMaterialList)
 	m.Get("/odm/materials/products/{id}", reqSignIn, odm.FrontCatalogProductDetail)
-	m.Get("/odm/materials/{id}/inquiries/new", reqSignIn, odm.MaterialInquiryNew)
-	m.Post("/odm/materials/{id}/inquiries/new", reqSignIn, odm.MaterialInquiryCreate)
-	m.Post("/odm/materials/{id}/inquiry-status", reqSignIn, odm.MaterialInquiryStatus)
+	m.Get("/odm/materials/{id}/inquiries/new", reqSignIn, odm.ReqPerm("odm:material:inquiry-add"), odm.MaterialInquiryNew)
+	m.Post("/odm/materials/{id}/inquiries/new", reqSignIn, odm.ReqPerm("odm:material:inquiry-add"), odm.MaterialInquiryCreate)
+	m.Post("/odm/materials/{id}/inquiry-status", reqSignIn, odm.ReqPerm("odm:material:inquiry-status"), odm.MaterialInquiryStatus)
 	m.Get("/odm/material-files/{attachmentID}", reqSignIn, odm.MaterialFileDownload)
 	m.Get("/odm/material-media/{attachmentID}", reqSignIn, odm.MaterialMediaView)
 	m.Get("/odm/material-media/{attachmentID}/thumb", reqSignIn, odm.MaterialMediaThumb)
 	m.Get("/odm/inquiries/{inquiryID}", reqSignIn, odm.MaterialInquiryDetail)
-	m.Post("/odm/inquiries/{inquiryID}/status", reqSignIn, odm.MaterialInquiryUpdate)
-	m.Post("/odm/inquiries/{inquiryID}/suppliers/{supplierID}/quotes", reqSignIn, odm.MaterialQuoteCreate)
-	m.Post("/odm/inquiries/{inquiryID}/suppliers", reqSignIn, odm.MaterialInquirySupplierAdd)
-	m.Post("/odm/inquiries/{inquiryID}/effective-quote", reqSignIn, odm.MaterialInquiryEffective)
-	m.Get("/odm/materials/new", reqSignIn, odm.FrontMaterialForm)
-	m.Post("/odm/materials/new", reqSignIn, odm.FrontMaterialSave)
-	m.Get("/odm/materials/{id}/edit", reqSignIn, odm.FrontMaterialForm)
-	m.Post("/odm/materials/{id}/edit", reqSignIn, odm.FrontMaterialSave)
-	m.Post("/odm/materials/{id}/album", reqSignIn, odm.MaterialAlbumUpload)
-	m.Post("/odm/materials/{id}/album/{attachmentID}/cover", reqSignIn, odm.MaterialAlbumCover)
-	m.Post("/odm/materials/{id}/album/{attachmentID}/caption", reqSignIn, odm.MaterialAlbumCaption)
-	m.Post("/odm/materials/{id}/album/{attachmentID}/delete", reqSignIn, odm.MaterialAlbumDelete)
-	m.Get("/odm/products/{productID}/materials/new", reqSignIn, odm.FrontMaterialForm)
-	m.Post("/odm/products/{productID}/materials/new", reqSignIn, odm.FrontMaterialSave)
-	m.Get("/odm/products/{productID}/inquiries/new", reqSignIn, odm.MaterialInquiryNew)
-	m.Post("/odm/products/{productID}/inquiries/new", reqSignIn, odm.MaterialInquiryCreate)
+	m.Post("/odm/inquiries/{inquiryID}/status", reqSignIn, odm.ReqPerm("odm:material:inquiry-close"), odm.MaterialInquiryUpdate)
+	m.Post("/odm/inquiries/{inquiryID}/suppliers/{supplierID}/quotes", reqSignIn, odm.ReqPerm("odm:material:inquiry-quote"), odm.MaterialQuoteCreate)
+	m.Post("/odm/inquiries/{inquiryID}/suppliers", reqSignIn, odm.ReqPerm("odm:material:inquiry-quote"), odm.MaterialInquirySupplierAdd)
+	m.Post("/odm/inquiries/{inquiryID}/effective-quote", reqSignIn, odm.ReqPerm("odm:material:inquiry-quote"), odm.MaterialInquiryEffective)
+	m.Get("/odm/materials/new", reqSignIn, odm.ReqPerm("odm:material:add"), odm.FrontMaterialForm)
+	m.Post("/odm/materials/new", reqSignIn, odm.ReqPerm("odm:material:add"), odm.FrontMaterialSave)
+	m.Get("/odm/materials/{id}/edit", reqSignIn, odm.ReqPerm("odm:material:edit"), odm.FrontMaterialForm)
+	m.Post("/odm/materials/{id}/edit", reqSignIn, odm.ReqPerm("odm:material:edit"), odm.FrontMaterialSave)
+	m.Post("/odm/materials/{id}/album", reqSignIn, odm.ReqPerm("odm:material:album-edit"), odm.MaterialAlbumUpload)
+	m.Post("/odm/materials/{id}/album/{attachmentID}/cover", reqSignIn, odm.ReqPerm("odm:material:album-edit"), odm.MaterialAlbumCover)
+	m.Post("/odm/materials/{id}/album/{attachmentID}/caption", reqSignIn, odm.ReqPerm("odm:material:album-edit"), odm.MaterialAlbumCaption)
+	m.Post("/odm/materials/{id}/album/{attachmentID}/delete", reqSignIn, odm.ReqPerm("odm:material:album-delete"), odm.MaterialAlbumDelete)
+	m.Get("/odm/products/{productID}/materials/new", reqSignIn, odm.ReqPerm("odm:product:material-add"), odm.FrontMaterialForm)
+	m.Post("/odm/products/{productID}/materials/new", reqSignIn, odm.ReqPerm("odm:product:material-add"), odm.FrontMaterialSave)
+	m.Get("/odm/products/{productID}/inquiries/new", reqSignIn, odm.ReqPerm("odm:product:inquiry-add"), odm.MaterialInquiryNew)
+	m.Post("/odm/products/{productID}/inquiries/new", reqSignIn, odm.ReqPerm("odm:product:inquiry-add"), odm.MaterialInquiryCreate)
 	m.Get("/odm/products/{id}/workspaces", reqSignIn, odm.ProductWorkspaceHistory)
 	m.Get("/odm/products/{id}/workspaces/{workspaceID}", reqSignIn, odm.ProductWorkspaceDetail)
-	m.Post("/odm/products/{id}/workspace/materials/cancel", reqSignIn, odm.WorkspaceMaterialCancel)
-	m.Post("/odm/products/{id}/workspace/task", reqSignIn, odm.WorkspaceTaskLink)
+	m.Post("/odm/products/{id}/workspace/materials/cancel", reqSignIn, odm.ReqPerm("odm:product:workspace-edit"), odm.WorkspaceMaterialCancel)
+	m.Post("/odm/products/{id}/workspace/task", reqSignIn, odm.ReqPerm("odm:product:workspace-edit"), odm.WorkspaceTaskLink)
 	m.Get("/odm/materials/{id}", reqSignIn, odm.FrontMaterialDetail)
 	m.Get("/odm/customers", reqSignIn, odm.FrontCustomerList)
 	m.Get("/odm/customers/search", reqSignIn, odm.CustomerSearchCandidates)
 	m.Get("/odm/customers/{id}", reqSignIn, odm.FrontCustomerDetail)
-	m.Post("/odm/customers/{id}/owner", reqSignIn, odm.CustomerOwnerUpdate)
-	m.Post("/odm/customers/{id}/team/members", reqSignIn, odm.CustomerTeamMemberAdd)
-	m.Post("/odm/customers/{id}/team/members/{user_id}/remove", reqSignIn, odm.CustomerTeamMemberRemove)
+	m.Post("/odm/customers/{id}/owner", reqSignIn, odm.ReqPerm("odm:customer:owner-change"), odm.CustomerOwnerUpdate)
+	m.Post("/odm/customers/{id}/team/members", reqSignIn, odm.ReqPerm("odm:customer:team-manage"), odm.CustomerTeamMemberAdd)
+	m.Post("/odm/customers/{id}/team/members/{user_id}/remove", reqSignIn, odm.ReqPerm("odm:customer:team-manage"), odm.CustomerTeamMemberRemove)
 
 	// Brand library (customer-scoped master data)
 	m.Get("/odm/brands", reqSignIn, odm.BrandList)
-	m.Get("/odm/brands/new", reqSignIn, odm.BrandNew)
-	m.Post("/odm/brands", reqSignIn, odm.BrandCreate)
-	m.Post("/odm/brands/new", reqSignIn, odm.BrandInlineCreate)
-	m.Post("/odm/customers/{id}/brands", reqSignIn, odm.CustomerBrandCreate)
+	m.Get("/odm/brands/new", reqSignIn, odm.ReqPerm("odm:brand:add"), odm.BrandNew)
+	m.Post("/odm/brands", reqSignIn, odm.ReqPerm("odm:brand:add"), odm.BrandCreate)
+	m.Post("/odm/brands/new", reqSignIn, odm.ReqPerm("odm:brand:add"), odm.BrandInlineCreate)
+	m.Post("/odm/customers/{id}/brands", reqSignIn, odm.ReqPerm("odm:brand:add"), odm.CustomerBrandCreate)
 	m.Get("/odm/brands/{id}", reqSignIn, odm.BrandDetail)
-	m.Get("/odm/brands/{id}/edit", reqSignIn, odm.BrandEdit)
-	m.Post("/odm/brands/{id}/edit", reqSignIn, odm.BrandUpdate)
+	m.Get("/odm/brands/{id}/edit", reqSignIn, odm.ReqPerm("odm:brand:edit"), odm.BrandEdit)
+	m.Post("/odm/brands/{id}/edit", reqSignIn, odm.ReqPerm("odm:brand:edit"), odm.BrandUpdate)
 	m.Get("/odm/tasks", reqSignIn, odm.FrontTaskList)
-	m.Get("/odm/tasks/new", reqSignIn, odm.TaskNew)
-	m.Post("/odm/tasks", reqSignIn, odm.TaskCreate)
-	m.Get("/odm/tasks/{id}/edit", reqSignIn, odm.TaskEdit)
-	m.Post("/odm/tasks/{id}", reqSignIn, odm.TaskUpdate)
-	m.Get("/odm/tasks/{id}/assign", reqSignIn, odm.TaskAssignView)
-	m.Post("/odm/tasks/{id}/assign", reqSignIn, odm.TaskAssign)
-	m.Post("/odm/tasks/{id}/complete", reqSignIn, odm.TaskComplete)
-	m.Post("/odm/tasks/{id}/cancel", reqSignIn, odm.TaskCancel)
-	m.Post("/odm/tasks/{id}/release", reqSignIn, odm.TaskRelease)
-	m.Post("/odm/tasks/{id}/issues", reqSignIn, odm.TaskIssueCreate)
+	m.Get("/odm/tasks/new", reqSignIn, odm.ReqPerm("odm:task:add"), odm.TaskNew)
+	m.Post("/odm/tasks", reqSignIn, odm.ReqPerm("odm:task:add"), odm.TaskCreate)
+	m.Get("/odm/tasks/{id}/edit", reqSignIn, odm.ReqPerm("odm:task:edit"), odm.TaskEdit)
+	m.Post("/odm/tasks/{id}", reqSignIn, odm.ReqPerm("odm:task:edit"), odm.TaskUpdate)
+	m.Get("/odm/tasks/{id}/assign", reqSignIn, odm.ReqPerm("odm:task:assign"), odm.TaskAssignView)
+	m.Post("/odm/tasks/{id}/assign", reqSignIn, odm.ReqPerm("odm:task:assign"), odm.TaskAssign)
+	m.Post("/odm/tasks/{id}/complete", reqSignIn, odm.ReqPerm("odm:task:complete"), odm.TaskComplete)
+	m.Post("/odm/tasks/{id}/cancel", reqSignIn, odm.ReqPerm("odm:task:cancel"), odm.TaskCancel)
+	m.Post("/odm/tasks/{id}/release", reqSignIn, odm.ReqPerm("odm:task:release"), odm.TaskRelease)
+	m.Post("/odm/tasks/{id}/issues", reqSignIn, odm.ReqPerm("odm:task:issue-create"), odm.TaskIssueCreate)
 	m.Get("/odm/tasks/{id}", reqSignIn, odm.TaskDetail)
 
 	m.Get("/odm/products", reqSignIn, odm.ProductList)
 	// Compatibility for the original upgrade product picker.
-	m.Get("/odm/products/versions/new", reqSignIn, odm.ProductVersionLegacyNew)
+	m.Get("/odm/products/versions/new", reqSignIn, odm.ReqPerm("odm:product:add"), odm.ProductVersionLegacyNew)
 	// 产品创建与演进统一入口
 	m.Get("/odm/products/new",
 		reqSignIn,
+		odm.ReqPerm("odm:product:add"),
 		odm.ProductWizard,
 	)
 
 	m.Post("/odm/products",
 		reqSignIn,
+		odm.ReqPerm("odm:product:add"),
 		odm.ProductCreate,
 	)
 
@@ -677,12 +679,14 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 	m.Get(
 		"/odm/products/{id}/versions/new",
 		reqSignIn,
+		odm.ReqPerm("odm:product:add"),
 		odm.ProductVersionFromReleaseNew,
 	)
 
 	m.Post(
 		"/odm/products/{id}/versions",
 		reqSignIn,
+		odm.ReqPerm("odm:product:add"),
 		odm.ProductVersionFromReleaseCreate,
 	)
 
@@ -690,12 +694,14 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 	m.Get(
 		"/odm/products/{id}/derive",
 		reqSignIn,
+		odm.ReqPerm("odm:product:add"),
 		odm.ProductDeriveNew,
 	)
 
 	m.Post(
 		"/odm/products/{id}/derive",
 		reqSignIn,
+		odm.ReqPerm("odm:product:add"),
 		odm.ProductDeriveCreate,
 	)
 
@@ -713,16 +719,18 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 	)
 	m.Get("/odm/products/{id}/edit",
 		reqSignIn,
+		odm.ReqPerm("odm:product:edit"),
 		odm.ProductEdit,
 	)
 	m.Post("/odm/products/{id}/edit",
 		reqSignIn,
+		odm.ReqPerm("odm:product:edit"),
 		odm.ProductUpdate,
 	)
-	m.Get("/odm/products/{id}/versions/{version_id}/edit", reqSignIn, odm.ProductVersionEdit)
-	m.Post("/odm/products/{id}/versions/{version_id}/edit", reqSignIn, odm.ProductVersionUpdate)
-	m.Post("/odm/products/{id}/versions/{version_id}/price-tiers", reqSignIn, odm.ProductPriceTierAdd)
-	m.Post("/odm/products/{id}/versions/{version_id}/price-tiers/{tier_id}/delete", reqSignIn, odm.ProductPriceTierDelete)
+	m.Get("/odm/products/{id}/versions/{version_id}/edit", reqSignIn, odm.ReqPerm("odm:product:version-edit"), odm.ProductVersionEdit)
+	m.Post("/odm/products/{id}/versions/{version_id}/edit", reqSignIn, odm.ReqPerm("odm:product:version-edit"), odm.ProductVersionUpdate)
+	m.Post("/odm/products/{id}/versions/{version_id}/price-tiers", reqSignIn, odm.ReqPerm("odm:product:price-tier"), odm.ProductPriceTierAdd)
+	m.Post("/odm/products/{id}/versions/{version_id}/price-tiers/{tier_id}/delete", reqSignIn, odm.ReqPerm("odm:product:price-tier"), odm.ProductPriceTierDelete)
 	m.Get("/odm/products/{id}/changes", reqSignIn, odm.ProductChangeHistory)
 	m.Get("/odm/products/{id}/changes/{sha}", reqSignIn, odm.ProductChangeDetail)
 
@@ -730,23 +738,27 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 	m.Post(
 		"/odm/products/{id}/teams/members",
 		reqSignIn,
+		odm.ReqPerm("odm:product:team-manage"),
 		odm.ProductTeamMemberAdd,
 	)
 
 	m.Post(
 		"/odm/products/{id}/teams/members/{user_id}/remove",
 		reqSignIn,
+		odm.ReqPerm("odm:product:team-manage"),
 		odm.ProductTeamMemberRemove,
 	)
 
 	m.Post(
 		"/odm/products/{id}/teams/leader",
 		reqSignIn,
+		odm.ReqPerm("odm:product:team-manage"),
 		odm.ProductTeamLeaderChange,
 	)
 	m.Post(
 		"/odm/products/{id}/teams/sync/retry",
 		reqSignIn,
+		odm.ReqPerm("odm:product:team-manage"),
 		odm.ProductTeamSyncRetry,
 	)
 
@@ -758,57 +770,68 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 
 	m.Post("/odm/products/{id}/workspace/recover",
 		reqSignIn,
+		odm.ReqPerm("odm:product:workspace-edit"),
 		odm.RecoverWorkspacePost,
 	)
 
 	m.Post("/odm/products/{id}/workspace/reprepare",
 		reqSignIn,
+		odm.ReqPerm("odm:product:workspace-edit"),
 		odm.ReprepareWorkspacePost,
 	)
 
 	m.Post("/odm/products/{id}/workspace/upload",
 		reqSignIn,
+		odm.ReqPerm("odm:product:workspace-edit"),
 		odm.UploadWorkspaceFile,
 	)
 
 	m.Get("/odm/products/{id}/commit",
 		reqSignIn,
+		odm.ReqPerm("odm:product:commit"),
 		odm.CommitForm,
 	)
 
 	m.Post("/odm/products/{id}/commit",
 		reqSignIn,
+		odm.ReqPerm("odm:product:commit"),
 		odm.CommitFormPost,
 	)
 
 	m.Post("/odm/products/{id}/workspace/delete",
 		reqSignIn,
+		odm.ReqPerm("odm:product:workspace-edit"),
 		odm.DeleteWorkspaceFile,
 	)
 
 	m.Post("/odm/products/{id}/workspace/remove",
 		reqSignIn,
+		odm.ReqPerm("odm:product:workspace-edit"),
 		odm.RemoveWorkspaceFileChange,
 	)
 
 	// BOM management
 	m.Post("/odm/products/{id}/bom/create",
 		reqSignIn,
+		odm.ReqPerm("odm:product:bom-edit"),
 		odm.BOMCreate,
 	)
 
 	m.Post("/odm/products/{id}/bom/{bom_id}/update",
 		reqSignIn,
+		odm.ReqPerm("odm:product:bom-edit"),
 		odm.BOMUpdate,
 	)
 
 	m.Post("/odm/products/{id}/bom/{bom_id}/delete",
 		reqSignIn,
+		odm.ReqPerm("odm:product:bom-edit"),
 		odm.BOMDelete,
 	)
 
 	m.Post("/odm/products/{id}/bom/changes/{record_id}/cancel",
 		reqSignIn,
+		odm.ReqPerm("odm:product:bom-edit"),
 		odm.BOMChangeCancel,
 	)
 
@@ -816,18 +839,21 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 	m.Post(
 		"/odm/products/{id}/releases",
 		reqSignIn,
+		odm.ReqPerm("odm:product:release-create"),
 		odm.ProductReleaseCreate,
 	)
 
 	m.Post(
 		"/odm/products/{id}/releases/{release_id}/approve",
 		reqSignIn,
+		odm.ReqPerm("odm:product:release-approve"),
 		odm.ProductReleaseApprove,
 	)
 
 	m.Post(
 		"/odm/products/{id}/releases/{release_id}/reject",
 		reqSignIn,
+		odm.ReqPerm("odm:product:release-approve"),
 		odm.ProductReleaseReject,
 	)
 

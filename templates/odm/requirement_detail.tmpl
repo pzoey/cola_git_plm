@@ -56,8 +56,8 @@
 		<div class="ui top attached header flex-left-right odm-page-head">
 			<h1 class="odm-page-head-title">{{.Requirement.Title}}</h1>
 			<div class="odm-page-head-actions">
-				{{if .CanAddRequirementTask}}<a class="ui primary button" href="{{AppSubUrl}}/odm/tasks/new?requirement_id={{.Requirement.ID}}">{{svg "octicon-plus"}} 添加行动项</a>{{end}}
-				<a class="ui button" href="{{AppSubUrl}}/odm/work-items/{{.Requirement.ID}}/edit">{{svg "octicon-pencil"}} 编辑工作事项</a>
+				{{if and .CanAddRequirementTask ($.MenuNav.HasPerm "odm:task:add")}}<a class="ui primary button" href="{{AppSubUrl}}/odm/tasks/new?requirement_id={{.Requirement.ID}}">{{svg "octicon-plus"}} 添加行动项</a>{{end}}
+				{{if $.MenuNav.HasPerm "odm:requirement:edit"}}<a class="ui button" href="{{AppSubUrl}}/odm/work-items/{{.Requirement.ID}}/edit">{{svg "octicon-pencil"}} 编辑工作事项</a>{{end}}
 				<a class="odm-project-back-link" href="{{.ListReturnURL}}">{{svg "octicon-arrow-left"}} 返回工作事项</a>
 			</div>
 		</div>
@@ -172,7 +172,7 @@
 
 				{{if eq .ActiveTab "tasks"}}
 				<div class="ui bottom attached segment" id="odm-requirement-tasks">
-					<div class="odm-panel-header"><h2 class="odm-panel-title" id="odm-requirement-tasks-title">行动项（工作任务）</h2>{{if .CanAddRequirementTask}}<a class="ui primary button" href="{{AppSubUrl}}/odm/tasks/new?requirement_id={{.Requirement.ID}}">{{svg "octicon-plus"}} 添加行动项</a>{{end}}</div>
+					<div class="odm-panel-header"><h2 class="odm-panel-title" id="odm-requirement-tasks-title">行动项（工作任务）</h2>{{if and .CanAddRequirementTask ($.MenuNav.HasPerm "odm:task:add")}}<a class="ui primary button" href="{{AppSubUrl}}/odm/tasks/new?requirement_id={{.Requirement.ID}}">{{svg "octicon-plus"}} 添加行动项</a>{{end}}</div>
 					<p class="text grey tw-text-sm">新添加的行动项为「计划中」，不会进入处理人的待办；可调整处理人和时间，确认后「正式下达」，任务转为「待处理」并进入处理人的待办。</p>
 					{{if .RequirementTasks}}
 						<div class="odm-table-wrap">
@@ -197,12 +197,12 @@
 											<td>{{$t.StatusLabel}}{{if not $t.IsApproved}}<div class="text grey tw-text-xs">创建审批中</div>{{end}}</td>
 											<td class="right aligned">
 												{{if eq $t.TaskStatus "planned"}}
-													<a class="ui mini basic button" href="{{AppSubUrl}}/odm/tasks/{{$t.ID}}/edit">调整计划</a>
+													{{if $.MenuNav.HasPerm "odm:task:edit"}}<a class="ui mini basic button" href="{{AppSubUrl}}/odm/tasks/{{$t.ID}}/edit">调整计划</a>{{end}}
 													{{if $t.RequirementNotApproved}}
 														<span class="text orange tw-text-xs">需求未审批通过，暂不能下达</span>
 													{{else if and $t.CanRelease $t.StartCheck (not $t.StartCheck.Ready)}}
 														<button class="ui mini disabled button" type="button" disabled title="启动条件未满足，暂不能下达">正式下达</button>
-													{{else if $t.CanRelease}}
+													{{else if and $t.CanRelease ($.MenuNav.HasPerm "odm:task:release")}}
 														<form class="tw-inline" method="post" action="{{AppSubUrl}}/odm/tasks/{{$t.ID}}/release?from=requirement" data-odm-confirm="确定正式下达该任务？下达后进入处理人的待办。">
 															{{$.CsrfTokenHtml}}
 															<button class="ui mini primary button" type="submit">正式下达</button>
@@ -245,7 +245,7 @@
 
 				{{if eq .ActiveTab "leads"}}
 				<div class="ui bottom attached segment" id="odm-requirement-leads">
-					<div class="odm-panel-header"><h2 class="odm-panel-title" id="odm-requirement-leads-title">所属线索</h2>{{if not .Leads}}<a href="{{AppSubUrl}}/odm/leads/new?requirement_id={{.Requirement.ID}}">新建线索并归属</a>{{end}}</div>
+					<div class="odm-panel-header"><h2 class="odm-panel-title" id="odm-requirement-leads-title">所属线索</h2>{{if and (not .Leads) ($.MenuNav.HasPerm "odm:lead:add")}}<a href="{{AppSubUrl}}/odm/leads/new?requirement_id={{.Requirement.ID}}">新建线索并归属</a>{{end}}</div>
 					{{if .Leads}}
 						<div class="odm-table-wrap">
 							<table class="ui very basic table">
@@ -260,7 +260,7 @@
 											<td>{{$item.ConversionRate}}%</td>
 											<td>{{$item.StatusLabel}}</td>
 											<td class="right aligned">
-												{{if gt (len $.Leads) 1}}
+												{{if and (gt (len $.Leads) 1) ($.MenuNav.HasPerm "odm:requirement:lead-link")}}
 												<form method="post" action="{{AppSubUrl}}/odm/work-items/{{$.Requirement.ID}}/leads/{{$item.ID}}/unlink" data-odm-confirm="该工作事项关联了多条线索（历史数据），确认移除这条线索？">
 													{{$.CsrfTokenHtml}}
 													<button class="ui mini basic button" type="submit">移除</button>
@@ -274,7 +274,7 @@
 						</div>
 						{{if gt (len .Leads) 1}}<p class="text grey tw-text-xs tw-mt-2"><span class="ui mini orange label">多线索待确认</span> 历史工作事项关联了多条线索。每条工作事项只归属一条线索，请保留正确的一条并移除其余。</p>{{end}}
 					{{else}}<div class="odm-empty"><div class="odm-empty-title">该历史工作事项尚未归属线索（待确认）</div><div class="odm-empty-desc">请新建线索或归属到同一客户的已有线索，每条工作事项只归属一条线索。</div></div>{{end}}
-					{{if .LinkableLeads}}
+					{{if and .LinkableLeads ($.MenuNav.HasPerm "odm:requirement:lead-link")}}
 						<form class="ui form tw-mt-3" method="post" action="{{AppSubUrl}}/odm/work-items/{{.Requirement.ID}}/leads">
 							{{.CsrfTokenHtml}}
 							<div class="inline fields">
@@ -300,7 +300,7 @@
 							<div class="text grey tw-text-xs tw-mt-1">记录客户沟通内容及后续行动</div>
 						</div>
 					</div>
-					<form class="ui form odm-form odm-requirement-followup-form" method="post" action="{{AppSubUrl}}/odm/work-items/{{.Requirement.ID}}/followups">
+					{{if $.MenuNav.HasPerm "odm:requirement:followup-add"}}<form class="ui form odm-form odm-requirement-followup-form" method="post" action="{{AppSubUrl}}/odm/work-items/{{.Requirement.ID}}/followups">
 						{{.CsrfTokenHtml}}
 						{{template "odm/components/form_alerts" (dict "Error" .ErrorMsg "Hint" "记录客户沟通内容及后续行动。提交失败时，错误会显示在本页顶部，并回到跟进页签。")}}
 						<div class="two fields">
@@ -343,7 +343,7 @@
 							<textarea name="next_step" rows="2" placeholder="后续行动或待确认事项（选填）"></textarea>
 						</div>
 						<button class="ui primary button" type="submit">记录跟进</button>
-					</form>
+					</form>{{end}}
 
 					<div class="tw-mt-3">
 						{{range .Followups}}

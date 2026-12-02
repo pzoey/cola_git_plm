@@ -13,7 +13,7 @@
 
 	<section class="odm-workspace-upload" aria-labelledby="workspace-upload-title">
 		<h4 id="workspace-upload-title">{{svg "octicon-upload"}} 上传工程资料</h4>
-		<form class="ui form" method="post" enctype="multipart/form-data"
+		{{if $.MenuNav.HasPerm "odm:product:workspace-edit"}}<form class="ui form" method="post" enctype="multipart/form-data"
 			action="{{AppSubUrl}}/odm/products/{{.Product.ID}}/workspace/upload">
 			{{.CsrfTokenHtml}}
 			<input type="hidden" name="version_id" value="{{.CurrentVersion.ID}}">
@@ -31,7 +31,7 @@
 				</button>
 			</div>
 			<p class="odm-workspace-files-note" id="workspace-upload-help">支持多选。同名文件暂存为替换，其余暂存为新增，结果见下方待提交变更清单。</p>
-		</form>
+		</form>{{end}}
 	</section>
 
 	<section aria-labelledby="workspace-file-list-title">
@@ -70,7 +70,7 @@
 						</td>
 						<td>{{if not $file.IsDir}}{{$file.Size}} B{{else}}—{{end}}</td>
 						<td class="right aligned">
-							{{if and (not $file.IsDir) (ne $file.PendingOperation "delete")}}
+							{{if and (not $file.IsDir) (ne $file.PendingOperation "delete") ($.MenuNav.HasPerm "odm:product:workspace-edit")}}
 								<form method="post" class="tw-inline-block"
 									action="{{AppSubUrl}}/odm/products/{{$.Product.ID}}/workspace/delete"
 									data-confirm="确定将该文件加入待提交删除清单吗？">

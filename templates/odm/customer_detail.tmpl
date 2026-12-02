@@ -48,8 +48,8 @@
 			<div class="odm-customer-team-heading">
 				<h2 id="odm-customer-team-title">{{svg "octicon-people"}} 客户人员 <span class="ui mini label">团队成员 {{len .CustomerTeam.Members}}</span></h2>
 				{{if .CanManageCustomerTeam}}<div class="odm-customer-team-actions">
-					<button type="button" class="ui tiny button show-modal" data-modal="#odm-customer-owner-modal">调整负责人</button>
-					<button type="button" class="ui tiny primary button show-modal" data-modal="#odm-customer-member-modal">{{svg "octicon-person-add"}} 添加成员</button>
+					{{if $.MenuNav.HasPerm "odm:customer:owner-change"}}<button type="button" class="ui tiny button show-modal" data-modal="#odm-customer-owner-modal">调整负责人</button>{{end}}
+					{{if $.MenuNav.HasPerm "odm:customer:team-manage"}}<button type="button" class="ui tiny primary button show-modal" data-modal="#odm-customer-member-modal">{{svg "octicon-person-add"}} 添加成员</button>{{end}}
 				</div>{{end}}
 			</div>
 			<div class="odm-customer-field-label">客户负责人</div>
@@ -60,11 +60,11 @@
 			{{if .CustomerTeam.Members}}
 				<div class="odm-customer-table-scroll">
 					<table class="ui very basic unstackable table odm-customer-table">
-						<thead><tr><th scope="col">成员姓名 / 账号</th><th scope="col">人员状态</th>{{if .CanManageCustomerTeam}}<th scope="col" class="right aligned">操作</th>{{end}}</tr></thead>
+						<thead><tr><th scope="col">成员姓名 / 账号</th><th scope="col">人员状态</th>{{if and $.CanManageCustomerTeam ($.MenuNav.HasPerm "odm:customer:team-manage")}}<th scope="col" class="right aligned">操作</th>{{end}}</tr></thead>
 						<tbody>{{range .CustomerTeam.Members}}<tr>
 							<td>{{if .Missing}}原成员账号已删除（#{{.UserID}}）{{else}}<strong>{{if .FullName}}{{.FullName}}{{else}}{{.Name}}{{end}}</strong><div class="odm-customer-muted">{{.Name}}</div>{{end}}</td>
 							<td>{{if .Available}}正常{{else}}<span class="ui mini grey label">账号不可用</span>{{end}}</td>
-							{{if $.CanManageCustomerTeam}}<td class="right aligned">
+							{{if and $.CanManageCustomerTeam ($.MenuNav.HasPerm "odm:customer:team-manage")}}<td class="right aligned">
 								<form method="post" action="{{AppSubUrl}}/odm/customers/{{$.Customer.ID}}/team/members/{{.UserID}}/remove">
 									{{$.CsrfTokenHtml}}
 									<button type="submit" class="ui tiny basic red button" aria-label="从客户团队移除{{if .FullName}}{{.FullName}}{{else}}{{.Name}}{{end}}">移除</button>
@@ -73,8 +73,8 @@
 						</tr>{{end}}</tbody>
 					</table>
 				</div>
-			{{else}}<div class="odm-customer-empty"><strong>暂无团队成员</strong>{{if .CanManageCustomerTeam}}点击「添加成员」选择参与客户协作的人员。{{else}}客户团队成员将在此展示。{{end}}</div>{{end}}
-			{{if .CanManageCustomerTeam}}<p class="odm-customer-team-note">负责人单独分配。移除团队成员不会调整客户负责人或其已有关联业务。</p>{{end}}
+			{{else}}<div class="odm-customer-empty"><strong>暂无团队成员</strong>{{if and $.CanManageCustomerTeam ($.MenuNav.HasPerm "odm:customer:team-manage")}}点击「添加成员」选择参与客户协作的人员。{{else}}客户团队成员将在此展示。{{end}}</div>{{end}}
+			{{if and $.CanManageCustomerTeam ($.MenuNav.HasPerm "odm:customer:team-manage")}}<p class="odm-customer-team-note">负责人单独分配。移除团队成员不会调整客户负责人或其已有关联业务。</p>{{end}}
 		</section>
         <section class="odm-customer-card" aria-labelledby="odm-customer-brands">
           <h2 id="odm-customer-brands">{{svg "octicon-tag"}} 品牌 <span class="ui mini label">共 {{len .CustomerBrands}} 个</span></h2>
@@ -93,7 +93,7 @@
                       <td>{{DateUtils.TimeSince $brand.UpdatedAt}}</td>
                       <td class="right aligned">
                         <a href="{{AppSubUrl}}/odm/brands/{{$brand.ID}}">详情</a>
-                        {{if $.CanManageBrand}} · <a href="{{AppSubUrl}}/odm/brands/{{$brand.ID}}/edit">编辑</a>{{end}}
+                        {{if and $.CanManageBrand ($.MenuNav.HasPerm "odm:brand:edit")}} · <a href="{{AppSubUrl}}/odm/brands/{{$brand.ID}}/edit">编辑</a>{{end}}
                       </td>
                     </tr>
                   {{end}}
@@ -199,6 +199,7 @@
   </div>
 </main>
 {{if .CanManageCustomerTeam}}
+{{if $.MenuNav.HasPerm "odm:customer:team-manage"}}
 <dialog id="odm-customer-member-modal" class="modal-dialog odm-customer-dialog" aria-labelledby="odm-customer-member-modal-title">
 	<div class="header"><span id="odm-customer-member-modal-title">添加客户团队成员</span><button type="button" class="close-modal" aria-label="关闭"></button></div>
 	<form class="ui form" method="post" action="{{AppSubUrl}}/odm/customers/{{.Customer.ID}}/team/members">
@@ -218,6 +219,8 @@
 		<div class="actions"><button type="button" class="ui cancel button">取消</button><button type="submit" class="ui primary button" {{if not .CustomerMemberCandidates}}disabled{{end}}>添加成员</button></div>
 	</form>
 </dialog>
+{{end}}
+{{if $.MenuNav.HasPerm "odm:customer:owner-change"}}
 <dialog id="odm-customer-owner-modal" class="modal-dialog odm-customer-dialog" aria-labelledby="odm-customer-owner-modal-title">
 	<div class="header"><span id="odm-customer-owner-modal-title">调整客户负责人</span><button type="button" class="close-modal" aria-label="关闭"></button></div>
 	<form class="ui form" method="post" action="{{AppSubUrl}}/odm/customers/{{.Customer.ID}}/owner">
@@ -236,6 +239,7 @@
 		<div class="actions"><button type="button" class="ui cancel button">取消</button><button type="submit" class="ui primary button">保存负责人</button></div>
 	</form>
 </dialog>
+{{end}}
 {{end}}
 {{template "base/footer" .}}
 

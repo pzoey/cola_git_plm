@@ -11,8 +11,8 @@
 			<h1 class="odm-page-head-title">{{.Material.MaterialName}}</h1>
 			<div class="odm-page-head-actions">
 				{{with .MaterialOpenInquiry}}<a class="ui primary button" href="{{AppSubUrl}}/odm/inquiries/{{.ID}}">继续询价</a>{{end}}
-				<a class="ui {{if not .MaterialOpenInquiry}}primary {{end}}button" href="{{AppSubUrl}}/odm/materials/{{.Material.ID}}/inquiries/new">发起询价</a>
-				<a class="ui button" href="{{AppSubUrl}}/odm/materials/{{.Material.ID}}/edit">维护物料</a>
+				{{if $.MenuNav.HasPerm "odm:material:inquiry-add"}}<a class="ui {{if not .MaterialOpenInquiry}}primary {{end}}button" href="{{AppSubUrl}}/odm/materials/{{.Material.ID}}/inquiries/new">发起询价</a>{{end}}
+				{{if $.MenuNav.HasPerm "odm:material:edit"}}<a class="ui button" href="{{AppSubUrl}}/odm/materials/{{.Material.ID}}/edit">维护物料</a>{{end}}
 				<a class="odm-project-back-link" href="{{.ListReturnURL}}">{{svg "octicon-arrow-left"}} 返回物料库</a>
 			</div>
 		</div>
@@ -33,9 +33,9 @@
 					<div class="odm-panel-header">
 						<h3 class="odm-panel-title">相册</h3>
 						<span class="text grey">{{len .AlbumMedia}} / {{.AlbumMaxItems}}</span>
-						<button type="button" class="ui small button" id="odm-album-upload-open">{{svg "octicon-upload" 14}} 上传</button>
+						{{if $.MenuNav.HasPerm "odm:material:album-edit"}}<button type="button" class="ui small button" id="odm-album-upload-open">{{svg "octicon-upload" 14}} 上传</button>{{end}}
 					</div>
-					<form class="ui form odm-form odm-album-upload" id="odm-album-upload-form" method="post" enctype="multipart/form-data" action="{{AppSubUrl}}/odm/materials/{{.Material.ID}}/album" hidden>
+					{{if $.MenuNav.HasPerm "odm:material:album-edit"}}<form class="ui form odm-form odm-album-upload" id="odm-album-upload-form" method="post" enctype="multipart/form-data" action="{{AppSubUrl}}/odm/materials/{{.Material.ID}}/album" hidden>
 						{{.CsrfTokenHtml}}
 						{{template "odm/components/form_alerts" (dict "Error" .ErrorMsg)}}
 						<div class="two fields">
@@ -45,7 +45,7 @@
 						<p class="odm-form-hint odm-album-help">单次最多 {{.AttachmentMaxFiles}} 个文件{{if ge .AttachmentMaxSize 0}}，单个文件不超过 {{.AttachmentMaxSize}} MB{{end}}；相册最多 {{.AlbumMaxItems}} 个图片或视频。未指定封面时，第一张图片作为封面。</p>
 						<button class="ui small button" type="button" id="odm-album-upload-cancel">取消</button>
 						<button class="ui small primary button" type="submit">上传到相册</button>
-					</form>
+					</form>{{end}}
 					{{if .AlbumMedia}}
 					<div class="odm-album-grid">
 						{{range .AlbumMedia}}
@@ -56,19 +56,19 @@
 							{{if eq .ID $.MaterialCoverID}}<span class="ui mini green label odm-album-cover-badge">封面</span>{{end}}
 							<div class="odm-album-name" title="{{.Name}}">{{.Name}}</div>
 							{{if .Caption}}<div class="odm-album-caption-text">{{.Caption}}</div>{{else}}<div class="odm-album-caption-text is-empty">暂无说明</div>{{end}}
-							<button type="button" class="ui mini button" data-odm-album-caption-open>{{if .Caption}}编辑说明{{else}}添加说明{{end}}</button>
+							{{if $.MenuNav.HasPerm "odm:material:album-edit"}}<button type="button" class="ui mini button" data-odm-album-caption-open>{{if .Caption}}编辑说明{{else}}添加说明{{end}}</button>
 							<form class="odm-album-caption" method="post" action="{{AppSubUrl}}/odm/materials/{{$.Material.ID}}/album/{{.ID}}/caption" hidden>
 								{{$.CsrfTokenHtml}}
 								<input name="caption" maxlength="80" value="{{.Caption}}" placeholder="添加说明" aria-label="{{.Name}} 的说明">
 								<button class="ui mini button" type="button" data-odm-album-caption-cancel>取消</button>
 								<button class="ui mini button" type="submit">保存</button>
-							</form>
+							</form>{{end}}
 							<div class="odm-album-actions">
-								{{if and (eq .Kind "image") (ne .ID $.MaterialCoverID)}}
+								{{if and (eq .Kind "image") (ne .ID $.MaterialCoverID) ($.MenuNav.HasPerm "odm:material:album-edit")}}
 								<form method="post" action="{{AppSubUrl}}/odm/materials/{{$.Material.ID}}/album/{{.ID}}/cover">{{$.CsrfTokenHtml}}<button class="ui mini button" type="submit">设为封面</button></form>
 								{{end}}
 								<a class="ui mini basic button" href="{{AppSubUrl}}/odm/material-files/{{.ID}}">下载</a>
-								<form method="post" action="{{AppSubUrl}}/odm/materials/{{$.Material.ID}}/album/{{.ID}}/delete" data-odm-confirm="确定从相册删除「{{.Name}}」？删除后不可恢复。">{{$.CsrfTokenHtml}}<button class="ui mini red basic button" type="submit">删除</button></form>
+								{{if $.MenuNav.HasPerm "odm:material:album-delete"}}<form method="post" action="{{AppSubUrl}}/odm/materials/{{$.Material.ID}}/album/{{.ID}}/delete" data-odm-confirm="确定从相册删除「{{.Name}}」？删除后不可恢复。">{{$.CsrfTokenHtml}}<button class="ui mini red basic button" type="submit">删除</button></form>{{end}}
 							</div>
 						</div>
 						{{end}}
@@ -145,7 +145,7 @@
 						<h3 class="odm-panel-title">物料属性</h3><span>{{.Material.InquiryStatusLabel}}</span>
 					</div>
 					<div class="odm-detail-side-row"><div class="odm-detail-side-label">物料分类负责人</div><div class="odm-detail-side-value">{{if and .MaterialCategoryOwner .MaterialCategoryOwner.Configured}}<strong>{{.MaterialCategoryOwner.DisplayName}}</strong>{{else}}<span class="text grey">待配置</span>{{end}}</div></div><div class="odm-detail-side-row"><div class="odm-detail-side-label">型号</div><div class="odm-detail-side-value">{{.Material.Model}}</div></div><div class="odm-detail-side-row"><div class="odm-detail-side-label">制造商</div><div class="odm-detail-side-value">{{.Material.Manufacturer}}</div></div>
- <form class="ui form" method="post" action="{{AppSubUrl}}/odm/materials/{{.Material.ID}}/inquiry-status">{{.CsrfTokenHtml}}<label>物料询价状态</label><select name="inquiry_status"><option value="pending" {{if eq .Material.InquiryStatus "pending"}}selected{{end}}>未询价</option><option value="processing" {{if eq .Material.InquiryStatus "processing"}}selected{{end}}>询价中</option><option value="completed" {{if eq .Material.InquiryStatus "completed"}}selected{{end}}>已完成</option></select><button class="ui tiny button" type="submit">保存状态</button></form>
+ {{if $.MenuNav.HasPerm "odm:material:inquiry-status"}}<form class="ui form" method="post" action="{{AppSubUrl}}/odm/materials/{{.Material.ID}}/inquiry-status">{{.CsrfTokenHtml}}<label>物料询价状态</label><select name="inquiry_status"><option value="pending" {{if eq .Material.InquiryStatus "pending"}}selected{{end}}>未询价</option><option value="processing" {{if eq .Material.InquiryStatus "processing"}}selected{{end}}>询价中</option><option value="completed" {{if eq .Material.InquiryStatus "completed"}}selected{{end}}>已完成</option></select><button class="ui tiny button" type="submit">保存状态</button></form>{{end}}
 {{template "odm/components/side_row" (dict "Label" "规格" "Value" .Material.Specification "Empty" "未填写")}}
 					{{template "odm/components/side_row" (dict "Label" "单位" "Value" .Material.Unit "Empty" "未填写")}}
 					{{template "odm/components/side_row" (dict "Label" "供应商" "Value" .Material.SupplierName "Empty" "未填写")}}

@@ -38,7 +38,7 @@
 					{{end}}
 				</form>
 				<div class="odm-list-toolbar-actions">
-					<a class="odm-project-primary-button" href="{{AppSubUrl}}/odm/leads/new">{{svg "octicon-plus"}} 新建线索</a>
+					{{if $.MenuNav.HasPerm "odm:lead:add"}}<a class="odm-project-primary-button" href="{{AppSubUrl}}/odm/leads/new">{{svg "octicon-plus"}} 新建线索</a>{{end}}
 					<div class="odm-list-count" role="status">{{if or .Keyword .Status}}找到{{else}}共{{end}}<strong>{{.Total}}</strong>条线索</div>
 				</div>
 			</div>

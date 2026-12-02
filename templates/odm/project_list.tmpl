@@ -52,7 +52,7 @@
 					{{end}}
 				</form>
 				<div class="odm-list-toolbar-actions">
-					<a class="odm-project-primary-button" href="{{AppSubUrl}}/odm/projects/new">{{svg "octicon-plus"}} 新增机会点</a>
+					{{if $.MenuNav.HasPerm "odm:project:add"}}<a class="odm-project-primary-button" href="{{AppSubUrl}}/odm/projects/new">{{svg "octicon-plus"}} 新增机会点</a>{{end}}
 					<div class="odm-list-count" role="status">共<strong>{{.Total}}</strong>个机会点</div>
 				</div>
 			</div>

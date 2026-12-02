@@ -43,7 +43,7 @@
 						{{end}}
 					</form>
 					<div class="odm-list-toolbar-actions">
-						<a class="odm-project-primary-button" href="{{AppSubUrl}}/odm/tasks/new">{{svg "octicon-plus"}} 创建任务</a>
+						{{if $.MenuNav.HasPerm "odm:task:add"}}<a class="odm-project-primary-button" href="{{AppSubUrl}}/odm/tasks/new">{{svg "octicon-plus"}} 创建任务</a>{{end}}
 						<div class="odm-list-count" role="status">{{if .Keyword}}找到{{else}}共{{end}}<strong>{{.Total}}</strong>项任务</div>
 					</div>
 				</div>

@@ -3,6 +3,15 @@
 <main class="page-content odm-workbench" aria-label="无访问权限">
 	<div class="odm-workbench-container">
 		<section class="odm-demo-card" aria-labelledby="odm-no-access-title">
+			{{if .NoAccessPermsName}}
+			<h1 class="odm-demo-card-title" id="odm-no-access-title">无操作权限</h1>
+			<p class="tw-mt-3 tw-text-secondary">
+				当前账号没有被授予「{{.NoAccessPermsName}}」按钮权限，因此无法办理该操作。
+			</p>
+			<p class="tw-mt-1 tw-text-secondary">
+				如需使用，请联系管理员在「系统管理 › 角色管理 › 菜单授权」中为你的角色勾选该按钮及其所属页面。
+			</p>
+			{{else}}
 			<h1 class="odm-demo-card-title" id="odm-no-access-title">无访问权限</h1>
 			<p class="tw-mt-3 tw-text-secondary">
 				当前账号没有被授予「{{.NoAccessMenuName}}」菜单，因此无法打开该页面。
@@ -10,6 +19,7 @@
 			<p class="tw-mt-1 tw-text-secondary">
 				如需使用，请联系管理员在「系统管理 › 角色管理 › 菜单授权」中为你的角色勾选该菜单，或在「用户角色」中为你分配包含该菜单的角色。
 			</p>
+			{{end}}
 
 			{{if .MenuNav.HasLinks}}
 				<div class="tw-mt-6 tw-font-medium">你仍然可以访问以下页面：</div>

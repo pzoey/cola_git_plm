@@ -92,7 +92,7 @@
 				<th>目标毛利率</th>
 				<th>单件成本（CNY）</th>
 				<th>系统计算售价（CNY）</th>
-				{{if and $.CanWriteVersion (not $cost.Frozen)}}<th></th>{{end}}
+				{{if and $.CanWriteVersion (not $cost.Frozen) ($.MenuNav.HasPerm "odm:product:price-tier")}}<th></th>{{end}}
 			</tr>
 		</thead>
 		<tbody>
@@ -102,7 +102,7 @@
 					<td>{{.TargetMarginPercent}}%</td>
 					<td>{{if .UnitCost}}{{.UnitCost}}{{else}}—{{end}}</td>
 					<td>{{if .SalePrice}}<strong>{{.SalePrice}}</strong>{{else}}<span class="text grey">成本不完整，暂不计算</span>{{end}}</td>
-					{{if and $.CanWriteVersion (not $cost.Frozen)}}
+					{{if and $.CanWriteVersion (not $cost.Frozen) ($.MenuNav.HasPerm "odm:product:price-tier")}}
 						<td class="right aligned">
 							<form method="post" action="{{AppSubUrl}}/odm/products/{{$.Product.ID}}/versions/{{$.CurrentVersionID}}/price-tiers/{{.ID}}/delete">
 								<input type="hidden" name="_csrf" value="{{$.CsrfToken}}">
@@ -119,7 +119,7 @@
 		</tbody>
 	</table></div>
 
-	{{if and .CanWriteVersion (not $cost.Frozen)}}
+	{{if and .CanWriteVersion (not $cost.Frozen) ($.MenuNav.HasPerm "odm:product:price-tier")}}
 		<form class="ui form tw-mt-3" method="post" action="{{AppSubUrl}}/odm/products/{{.Product.ID}}/versions/{{.CurrentVersionID}}/price-tiers">
 			<input type="hidden" name="_csrf" value="{{.CsrfToken}}">
 			<div class="three fields">

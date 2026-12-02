@@ -43,7 +43,7 @@
  <option value="">请选择品牌</option>
  {{range .Brands}}<option value="{{.ID}}" data-customer-id="{{.CustomerID}}" {{if eq $.Form.BrandID .ID}}selected{{end}}>{{.BrandName}}{{if ne .Status "enabled"}}（已停用）{{end}}</option>{{end}}
  </select>
- {{if .CanCreateBrand}}<button type="button" class="odm-project-secondary-button" id="odm-new-project-brand-create">新增品牌</button>{{end}}
+ {{if and .CanCreateBrand ($.MenuNav.HasPerm "odm:brand:add")}}<button type="button" class="odm-project-secondary-button" id="odm-new-project-brand-create">新增品牌</button>{{end}}
  </div>
  <div id="odm-new-project-brand-hint" class="odm-project-new-help">必须选择属于当前客户的品牌。已有机会点若尚未填写品牌，编辑时需要补全。</div>
  </div>
@@ -150,7 +150,7 @@
 			</div>
 		</form>
 
-		{{if .CanCreateBrand}}
+		{{if and .CanCreateBrand ($.MenuNav.HasPerm "odm:brand:add")}}
 		<dialog id="odm-brand-create-dialog" class="odm-brand-dialog" aria-labelledby="odm-brand-create-title">
 			<form method="post" action="{{AppSubUrl}}/odm/brands/new" id="odm-brand-create-form">
 				{{.CsrfTokenHtml}}

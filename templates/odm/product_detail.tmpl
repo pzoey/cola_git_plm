@@ -51,7 +51,7 @@
                                         <a class="ui button" href="{{AppSubUrl}}/odm/products/{{.Product.ID}}?tab=releases&amp;version_id={{.CurrentVersionID}}">
                                             {{svg "octicon-tag"}} 发布正式版本
                                         </a>
-                                    {{else}}
+                                    {{else if $.MenuNav.HasPerm "odm:product:release-create"}}
                                         <button class="ui button show-modal" type="button" data-modal="#product-release-modal">
                                             {{svg "octicon-tag"}} 发布正式版本
                                         </button>
@@ -60,7 +60,7 @@
                                 <a class="ui button" href="{{AppSubUrl}}/odm/products/{{.Product.ID}}/workspaces?version_id={{.CurrentVersionID}}">
                                     {{svg "octicon-history"}} 变更历史
                                 </a>
-                                {{if .CanWriteCode}}
+                                {{if and .CanWriteCode ($.MenuNav.HasPerm "odm:product:add")}}
                                     <a class="ui button" href="{{AppSubUrl}}/odm/products/new?mode=upgrade&amp;product_id={{.Product.ID}}&amp;source_type=branch&amp;source_version_id={{.CurrentVersionID}}">
                                         {{svg "octicon-plus"}} 创建配置
                                     </a>
@@ -400,7 +400,7 @@
                                 <div class="text green tw-text-sm">Gitea Team 成员与当前产品团队一致。</div>
                             {{end}}
                         {{end}}
-                        {{if .CanManageProductTeam}}
+                        {{if and .CanManageProductTeam ($.MenuNav.HasPerm "odm:product:team-manage")}}
                             <form method="post" action="{{AppSubUrl}}/odm/products/{{.Product.ID}}/teams/sync/retry" class="tw-mt-3">
                                 <input type="hidden" name="_csrf" value="{{.CsrfToken}}">
                                 <input type="hidden" name="version_id" value="{{.CurrentVersionID}}">
@@ -412,7 +412,7 @@
 
                 <div class="ui divider"></div>
 
-                {{if .CanWriteCode}}
+                {{if and $.CanWriteCode ($.MenuNav.HasPerm "odm:product:team-manage")}}
                     <form class="ui form"
                         method="post"
                         action="{{AppSubUrl}}/odm/products/{{.Product.ID}}/teams/members">
@@ -452,7 +452,7 @@
                             <th>成员</th>
                             <th>角色</th>
                             <th>加入时间</th>
-                            {{if .CanWriteCode}}
+                            {{if and $.CanWriteCode ($.MenuNav.HasPerm "odm:product:team-manage")}}
                                 <th>操作</th>
                             {{end}}
                         </tr>
@@ -479,7 +479,7 @@
                                     {{DateUtils.TimeSince $member.JoinedAt}}
                                 </td>
 
-                                {{if $.CanWriteCode}}
+                                {{if and $.CanWriteCode ($.MenuNav.HasPerm "odm:product:team-manage")}}
                                     <td>
                                         {{if ne $member.TeamRole "leader"}}
                                             <div class="tw-flex tw-gap-2 tw-flex-wrap">
@@ -628,7 +628,7 @@
                                                 {{end}}
                                             </div>
                                         </div>
-                                        {{if and (eq .ReleaseStatus "pending_approval") $.CanWriteCode}}
+                                        {{if and (eq .ReleaseStatus "pending_approval") $.CanWriteCode ($.MenuNav.HasPerm "odm:product:release-approve")}}
                                             <div class="tw-flex tw-gap-2 tw-flex-wrap">
                                                 <form method="post" action="{{AppSubUrl}}/odm/products/{{$.Product.ID}}/releases/{{.ID}}/approve">
                                                     <input type="hidden" name="_csrf" value="{{$.CsrfToken}}">
@@ -705,12 +705,12 @@
                     <h4 class="ui header">{{svg "octicon-tools"}} 常用操作</h4>
                     <div class="odm-product-side-action-list">
                         {{if .CanWriteVersion}}
-                            <a class="ui small fluid button" href="{{AppSubUrl}}/odm/products/{{.Product.ID}}/materials/new?version_id={{.CurrentVersionID}}">{{svg "octicon-plus"}} 添加物料</a>
-                            <a class="ui small fluid button" href="{{AppSubUrl}}/odm/products/{{.Product.ID}}/inquiries/new?version_id={{.CurrentVersionID}}">{{svg "octicon-mail"}} 发起询价</a>
+                            {{if $.MenuNav.HasPerm "odm:product:material-add"}}<a class="ui small fluid button" href="{{AppSubUrl}}/odm/products/{{.Product.ID}}/materials/new?version_id={{.CurrentVersionID}}">{{svg "octicon-plus"}} 添加物料</a>{{end}}
+                            {{if $.MenuNav.HasPerm "odm:product:inquiry-add"}}<a class="ui small fluid button" href="{{AppSubUrl}}/odm/products/{{.Product.ID}}/inquiries/new?version_id={{.CurrentVersionID}}">{{svg "octicon-mail"}} 发起询价</a>{{end}}
                         {{end}}
-                        <a class="ui small fluid button" href="{{AppSubUrl}}/odm/products/new?mode=derive&amp;product_id={{.Product.ID}}&amp;source_version_id={{.CurrentVersionID}}">{{svg "octicon-copy"}} 派生产品</a>
-                        <a class="ui small fluid button" href="{{AppSubUrl}}/odm/products/{{.Product.ID}}/versions/{{.CurrentVersionID}}/edit">{{svg "octicon-pencil"}} 编辑版本信息</a>
-                        <a class="ui small fluid button" href="{{AppSubUrl}}/odm/products/{{.Product.ID}}/edit?version_id={{.CurrentVersionID}}">{{svg "octicon-pencil"}} 编辑产品信息</a>
+                        {{if $.MenuNav.HasPerm "odm:product:add"}}<a class="ui small fluid button" href="{{AppSubUrl}}/odm/products/new?mode=derive&amp;product_id={{.Product.ID}}&amp;source_version_id={{.CurrentVersionID}}">{{svg "octicon-copy"}} 派生产品</a>{{end}}
+                        {{if $.MenuNav.HasPerm "odm:product:version-edit"}}<a class="ui small fluid button" href="{{AppSubUrl}}/odm/products/{{.Product.ID}}/versions/{{.CurrentVersionID}}/edit">{{svg "octicon-pencil"}} 编辑版本信息</a>{{end}}
+                        {{if $.MenuNav.HasPerm "odm:product:edit"}}<a class="ui small fluid button" href="{{AppSubUrl}}/odm/products/{{.Product.ID}}/edit?version_id={{.CurrentVersionID}}">{{svg "octicon-pencil"}} 编辑产品信息</a>{{end}}
                     </div>
                 </div>
                 {{end}}
@@ -746,7 +746,7 @@
 				<div class="ui segment odm-panel odm-product-side-versions">
 					<div class="odm-panel-header">
 						<h4 class="ui header tw-m-0">{{svg "octicon-versions"}} 配置版本</h4>
-						{{if and .CurrentVersion .CanWriteCode}}
+						{{if and .CurrentVersion .CanWriteCode ($.MenuNav.HasPerm "odm:product:add")}}
 							<a class="odm-more-link" href="{{AppSubUrl}}/odm/products/new?mode=upgrade&amp;product_id={{.Product.ID}}&amp;source_type=branch&amp;source_version_id={{.CurrentVersionID}}">{{svg "octicon-plus"}} 创建配置</a>
 						{{end}}
 					</div>
@@ -839,7 +839,7 @@
 		</div><!-- /odm-layout -->
 	</div>
 </div>
-{{if and .CurrentVersion .CanWriteCode (not .HasPendingRelease)}}
+{{if and .CurrentVersion .CanWriteCode (not .HasPendingRelease) ($.MenuNav.HasPerm "odm:product:release-create")}}
 <dialog id="product-release-modal" class="modal-dialog odm-release-dialog odm-engineering-page" aria-labelledby="odm-release-dialog-title">
     <div class="header">
         <span id="odm-release-dialog-title">{{svg "octicon-tag"}} 发布正式版本</span>

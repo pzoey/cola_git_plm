@@ -15,15 +15,15 @@
 					{{/* the requirement approval takes precedence over the start conditions */}}
 				{{else if and .CanReleaseTask .TaskStartCheck (not .TaskStartCheck.Ready)}}
 					<button class="ui disabled button" type="button" disabled title="启动条件未满足，暂不能下达">正式下达</button>
-				{{else if .CanReleaseTask}}
+				{{else if and .CanReleaseTask ($.MenuNav.HasPerm "odm:task:release")}}
 					<form method="post" action="{{AppSubUrl}}/odm/tasks/{{.Task.ID}}/release" data-odm-confirm="确定正式下达该任务？下达后进入处理人的待办。">
 						{{.CsrfTokenHtml}}<button class="ui primary button" type="submit">正式下达</button>
 					</form>
 				{{end}}
 				{{if .CanMutate}}
-					<a class="ui button" href="{{AppSubUrl}}/odm/tasks/{{.Task.ID}}/edit">{{if .IsTaskPlanned}}调整计划{{else}}编辑任务{{end}}</a>
-					<a class="ui button" href="{{AppSubUrl}}/odm/tasks/{{.Task.ID}}/assign">{{if .IsTaskPlanned}}调整处理人{{else}}指派任务{{end}}</a>
-					{{if .CanComplete}}
+					{{if $.MenuNav.HasPerm "odm:task:edit"}}<a class="ui button" href="{{AppSubUrl}}/odm/tasks/{{.Task.ID}}/edit">{{if .IsTaskPlanned}}调整计划{{else}}编辑任务{{end}}</a>{{end}}
+					{{if $.MenuNav.HasPerm "odm:task:assign"}}<a class="ui button" href="{{AppSubUrl}}/odm/tasks/{{.Task.ID}}/assign">{{if .IsTaskPlanned}}调整处理人{{else}}指派任务{{end}}</a>{{end}}
+					{{if and .CanComplete ($.MenuNav.HasPerm "odm:task:complete")}}
 					{{if .TaskCompletion}}
 					<a class="ui primary button" href="#odm-task-complete">完成任务</a>
 					{{else if and (gt .Task.MaterialInquiryID 0) (not .TaskInquiryReady)}}
@@ -35,9 +35,9 @@
 					</form>
 					{{end}}
 					{{end}}
-					<form method="post" action="{{AppSubUrl}}/odm/tasks/{{.Task.ID}}/cancel" data-odm-confirm="确定取消该任务？">
+					{{if $.MenuNav.HasPerm "odm:task:cancel"}}<form method="post" action="{{AppSubUrl}}/odm/tasks/{{.Task.ID}}/cancel" data-odm-confirm="确定取消该任务？">
 						{{.CsrfTokenHtml}}<button class="ui button" type="submit">取消任务</button>
-					</form>
+					</form>{{end}}
 				{{end}}
 			</div>
 		</div>
@@ -72,7 +72,7 @@
 					<div class="ui warning message" role="status">启动条件未满足，暂不能下达：{{range $i, $r := .TaskStartCheck.Unmet}}{{if $i}}；{{end}}{{$r.Text}}{{end}}。补充需求资料后可再下达。</div>
 					{{end}}
 				{{end}}
-				{{if .TaskCompletion}}
+				{{if and .TaskCompletion ($.MenuNav.HasPerm "odm:task:complete")}}
 					<section class="ui segment odm-task-complete" id="odm-task-complete" aria-labelledby="odm-task-complete-title">
 						<h2 id="odm-task-complete-title">完成任务</h2>
 						<form class="ui form odm-form" method="post" action="{{AppSubUrl}}/odm/tasks/{{.Task.ID}}/complete" novalidate>

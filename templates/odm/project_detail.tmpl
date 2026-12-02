@@ -8,8 +8,8 @@
 		<div class="ui top attached header flex-left-right odm-page-head">
 			<h1 class="odm-page-head-title">{{.Project.ProjectName}}</h1>
 			<div class="odm-page-head-actions odm-project-detail-actions">
-				<a class="ui button" href="{{AppSubUrl}}/odm/projects/{{.Project.ID}}/edit">编辑机会点资料</a>
-				<a class="ui primary button" href="{{AppSubUrl}}/odm/leads/new?project_id={{.Project.ID}}">{{svg "octicon-plus"}} 新建线索</a>
+				{{if $.MenuNav.HasPerm "odm:project:edit"}}<a class="ui button" href="{{AppSubUrl}}/odm/projects/{{.Project.ID}}/edit">编辑机会点资料</a>{{end}}
+				{{if $.MenuNav.HasPerm "odm:lead:add"}}<a class="ui primary button" href="{{AppSubUrl}}/odm/leads/new?project_id={{.Project.ID}}">{{svg "octicon-plus"}} 新建线索</a>{{end}}
 				<a class="odm-project-back-link" href="{{.ListReturnURL}}">{{svg "octicon-arrow-left"}} 机会点列表</a>
 			</div>
 		</div>
@@ -85,7 +85,7 @@
 				<div class="ui bottom attached segment" id="project-leads">
 					<div class="odm-panel-header">
 						<div><h3 class="odm-panel-title">线索清单</h3><div class="odm-project-panel-hint">机会点下的直接业务对象。每条线索跟进一个产品（可暂未建仓），需求与工作任务从线索登记</div></div>
-						<a class="ui primary button" href="{{AppSubUrl}}/odm/leads/new?project_id={{.Project.ID}}">{{svg "octicon-plus"}} 新建线索</a>
+						{{if $.MenuNav.HasPerm "odm:lead:add"}}<a class="ui primary button" href="{{AppSubUrl}}/odm/leads/new?project_id={{.Project.ID}}">{{svg "octicon-plus"}} 新建线索</a>{{end}}
 					</div>
 					{{if .Leads}}
 						<div class="odm-table-wrap">
@@ -247,10 +247,10 @@
 												<td>{{if $item.StatusLabel}}<span class="ui mini label">{{$item.StatusLabel}}</span>{{else}}—{{end}}</td>
 												<td>{{$item.OwnerName}}</td>
 												<td>
-													<form method="post" action="{{AppSubUrl}}/odm/projects/{{$.Project.ID}}/products/{{$item.ProductID}}/remove">
+													{{if $.MenuNav.HasPerm "odm:project:product-remove"}}<form method="post" action="{{AppSubUrl}}/odm/projects/{{$.Project.ID}}/products/{{$item.ProductID}}/remove">
 														{{$.CsrfTokenHtml}}
 														<button class="ui mini button" type="submit">取消关联</button>
-													</form>
+													</form>{{end}}
 												</td>
 											{{else}}
 												<td colspan="6" class="text grey">暂无权限查看该产品</td>
@@ -276,7 +276,7 @@
 				 {{range .Orders}}<tr><td><a href="{{AppSubUrl}}/odm/projects/{{$.Project.ID}}/orders/{{.ID}}"><code>{{.OrderCode}}</code><div>{{.OrderName}}</div></a></td><td>{{.CustomerPO}}</td><td>{{.Currency}}</td><td>{{.Quantity}}</td><td>{{.AmountText}}</td><td>{{.StatusLabel}}</td><td>{{.DeliveryStatusLabel}} / {{.PaymentStatusLabel}}</td></tr>{{end}}
 				 </tbody></table></div>{{if and .Page .Page.Paginator (gt .Page.Paginator.TotalPages 1)}}<nav class="odm-project-pagination" aria-label="订单清单分页">{{template "base/paginate" .}}</nav>{{end}}
 				 {{else}}<div class="text grey tw-mb-3">还没有关联订单。</div>{{end}}
-				 {{if .Project.IsApproved}}<details class="odm-project-maintenance odm-project-create-maintenance"><summary>新增订单</summary>
+				 {{if and .Project.IsApproved ($.MenuNav.HasPerm "odm:project:order-add")}}<details class="odm-project-maintenance odm-project-create-maintenance"><summary>新增订单</summary>
 				 <form class="ui form" method="post" action="{{AppSubUrl}}/odm/projects/{{.Project.ID}}/orders">{{.CsrfTokenHtml}}
 				  <div class="field"><label>订单编号</label><input name="order_code" maxlength="64" placeholder="留空自动生成"></div>
 				  {{template "odm/order_header_fields" .}}
@@ -334,14 +334,14 @@
 						<div class="text grey tw-mb-3">还没有机会点附件或关联工作事项附件。</div>
 					{{end}}
 					{{if .AttachmentEnabled}}
-					<details class="odm-project-maintenance odm-project-create-maintenance tw-mt-3"><summary>上传机会点附件</summary><form class="ui form tw-mt-3" method="post" action="{{AppSubUrl}}/odm/projects/{{.Project.ID}}/attachments" enctype="multipart/form-data">
+					{{if $.MenuNav.HasPerm "odm:project:attachment-upload"}}<details class="odm-project-maintenance odm-project-create-maintenance tw-mt-3"><summary>上传机会点附件</summary><form class="ui form tw-mt-3" method="post" action="{{AppSubUrl}}/odm/projects/{{.Project.ID}}/attachments" enctype="multipart/form-data">
 						{{.CsrfTokenHtml}}
 						<div class="required field">
 							<label>选择文件</label>
 							<input type="file" name="attachments" multiple required>
 						</div>
 						<button class="ui primary button" type="submit">上传到本机会点</button>
-					</form></details>
+					</form></details>{{end}}
 					{{else}}
 						<div class="text grey tw-text-xs">系统已关闭附件上传。</div>
 					{{end}}
@@ -375,7 +375,7 @@
 					{{else}}
 						<div class="text grey tw-mb-3">还没有跟进记录。</div>
 					{{end}}
-					<details class="odm-project-maintenance odm-project-create-maintenance tw-mt-3"><summary>新增跟进记录</summary><form class="ui form tw-mt-3" method="post" action="{{AppSubUrl}}/odm/projects/{{.Project.ID}}/logs" enctype="multipart/form-data">
+					{{if $.MenuNav.HasPerm "odm:project:log-add"}}<details class="odm-project-maintenance odm-project-create-maintenance tw-mt-3"><summary>新增跟进记录</summary><form class="ui form tw-mt-3" method="post" action="{{AppSubUrl}}/odm/projects/{{.Project.ID}}/logs" enctype="multipart/form-data">
 						{{.CsrfTokenHtml}}
 						<div class="required field">
 							<label>新增跟进</label>
@@ -387,7 +387,7 @@
 							<div class="help">单个文件不超过 20MB。跟进附件仅在本记录中展示。</div>
 						</div>
 						<button class="ui primary button" type="submit">记录跟进</button>
-					</form></details>
+					</form></details>{{end}}
 				</div>
 				{{end}}
 			</div>
@@ -440,7 +440,7 @@
 						{{end}}
 					</div>
 					{{if and .Advance .Advance.CanAdvance}}
-						<button class="ui primary button" type="button" data-open-advance>推进机会点</button>
+						{{if $.MenuNav.HasPerm "odm:project:advance"}}<button class="ui primary button" type="button" data-open-advance>推进机会点</button>{{end}}
 					{{else}}
 						<div class="text grey tw-text-sm">{{if .Advance}}{{.Advance.BlockedReason}}{{else}}无法推进。{{end}}</div>
 					{{end}}
@@ -458,7 +458,7 @@
 					{{end}}
 				</div>
 
-				{{if and .Advance .Advance.CanAdvance}}
+				{{if and .Advance .Advance.CanAdvance ($.MenuNav.HasPerm "odm:project:advance")}}
 				<dialog class="odm-advance-dialog" id="odm-project-advance-dialog">
 					<form class="ui form" method="post" action="{{AppSubUrl}}/odm/projects/{{.Project.ID}}/advance">
 						{{.CsrfTokenHtml}}
@@ -514,7 +514,7 @@
 									{{if $item.DueAt.IsZero}}未设置截止日期{{else}}截止 {{$item.DueAt.Format "2006-01-02"}}{{end}}
 									{{if not $item.CompletedAt.IsZero}} · 完成于 {{$item.CompletedAt.Format "2006-01-02"}}{{end}}
 								</div>
-								{{if eq $item.MilestoneStatus "pending"}}
+								{{if and (eq $item.MilestoneStatus "pending") ($.MenuNav.HasPerm "odm:project:milestone-complete")}}
 									<form method="post" action="{{AppSubUrl}}/odm/projects/{{$.Project.ID}}/milestones/{{$item.ID}}/complete" class="tw-mt-2">
 										{{$.CsrfTokenHtml}}
 										<button class="ui mini primary button" type="submit">标记完成</button>
@@ -525,7 +525,7 @@
 					{{else}}
 						<div class="text grey tw-mb-3">还没有机会点里程碑。</div>
 					{{end}}
-					<details class="odm-project-maintenance odm-project-side-maintenance"><summary>新增里程碑</summary><form class="ui form tw-mt-3" method="post" action="{{AppSubUrl}}/odm/projects/{{.Project.ID}}/milestones">
+					{{if $.MenuNav.HasPerm "odm:project:milestone-add"}}<details class="odm-project-maintenance odm-project-side-maintenance"><summary>新增里程碑</summary><form class="ui form tw-mt-3" method="post" action="{{AppSubUrl}}/odm/projects/{{.Project.ID}}/milestones">
 						{{.CsrfTokenHtml}}
 						<div class="field">
 							<label>里程碑名称</label>
@@ -536,7 +536,7 @@
 							<input type="date" name="due_at">
 						</div>
 						<button class="ui button" type="submit">添加里程碑</button>
-					</form></details>
+					</form></details>{{end}}
 				</div>
 			</aside>
 		</div>

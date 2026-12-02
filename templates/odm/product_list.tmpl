@@ -8,7 +8,7 @@
 		<div class="ui top attached header flex-left-right odm-page-head">
 			<h1 class="odm-page-head-title" id="odm-product-list-title">产品库</h1>
 			<div class="odm-page-head-actions">
-				<a class="odm-project-primary-button" href="{{AppSubUrl}}/odm/products/new">{{svg "octicon-plus"}} 创建产品</a>
+				{{if $.MenuNav.HasPerm "odm:product:add"}}<a class="odm-project-primary-button" href="{{AppSubUrl}}/odm/products/new">{{svg "octicon-plus"}} 创建产品</a>{{end}}
 			</div>
 		</div>
 		<div class="ui attached segment odm-page-head-desc">
@@ -97,7 +97,7 @@
 					{{else}}
 						<h3>暂无可见产品</h3>
 						<p>当前账号还没有可查看的产品。你可以创建产品，或联系产品负责人加入产品团队。</p>
-						<a class="odm-project-primary-button" href="{{AppSubUrl}}/odm/products/new">{{svg "octicon-plus"}} 创建产品</a>
+						{{if $.MenuNav.HasPerm "odm:product:add"}}<a class="odm-project-primary-button" href="{{AppSubUrl}}/odm/products/new">{{svg "octicon-plus"}} 创建产品</a>{{end}}
 					{{end}}
 				</div>
 			{{end}}

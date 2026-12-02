@@ -29,7 +29,7 @@
 				<h1 class="odm-page-head-title" id="odm-brand-detail-title">{{.Brand.BrandName}}</h1>
 			</div>
 			<div class="odm-page-head-actions">
-				{{if .CanManageBrand}}<a class="ui button" href="{{AppSubUrl}}/odm/brands/{{.Brand.ID}}/edit">编辑品牌</a>{{end}}
+				{{if and .CanManageBrand ($.MenuNav.HasPerm "odm:brand:edit")}}<a class="ui button" href="{{AppSubUrl}}/odm/brands/{{.Brand.ID}}/edit">编辑品牌</a>{{end}}
 				<a class="odm-project-back-link" href="{{.ListReturnURL}}">{{svg "octicon-arrow-left"}} 品牌库</a>
 			</div>
 		</div>

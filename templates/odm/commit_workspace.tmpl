@@ -59,8 +59,8 @@
 		{{end}}
 
 		{{if eq .Workspace.Status "open"}}
- <div class="ui segment odm-panel"><div class="odm-panel-header"><h3 class="odm-panel-title">物料建档与任务</h3><a class="ui button" href="{{AppSubUrl}}/odm/products/{{.Product.ID}}/materials/new?version_id={{.CurrentVersion.ID}}">添加物料</a></div>
- {{if .Workspace.TaskID}}<p>关联任务：{{if .WorkspaceTaskReadable}}<a href="{{AppSubUrl}}/odm/tasks/{{.Workspace.TaskID}}">{{.WorkspaceTaskTitle}}</a>{{else if .WorkspaceTaskDenied}}关联任务（无访问权限）{{else}}{{.WorkspaceTaskTitle}}{{end}}</p>{{else}}<form class="ui form" method="post" action="{{AppSubUrl}}/odm/products/{{.Product.ID}}/workspace/task">{{.CsrfTokenHtml}}{{template "odm/workspace_expectation" .}}<input type="hidden" name="version_id" value="{{.CurrentVersion.ID}}"><div class="inline fields"><div class="field"><label>关联工作任务</label><select name="task_id" required><option value="">请选择</option>{{range .LinkableTasks}}<option value="{{.ID}}">{{.TaskTitle}}</option>{{end}}</select></div><button class="ui button" type="submit">关联任务</button></div></form>{{end}}
+ <div class="ui segment odm-panel"><div class="odm-panel-header"><h3 class="odm-panel-title">物料建档与任务</h3>{{if $.MenuNav.HasPerm "odm:product:material-add"}}<a class="ui button" href="{{AppSubUrl}}/odm/products/{{.Product.ID}}/materials/new?version_id={{.CurrentVersion.ID}}">添加物料</a>{{end}}</div>
+ {{if .Workspace.TaskID}}<p>关联任务：{{if .WorkspaceTaskReadable}}<a href="{{AppSubUrl}}/odm/tasks/{{.Workspace.TaskID}}">{{.WorkspaceTaskTitle}}</a>{{else if .WorkspaceTaskDenied}}关联任务（无访问权限）{{else}}{{.WorkspaceTaskTitle}}{{end}}</p>{{else if $.MenuNav.HasPerm "odm:product:workspace-edit"}}<form class="ui form" method="post" action="{{AppSubUrl}}/odm/products/{{.Product.ID}}/workspace/task">{{.CsrfTokenHtml}}{{template "odm/workspace_expectation" .}}<input type="hidden" name="version_id" value="{{.CurrentVersion.ID}}"><div class="inline fields"><div class="field"><label>关联工作任务</label><select name="task_id" required><option value="">请选择</option>{{range .LinkableTasks}}<option value="{{.ID}}">{{.TaskTitle}}</option>{{end}}</select></div><button class="ui button" type="submit">关联任务</button></div></form>{{end}}
  {{range .MaterialDrafts}}<p><strong>{{.Input.MaterialCode}} · {{.Input.MaterialName}}</strong> · {{.Input.Specification}} {{.Input.Model}} · {{.Input.Brand}} {{.Input.Manufacturer}}</p>{{range .Files}}<a href="{{AppSubUrl}}/odm/material-files/{{.ID}}">{{.Name}}</a> {{end}}{{end}}
  </div>
 
@@ -138,7 +138,7 @@
 							</td>
 							<td class="right aligned">
 								{{if eq $item.Category "file"}}
-									<form method="post"
+									{{if $.MenuNav.HasPerm "odm:product:workspace-edit"}}<form method="post"
 										action="{{AppSubUrl}}/odm/products/{{$.Product.ID}}/workspace/remove"
 										data-confirm="确定撤销该文件变更吗？">
 										{{$.CsrfTokenHtml}}
@@ -150,11 +150,11 @@
 										<button type="submit" class="ui tiny basic button">
 											{{svg "octicon-undo"}} 撤销
 										</button>
-									</form>
+									</form>{{end}}
 								{{else if eq $item.Category "material"}}
- <form method="post" action="{{AppSubUrl}}/odm/products/{{$.Product.ID}}/workspace/materials/cancel">{{$.CsrfTokenHtml}}{{template "odm/workspace_expectation" $}}<input type="hidden" name="version_id" value="{{$.CurrentVersion.ID}}"><input type="hidden" name="draft_uuid" value="{{$item.DraftUUID}}"><button class="ui tiny basic button" type="submit">撤销建档</button></form>
+ {{if $.MenuNav.HasPerm "odm:product:workspace-edit"}}<form method="post" action="{{AppSubUrl}}/odm/products/{{$.Product.ID}}/workspace/materials/cancel">{{$.CsrfTokenHtml}}{{template "odm/workspace_expectation" $}}<input type="hidden" name="version_id" value="{{$.CurrentVersion.ID}}"><input type="hidden" name="draft_uuid" value="{{$item.DraftUUID}}"><button class="ui tiny basic button" type="submit">撤销建档</button></form>{{end}}
  {{else}}
-									<form method="post"
+									{{if $.MenuNav.HasPerm "odm:product:bom-edit"}}<form method="post"
 										action="{{AppSubUrl}}/odm/products/{{$.Product.ID}}/bom/changes/{{$item.RecordID}}/cancel"
 										data-confirm="确定撤销该 BOM 变更吗？">
 										{{$.CsrfTokenHtml}}
@@ -165,7 +165,7 @@
 										<button type="submit" class="ui tiny basic button">
 											{{svg "octicon-undo"}} 撤销
 										</button>
-									</form>
+									</form>{{end}}
 								{{end}}
 							</td>
 						</tr>
@@ -192,7 +192,7 @@
 				<p>当前分支 HEAD：<code>{{.WorkspaceCurrentHead}}</code></p>
 				<p>工作区原基线：<code>{{.Workspace.BaseCommitID}}</code></p>
 				<p>重新准备只更新工作区基线，不会删除或覆盖已暂存的工程资料及 BOM 变更。重新准备后，请检查原文件操作是否与新版本冲突。</p>
-				<form method="post" action="{{AppSubUrl}}/odm/products/{{.Product.ID}}/workspace/reprepare">
+				{{if $.MenuNav.HasPerm "odm:product:workspace-edit"}}<form method="post" action="{{AppSubUrl}}/odm/products/{{.Product.ID}}/workspace/reprepare">
 					{{.CsrfTokenHtml}}
 					<input type="hidden" name="version_id" value="{{.CurrentVersion.ID}}">
 					<input type="hidden" name="workspace_uuid" value="{{.Workspace.WorkspaceUUID}}">
@@ -201,10 +201,10 @@
 					<button type="submit" class="ui button" data-confirm="确认将此工作区基线更新为当前分支 HEAD？已暂存文件及 BOM 内容会保留。">
 						{{svg "octicon-sync"}} 确认重新准备基线
 					</button>
-				</form>
+				</form>{{end}}
 			</div>
 		{{end}}
-			<form class="ui form"
+			{{if $.MenuNav.HasPerm "odm:product:commit"}}<form class="ui form"
 				method="post"
 				action="{{AppSubUrl}}/odm/products/{{.Product.ID}}/commit">
 				{{.CsrfTokenHtml}}
@@ -262,7 +262,7 @@
 						{{end}}
 					</button>
 				</div>
-			</form>
+			</form>{{end}}
 		</div>
 
 		{{else if or (eq .Workspace.Status "committing") (eq .Workspace.Status "recovery_required")}}
@@ -296,7 +296,7 @@
 			<p class="text grey">
 				恢复操作不会重新提交工程变更，只会识别已有记录并完成必要的数据应用。
 			</p>
-			<form method="post"
+			{{if $.MenuNav.HasPerm "odm:product:workspace-edit"}}<form method="post"
 				action="{{AppSubUrl}}/odm/products/{{.Product.ID}}/workspace/recover">
 				{{.CsrfTokenHtml}}
 				<input type="hidden" name="version_id" value="{{.CurrentVersion.ID}}">
@@ -306,7 +306,7 @@
 				<button type="submit" class="ui primary button" data-confirm="确认执行工程变更恢复吗？">
 					{{svg "octicon-sync"}} 恢复工程变更
 				</button>
-			</form>
+			</form>{{end}}
 		</div>
 
 		{{else if eq .Workspace.Status "completed"}}

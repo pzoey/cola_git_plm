@@ -46,7 +46,7 @@
 					{{end}}
 				</form>
 				<div class="odm-list-toolbar-actions">
-					{{if .CanCreateBrand}}
+					{{if and .CanCreateBrand ($.MenuNav.HasPerm "odm:brand:add")}}
 						<a class="odm-project-primary-button" href="{{AppSubUrl}}/odm/brands/new">{{svg "octicon-plus"}} 新增品牌</a>
 					{{end}}
 					<div class="odm-list-count" role="status">{{if or .Keyword .Status .SelectedCustomerID}}找到{{else}}共{{end}}<strong>{{.Total}}</strong>个品牌</div>

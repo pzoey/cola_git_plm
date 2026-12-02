@@ -10,7 +10,7 @@
 				<p>查看机会点进展、处理工作任务，掌握产品与订单概况。</p>
 			</div>
 			<div class="odm-workbench-actions">
-				{{if .MenuNav.Can "project"}}<a class="odm-demo-btn" href="{{AppSubUrl}}/odm/projects/new">{{svg "octicon-plus"}} 新增机会点</a>{{end}}
+				{{if .MenuNav.HasPerm "odm:project:add"}}<a class="odm-demo-btn" href="{{AppSubUrl}}/odm/projects/new">{{svg "octicon-plus"}} 新增机会点</a>{{end}}
 				{{if .MenuNav.Can "product"}}<a class="odm-demo-btn odm-demo-btn-primary" href="{{AppSubUrl}}/odm/products">进入产品库 {{svg "octicon-arrow-right"}}</a>{{end}}
 			</div>
 		</header>
@@ -67,7 +67,7 @@
 								{{end}}
 							</article>
 						{{else}}
-							<div class="odm-demo-empty"><p class="odm-workbench-empty-title">还没有机会点</p><p>创建机会点后，在这里查看最近机会点及销售目标完成进度。</p><a class="odm-demo-btn odm-demo-btn-primary" href="{{AppSubUrl}}/odm/projects/new">新增机会点</a></div>
+							<div class="odm-demo-empty"><p class="odm-workbench-empty-title">还没有机会点</p><p>创建机会点后，在这里查看最近机会点及销售目标完成进度。</p>{{if $.MenuNav.HasPerm "odm:project:add"}}<a class="odm-demo-btn odm-demo-btn-primary" href="{{AppSubUrl}}/odm/projects/new">新增机会点</a>{{end}}</div>
 						{{end}}
 					</div>
 				</section>
@@ -101,11 +101,11 @@
 						{{/* Only entries whose menu the account holds; anything else would
 						     only lead to the no-access page. */}}
 						{{if .MenuNav.Can "task"}}
-							<a class="odm-demo-btn" href="{{AppSubUrl}}/odm/tasks/new">{{svg "octicon-plus"}} 创建任务</a>
+							{{if $.MenuNav.HasPerm "odm:task:add"}}<a class="odm-demo-btn" href="{{AppSubUrl}}/odm/tasks/new">{{svg "octicon-plus"}} 创建任务</a>{{end}}
 							<a class="odm-demo-btn" href="{{AppSubUrl}}/odm/tasks">{{svg "octicon-tasklist"}} 工作任务</a>
 						{{end}}
 						{{if .MenuNav.Can "project"}}
-							<a class="odm-demo-btn" href="{{AppSubUrl}}/odm/projects/new">{{svg "octicon-plus"}} 新增机会点</a>
+							{{if $.MenuNav.HasPerm "odm:project:add"}}<a class="odm-demo-btn" href="{{AppSubUrl}}/odm/projects/new">{{svg "octicon-plus"}} 新增机会点</a>{{end}}
 							<a class="odm-demo-btn" href="{{AppSubUrl}}/odm/projects">{{svg "octicon-project"}} 机会点列表</a>
 						{{end}}
 						{{if .MenuNav.Can "product"}}
