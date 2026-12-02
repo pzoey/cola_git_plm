@@ -19,6 +19,4 @@
 				name="{{$.Prefix}}[{{.ID}}]" value="{{.Value}}" {{if eq .DataType "number"}}step="any"{{end}} {{if .Required}}required{{end}} {{if not .Editable}}disabled{{end}}>
 		{{end}}
 	</div>
-{{else}}
-	<div class="muted">当前分类未配置此类可见属性。</div>
 {{end}}

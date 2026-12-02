@@ -110,16 +110,6 @@
                     <label>计划发布日期</label>
                     <input type="date" name="release_date">
                 </div>
-            </div>
-
-            <div class="ui segment">
-                <h3 class="ui dividing header">
-                    版本属性
-                </h3>
-
-                <div class="muted" style="margin-bottom:16px;">
-                    根据产品分类中配置的版本级属性自动生成。
-                </div>
 
                 {{range .VersionAttributes}}
                 {{if .Visible}}
@@ -174,10 +164,6 @@
                     {{end}}
                 </div>
                 {{end}}
-                {{else}}
-                <div class="ui message">
-                    当前产品分类尚未配置版本级扩展属性。
-                </div>
                 {{end}}
             </div>
 

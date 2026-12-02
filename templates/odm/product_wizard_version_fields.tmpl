@@ -5,8 +5,7 @@
 		<div class="field"><label>版本名称</label><input name="version_name" value="{{.Form.VersionName}}" maxlength="255"></div>
 	</div>
 	<div class="field"><label>版本说明</label><textarea name="version_description" rows="3">{{.Form.VersionDescription}}</textarea></div>
-	<h3 class="ui dividing header">版本属性</h3>
 	<div id="version-attributes" {{if eq .WizardMode "new"}}data-product-attributes-scope="version"{{end}}>
-		{{if .VersionUseSchema}}{{if .VersionExtSection.LoadError}}<div class="ui warning message" role="alert">该分类已配置产品版本 Schema{{if .VersionExtSection.SchemaVersion}} v{{.VersionExtSection.SchemaVersion}}{{end}}，但无法读取，暂不能保存：{{.VersionExtSection.LoadError}}。</div>{{else}}{{template "odm/schema/form_fields" (dict "Fields" .VersionExtSection.Fields)}}{{if .VersionExtSection.SchemaVersion}}<div class="help">新版本按字段编码携带来源中兼容的值，并按当前产品版本 Schema v{{.VersionExtSection.SchemaVersion}} 校验。</div>{{end}}{{end}}{{else}}{{template "odm/product_wizard_attributes" (dict "Fields" .VersionAttributes "Prefix" "version_attributes")}}{{end}}
+		{{if .VersionUseSchema}}{{if .VersionExtSection.LoadError}}<div class="ui warning message" role="alert">部分字段暂时无法显示，请联系管理员</div>{{else}}{{template "odm/schema/form_fields" (dict "Fields" .VersionExtSection.Fields)}}{{end}}{{else}}{{template "odm/product_wizard_attributes" (dict "Fields" .VersionAttributes "Prefix" "version_attributes")}}{{end}}
 	</div>
 </div>

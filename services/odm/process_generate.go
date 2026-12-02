@@ -6,6 +6,7 @@ package odm
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/url"
 	"sort"
@@ -461,7 +462,7 @@ func generateRequirementProcess(ctx context.Context, initiator *user_model.User,
 
 	reqDoc, err := RequirementSchemaDocument(ctx, requirement)
 	if err != nil {
-		return fmt.Errorf("读取工作事项分类 Schema 失败：%w", err)
+		return fieldConfigError(fmt.Errorf("读取工作事项分类 Schema 失败：%w", err))
 	}
 	var items []*ProcessInstanceItem
 	var skipped []ProcessSkippedItem
@@ -626,7 +627,7 @@ func resolveProcessItems(
 			return nil, fmt.Errorf("行动项「%s」：%w", tplItem.Title, err)
 		}
 		if err := checkProcessItemSchemas(tplItem, reqDoc, taskDoc); err != nil {
-			return nil, fmt.Errorf("行动项「%s」的模板配置与当前 Schema 不一致，请联系管理员更新模板：%w", tplItem.Title, err)
+			return nil, fmt.Errorf("行动项「%s」的配置有误，请联系管理员：%w", tplItem.Title, fieldConfigError(err))
 		}
 		item.Config = &ProcessTaskConfig{
 			TemplateVersion: tpl.Version, ItemKey: tplItem.Key, Title: tplItem.Title,
@@ -773,7 +774,7 @@ func resolveChangeProcessItems(
 		}
 		if checkItem != nil {
 			if err := checkProcessItemSchemas(checkItem, reqDoc, taskDoc); err != nil {
-				return nil, nil, fmt.Errorf("行动项「%s」的配置与原工作事项保存的 Schema 版本不一致：%w", title, err)
+				return nil, nil, fmt.Errorf("行动项「%s」的配置有误，请联系管理员：%w", title, fieldConfigError(err))
 			}
 		}
 		item.TaskSchemaDoc = taskDoc
@@ -874,7 +875,7 @@ func inheritedTaskSchema(ctx context.Context, snap *ProcessInstanceItem) (int, *
 	} else if snap.TaskID > 0 {
 		task, err := GetProjectTaskByID(ctx, snap.TaskID)
 		if err != nil {
-			return 0, nil, fmt.Errorf("行动项「%s」记录的任务 Schema 版本无法读取：%w", snap.Title, err)
+			return 0, nil, fmt.Errorf("行动项「%s」的配置有误，请联系管理员：%w", snap.Title, fieldConfigError(err))
 		}
 		if cfg, err := ParseProcessTaskConfig(task.ProcessConfigJSON); err == nil && cfg != nil {
 			version = cfg.TaskSchemaVersion
@@ -883,17 +884,17 @@ func inheritedTaskSchema(ctx context.Context, snap *ProcessInstanceItem) (int, *
 		}
 	}
 	if version < 0 {
-		return 0, nil, fmt.Errorf("行动项「%s」记录的任务 Schema 版本无法读取：未保存任务 Schema 版本", snap.Title)
+		return 0, nil, fmt.Errorf("行动项「%s」的配置有误，请联系管理员：%w", snap.Title, fieldConfigError(errors.New("task schema version not saved")))
 	}
 	if version == 0 {
 		return 0, nil, nil
 	}
 	if snap.TaskTypeID <= 0 {
-		return 0, nil, fmt.Errorf("行动项「%s」记录的任务 Schema 版本 v%d 无法读取：任务分类缺失", snap.Title, version)
+		return 0, nil, fmt.Errorf("行动项「%s」的配置有误，请联系管理员：%w", snap.Title, fieldConfigError(fmt.Errorf("task schema v%d: task category missing", version)))
 	}
 	doc, _, err := LoadSchemaDocument(ctx, odm_model.SchemaObjectTask, snap.TaskTypeID, version)
 	if err != nil {
-		return 0, nil, fmt.Errorf("行动项「%s」记录的任务 Schema 版本 v%d 无法读取：%w", snap.Title, version, err)
+		return 0, nil, fmt.Errorf("行动项「%s」的配置有误，请联系管理员：%w", snap.Title, fieldConfigError(fmt.Errorf("task schema v%d: %w", version, err)))
 	}
 	return version, doc, nil
 }
@@ -929,11 +930,11 @@ func resolveProcessAssignee(ctx context.Context, name string, item *ProcessItem,
 func checkProcessItemSchemas(item *ProcessItem, reqDoc, taskDoc *SchemaDocument) error {
 	check := func(doc *SchemaDocument, key, fieldType, label string) error {
 		if doc == nil {
-			return fmt.Errorf("字段「%s」所在的分类没有生效的 Schema", label)
+			return fieldConfigError(fmt.Errorf("字段「%s」所在的分类没有生效的 Schema", label))
 		}
 		field := doc.Field(key)
 		if field == nil {
-			return fmt.Errorf("字段「%s」不在当前 Schema 中", label)
+			return fieldConfigError(fmt.Errorf("字段「%s」不在当前 Schema 中", label))
 		}
 		if field.Control != fieldType {
 			return fmt.Errorf("字段「%s」的类型已变化", label)
@@ -979,7 +980,7 @@ func sourcesForProcessItem(ctx context.Context, fill *SchemaFillContext, item *P
 		if doc == nil && item.Config != nil && item.Config.TaskSchemaVersion > 0 {
 			doc, _, err = LoadSchemaDocument(ctx, odm_model.SchemaObjectTask, item.TaskTypeID, item.Config.TaskSchemaVersion)
 			if err != nil {
-				return nil, fmt.Errorf("行动项「%s」记录的任务 Schema 版本 v%d 无法读取：%w", item.Title, item.Config.TaskSchemaVersion, err)
+				return nil, fmt.Errorf("行动项「%s」的配置有误，请联系管理员：%w", item.Title, fieldConfigError(fmt.Errorf("task schema v%d: %w", item.Config.TaskSchemaVersion, err)))
 			}
 		}
 	} else {

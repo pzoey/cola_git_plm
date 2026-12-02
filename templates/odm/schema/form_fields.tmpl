@@ -1,5 +1,6 @@
 {{/*
-Shared dynamic form for category extension fields (T02).
+Shared dynamic form for category extension fields (T02). They render like
+the main fields: no section title, no version, nothing when there are none.
 Input: dict "Fields" []*odm_service.SchemaFormField, optional "Disabled" bool.
 Fields come from SchemaDocument.FormFields; posted values are read back with
 SchemaDocument.ReadForm and checked on the server with ValidateData.
@@ -51,7 +52,5 @@ are plain text and escaped by the template engine.
 			{{if .Description}}<div class="odm-schema-help">{{.Description}}</div>{{end}}
 			{{if .Error}}<div class="odm-schema-error" role="alert">{{.Error}}</div>{{end}}
 		</div>
-	{{else}}
-		<p class="odm-schema-help">该版本没有扩展字段。</p>
 	{{end}}
 </div>

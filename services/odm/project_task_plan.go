@@ -156,10 +156,10 @@ func ReleaseProjectTask(ctx context.Context, doer *user_model.User, taskID int64
 		if task.SchemaVersion > 0 {
 			doc, err := TaskSchemaDocument(ctx, task)
 			if err != nil {
-				return fmt.Errorf("读取任务分类 Schema 失败：%w", err)
+				return fieldConfigError(fmt.Errorf("读取任务分类 Schema 失败：%w", err))
 			}
 			if _, err := doc.ValidateData(decodeRequirementExt(task.ExtJSON)); err != nil {
-				return fmt.Errorf("任务扩展字段不完整，请先编辑任务：%w", err)
+				return fmt.Errorf("任务资料不完整，请先编辑任务：%w", err)
 			}
 		}
 		// T07: start conditions of a generated action item are evaluated

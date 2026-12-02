@@ -20,7 +20,7 @@
 			</div>
 		</div>
 		<div class="ui attached segment odm-page-head-desc">
-			<p class="odm-page-desc">需求由 AR 或获授权人员整理登记。每条新工作事项必须归属一条线索，客户和机会点从线索取得。分类决定扩展字段和行动项。</p>
+			<p class="odm-page-desc">需求由 AR 或获授权人员整理登记。每条新工作事项必须归属一条线索，客户和机会点从线索取得。分类决定需要填写的内容和行动项。</p>
 		</div>
 
 		<form class="ui form odm-project-new-form odm-requirement-new-form" {{if and (not .IsEdit) .ErrorMsg}}data-requirement-posted="1" {{end}}method="post" enctype="multipart/form-data" action="{{AppSubUrl}}/odm/work-items{{if .IsEdit}}/{{.Requirement.ID}}/edit{{end}}">
@@ -136,7 +136,7 @@
 						<label>原工作事项摘要</label>
 						<div class="odm-requirement-readonly-value">
 							<a href="{{AppSubUrl}}/odm/work-items/{{.SelectedSourceRequirement.ID}}" target="_blank" rel="noopener">{{if .SelectedSourceRequirement.RequirementCode}}{{.SelectedSourceRequirement.RequirementCode}} · {{end}}{{.SelectedSourceRequirement.Title}}</a>
-							{{with .SourceRequirementHeritage}}<div class="odm-project-new-help">性质：{{.NatureLabel}} · 分类：{{if $.RequirementCategory}}{{$.RequirementCategory.Name}}{{else}}未分类{{end}} · 工作事项 Schema {{if .SchemaVersion}}v{{.SchemaVersion}}{{else}}无扩展字段版本{{end}} · 行动项模板 {{if .TemplateVersion}}v{{.TemplateVersion}}{{if .TemplateName}}「{{.TemplateName}}」{{end}}{{else}}未保存{{end}}</div>{{end}}
+							{{with .SourceRequirementHeritage}}<div class="odm-project-new-help">性质：{{.NatureLabel}} · 分类：{{if $.RequirementCategory}}{{$.RequirementCategory.Name}}{{else}}未分类{{end}} · 行动项模板 {{if .TemplateVersion}}v{{.TemplateVersion}}{{if .TemplateName}}「{{.TemplateName}}」{{end}}{{else}}未保存{{end}}</div>{{end}}
 						</div>
 						<div class="odm-project-new-help">在新窗口打开原工作事项，不影响本页已填写的内容。</div>
 					</div>
@@ -147,9 +147,9 @@
 							<input id="odm-requirement-type" type="text" value="{{if .RequirementCategory}}{{.RequirementCategory.Name}}{{else if .Form.RequirementType}}{{.Form.RequirementType}}{{else}}未分类{{end}}" disabled>
 							<input type="hidden" name="requirement_type_id" value="{{.Form.RequirementTypeID}}">
 							{{if .IsEdit}}
-							<div class="odm-project-new-help">工作事项分类创建后不可修改。如选错分类，请关闭该工作事项后按正确分类重新登记。{{if .Requirement.SchemaVersion}}扩展字段按创建时的 Schema 版本 v{{.Requirement.SchemaVersion}} 显示和校验。{{end}}</div>
+							<div class="odm-project-new-help">工作事项分类创建后不可修改。如选错分类，请关闭该工作事项后按正确分类重新登记。</div>
 							{{else}}
-							<div class="odm-project-new-help">变更工作事项的分类由原工作事项带出，不可修改。扩展字段和行动项按原工作事项保存的版本显示和校验。</div>
+							<div class="odm-project-new-help">变更工作事项的分类由原工作事项带出，不可修改。需要填写的内容和行动项按原工作事项保存的配置显示和校验。</div>
 							{{end}}
 						{{else if .IsChangeRequirement}}
 							<div class="odm-project-new-help">选择原工作事项后将带出分类，且不可修改。</div>
@@ -160,13 +160,13 @@
 									<option value="{{.ID}}" {{if eq .ID $.Form.RequirementTypeID}}selected{{end}}>{{.Name}}</option>
 								{{end}}
 							</select>
-							<div class="odm-project-new-help">分类决定扩展字段，保存后不可修改。{{if .LeadStageCategoryHint}}{{.LeadStageCategoryHint}}{{else if .NoActiveRequirementTypes}}当前没有启用的工作事项分类，请联系管理员在后台基础配置中维护。{{end}}</div>
+							<div class="odm-project-new-help">分类决定需要填写的内容，保存后不可修改。{{if .LeadStageCategoryHint}}{{.LeadStageCategoryHint}}{{else if .NoActiveRequirementTypes}}当前没有启用的工作事项分类，请联系管理员在后台基础配置中维护。{{end}}</div>
 						{{end}}
 					</div>
 					{{if not .IsEdit}}
 					<div class="field">
 						<label>配置版本</label>
-						<div class="odm-requirement-readonly-value">{{if .IsChangeRequirement}}{{if and .SelectedSourceRequirement .SourceRequirementHeritage}}沿用原工作事项：工作事项 Schema {{if .SourceRequirementHeritage.SchemaVersion}}v{{.SourceRequirementHeritage.SchemaVersion}}{{else}}无扩展字段版本{{end}} · 行动项模板 {{if .SourceRequirementHeritage.TemplateVersion}}v{{.SourceRequirementHeritage.TemplateVersion}}{{if .SourceRequirementHeritage.TemplateName}}「{{.SourceRequirementHeritage.TemplateName}}」{{end}}{{else}}未保存{{end}}{{else}}选择原工作事项后，沿用原工作事项保存的 Schema 和行动项模板版本。{{end}}{{else}}按所选分类当前启用的 Schema 和行动项模板，版本号见下方扩展字段和行动项标题。{{end}}</div>
+						<div class="odm-requirement-readonly-value">{{if .IsChangeRequirement}}{{if and .SelectedSourceRequirement .SourceRequirementHeritage}}沿用原工作事项：行动项模板 {{if .SourceRequirementHeritage.TemplateVersion}}v{{.SourceRequirementHeritage.TemplateVersion}}{{if .SourceRequirementHeritage.TemplateName}}「{{.SourceRequirementHeritage.TemplateName}}」{{end}}{{else}}未保存{{end}}{{else}}选择原工作事项后，沿用原工作事项保存的填写内容和行动项模板版本。{{end}}{{else}}按所选分类当前启用的配置填写，行动项见下方。{{end}}</div>
 						{{if and .LeadStage .LeadStage.ChangeBlocked}}<p class="ui warning message" role="alert">{{.LeadStage.ChangeBlocked}}</p>{{end}}
 					</div>
 					{{end}}
@@ -176,7 +176,7 @@
 			{{if .RequirementBasisPending}}
 			<section class="odm-project-new-card" aria-labelledby="odm-requirement-new-pending">
 				<h2 id="odm-requirement-new-pending">{{svg "octicon-info" 16}} 请先确定登记依据</h2>
-				<p class="odm-project-new-help">{{if not .Form.LeadID}}请先选择所属线索。选定后按线索带入客户和机会点，再填写需求内容、扩展字段和行动项。{{else}}请先选择原工作事项，选定后按原工作事项保存的版本展示扩展字段和行动项。{{end}}</p>
+				<p class="odm-project-new-help">{{if not .Form.LeadID}}请先选择所属线索。选定后按线索带入客户和机会点，再填写需求内容和行动项。{{else}}请先选择原工作事项，选定后按原工作事项保存的配置展示需要填写的内容和行动项。{{end}}</p>
 			</section>
 			{{else}}
 			<section class="odm-project-new-card" aria-labelledby="odm-requirement-new-basic" data-dirty-group="基本信息">
@@ -234,18 +234,14 @@
 					<label for="odm-requirement-description">工作事项描述</label>
 					{{template "odm/requirement_editor" .}}
 				</div>
-			</section>
-
-			<section class="odm-project-new-card" aria-labelledby="odm-requirement-new-ext" data-dirty-group="扩展字段" data-requirement-ext-card {{if not .RequirementExtSections}}{{if not .RequirementExtLoadError}}hidden{{end}}{{end}}>
-				{{$extCardTitle := "分类扩展字段"}}{{range .RequirementExtSections}}{{if or $.IsEdit (eq .CategoryID $.Form.RequirementTypeID)}}{{$extCardTitle = .CardTitle}}{{end}}{{end}}
-				<h2 id="odm-requirement-new-ext">{{svg "octicon-list-unordered" 16}} <span data-requirement-ext-title>{{$extCardTitle}}</span></h2>
-				{{if .RequirementExtLoadError}}<p class="ui warning message" role="alert">该工作事项的分类 Schema 版本无法读取，扩展字段暂不能编辑：{{.RequirementExtLoadError}}</p>{{end}}
+				<div data-requirement-ext-card {{if not .RequirementExtSections}}{{if not .RequirementExtLoadError}}hidden{{end}}{{end}}>
+				{{if .RequirementExtLoadError}}<p class="ui warning message" role="alert">部分字段暂时无法显示，请联系管理员</p>{{end}}
 				{{range .RequirementExtSections}}
-					<fieldset class="odm-requirement-ext-section" data-requirement-ext-category="{{.CategoryID}}" data-ext-card-title="{{.CardTitle}}" {{if and (not $.IsEdit) (ne .CategoryID $.Form.RequirementTypeID)}}disabled hidden{{end}}>
-						<legend class="odm-project-new-help">{{.CategoryName}} · Schema v{{.SchemaVersion}}</legend>
-						{{if .LoadError}}<p class="ui warning message" role="alert">该分类已配置当前 Schema 版本 v{{.SchemaVersion}}，但无法读取，暂不能保存：{{.LoadError}}。请联系管理员检查分类 Schema。</p>{{else}}{{template "odm/schema/form_fields" (dict "Fields" .Fields)}}{{end}}
+					<fieldset class="odm-requirement-ext-section" data-requirement-ext-category="{{.CategoryID}}" {{if and (not $.IsEdit) (ne .CategoryID $.Form.RequirementTypeID)}}disabled hidden{{end}}>
+						{{if .LoadError}}<p class="ui warning message" role="alert">部分字段暂时无法显示，请联系管理员</p>{{else}}{{template "odm/schema/form_fields" (dict "Fields" .Fields)}}{{end}}
 					</fieldset>
 				{{end}}
+				</div>
 			</section>
 
 			<section class="odm-project-new-card" aria-labelledby="odm-requirement-new-expectation" data-dirty-group="预期与验收">
@@ -263,7 +259,7 @@
 			{{if and (not .IsEdit) .InquiryBOM}}
 			<section class="odm-project-new-card" aria-labelledby="odm-requirement-new-bom" data-dirty-group="BOM 选择">
 				<h2 id="odm-requirement-new-bom">{{svg "octicon-package" 16}} 待询价 BOM 明细</h2>
-				<p class="odm-project-new-help">勾选需要询价的 BOM 明细，范围为所属线索绑定的产品仓库中你有权查看的配置版本。保存后，任务分类 Schema 中按 <code>requirement.bom</code> 默认填入的行动项按勾选的 BOM 明细逐条生成任务：每条明细一个任务，标题为「行动项标题-物料名（版本）」；其余行动项不受影响。任务只关联物料询价单：物料已有进行中的询价单时关联该询价单，没有时自动新建一张，同一物料的多条明细共用这一张询价单；报价在询价单中录入。不勾选则不拆分。</p>
+				<p class="odm-project-new-help">勾选需要询价的 BOM 明细，范围为所属线索绑定的产品仓库中你有权查看的配置版本。保存后，询价类行动项按勾选的 BOM 明细逐条生成任务：每条明细一个任务，标题为「行动项标题-物料名（版本）」；其余行动项不受影响。任务只关联物料询价单：物料已有进行中的询价单时关联该询价单，没有时自动新建一张，同一物料的多条明细共用这一张询价单；报价在询价单中录入。不勾选则不拆分。</p>
 				{{if .InquiryBOM.Rows}}
 				<div class="odm-requirement-process-table-wrap">
 				<table class="ui very basic compact table">
@@ -581,17 +577,12 @@
 	const card=document.querySelector('[data-requirement-ext-card]');
 	if(!select||!card)return;
 	const sections=card.querySelectorAll('[data-requirement-ext-category]');
-	const title=card.querySelector('[data-requirement-ext-title]');
 	const sync=function(){
 		let shown=false;
 		sections.forEach(function(section){
 			const active=section.getAttribute('data-requirement-ext-category')===select.value;
 			section.disabled=!active;
 			section.hidden=!active;
-			if(active&&title){
-				// V2.18: 「发起」 when the category's template fixes the registration fields.
-				title.textContent=section.getAttribute('data-ext-card-title')||'分类扩展字段';
-			}
 			shown=shown||active;
 		});
 		card.hidden=!shown;

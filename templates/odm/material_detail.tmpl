@@ -179,19 +179,15 @@
 						<div class="odm-detail-side-value">{{if gt .Material.MinPurchaseQty 0.0}}<strong>{{.Material.MinPurchaseQty}}{{if .Material.Unit}} {{.Material.Unit}}{{end}}</strong>{{else}}<span class="text grey">未填写</span>{{end}}</div>
 					</div>
 					{{end}}
-					<div class="ui divider"></div>
-					<h4 class="ui header">分类扩展属性{{if and .MaterialExtView (gt .MaterialExtView.SchemaVersion 0)}} <span class="tw-text-sm tw-font-normal">Schema v{{.MaterialExtView.SchemaVersion}}</span>{{end}}</h4>
 					{{if and .MaterialExtView (gt .MaterialExtView.SchemaVersion 0)}}
 						{{if .MaterialExtView.Error}}
-							<div class="ui warning message" role="alert">该物料保存的 Schema 版本无法读取：{{.MaterialExtView.Error}}</div>
+							<div class="ui warning message" role="alert">部分字段暂时无法显示，请联系管理员</div>
 						{{else}}
 							{{range .MaterialExtView.Fields}}
 								<div class="odm-detail-side-row">
 									<div class="odm-detail-side-label">{{.Label}}</div>
 									<div class="odm-detail-side-value">{{if .Value}}<strong>{{.Value}}</strong>{{else}}<span class="text grey">未填写</span>{{end}}</div>
 								</div>
-							{{else}}
-								<div class="text grey">当前 Schema 版本没有扩展字段</div>
 							{{end}}
 						{{end}}
 					{{else}}
@@ -202,8 +198,6 @@
 								{{if .HasValue}}<strong>{{.DisplayValue}}</strong>{{if .Unit}} <span class="text grey">{{.Unit}}</span>{{end}}{{else}}<span class="text grey">未填写</span>{{end}}
 							</div>
 						</div>
-					{{else}}
-						<div class="text grey">当前物料分类暂无可显示的扩展属性</div>
 					{{end}}
 					{{end}}
 					{{if .Material.Remark}}

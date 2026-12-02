@@ -86,7 +86,7 @@ func resolveCatalogExtension(
 	if previous.Exists && previous.SchemaVersion > 0 && previous.CategoryID == categoryID {
 		doc, err := catalogSchemaDocument(ctx, objectType, categoryID, previous.SchemaVersion)
 		if err != nil {
-			return nil, fmt.Errorf("读取%s Schema 失败：%w", SchemaObjectLabel(objectType), err)
+			return nil, fieldConfigError(fmt.Errorf("读取%s Schema 失败：%w", SchemaObjectLabel(objectType), err))
 		}
 		extValues := posted.Values
 		if posted.Form == nil && extValues == nil {

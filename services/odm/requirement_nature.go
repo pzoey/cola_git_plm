@@ -402,7 +402,7 @@ func changeRequirementSchema(ctx context.Context, source *odm_model.ProjectRequi
 	}
 	doc, err := RequirementSchemaDocument(ctx, source)
 	if err != nil {
-		return nil, 0, fmt.Errorf("无法读取原工作事项保存的需求 Schema 版本 v%d：%w", source.SchemaVersion, err)
+		return nil, 0, fieldConfigError(fmt.Errorf("无法读取原工作事项保存的需求 Schema 版本 v%d：%w", source.SchemaVersion, err))
 	}
 	return doc, source.SchemaVersion, nil
 }

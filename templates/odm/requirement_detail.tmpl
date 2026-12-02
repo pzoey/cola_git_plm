@@ -106,7 +106,7 @@
 				{{if .RequirementHeritage}}
 				<div>
 					<dt>配置版本</dt>
-					<dd>工作事项 Schema {{if .RequirementHeritage.SchemaVersion}}v{{.RequirementHeritage.SchemaVersion}}{{else}}无扩展字段版本{{end}} · 行动项模板 {{if .RequirementHeritage.TemplateVersion}}v{{.RequirementHeritage.TemplateVersion}}{{if .RequirementHeritage.TemplateName}}「{{.RequirementHeritage.TemplateName}}」{{end}}{{else}}未保存{{end}}
+					<dd>行动项模板 {{if .RequirementHeritage.TemplateVersion}}v{{.RequirementHeritage.TemplateVersion}}{{if .RequirementHeritage.TemplateName}}「{{.RequirementHeritage.TemplateName}}」{{end}}{{else}}未保存{{end}}
 						<div class="odm-requirement-overview-note">{{if .RequirementHeritage.IsChange}}沿用原工作事项{{else}}登记时启用版本{{end}}</div>
 					</dd>
 				</div>
@@ -146,25 +146,19 @@
 						<div class="odm-requirement-content-label">验收标准</div>
 						<div class="odm-pre">{{if .Requirement.AcceptanceCriteria}}{{.Requirement.AcceptanceCriteria}}{{else}}<span class="odm-requirement-empty">尚未补充验收标准</span>{{end}}</div>
 					</div>
-				</section>
-
 				{{if .RequirementExt.SchemaVersion}}
-				<section class="odm-requirement-panel tw-mb-4" aria-labelledby="odm-requirement-ext-title">
-					<div class="odm-panel-header"><h2 class="odm-panel-title" id="odm-requirement-ext-title">分类扩展字段</h2><span class="text grey tw-text-xs">Schema v{{.RequirementExt.SchemaVersion}}</span></div>
 					{{if .RequirementExt.Error}}
-						<p class="ui warning message" role="alert">扩展字段的 Schema 版本无法读取：{{.RequirementExt.Error}}</p>
+						<p class="ui warning message" role="alert">部分字段暂时无法显示，请联系管理员</p>
 					{{else}}
 						{{range .RequirementExt.Fields}}
-							<div class="odm-requirement-side-row">
-								<div class="odm-requirement-side-label">{{.Label}}{{if .Source}}<div class="text grey tw-text-xs">来源：{{.Source}}</div>{{end}}</div>
-								<div class="odm-requirement-side-value odm-pre">{{if .Value}}{{.Value}}{{else}}<span class="odm-requirement-empty">未填写</span>{{end}}</div>
+							<div class="odm-requirement-content-block">
+								<div class="odm-requirement-content-label">{{.Label}}{{if .Source}} <span class="text grey tw-text-xs">来源：{{.Source}}</span>{{end}}</div>
+								<div class="odm-pre">{{if .Value}}{{.Value}}{{else}}<span class="odm-requirement-empty">未填写</span>{{end}}</div>
 							</div>
-						{{else}}
-							<p class="odm-requirement-empty">该 Schema 版本没有扩展字段。</p>
 						{{end}}
 					{{end}}
-				</section>
 				{{end}}
+				</section>
 
 				{{template "odm/components/attachment_list" (dict "Title" "工作事项附件" "ManageHref" (print (AppSubUrl) "/odm/work-items/" .Requirement.ID "/edit") "HrefPrefix" (print (AppSubUrl) "/odm/work-items/" .Requirement.ID "/attachments/") "Items" .RequirementAttachments "Empty" "暂无工作事项附件，可通过编辑工作事项添加。")}}
 				</div>
@@ -464,7 +458,7 @@
 						<div class="odm-requirement-side-label">工作事项分类</div>
 						<div class="odm-requirement-side-value">
 							{{if .RequirementCategory}}{{.RequirementCategory.Name}} <code>{{.RequirementCategory.Code}}</code>{{else if .Requirement.RequirementType}}{{.Requirement.RequirementType}}{{else}}<span class="text grey">未分类</span>{{end}}
-							<div class="text grey tw-text-xs tw-mt-1">创建后不可修改{{if .Requirement.SchemaVersion}} · Schema v{{.Requirement.SchemaVersion}}{{else}} · 无扩展字段版本{{end}}</div>
+							<div class="text grey tw-text-xs tw-mt-1">创建后不可修改</div>
 						</div>
 					</div>
 					{{template "odm/components/side_row" (dict "Label" "优先级" "Value" .Requirement.PriorityLabel)}}

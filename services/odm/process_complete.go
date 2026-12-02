@@ -142,7 +142,7 @@ func processCompletionDoc(refs []*ProcessFieldRef, extDoc *SchemaDocument, objec
 				source = extDoc.Field(ref.Key)
 			}
 			if source == nil {
-				return nil, fmt.Errorf("完成字段「%s」不在%s保存时的 Schema 中，请联系管理员", ref.Label, SchemaObjectLabel(objectType))
+				return nil, fmt.Errorf("完成字段「%s」配置有误，请联系管理员", ref.Label)
 			}
 			if source.Control != ref.FieldType {
 				return nil, fmt.Errorf("完成字段「%s」的类型已变化，请联系管理员", ref.Label)
@@ -199,7 +199,7 @@ func currentCompletionValues(doc *SchemaDocument, ext map[string]any, common fun
 func completionDocs(ctx context.Context, task *odm_model.ProjectTask, requirement *odm_model.ProjectRequirement, cfg *ProcessTaskConfig) (taskDoc, taskExtDoc, reqDoc, reqExtDoc *SchemaDocument, err error) {
 	if task.SchemaVersion > 0 {
 		if taskExtDoc, err = TaskSchemaDocument(ctx, task); err != nil {
-			return nil, nil, nil, nil, fmt.Errorf("读取任务分类 Schema 失败：%w", err)
+			return nil, nil, nil, nil, fieldConfigError(fmt.Errorf("读取任务分类 Schema 失败：%w", err))
 		}
 	}
 	if taskDoc, err = processCompletionDoc(cfg.CompleteTaskFields, taskExtDoc, odm_model.SchemaObjectTask); err != nil {
@@ -211,7 +211,7 @@ func completionDocs(ctx context.Context, task *odm_model.ProjectTask, requiremen
 		}
 		if requirement.SchemaVersion > 0 {
 			if reqExtDoc, err = RequirementSchemaDocument(ctx, requirement); err != nil {
-				return nil, nil, nil, nil, fmt.Errorf("读取工作事项分类 Schema 失败：%w", err)
+				return nil, nil, nil, nil, fieldConfigError(fmt.Errorf("读取工作事项分类 Schema 失败：%w", err))
 			}
 		}
 	}

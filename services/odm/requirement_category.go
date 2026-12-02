@@ -81,7 +81,7 @@ func requirementExtValues(doc *SchemaDocument, categoryID int64, input Requireme
 	prefix := RequirementExtPrefix(categoryID)
 	for name := range input.ExtForm {
 		if strings.HasPrefix(name, SchemaFormPrefix) && !strings.HasPrefix(name, prefix) {
-			return nil, fmt.Errorf("提交的扩展字段不属于当前工作事项分类，请刷新页面后重试")
+			return nil, fmt.Errorf("提交的内容与当前工作事项分类不符，请刷新页面后重试")
 		}
 	}
 	if doc == nil {
@@ -95,7 +95,7 @@ func requirementExtValues(doc *SchemaDocument, categoryID int64, input Requireme
 	}
 	if unknown := doc.UnknownFormKeys(input.ExtForm, prefix); len(unknown) > 0 {
 		sort.Strings(unknown)
-		return nil, fmt.Errorf("扩展字段 %s 不属于该工作事项分类的 Schema 版本", strings.Join(unknown, "、"))
+		return nil, fmt.Errorf("字段 %s 不属于当前工作事项分类，请刷新页面后重试", strings.Join(unknown, "、"))
 	}
 	return doc.ReadForm(input.ExtForm, prefix), nil
 }
@@ -111,7 +111,7 @@ func buildRequirementExt(ctx context.Context, fill *SchemaFillContext, doc *Sche
 	}
 	if doc == nil {
 		if len(values) > 0 {
-			return "", fmt.Errorf("该工作事项的分类 Schema 版本没有扩展字段，不能保存扩展数据")
+			return "", fieldConfigError(errors.New("requirement category schema version has no fields"))
 		}
 		return "", nil
 	}
@@ -144,7 +144,7 @@ func requirementTemplateInitiation(tpl *odm_model.RequirementProcessTemplate, sc
 		return nil, nil
 	}
 	if tpl.RequirementSchemaVersion != schemaVersion {
-		return nil, fmt.Errorf("配置错误：行动项模板 v%d 的发起字段按需求 Schema v%d 配置，与本次使用的 Schema v%d 不一致，请联系管理员配套启用", tpl.Version, tpl.RequirementSchemaVersion, schemaVersion)
+		return nil, fieldConfigError(fmt.Errorf("行动项模板 v%d 的发起字段按需求 Schema v%d 配置，与本次使用的 Schema v%d 不一致", tpl.Version, tpl.RequirementSchemaVersion, schemaVersion))
 	}
 	return cfg, nil
 }
@@ -199,7 +199,7 @@ func initiationDocument(doc *SchemaDocument, cfg *ProcessTemplateConfig) (*Schem
 		}
 		field := doc.Field(entry.Key)
 		if field == nil {
-			return nil, fmt.Errorf("配置错误：发起字段 %q 不在工作事项分类 Schema 中，请联系管理员", entry.Key)
+			return nil, fieldConfigError(fmt.Errorf("发起字段 %q 不在工作事项分类 Schema 中", entry.Key))
 		}
 		copied := *field
 		copied.Required = entry.Required
@@ -225,7 +225,7 @@ func requirementInitiationValues(doc, initDoc *SchemaDocument, categoryID int64,
 		prefix := RequirementExtPrefix(categoryID)
 		for name := range input.ExtForm {
 			if strings.HasPrefix(name, SchemaFormPrefix) && !strings.HasPrefix(name, prefix) {
-				return nil, fmt.Errorf("提交的扩展字段不属于当前工作事项分类，请刷新页面后重试")
+				return nil, fmt.Errorf("提交的内容与当前工作事项分类不符，请刷新页面后重试")
 			}
 			if key, ok := strings.CutPrefix(name, prefix); ok && initDoc.Field(key) == nil {
 				rejected[key] = true
@@ -244,9 +244,9 @@ func requirementInitiationValues(doc, initDoc *SchemaDocument, categoryID int64,
 		sort.Strings(results)
 		sort.Strings(unknown)
 		if len(unknown) > 0 {
-			return nil, fmt.Errorf("扩展字段 %s 不属于该工作事项分类的 Schema 版本", strings.Join(unknown, "、"))
+			return nil, fmt.Errorf("字段 %s 不属于当前工作事项分类，请刷新页面后重试", strings.Join(unknown, "、"))
 		}
-		return nil, fmt.Errorf("扩展字段 %s 不是发起字段，由行动项完成时回填，登记时不能填写", strings.Join(results, "、"))
+		return nil, fmt.Errorf("字段 %s 由行动项完成时回填，登记时不能填写", strings.Join(results, "、"))
 	}
 	if input.ExtForm == nil {
 		values := make(map[string]any, len(input.ExtValues))
@@ -311,7 +311,7 @@ func mergeRequirementInitiationExt(ctx context.Context, doc *SchemaDocument, cfg
 		dec := json.NewDecoder(strings.NewReader(item.ExtJSON))
 		dec.UseNumber()
 		if err := dec.Decode(&stored); err != nil {
-			return "", fmt.Errorf("该工作事项已保存的扩展数据无法解析：%w", err)
+			return "", fieldConfigError(fmt.Errorf("requirement ext_json: %w", err))
 		}
 		if stored == nil {
 			stored = map[string]any{}
@@ -342,7 +342,7 @@ func activeRequirementSchema(ctx context.Context, categoryID int64) (*SchemaDocu
 		return nil, 0, nil
 	}
 	if err != nil {
-		return nil, 0, fmt.Errorf("读取工作事项分类 Schema 失败：%w", err)
+		return nil, 0, fieldConfigError(fmt.Errorf("读取工作事项分类 Schema 失败：%w", err))
 	}
 	return doc, version, nil
 }
@@ -572,7 +572,7 @@ func RequirementExtForDisplay(ctx context.Context, item *odm_model.ProjectRequir
 		return view
 	}
 	if doc == nil {
-		view.Error = "工作事项分类缺失，无法读取扩展字段"
+		view.Error = FieldConfigErrorMessage
 		return view
 	}
 	values := decodeRequirementExt(item.ExtJSON)
@@ -663,7 +663,7 @@ var requirementChangeFieldLabels = map[string]string{
 	"RequirementCode": "工作事项编号", "CustomerID": "客户", "ProjectID": "机会点", "ProductVersionID": "产品版本",
 	"Title": "工作事项标题", "Description": "工作事项描述", "DescriptionFormat": "描述格式", "ExpectedResult": "预期结果",
 	"AcceptanceCriteria": "验收标准", "RequirementType": "工作事项分类", "RequirementTypeID": "工作事项分类 ID",
-	"SchemaVersion": "Schema 版本", "ExtJSON": "分类扩展字段", "Priority": "优先级",
+	"SchemaVersion": "配置版本", "ExtJSON": "填写内容", "Priority": "优先级",
 	"ExpectedCompletionAt": "期望完成日期", "OwnerID": "负责人", "Status": "工作事项状态",
 	"InternalReviewStatus": "内部评审状态", "CustomerConfirmStatus": "客户确认状态", "SourceType": "工作事项来源",
 	"SourceMailMessageID": "来源邮件", "SourceNote": "来源说明", "IsApproved": "审批状态", "CreatedBy": "创建人",

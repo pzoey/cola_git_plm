@@ -243,21 +243,17 @@
                         <dl>
                             {{if and .VersionExtView (gt .VersionExtView.SchemaVersion 0)}}
                                 {{if .VersionExtView.Error}}
-                                    <dd>该版本保存的 Schema 版本无法读取：{{.VersionExtView.Error}}</dd>
+                                    <dd>部分字段暂时无法显示，请联系管理员</dd>
                                 {{else}}
                                     {{range .VersionExtView.Fields}}
                                         <dt>{{.Label}}</dt>
                                         <dd>{{if .Value}}{{.Value}}{{else}}未填写{{end}}</dd>
-                                    {{else}}
-                                        <dd>当前 Schema 版本没有扩展字段。</dd>
                                     {{end}}
                                 {{end}}
                             {{else}}
                             {{range .VersionAttributeDisplays}}
                                 <dt>{{.AttributeName}}{{if .Unit}}（{{.Unit}}）{{end}}</dt>
                                 <dd>{{if .HasValue}}{{.DisplayValue}}{{else}}未填写{{end}}</dd>
-                            {{else}}
-                                <dd>当前分类未配置可见版本属性。</dd>
                             {{end}}
                             {{end}}
                         </dl>
@@ -301,19 +297,13 @@
 							<div class="odm-kv-value"><strong>{{.Repository.DefaultBranch}}</strong></div>
 						</div>
 					</div>
-				</div>
-				<div class="ui divider"></div>
-				<h3>产品扩展属性{{if and .ProductExtView (gt .ProductExtView.SchemaVersion 0)}} <span class="tw-text-sm tw-font-normal">Schema v{{.ProductExtView.SchemaVersion}}</span>{{end}}</h3>
-				{{if and .ProductExtView (gt .ProductExtView.SchemaVersion 0)}}
-				{{if .ProductExtView.Error}}<div class="ui warning message" role="alert">该产品保存的 Schema 版本无法读取：{{.ProductExtView.Error}}</div>{{else}}
-				<div class="ui two column stackable grid">
+					{{if and .ProductExtView (gt .ProductExtView.SchemaVersion 0)}}
+					{{if not .ProductExtView.Error}}
 					{{range .ProductExtView.Fields}}
 					<div class="column"><div class="odm-kv-row"><div class="odm-kv-label">{{.Label}}</div><div class="odm-kv-value">{{if .Value}}<strong>{{.Value}}</strong>{{else}}<span class="text grey">未填写</span>{{end}}</div></div></div>
-					{{else}}<div class="column"><span class="text grey">当前 Schema 版本没有扩展字段</span></div>{{end}}
-				</div>
-				{{end}}
-				{{else if .ProductAttributes}}
-				<div class="ui two column stackable grid">
+					{{end}}
+					{{end}}
+					{{else}}
 					{{range $attribute := .ProductAttributes}}
 					<div class="column">
 						<div class="odm-kv-row">
@@ -328,10 +318,9 @@
 						</div>
 					</div>
 					{{end}}
+					{{end}}
 				</div>
-				{{else}}
-				<div class="text grey">暂无扩展属性</div>
-				{{end}}
+				{{if and .ProductExtView (gt .ProductExtView.SchemaVersion 0) .ProductExtView.Error}}<div class="ui warning message" role="alert">部分字段暂时无法显示，请联系管理员</div>{{end}}
 			</div>
 		{{end}}
 

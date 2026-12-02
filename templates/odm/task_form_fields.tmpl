@@ -50,7 +50,7 @@
 					<option value="{{.ID}}"{{if eq $.FormTaskTypeID .ID}} selected{{end}}>{{.Name}}</option>
 				{{end}}
 			</select>
-			<div class="text grey tw-text-sm tw-mt-1">分类保存后锁定；扩展字段按该分类当前启用的 Schema 版本填写。</div>
+			<div class="text grey tw-text-sm tw-mt-1">分类保存后锁定，不可修改。</div>
 		{{end}}
 	</div>
 	<div class="field">
@@ -59,12 +59,10 @@
 	</div>
 </div>
 {{if .TaskExtSections}}
-<div class="field odm-task-ext-card" data-task-ext-card>
-	<label>分类扩展字段</label>
+<div class="odm-task-ext-card" data-task-ext-card>
 	{{range .TaskExtSections}}
 		<fieldset class="odm-task-ext-section" data-task-ext-category="{{.CategoryID}}" style="border:0;padding:0;margin:0 0 12px;min-width:0" {{if and (not $.IsTaskEdit) (ne .CategoryID $.FormTaskTypeID)}}disabled hidden{{end}}>
-			<legend class="text grey tw-text-sm">{{.CategoryName}} · Schema v{{.SchemaVersion}}</legend>
-			{{if .LoadError}}<div class="ui warning message" role="alert">该分类的 Schema 版本 v{{.SchemaVersion}} 无法读取，暂不能保存：{{.LoadError}}。请联系管理员检查任务分类 Schema。</div>{{else}}{{template "odm/schema/form_fields" (dict "Fields" .Fields)}}{{end}}
+			{{if .LoadError}}<div class="ui warning message" role="alert">部分字段暂时无法显示，请联系管理员</div>{{else}}{{template "odm/schema/form_fields" (dict "Fields" .Fields)}}{{end}}
 		</fieldset>
 	{{end}}
 </div>

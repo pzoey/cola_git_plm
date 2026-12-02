@@ -78,7 +78,7 @@ func activeTaskSchema(ctx context.Context, categoryID int64) (*SchemaDocument, i
 		return nil, 0, nil
 	}
 	if err != nil {
-		return nil, 0, fmt.Errorf("读取任务分类 Schema 失败：%w", err)
+		return nil, 0, fieldConfigError(fmt.Errorf("读取任务分类 Schema 失败：%w", err))
 	}
 	return doc, version, nil
 }
@@ -90,7 +90,7 @@ func TaskSchemaDocument(ctx context.Context, task *odm_model.ProjectTask) (*Sche
 		return nil, nil
 	}
 	if task.TaskTypeID <= 0 {
-		return nil, fmt.Errorf("任务分类缺失，无法读取扩展字段")
+		return nil, fieldConfigError(errors.New("task category missing"))
 	}
 	doc, _, err := LoadSchemaDocument(ctx, odm_model.SchemaObjectTask, task.TaskTypeID, task.SchemaVersion)
 	if err != nil {
@@ -106,20 +106,20 @@ func buildTaskExt(ctx context.Context, fill *SchemaFillContext, doc *SchemaDocum
 	prefix := TaskExtPrefix(categoryID)
 	for name := range form {
 		if strings.HasPrefix(name, SchemaFormPrefix) && !strings.HasPrefix(name, prefix) {
-			return "", fmt.Errorf("提交的扩展字段不属于当前任务分类，请刷新页面后重试")
+			return "", fmt.Errorf("提交的内容与当前任务分类不符，请刷新页面后重试")
 		}
 	}
 	if doc == nil {
 		for name, items := range form {
 			if strings.HasPrefix(name, prefix) && strings.TrimSpace(strings.Join(items, "")) != "" {
-				return "", fmt.Errorf("该任务的分类 Schema 版本没有扩展字段，不能保存扩展数据")
+				return "", fieldConfigError(errors.New("task category schema version has no fields"))
 			}
 		}
 		return "", nil
 	}
 	if unknown := doc.UnknownFormKeys(form, prefix); len(unknown) > 0 {
 		sort.Strings(unknown)
-		return "", fmt.Errorf("扩展字段 %s 不属于该任务分类的 Schema 版本", strings.Join(unknown, "、"))
+		return "", fmt.Errorf("字段 %s 不属于当前任务分类，请刷新页面后重试", strings.Join(unknown, "、"))
 	}
 	values := map[string]any{}
 	if form != nil {

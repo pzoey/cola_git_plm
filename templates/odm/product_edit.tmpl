@@ -66,6 +66,11 @@
               <div class="odm-edit-hint">此处沿用现有产品主档状态；正式发布仍需在产品详情的「正式发布」入口操作。</div>
             </div>
           </div>
+{{if .ProductUseSchema}}
+  {{if .ProductExtSection.LoadError}}<div class="ui warning message" role="alert">部分字段暂时无法显示，请联系管理员</div>{{else}}{{template "odm/schema/form_fields" (dict "Fields" .ProductExtSection.Fields)}}{{end}}
+{{else}}
+ {{template "odm/product_wizard_attributes" (dict "Fields" .ProductAttributeFields "Prefix" "attributes")}}
+{{end}}
         </section>
         <section class="odm-edit-card">
           <h2 class="odm-edit-section-title">产品描述</h2>
@@ -75,13 +80,6 @@
             <textarea id="odm-edit-description" name="description" rows="5" placeholder="请输入产品描述">{{.Product.Description}}</textarea>
           </div>
         </section>
-        <section class="odm-edit-card"><h2 class="odm-edit-section-title">产品属性</h2>
-{{if .ProductUseSchema}}
-  {{if .ProductExtSection.LoadError}}<div class="ui warning message" role="alert">该分类已配置产品主档 Schema{{if .ProductExtSection.SchemaVersion}} v{{.ProductExtSection.SchemaVersion}}{{end}}，但无法读取，暂不能保存：{{.ProductExtSection.LoadError}}。请联系管理员检查分类 Schema。</div>{{else}}{{template "odm/schema/form_fields" (dict "Fields" .ProductExtSection.Fields)}}{{if .ProductExtSection.SchemaVersion}}<div class="help">当前按产品主档 Schema v{{.ProductExtSection.SchemaVersion}} 填写和校验。历史未纳入 Schema 的产品仍使用原分类属性。</div>{{end}}{{end}}
-{{else}}
- {{template "odm/product_wizard_attributes" (dict "Fields" .ProductAttributeFields "Prefix" "attributes")}}
-{{end}}
- </section>
         <div class="odm-edit-actions">
           <a class="ui button" href="{{AppSubUrl}}/odm/products/{{.Product.ID}}{{if .CurrentVersionID}}?version_id={{.CurrentVersionID}}{{end}}">取消</a>
           <button class="ui primary button" type="submit">{{svg "octicon-check"}} 保存主要信息</button>

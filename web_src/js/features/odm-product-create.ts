@@ -63,10 +63,7 @@ export function initODMProductCreate(): void {
 
   const renderAttributes = (container: HTMLElement, attributes: ProductAttribute[], scope: string) => {
     container.replaceChildren();
-    if (!attributes.length) {
-      renderMessage(container, '当前分类未配置此类可见属性。');
-      return;
-    }
+    if (!attributes.length) return;
     for (const attr of attributes) {
       if (!attr.visible) continue;
       const field = document.createElement('div');
@@ -122,22 +119,20 @@ export function initODMProductCreate(): void {
     const categoryID = categorySelect.value;
     setSubmitEnabled(false);
     if (!categoryID) {
-      for (const container of containers) {
-        renderMessage(container, '请选择产品分类，系统将自动加载对应属性。');
-      }
+      for (const container of containers) container.replaceChildren();
       return;
     }
-    for (const container of containers) renderMessage(container, '正在加载属性…');
+    for (const container of containers) renderMessage(container, '正在加载…');
     try {
       const urlTemplate = categorySelect.getAttribute('data-attributes-url');
-      if (!urlTemplate) throw new Error('缺少属性查询接口地址');
+      if (!urlTemplate) throw new Error('部分字段暂时无法显示，请联系管理员');
       const loaded = await Promise.all(Array.from(containers, async (container) => {
         const scope = container.getAttribute('data-product-attributes-scope') || 'product';
         const url = `${urlTemplate.replace('{id}', encodeURIComponent(categoryID))}?scope=${scope}`;
         const response = await GET(url, {headers: {Accept: 'application/json'}});
-        if (!response.ok) throw new Error(`属性加载失败（HTTP ${response.status}）`);
+        if (!response.ok) throw new Error('部分字段暂时无法显示，请刷新后重试');
         const attributes: unknown = await response.json();
-        if (!Array.isArray(attributes)) throw new Error('属性接口返回的数据格式不正确');
+        if (!Array.isArray(attributes)) throw new Error('部分字段暂时无法显示，请联系管理员');
         return {container, scope, attributes: attributes as ProductAttribute[]};
       }));
       // Ignore stale responses when the category changes during a request.
@@ -147,11 +142,11 @@ export function initODMProductCreate(): void {
     } catch (error) {
       if (requestGeneration !== generation) return;
       for (const container of containers) {
-        renderMessage(container, error instanceof Error ? error.message : '加载属性失败', 'error');
+        renderMessage(container, error instanceof Error ? error.message : '部分字段暂时无法显示，请刷新后重试', 'error');
         const retry = document.createElement('button');
         retry.type = 'button';
         retry.className = 'ui small button';
-        retry.textContent = '重新加载属性';
+        retry.textContent = '重新加载';
         retry.addEventListener('click', () => { void loadAttributes(); });
         container.appendChild(retry);
       }

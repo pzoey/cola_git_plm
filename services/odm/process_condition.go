@@ -88,12 +88,12 @@ func loadProcessRequirementValues(ctx context.Context, requirement *odm_model.Pr
 		return values
 	}
 	if requirement.SchemaVersion <= 0 {
-		values.extProblem = "需求没有分类扩展字段（Schema 版本 0）"
+		values.extProblem = "需求缺少启动条件需要的字段"
 		return values
 	}
 	doc, err := RequirementSchemaDocument(ctx, requirement)
 	if err != nil || doc == nil {
-		values.extProblem = fmt.Sprintf("需求的分类 Schema v%d 无法读取，请联系管理员", requirement.SchemaVersion)
+		values.extProblem = FieldConfigErrorMessage
 		return values
 	}
 	_, ext, err := doc.ValidateJSON(requirement.ExtJSON)
@@ -177,7 +177,7 @@ func evaluateProcessCondition(cond *ProcessCondition, values *processRequirement
 		}
 		field := values.doc.Field(cond.Key)
 		if field == nil {
-			result.Problem = fmt.Sprintf("字段不在需求的 Schema v%d 中，请联系管理员", values.requirement.SchemaVersion)
+			result.Problem = "字段配置有误，请联系管理员"
 			return result
 		}
 		if field.Control != cond.FieldType {
@@ -223,7 +223,7 @@ func evaluateComputedProcessCondition(cond *ProcessCondition, values *processReq
 	needField := values.doc.Field(processPurchaseCheckNeedKey)
 	statusField := values.doc.Field(processPurchaseCheckStatusKey)
 	if needField == nil || statusField == nil {
-		result.Problem = fmt.Sprintf("需求的 Schema v%d 缺少是否需要采购核查或采购核查字段，请联系管理员", values.requirement.SchemaVersion)
+		result.Problem = "需求缺少是否需要采购核查或采购核查字段，请联系管理员"
 		return result
 	}
 	if needField.Control != SchemaControlBoolean || statusField.Control != SchemaControlSelect {

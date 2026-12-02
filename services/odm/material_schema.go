@@ -51,7 +51,7 @@ func activeCatalogSchema(ctx context.Context, objectType string, categoryID int6
 		return nil, 0, nil
 	}
 	if err != nil {
-		return nil, 0, fmt.Errorf("读取%s Schema 失败：%w", SchemaObjectLabel(objectType), err)
+		return nil, 0, fieldConfigError(fmt.Errorf("读取%s Schema 失败：%w", SchemaObjectLabel(objectType), err))
 	}
 	return doc, version, nil
 }
@@ -89,7 +89,7 @@ func catalogExtValues(doc *SchemaDocument, categoryID int64, form url.Values, ex
 	prefix := CatalogExtPrefix(categoryID)
 	for name := range form {
 		if strings.HasPrefix(name, SchemaFormPrefix) && !strings.HasPrefix(name, prefix) {
-			return nil, fmt.Errorf("提交的扩展字段不属于当前分类，请刷新页面后重试")
+			return nil, fmt.Errorf("提交的内容与当前分类不符，请刷新页面后重试")
 		}
 	}
 	if doc == nil {
@@ -103,7 +103,7 @@ func catalogExtValues(doc *SchemaDocument, categoryID int64, form url.Values, ex
 	}
 	if unknown := doc.UnknownFormKeys(form, prefix); len(unknown) > 0 {
 		sort.Strings(unknown)
-		return nil, fmt.Errorf("扩展字段 %s 不属于该分类的 Schema 版本", strings.Join(unknown, "、"))
+		return nil, fmt.Errorf("字段 %s 不属于当前分类，请刷新页面后重试", strings.Join(unknown, "、"))
 	}
 	return doc.ReadForm(form, prefix), nil
 }
@@ -115,7 +115,7 @@ func buildCatalogExt(doc *SchemaDocument, categoryID int64, form url.Values, ext
 	}
 	if doc == nil {
 		if len(values) > 0 {
-			return "", fmt.Errorf("该分类 Schema 版本没有扩展字段，不能保存扩展数据")
+			return "", fieldConfigError(errors.New("category schema version has no fields"))
 		}
 		return "", nil
 	}
@@ -146,7 +146,7 @@ func CatalogExtForDisplay(ctx context.Context, objectType string, categoryID int
 		return view
 	}
 	if doc == nil {
-		view.Error = "分类 Schema 版本无法读取"
+		view.Error = FieldConfigErrorMessage
 		return view
 	}
 	values := decodeExtJSON(extJSON)
@@ -194,7 +194,7 @@ func resolveMaterialExtension(ctx context.Context, input MaterialInput, previous
 	if previous != nil && previous.SchemaVersion > 0 && previous.CategoryID == input.CategoryID {
 		doc, err := catalogSchemaDocument(ctx, odm_model.SchemaObjectMaterial, input.CategoryID, previous.SchemaVersion)
 		if err != nil {
-			return nil, fmt.Errorf("读取物料 Schema 失败：%w", err)
+			return nil, fieldConfigError(fmt.Errorf("读取物料 Schema 失败：%w", err))
 		}
 		extValues := input.ExtValues
 		if input.ExtForm == nil && extValues == nil {

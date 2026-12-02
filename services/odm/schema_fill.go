@@ -6,6 +6,7 @@ package odm
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"sort"
 	"strconv"
@@ -553,7 +554,7 @@ func ApplySchemaDefaults(ctx context.Context, fill *SchemaFillContext, doc *Sche
 		return nil
 	}
 	if values == nil {
-		return fmt.Errorf("扩展字段取值不能为空")
+		return fmt.Errorf("字段取值不能为空")
 	}
 	errs := FieldErrors{}
 	for _, field := range schemaAutoFillFields(doc) {
@@ -1036,7 +1037,7 @@ func loadFillBrand(ctx context.Context, fill *SchemaFillContext, id int64) ([]fi
 func (d *SchemaDocument) ValidateDataForCreate(values map[string]any, deferRequired bool) (map[string]any, error) {
 	if d == nil {
 		if len(values) > 0 {
-			return nil, fmt.Errorf("该分类 Schema 版本没有扩展字段，不能保存扩展数据")
+			return nil, fieldConfigError(errors.New("category schema version has no fields"))
 		}
 		return map[string]any{}, nil
 	}
@@ -1044,7 +1045,7 @@ func (d *SchemaDocument) ValidateDataForCreate(values map[string]any, deferRequi
 	errs := FieldErrors{}
 	for key := range values {
 		if d.Field(key) == nil {
-			errs[key] = "不是该分类 Schema 中的字段"
+			errs[key] = "不是当前分类的字段"
 		}
 	}
 	for _, field := range d.Fields {
@@ -1077,7 +1078,7 @@ func encodeExtJSON(values map[string]any) (string, error) {
 	}
 	encoded, err := json.Marshal(values)
 	if err != nil {
-		return "", fmt.Errorf("序列化扩展字段失败：%w", err)
+		return "", fmt.Errorf("保存字段内容失败：%w", err)
 	}
 	return string(encoded), nil
 }

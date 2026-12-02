@@ -31,8 +31,7 @@
   <div class="two fields"><div class="field"><label for="material-shelf-life">保质期（天）</label><input id="material-shelf-life" type="number" min="0" name="shelf_life_days" value="{{if .Material}}{{.Material.ShelfLifeDays}}{{end}}"></div><div class="field"><label for="material-storage">贮存条件</label><input id="material-storage" name="storage_condition" maxlength="500" value="{{if .Material}}{{.Material.StorageCondition}}{{end}}"></div></div>
   {{end}}
   {{if .MaterialUseSchema}}
-  <h4 class="ui dividing header">分类扩展字段</h4>
-  {{if .MaterialExtSection.LoadError}}<div class="ui warning message" role="alert">该分类已配置当前物料 Schema 版本{{if .MaterialExtSection.SchemaVersion}} v{{.MaterialExtSection.SchemaVersion}}{{end}}，但无法读取，暂不能保存：{{.MaterialExtSection.LoadError}}。请联系管理员检查分类 Schema。</div>{{else}}{{template "odm/schema/form_fields" (dict "Fields" .MaterialExtSection.Fields)}}{{if .MaterialExtSection.SchemaVersion}}<div class="help">当前按物料 Schema v{{.MaterialExtSection.SchemaVersion}} 填写和校验。历史未纳入 Schema 的物料仍使用原分类属性。</div>{{end}}{{end}}
+  {{if .MaterialExtSection.LoadError}}<div class="ui warning message" role="alert">部分字段暂时无法显示，请联系管理员</div>{{else}}{{template "odm/schema/form_fields" (dict "Fields" .MaterialExtSection.Fields)}}{{end}}
   {{else}}
   {{template "odm/product_wizard_attributes" (dict "Fields" .MaterialAttributeFields "Prefix" "attributes")}}
   {{end}}

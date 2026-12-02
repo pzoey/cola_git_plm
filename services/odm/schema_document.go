@@ -162,7 +162,7 @@ func (e FieldErrors) Error() string {
 	for _, key := range keys {
 		parts = append(parts, key+"："+e[key])
 	}
-	return "扩展字段校验失败：" + strings.Join(parts, "；")
+	return "部分字段填写有误：" + strings.Join(parts, "；")
 }
 
 // EmptySchemaJSON is the baseline schema without extension fields.
@@ -566,7 +566,7 @@ func (d *SchemaDocument) ValidateData(values map[string]any) (map[string]any, er
 	errs := FieldErrors{}
 	for key := range values {
 		if d.Field(key) == nil {
-			errs[key] = "不是该分类 Schema 中的字段"
+			errs[key] = "不是当前分类的字段"
 		}
 	}
 	for _, field := range d.Fields {
@@ -596,10 +596,10 @@ func (d *SchemaDocument) ValidateJSON(raw string) (string, map[string]any, error
 		dec := json.NewDecoder(strings.NewReader(raw))
 		dec.UseNumber()
 		if err := dec.Decode(&values); err != nil {
-			return "", nil, fmt.Errorf("扩展字段 JSON 格式错误：%w", err)
+			return "", nil, fmt.Errorf("字段内容格式错误：%w", err)
 		}
 		if dec.More() {
-			return "", nil, fmt.Errorf("扩展字段 JSON 只能包含一个对象")
+			return "", nil, fmt.Errorf("字段内容格式错误")
 		}
 	}
 	normalized, err := d.ValidateData(values)
