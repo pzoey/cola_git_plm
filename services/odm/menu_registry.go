@@ -329,4 +329,5 @@ func init() {
 	registerMenuPage("lead_stage", "线索业务阶段", "system", "/odm/lead-stages", "octicon-light-bulb", "odm/lead_stages", "线索阶段与可发起的工作事项分类。", 105)
 	registerMenuPage("project_type", "机会点类型", "system", "/odm/project-types", "octicon-graph", "odm/project_types", "机会点分类字典。", 106)
 	registerMenuPage("project_stage", "机会点阶段配置", "system", "/odm/project-stages", "octicon-milestone", "odm/project_stages", "机会点阶段、达标条件与推进填写项。", 107)
+	registerMenuPage("print_template", "打印模板", "system", "/odm/print-templates", "octicon-file", "odm/print_template_list", "订单确认单等业务单据的打印模板。", 108)
 }

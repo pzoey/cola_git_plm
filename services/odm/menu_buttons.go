@@ -49,6 +49,7 @@ func init() {
 		menuButton{"order-edit", "编辑订单"},
 		menuButton{"order-delivery", "登记实际发货"},
 		menuButton{"order-payment", "登记收款"},
+		menuButton{"order-print", "打印订单确认单"},
 		menuButton{"attachment-upload", "上传机会点附件"},
 		menuButton{"log-add", "新增跟进记录"},
 		menuButton{"milestone-add", "新增里程碑"},
@@ -133,6 +134,12 @@ func init() {
 	)
 	registerMenuButtons("order",
 		menuButton{"export", "导出订单"},
+	)
+	registerMenuButtons("print_template",
+		menuButton{"add", "新建打印模板"},
+		menuButton{"edit", "编辑打印模板"},
+		menuButton{"status", "启用或停用打印模板"},
+		menuButton{"delete", "删除打印模板"},
 	)
 	registerMenuButtons("category",
 		menuButton{"add", "新增分类"},

@@ -524,6 +524,7 @@ func prepareMigrationTasks() []*migration {
 		newMigration(444, "Rename ODM requirement tables and columns to work item", v30.RenameODMRequirementToWorkItem),
 		newMigration(445, "Add ODM menu resource type and button permission identifier", v30.AddODMMenuResourceTypeAndPerms),
 		newMigration(446, "Add ODM user organization local fields and override flags", v30.AddODMUserOrgLocalFields),
+		newMigration(447, "Add ODM print template", v30.AddODMPrintTemplate),
 	}
 	return preparedMigrations
 }

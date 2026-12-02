@@ -6,6 +6,7 @@
   <h1 class="odm-page-head-title">{{.Order.OrderName}}</h1>
   <div class="odm-page-head-actions">
    <a class="odm-project-back-link" href="{{AppSubUrl}}/odm/projects/{{.Order.ProjectID}}?tab=orders">{{svg "octicon-arrow-left"}} 返回订单清单</a>
+   {{if $.MenuNav.HasPerm "odm:project:order-print"}}<a class="ui small basic button" href="{{AppSubUrl}}/odm/projects/{{.Order.ProjectID}}/orders/{{.Order.ID}}/print" target="_blank" rel="noopener">{{svg "octicon-file" 14}} 打印订单确认单</a>{{end}}
   </div>
  </div>
  <div class="ui attached segment odm-page-head-desc">

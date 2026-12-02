@@ -153,6 +153,7 @@ func InitWebInstalled(ctx context.Context) {
 	// not drop what an administrator has configured.
 	mustInitCtx(ctx, odm_service.SyncMenuResources)
 	mustInitCtx(ctx, odm_service.InitializeRoles)
+	mustInitCtx(ctx, odm_service.InitializeBuiltinPrintTemplates)
 	mustInitCtx(ctx, authmodel.Init)
 	mustInitCtx(ctx, repo_service.Init)
 	mustInit(packages_spec.InitManager)

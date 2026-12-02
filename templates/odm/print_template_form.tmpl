@@ -1,0 +1,68 @@
+{{template "base/head" .}}
+{{template "odm/components/form_style" .}}
+{{template "odm/components/page_header" .}}
+
+<main class="page-content odm-page odm-print-template-form-page" aria-labelledby="odm-print-template-form-title">
+	<div class="ui container">
+		{{template "base/alert" .}}
+
+		<div class="ui top attached header flex-left-right odm-page-head">
+			<h1 class="odm-page-head-title" id="odm-print-template-form-title">{{.Title}}</h1>
+			<a class="ui tiny basic button" href="{{AppSubUrl}}/odm/print-templates">返回打印模板</a>
+		</div>
+		<div class="ui attached segment odm-print-template-editor">
+			<form class="ui form odm-form" method="post" action="{{AppSubUrl}}/odm/print-templates/{{if .PrintTemplate}}{{.PrintTemplate.ID}}/edit{{else}}new{{end}}">
+				{{.CsrfTokenHtml}}
+				{{template "odm/components/form_alerts" (dict "Hint" "模板使用 Go html/template 语法，例如 {{.Order.Code}}、{{range .Lines}}…{{end}}。保存时会清理脚本、事件属性等不安全内容，并用示例数据试渲染；使用了不存在的字段时不能保存。")}}
+				<div class="three fields">
+					<div class="required field">
+						<label for="odm-print-object">打印对象</label>
+						<select id="odm-print-object" name="object_type" {{if .PrintTemplate}}disabled{{end}}>
+							{{range .PrintObjects}}<option value="{{.Code}}" {{if eq .Code $.Form.ObjectType}}selected{{end}}>{{.Name}}</option>{{end}}
+						</select>
+					</div>
+					<div class="required field">
+						<label for="odm-print-code">模板编码</label>
+						<input id="odm-print-code" name="code" value="{{.Form.Code}}" maxlength="64" required pattern="[a-z0-9_\-]{2,64}">
+					</div>
+					<div class="required field">
+						<label for="odm-print-name">模板名称</label>
+						<input id="odm-print-name" name="name" value="{{.Form.Name}}" maxlength="255" required>
+					</div>
+				</div>
+				<div class="field">
+					<div class="ui checkbox">
+						<input id="odm-print-default" type="checkbox" name="is_default" value="true" {{if .Form.IsDefault}}checked{{end}}>
+						<label for="odm-print-default">设为该打印对象的默认模板</label>
+					</div>
+				</div>
+				<div class="required field">
+					<label for="odm-print-content">模板内容</label>
+					<textarea id="odm-print-content" class="odm-print-template-source" name="content" rows="24" spellcheck="false" required>{{.Form.Content}}</textarea>
+				</div>
+				<button type="submit" class="ui primary button">保存</button>
+			</form>
+
+			{{with .PrintObject}}
+				<details class="odm-print-template-fields">
+					<summary>可用字段（{{.Name}}）</summary>
+					<table class="ui compact very basic table">
+						<tbody>{{range .Fields}}<tr><td><code>{{.Path}}</code></td><td>{{.Label}}</td></tr>{{end}}</tbody>
+					</table>
+				</details>
+			{{end}}
+
+			{{if .PrintTemplate}}
+				<h2 class="tw-text-base">预览（示例数据，已保存的版本）</h2>
+				<iframe class="odm-print-template-preview" title="打印模板预览" sandbox="allow-same-origin" src="{{AppSubUrl}}/odm/print-templates/{{.PrintTemplate.ID}}/preview"></iframe>
+			{{end}}
+		</div>
+	</div>
+</main>
+<style>
+.odm-print-template-source{font-family:var(--fonts-monospace);font-size:calc(12 * var(--odm-px, 1px));line-height:1.5}
+.odm-print-template-fields{margin:16px 0}
+.odm-print-template-fields summary{cursor:pointer;color:var(--color-primary)}
+.odm-print-template-preview{width:100%;height:720px;border:1px solid var(--color-secondary);border-radius:6px;background:var(--color-white)}
+</style>
+{{template "base/footer" .}}

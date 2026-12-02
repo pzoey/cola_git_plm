@@ -1,0 +1,66 @@
+{{template "base/head" .}}
+{{template "odm/components/list_style" .}}
+{{template "odm/components/page_header" .}}
+
+<main class="page-content odm-page odm-project-list-page odm-print-template-list-page odm-compact-list-page" aria-labelledby="odm-print-template-title">
+	<div class="ui container odm-project-list-container">
+		{{template "base/alert" .}}
+
+		<div class="ui top attached header flex-left-right odm-page-head">
+			<h1 class="odm-page-head-title" id="odm-print-template-title">打印模板</h1>
+		</div>
+		<div class="ui attached segment odm-page-head-desc">
+			<p class="odm-page-desc">业务单据的打印模板。模板使用 Go html/template 语法，只能读取该打印对象提供的字段；保存时会清理脚本等不安全内容。打印时由浏览器打印或另存为 PDF。</p>
+		</div>
+
+		<section class="odm-project-table-card" aria-label="打印模板清单">
+			<div class="odm-list-toolbar">
+				<div class="odm-list-toolbar-form"></div>
+				<div class="odm-list-toolbar-actions">
+					{{if $.MenuNav.HasPerm "odm:print_template:add"}}<a class="odm-project-primary-button" href="{{AppSubUrl}}/odm/print-templates/new">{{svg "octicon-plus"}} 新建打印模板</a>{{end}}
+					<div class="odm-list-count" role="status">共<strong>{{len .PrintTemplates}}</strong>个模板</div>
+				</div>
+			</div>
+			{{if .PrintTemplates}}
+				<div class="odm-project-table-scroll" role="region" tabindex="0" aria-label="打印模板表格">
+					<table class="ui unstackable table odm-project-table" aria-label="打印模板清单">
+						<thead><tr><th scope="col">模板名称 / 编码</th><th scope="col">打印对象</th><th scope="col">默认</th><th scope="col">状态</th><th scope="col">操作</th></tr></thead>
+						<tbody>
+							{{range .PrintTemplates}}
+								<tr>
+									<td><span class="odm-project-name">{{.Name}}</span> <code class="odm-project-code">{{.Code}}</code></td>
+									<td>{{index $.PrintObjectNames .ObjectType}}</td>
+									<td>{{if .IsDefault}}默认{{else}}—{{end}}</td>
+									<td>{{if eq .Status "enabled"}}启用{{else}}停用{{end}}</td>
+									<td class="odm-print-template-actions">
+										<a href="{{AppSubUrl}}/odm/print-templates/{{.ID}}/preview" target="_blank" rel="noopener">预览</a>
+										{{if $.MenuNav.HasPerm "odm:print_template:edit"}}<a href="{{AppSubUrl}}/odm/print-templates/{{.ID}}/edit">编辑</a>{{end}}
+										{{if $.MenuNav.HasPerm "odm:print_template:status"}}
+											<form method="post" action="{{AppSubUrl}}/odm/print-templates/{{.ID}}/status">
+												{{$.CsrfTokenHtml}}
+												{{if eq .Status "enabled"}}<button type="submit" class="ui mini basic button" name="status" value="disabled">停用</button>{{else}}<button type="submit" class="ui mini basic button" name="status" value="enabled">启用</button>{{end}}
+											</form>
+										{{end}}
+										{{if and ($.MenuNav.HasPerm "odm:print_template:delete") (ne .Code "order_confirmation")}}
+											<form method="post" action="{{AppSubUrl}}/odm/print-templates/{{.ID}}/delete" data-odm-confirm="确定删除打印模板「{{.Name}}」？">
+												{{$.CsrfTokenHtml}}
+												<button type="submit" class="ui mini basic red button">删除</button>
+											</form>
+										{{end}}
+									</td>
+								</tr>
+							{{end}}
+						</tbody>
+					</table>
+				</div>
+			{{else}}
+				{{template "odm/components/list_empty" (dict "Icon" "octicon-file" "Title" "暂无打印模板" "Desc" "系统启动时会自动生成内置的订单确认单模板。")}}
+			{{end}}
+		</section>
+	</div>
+</main>
+<style>
+.odm-print-template-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.odm-print-template-actions form{display:inline;margin:0}
+</style>
+{{template "base/footer" .}}

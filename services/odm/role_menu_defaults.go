@@ -21,7 +21,7 @@ var builtinRoleDefaultMenus = []struct {
 	MenuCodes []string
 }{
 	{odm_model.RoleCodeEnterpriseAdmin, []string{"workbench", "customer", "brand", "project", "lead", "requirement", "task", "approvals", "product", "material", "supplier", "category", "attribute", MenuCodeMail,
-		"requirement_type", "requirement_followup_type", "task_type", "schema", "process_template", "lead_stage", "project_type", "project_stage", "approval_flow"}},
+		"requirement_type", "requirement_followup_type", "task_type", "schema", "process_template", "lead_stage", "project_type", "project_stage", "approval_flow", "print_template"}},
 	{odm_model.RoleCodeSales, []string{"workbench", "customer", "brand", "project", "lead", "requirement", "task", "approvals", MenuCodeMail}},
 	{odm_model.RoleCodeSalesManager, []string{"workbench", "customer", "brand", "project", "lead", "requirement", "task", "approvals", MenuCodeMail}},
 	{odm_model.RoleCodeRND, []string{"workbench", "requirement", "task", "approvals", "product", "material"}},
@@ -216,6 +216,16 @@ var restrictedButtonRoles = map[string]map[string]bool{
 	"odm:customer:export":         salesExportButtonRoles,
 	"odm:lead:export":             salesExportButtonRoles,
 	"odm:order:export":            salesExportButtonRoles,
+	"odm:print_template:add":      enterpriseAdminButtonRoles,
+	"odm:print_template:edit":     enterpriseAdminButtonRoles,
+	"odm:print_template:status":   enterpriseAdminButtonRoles,
+	"odm:print_template:delete":   enterpriseAdminButtonRoles,
+}
+
+// enterpriseAdminButtonRoles keeps a configuration button to the enterprise
+// administrator by default.
+var enterpriseAdminButtonRoles = map[string]bool{
+	odm_model.RoleCodeEnterpriseAdmin: true,
 }
 
 // salesExportButtonRoles get the customer, lead and order exports by default.
