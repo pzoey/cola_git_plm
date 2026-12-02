@@ -34,6 +34,7 @@ import (
 	"gitea.dev/services/convert"
 	"gitea.dev/services/forms"
 	"gitea.dev/services/mailer"
+	odm_service "gitea.dev/services/odm"
 	org_service "gitea.dev/services/org"
 	user_service "gitea.dev/services/user"
 )
@@ -396,18 +397,53 @@ func RegenerateBotToken(ctx *context.Context) {
 func editUserCommon(ctx *context.Context) {
 	ctx.Data["Title"] = ctx.Tr("admin.users.edit_account")
 	ctx.Data["PageIsAdminUsers"] = true
-	ctx.Data["DisableRegularOrgCreation"] = setting.Admin.DisableRegularOrgCreation
-	ctx.Data["DisableMigrations"] = setting.Repository.DisableMigrations
-	ctx.Data["DisableGitHooks"] = setting.DisableGitHooks
-	ctx.Data["DisableImportLocal"] = !setting.ImportLocalPaths
-	ctx.Data["AllowedUserVisibilityModes"] = setting.Service.AllowedUserVisibilityModesSlice.ToVisibleTypeSlice()
 	ctx.Data["DisableGravatar"] = setting.Config().Picture.DisableGravatar.Value(ctx)
+}
+
+// prepareUserBusiness loads the ODM business section of the account edit page:
+// organization relations, local job fields and the read-only DingTalk reference.
+func prepareUserBusiness(ctx *context.Context, u *user_model.User) {
+	if !u.IsIndividual() {
+		return
+	}
+	person, err := odm_service.GetOrganizationPerson(ctx, u.ID)
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+	departments, err := odm_service.DepartmentOptions(ctx)
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+	reference, err := odm_service.GetAccountDingTalkReference(ctx, u.ID)
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+	supervisorLogin := ""
+	if person.SupervisorUserID > 0 {
+		if supervisor, err := user_model.GetUserByID(ctx, person.SupervisorUserID); err == nil {
+			supervisorLogin = supervisor.Name
+		} else if !user_model.IsErrUserNotExist(err) {
+			ctx.ServerErrorAuto(err)
+			return
+		}
+	}
+	ctx.Data["AccountPerson"] = person
+	ctx.Data["AccountSupervisorLogin"] = supervisorLogin
+	ctx.Data["AccountDepartments"] = departments
+	ctx.Data["AccountDingTalk"] = reference
 }
 
 // EditUser show editing user page
 func EditUser(ctx *context.Context) {
 	editUserCommon(ctx)
-	prepareUserInfo(ctx)
+	u := prepareUserInfo(ctx)
+	if ctx.Written() {
+		return
+	}
+	prepareUserBusiness(ctx, u)
 	if ctx.Written() {
 		return
 	}
@@ -415,10 +451,24 @@ func EditUser(ctx *context.Context) {
 	ctx.HTML(http.StatusOK, tplUserEdit)
 }
 
-// EditUserPost response for editing user
+// accountBusinessError turns a validation error of the ODM services into the page message.
+func accountBusinessError(err error) string {
+	message := err.Error()
+	for _, suffix := range []error{util.ErrInvalidArgument, util.ErrAlreadyExist, util.ErrNotExist} {
+		message = strings.TrimSuffix(message, ": "+suffix.Error())
+	}
+	return message
+}
+
+// EditUserPost response for editing user. Only the fields shown on the ODM
+// account edit page are written; hidden Gitea code-hosting settings keep their values.
 func EditUserPost(ctx *context.Context) {
 	editUserCommon(ctx)
 	u := prepareUserInfo(ctx)
+	if ctx.Written() {
+		return
+	}
+	prepareUserBusiness(ctx, u)
 	if ctx.Written() {
 		return
 	}
@@ -430,6 +480,39 @@ func EditUserPost(ctx *context.Context) {
 	}
 
 	userLink := setting.AppSubURL + "/-/admin/users/" + url.PathEscape(ctx.PathParam("userid"))
+
+	// Business fields first, so a validation error leaves the account untouched.
+	// They are stored in PLM only and are never written to DingTalk.
+	if u.IsIndividual() {
+		supervisorID := int64(0)
+		if name := strings.TrimSpace(form.SupervisorName); name != "" {
+			supervisor, err := user_model.GetUserByName(ctx, name)
+			if err != nil {
+				if user_model.IsErrUserNotExist(err) {
+					ctx.RenderWithErrDeprecated("直属上级账号不存在，请从搜索结果中选择", tplUserEdit, &form)
+				} else {
+					ctx.ServerErrorAuto(err)
+				}
+				return
+			}
+			supervisorID = supervisor.ID
+		}
+		input := odm_service.OrganizationPersonInput{
+			DepartmentID: &form.DepartmentID, SupervisorUserID: &supervisorID,
+			JobNumber: &form.JobNumber, Title: &form.Title, Mobile: &form.Mobile,
+		}
+		if form.EmploymentStatus != "" {
+			input.EmploymentStatus = &form.EmploymentStatus
+		}
+		if err := odm_service.UpdateAccountBusiness(ctx, u.ID, form.IsManagement, input); err != nil {
+			if errors.Is(err, util.ErrInvalidArgument) || errors.Is(err, util.ErrAlreadyExist) || errors.Is(err, util.ErrNotExist) {
+				ctx.RenderWithErrDeprecated(accountBusinessError(err), tplUserEdit, &form)
+			} else {
+				ctx.ServerErrorAuto(err)
+			}
+			return
+		}
+	}
 
 	if form.UserName != "" {
 		if err := user_service.RenameUser(ctx, u, form.UserName, ctx.Doer); err != nil {
@@ -456,19 +539,10 @@ func EditUserPost(ctx *context.Context) {
 		}
 	}
 
-	userType := u.Type
-	if formUserType, err := convert.UserTypeFromString(form.UserType); err == nil {
-		userType = formUserType
-	}
-
+	// Login source and external login name are not editable here and are never written.
 	authOpts := &user_service.UpdateAuthOptions{}
-	if !u.IsTypeBot() && userType != user_model.UserTypeBot { // the auth fields hidden for bots still submit their values
+	if !u.IsTypeBot() {
 		authOpts.Password = optional.FromNonDefault(form.Password)
-		authOpts.LoginName = optional.Some(form.LoginName)
-		if fields := strings.Split(form.LoginType, "-"); len(fields) == 2 {
-			authSource, _ := strconv.ParseInt(fields[1], 10, 64)
-			authOpts.LoginSource = optional.Some(authSource)
-		}
 	}
 
 	// skip self Prohibit Login
@@ -520,20 +594,16 @@ func EditUserPost(ctx *context.Context) {
 		}
 	}
 
+	// Only fields shown on the page. Visibility, repository limits, git hooks,
+	// local import, organization creation, restriction, website, location and
+	// user type are Gitea code-hosting settings and keep their current values.
 	opts := &user_service.UpdateOptions{
-		FullName:                optional.Some(form.FullName),
-		Website:                 optional.Some(form.Website),
-		Location:                optional.Some(form.Location),
-		IsActive:                optional.Some(form.Active),
-		IsAdmin:                 user_service.UpdateOptionFieldFromValue(form.Admin),
-		AllowGitHook:            optional.Some(form.AllowGitHook),
-		AllowImportLocal:        optional.Some(form.AllowImportLocal),
-		MaxRepoCreation:         optional.Some(form.MaxRepoCreation),
-		AllowCreateOrganization: optional.Some(form.AllowCreateOrganization),
-		IsRestricted:            optional.Some(form.Restricted),
-		Visibility:              optional.Some(form.Visibility),
-		Language:                optional.Some(form.Language),
-		UserType:                optional.Some(userType),
+		FullName: optional.Some(form.FullName),
+		IsActive: optional.Some(form.Active),
+		Language: optional.Some(form.Language),
+	}
+	if !u.IsTypeBot() {
+		opts.IsAdmin = user_service.UpdateOptionFieldFromValue(form.Admin)
 	}
 
 	if err := user_service.UpdateUser(ctx, u, opts); err != nil {

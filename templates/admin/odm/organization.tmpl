@@ -131,9 +131,15 @@
 					<select name="supervisor_user_id" id="odm-org-supervisor"></select>
 				</div>
 				<label class="field">在职状态<select name="employment_status"><option value="active">在职</option><option value="resigned">离职</option></select></label>
+				<div class="two fields">
+					<label class="field">工号<input name="job_number" maxlength="128"></label>
+					<label class="field">职位<input name="title" maxlength="255"></label>
+				</div>
+				<label class="field">手机<input name="mobile" maxlength="100"></label>
+				<p data-dingtalk-reference hidden></p>
 			</div>
 			<p data-leading-departments hidden></p>
-			<a data-account-advanced hidden>更多账户设置</a>
+			<a data-account-advanced hidden>打开账户编辑页（登录名、密码、管理员、语言、头像）</a>
 			<div class="odm-organization-toolbar">
 				<button type="submit" class="ui primary button">保存</button>
 				<button type="button" class="ui button" data-dialog-close>取消</button>

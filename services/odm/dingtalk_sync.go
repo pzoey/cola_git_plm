@@ -425,21 +425,37 @@ func projectDingTalkIdentity(ctx context.Context, employee *odm_model.Organizati
 	if row.DingTalkUserID != nil && *row.DingTalkUserID != employee.ExternalUserID {
 		return invalidOrg("该 PLM 用户已关联其他钉钉身份")
 	}
-	supervisor := int64(0)
-	if employee.SupervisorExternalID != "" && employee.SupervisorExternalID != employee.ExternalUserID {
-		manager, found, err := db.Get[odm_model.OrganizationEmployee](ctx, builder.Eq{"source_type": "dingtalk", "external_user_id": employee.SupervisorExternalID})
-		if err != nil {
-			return err
+	// Values maintained in PLM (override flags) are kept; DingTalk never receives writes.
+	if !row.SupervisorOverride {
+		supervisor := int64(0)
+		if employee.SupervisorExternalID != "" && employee.SupervisorExternalID != employee.ExternalUserID {
+			manager, found, err := db.Get[odm_model.OrganizationEmployee](ctx, builder.Eq{"source_type": "dingtalk", "external_user_id": employee.SupervisorExternalID})
+			if err != nil {
+				return err
+			}
+			if found && manager.PLMUserID != nil && manager.EmploymentStatus == orgActive {
+				supervisor = *manager.PLMUserID
+			}
 		}
-		if found && manager.PLMUserID != nil && manager.EmploymentStatus == orgActive {
-			supervisor = *manager.PLMUserID
-		}
+		row.SupervisorUserID = supervisor
 	}
-	row.SupervisorUserID = supervisor
 	if !row.DepartmentOverride {
 		row.DepartmentID = employee.DepartmentID
 	}
-	row.EmploymentStatus, row.SourceType = employee.EmploymentStatus, "dingtalk"
+	if !row.EmploymentOverride {
+		row.EmploymentStatus = employee.EmploymentStatus
+	}
+	// Job number, title and mobile are local fields, only filled once while empty.
+	if row.JobNumber == "" {
+		row.JobNumber = employee.JobNumber
+	}
+	if row.Title == "" {
+		row.Title = employee.Title
+	}
+	if row.Mobile == "" {
+		row.Mobile = employee.Mobile
+	}
+	row.SourceType = "dingtalk"
 	row.DingTalkUserID, row.DingTalkUnionID, row.LastSyncedAt = &employee.ExternalUserID, nil, employee.LastSyncedAt
 	if employee.UnionID != "" {
 		row.DingTalkUnionID = &employee.UnionID
@@ -447,14 +463,16 @@ func projectDingTalkIdentity(ctx context.Context, employee *odm_model.Organizati
 	if row.ID == 0 {
 		return db.Insert(ctx, row)
 	}
-	_, err = db.GetEngine(ctx).ID(row.ID).Cols("department_id", "supervisor_user_id", "employment_status", "source_type", "dingtalk_user_id", "dingtalk_union_id", "last_synced_at").Update(row)
+	_, err = db.GetEngine(ctx).ID(row.ID).Cols("department_id", "supervisor_user_id", "employment_status", "job_number", "title", "mobile",
+		"source_type", "dingtalk_user_id", "dingtalk_union_id", "last_synced_at").Update(row)
 	return err
 }
 
 func detachDingTalkIdentity(ctx context.Context, userID int64) error {
 	_, err := db.GetEngine(ctx).Table(new(odm_model.UserOrg)).Where("user_id = ? AND source_type = ?", userID, "dingtalk").Update(map[string]any{
 		"source_type": "local", "dingtalk_user_id": nil, "dingtalk_union_id": nil,
-		"department_id": int64(0), "department_override": false, "supervisor_user_id": int64(0), "employment_status": orgActive, "last_synced_at": nil,
+		"department_id": int64(0), "department_override": false, "supervisor_user_id": int64(0), "supervisor_override": false,
+		"employment_status": orgActive, "employment_override": false, "last_synced_at": nil,
 	})
 	return err
 }

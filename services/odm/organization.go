@@ -342,9 +342,17 @@ type OrganizationPerson struct {
 	SupervisorUserID int64 `json:"supervisor_user_id"`
 	SupervisorName string `json:"supervisor_name"`
 	EmploymentStatus string `json:"employment_status"`
+	JobNumber string `json:"job_number" xorm:"'job_number'"`
+	Title string `json:"title" xorm:"'title'"`
+	Mobile string `json:"mobile" xorm:"'mobile'"`
 	SourceType string `json:"source_type"`
 	DingTalkEmployeeID int64 `json:"dingtalk_employee_id" xorm:"'dingtalk_employee_id'"`
 	DingTalkName string `json:"dingtalk_name" xorm:"'dingtalk_name'"`
+	// DingTalk directory values are reference only and are never written back.
+	DingTalkJobNumber string `json:"dingtalk_job_number" xorm:"'dingtalk_job_number'"`
+	DingTalkTitle string `json:"dingtalk_title" xorm:"'dingtalk_title'"`
+	DingTalkMobile string `json:"dingtalk_mobile" xorm:"'dingtalk_mobile'"`
+	DingTalkEmail string `json:"dingtalk_email" xorm:"'dingtalk_email'"`
 	LeadingDepartments []*odm_model.Department `json:"leading_departments,omitempty"`
 }
 
@@ -387,7 +395,10 @@ const organizationPeopleColumns = "u.id, u.type AS user_type, u.name, u.full_nam
 	"COALESCE(o.department_id, 0) AS department_id, COALESCE(o.supervisor_user_id, 0) AS supervisor_user_id, " +
 	"COALESCE(o.employment_status, 'active') AS employment_status, COALESCE(o.source_type, 'local') AS source_type, COALESCE(d.name, '') AS department_name, " +
 	"COALESCE(NULLIF(s.full_name, ''), s.name, '') AS supervisor_name, " +
-	"COALESCE(e.id, 0) AS dingtalk_employee_id, COALESCE(e.name, '') AS dingtalk_name"
+	"COALESCE(o.job_number, '') AS job_number, COALESCE(o.title, '') AS title, COALESCE(o.mobile, '') AS mobile, " +
+	"COALESCE(e.id, 0) AS dingtalk_employee_id, COALESCE(e.name, '') AS dingtalk_name, " +
+	"COALESCE(e.job_number, '') AS dingtalk_job_number, COALESCE(e.title, '') AS dingtalk_title, " +
+	"COALESCE(e.mobile, '') AS dingtalk_mobile, COALESCE(e.email, '') AS dingtalk_email"
 
 func organizationPeopleDetails(ctx context.Context, cond builder.Cond) db.Session {
 	return organizationPeopleQuery(ctx, cond).
@@ -515,6 +526,17 @@ type OrganizationPersonInput struct {
 	DepartmentID *int64 `json:"department_id"`
 	SupervisorUserID *int64 `json:"supervisor_user_id"`
 	EmploymentStatus *string `json:"employment_status"`
+	JobNumber *string `json:"job_number"`
+	Title *string `json:"title"`
+	Mobile *string `json:"mobile"`
+}
+
+func trimOrgField(value *string) *string {
+	if value == nil {
+		return nil
+	}
+	trimmed := strings.TrimSpace(*value)
+	return &trimmed
 }
 
 func savePersonOrganization(ctx context.Context, id int64, input OrganizationPersonInput) error {
@@ -522,29 +544,34 @@ func savePersonOrganization(ctx context.Context, id int64, input OrganizationPer
 	if err != nil {
 		return err
 	}
-	if input.DepartmentID == nil && input.SupervisorUserID == nil && input.EmploymentStatus == nil {
+	input.JobNumber, input.Title, input.Mobile = trimOrgField(input.JobNumber), trimOrgField(input.Title), trimOrgField(input.Mobile)
+	if input.DepartmentID == nil && input.SupervisorUserID == nil && input.EmploymentStatus == nil &&
+		input.JobNumber == nil && input.Title == nil && input.Mobile == nil {
 		return nil
 	}
-	// Account departments are maintained in PLM even when contact data is synchronized.
-	// Supervisor and employment status retain their existing source restrictions.
-	relationChanged := input.SupervisorUserID != nil && *input.SupervisorUserID != row.SupervisorUserID ||
-		input.EmploymentStatus != nil && *input.EmploymentStatus != row.EmploymentStatus
-	if relationChanged {
-		if row.SourceType == "dingtalk" {
-			return invalidOrg("钉钉人员的上级及在职状态请在钉钉维护")
-		}
-		if err := requireLocalOrganization(ctx); err != nil {
-			return err
-		}
-	}
+	// Account organization data is maintained in PLM. DingTalk is only a reference
+	// source: a local change sets the override flag so later synchronization keeps it,
+	// and nothing here calls DingTalk or writes the directory mirror.
 	before := *row
 	oldDepartment, oldSupervisor := row.DepartmentID, row.SupervisorUserID
 	if input.DepartmentID != nil && (row.ID == 0 || *input.DepartmentID != row.DepartmentID) {
 		row.DepartmentOverride = true
 	}
+	if input.SupervisorUserID != nil && (row.ID == 0 || *input.SupervisorUserID != row.SupervisorUserID) {
+		row.SupervisorOverride = true
+	}
+	if input.EmploymentStatus != nil && (row.ID == 0 || *input.EmploymentStatus != row.EmploymentStatus) {
+		row.EmploymentOverride = true
+	}
 	assignOrgField(&row.DepartmentID, input.DepartmentID)
 	assignOrgField(&row.SupervisorUserID, input.SupervisorUserID)
 	assignOrgField(&row.EmploymentStatus, input.EmploymentStatus)
+	assignOrgField(&row.JobNumber, input.JobNumber)
+	assignOrgField(&row.Title, input.Title)
+	assignOrgField(&row.Mobile, input.Mobile)
+	if utf8.RuneCountInString(row.JobNumber) > 128 || utf8.RuneCountInString(row.Title) > 255 || utf8.RuneCountInString(row.Mobile) > 100 {
+		return invalidOrg("工号不超过 128 字，职位不超过 255 字，手机不超过 100 字")
+	}
 	if row.DepartmentID < 0 || row.SupervisorUserID < 0 {
 		return invalidOrg("部门及直属上级 ID 不能为负数")
 	}
@@ -584,7 +611,8 @@ func savePersonOrganization(ctx context.Context, id int64, input OrganizationPer
 		err = db.Insert(ctx, row)
 	} else {
 		_, err = db.GetEngine(ctx).ID(row.ID).
-			Cols("department_id", "department_override", "supervisor_user_id", "employment_status").Update(row)
+			Cols("department_id", "department_override", "supervisor_user_id", "supervisor_override",
+				"employment_status", "employment_override", "job_number", "title", "mobile").Update(row)
 	}
 	if err == nil {
 		audit.Record(ctx, audit_model.ODMUserOrganizationChange, nil, "user_id", id,
@@ -596,7 +624,8 @@ func savePersonOrganization(ctx context.Context, id int64, input OrganizationPer
 func organizationAssignment(row *odm_model.UserOrg) map[string]any {
 	return map[string]any{
 		"department_id": row.DepartmentID, "department_override": row.DepartmentOverride, "supervisor_user_id": row.SupervisorUserID,
-		"employment_status": row.EmploymentStatus,
+		"supervisor_override": row.SupervisorOverride, "employment_status": row.EmploymentStatus, "employment_override": row.EmploymentOverride,
+		"job_number": row.JobNumber, "title": row.Title, "mobile": row.Mobile,
 	}
 }
 

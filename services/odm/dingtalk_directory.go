@@ -208,11 +208,11 @@ func bindDingTalkPerson(ctx context.Context, id, userID int64) error {
 	if _, err := db.GetEngine(ctx).ID(id).Cols("plm_user_id").Update(person.OrganizationEmployee); err != nil {
 		return err
 	}
-	// An explicit bind/rebind imports the selected identity's department afresh.
-	// Later manual department changes are retained by scheduled synchronizations.
+	// An explicit bind/rebind imports the selected identity's department, supervisor
+	// and employment status afresh. Later manual changes are retained by scheduled synchronizations.
 	if userID > 0 {
 		if _, err := db.GetEngine(ctx).Table(new(odm_model.UserOrg)).Where("user_id = ?", userID).
-			Update(map[string]any{"department_override": false}); err != nil {
+			Update(map[string]any{"department_override": false, "supervisor_override": false, "employment_override": false}); err != nil {
 			return err
 		}
 	}

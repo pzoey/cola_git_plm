@@ -33,10 +33,17 @@ type Person = {
   supervisor_user_id: number;
   supervisor_name: string;
   employment_status: 'active' | 'resigned';
+  job_number: string;
+  title: string;
+  mobile: string;
   leading_departments?: Department[];
   source_type?: string;
   dingtalk_employee_id: number;
   dingtalk_name: string;
+  dingtalk_job_number: string;
+  dingtalk_title: string;
+  dingtalk_mobile: string;
+  dingtalk_email: string;
 };
 
 type PeoplePage = {items: Person[]; total: number; page: number; limit: number};
@@ -69,7 +76,6 @@ export function initODMOrganization() {
   const url = root.dataset.organization;
   const integrationURL = root.dataset.dingtalk!;
   let organizationReadOnly = true;
-  let editedPersonReadOnly = false;
   const nodes = new Map<number, Department>();
   const selected = new Set<number>();
   const expanded = new Set<number>();
@@ -287,6 +293,21 @@ export function initODMOrganization() {
 
   const input = (dialog: HTMLDialogElement, name: string) => element<HTMLInputElement>(dialog, `input[name="${name}"]`);
   const select = (dialog: HTMLDialogElement, name: string) => element<HTMLSelectElement>(dialog, `select[name="${name}"]`);
+
+  // Supervisor, employment status, job number, title and mobile are maintained in PLM
+  // even when DingTalk is enabled; DingTalk values are shown only as a reference.
+  function fillLocalFields(dialog: HTMLDialogElement, current?: Person) {
+    input(dialog, 'job_number').value = current?.job_number ?? '';
+    input(dialog, 'title').value = current?.title ?? '';
+    input(dialog, 'mobile').value = current?.mobile ?? '';
+    const reference = element<HTMLElement>(dialog, '[data-dingtalk-reference]');
+    reference.hidden = !current?.dingtalk_employee_id;
+    reference.textContent = '';
+    if (current?.dingtalk_employee_id) {
+      reference.textContent = `钉钉参考（仅供参考，保存不会写回钉钉）：工号 ${current.dingtalk_job_number || '—'} · ` +
+        `职位 ${current.dingtalk_title || '—'} · 手机 ${current.dingtalk_mobile || '—'} · 邮箱 ${current.dingtalk_email || '—'}`;
+    }
+  }
   const dialogError = (dialog: HTMLDialogElement) => element<HTMLElement>(dialog, '[data-dialog-error]');
 
   function populateDepartments(field: HTMLSelectElement, selectedID: number, forParent = false, excludeID = 0) {
@@ -339,7 +360,6 @@ export function initODMOrganization() {
   async function openPerson(mode: PersonMode, id = 0) {
     const dialog = dialogs.person;
     const current = mode === 'edit' ? await get<Person>(`/organization/users/${id}`) : undefined;
-    editedPersonReadOnly = organizationReadOnly || current?.source_type === 'dingtalk';
     personMode = mode;
     editedPersonID = id;
     element(dialog, '[data-dialog-title]').textContent = mode === 'edit' ? '账户详情' : mode === 'create' ? '新增账户' : '添加已有用户';
@@ -382,8 +402,9 @@ export function initODMOrganization() {
     const targetDepartment = current?.department_id ?? (typeof scope === 'number' && nodes.get(scope)?.status === 'active' ? scope : 0);
     populateDepartments(select(dialog, 'department_id'), targetDepartment);
     select(dialog, 'department_id').disabled = false;
-    for (const name of ['supervisor_user_id', 'employment_status']) select(dialog, name).disabled = editedPersonReadOnly;
-    element<HTMLElement>(dialog, '[data-relations-fields]').hidden = existing || editedPersonReadOnly;
+    for (const name of ['supervisor_user_id', 'employment_status']) select(dialog, name).disabled = false;
+    fillLocalFields(dialog, current);
+    element<HTMLElement>(dialog, '[data-relations-fields]').hidden = existing;
     openDialog(dialog);
     accountTools.showPerson(mode === 'edit' ? id : 0);
     bindingTools.showPerson(mode === 'edit' ? id : 0);
@@ -479,8 +500,8 @@ export function initODMOrganization() {
     }
     const data = {
       ...department,
-      ...(editedPersonReadOnly ? {} : {supervisor_user_id: Number(form.get('supervisor_user_id')),
-        employment_status: form.get('employment_status')}),
+      supervisor_user_id: Number(form.get('supervisor_user_id')), employment_status: form.get('employment_status'),
+      job_number: form.get('job_number'), title: form.get('title'), mobile: form.get('mobile'),
       full_name: form.get('full_name'), email: form.get('email'),
     };
     if (personMode === 'create') {
@@ -571,13 +592,13 @@ export function initODMOrganization() {
     await refresh();
     if (!dialogs.person.open || editedPersonID !== id) return;
     const current = await get<Person>(`/organization/users/${id}`);
-    editedPersonReadOnly = organizationReadOnly || current.source_type === 'dingtalk';
     populateDepartments(select(dialogs.person, 'department_id'), current.department_id);
     setPicker(select(dialogs.person, 'supervisor_user_id'), current.supervisor_user_id, current.supervisor_name);
     select(dialogs.person, 'employment_status').value = current.employment_status;
     select(dialogs.person, 'department_id').disabled = false;
-    for (const name of ['supervisor_user_id', 'employment_status']) select(dialogs.person, name).disabled = editedPersonReadOnly;
-    element<HTMLElement>(dialogs.person, '[data-relations-fields]').hidden = editedPersonReadOnly;
+    for (const name of ['supervisor_user_id', 'employment_status']) select(dialogs.person, name).disabled = false;
+    fillLocalFields(dialogs.person, current);
+    element<HTMLElement>(dialogs.person, '[data-relations-fields]').hidden = false;
     element(dialogs.person, '[data-leading-departments]').textContent = `负责部门 ${current.leading_departments?.map((d) => d.name).join('、') || '无'}`;
   }
 

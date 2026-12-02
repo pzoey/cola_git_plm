@@ -37,29 +37,29 @@ type AdminEditBadgeForm struct {
 	ImageURL    string `binding:"ValidUrl" locale:"admin.badges.image_url"`
 }
 
-// AdminEditUserForm form for admin to create user
+// AdminEditUserForm is the ODM account edit form. Gitea code-hosting fields
+// (login source, visibility, repository limits, git hooks, ...) are not part of it,
+// so the edit handler never writes them.
 type AdminEditUserForm struct {
 	middleware.FormDefaultValidator
-	LoginType               string                 `binding:"Required"`
-	UserType                structs.UserTypeString `binding:"In(,User,Bot)"`
-	UserName                string                 `binding:"Username;MaxSize(40)"`
-	LoginName               string
-	FullName                string `binding:"MaxSize(100)"`
-	Email                   string `binding:"Required;Email;MaxSize(254)"`
-	Password                string `binding:"MaxSize(255)"`
-	Website                 string `binding:"ValidUrl;MaxSize(255)"`
-	Location                string `binding:"MaxSize(50)"`
-	Language                string `binding:"MaxSize(5)"`
-	MaxRepoCreation         int
-	Active                  bool
-	Admin                   bool
-	Restricted              bool
-	AllowGitHook            bool
-	AllowImportLocal        bool
-	AllowCreateOrganization bool
-	ProhibitLogin           bool
-	Reset2FA                bool `form:"reset_2fa"`
-	Visibility              structs.VisibleType
+	UserName      string `binding:"Username;MaxSize(40)"`
+	FullName      string `binding:"MaxSize(100)"`
+	Email         string `binding:"Required;Email;MaxSize(254)"`
+	Password      string `binding:"MaxSize(255)"`
+	Language      string `binding:"MaxSize(5)"`
+	Active        bool
+	Admin         bool
+	ProhibitLogin bool
+	Reset2FA      bool `form:"reset_2fa"`
+
+	// Business fields, only applied to individual accounts.
+	IsManagement     bool
+	DepartmentID     int64
+	SupervisorName   string `binding:"MaxSize(40)"`
+	EmploymentStatus string `binding:"In(,active,resigned)"`
+	JobNumber        string `binding:"MaxSize(128)"`
+	Title            string `binding:"MaxSize(255)"`
+	Mobile           string `binding:"MaxSize(100)"`
 }
 
 // AdminDashboardForm form for admin dashboard operations
