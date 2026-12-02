@@ -1,29 +1,30 @@
+{{template "base/head" .}}
+{{template "odm/components/page_header" .}}
+{{template "odm/components/form_style" .}}
 
-{{template "admin/layout_head" (dict "pageClass" "admin odm")}}
+<style>
+.odm-category-form .odm-category-form-card { background: var(--color-box-body); border: 1px solid var(--color-secondary); border-radius: 8px; padding: 20px; max-width: 880px; }
+.odm-category-form .odm-category-form-actions { display: flex; gap: 8px; margin-top: 18px; }
+</style>
 
-<div class="admin-setting-content">
+<main class="page-content odm-page odm-category-form" aria-labelledby="odm-category-form-title">
+<div class="ui container">
+	{{template "base/alert" .}}
 
-	<h4 class="ui top attached header">
-		<div class="flex-text-block">
-			{{svg "octicon-list-unordered"}}
-			{{if .Category}}
-				编辑产品分类
-			{{else}}
-				新增产品分类
-			{{end}}
+	<div class="ui top attached header flex-left-right odm-page-head">
+		<h1 class="odm-page-head-title" id="odm-category-form-title">{{if .Category}}编辑分类 · {{.Category.Name}}{{else}}新增分类{{end}}</h1>
+		<div class="odm-page-head-actions">
+			<a class="odm-project-back-link" href="{{AppSubUrl}}/odm/material-categories">{{svg "octicon-arrow-left"}} 返回分类</a>
 		</div>
-		<div class="ui right">
-			<a class="ui tiny button"
-				href="{{AppSubUrl}}/-/admin/odm/categories">
-				返回产品分类
-			</a>
-		</div>
-	</h4>
+	</div>
+	<div class="ui attached segment odm-page-head-desc">
+		<p class="odm-page-desc">分类编码创建后不可修改。{{if .Category}}启用或停用请在分类列表操作。{{else}}新建分类默认启用。{{end}}</p>
+	</div>
 
-	<div class="ui attached segment">
+	<section class="odm-category-form-card">
 
 		<form class="ui form" method="post"
-			action="{{if .Category}}{{AppSubUrl}}/-/admin/odm/categories/{{.Category.ID}}/edit{{else}}{{AppSubUrl}}/-/admin/odm/categories/new{{end}}">
+			action="{{if .Category}}{{AppSubUrl}}/odm/material-categories/{{.Category.ID}}/edit{{else}}{{AppSubUrl}}/odm/material-categories/new{{end}}">
 
 			{{.CsrfTokenHtml}}
 
@@ -88,44 +89,18 @@
 				<label>分类说明</label>
 				<textarea name="description"
 					rows="4"
-					placeholder="描述该产品分类的业务范围和用途">{{if .Category}}{{.Category.Description}}{{end}}</textarea>
+					placeholder="描述该分类的业务范围和用途">{{if .Category}}{{.Category.Description}}{{end}}</textarea>
 			</div>
 
-			<h4 class="ui dividing header">分类状态</h4>
-
-			<div class="field">
-				<label>状态</label>
-				<select name="status" class="ui dropdown">
-					<option value="enabled"
-						{{if or (not .Category) (eq .Category.Status "enabled")}}selected{{end}}>
-						启用
-					</option>
-					<option value="disabled"
-						{{if and .Category (eq .Category.Status "disabled")}}selected{{end}}>
-						停用
-					</option>
-				</select>
-			</div>
-
-			<div class="ui divider"></div>
-
-			<div style="display:flex;justify-content:space-between;margin-top:24px;">
-
-				<a class="ui button"
-					href="{{AppSubUrl}}/-/admin/odm/categories">
-					取消
-				</a>
-
-				<button type="submit" class="ui primary button">
-					{{svg "octicon-check"}}
-					{{if .Category}}保存修改{{else}}创建分类{{end}}
-				</button>
-
+			<div class="odm-category-form-actions">
+				<button type="submit" class="ui primary button">{{if .Category}}保存修改{{else}}创建分类{{end}}</button>
+				<a class="ui button" href="{{AppSubUrl}}/odm/material-categories">取消</a>
 			</div>
 
 		</form>
 
-	</div>
+	</section>
 </div>
+</main>
 
-{{template "admin/layout_footer" .}}
+{{template "base/footer" .}}

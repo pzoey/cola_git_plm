@@ -20,12 +20,12 @@ var builtinRoleDefaultMenus = []struct {
 	RoleCode  string
 	MenuCodes []string
 }{
-	{odm_model.RoleCodeEnterpriseAdmin, []string{"workbench", "customer", "brand", "project", "lead", "requirement", "task", "approvals", "product", "material", MenuCodeMail}},
+	{odm_model.RoleCodeEnterpriseAdmin, []string{"workbench", "customer", "brand", "project", "lead", "requirement", "task", "approvals", "product", "material", "supplier", "category", "attribute", MenuCodeMail}},
 	{odm_model.RoleCodeSales, []string{"workbench", "customer", "brand", "project", "lead", "requirement", "task", "approvals", MenuCodeMail}},
 	{odm_model.RoleCodeSalesManager, []string{"workbench", "customer", "brand", "project", "lead", "requirement", "task", "approvals", MenuCodeMail}},
 	{odm_model.RoleCodeRND, []string{"workbench", "requirement", "task", "approvals", "product", "material"}},
-	{odm_model.RoleCodeProductOwner, []string{"workbench", "requirement", "task", "approvals", "product", "material"}},
-	{odm_model.RoleCodePurchaser, []string{"workbench", "task", "approvals", "material"}},
+	{odm_model.RoleCodeProductOwner, []string{"workbench", "requirement", "task", "approvals", "product", "material", "supplier", "category", "attribute"}},
+	{odm_model.RoleCodePurchaser, []string{"workbench", "task", "approvals", "material", "supplier"}},
 	{odm_model.RoleCodeStaff, []string{"workbench", "task", "approvals"}},
 }
 
@@ -189,6 +189,7 @@ var highRiskButtonPerms = map[string]bool{
 	"odm:customer:delete":         true,
 	"odm:brand:delete":            true,
 	"odm:material:delete":         true,
+	"odm:supplier:delete":         true,
 }
 
 var highRiskButtonRoles = map[string]bool{

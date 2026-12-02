@@ -14,9 +14,11 @@ import (
 )
 
 const (
-	tplSupplierList templates.TplName = "admin/odm/supplier_list"
-	tplSupplierEdit templates.TplName = "admin/odm/supplier_edit"
+	tplSupplierList templates.TplName = "odm/supplier_list"
+	tplSupplierEdit templates.TplName = "odm/supplier_form"
 )
+
+const supplierListPath = "/odm/suppliers"
 
 func SupplierList(ctx *context.Context) {
 	page := ctx.FormInt("page")
@@ -56,7 +58,8 @@ func SupplierList(ctx *context.Context) {
 	ctx.Data["Keyword"] = keyword
 	ctx.Data["Status"] = status
 	ctx.Data["Total"] = total
-	ctx.Data["PageIsAdminODMSuppliers"] = true
+	ctx.Data["PageIsODMSuppliers"] = true
+	assignListFilterURLs(ctx, supplierListPath)
 
 	ctx.Data["Page"] = context.NewPagerBuilder(ctx).
 		TotalCount(total).
@@ -70,7 +73,7 @@ func SupplierList(ctx *context.Context) {
 func SupplierNew(ctx *context.Context) {
 	ctx.Data["Title"] = "新增供应商"
 	ctx.Data["ApprovalSubmitToken"] = odm_service.NewApprovalTraceID()
-	ctx.Data["PageIsAdminODMSuppliers"] = true
+	ctx.Data["PageIsODMSuppliers"] = true
 	ctx.HTML(http.StatusOK, tplSupplierEdit)
 }
 
@@ -89,22 +92,24 @@ func SupplierEdit(ctx *context.Context) {
 
 	ctx.Data["Title"] = "编辑供应商"
 	ctx.Data["Supplier"] = supplier
-	ctx.Data["PageIsAdminODMSuppliers"] = true
+	ctx.Data["PageIsODMSuppliers"] = true
 	ctx.HTML(http.StatusOK, tplSupplierEdit)
 }
 
 func SupplierCreate(ctx *context.Context) {
 	input := readSupplierInput(ctx)
+	// A new supplier starts enabled; disabling has its own button.
+	input.Status = "enabled"
 
 	result, err := odm_service.CreateSupplier(ctx, ctx.Doer, input)
 	if err != nil {
-		ctx.Flash.Error(err.Error(), true)
-		ctx.Redirect(setting.AppSubURL + "/-/admin/odm/suppliers/new")
+		ctx.Flash.Error(err.Error())
+		ctx.Redirect(setting.AppSubURL + supplierListPath + "/new")
 		return
 	}
 
 	reportApprovalResult(ctx, "供应商创建成功", result)
-	ctx.Redirect(setting.AppSubURL + "/-/admin/odm/suppliers")
+	ctx.Redirect(setting.AppSubURL + supplierListPath)
 }
 
 func SupplierUpdate(ctx *context.Context) {
@@ -114,16 +119,24 @@ func SupplierUpdate(ctx *context.Context) {
 		return
 	}
 
+	supplier, err := odm_service.GetSupplierForUser(ctx, ctx.Doer, id)
+	if err != nil {
+		ctx.NotFound()
+		return
+	}
+
 	input := readSupplierInput(ctx)
+	// Enabling or disabling has its own button; editing keeps the status.
+	input.Status = supplier.Status
 
 	if err := odm_service.UpdateSupplier(ctx, ctx.Doer, id, input); err != nil {
-		ctx.Flash.Error(err.Error(), true)
-		ctx.Redirect(setting.AppSubURL + "/-/admin/odm/suppliers/" + ctx.PathParam("id") + "/edit")
+		ctx.Flash.Error(err.Error())
+		ctx.Redirect(setting.AppSubURL + supplierListPath + "/" + ctx.PathParam("id") + "/edit")
 		return
 	}
 
 	ctx.Flash.Success("供应商更新成功")
-	ctx.Redirect(setting.AppSubURL + "/-/admin/odm/suppliers")
+	ctx.Redirect(setting.AppSubURL + supplierListPath)
 }
 
 func SupplierUpdateStatus(ctx *context.Context) {
@@ -133,14 +146,19 @@ func SupplierUpdateStatus(ctx *context.Context) {
 		return
 	}
 
+	if _, err := odm_service.GetSupplierForUser(ctx, ctx.Doer, id); err != nil {
+		ctx.NotFound()
+		return
+	}
+
 	if err := odm_service.SetSupplierStatus(ctx, id, ctx.FormTrim("status")); err != nil {
-		ctx.Flash.Error(err.Error(), true)
-		ctx.Redirect(setting.AppSubURL + "/-/admin/odm/suppliers")
+		ctx.Flash.Error(err.Error())
+		ctx.Redirect(setting.AppSubURL + supplierListPath)
 		return
 	}
 
 	ctx.Flash.Success("供应商状态更新成功")
-	ctx.Redirect(setting.AppSubURL + "/-/admin/odm/suppliers")
+	ctx.Redirect(setting.AppSubURL + supplierListPath)
 }
 
 func SupplierDelete(ctx *context.Context) {
@@ -151,13 +169,13 @@ func SupplierDelete(ctx *context.Context) {
 	}
 
 	if err := odm_service.RemoveSupplier(ctx, ctx.Doer, id); err != nil {
-		ctx.Flash.Error(err.Error(), true)
-		ctx.Redirect(setting.AppSubURL + "/-/admin/odm/suppliers")
+		ctx.Flash.Error(err.Error())
+		ctx.Redirect(setting.AppSubURL + supplierListPath)
 		return
 	}
 
 	ctx.Flash.Success("供应商删除成功")
-	ctx.Redirect(setting.AppSubURL + "/-/admin/odm/suppliers")
+	ctx.Redirect(setting.AppSubURL + supplierListPath)
 }
 
 func readSupplierInput(ctx *context.Context) odm_service.SupplierInput {

@@ -14,7 +14,7 @@ import (
 )
 
 const (
-	tplCategoryAttribute templates.TplName = "admin/odm/category_attribute"
+	tplCategoryAttribute templates.TplName = "odm/category_attribute"
 )
 
 func CategoryAttribute(ctx *context.Context) {
@@ -51,7 +51,7 @@ func CategoryAttribute(ctx *context.Context) {
 	ctx.Data["Mappings"] = configurations
 	ctx.Data["AvailableAttributes"] = availableAttributes
 
-	ctx.Data["PageIsAdminODMAttributes"] = true
+	ctx.Data["PageIsODMCategories"] = true
 
 	ctx.HTML(http.StatusOK, tplCategoryAttribute)
 }
@@ -93,7 +93,7 @@ func CategoryAttributeCreate(ctx *context.Context) {
 	)
 
 	if len(attributeIDs) == 0 {
-		ctx.Flash.Error("没有接收到属性配置", true)
+		ctx.Flash.Error("没有接收到属性配置")
 		ctx.Redirect(categoryAttributeURL(categoryID))
 		return
 	}
@@ -103,7 +103,7 @@ func CategoryAttributeCreate(ctx *context.Context) {
 	for index, rawID := range attributeIDs {
 		attributeID, err := strconv.ParseInt(rawID, 10, 64)
 		if err != nil || attributeID <= 0 {
-			ctx.Flash.Error("属性ID不正确", true)
+			ctx.Flash.Error("属性ID不正确")
 			ctx.Redirect(categoryAttributeURL(categoryID))
 			return
 		}
@@ -137,7 +137,7 @@ func CategoryAttributeCreate(ctx *context.Context) {
 		categoryID,
 		inputs,
 	); err != nil {
-		ctx.Flash.Error(err.Error(), true)
+		ctx.Flash.Error(err.Error())
 		ctx.Redirect(categoryAttributeURL(categoryID))
 		return
 	}
@@ -198,7 +198,7 @@ func CategoryAttributeDelete(ctx *context.Context) {
 		categoryID,
 		inputs,
 	); err != nil {
-		ctx.Flash.Error(err.Error(), true)
+		ctx.Flash.Error(err.Error())
 		ctx.Redirect(categoryAttributeURL(categoryID))
 		return
 	}
@@ -208,6 +208,6 @@ func CategoryAttributeDelete(ctx *context.Context) {
 }
 
 func categoryAttributeURL(categoryID int64) string {
-	return setting.AppSubURL + "/-/admin/odm/categories/" +
+	return setting.AppSubURL + categoryListPath + "/" +
 		strconv.FormatInt(categoryID, 10) + "/attributes"
 }

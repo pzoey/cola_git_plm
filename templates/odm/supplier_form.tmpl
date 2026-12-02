@@ -1,0 +1,54 @@
+{{template "base/head" .}}
+{{template "odm/components/page_header" .}}
+{{template "odm/components/form_style" .}}
+
+<style>
+.odm-supplier-form .odm-supplier-form-card { background: var(--color-box-body); border: 1px solid var(--color-secondary); border-radius: 8px; padding: 20px; max-width: 880px; }
+.odm-supplier-form .odm-supplier-form-actions { display: flex; gap: 8px; margin-top: 18px; }
+</style>
+
+<main class="page-content odm-page odm-supplier-form" aria-labelledby="odm-supplier-form-title">
+	<div class="ui container">
+		{{template "base/alert" .}}
+
+		<div class="ui top attached header flex-left-right odm-page-head">
+			<h1 class="odm-page-head-title" id="odm-supplier-form-title">{{if .Supplier}}编辑供应商 · {{.Supplier.SupplierName}}{{else}}新增供应商{{end}}</h1>
+			<div class="odm-page-head-actions">
+				<a class="odm-project-back-link" href="{{AppSubUrl}}/odm/suppliers">{{svg "octicon-arrow-left"}} 返回供应商</a>
+			</div>
+		</div>
+		<div class="ui attached segment odm-page-head-desc">
+			<p class="odm-page-desc">{{if .Supplier}}供应商编码创建后不可修改。启用或停用请在供应商列表操作。{{else}}供应商编码全局唯一，创建后不可修改。新建供应商按已配置的审批流程生效。{{end}}</p>
+		</div>
+
+		<section class="odm-supplier-form-card">
+			<form class="ui form" method="post" action="{{if .Supplier}}{{AppSubUrl}}/odm/suppliers/{{.Supplier.ID}}/edit{{else}}{{AppSubUrl}}/odm/suppliers/new{{end}}">
+				{{.CsrfTokenHtml}}
+				{{if not .Supplier}}<input type="hidden" name="submit_token" value="{{.ApprovalSubmitToken}}">{{end}}
+
+				<div class="two fields">
+					<div class="required field">
+						<label for="odm-supplier-code">供应商编码</label>
+						<input id="odm-supplier-code" type="text" name="supplier_code" value="{{if .Supplier}}{{.Supplier.SupplierCode}}{{end}}" placeholder="例如：SUP-001" maxlength="100" {{if .Supplier}}readonly{{end}} required>
+					</div>
+					<div class="required field">
+						<label for="odm-supplier-name">供应商名称</label>
+						<input id="odm-supplier-name" type="text" name="supplier_name" value="{{if .Supplier}}{{.Supplier.SupplierName}}{{end}}" maxlength="255" required>
+					</div>
+				</div>
+
+				<div class="field">
+					<label for="odm-supplier-remark">备注</label>
+					<textarea id="odm-supplier-remark" name="remark" rows="4">{{if .Supplier}}{{.Supplier.Remark}}{{end}}</textarea>
+				</div>
+
+				<div class="odm-supplier-form-actions">
+					<button type="submit" class="ui primary button">{{if .Supplier}}保存修改{{else}}创建供应商{{end}}</button>
+					<a class="ui button" href="{{AppSubUrl}}/odm/suppliers">取消</a>
+				</div>
+			</form>
+		</section>
+	</div>
+</main>
+
+{{template "base/footer" .}}

@@ -12,8 +12,8 @@ import (
 )
 
 const (
-	tplAttributeList templates.TplName = "admin/odm/attribute_list"
-	tplAttributeEdit templates.TplName = "admin/odm/attribute_edit"
+	tplAttributeList templates.TplName = "odm/attribute_list"
+	tplAttributeEdit templates.TplName = "odm/attribute_form"
 )
 
 // attributeView is the presentation model used by attribute_edit.tmpl.
@@ -72,7 +72,7 @@ func AttributeList(ctx *context.Context) {
 	ctx.Data["EnabledCount"] = enabledCount
 	ctx.Data["DisabledCount"] = disabledCount
 
-	ctx.Data["PageIsAdminODMAttributes"] = true
+	ctx.Data["PageIsODMAttributes"] = true
 
 	ctx.Data["Page"] = context.NewPagerBuilder(ctx).
 		TotalCount(total).
@@ -86,7 +86,7 @@ func AttributeList(ctx *context.Context) {
 // AttributeNew renders the attribute creation page.
 func AttributeNew(ctx *context.Context) {
 	ctx.Data["Title"] = "新增属性"
-	ctx.Data["PageIsAdminODMAttributes"] = true
+	ctx.Data["PageIsODMAttributes"] = true
 	ctx.HTML(http.StatusOK, tplAttributeEdit)
 }
 
@@ -112,23 +112,24 @@ func AttributeEdit(ctx *context.Context) {
 
 	ctx.Data["Title"] = "编辑属性"
 	ctx.Data["Attribute"] = view
-	ctx.Data["PageIsAdminODMAttributes"] = true
+	ctx.Data["PageIsODMAttributes"] = true
 	ctx.HTML(http.StatusOK, tplAttributeEdit)
 }
 
 // AttributeCreate handles attribute creation.
 func AttributeCreate(ctx *context.Context) {
 	input := readAttributeInput(ctx)
+	// A new attribute starts enabled; disabling has its own button.
+	input.Status = "enabled"
 
 	if err := odm_service.CreateAttribute(ctx, ctx.Doer.ID, input); err != nil {
-		ctx.Flash.Error(err.Error(), true)
-		ctx.Redirect(setting.AppSubURL + "/-/admin/odm/attributes/new")
+		ctx.Flash.Error(err.Error())
+		ctx.Redirect(setting.AppSubURL + "/odm/attributes/new")
 		return
 	}
 
 	ctx.Flash.Success("属性创建成功")
-	ctx.Data["PageIsAdminODMAttributes"] = true
-	ctx.Redirect(setting.AppSubURL + "/-/admin/odm/attributes")
+	ctx.Redirect(setting.AppSubURL + "/odm/attributes")
 }
 
 // AttributeUpdate handles attribute updates.
@@ -139,16 +140,24 @@ func AttributeUpdate(ctx *context.Context) {
 		return
 	}
 
+	attribute, err := odm_service.GetAttribute(ctx, id)
+	if err != nil {
+		ctx.NotFound()
+		return
+	}
+
 	input := readAttributeInput(ctx)
+	// Enabling or disabling has its own button; editing keeps the status.
+	input.Status = attribute.Status
 
 	if err := odm_service.UpdateAttribute(ctx, id, input); err != nil {
-		ctx.Flash.Error(err.Error(), true)
-		ctx.Redirect(setting.AppSubURL + "/-/admin/odm/attributes/" + ctx.PathParam("id") + "/edit")
+		ctx.Flash.Error(err.Error())
+		ctx.Redirect(setting.AppSubURL + "/odm/attributes/" + ctx.PathParam("id") + "/edit")
 		return
 	}
 
 	ctx.Flash.Success("属性更新成功")
-	ctx.Redirect(setting.AppSubURL + "/-/admin/odm/attributes")
+	ctx.Redirect(setting.AppSubURL + "/odm/attributes")
 }
 
 // AttributeUpdateStatus handles enabling and disabling attributes.
@@ -162,13 +171,13 @@ func AttributeUpdateStatus(ctx *context.Context) {
 	status := ctx.FormTrim("status")
 
 	if err := odm_service.SetAttributeStatus(ctx, id, status); err != nil {
-		ctx.Flash.Error(err.Error(), true)
-		ctx.Redirect(setting.AppSubURL + "/-/admin/odm/attributes")
+		ctx.Flash.Error(err.Error())
+		ctx.Redirect(setting.AppSubURL + "/odm/attributes")
 		return
 	}
 
 	ctx.Flash.Success("属性状态更新成功")
-	ctx.Redirect(setting.AppSubURL + "/-/admin/odm/attributes")
+	ctx.Redirect(setting.AppSubURL + "/odm/attributes")
 }
 
 // readAttributeInput converts the HTML form into a service input.

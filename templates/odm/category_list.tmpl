@@ -1,0 +1,105 @@
+{{template "base/head" .}}
+{{template "odm/components/list_style" .}}
+{{template "odm/components/page_header" .}}
+
+<main class="page-content odm-page odm-project-list-page odm-category-list-page odm-compact-list-page" aria-labelledby="odm-category-list-title">
+	<div class="ui container odm-project-list-container">
+		{{template "base/alert" .}}
+
+		<div class="ui top attached header flex-left-right odm-page-head">
+			<h1 class="odm-page-head-title" id="odm-category-list-title">物料与产品分类</h1>
+		</div>
+		<div class="ui attached segment odm-page-head-desc">
+			<p class="odm-page-desc">产品和物料共用同一套分类目录。启用中的分类可同时用于产品主档、产品版本和物料；分类类型仅作历史兼容保留。可为分类配置物料负责人，未配置时单据仍可使用，页面显示“待配置”。</p>
+		</div>
+
+		<section class="odm-project-table-card" aria-label="分类清单">
+			<div class="odm-list-toolbar">
+				{{/* A GET form without a page field: filtering or clearing always
+				     starts again from page 1. */}}
+				<form method="get" action="{{AppSubUrl}}/odm/material-categories" class="odm-list-toolbar-form" role="search" aria-label="筛选分类">
+					<div class="odm-project-search">
+						<label class="tw-sr-only" for="odm-category-keyword">按分类名称或编码搜索</label>
+						{{svg "octicon-search"}}
+						<input id="odm-category-keyword" type="search" name="q" value="{{.Keyword}}" placeholder="搜索分类名称或编码">
+						<button type="submit" class="odm-project-search-button">筛选</button>
+					</div>
+					<div class="odm-project-filter-select">
+						<label class="tw-sr-only" for="odm-category-status">按状态筛选</label>
+						<select id="odm-category-status" name="status">
+							<option value="">全部状态</option>
+							<option value="enabled" {{if eq .Status "enabled"}}selected{{end}}>启用</option>
+							<option value="disabled" {{if eq .Status "disabled"}}selected{{end}}>停用</option>
+						</select>
+					</div>
+					{{if or .Keyword .Status}}
+						<a class="odm-project-clear-link" href="{{AppSubUrl}}/odm/material-categories">{{svg "octicon-x-circle"}} 清除筛选</a>
+					{{end}}
+				</form>
+				<div class="odm-list-toolbar-actions">
+					{{if $.MenuNav.HasPerm "odm:category:add"}}
+						<a class="odm-project-primary-button" href="{{AppSubUrl}}/odm/material-categories/new">{{svg "octicon-plus"}} 新增分类</a>
+					{{end}}
+					<div class="odm-list-count" role="status">{{if or .Keyword .Status}}找到{{else}}共{{end}}<strong>{{.Total}}</strong>个分类 · 启用 {{.EnabledCount}} · 停用 {{.DisabledCount}}</div>
+				</div>
+			</div>
+
+			{{if .Categories}}
+				<div class="odm-project-table-scroll" role="region" tabindex="0" aria-label="分类表格，可横向滚动查看完整字段">
+					<table class="ui unstackable table odm-project-table" aria-label="分类清单">
+						<thead>
+							<tr>
+								<th scope="col">分类名称</th>
+								<th scope="col">分类编码</th>
+								<th scope="col">历史类型</th>
+								<th scope="col">物料负责人</th>
+								<th scope="col">分类说明</th>
+								<th scope="col">属性数量</th>
+								<th scope="col">关联数量</th>
+								<th scope="col">状态</th>
+								<th scope="col" class="right aligned">操作</th>
+							</tr>
+						</thead>
+						<tbody>
+							{{range .Categories}}
+								<tr>
+									<td><strong>{{.Name}}</strong></td>
+									<td><code>{{.Code}}</code></td>
+									<td><span class="ui mini basic label">{{if eq .CategoryType "material"}}物料{{else}}产品{{end}}</span></td>
+									<td>{{if .MaterialOwnerConfigured}}{{.MaterialOwnerName}}{{else}}<span class="text grey">待配置</span>{{end}}</td>
+									<td>{{if .Description}}{{.Description}}{{else}}—{{end}}</td>
+									<td>{{.AttributeCount}}</td>
+									<td>{{if eq .CategoryType "material"}}{{.MaterialCount}}{{else}}{{.ProductCount}}{{end}}</td>
+									<td><span class="ui mini label{{if ne .Status "enabled"}} basic{{end}}">{{if eq .Status "enabled"}}启用{{else}}停用{{end}}</span></td>
+									<td class="right aligned">
+										<a class="ui tiny basic button" href="{{AppSubUrl}}/odm/material-categories/{{.ID}}/attributes">属性配置</a>
+										{{if $.MenuNav.HasPerm "odm:category:edit"}}
+											<a class="ui tiny basic button" href="{{AppSubUrl}}/odm/material-categories/{{.ID}}/edit">编辑</a>
+										{{end}}
+										{{if $.MenuNav.HasPerm "odm:category:status"}}
+											<form class="tw-inline" method="post" action="{{AppSubUrl}}/odm/material-categories/{{.ID}}/status" data-odm-confirm="{{if eq .Status "enabled"}}确定停用该分类吗？停用后新建产品和物料不能再选择它，已有数据不受影响。{{else}}确定启用该分类吗？{{end}}">
+												{{$.CsrfTokenHtml}}
+												<input type="hidden" name="status" value="{{if eq .Status "enabled"}}disabled{{else}}enabled{{end}}">
+												<button class="ui tiny basic button" type="submit">{{if eq .Status "enabled"}}停用{{else}}启用{{end}}</button>
+											</form>
+										{{end}}
+									</td>
+								</tr>
+							{{end}}
+						</tbody>
+					</table>
+				</div>
+			{{else if .Total}}
+				{{template "odm/components/list_empty" (dict "Icon" "octicon-list-unordered" "Title" "当前页没有分类" "Desc" "列表可能已更新，请返回第一页继续查看。" "SecondaryHref" .ListFirstPageURL "SecondaryLabel" "返回第一页")}}
+			{{else if or .Keyword .Status}}
+				{{template "odm/components/list_empty" (dict "Icon" "octicon-list-unordered" "Title" "没有匹配的分类" "Desc" "请调整名称、编码或状态筛选条件。" "SecondaryHref" .ListClearURL "SecondaryLabel" "清除筛选")}}
+			{{else}}
+				{{template "odm/components/list_empty" (dict "Icon" "octicon-list-unordered" "Title" "暂无分类" "Desc" "新增分类后可在产品和物料中选择。")}}
+			{{end}}
+
+			{{template "odm/components/list_pagination" (dict "Page" .Page "ListPaginationLabel" "分类列表分页")}}
+		</section>
+	</div>
+</main>
+
+{{template "base/footer" .}}

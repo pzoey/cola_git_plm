@@ -118,4 +118,21 @@ func init() {
 		menuButton{"inquiry-quote", "维护询价供应商与报价"},
 		menuButton{"inquiry-close", "完成或重新开启询价"},
 	)
+	registerMenuButtons("supplier",
+		menuButton{"add", "新增供应商"},
+		menuButton{"edit", "编辑供应商"},
+		menuButton{"status", "启用或停用供应商"},
+		menuButton{"delete", "删除供应商"},
+	)
+	registerMenuButtons("category",
+		menuButton{"add", "新增分类"},
+		menuButton{"edit", "编辑分类"},
+		menuButton{"status", "启用或停用分类"},
+		menuButton{"attribute-bind", "配置分类属性"},
+	)
+	registerMenuButtons("attribute",
+		menuButton{"add", "新增属性"},
+		menuButton{"edit", "编辑属性"},
+		menuButton{"status", "启用或停用属性"},
+	)
 }

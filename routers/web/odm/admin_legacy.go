@@ -23,6 +23,9 @@ var legacyAdminODMPaths = []struct {
 	{"/customers", "/odm/customers"},
 	{"/brands", "/odm/brands"},
 	{"/materials", "/odm/materials"},
+	{"/suppliers", "/odm/suppliers"},
+	{"/categories", "/odm/material-categories"},
+	{"/attributes", "/odm/attributes"},
 }
 
 // AdminLegacyRedirect answers an old /-/admin/odm address of a moved business

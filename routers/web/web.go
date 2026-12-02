@@ -656,6 +656,30 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 	m.Post("/odm/brands/{id}/edit", reqSignIn, odm.ReqPerm("odm:brand:edit"), odm.BrandUpdate)
 	m.Post("/odm/brands/{id}/status", reqSignIn, odm.ReqPerm("odm:brand:status"), odm.BrandUpdateStatus)
 	m.Post("/odm/brands/{id}/delete", reqSignIn, odm.ReqPerm("odm:brand:delete"), odm.BrandDelete)
+
+	// Supplier, category and attribute master data (moved from the admin area)
+	m.Get("/odm/suppliers", reqSignIn, odm.SupplierList)
+	m.Get("/odm/suppliers/new", reqSignIn, odm.ReqPerm("odm:supplier:add"), odm.SupplierNew)
+	m.Post("/odm/suppliers/new", reqSignIn, odm.ReqPerm("odm:supplier:add"), odm.SupplierCreate)
+	m.Get("/odm/suppliers/{id}/edit", reqSignIn, odm.ReqPerm("odm:supplier:edit"), odm.SupplierEdit)
+	m.Post("/odm/suppliers/{id}/edit", reqSignIn, odm.ReqPerm("odm:supplier:edit"), odm.SupplierUpdate)
+	m.Post("/odm/suppliers/{id}/status", reqSignIn, odm.ReqPerm("odm:supplier:status"), odm.SupplierUpdateStatus)
+	m.Post("/odm/suppliers/{id}/delete", reqSignIn, odm.ReqPerm("odm:supplier:delete"), odm.SupplierDelete)
+	m.Get("/odm/material-categories", reqSignIn, odm.CategoryList)
+	m.Get("/odm/material-categories/new", reqSignIn, odm.ReqPerm("odm:category:add"), odm.CategoryNew)
+	m.Post("/odm/material-categories/new", reqSignIn, odm.ReqPerm("odm:category:add"), odm.CategoryCreate)
+	m.Get("/odm/material-categories/{id}/edit", reqSignIn, odm.ReqPerm("odm:category:edit"), odm.CategoryEdit)
+	m.Post("/odm/material-categories/{id}/edit", reqSignIn, odm.ReqPerm("odm:category:edit"), odm.CategoryUpdate)
+	m.Post("/odm/material-categories/{id}/status", reqSignIn, odm.ReqPerm("odm:category:status"), odm.CategoryUpdateStatus)
+	m.Get("/odm/material-categories/{id}/attributes", reqSignIn, odm.CategoryAttribute)
+	m.Post("/odm/material-categories/{id}/attributes", reqSignIn, odm.ReqPerm("odm:category:attribute-bind"), odm.CategoryAttributeCreate)
+	m.Post("/odm/material-categories/{id}/attributes/delete", reqSignIn, odm.ReqPerm("odm:category:attribute-bind"), odm.CategoryAttributeDelete)
+	m.Get("/odm/attributes", reqSignIn, odm.AttributeList)
+	m.Get("/odm/attributes/new", reqSignIn, odm.ReqPerm("odm:attribute:add"), odm.AttributeNew)
+	m.Post("/odm/attributes/new", reqSignIn, odm.ReqPerm("odm:attribute:add"), odm.AttributeCreate)
+	m.Get("/odm/attributes/{id}/edit", reqSignIn, odm.ReqPerm("odm:attribute:edit"), odm.AttributeEdit)
+	m.Post("/odm/attributes/{id}/edit", reqSignIn, odm.ReqPerm("odm:attribute:edit"), odm.AttributeUpdate)
+	m.Post("/odm/attributes/{id}/status", reqSignIn, odm.ReqPerm("odm:attribute:status"), odm.AttributeUpdateStatus)
 	m.Get("/odm/tasks", reqSignIn, odm.FrontTaskList)
 	m.Get("/odm/tasks/new", reqSignIn, odm.ReqPerm("odm:task:add"), odm.TaskNew)
 	m.Post("/odm/tasks", reqSignIn, odm.ReqPerm("odm:task:add"), odm.TaskCreate)
@@ -1218,36 +1242,9 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 		m.Post("/project-stages/{id}/conditions/{condition_id}/delete", odm.ProjectStageConditionDelete)
 		m.Post("/project-stages/{id}/fields", odm.ProjectStageFieldCreate)
 		m.Post("/project-stages/{id}/fields/{field_id}/delete", odm.ProjectStageFieldDelete)
-		// Attribute management
-		m.Get("/attributes", odm.AttributeList)
-
-		m.Combo("/attributes/new").
-			Get(odm.AttributeNew).
-			Post(odm.AttributeCreate)
-
-		m.Get("/attributes/{id}/edit", odm.AttributeEdit)
-		m.Post("/attributes/{id}/edit", odm.AttributeUpdate)
-		m.Post("/attributes/{id}/status", odm.AttributeUpdateStatus)
-
-		// Category management
-		m.Get("/categories", odm.CategoryList)
-
-		m.Combo("/categories/new").
-			Get(odm.CategoryNew).
-			Post(odm.CategoryCreate)
-
-		m.Combo("/categories/{id}/edit").
-			Get(odm.CategoryEdit).
-			Post(odm.CategoryUpdate)
-
-		m.Post("/categories/{id}/status", odm.CategoryUpdateStatus)
-		// Category attribute configuration
-		m.Get("/categories/{id}/attributes", odm.CategoryAttribute)
-		m.Post("/categories/{id}/attributes", odm.CategoryAttributeCreate)
-		m.Post("/categories/{id}/attributes/delete", odm.CategoryAttributeDelete)
-
-		// Materials, customers and brands moved to the front end; the old
-		// admin addresses answer with a redirect to the new pages.
+		// Materials, customers, brands, suppliers, categories and attributes
+		// moved to the front end; the old admin addresses answer with a
+		// redirect to the new pages.
 		m.Get("/materials", odm.AdminLegacyRedirect)
 		m.Get("/materials/*", odm.AdminLegacyRedirect)
 		m.Get("/customers", odm.AdminLegacyRedirect)
@@ -1255,14 +1252,12 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 		m.Get("/brands", odm.AdminLegacyRedirect)
 		m.Get("/brands/*", odm.AdminLegacyRedirect)
 
-		// Supplier management
-		m.Get("/suppliers", odm.SupplierList)
-		m.Get("/suppliers/new", odm.SupplierNew)
-		m.Post("/suppliers/new", odm.SupplierCreate)
-		m.Get("/suppliers/{id}/edit", odm.SupplierEdit)
-		m.Post("/suppliers/{id}/edit", odm.SupplierUpdate)
-		m.Post("/suppliers/{id}/status", odm.SupplierUpdateStatus)
-		m.Post("/suppliers/{id}/delete", odm.SupplierDelete)
+		m.Get("/suppliers", odm.AdminLegacyRedirect)
+		m.Get("/suppliers/*", odm.AdminLegacyRedirect)
+		m.Get("/categories", odm.AdminLegacyRedirect)
+		m.Get("/categories/*", odm.AdminLegacyRedirect)
+		m.Get("/attributes", odm.AdminLegacyRedirect)
+		m.Get("/attributes/*", odm.AdminLegacyRedirect)
 
 	}, adminReq)
 

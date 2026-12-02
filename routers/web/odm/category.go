@@ -15,9 +15,13 @@ import (
 )
 
 const (
-	tplCategoryList templates.TplName = "admin/odm/category_list"
-	tplCategoryEdit templates.TplName = "admin/odm/category_edit"
+	tplCategoryList templates.TplName = "odm/category_list"
+	tplCategoryEdit templates.TplName = "odm/category_form"
 )
+
+// categoryListPath is the front-end category directory. It is not
+// /odm/categories because that prefix already routes to product pages.
+const categoryListPath = "/odm/material-categories"
 
 // CategoryList renders the category list.
 func CategoryList(ctx *context.Context) {
@@ -67,15 +71,16 @@ func CategoryList(ctx *context.Context) {
 		return
 	}
 
-	ctx.Data["Title"] = "产品分类"
+	ctx.Data["Title"] = "物料与产品分类"
 	ctx.Data["Categories"] = categories
 	ctx.Data["Keyword"] = keyword
 	ctx.Data["Status"] = status
 	ctx.Data["Total"] = total
 	ctx.Data["EnabledCount"] = enabledCount
 	ctx.Data["DisabledCount"] = disabledCount
-	ctx.Data["PageIsAdminODMCategories"] = true
+	ctx.Data["PageIsODMCategories"] = true
 	ctx.Data["CategoryType"] = categoryType
+	assignListFilterURLs(ctx, categoryListPath)
 
 	ctx.Data["Page"] = context.NewPagerBuilder(ctx).
 		TotalCount(total).
@@ -89,10 +94,12 @@ func CategoryList(ctx *context.Context) {
 // CategoryCreate creates a category.
 func CategoryCreate(ctx *context.Context) {
 	input := readCategoryInput(ctx)
+	// A new category starts enabled; disabling has its own button.
+	input.Status = "enabled"
 
 	if err := odm_service.CreateCategory(ctx, input); err != nil {
-		ctx.Flash.Error(err.Error(), true)
-		ctx.Redirect(categoryListURL())
+		ctx.Flash.Error(err.Error())
+		ctx.Redirect(categoryListURL() + "/new")
 		return
 	}
 
@@ -108,11 +115,19 @@ func CategoryUpdate(ctx *context.Context) {
 		return
 	}
 
+	category, err := odm_service.GetCategory(ctx, id)
+	if err != nil {
+		ctx.NotFound()
+		return
+	}
+
 	input := readCategoryInput(ctx)
+	// Enabling or disabling has its own button; editing keeps the status.
+	input.Status = category.Status
 
 	if err := odm_service.UpdateCategory(ctx, id, input); err != nil {
-		ctx.Flash.Error(err.Error(), true)
-		ctx.Redirect(categoryListURL())
+		ctx.Flash.Error(err.Error())
+		ctx.Redirect(categoryListURL() + "/" + strconv.FormatInt(id, 10) + "/edit")
 		return
 	}
 
@@ -131,7 +146,7 @@ func CategoryUpdateStatus(ctx *context.Context) {
 	status := ctx.FormTrim("status")
 
 	if err := odm_service.SetCategoryStatus(ctx, id, status); err != nil {
-		ctx.Flash.Error(err.Error(), true)
+		ctx.Flash.Error(err.Error())
 		ctx.Redirect(categoryListURL())
 		return
 	}
@@ -160,7 +175,7 @@ func readCategoryInput(ctx *context.Context) odm_service.CategoryInput {
 }
 
 func categoryListURL() string {
-	return setting.AppSubURL + "/-/admin/odm/categories"
+	return setting.AppSubURL + categoryListPath
 }
 
 // CategoryNew renders the category creation page.
@@ -168,8 +183,8 @@ func CategoryNew(ctx *context.Context) {
 	if !loadCategoryOwnerUsers(ctx, 0) {
 		return
 	}
-	ctx.Data["Title"] = "新增产品分类"
-	ctx.Data["PageIsAdminODMCategories"] = true
+	ctx.Data["Title"] = "新增分类"
+	ctx.Data["PageIsODMCategories"] = true
 	ctx.HTML(http.StatusOK, tplCategoryEdit)
 }
 
@@ -191,9 +206,9 @@ func CategoryEdit(ctx *context.Context) {
 		return
 	}
 
-	ctx.Data["Title"] = "编辑产品分类"
+	ctx.Data["Title"] = "编辑分类"
 	ctx.Data["Category"] = category
-	ctx.Data["PageIsAdminODMCategories"] = true
+	ctx.Data["PageIsODMCategories"] = true
 
 	ctx.HTML(http.StatusOK, tplCategoryEdit)
 }

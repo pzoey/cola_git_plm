@@ -1,0 +1,102 @@
+{{template "base/head" .}}
+{{template "odm/components/list_style" .}}
+{{template "odm/components/page_header" .}}
+
+<main class="page-content odm-page odm-project-list-page odm-supplier-list-page odm-compact-list-page" aria-labelledby="odm-supplier-list-title">
+	<div class="ui container odm-project-list-container">
+		{{template "base/alert" .}}
+
+		<div class="ui top attached header flex-left-right odm-page-head">
+			<h1 class="odm-page-head-title" id="odm-supplier-list-title">供应商</h1>
+		</div>
+		<div class="ui attached segment odm-page-head-desc">
+			<p class="odm-page-desc">供应商用于物料询价与报价。停用的供应商不再出现在询价选择中，历史询价和报价仍可查看；已被询价引用的供应商不能删除，请改为停用。</p>
+		</div>
+
+		<section class="odm-project-table-card" aria-label="供应商清单">
+			<div class="odm-list-toolbar">
+				{{/* A GET form without a page field: filtering or clearing always
+				     starts again from page 1. */}}
+				<form method="get" action="{{AppSubUrl}}/odm/suppliers" class="odm-list-toolbar-form" role="search" aria-label="筛选供应商">
+					<div class="odm-project-search">
+						<label class="tw-sr-only" for="odm-supplier-keyword">按供应商名称或编码搜索</label>
+						{{svg "octicon-search"}}
+						<input id="odm-supplier-keyword" type="search" name="q" value="{{.Keyword}}" placeholder="搜索供应商名称或编码">
+						<button type="submit" class="odm-project-search-button">筛选</button>
+					</div>
+					<div class="odm-project-filter-select">
+						<label class="tw-sr-only" for="odm-supplier-status">按状态筛选</label>
+						<select id="odm-supplier-status" name="status">
+							<option value="">全部状态</option>
+							<option value="enabled" {{if eq .Status "enabled"}}selected{{end}}>启用</option>
+							<option value="disabled" {{if eq .Status "disabled"}}selected{{end}}>停用</option>
+						</select>
+					</div>
+					{{if or .Keyword .Status}}
+						<a class="odm-project-clear-link" href="{{AppSubUrl}}/odm/suppliers">{{svg "octicon-x-circle"}} 清除筛选</a>
+					{{end}}
+				</form>
+				<div class="odm-list-toolbar-actions">
+					{{if $.MenuNav.HasPerm "odm:supplier:add"}}
+						<a class="odm-project-primary-button" href="{{AppSubUrl}}/odm/suppliers/new">{{svg "octicon-plus"}} 新增供应商</a>
+					{{end}}
+					<div class="odm-list-count" role="status">{{if or .Keyword .Status}}找到{{else}}共{{end}}<strong>{{.Total}}</strong>个供应商</div>
+				</div>
+			</div>
+
+			{{if .Suppliers}}
+				<div class="odm-project-table-scroll" role="region" tabindex="0" aria-label="供应商表格，可横向滚动查看完整字段">
+					<table class="ui unstackable table odm-project-table" aria-label="供应商清单">
+						<thead>
+							<tr>
+								<th scope="col">供应商编码</th>
+								<th scope="col">供应商名称</th>
+								<th scope="col">备注</th>
+								<th scope="col">状态</th>
+								<th scope="col" class="right aligned">操作</th>
+							</tr>
+						</thead>
+						<tbody>
+							{{range .Suppliers}}
+								<tr>
+									<td><code>{{.SupplierCode}}</code></td>
+									<td><strong>{{.SupplierName}}</strong></td>
+									<td>{{if .Remark}}{{.Remark}}{{else}}—{{end}}</td>
+									<td><span class="ui mini label{{if ne .Status "enabled"}} basic{{end}}">{{if eq .Status "enabled"}}启用{{else}}停用{{end}}</span></td>
+									<td class="right aligned">
+										{{if $.MenuNav.HasPerm "odm:supplier:edit"}}
+											<a class="ui tiny basic button" href="{{AppSubUrl}}/odm/suppliers/{{.ID}}/edit">编辑</a>
+										{{end}}
+										{{if $.MenuNav.HasPerm "odm:supplier:status"}}
+											<form class="tw-inline" method="post" action="{{AppSubUrl}}/odm/suppliers/{{.ID}}/status" data-odm-confirm="{{if eq .Status "enabled"}}确定停用该供应商吗？{{else}}确定启用该供应商吗？{{end}}">
+												{{$.CsrfTokenHtml}}
+												<input type="hidden" name="status" value="{{if eq .Status "enabled"}}disabled{{else}}enabled{{end}}">
+												<button class="ui tiny basic button" type="submit">{{if eq .Status "enabled"}}停用{{else}}启用{{end}}</button>
+											</form>
+										{{end}}
+										{{if $.MenuNav.HasPerm "odm:supplier:delete"}}
+											<form class="tw-inline" method="post" action="{{AppSubUrl}}/odm/suppliers/{{.ID}}/delete" data-odm-confirm="确定删除该供应商吗？">
+												{{$.CsrfTokenHtml}}
+												<button class="ui tiny basic red button" type="submit">删除</button>
+											</form>
+										{{end}}
+									</td>
+								</tr>
+							{{end}}
+						</tbody>
+					</table>
+				</div>
+			{{else if .Total}}
+				{{template "odm/components/list_empty" (dict "Icon" "octicon-organization" "Title" "当前页没有供应商" "Desc" "列表可能已更新，请返回第一页继续查看。" "SecondaryHref" .ListFirstPageURL "SecondaryLabel" "返回第一页")}}
+			{{else if or .Keyword .Status}}
+				{{template "odm/components/list_empty" (dict "Icon" "octicon-organization" "Title" "没有匹配的供应商" "Desc" "请调整名称、编码或状态筛选条件。" "SecondaryHref" .ListClearURL "SecondaryLabel" "清除筛选")}}
+			{{else}}
+				{{template "odm/components/list_empty" (dict "Icon" "octicon-organization" "Title" "暂无供应商" "Desc" "新增供应商后可在物料询价中选择。")}}
+			{{end}}
+
+			{{template "odm/components/list_pagination" (dict "Page" .Page "ListPaginationLabel" "供应商列表分页")}}
+		</section>
+	</div>
+</main>
+
+{{template "base/footer" .}}

@@ -1,20 +1,17 @@
+{{template "base/head" .}}
+{{template "odm/components/page_header" .}}
+{{template "odm/components/form_style" .}}
 
-{{template "admin/layout_head" (dict "pageClass" "admin odm")}}
+<main class="page-content odm-page odm-category-attribute-page" aria-labelledby="odm-category-attribute-title">
+<div class="ui container">
+	{{template "base/alert" .}}
 
-<div class="admin-setting-content">
-
-	<h4 class="ui top attached header">
-		<div class="flex-text-block">
-			{{svg "octicon-list-unordered"}}
-			分类属性配置
+	<div class="ui top attached header flex-left-right odm-page-head">
+		<h1 class="odm-page-head-title" id="odm-category-attribute-title">分类属性配置 · {{.Category.Name}}</h1>
+		<div class="odm-page-head-actions">
+			<a class="odm-project-back-link" href="{{AppSubUrl}}/odm/material-categories">{{svg "octicon-arrow-left"}} 返回分类</a>
 		</div>
-		<div class="ui right">
-			<a class="ui tiny button"
-				href="{{AppSubUrl}}/-/admin/odm/categories">
-				返回产品分类
-			</a>
-		</div>
-	</h4>
+	</div>
 
 	<div class="ui attached segment">
 
@@ -30,7 +27,7 @@
 		<div class="ui divider"></div>
 
 		<form class="ui form" method="post"
-			action="{{AppSubUrl}}/-/admin/odm/categories/{{.Category.ID}}/attributes">
+			action="{{AppSubUrl}}/odm/material-categories/{{.Category.ID}}/attributes">
 
 			{{.CsrfTokenHtml}}
 
@@ -47,11 +44,13 @@
                     </div>
 				</div>
 
+				{{if $.MenuNav.HasPerm "odm:category:attribute-bind"}}
 				<button type="button" class="ui primary button"
 					id="open-attribute-picker">
 					{{svg "octicon-plus"}}
 					选择属性
 				</button>
+				{{end}}
 			</div>
 
 			<div class="ui table-container">
@@ -156,15 +155,18 @@
 					<div class="help">新增和移除操作需要点击保存配置才会写入数据库。</div>
 				</span>
 
+				{{if $.MenuNav.HasPerm "odm:category:attribute-bind"}}
 				<button type="submit" class="ui primary button">
 					{{svg "octicon-check"}}
 					保存配置
 				</button>
+				{{end}}
 			</div>
 
 		</form>
 	</div>
 </div>
+</main>
 
 <!-- 属性选择弹窗 -->
 <div id="attribute-picker-modal"
@@ -238,4 +240,4 @@
 </div>
 
 
-{{template "admin/layout_footer" .}}
+{{template "base/footer" .}}

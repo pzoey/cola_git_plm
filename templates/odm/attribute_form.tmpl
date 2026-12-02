@@ -1,23 +1,17 @@
- 
-{{template "admin/layout_head" (dict "pageClass" "admin odm")}}
+{{template "base/head" .}}
+{{template "odm/components/page_header" .}}
+{{template "odm/components/form_style" .}}
 
-<div class="admin-setting-content">
+<main class="page-content odm-page odm-attribute-form-page" aria-labelledby="odm-attribute-form-title">
+<div class="ui container">
+	{{template "base/alert" .}}
 
-	<h4 class="ui top attached header">
-		<div class="flex-text-block">
-			{{svg "octicon-list-unordered"}}
-			{{if .Attribute}}
-				编辑属性
-			{{else}}
-				新增属性
-			{{end}}
+	<div class="ui top attached header flex-left-right odm-page-head">
+		<h1 class="odm-page-head-title" id="odm-attribute-form-title">{{if .Attribute}}编辑属性{{else}}新增属性{{end}}</h1>
+		<div class="odm-page-head-actions">
+			<a class="odm-project-back-link" href="{{AppSubUrl}}/odm/attributes">{{svg "octicon-arrow-left"}} 返回属性定义库</a>
 		</div>
-		<div class="ui right">
-			<a class="ui tiny button" href="{{AppSubUrl}}/-/admin/odm/attributes">
-				返回属性定义库
-			</a>
-		</div>
-	</h4>
+	</div>
 
 	<div class="ui attached segment">
 
@@ -195,24 +189,12 @@
 
 			<h4 class="ui dividing header">其他设置</h4>
 
-			<div class="field">
-				<label>属性状态</label>
-				<select name="status">
-					<option value="enabled"
-						{{if or (not .Attribute) (eq .Attribute.Status "enabled")}}selected{{end}}>
-						启用
-					</option>
-					<option value="disabled"
-						{{if and .Attribute (eq .Attribute.Status "disabled")}}selected{{end}}>
-						停用
-					</option>
-				</select>
-			</div>
+			<div class="help">新建属性默认启用；启用或停用请在属性定义库列表操作。</div>
 
 			<div style="display:flex;justify-content:space-between;margin-top:30px;">
 
 				<a class="ui button"
-					href="{{AppSubUrl}}/-/admin/odm/attributes">
+					href="{{AppSubUrl}}/odm/attributes">
 					取消
 				</a>
 
@@ -226,6 +208,7 @@
 		</form>
 	</div>
 </div>
+</main>
 
 <script nonce="{{ctx.CspScriptNonce}}">
 function updateAttributeType() {
@@ -275,4 +258,4 @@ document.querySelector('[data-attribute-add-option]').addEventListener('click', 
 document.addEventListener('DOMContentLoaded', updateAttributeType);
 </script>
 
-{{template "admin/layout_footer" .}}
+{{template "base/footer" .}}
