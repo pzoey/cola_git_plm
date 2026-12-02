@@ -310,9 +310,9 @@ func init() {
 
 	registerMenuGroup("system", "系统管理", "octicon-gear", "组织、角色、权限、业务配置与系统设置。", 90, MenuNavDropdown)
 	registerMenuPage("admin_dashboard", "管理后台", "system", "/-/admin", "octicon-dashboard", "admin/dashboard", "管理后台概览。", 91)
-	// The organization user page moved out of the admin area (2026-12-02): it
-	// is authorized by the menu grant and its buttons, not the site admin flag.
-	registerMenuPage("admin_users", "组织用户管理", "system", "/odm/org-users", "octicon-people", "odm/org_users", "账户、部门与在职状态管理，离职交接。", 92)
+	// The organization user page stays in the admin area at /-/admin/users, but
+	// is authorized by the menu grant and its buttons, not adminReq.
+	registerMenuPage("admin_users", "组织用户管理", "system", "/-/admin/users", "octicon-people", "admin/odm/organization", "账户、部门与在职状态管理，离职交接。", 92)
 	registerMenuPage("admin_roles", "角色管理", "system", "/-/admin/odm/roles", "octicon-shield-check", "admin/odm/role_list", "角色、菜单授权与角色成员。", 93)
 	registerMenuPage("admin_menus", "菜单资源", "system", "/-/admin/odm/menus", "octicon-list-unordered", "admin/odm/menu_resource_list", "源码注册菜单的同步状态与启停。", 94)
 	registerMenuPage("admin_data_rights", "数据权限配置", "system", "/-/admin/odm/data-rights", "octicon-lock", "admin/odm/data_right_list", "业务对象的数据可见范围。", 95)

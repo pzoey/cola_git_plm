@@ -50,7 +50,7 @@
 	</div>
 	<nav id="odm-admin-sidebar-nav">
 		<ul class="odm-sidebar-list">
-			<li class="odm-sidebar-dir{{if .PageIsAdminDingTalk}} is-active{{end}}">
+			{{if .IsAdmin}}<li class="odm-sidebar-dir{{if .PageIsAdminDingTalk}} is-active{{end}}">
 				<div class="odm-sidebar-dir-title">
 					<span class="odm-sidebar-item-icon" aria-hidden="true">{{svg "octicon-plug" 16}}</span>
 					<span class="odm-sidebar-item-label">系统集成</span>
@@ -58,8 +58,8 @@
 				<ul class="odm-sidebar-dir-list">
 					<li><a class="odm-sidebar-item{{if .PageIsAdminDingTalk}} active{{end}}" href="{{AppSubUrl}}/-/admin/odm/dingtalk" aria-label="钉钉集成" data-tooltip-content="钉钉集成" data-tooltip-placement="right"{{if .PageIsAdminDingTalk}} aria-current="page"{{end}}><span class="odm-sidebar-item-icon" aria-hidden="true">{{svg "octicon-dot-fill" 16}}</span><span class="odm-sidebar-item-label">钉钉集成</span></a></li>
 				</ul>
-			</li>
-			<li class="odm-sidebar-dir{{if or .PageIsAdminDashboard .PageIsAdminSelfCheck .PageIsAdminODMUIKit}} is-active{{end}}">
+			</li>{{end}}
+			{{if .IsAdmin}}<li class="odm-sidebar-dir{{if or .PageIsAdminDashboard .PageIsAdminSelfCheck .PageIsAdminODMUIKit}} is-active{{end}}">
 				<div class="odm-sidebar-dir-title">
 					<span class="odm-sidebar-item-icon" aria-hidden="true">{{svg "octicon-tools" 16}}</span>
 					<span class="odm-sidebar-item-label">{{ctx.Locale.Tr "admin.maintenance"}}</span>
@@ -69,23 +69,23 @@
 					<li><a class="odm-sidebar-item{{if .PageIsAdminSelfCheck}} active{{end}}" href="{{AppSubUrl}}/-/admin/self_check" aria-label="{{ctx.Locale.Tr "admin.self_check"}}" data-tooltip-content="{{ctx.Locale.Tr "admin.self_check"}}" data-tooltip-placement="right"{{if .PageIsAdminSelfCheck}} aria-current="page"{{end}}><span class="odm-sidebar-item-icon" aria-hidden="true">{{svg "octicon-dot-fill" 16}}</span><span class="odm-sidebar-item-label">{{ctx.Locale.Tr "admin.self_check"}}</span></a></li>
 					<li><a class="odm-sidebar-item{{if .PageIsAdminODMUIKit}} active{{end}}" href="{{AppSubUrl}}/-/admin/odm/ui-kit" aria-label="ODM 组件样板" data-tooltip-content="ODM 组件样板" data-tooltip-placement="right"{{if .PageIsAdminODMUIKit}} aria-current="page"{{end}}><span class="odm-sidebar-item-icon" aria-hidden="true">{{svg "octicon-dot-fill" 16}}</span><span class="odm-sidebar-item-label">ODM 组件样板</span></a></li>
 				</ul>
-			</li>
+			</li>{{end}}
 			<li class="odm-sidebar-dir{{if or .PageIsAdminUsers .PageIsAdminODMOrganization .PageIsAdminODMRoles .PageIsAdminODMMenus .PageIsAdminBadges .PageIsAdminEmails .PageIsAdminOrganizations .PageIsAdminAuthentications}} is-active{{end}}">
 				<div class="odm-sidebar-dir-title">
 					<span class="odm-sidebar-item-icon" aria-hidden="true">{{svg "octicon-people" 16}}</span>
 					<span class="odm-sidebar-item-label">{{ctx.Locale.Tr "admin.identity_access"}}</span>
 				</div>
 				<ul class="odm-sidebar-dir-list">
-					<li><a class="odm-sidebar-item{{if .PageIsAdminAuthentications}} active{{end}}" href="{{AppSubUrl}}/-/admin/auths" aria-label="{{ctx.Locale.Tr "admin.authentication"}}" data-tooltip-content="{{ctx.Locale.Tr "admin.authentication"}}" data-tooltip-placement="right"{{if .PageIsAdminAuthentications}} aria-current="page"{{end}}><span class="odm-sidebar-item-icon" aria-hidden="true">{{svg "octicon-dot-fill" 16}}</span><span class="odm-sidebar-item-label">{{ctx.Locale.Tr "admin.authentication"}}</span></a></li>
-					<li><a class="odm-sidebar-item{{if .PageIsAdminOrganizations}} active{{end}}" href="{{AppSubUrl}}/-/admin/orgs" aria-label="{{ctx.Locale.Tr "admin.organizations"}}" data-tooltip-content="{{ctx.Locale.Tr "admin.organizations"}}" data-tooltip-placement="right"{{if .PageIsAdminOrganizations}} aria-current="page"{{end}}><span class="odm-sidebar-item-icon" aria-hidden="true">{{svg "octicon-dot-fill" 16}}</span><span class="odm-sidebar-item-label">{{ctx.Locale.Tr "admin.organizations"}}</span></a></li>
-					<li><a class="odm-sidebar-item{{if .PageIsAdminUsers}} active{{end}}" href="{{AppSubUrl}}/odm/org-users" aria-label="组织用户管理" data-tooltip-content="组织用户管理" data-tooltip-placement="right"{{if .PageIsAdminUsers}} aria-current="page"{{end}}><span class="odm-sidebar-item-icon" aria-hidden="true">{{svg "octicon-dot-fill" 16}}</span><span class="odm-sidebar-item-label">组织用户管理</span></a></li>
-					<li><a class="odm-sidebar-item{{if .PageIsAdminODMRoles}} active{{end}}" href="{{AppSubUrl}}/-/admin/odm/roles" aria-label="角色管理" data-tooltip-content="角色管理" data-tooltip-placement="right"{{if .PageIsAdminODMRoles}} aria-current="page"{{end}}><span class="odm-sidebar-item-icon" aria-hidden="true">{{svg "octicon-dot-fill" 16}}</span><span class="odm-sidebar-item-label">角色管理</span></a></li>
+					{{if .IsAdmin}}<li><a class="odm-sidebar-item{{if .PageIsAdminAuthentications}} active{{end}}" href="{{AppSubUrl}}/-/admin/auths" aria-label="{{ctx.Locale.Tr "admin.authentication"}}" data-tooltip-content="{{ctx.Locale.Tr "admin.authentication"}}" data-tooltip-placement="right"{{if .PageIsAdminAuthentications}} aria-current="page"{{end}}><span class="odm-sidebar-item-icon" aria-hidden="true">{{svg "octicon-dot-fill" 16}}</span><span class="odm-sidebar-item-label">{{ctx.Locale.Tr "admin.authentication"}}</span></a></li>
+					<li><a class="odm-sidebar-item{{if .PageIsAdminOrganizations}} active{{end}}" href="{{AppSubUrl}}/-/admin/orgs" aria-label="{{ctx.Locale.Tr "admin.organizations"}}" data-tooltip-content="{{ctx.Locale.Tr "admin.organizations"}}" data-tooltip-placement="right"{{if .PageIsAdminOrganizations}} aria-current="page"{{end}}><span class="odm-sidebar-item-icon" aria-hidden="true">{{svg "octicon-dot-fill" 16}}</span><span class="odm-sidebar-item-label">{{ctx.Locale.Tr "admin.organizations"}}</span></a></li>{{end}}
+					{{if or .IsAdmin (and .MenuNav (.MenuNav.Can "admin_users"))}}<li><a class="odm-sidebar-item{{if .PageIsAdminUsers}} active{{end}}" href="{{AppSubUrl}}/-/admin/users" aria-label="组织用户管理" data-tooltip-content="组织用户管理" data-tooltip-placement="right"{{if .PageIsAdminUsers}} aria-current="page"{{end}}><span class="odm-sidebar-item-icon" aria-hidden="true">{{svg "octicon-dot-fill" 16}}</span><span class="odm-sidebar-item-label">组织用户管理</span></a></li>{{end}}
+					{{if .IsAdmin}}<li><a class="odm-sidebar-item{{if .PageIsAdminODMRoles}} active{{end}}" href="{{AppSubUrl}}/-/admin/odm/roles" aria-label="角色管理" data-tooltip-content="角色管理" data-tooltip-placement="right"{{if .PageIsAdminODMRoles}} aria-current="page"{{end}}><span class="odm-sidebar-item-icon" aria-hidden="true">{{svg "octicon-dot-fill" 16}}</span><span class="odm-sidebar-item-label">角色管理</span></a></li>
 					<li><a class="odm-sidebar-item{{if .PageIsAdminODMMenus}} active{{end}}" href="{{AppSubUrl}}/-/admin/odm/menus" aria-label="菜单资源" data-tooltip-content="菜单资源" data-tooltip-placement="right"{{if .PageIsAdminODMMenus}} aria-current="page"{{end}}><span class="odm-sidebar-item-icon" aria-hidden="true">{{svg "octicon-dot-fill" 16}}</span><span class="odm-sidebar-item-label">菜单资源</span></a></li>
 					<li><a class="odm-sidebar-item{{if .PageIsAdminBadges}} active{{end}}" href="{{AppSubUrl}}/-/admin/badges" aria-label="{{ctx.Locale.Tr "admin.badges"}}" data-tooltip-content="{{ctx.Locale.Tr "admin.badges"}}" data-tooltip-placement="right"{{if .PageIsAdminBadges}} aria-current="page"{{end}}><span class="odm-sidebar-item-icon" aria-hidden="true">{{svg "octicon-dot-fill" 16}}</span><span class="odm-sidebar-item-label">{{ctx.Locale.Tr "admin.badges"}}</span></a></li>
-					<li><a class="odm-sidebar-item{{if .PageIsAdminEmails}} active{{end}}" href="{{AppSubUrl}}/-/admin/emails" aria-label="{{ctx.Locale.Tr "admin.emails"}}" data-tooltip-content="{{ctx.Locale.Tr "admin.emails"}}" data-tooltip-placement="right"{{if .PageIsAdminEmails}} aria-current="page"{{end}}><span class="odm-sidebar-item-icon" aria-hidden="true">{{svg "octicon-dot-fill" 16}}</span><span class="odm-sidebar-item-label">{{ctx.Locale.Tr "admin.emails"}}</span></a></li>
+					<li><a class="odm-sidebar-item{{if .PageIsAdminEmails}} active{{end}}" href="{{AppSubUrl}}/-/admin/emails" aria-label="{{ctx.Locale.Tr "admin.emails"}}" data-tooltip-content="{{ctx.Locale.Tr "admin.emails"}}" data-tooltip-placement="right"{{if .PageIsAdminEmails}} aria-current="page"{{end}}><span class="odm-sidebar-item-icon" aria-hidden="true">{{svg "octicon-dot-fill" 16}}</span><span class="odm-sidebar-item-label">{{ctx.Locale.Tr "admin.emails"}}</span></a></li>{{end}}
 				</ul>
 			</li>
-			<li class="odm-sidebar-dir{{if or .PageIsAdminConfig .PageIsAdminAIService .PageIsAdminODMBusinessObjects .PageIsAdminODMDataRights .PageIsAdminODMApprovals}} is-active{{end}}">
+			{{if .IsAdmin}}<li class="odm-sidebar-dir{{if or .PageIsAdminConfig .PageIsAdminAIService .PageIsAdminODMBusinessObjects .PageIsAdminODMDataRights .PageIsAdminODMApprovals}} is-active{{end}}">
 				<div class="odm-sidebar-dir-title">
 					<span class="odm-sidebar-item-icon" aria-hidden="true">{{svg "octicon-sliders" 16}}</span>
 					<span class="odm-sidebar-item-label">{{ctx.Locale.Tr "admin.config"}}</span>
@@ -120,7 +120,7 @@
 					<li><a class="odm-sidebar-item{{if .PageIsAdminMonitorTrace}} active{{end}}" href="{{AppSubUrl}}/-/admin/monitor/stacktrace" aria-label="{{ctx.Locale.Tr "admin.monitor.trace"}}" data-tooltip-content="{{ctx.Locale.Tr "admin.monitor.trace"}}" data-tooltip-placement="right"{{if .PageIsAdminMonitorTrace}} aria-current="page"{{end}}><span class="odm-sidebar-item-icon" aria-hidden="true">{{svg "octicon-dot-fill" 16}}</span><span class="odm-sidebar-item-label">{{ctx.Locale.Tr "admin.monitor.trace"}}</span></a></li>
 					<li><a class="odm-sidebar-item{{if .PageIsAdminODMBusinessEvents}} active{{end}}" href="{{AppSubUrl}}/-/admin/odm/business-events" aria-label="业务事件分发" data-tooltip-content="业务事件分发" data-tooltip-placement="right"{{if .PageIsAdminODMBusinessEvents}} aria-current="page"{{end}}><span class="odm-sidebar-item-icon" aria-hidden="true">{{svg "octicon-dot-fill" 16}}</span><span class="odm-sidebar-item-label">业务事件分发</span></a></li>
 				</ul>
-			</li>
+			</li>{{end}}
 		</ul>
 	</nav>
 </aside>

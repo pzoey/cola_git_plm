@@ -129,6 +129,11 @@
 						<a class="{{if .PageIsAdmin}}active {{end}}item" href="{{AppSubUrl}}/-/admin">
 							{{svg "octicon-server"}} 管理后台
 						</a>
+					{{else if and .MenuNav (.MenuNav.Can "admin_users")}}
+						<div class="divider"></div>
+						<a class="{{if .PageIsAdminUsers}}active {{end}}item" href="{{AppSubUrl}}/-/admin/users">
+							{{svg "octicon-server"}} 管理后台
+						</a>
 					{{end}}
 
 					<div class="divider"></div>

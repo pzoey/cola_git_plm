@@ -33,6 +33,9 @@ var menuRouteAliases = []struct {
 	// /odm/requirements routes inside the same guard and highlight.
 	{"/odm/requirements", "requirement"},
 	{"/odm/requirements/", "requirement"},
+	// Organization user data and the DingTalk enabled-only settings live next
+	// to the page in the admin area, but not under /-/admin/users itself.
+	{"/-/admin/odm/organization", "admin_users"},
 }
 
 // MenuCodeForPath returns the menu code that owns a request path, or an empty

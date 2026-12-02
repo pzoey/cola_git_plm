@@ -555,18 +555,9 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 	m.Post("/odm/projects/batch/owner", reqSignIn, odm.ReqPerm("odm:project:owner-change"), odm.ProjectBatchOwner)
 	// Person picker of the owner change dialogs: active, sign-in allowed staff only.
 	m.Get("/odm/people/search", reqSignIn, odm.StaffSearch)
-	// Organization user page (admin_users), moved out of the admin area. The
-	// menu guard checks the page grant for the page and its data routes;
-	// writes also need odm:admin_users:manage (OrgUsersDataGuard).
-	m.Get("/odm/org-users", reqSignIn, odm.OrgUsersPage)
-	m.Get("/odm/org-users/dingtalk/settings", reqSignIn, odm.OrgUsersDingTalkSettings)
-	m.Group("/odm/org-users/data", func() {
-		org_routes.Register(m, func(handler func(*context.Base)) any {
-			return func(ctx *context.Context) { handler(ctx.Base) }
-		}, true)
-	}, reqSignIn, odm.OrgUsersDataGuard)
-	m.Get("/odm/org-users/{id}/resign", reqSignIn, odm.ReqPerm("odm:admin_users:resign"), odm.OffboardingPreview)
-	m.Post("/odm/org-users/{id}/resign", reqSignIn, odm.ReqPerm("odm:admin_users:resign"), odm.OffboardingSubmit)
+	// The organization user page moved back to /-/admin/users; keep a redirect
+	// from the short-lived /odm/org-users address.
+	m.Get("/odm/org-users", reqSignIn, odm.OrgUsersLegacyRedirect)
 	m.Get("/odm/work-items", reqSignIn, odm.RequirementList)
 	m.Get("/odm/work-items/new", reqSignIn, odm.ReqPerm("odm:requirement:add"), odm.RequirementNew)
 	m.Post("/odm/work-items", reqSignIn, odm.ReqPerm("odm:requirement:add"), odm.RequirementCreate)
@@ -1239,22 +1230,30 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 
 	// ***** START: Admin *****
 
+	// Organization user page (admin_users): lives in the admin area but is
+	// authorized by the menu grant and button permissions, not adminReq.
+	// Other /-/admin pages below stay behind adminReq.
+	m.Group("/-/admin", func() {
+		m.Get("/users", odm.OrgUsersPage)
+		m.Get("/users/{id}/resign", odm.ReqPerm("odm:admin_users:resign"), odm.OffboardingPreview)
+		m.Post("/users/{id}/resign", odm.ReqPerm("odm:admin_users:resign"), odm.OffboardingSubmit)
+		m.Get("/odm/organization", odm.OrgUsersLegacyRedirect)
+		m.Get("/odm/organization/dingtalk/settings", odm.OrgUsersDingTalkSettings)
+		m.Group("/odm/organization/data", func() {
+			org_routes.Register(m, func(handler func(*context.Base)) any {
+				return func(ctx *context.Context) { handler(ctx.Base) }
+			}, true)
+		}, odm.OrgUsersDataGuard)
+	}, reqSignIn)
+
 	// ODM management
 	m.Group("/-/admin/odm", func() {
-		m.Get("/organization", func(ctx *context.Context) {
-			ctx.Redirect(setting.AppSubURL + "/odm/org-users")
-		})
 		m.Get("/dingtalk", admin.ODMDingTalk)
 		m.Post("/dingtalk/notices/{id}/retry", admin.ODMDingTalkNoticeRetry)
 		m.Group("/dingtalk/data", func() {
 			org_routes.RegisterDingTalk(m, func(handler func(*context.Base)) any {
 				return func(ctx *context.Context) { handler(ctx.Base) }
 			})
-		})
-		m.Group("/organization/data", func() {
-			org_routes.Register(m, func(handler func(*context.Base)) any {
-				return func(ctx *context.Context) { handler(ctx.Base) }
-			}, true)
 		})
 		m.Get("/business-objects", odm.AdminBusinessObjectList)
 		// Approval instances and flow configuration. Administrators may only
@@ -1367,7 +1366,6 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 		})
 
 		m.Group("/users", func() {
-			m.Get("", admin.ODMOrganization)
 			m.Get("/dingtalk-provision", admin.ODMDingTalkProvision)
 			m.Post("/dingtalk-provision/rule", admin.ODMDingTalkProvisionSaveRule)
 			m.Post("/dingtalk-provision/preview", admin.ODMDingTalkProvisionPreview)

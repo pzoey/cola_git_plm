@@ -14,24 +14,38 @@ import (
 
 	user_model "gitea.dev/models/user"
 	"gitea.dev/modules/log"
+	"gitea.dev/modules/setting"
 	"gitea.dev/modules/templates"
 	"gitea.dev/modules/util"
 	"gitea.dev/services/context"
 	odm_service "gitea.dev/services/odm"
 )
 
-const tplOrgUsers templates.TplName = "odm/org_users"
+const tplOrgUsers templates.TplName = "admin/odm/organization"
 
 // orgUsersBodyMax caps the JSON body of the resignation form.
 const orgUsersBodyMax = 16 << 10
 
-// OrgUsersPage renders the organization user page (admin_users). The menu
-// guard has already checked the page grant; Token, digital employee and
-// DingTalk provisioning entries are only shown to site administrators.
+// OrgUsersPage renders the organization user page (admin_users) in the admin
+// layout. The menu guard has already checked the page grant; Token, digital
+// employee and DingTalk provisioning entries are only shown to site
+// administrators.
 func OrgUsersPage(ctx *context.Context) {
 	ctx.Data["Title"] = "组织用户管理"
+	ctx.Data["PageIsAdmin"] = true
+	ctx.Data["PageIsAdminUsers"] = true
 	ctx.Data["OrgUsersSiteAdmin"] = user_model.DoerIsSiteAdminFullAccess(ctx.Doer)
 	ctx.HTML(http.StatusOK, tplOrgUsers)
+}
+
+// OrgUsersLegacyRedirect sends the short-lived /odm/org-users address and the
+// old /-/admin/odm/organization entry back to /-/admin/users.
+func OrgUsersLegacyRedirect(ctx *context.Context) {
+	target := setting.AppSubURL + "/-/admin/users"
+	if ctx.Req.URL.RawQuery != "" {
+		target += "?" + ctx.Req.URL.RawQuery
+	}
+	ctx.Redirect(target, http.StatusFound)
 }
 
 // orgUserTargetPath finds the person id of an account level data route, for
@@ -45,6 +59,14 @@ var orgUserTargetPath = regexp.MustCompile(`/organization/users/(\d+)(?:/|$)`)
 // administrator's account, organization data or DingTalk binding.
 func OrgUsersDataGuard(ctx *context.Context) {
 	ctx.Resp.Header().Set("Cache-Control", "no-store")
+	nav, _ := ctx.Data["MenuNav"].(*odm_service.Navigation)
+	if nav == nil {
+		nav = odm_service.BuildNavigation(ctx, ctx.Doer, ctx.Req.URL.Path)
+	}
+	if !nav.Can("admin_users") {
+		ctx.JSON(http.StatusForbidden, map[string]string{"message": "无访问权限：" + odm_service.MenuName("admin_users")})
+		return
+	}
 	if ctx.Req.Method == http.MethodGet || ctx.Req.Method == http.MethodHead {
 		return
 	}

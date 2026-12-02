@@ -1,7 +1,8 @@
-{{/* 组织用户管理（admin_users）的页面主体：部门树、人员列表和各弹窗。数据接口在 /odm/org-users/data，
-读取按页面授权，写入要求 odm:admin_users:manage；Token、数字员工、钉钉开通等仍只限系统管理员。 */}}
+{{/* 组织用户管理（admin_users）的页面主体：部门树、人员列表和各弹窗。页面在 /-/admin/users，
+数据接口在 /-/admin/odm/organization/data。读取按页面授权，写入要求 odm:admin_users:manage；
+Token、数字员工、钉钉开通等仍只限站点管理员。 */}}
 {{$canManage := $.MenuNav.HasPerm "odm:admin_users:manage"}}
-<section class="odm-organization ui form" data-organization="{{AppSubUrl}}/odm/org-users/data" data-dingtalk="{{if .OrgUsersSiteAdmin}}{{AppSubUrl}}/-/admin/odm/dingtalk/data{{else}}{{AppSubUrl}}/odm/org-users/dingtalk{{end}}" data-accounts-url="{{AppSubUrl}}/-/admin/users">
+<section class="odm-organization ui form" data-organization="{{AppSubUrl}}/-/admin/odm/organization/data" data-dingtalk="{{if .OrgUsersSiteAdmin}}{{AppSubUrl}}/-/admin/odm/dingtalk/data{{else}}{{AppSubUrl}}/-/admin/odm/organization/dingtalk{{end}}" data-accounts-url="{{AppSubUrl}}/-/admin/users">
 	<h1 class="ui header">组织用户管理</h1>
 	<div class="odm-organization-toolbar">
 		<button type="button" class="ui small primary button" data-digital-open{{if not .OrgUsersSiteAdmin}} hidden{{end}}>设置数字员工</button>

@@ -285,9 +285,11 @@ func (n *Navigation) HasLinks() bool {
 func buildNavigationNodes(nodes []*MenuTreeNode, isSiteAdmin bool, activeCode string, codes map[string]bool) []*NavigationNode {
 	converted := make([]*NavigationNode, 0, len(nodes))
 	for _, node := range nodes {
-		if isAdminMenuPath(node.Path) && !isSiteAdmin {
-			// The admin pages keep their own site administrator check; listing
-			// them for anyone else would only produce dead links.
+		if hideAdminMenuFromNonSiteAdmin(node, isSiteAdmin) {
+			// Other /-/admin pages keep their own site administrator check;
+			// listing them for anyone else would only produce dead links.
+			// admin_users is the exception: it lives under /-/admin/users but
+			// is authorized by the menu grant.
 			continue
 		}
 
@@ -368,6 +370,13 @@ func menuGroupPresentation(code string) string {
 		return def.Presentation
 	}
 	return MenuNavDropdown
+}
+
+func hideAdminMenuFromNonSiteAdmin(node *MenuTreeNode, isSiteAdmin bool) bool {
+	if isSiteAdmin || node == nil || !isAdminMenuPath(node.Path) {
+		return false
+	}
+	return node.Code != "admin_users"
 }
 
 func isAdminMenuPath(path string) bool {

@@ -1,15 +1,8 @@
-{{template "base/head" .}}
-{{template "odm/components/page_header" .}}
-
-<main class="page-content odm-page odm-org-users-page" aria-label="组织用户管理">
-	<div class="ui fluid container odm-org-users-container">
-		{{template "base/alert" .}}
-		{{template "admin/odm/organization_body" .}}
-	</div>
-</main>
+{{template "admin/layout_head" (dict "pageClass" "admin odm")}}
+{{template "admin/odm/organization_body" .}}
 
 {{if $.MenuNav.HasPerm "odm:admin_users:resign"}}
-<dialog id="odm-resign-dialog" class="modal-dialog odm-resign-dialog" data-odm-resign data-url="{{AppSubUrl}}/odm/org-users/" data-search-url="{{AppSubUrl}}/odm/people/search" aria-labelledby="odm-resign-title">
+<dialog id="odm-resign-dialog" class="modal-dialog odm-resign-dialog" data-odm-resign data-url="{{AppSubUrl}}/-/admin/users/" data-search-url="{{AppSubUrl}}/odm/people/search" aria-labelledby="odm-resign-title">
 	<div class="header"><span id="odm-resign-title">办理离职</span><button type="button" class="close-modal" aria-label="关闭"></button></div>
 	<div class="content ui form">
 		<p class="ui error message" data-resign-error role="alert" hidden></p>
@@ -299,4 +292,4 @@
 	apply();
 })();
 </script>
-{{template "base/footer" .}}
+{{template "admin/layout_footer" .}}
