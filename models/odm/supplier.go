@@ -41,6 +41,8 @@ type SupplierListOptions struct {
 	// Scope is the unified data permission condition built by
 	// services/odm.DataScopeCond.
 	Scope builder.Cond
+	// ListSpec carries the column header filters and sort.
+	ListSpec
 }
 
 func ListSuppliers(ctx context.Context, opts SupplierListOptions) ([]*Supplier, int64, error) {
@@ -70,15 +72,13 @@ func ListSuppliers(ctx context.Context, opts SupplierListOptions) ([]*Supplier, 
 		listQuery = listQuery.Where(opts.Scope)
 	}
 
-	total, err := countQuery.Count(new(Supplier))
+	total, err := opts.ListSpec.Where(countQuery).Count(new(Supplier))
 	if err != nil {
 		return nil, 0, fmt.Errorf("ListSuppliers: count: %w", err)
 	}
 
 	suppliers := make([]*Supplier, 0)
-	err = listQuery.
-		Desc("updated_at").
-		Desc("id").
+	err = opts.ListSpec.Order(opts.ListSpec.Where(listQuery), "updated_at", "id").
 		Limit(opts.PageSize, (opts.Page-1)*opts.PageSize).
 		Find(&suppliers)
 	if err != nil {

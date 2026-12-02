@@ -77,23 +77,12 @@ func ProductList(ctx *context.Context) {
 	page := listPageNum(ctx, "page")
 
 	keyword := ctx.FormTrim("q")
-	sortOrder := ctx.FormString("sort")
-	switch sortOrder {
-	case "recentupdate", "newest", "alphabetically":
-	default:
-		sortOrder = "recentupdate"
-	}
-
 	pageSize := resolveListPageSize(ctx, "product")
+	// 排序改为列头单列排序（sort=<列> / sort=-<列>）；旧的 recentupdate /
+	// newest / alphabetically 不是列名，按默认的最近更新排序。
+	grid := productGrid(ctx)
 
-	products, count, err := odm_service.ListProducts(
-		ctx,
-		ctx.Doer,
-		keyword,
-		page,
-		pageSize,
-		sortOrder,
-	)
+	products, count, err := odm_service.ListProductsWithSpec(ctx, ctx.Doer, keyword, grid.Spec(), page, pageSize)
 	if err != nil {
 		ctx.ServerErrorAuto(err)
 		return
@@ -126,10 +115,12 @@ func ProductList(ctx *context.Context) {
 
 	ctx.Data["Title"] = "产品库"
 	ctx.Data["Keyword"] = keyword
-	ctx.Data["SortType"] = sortOrder
 	ctx.Data["Total"] = count
 	ctx.Data["Products"] = items
 	publishListPager(ctx, "product", count, page, pageSize)
+	batch := publishListBatch(ctx, "product", "/odm/products")
+	publishListToolbar(ctx, productToolbar, grid, batch)
+	rememberListQuery(ctx, "/odm/products", listReturnCookieProducts)
 
 	ctx.HTML(http.StatusOK, templates.TplName("odm/product_list"))
 }

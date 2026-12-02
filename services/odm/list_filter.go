@@ -693,3 +693,10 @@ func SubqueryTextFilter(idCol, table, keyCol, valueCol string) func(f *ListFilte
 		return nil
 	}
 }
+
+// ColumnFilter builds the condition of a source-declared column of the list
+// table that has no business object field, e.g. a legacy name column. col is
+// a constant of the caller, never a request value.
+func ColumnFilter(col string) func(f *ListFilter) builder.Cond {
+	return func(f *ListFilter) builder.Cond { return columnFilterCond(col, f) }
+}

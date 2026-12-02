@@ -7,6 +7,8 @@ import (
 	"time"
 
 	"gitea.dev/models/db"
+
+	"xorm.io/xorm"
 )
 
 // Attribute represents an ODM reusable attribute definition.
@@ -44,6 +46,8 @@ type AttributeListOptions struct {
 	Status   string
 	Page     int
 	PageSize int
+	// ListSpec carries the column header filters and sort.
+	ListSpec
 }
 
 // ListAttributes returns filtered and paginated attributes.
@@ -55,32 +59,33 @@ func ListAttributes(ctx context.Context, opts AttributeListOptions) ([]*Attribut
 		opts.PageSize = 20
 	}
 
-	engine := db.GetEngine(ctx).Table("odm_attribute")
-
-	if keyword := strings.TrimSpace(opts.Keyword); keyword != "" {
-		like := "%" + strings.ToLower(keyword) + "%"
-		engine = engine.Where(
-			"(LOWER(attribute_name) LIKE ? OR LOWER(attribute_code) LIKE ?)",
-			like, like,
-		)
+	// The count and the page query each get their own session: a session
+	// resets its conditions after Count.
+	query := func() *xorm.Session {
+		engine := db.GetEngine(ctx).Table("odm_attribute")
+		if keyword := strings.TrimSpace(opts.Keyword); keyword != "" {
+			like := "%" + strings.ToLower(keyword) + "%"
+			engine = engine.Where(
+				"(LOWER(attribute_name) LIKE ? OR LOWER(attribute_code) LIKE ?)",
+				like, like,
+			)
+		}
+		if opts.DataType != "" {
+			engine = engine.And("data_type = ?", opts.DataType)
+		}
+		if opts.Status != "" {
+			engine = engine.And("status = ?", opts.Status)
+		}
+		return opts.ListSpec.Where(engine)
 	}
 
-	if opts.DataType != "" {
-		engine = engine.And("data_type = ?", opts.DataType)
-	}
-
-	if opts.Status != "" {
-		engine = engine.And("status = ?", opts.Status)
-	}
-
-	total, err := engine.Count(new(Attribute))
+	total, err := query().Count(new(Attribute))
 	if err != nil {
 		return nil, 0, fmt.Errorf("count ODM attributes: %w", err)
 	}
 
 	attributes := make([]*Attribute, 0)
-	err = engine.
-		Asc("id").
+	err = opts.ListSpec.OrderBy(query(), "id ASC", "id").
 		Limit(opts.PageSize, (opts.Page-1)*opts.PageSize).
 		Find(&attributes)
 	if err != nil {

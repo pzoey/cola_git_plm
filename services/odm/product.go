@@ -519,6 +519,19 @@ func ListProducts(
 	return odm_model.ListProductsScoped(ctx, scope, keyword, page, pageSize, sortOrder)
 }
 
+// ListProductsWithSpec is ListProducts for the standalone product list with
+// its column header filters and sort.
+func ListProductsWithSpec(ctx context.Context, doer *user_model.User, keyword string, spec odm_model.ListSpec, page, pageSize int) ([]*odm_model.Product, int64, error) {
+	if doer == nil || doer.ID <= 0 {
+		return []*odm_model.Product{}, 0, nil
+	}
+	scope, err := DataScopeCond(ctx, doer, "product")
+	if err != nil {
+		return nil, 0, err
+	}
+	return odm_model.ListProductsWithSpec(ctx, scope, keyword, spec, page, pageSize, "")
+}
+
 // ListReadableProductVersions lists the versions of one product inside the
 // caller's data scope, so a version picker never shows a version the user may
 // not read.

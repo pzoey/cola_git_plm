@@ -14,52 +14,26 @@
 		</div>
 
 		<section class="odm-project-table-card" aria-label="供应商清单">
-			<div class="odm-list-toolbar">
-				{{/* A GET form without a page field: filtering or clearing always
-				     starts again from page 1. */}}
-				<form method="get" action="{{AppSubUrl}}/odm/suppliers" class="odm-list-toolbar-form" role="search" aria-label="筛选供应商">
-					<div class="odm-project-search">
-						<label class="tw-sr-only" for="odm-supplier-keyword">按供应商名称或编码搜索</label>
-						{{svg "octicon-search"}}
-						<input id="odm-supplier-keyword" type="search" name="q" value="{{.Keyword}}" placeholder="搜索供应商名称或编码">
-						<button type="submit" class="odm-project-search-button">筛选</button>
-					</div>
-					<div class="odm-project-filter-select">
-						<label class="tw-sr-only" for="odm-supplier-status">按状态筛选</label>
-						<select id="odm-supplier-status" name="status">
-							<option value="">全部状态</option>
-							<option value="enabled" {{if eq .Status "enabled"}}selected{{end}}>启用</option>
-							<option value="disabled" {{if eq .Status "disabled"}}selected{{end}}>停用</option>
-						</select>
-					</div>
-					{{if or .Keyword .Status}}
-						<a class="odm-project-clear-link" href="{{AppSubUrl}}/odm/suppliers">{{svg "octicon-x-circle"}} 清除筛选</a>
-					{{end}}
-				</form>
-				<div class="odm-list-toolbar-actions">
-					{{if $.MenuNav.HasPerm "odm:supplier:import"}}<a class="ui tiny basic button" href="{{AppSubUrl}}/odm/suppliers/import">{{svg "octicon-upload" 14}} 导入</a>{{end}}
-					{{if $.MenuNav.HasPerm "odm:supplier:add"}}
-						<a class="odm-project-primary-button" href="{{AppSubUrl}}/odm/suppliers/new">{{svg "octicon-plus"}} 新增供应商</a>
-					{{end}}
-					<div class="odm-list-count" role="status">{{if or .Keyword .Status}}找到{{else}}共{{end}}<strong>{{.Total}}</strong>个供应商</div>
-				</div>
-			</div>
+			{{template "odm/components/list_toolbar" .}}
+			{{template "odm/components/list_batch" .}}
 
 			{{if .Suppliers}}
 				<div class="odm-project-table-scroll" role="region" tabindex="0" aria-label="供应商表格，可横向滚动查看完整字段">
 					<table class="ui unstackable table odm-project-table" aria-label="供应商清单">
 						<thead>
 							<tr>
-								<th scope="col">供应商编码</th>
-								<th scope="col">供应商名称</th>
-								<th scope="col">备注</th>
-								<th scope="col">状态</th>
+								{{if $.ListBatch}}<th scope="col" class="odm-batch-col"><input type="checkbox" data-odm-select-all="odm-batch-form" aria-label="勾选当前页全部供应商"></th>{{end}}
+								{{template "odm/components/list_th" (dict "Grid" $.ListGrid "Key" "code" "Label" "供应商编码")}}
+								{{template "odm/components/list_th" (dict "Grid" $.ListGrid "Key" "name" "Label" "供应商名称")}}
+								{{template "odm/components/list_th" (dict "Grid" $.ListGrid "Key" "remark" "Label" "备注")}}
+								{{template "odm/components/list_th" (dict "Grid" $.ListGrid "Key" "status" "Label" "状态")}}
 								<th scope="col" class="right aligned">操作</th>
 							</tr>
 						</thead>
 						<tbody>
 							{{range .Suppliers}}
 								<tr>
+									{{if $.ListBatch}}<td class="odm-batch-col"><input type="checkbox" name="ids" value="{{.ID}}" form="odm-batch-form" aria-label="勾选 {{.SupplierName}}"></td>{{end}}
 									<td><code>{{.SupplierCode}}</code></td>
 									<td><strong>{{.SupplierName}}</strong></td>
 									<td>{{if .Remark}}{{.Remark}}{{else}}—{{end}}</td>
@@ -89,8 +63,8 @@
 				</div>
 			{{else if .Total}}
 				{{template "odm/components/list_empty" (dict "Icon" "octicon-organization" "Title" "当前页没有供应商" "Desc" "列表可能已更新，请返回第一页继续查看。" "SecondaryHref" .ListFirstPageURL "SecondaryLabel" "返回第一页")}}
-			{{else if or .Keyword .Status}}
-				{{template "odm/components/list_empty" (dict "Icon" "octicon-organization" "Title" "没有匹配的供应商" "Desc" "请调整名称、编码或状态筛选条件。" "SecondaryHref" .ListClearURL "SecondaryLabel" "清除筛选")}}
+			{{else if .ListGrid.HasFilter}}
+				{{template "odm/components/list_empty" (dict "Icon" "octicon-organization" "Title" "没有匹配的供应商" "Desc" "请调整名称、编码或状态筛选条件。" "SecondaryHref" .ListGrid.ClearAllURL "SecondaryLabel" "清除筛选")}}
 			{{else}}
 				{{template "odm/components/list_empty" (dict "Icon" "octicon-organization" "Title" "暂无供应商" "Desc" "新增供应商后可在物料询价中选择。")}}
 			{{end}}

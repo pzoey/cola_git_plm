@@ -25,20 +25,17 @@ func SupplierList(ctx *context.Context) {
 	pageSize := resolveListPageSize(ctx, "supplier")
 
 	keyword := ctx.FormTrim("q")
-	status := ctx.FormTrim("status")
-
-	if status != "" && status != "enabled" && status != "disabled" {
-		status = ""
-	}
+	// 状态改用列头筛选（旧的 status 下拉已移除）。
+	grid := supplierGrid(ctx)
 
 	suppliers, total, err := odm_service.ListSuppliersForUser(
 		ctx,
 		ctx.Doer,
 		odm_model.SupplierListOptions{
 			Keyword:  keyword,
-			Status:   status,
 			Page:     page,
 			PageSize: pageSize,
+			ListSpec: grid.Spec(),
 		},
 	)
 	if err != nil {
@@ -49,12 +46,13 @@ func SupplierList(ctx *context.Context) {
 	ctx.Data["Title"] = "供应商管理"
 	ctx.Data["Suppliers"] = suppliers
 	ctx.Data["Keyword"] = keyword
-	ctx.Data["Status"] = status
 	ctx.Data["Total"] = total
 	ctx.Data["PageIsODMSuppliers"] = true
-	assignListFilterURLs(ctx, supplierListPath)
 
 	publishListPager(ctx, "supplier", total, page, pageSize)
+	batch := publishListBatch(ctx, "supplier", supplierListPath)
+	publishListToolbar(ctx, supplierToolbar, grid, batch)
+	rememberListQuery(ctx, supplierListPath, listReturnCookieSuppliers)
 
 	ctx.HTML(http.StatusOK, tplSupplierList)
 }

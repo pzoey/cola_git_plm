@@ -28,11 +28,11 @@ func RequirementList(ctx *context.Context) {
 	page := listPageNum(ctx, "page")
 	pageSize := resolveListPageSize(ctx, "requirement")
 	keyword := ctx.FormTrim("q")
-	status := ctx.FormTrim("status")
-	if status != "" && status != odm_model.RequirementStatusOpen && status != odm_model.RequirementStatusActive && status != odm_model.RequirementStatusClosed {
-		status = ""
-	}
-	items, total, err := odm_service.ListProjectRequirementsForUser(ctx, ctx.Doer, odm_model.RequirementListOptions{Keyword: keyword, Status: status, Page: page, PageSize: pageSize})
+	// 工作事项状态改用列头筛选（旧的 status 下拉已移除）。
+	grid := requirementGrid(ctx)
+	items, total, err := odm_service.ListProjectRequirementsForUser(ctx, ctx.Doer, odm_model.RequirementListOptions{
+		Keyword: keyword, Page: page, PageSize: pageSize, ListSpec: grid.Spec(),
+	})
 	if err != nil {
 		ctx.ServerErrorAuto(err)
 		return
@@ -45,9 +45,10 @@ func RequirementList(ctx *context.Context) {
 	ctx.Data["PageIsODMRequirements"] = true
 	ctx.Data["Requirements"] = rows
 	ctx.Data["Keyword"] = keyword
-	ctx.Data["Status"] = status
 	ctx.Data["Total"] = total
 	publishListPager(ctx, "requirement", total, page, pageSize)
+	batch := publishListBatch(ctx, "requirement", "/odm/work-items")
+	publishListToolbar(ctx, requirementToolbar, grid, batch)
 	rememberListQuery(ctx, "/odm/work-items", listReturnCookieWorkItems)
 	ctx.HTML(http.StatusOK, tplRequirementList)
 }

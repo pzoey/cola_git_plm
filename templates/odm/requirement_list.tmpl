@@ -14,50 +14,28 @@
 		</div>
 
 		<section class="odm-project-table-card" aria-label="工作事项清单">
-			<div class="odm-list-toolbar">
-				<form method="get" action="{{AppSubUrl}}/odm/work-items" class="odm-list-toolbar-form" role="search" aria-label="筛选工作事项">
-					<div class="odm-project-search">
-						<label class="tw-sr-only" for="odm-requirement-keyword">搜索工作事项编号、标题或描述</label>
-						{{svg "octicon-search"}}
-						<input id="odm-requirement-keyword" type="search" name="q" value="{{.Keyword}}" placeholder="搜索工作事项编号、标题或描述">
-						<button type="submit" class="odm-project-search-button">搜索</button>
-					</div>
-					<div class="odm-project-filter-select">
-						<label class="tw-sr-only" for="odm-requirement-status">工作事项状态</label>
-						<select id="odm-requirement-status" name="status" data-odm-autosubmit>
-							<option value="" {{if eq .Status ""}}selected{{end}}>全部状态</option>
-							<option value="open" {{if eq .Status "open"}}selected{{end}}>待跟进</option>
-							<option value="in_progress" {{if eq .Status "in_progress"}}selected{{end}}>处理中</option>
-							<option value="closed" {{if eq .Status "closed"}}selected{{end}}>已关闭</option>
-						</select>
-					</div>
-					{{if or .Keyword .Status}}
-						<a class="odm-project-clear-link" href="{{AppSubUrl}}/odm/work-items">{{svg "octicon-x-circle"}} 清除筛选</a>
-					{{end}}
-				</form>
-				<div class="odm-list-toolbar-actions">
-					{{if $.MenuNav.HasPerm "odm:requirement:add"}}<a class="odm-project-primary-button" href="{{AppSubUrl}}/odm/work-items/new">{{svg "octicon-plus"}} 登记工作事项</a>{{end}}
-					<div class="odm-list-count" role="status">{{if or .Keyword .Status}}找到{{else}}共{{end}}<strong>{{.Total}}</strong>条工作事项</div>
-				</div>
-			</div>
+			{{template "odm/components/list_toolbar" .}}
+			{{template "odm/components/list_batch" .}}
 
 			{{if .Requirements}}
 				<div class="odm-project-table-scroll odm-requirement-table-scroll" role="region" tabindex="0" aria-label="工作事项表格，可横向滚动查看完整字段">
 					<table class="ui table odm-project-table odm-requirement-table" aria-label="工作事项清单">
 						<thead>
 							<tr>
-								<th scope="col">工作事项标题 / 编号</th>
-								<th scope="col">客户</th>
-								<th scope="col">工作事项分类</th>
-								<th scope="col">优先级</th>
-								<th scope="col">所属线索</th>
-								<th scope="col">工作事项状态</th>
-								<th scope="col">最近更新</th>
+								{{if $.ListBatch}}<th scope="col" class="odm-batch-col"><input type="checkbox" data-odm-select-all="odm-batch-form" aria-label="勾选当前页全部工作事项"></th>{{end}}
+								{{template "odm/components/list_th" (dict "Grid" $.ListGrid "Key" "name" "Label" "工作事项标题 / 编号")}}
+								{{template "odm/components/list_th" (dict "Grid" $.ListGrid "Key" "customer" "Label" "客户")}}
+								{{template "odm/components/list_th" (dict "Grid" $.ListGrid "Key" "type" "Label" "工作事项分类")}}
+								{{template "odm/components/list_th" (dict "Grid" $.ListGrid "Key" "priority" "Label" "优先级")}}
+								{{template "odm/components/list_th" (dict "Grid" $.ListGrid "Key" "lead" "Label" "所属线索")}}
+								{{template "odm/components/list_th" (dict "Grid" $.ListGrid "Key" "status" "Label" "工作事项状态")}}
+								{{template "odm/components/list_th" (dict "Grid" $.ListGrid "Key" "updated" "Label" "最近更新")}}
 							</tr>
 						</thead>
 						<tbody>
 							{{range $item := .Requirements}}
 								<tr>
+									{{if $.ListBatch}}<td class="odm-batch-col"><input type="checkbox" name="ids" value="{{$item.ID}}" form="odm-batch-form" aria-label="勾选 {{$item.Title}}"></td>{{end}}
 									<td class="odm-requirement-title-cell">
 										<a class="odm-project-name" title="{{$item.Title}}" href="{{AppSubUrl}}/odm/work-items/{{$item.ID}}">{{$item.Title}}</a>
 										<code class="odm-project-code">{{$item.RequirementCode}}</code>
@@ -84,14 +62,15 @@
 						</tbody>
 					</table>
 				</div>
-				{{template "odm/components/list_pagination" (dict "Pager" .ListPager "Label" "工作事项列表分页")}}
 			{{else if .Total}}
 				{{template "odm/components/list_empty" (dict "Icon" "octicon-inbox" "Title" "当前页没有工作事项" "Desc" "列表数据可能已更新，请返回第一页继续查看。" "SecondaryHref" .ListFirstPageURL "SecondaryLabel" "返回第一页")}}
-			{{else if or .Keyword .Status}}
-				{{template "odm/components/list_empty" (dict "Icon" "octicon-inbox" "Title" "没有找到匹配的工作事项" "Desc" "请调整关键词或状态筛选，也可以清除筛选查看全部可见工作事项。" "SecondaryHref" .ListClearURL "SecondaryLabel" "清除筛选")}}
+			{{else if .ListGrid.HasFilter}}
+				{{template "odm/components/list_empty" (dict "Icon" "octicon-inbox" "Title" "没有找到匹配的工作事项" "Desc" "请调整关键词或列头筛选，也可以清除筛选查看全部可见工作事项。" "SecondaryHref" .ListGrid.ClearAllURL "SecondaryLabel" "清除筛选")}}
 			{{else}}
 				{{template "odm/components/list_empty" (dict "Icon" "octicon-inbox" "Title" "暂无工作事项" "Desc" "当前账号暂无可查看的工作事项记录，可以登记一条工作事项。" "ActionHref" (print AppSubUrl "/odm/work-items/new") "ActionIcon" "octicon-plus" "ActionLabel" "登记工作事项")}}
 			{{end}}
+
+			{{template "odm/components/list_pagination" (dict "Pager" .ListPager "Label" "工作事项列表分页")}}
 		</section>
 	</div>
 </main>

@@ -163,7 +163,21 @@ func ListProductsScoped(
 	pageSize int,
 	sortOrder string,
 ) ([]*Product, int64, error) {
+	return ListProductsWithSpec(ctx, scope, keyword, ListSpec{}, page, pageSize, sortOrder)
+}
 
+// ListProductsWithSpec is ListProductsScoped with the column header filters
+// and the single column sort of the product list; a column sort replaces
+// sortOrder.
+func ListProductsWithSpec(
+	ctx context.Context,
+	scope builder.Cond,
+	keyword string,
+	spec ListSpec,
+	page int,
+	pageSize int,
+	sortOrder string,
+) ([]*Product, int64, error) {
 	if page <= 0 {
 		page = 1
 	}
@@ -187,15 +201,18 @@ func ListProductsScoped(
 		listQuery = listQuery.Where(condition, like, like)
 	}
 
-	total, err := countQuery.Count(new(Product))
+	total, err := spec.Where(countQuery).Count(new(Product))
 	if err != nil {
 		return nil, 0, fmt.Errorf("count ODM products: %w", err)
 	}
 
-	switch sortOrder {
-	case "newest":
+	listQuery = spec.Where(listQuery)
+	switch {
+	case spec.SortCol != "":
+		listQuery = spec.Order(listQuery, "id")
+	case sortOrder == "newest":
 		listQuery = listQuery.Desc("created_at")
-	case "alphabetically":
+	case sortOrder == "alphabetically":
 		listQuery = listQuery.Asc("product_name").Asc("id")
 	default:
 		listQuery = listQuery.Desc("updated_at")

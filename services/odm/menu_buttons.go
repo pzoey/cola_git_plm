@@ -56,6 +56,7 @@ func init() {
 		menuButton{"milestone-complete", "标记里程碑完成"},
 		menuButton{"product-remove", "取消产品关联"},
 		menuButton{"owner-change", "变更机会点负责人"},
+		menuButton{"export", "导出机会点"},
 	)
 	registerMenuButtons("lead",
 		menuButton{"add", "新建线索"},
@@ -71,6 +72,7 @@ func init() {
 		menuButton{"edit", "编辑工作事项"},
 		menuButton{"followup-add", "新增工作事项跟进"},
 		menuButton{"lead-link", "归属或移出线索"},
+		menuButton{"export", "导出工作事项"},
 	)
 	registerMenuButtons("task",
 		menuButton{"add", "新建任务"},
@@ -105,6 +107,7 @@ func init() {
 		menuButton{"edit", "编辑品牌"},
 		menuButton{"status", "启用或停用品牌"},
 		menuButton{"delete", "删除品牌"},
+		menuButton{"export", "导出品牌"},
 	)
 	registerMenuButtons("product",
 		menuButton{"add", "新建、升级或派生产品"},
@@ -119,6 +122,7 @@ func init() {
 		menuButton{"release-approve", "审批正式发布"},
 		menuButton{"material-add", "产品页添加物料"},
 		menuButton{"inquiry-add", "产品页发起询价"},
+		menuButton{"export", "导出产品"},
 	)
 	registerMenuButtons("material",
 		menuButton{"add", "新增物料"},
@@ -141,6 +145,7 @@ func init() {
 		menuButton{"status", "启用或停用供应商"},
 		menuButton{"delete", "删除供应商"},
 		menuButton{"import", "导入供应商"},
+		menuButton{"export", "导出供应商"},
 	)
 	registerMenuButtons("order",
 		menuButton{"export", "导出订单"},
@@ -156,11 +161,13 @@ func init() {
 		menuButton{"edit", "编辑分类"},
 		menuButton{"status", "启用或停用分类"},
 		menuButton{"attribute-bind", "配置分类属性"},
+		menuButton{"export", "导出分类"},
 	)
 	registerMenuButtons("attribute",
 		menuButton{"add", "新增属性"},
 		menuButton{"edit", "编辑属性"},
 		menuButton{"status", "启用或停用属性"},
+		menuButton{"export", "导出属性"},
 	)
 	// Configuration pages in the system group.
 	registerMenuButtons("requirement_type",

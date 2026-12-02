@@ -29,15 +29,14 @@ func AttributeList(ctx *context.Context) {
 	pageSize := resolveListPageSize(ctx, "attribute")
 
 	keyword := ctx.FormTrim("q")
-	dataType := ctx.FormTrim("data_type")
-	status := ctx.FormTrim("status")
+	// 数据类型、状态改用列头筛选（旧的 data_type / status 下拉已移除）。
+	grid := attributeGrid(ctx)
 
 	attributes, total, err := odm_service.ListAttributes(ctx, odm_model.AttributeListOptions{
 		Keyword:  keyword,
-		DataType: dataType,
-		Status:   status,
 		Page:     page,
 		PageSize: pageSize,
+		ListSpec: grid.Spec(),
 	})
 	if err != nil {
 		ctx.ServerErrorAuto(err)
@@ -59,8 +58,6 @@ func AttributeList(ctx *context.Context) {
 	ctx.Data["Title"] = "属性定义库"
 	ctx.Data["Attributes"] = attributes
 	ctx.Data["Keyword"] = keyword
-	ctx.Data["DataType"] = dataType
-	ctx.Data["Status"] = status
 	ctx.Data["Total"] = total
 	ctx.Data["EnabledCount"] = enabledCount
 	ctx.Data["DisabledCount"] = disabledCount
@@ -68,6 +65,9 @@ func AttributeList(ctx *context.Context) {
 	ctx.Data["PageIsODMAttributes"] = true
 
 	publishListPager(ctx, "attribute", total, page, pageSize)
+	batch := publishListBatch(ctx, "attribute", "/odm/attributes")
+	publishListToolbar(ctx, attributeToolbar, grid, batch)
+	rememberListQuery(ctx, "/odm/attributes", listReturnCookieAttribute)
 
 	ctx.HTML(http.StatusOK, tplAttributeList)
 }

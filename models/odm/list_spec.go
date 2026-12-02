@@ -42,3 +42,16 @@ func (s ListSpec) Order(sess db.Engine, defaultDesc ...string) *xorm.Session {
 	}
 	return sess.Asc(s.SortCol).Desc(tie)
 }
+
+// OrderBy is Order for a list whose default order is not a plain descending
+// list, e.g. "customer_id ASC, brand_name ASC". tie breaks ties of a sorted
+// column.
+func (s ListSpec) OrderBy(sess db.Engine, defaultOrder, tie string) *xorm.Session {
+	if s.SortCol == "" {
+		return sess.OrderBy(defaultOrder)
+	}
+	if s.SortDesc {
+		return sess.Desc(s.SortCol).Asc(tie)
+	}
+	return sess.Asc(s.SortCol, tie)
+}

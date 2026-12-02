@@ -333,3 +333,9 @@ func init() {
 		&ListColumn{Key: "due", Field: "due_at", Label: "截止日期", Default: true, Text: func(r any) string { return dateText(r.(*ProjectTaskItem).DueAt) }},
 	)
 }
+
+// ListDateTimeText formats a list time cell for router-side column texts.
+func ListDateTimeText(t time.Time) string { return dateTimeText(t) }
+
+// ListEnabledText is the 启用/停用 text of a status cell.
+func ListEnabledText(status string) string { return enabledStatusText(status) }

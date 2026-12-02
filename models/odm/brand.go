@@ -61,6 +61,8 @@ type BrandListOptions struct {
 	// Scope is the unified data permission condition built by
 	// services/odm.DataScopeCond.
 	Scope builder.Cond
+	// ListSpec carries the column header filters and sort.
+	ListSpec
 }
 
 func ListBrands(ctx context.Context, opts BrandListOptions) ([]*Brand, int64, error) {
@@ -93,14 +95,13 @@ func ListBrands(ctx context.Context, opts BrandListOptions) ([]*Brand, int64, er
 		listQuery = listQuery.Where(opts.Scope)
 	}
 
-	total, err := countQuery.Count(new(Brand))
+	total, err := opts.ListSpec.Where(countQuery).Count(new(Brand))
 	if err != nil {
 		return nil, 0, fmt.Errorf("ListBrands: count: %w", err)
 	}
 
 	brands := make([]*Brand, 0)
-	if err := listQuery.
-		OrderBy("customer_id ASC, brand_name ASC").
+	if err := opts.ListSpec.OrderBy(opts.ListSpec.Where(listQuery), "customer_id ASC, brand_name ASC", "id").
 		Limit(opts.PageSize, (opts.Page-1)*opts.PageSize).
 		Find(&brands); err != nil {
 		return nil, 0, fmt.Errorf("ListBrands: query: %w", err)

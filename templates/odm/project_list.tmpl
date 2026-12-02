@@ -14,49 +14,7 @@
 		</div>
 
 		<section class="odm-project-table-card" aria-label="机会点数据">
-			<div class="odm-list-toolbar">
-				<form method="get" action="{{AppSubUrl}}/odm/projects" class="odm-list-toolbar-form" role="search" aria-label="筛选机会点">
-					<div class="odm-project-search">
-						<label class="tw-sr-only" for="odm-project-keyword">搜索机会点编号、名称或客户</label>
-						{{svg "octicon-search"}}
-						<input id="odm-project-keyword" type="search" name="q" value="{{.Keyword}}" placeholder="搜索机会点编号、名称或客户">
-						<button type="submit" class="odm-project-search-button">搜索</button>
-					</div>
-					<div class="odm-project-filter-select">
-						<label class="tw-sr-only" for="odm-project-stage">业务阶段</label>
-						<select id="odm-project-stage" name="stage" data-odm-autosubmit>
-							<option value="" {{if eq .Stage ""}}selected{{end}}>全部业务阶段</option>
-							<option value="demand" {{if eq .Stage "demand"}}selected{{end}}>客户需求</option>
-							<option value="assessment" {{if eq .Stage "assessment"}}selected{{end}}>评估评审</option>
-							<option value="intention" {{if eq .Stage "intention"}}selected{{end}}>确定意向</option>
-							<option value="prototyping" {{if eq .Stage "prototyping"}}selected{{end}}>设计打样</option>
-							<option value="ordering" {{if eq .Stage "ordering"}}selected{{end}}>正式下单</option>
-							<option value="delivery" {{if eq .Stage "delivery"}}selected{{end}}>完工出货</option>
-							<option value="collection" {{if eq .Stage "collection"}}selected{{end}}>财务收款</option>
-							<option value="closed" {{if eq .Stage "closed"}}selected{{end}}>业务结束</option>
-						</select>
-					</div>
-					<div class="odm-project-filter-select">
-						<label class="tw-sr-only" for="odm-project-status">机会点执行状态</label>
-						<select id="odm-project-status" name="status" data-odm-autosubmit>
-							<option value="" {{if eq .Status ""}}selected{{end}}>全部执行状态</option>
-							<option value="pending_followup" {{if eq .Status "pending_followup"}}selected{{end}}>待跟进</option>
-							<option value="not_started" {{if eq .Status "not_started"}}selected{{end}}>未开始</option>
-							<option value="in_progress" {{if eq .Status "in_progress"}}selected{{end}}>进行中</option>
-							<option value="completed" {{if eq .Status "completed"}}selected{{end}}>已完成</option>
-							<option value="cancelled" {{if eq .Status "cancelled"}}selected{{end}}>已取消</option>
-						</select>
-					</div>
-					{{if or .Keyword .Stage .Status}}
-						<a class="odm-project-clear-link" href="{{AppSubUrl}}/odm/projects">{{svg "octicon-x-circle"}} 清除筛选</a>
-					{{end}}
-				</form>
-				<div class="odm-list-toolbar-actions">
-					{{if $.MenuNav.HasPerm "odm:project:add"}}<a class="odm-project-primary-button" href="{{AppSubUrl}}/odm/projects/new">{{svg "octicon-plus"}} 新增机会点</a>{{end}}
-					<div class="odm-list-count" role="status">共<strong>{{.Total}}</strong>个机会点</div>
-				</div>
-			</div>
-
+			{{template "odm/components/list_toolbar" .}}
 			{{template "odm/components/list_batch" .}}
 
 			{{if .Projects}}
@@ -65,17 +23,17 @@
 						<thead>
 							<tr>
 								{{if $.ListBatch}}<th scope="col" class="odm-batch-col"><input type="checkbox" data-odm-select-all="odm-batch-form" aria-label="勾选当前页全部机会点"></th>{{end}}
-								<th class="odm-project-name-column">机会点</th>
-								<th>客户</th>
-								<th>机会点负责人</th>
-								<th>业务阶段</th>
-								<th>执行状态</th>
-								<th>管理状态</th>
-								<th>品牌</th>
-								<th class="right aligned">线索预计金额</th>
-								<th class="right aligned">加权销售目标</th>
-								<th class="right aligned">订单数量</th>
-								<th class="right aligned">订单金额</th>
+								{{template "odm/components/list_th" (dict "Grid" $.ListGrid "Key" "name" "Label" "机会点" "Class" "odm-project-name-column")}}
+								{{template "odm/components/list_th" (dict "Grid" $.ListGrid "Key" "customer" "Label" "客户")}}
+								{{template "odm/components/list_th" (dict "Grid" $.ListGrid "Key" "owner" "Label" "机会点负责人")}}
+								{{template "odm/components/list_th" (dict "Grid" $.ListGrid "Key" "stage" "Label" "业务阶段")}}
+								{{template "odm/components/list_th" (dict "Grid" $.ListGrid "Key" "status" "Label" "执行状态")}}
+								{{template "odm/components/list_th" (dict "Grid" $.ListGrid "Key" "state" "Label" "管理状态")}}
+								{{template "odm/components/list_th" (dict "Grid" $.ListGrid "Key" "brand" "Label" "品牌")}}
+								{{template "odm/components/list_th" (dict "Grid" $.ListGrid "Key" "lead_amount" "Label" "线索预计金额" "Class" "right aligned")}}
+								{{template "odm/components/list_th" (dict "Grid" $.ListGrid "Key" "weighted" "Label" "加权销售目标" "Class" "right aligned")}}
+								{{template "odm/components/list_th" (dict "Grid" $.ListGrid "Key" "order_count" "Label" "订单数量" "Class" "right aligned")}}
+								{{template "odm/components/list_th" (dict "Grid" $.ListGrid "Key" "order_amount" "Label" "订单金额" "Class" "right aligned")}}
 							</tr>
 						</thead>
 						<tbody>
@@ -103,12 +61,15 @@
 						</tbody>
 					</table>
 				</div>
-				{{template "odm/components/list_pagination" (dict "Pager" .ListPager "Label" "机会点列表分页")}}
-			{{else if or .Keyword .Stage .Status}}
-				{{template "odm/components/list_empty" (dict "Icon" "octicon-project" "Title" "没有找到匹配的机会点" "Desc" "尝试调整关键词或筛选条件，也可以清除筛选查看全部可见机会点。" "SecondaryHref" .ListClearURL "SecondaryLabel" "清除筛选条件")}}
+			{{else if .Total}}
+				{{template "odm/components/list_empty" (dict "Icon" "octicon-project" "Title" "当前页没有机会点" "Desc" "列表可能已更新，请返回第一页继续查看。" "SecondaryHref" .ListFirstPageURL "SecondaryLabel" "返回第一页")}}
+			{{else if .ListGrid.HasFilter}}
+				{{template "odm/components/list_empty" (dict "Icon" "octicon-project" "Title" "没有找到匹配的机会点" "Desc" "尝试调整关键词或筛选条件，也可以清除筛选查看全部可见机会点。" "SecondaryHref" .ListGrid.ClearAllURL "SecondaryLabel" "清除筛选条件")}}
 			{{else}}
 				{{template "odm/components/list_empty" (dict "Icon" "octicon-project" "Title" "暂无可见的机会点" "Desc" "当前账号暂时没有可查看的机会点，可以创建机会点或联系机会点管理员加入机会点团队。" "ActionHref" (print AppSubUrl "/odm/projects/new") "ActionIcon" "octicon-plus" "ActionLabel" "新增机会点")}}
 			{{end}}
+
+			{{template "odm/components/list_pagination" (dict "Pager" .ListPager "Label" "机会点列表分页")}}
 		</section>
 	</div>
 </main>

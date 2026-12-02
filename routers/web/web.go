@@ -546,6 +546,8 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 	m.Get("/odm/demo", reqSignIn, odm.DemoPreview)
 	m.Get("/odm/demo/{page}", reqSignIn, odm.DemoPreview)
 	m.Get("/odm/projects", reqSignIn, odm.ProjectList)
+	m.Get("/odm/projects/export", reqSignIn, odm.ReqPerm("odm:project:export"), odm.ProjectExport)
+	m.Post("/odm/projects/export", reqSignIn, odm.ReqPerm("odm:project:export"), odm.ProjectExport)
 	m.Get("/odm/projects/new", reqSignIn, odm.ReqPerm("odm:project:add"), odm.ProjectNew)
 	m.Post("/odm/projects", reqSignIn, odm.ReqPerm("odm:project:add"), odm.ProjectCreate)
 	m.Get("/odm/projects/{id}", reqSignIn, odm.ProjectDetail)
@@ -559,6 +561,8 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 	// from the short-lived /odm/org-users address.
 	m.Get("/odm/org-users", reqSignIn, odm.OrgUsersLegacyRedirect)
 	m.Get("/odm/work-items", reqSignIn, odm.RequirementList)
+	m.Get("/odm/work-items/export", reqSignIn, odm.ReqPerm("odm:requirement:export"), odm.RequirementExport)
+	m.Post("/odm/work-items/export", reqSignIn, odm.ReqPerm("odm:requirement:export"), odm.RequirementExport)
 	m.Get("/odm/work-items/new", reqSignIn, odm.ReqPerm("odm:requirement:add"), odm.RequirementNew)
 	m.Post("/odm/work-items", reqSignIn, odm.ReqPerm("odm:requirement:add"), odm.RequirementCreate)
 	m.Get("/odm/work-items/{id}", reqSignIn, odm.RequirementDetail)
@@ -683,6 +687,8 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 
 	// Brand library (customer-scoped master data)
 	m.Get("/odm/brands", reqSignIn, odm.BrandList)
+	m.Get("/odm/brands/export", reqSignIn, odm.ReqPerm("odm:brand:export"), odm.BrandExport)
+	m.Post("/odm/brands/export", reqSignIn, odm.ReqPerm("odm:brand:export"), odm.BrandExport)
 	m.Get("/odm/brands/new", reqSignIn, odm.ReqPerm("odm:brand:add"), odm.BrandNew)
 	m.Post("/odm/brands", reqSignIn, odm.ReqPerm("odm:brand:add"), odm.BrandCreate)
 	m.Post("/odm/brands/new", reqSignIn, odm.ReqPerm("odm:brand:add"), odm.BrandInlineCreate)
@@ -695,6 +701,8 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 
 	// Supplier, category and attribute master data (moved from the admin area)
 	m.Get("/odm/suppliers", reqSignIn, odm.SupplierList)
+	m.Get("/odm/suppliers/export", reqSignIn, odm.ReqPerm("odm:supplier:export"), odm.SupplierExport)
+	m.Post("/odm/suppliers/export", reqSignIn, odm.ReqPerm("odm:supplier:export"), odm.SupplierExport)
 	m.Get("/odm/suppliers/import", reqSignIn, odm.ReqPerm("odm:supplier:import"), odm.SupplierImportPage)
 	m.Get("/odm/suppliers/import/template", reqSignIn, odm.ReqPerm("odm:supplier:import"), odm.SupplierImportTemplate)
 	m.Post("/odm/suppliers/import", reqSignIn, odm.ReqPerm("odm:supplier:import"), odm.SupplierImportRun)
@@ -705,6 +713,8 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 	m.Post("/odm/suppliers/{id}/status", reqSignIn, odm.ReqPerm("odm:supplier:status"), odm.SupplierUpdateStatus)
 	m.Post("/odm/suppliers/{id}/delete", reqSignIn, odm.ReqPerm("odm:supplier:delete"), odm.SupplierDelete)
 	m.Get("/odm/material-categories", reqSignIn, odm.CategoryList)
+	m.Get("/odm/material-categories/export", reqSignIn, odm.ReqPerm("odm:category:export"), odm.CategoryExport)
+	m.Post("/odm/material-categories/export", reqSignIn, odm.ReqPerm("odm:category:export"), odm.CategoryExport)
 	m.Get("/odm/material-categories/new", reqSignIn, odm.ReqPerm("odm:category:add"), odm.CategoryNew)
 	m.Post("/odm/material-categories/new", reqSignIn, odm.ReqPerm("odm:category:add"), odm.CategoryCreate)
 	m.Get("/odm/material-categories/{id}/edit", reqSignIn, odm.ReqPerm("odm:category:edit"), odm.CategoryEdit)
@@ -714,6 +724,8 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 	m.Post("/odm/material-categories/{id}/attributes", reqSignIn, odm.ReqPerm("odm:category:attribute-bind"), odm.CategoryAttributeCreate)
 	m.Post("/odm/material-categories/{id}/attributes/delete", reqSignIn, odm.ReqPerm("odm:category:attribute-bind"), odm.CategoryAttributeDelete)
 	m.Get("/odm/attributes", reqSignIn, odm.AttributeList)
+	m.Get("/odm/attributes/export", reqSignIn, odm.ReqPerm("odm:attribute:export"), odm.AttributeExport)
+	m.Post("/odm/attributes/export", reqSignIn, odm.ReqPerm("odm:attribute:export"), odm.AttributeExport)
 	m.Get("/odm/attributes/new", reqSignIn, odm.ReqPerm("odm:attribute:add"), odm.AttributeNew)
 	m.Post("/odm/attributes/new", reqSignIn, odm.ReqPerm("odm:attribute:add"), odm.AttributeCreate)
 	m.Get("/odm/attributes/{id}/edit", reqSignIn, odm.ReqPerm("odm:attribute:edit"), odm.AttributeEdit)
@@ -787,6 +799,8 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 	m.Get("/odm/tasks/{id}", reqSignIn, odm.TaskDetail)
 
 	m.Get("/odm/products", reqSignIn, odm.ProductList)
+	m.Get("/odm/products/export", reqSignIn, odm.ReqPerm("odm:product:export"), odm.ProductExport)
+	m.Post("/odm/products/export", reqSignIn, odm.ReqPerm("odm:product:export"), odm.ProductExport)
 	// Compatibility for the original upgrade product picker.
 	m.Get("/odm/products/versions/new", reqSignIn, odm.ReqPerm("odm:product:add"), odm.ProductVersionLegacyNew)
 	// 产品创建与演进统一入口

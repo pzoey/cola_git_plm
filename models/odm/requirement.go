@@ -208,6 +208,9 @@ type RequirementListOptions struct {
 	Scope    builder.Cond
 	Page     int
 	PageSize int
+	// ListSpec carries the column header filters and sort of the
+	// standalone work item list.
+	ListSpec
 }
 
 func ListProjectRequirements(ctx context.Context, opts RequirementListOptions) ([]*ProjectRequirement, int64, error) {
@@ -255,12 +258,12 @@ func ListProjectRequirements(ctx context.Context, opts RequirementListOptions) (
 		countQuery = countQuery.Where(opts.Scope)
 		listQuery = listQuery.Where(opts.Scope)
 	}
-	total, err := countQuery.Count(new(ProjectRequirement))
+	total, err := opts.ListSpec.Where(countQuery).Count(new(ProjectRequirement))
 	if err != nil {
 		return nil, 0, fmt.Errorf("统计需求失败: %w", err)
 	}
 	items := make([]*ProjectRequirement, 0)
-	err = listQuery.Desc("updated_at").Desc("id").Limit(opts.PageSize, (opts.Page-1)*opts.PageSize).Find(&items)
+	err = opts.ListSpec.Order(opts.ListSpec.Where(listQuery), "updated_at", "id").Limit(opts.PageSize, (opts.Page-1)*opts.PageSize).Find(&items)
 	if err != nil {
 		return nil, 0, fmt.Errorf("查询需求失败: %w", err)
 	}

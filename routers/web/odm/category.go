@@ -26,26 +26,18 @@ const categoryListPath = "/odm/material-categories"
 // CategoryList renders the category list.
 func CategoryList(ctx *context.Context) {
 	page := listPageNum(ctx, "page")
-
-	categoryType := ctx.FormTrim("category_type")
-
 	pageSize := resolveListPageSize(ctx, "category")
-
 	keyword := ctx.FormTrim("q")
-	status := ctx.FormTrim("status")
-
-	if status != "" && status != "enabled" && status != "disabled" {
-		status = ""
-	}
+	// 状态、历史类型改用列头筛选（旧的 status / category_type 参数已移除）。
+	grid := categoryGrid(ctx)
 
 	categories, total, err := odm_service.ListCategories(
 		ctx,
 		odm_model.CategoryListOptions{
-			Keyword:      keyword,
-			Status:       status,
-			Page:         page,
-			PageSize:     pageSize,
-			CategoryType: categoryType,
+			Keyword:  keyword,
+			Page:     page,
+			PageSize: pageSize,
+			ListSpec: grid.Spec(),
 		},
 	)
 	if err != nil {
@@ -68,15 +60,15 @@ func CategoryList(ctx *context.Context) {
 	ctx.Data["Title"] = "物料与产品分类"
 	ctx.Data["Categories"] = categories
 	ctx.Data["Keyword"] = keyword
-	ctx.Data["Status"] = status
 	ctx.Data["Total"] = total
 	ctx.Data["EnabledCount"] = enabledCount
 	ctx.Data["DisabledCount"] = disabledCount
 	ctx.Data["PageIsODMCategories"] = true
-	ctx.Data["CategoryType"] = categoryType
-	assignListFilterURLs(ctx, categoryListPath)
 
 	publishListPager(ctx, "category", total, page, pageSize)
+	batch := publishListBatch(ctx, "category", categoryListPath)
+	publishListToolbar(ctx, categoryToolbar, grid, batch)
+	rememberListQuery(ctx, categoryListPath, listReturnCookieCategory)
 
 	ctx.HTML(http.StatusOK, tplCategoryList)
 }

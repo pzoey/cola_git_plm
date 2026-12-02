@@ -88,18 +88,17 @@ func renderBrandListPage(ctx *context.Context) {
 	page := listPageNum(ctx, "page")
 	pageSize := resolveListPageSize(ctx, "brand")
 	keyword := ctx.FormTrim("q")
+	// customer_id stays for old links; the customer column header filter
+	// replaces the former customer and status selects.
 	customerID := ctx.FormInt64("customer_id")
-	status := ctx.FormTrim("status")
-	if status != "" && !odm_model.IsValidBrandStatus(status) {
-		status = ""
-	}
+	grid := brandGrid(ctx)
 
 	brands, total, err := odm_service.ListBrandsForUser(ctx, ctx.Doer, odm_model.BrandListOptions{
 		Keyword:    keyword,
 		CustomerID: customerID,
-		Status:     status,
 		Page:       page,
 		PageSize:   pageSize,
+		ListSpec:   grid.Spec(),
 	})
 	if err != nil {
 		ctx.ServerErrorAuto(err)
@@ -118,12 +117,17 @@ func renderBrandListPage(ctx *context.Context) {
 	ctx.Data["Brands"] = brands
 	ctx.Data["CustomerNames"] = customerNames
 	ctx.Data["Keyword"] = keyword
-	ctx.Data["Status"] = status
 	ctx.Data["Total"] = total
 	ctx.Data["PageIsODMBrands"] = true
 	ctx.Data["CanCreateBrand"] = odm_service.CanCreateBrand(ctx.Doer)
 	ctx.Data["CanManageBrand"] = odm_service.CanManageBrand(ctx.Doer)
 	publishListPager(ctx, "brand", total, page, pageSize)
+	toolbar := brandToolbar
+	if !odm_service.CanCreateBrand(ctx.Doer) {
+		toolbar.NewPath = "-"
+	}
+	batch := publishListBatch(ctx, "brand", "/odm/brands")
+	publishListToolbar(ctx, toolbar, grid, batch)
 
 	rememberListQuery(ctx, "/odm/brands", listReturnCookieBrands)
 	ctx.HTML(http.StatusOK, tplBrandList)

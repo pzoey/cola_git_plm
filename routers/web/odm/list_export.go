@@ -5,6 +5,7 @@ package odm
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"net/http"
 	"time"
@@ -17,6 +18,10 @@ import (
 )
 
 const tplListImport templates.TplName = "odm/list_import"
+
+// errListRowsWritten reports a loader that has already answered the request
+// (e.g. with a server error page).
+var errListRowsWritten = errors.New("list rows: response written")
 
 // listLoader loads one page of a list with the filters of the request.
 type listLoader func(ctx *context.Context, page, pageSize int) (rows []any, ids []int64, total int64, err error)
@@ -94,6 +99,93 @@ func orderRows(ctx *context.Context, page, pageSize int) ([]any, []int64, int64,
 	return rows, ids, total, err
 }
 
+func projectRows(ctx *context.Context, page, pageSize int) ([]any, []int64, int64, error) {
+	items, total, err := odm_service.ListVisibleProjectSummaries(ctx, ctx.Doer, ctx.FormTrim("q"), "", "", projectGrid(ctx).Spec(), page, pageSize)
+	rows, ids := make([]any, 0, len(items)), make([]int64, 0, len(items))
+	for _, item := range items {
+		rows, ids = append(rows, item), append(ids, item.ID)
+	}
+	return rows, ids, total, err
+}
+
+func requirementRows(ctx *context.Context, page, pageSize int) ([]any, []int64, int64, error) {
+	items, total, err := odm_service.ListProjectRequirementsForUser(ctx, ctx.Doer, odm_model.RequirementListOptions{
+		Keyword: ctx.FormTrim("q"), Page: page, PageSize: pageSize, ListSpec: requirementGrid(ctx).Spec(),
+	})
+	if err != nil {
+		return nil, nil, 0, err
+	}
+	list, ok := requirementListRows(ctx, items)
+	if !ok {
+		return nil, nil, 0, errListRowsWritten
+	}
+	rows, ids := make([]any, 0, len(list)), make([]int64, 0, len(list))
+	for _, row := range list {
+		rows, ids = append(rows, row), append(ids, row.ID)
+	}
+	return rows, ids, total, nil
+}
+
+func brandRows(ctx *context.Context, page, pageSize int) ([]any, []int64, int64, error) {
+	items, total, err := odm_service.ListBrandsForUser(ctx, ctx.Doer, odm_model.BrandListOptions{
+		Keyword: ctx.FormTrim("q"), CustomerID: ctx.FormInt64("customer_id"), Page: page, PageSize: pageSize, ListSpec: brandGrid(ctx).Spec(),
+	})
+	if err != nil {
+		return nil, nil, 0, err
+	}
+	names, err := odm_service.BrandCustomerNames(ctx, items)
+	if err != nil {
+		return nil, nil, 0, err
+	}
+	rows, ids := make([]any, 0, len(items)), make([]int64, 0, len(items))
+	for _, item := range items {
+		rows, ids = append(rows, &brandListRow{Brand: item, CustomerName: names[item.CustomerID]}), append(ids, item.ID)
+	}
+	return rows, ids, total, nil
+}
+
+func supplierRows(ctx *context.Context, page, pageSize int) ([]any, []int64, int64, error) {
+	items, total, err := odm_service.ListSuppliersForUser(ctx, ctx.Doer, odm_model.SupplierListOptions{
+		Keyword: ctx.FormTrim("q"), Page: page, PageSize: pageSize, ListSpec: supplierGrid(ctx).Spec(),
+	})
+	rows, ids := make([]any, 0, len(items)), make([]int64, 0, len(items))
+	for _, item := range items {
+		rows, ids = append(rows, item), append(ids, item.ID)
+	}
+	return rows, ids, total, err
+}
+
+func categoryRows(ctx *context.Context, page, pageSize int) ([]any, []int64, int64, error) {
+	items, total, err := odm_service.ListCategories(ctx, odm_model.CategoryListOptions{
+		Keyword: ctx.FormTrim("q"), Page: page, PageSize: pageSize, ListSpec: categoryGrid(ctx).Spec(),
+	})
+	rows, ids := make([]any, 0, len(items)), make([]int64, 0, len(items))
+	for _, item := range items {
+		rows, ids = append(rows, item), append(ids, item.ID)
+	}
+	return rows, ids, total, err
+}
+
+func attributeRows(ctx *context.Context, page, pageSize int) ([]any, []int64, int64, error) {
+	items, total, err := odm_service.ListAttributes(ctx, odm_model.AttributeListOptions{
+		Keyword: ctx.FormTrim("q"), Page: page, PageSize: pageSize, ListSpec: attributeGrid(ctx).Spec(),
+	})
+	rows, ids := make([]any, 0, len(items)), make([]int64, 0, len(items))
+	for _, item := range items {
+		rows, ids = append(rows, item), append(ids, item.ID)
+	}
+	return rows, ids, total, err
+}
+
+func productRows(ctx *context.Context, page, pageSize int) ([]any, []int64, int64, error) {
+	items, total, err := odm_service.ListProductsWithSpec(ctx, ctx.Doer, ctx.FormTrim("q"), productGrid(ctx).Spec(), page, pageSize)
+	rows, ids := make([]any, 0, len(items)), make([]int64, 0, len(items))
+	for _, item := range items {
+		rows, ids = append(rows, item), append(ids, item.ID)
+	}
+	return rows, ids, total, err
+}
+
 // exportList answers 「导出所选」 (POST with ids: the ticked rows of the page
 // the request names) and 「导出全部筛选结果」 (GET: every row of the filters,
 // at most listExportMax). Only the columns the caller may see are written.
@@ -122,6 +214,9 @@ func exportList(ctx *context.Context, code, listPath, title string, load listLoa
 			page = 1
 		}
 		all, ids, _, err := load(ctx, page, resolveListPageSize(ctx, code))
+		if errors.Is(err, errListRowsWritten) {
+			return
+		}
 		if err != nil {
 			ctx.ServerErrorAuto(err)
 			return
@@ -138,6 +233,9 @@ func exportList(ctx *context.Context, code, listPath, title string, load listLoa
 		}
 	} else {
 		all, _, total, err := load(ctx, 1, listExportMax)
+		if errors.Is(err, errListRowsWritten) {
+			return
+		}
 		if err != nil {
 			ctx.ServerErrorAuto(err)
 			return
@@ -190,6 +288,34 @@ func TaskExport(ctx *context.Context) {
 
 func OrderExport(ctx *context.Context) {
 	exportList(ctx, "order", "/odm/orders", "订单", orderRows)
+}
+
+func ProjectExport(ctx *context.Context) {
+	exportList(ctx, "project", "/odm/projects", "机会点", projectRows)
+}
+
+func RequirementExport(ctx *context.Context) {
+	exportList(ctx, "requirement", "/odm/work-items", "工作事项", requirementRows)
+}
+
+func BrandExport(ctx *context.Context) {
+	exportList(ctx, "brand", "/odm/brands", "品牌", brandRows)
+}
+
+func SupplierExport(ctx *context.Context) {
+	exportList(ctx, "supplier", supplierListPath, "供应商", supplierRows)
+}
+
+func CategoryExport(ctx *context.Context) {
+	exportList(ctx, "category", categoryListPath, "分类", categoryRows)
+}
+
+func AttributeExport(ctx *context.Context) {
+	exportList(ctx, "attribute", "/odm/attributes", "属性", attributeRows)
+}
+
+func ProductExport(ctx *context.Context) {
+	exportList(ctx, "product", "/odm/products", "产品", productRows)
 }
 
 // ---- import ----

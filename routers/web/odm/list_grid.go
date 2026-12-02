@@ -146,3 +146,42 @@ var (
 	orderToolbar = listToolbarSpec{Code: "order", Path: "/odm/orders", Noun: "订单", Placeholder: "搜索订单编号、名称、客户或客户 PO",
 		NewPath: "-", EditPath: "-"}
 )
+
+func projectGrid(ctx *context.Context) *odm_service.ListGrid {
+	return listGrid(ctx, "project", "/odm/projects", nil)
+}
+
+func requirementGrid(ctx *context.Context) *odm_service.ListGrid {
+	return listGrid(ctx, "requirement", "/odm/work-items", nil)
+}
+
+func brandGrid(ctx *context.Context) *odm_service.ListGrid {
+	return listGrid(ctx, "brand", "/odm/brands", nil)
+}
+
+func supplierGrid(ctx *context.Context) *odm_service.ListGrid {
+	return listGrid(ctx, "supplier", supplierListPath, nil)
+}
+
+func categoryGrid(ctx *context.Context) *odm_service.ListGrid {
+	return listGrid(ctx, "category", categoryListPath, nil)
+}
+
+func attributeGrid(ctx *context.Context) *odm_service.ListGrid {
+	return listGrid(ctx, "attribute", "/odm/attributes", nil)
+}
+
+func productGrid(ctx *context.Context) *odm_service.ListGrid {
+	return listGrid(ctx, "product", "/odm/products", nil)
+}
+
+var (
+	projectToolbar     = listToolbarSpec{Code: "project", Path: "/odm/projects", Noun: "机会点", Placeholder: "搜索机会点编号、名称或客户"}
+	requirementToolbar = listToolbarSpec{Code: "requirement", Path: "/odm/work-items", Noun: "工作事项", Placeholder: "搜索工作事项编号、标题或描述"}
+	brandToolbar       = listToolbarSpec{Code: "brand", Path: "/odm/brands", Noun: "品牌", Placeholder: "搜索品牌名称或说明"}
+	supplierToolbar    = listToolbarSpec{Code: "supplier", Path: supplierListPath, Noun: "供应商", Placeholder: "搜索供应商名称或编码",
+		ImportPath: supplierListPath + "/import"}
+	categoryToolbar  = listToolbarSpec{Code: "category", Path: categoryListPath, Noun: "分类", Placeholder: "搜索分类名称或编码"}
+	attributeToolbar = listToolbarSpec{Code: "attribute", Path: "/odm/attributes", Noun: "属性", Placeholder: "搜索属性名称或编码"}
+	productToolbar   = listToolbarSpec{Code: "product", Path: "/odm/products", Noun: "产品", Placeholder: "搜索产品名称或编码"}
+)

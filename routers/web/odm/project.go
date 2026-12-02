@@ -58,11 +58,11 @@ func projectLogStorageDir() string {
 func ProjectList(ctx *context.Context) {
 	page := listPageNum(ctx, "page")
 	keyword := ctx.FormTrim("q")
-	status := ctx.FormTrim("status")
-	stage := ctx.FormTrim("stage")
 	pageSize := resolveListPageSize(ctx, "project")
+	// 业务阶段、执行状态等改用列头筛选（旧的 status / stage 下拉已移除）。
+	grid := projectGrid(ctx)
 
-	items, total, err := odm_service.ListVisibleProjectSummaries(ctx, ctx.Doer, keyword, status, stage, odm_model.ListSpec{}, page, pageSize)
+	items, total, err := odm_service.ListVisibleProjectSummaries(ctx, ctx.Doer, keyword, "", "", grid.Spec(), page, pageSize)
 	if err != nil {
 		ctx.ServerErrorAuto(err)
 		return
@@ -71,13 +71,12 @@ func ProjectList(ctx *context.Context) {
 	ctx.Data["Title"] = "机会点列表"
 	ctx.Data["PageIsODMProjects"] = true
 	ctx.Data["Keyword"] = keyword
-	ctx.Data["Status"] = status
-	ctx.Data["Stage"] = stage
 	ctx.Data["Projects"] = items
 	ctx.Data["Total"] = total
 	ctx.Data["Link"] = setting.AppSubURL + "/odm/projects"
 	publishListPager(ctx, "project", total, page, pageSize)
-	publishListBatch(ctx, "project", "/odm/projects", projectBatchActions()...)
+	batch := publishListBatch(ctx, "project", "/odm/projects", projectBatchActions()...)
+	publishListToolbar(ctx, projectToolbar, grid, batch)
 	rememberListQuery(ctx, "/odm/projects", listReturnCookieProjects)
 	ctx.HTML(http.StatusOK, tplProjectList)
 }

@@ -51,6 +51,8 @@ type CategoryListOptions struct {
 	CategoryType string
 	Page         int
 	PageSize     int
+	// ListSpec carries the column header filters and sort.
+	ListSpec
 }
 
 func ListCategories(ctx context.Context, opts CategoryListOptions) ([]*Category, int64, error) {
@@ -81,14 +83,13 @@ func ListCategories(ctx context.Context, opts CategoryListOptions) ([]*Category,
 		listQuery = listQuery.And("category_type = ?", opts.CategoryType)
 	}
 
-	total, err := countQuery.Count(new(Category))
+	total, err := opts.ListSpec.Where(countQuery).Count(new(Category))
 	if err != nil {
 		return nil, 0, fmt.Errorf("ListCategories: count: %w", err)
 	}
 
 	categories := make([]*Category, 0)
-	err = listQuery.
-		Asc("id").
+	err = opts.ListSpec.OrderBy(opts.ListSpec.Where(listQuery), "id ASC", "id").
 		Limit(opts.PageSize, (opts.Page-1)*opts.PageSize).
 		Find(&categories)
 	if err != nil {

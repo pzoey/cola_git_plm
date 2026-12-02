@@ -21,7 +21,7 @@
 				<strong class="odm-demo-metric-value">{{.Workbench.ProjectCount}}</strong>
 				<span class="odm-demo-dashboard-hint">你参与的机会点</span>
 			</a>
-			<a class="odm-demo-card odm-workbench-metric" href="{{AppSubUrl}}/odm/projects?status=in_progress">
+			<a class="odm-demo-card odm-workbench-metric" href="{{AppSubUrl}}/odm/projects?f_status=in_progress">
 				<div class="odm-workbench-metric-top"><span class="odm-demo-metric-label">进行中机会点</span><span class="odm-workbench-metric-icon is-violet" aria-hidden="true">{{svg "octicon-pulse" 20}}</span></div>
 				<strong class="odm-demo-metric-value">{{.Workbench.ActiveProjectCount}}</strong>
 				<span class="odm-demo-dashboard-hint">正在推进的机会点</span>
@@ -89,7 +89,7 @@
 			</div>
 			<div class="odm-workbench-side">
 				<section class="odm-demo-card odm-workbench-todos">
-					{{template "odm/components/todo_list" (dict "TitleID" "odm-workbench-todos-title" "Title" "我的待办" "Desc" "分配给你的最新待办，最多展示 8 项。" "MoreHref" "/odm/tasks?scope=assigned&status=open" "MoreLabel" "查看全部" "Items" .WorkbenchTodos "EmptyTitle" "暂无待办任务" "EmptyDesc" "分配给你且尚未结束的工作任务会显示在这里。")}}
+					{{template "odm/components/todo_list" (dict "TitleID" "odm-workbench-todos-title" "Title" "我的待办" "Desc" "分配给你的最新待办，最多展示 8 项。" "MoreHref" "/odm/tasks?scope=assigned" "MoreLabel" "查看全部" "Items" .WorkbenchTodos "EmptyTitle" "暂无待办任务" "EmptyDesc" "分配给你且尚未结束的工作任务会显示在这里。")}}
 				</section>
 				<section class="odm-demo-card odm-workbench-calendar">
 					{{template "odm/components/calendar" (dict "Title" "我的日历" "View" .WorkbenchCalendar "NavBase" .CalendarNavBase "Empty" "本月暂无任务截止日期、工作事项预计完成日或线索预计成交时间")}}
