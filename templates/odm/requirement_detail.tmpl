@@ -56,7 +56,7 @@
 		<div class="ui top attached header flex-left-right odm-page-head">
 			<h1 class="odm-page-head-title">{{.Requirement.Title}}</h1>
 			<div class="odm-page-head-actions">
-				{{if and .CanAddRequirementTask ($.MenuNav.HasPerm "odm:task:add")}}<a class="ui primary button" href="{{AppSubUrl}}/odm/tasks/new?requirement_id={{.Requirement.ID}}">{{svg "octicon-plus"}} 添加行动项</a>{{end}}
+				{{if and .CanAddRequirementTask ($.MenuNav.HasPerm "odm:task:add")}}<a class="ui primary button" href="{{AppSubUrl}}/odm/tasks/new?requirement_id={{.Requirement.ID}}">{{svg "octicon-plus"}} 添加工作任务</a>{{end}}
 				{{if $.MenuNav.HasPerm "odm:requirement:edit"}}<a class="ui button" href="{{AppSubUrl}}/odm/work-items/{{.Requirement.ID}}/edit">{{svg "octicon-pencil"}} 编辑工作事项</a>{{end}}
 				<a class="odm-project-back-link" href="{{.ListReturnURL}}">{{svg "octicon-arrow-left"}} 返回工作事项</a>
 			</div>
@@ -88,7 +88,7 @@
 				<div>
 					<dt>工作事项评审</dt>
 					<dd>{{if .RequirementApproval}}{{if .RequirementApproval.InstanceID}}<a href="{{AppSubUrl}}/-/approvals/{{.RequirementApproval.InstanceID}}">{{.RequirementApproval.Label}}</a>{{else}}{{.RequirementApproval.Label}}{{end}} · {{end}}记录{{if .Requirement.IsApproved}}已生效{{else}}未生效{{end}}
-						<div class="odm-requirement-overview-note {{if .RequirementReleaseApproved}}is-ok{{else}}is-warn{{end}}">{{if .RequirementReleaseApproved}}工作事项已审批通过，满足启动条件的行动项可正式下达{{else}}工作事项未审批通过，计划中的行动项暂不能下达{{end}}</div>
+						<div class="odm-requirement-overview-note {{if .RequirementReleaseApproved}}is-ok{{else}}is-warn{{end}}">{{if .RequirementReleaseApproved}}工作事项已审批通过，满足启动条件的工作任务可正式下达{{else}}工作事项未审批通过，计划中的工作任务暂不能下达{{end}}</div>
 					</dd>
 				</div>
 				<div>
@@ -106,14 +106,14 @@
 				{{if .RequirementHeritage}}
 				<div>
 					<dt>配置版本</dt>
-					<dd>行动项模板 {{if .RequirementHeritage.TemplateVersion}}v{{.RequirementHeritage.TemplateVersion}}{{if .RequirementHeritage.TemplateName}}「{{.RequirementHeritage.TemplateName}}」{{end}}{{else}}未保存{{end}}
+					<dd>任务模板 {{if .RequirementHeritage.TemplateVersion}}v{{.RequirementHeritage.TemplateVersion}}{{if .RequirementHeritage.TemplateName}}「{{.RequirementHeritage.TemplateName}}」{{end}}{{else}}未保存{{end}}
 						<div class="odm-requirement-overview-note">{{if .RequirementHeritage.IsChange}}沿用原工作事项{{else}}登记时启用版本{{end}}</div>
 					</dd>
 				</div>
 				<div>
-					<dt>行动项</dt>
+					<dt>工作任务</dt>
 					<dd>已确认 {{len .RequirementHeritage.Kept}} 项 · 全部任务 <a href="{{.Link}}?tab=tasks#odm-requirement-tasks">{{.TaskTotal}}</a> 项 · <a href="{{.Link}}?tab=tasks#odm-requirement-skipped">已跳过 {{len .RequirementHeritage.Skipped}} 项</a>
-						<div class="odm-requirement-overview-note">询价项按 BOM 明细拆分为多个任务；手工添加的行动项计入全部任务。</div>
+						<div class="odm-requirement-overview-note">询价项按 BOM 明细拆分为多个任务；手工添加的工作任务计入全部任务。</div>
 					</dd>
 				</div>
 				{{end}}
@@ -124,7 +124,7 @@
 			<div class="odm-layout-main">
 				<div class="ui top attached tabular menu stackable odm-tab-menu">
 					<a class="{{if eq .ActiveTab "content"}}active {{end}}item" href="{{.Link}}?tab=content">{{svg "octicon-note"}} 工作事项内容</a>
-					<a class="{{if eq .ActiveTab "tasks"}}active {{end}}item" href="{{.Link}}?tab=tasks">{{svg "octicon-checklist"}} 行动项{{if .TaskTotal}}（{{.TaskTotal}}）{{end}}</a>
+					<a class="{{if eq .ActiveTab "tasks"}}active {{end}}item" href="{{.Link}}?tab=tasks">{{svg "octicon-checklist"}} 工作任务{{if .TaskTotal}}（{{.TaskTotal}}）{{end}}</a>
 					<a class="{{if eq .ActiveTab "leads"}}active {{end}}item" href="{{.Link}}?tab=leads">{{svg "octicon-link"}} 所属线索{{if gt .LeadTotal 1}}（{{.LeadTotal}}）{{end}}</a>
 					<a class="{{if eq .ActiveTab "followups"}}active {{end}}item" href="{{.Link}}?tab=followups">{{svg "octicon-comment"}} 跟进记录{{if .FollowupTotal}}（{{.FollowupTotal}}）{{end}}</a>
 					<a class="{{if eq .ActiveTab "changes"}}active {{end}}item" href="{{.Link}}?tab=changes">{{svg "octicon-history"}} 变更记录</a>
@@ -160,14 +160,18 @@
 				{{end}}
 				</section>
 
-				{{template "odm/components/attachment_list" (dict "Title" "工作事项附件" "ManageHref" (print (AppSubUrl) "/odm/work-items/" .Requirement.ID "/edit") "HrefPrefix" (print (AppSubUrl) "/odm/work-items/" .Requirement.ID "/attachments/") "Items" .RequirementAttachments "Empty" "暂无工作事项附件，可通过编辑工作事项添加。")}}
+				{{$manageAttachmentsHref := ""}}
+				{{if $.MenuNav.HasPerm "odm:requirement:edit"}}
+					{{$manageAttachmentsHref = print (AppSubUrl) "/odm/work-items/" .Requirement.ID "/edit"}}
+				{{end}}
+				{{template "odm/components/attachment_list" (dict "Title" "工作事项附件" "ManageHref" $manageAttachmentsHref "HrefPrefix" (print (AppSubUrl) "/odm/work-items/" .Requirement.ID "/attachments/") "Items" .RequirementAttachments "Empty" "暂无工作事项附件。")}}
 				</div>
 				{{end}}
 
 				{{if eq .ActiveTab "tasks"}}
 				<div class="ui bottom attached segment" id="odm-requirement-tasks">
-					<div class="odm-panel-header"><h2 class="odm-panel-title" id="odm-requirement-tasks-title">行动项（工作任务）</h2>{{if and .CanAddRequirementTask ($.MenuNav.HasPerm "odm:task:add")}}<a class="ui primary button" href="{{AppSubUrl}}/odm/tasks/new?requirement_id={{.Requirement.ID}}">{{svg "octicon-plus"}} 添加行动项</a>{{end}}</div>
-					<p class="text grey tw-text-sm">新添加的行动项为「计划中」，不会进入处理人的待办；可调整处理人和时间，确认后「正式下达」，任务转为「待处理」并进入处理人的待办。</p>
+					<div class="odm-panel-header"><h2 class="odm-panel-title" id="odm-requirement-tasks-title">工作任务</h2>{{if and .CanAddRequirementTask ($.MenuNav.HasPerm "odm:task:add")}}<a class="ui primary button" href="{{AppSubUrl}}/odm/tasks/new?requirement_id={{.Requirement.ID}}">{{svg "octicon-plus"}} 添加工作任务</a>{{end}}</div>
+					<p class="text grey tw-text-sm">新添加的工作任务为「计划中」，不会进入处理人的待办；可调整处理人和时间，确认后「正式下达」，任务转为「待处理」并进入处理人的待办。</p>
 					{{if .RequirementTasks}}
 						<div class="odm-table-wrap">
 							<table class="ui very basic table">
@@ -193,8 +197,8 @@
 												{{if eq $t.TaskStatus "planned"}}
 													{{if $.MenuNav.HasPerm "odm:task:edit"}}<a class="ui mini basic button" href="{{AppSubUrl}}/odm/tasks/{{$t.ID}}/edit">调整计划</a>{{end}}
 													{{if $t.RequirementNotApproved}}
-														<span class="text orange tw-text-xs">需求未审批通过，暂不能下达</span>
-													{{else if and $t.CanRelease $t.StartCheck (not $t.StartCheck.Ready)}}
+														<span class="text orange tw-text-xs">工作事项未审批通过，暂不能下达</span>
+													{{else if and $t.CanRelease ($.MenuNav.HasPerm "odm:task:release") $t.StartCheck (not $t.StartCheck.Ready)}}
 														<button class="ui mini disabled button" type="button" disabled title="启动条件未满足，暂不能下达">正式下达</button>
 													{{else if and $t.CanRelease ($.MenuNav.HasPerm "odm:task:release")}}
 														<form class="tw-inline" method="post" action="{{AppSubUrl}}/odm/tasks/{{$t.ID}}/release?from=requirement" data-odm-confirm="确定正式下达该任务？下达后进入处理人的待办。">
@@ -210,24 +214,24 @@
 							</table>
 						</div>
 					{{else}}
-						<div class="odm-empty"><div class="odm-empty-title">该工作事项还没有行动项</div><div class="odm-empty-desc">{{if .CanAddRequirementTask}}点击「添加行动项」安排第一项工作。{{else}}工作事项已关闭，不能再添加行动项。{{end}}</div></div>
+						<div class="odm-empty"><div class="odm-empty-title">该工作事项还没有工作任务</div><div class="odm-empty-desc">{{if .CanAddRequirementTask}}{{if $.MenuNav.HasPerm "odm:task:add"}}点击「添加工作任务」安排第一项工作。{{end}}{{else}}工作事项已关闭，不能再添加工作任务。{{end}}</div></div>
 					{{end}}
-					{{template "odm/components/list_pagination" (dict "Pager" .ListPager "Label" "行动项分页")}}
+					{{template "odm/components/list_pagination" (dict "Pager" .ListPager "Label" "工作任务分页")}}
 					<section class="tw-mt-4" id="odm-requirement-skipped" aria-labelledby="odm-requirement-skipped-title">
-						<div class="odm-panel-header"><h3 class="odm-panel-title" id="odm-requirement-skipped-title">已跳过的行动项</h3></div>
+						<div class="odm-panel-header"><h3 class="odm-panel-title" id="odm-requirement-skipped-title">跳过的任务计划</h3></div>
 						{{if and .RequirementHeritage .RequirementHeritage.IsChange}}
 							{{if .RequirementHeritage.Skipped}}
 							<div class="odm-table-wrap">
 								<table class="ui very basic table">
-									<thead><tr><th>行动项</th><th>跳过原因</th></tr></thead>
+									<thead><tr><th>任务名称</th><th>跳过原因</th></tr></thead>
 									<tbody>
 										{{range .SkippedItems}}<tr><td>{{if .Title}}{{.Title}}{{else}}{{.Key}}{{end}}</td><td>{{if .Reason}}{{.Reason}}{{else}}<span class="odm-requirement-empty">未记录原因</span>{{end}}</td></tr>{{end}}
 									</tbody>
 								</table>
 							</div>
-							{{template "odm/components/list_pagination" (dict "Pager" .SkippedPager "Label" "已跳过的行动项分页")}}
+							{{template "odm/components/list_pagination" (dict "Pager" .SkippedPager "Label" "跳过的计划分页")}}
 							{{else}}
-							<p class="odm-requirement-empty">无跳过行动项</p>
+							<p class="odm-requirement-empty">暂无跳过的任务计划</p>
 							{{end}}
 						{{else}}
 							<p class="odm-requirement-empty">新增工作事项登记时未勾选的模板项不生成任务，也不记录原因</p>
@@ -439,16 +443,16 @@
 				</section>
 
 				<section class="ui segment odm-panel odm-requirement-panel">
-					{{template "odm/components/todo_list" (dict "Title" "行动项待办" "Desc" "本工作事项的行动项。" "MoreHref" (print "/odm/work-items/" .Requirement.ID "?tab=tasks") "MoreLabel" "查看行动项" "Items" .DetailTodos "EmptyTitle" "暂无行动项" "EmptyDesc" "本工作事项的行动项会显示在这里。")}}
+					{{template "odm/components/todo_list" (dict "Title" "任务待办" "Desc" "本工作事项的工作任务。" "MoreHref" (print "/odm/work-items/" .Requirement.ID "?tab=tasks") "MoreLabel" "查看工作任务" "Items" .DetailTodos "EmptyTitle" "暂无工作任务" "EmptyDesc" "本工作事项的工作任务会显示在这里。")}}
 				</section>
 				<section class="ui segment odm-panel odm-requirement-panel">
-					{{template "odm/components/calendar" (dict "Title" "日程" "View" .DetailCalendar "NavBase" .CalendarNavBase "Empty" "本月暂无行动项截止日期或预计完成日")}}
+					{{template "odm/components/calendar" (dict "Title" "日程" "View" .DetailCalendar "NavBase" .CalendarNavBase "Empty" "本月暂无任务截止日期或工作事项预计完成日")}}
 				</section>
 				<section class="ui segment odm-panel odm-requirement-panel" aria-labelledby="odm-requirement-status-title">
 					<div class="odm-panel-header"><h2 class="odm-panel-title" id="odm-requirement-status-title">工作事项信息</h2></div>
 					{{if not .RequirementHeritage}}
 					<div class="odm-requirement-side-row">
-						<div class="odm-requirement-side-label">行动项</div>
+						<div class="odm-requirement-side-label">工作任务</div>
 						<div class="odm-requirement-side-value"><a href="{{.Link}}?tab=tasks">{{.TaskTotal}}</a></div>
 					</div>
 					{{end}}

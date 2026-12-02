@@ -2,7 +2,7 @@
 {{template "odm/components/form_style" .}}
 {{template "odm/components/page_header" .}}
 {{template "odm/components/detail_blocks_style" .}}
-<main aria-label="任务详情" class="page-content odm-page odm-engineering-page odm-task-detail odm-compact-detail">
+<main aria-label="工作任务详情" class="page-content odm-page odm-engineering-page odm-task-detail odm-compact-detail">
 	<div class="ui container">
 		{{template "base/alert" .}}
 		{{if .ErrorMsg}}<div class="ui negative message" role="alert">{{.ErrorMsg}}</div>{{end}}
@@ -10,10 +10,10 @@
 			<h1 class="odm-page-head-title">{{.Task.TaskTitle}}</h1>
 			<div class="odm-page-head-actions" aria-label="任务操作">
 				{{if .TaskRequirement}}<a class="ui button" href="{{AppSubUrl}}/odm/work-items/{{.TaskRequirement.ID}}?tab=tasks#odm-requirement-tasks">{{svg "octicon-arrow-left"}} 返回工作事项</a>{{end}}
-				<a class="odm-project-back-link" href="{{.ListReturnURL}}">{{svg "octicon-arrow-left"}} 返回任务列表</a>
+				<a class="odm-project-back-link" href="{{.ListReturnURL}}">{{svg "octicon-arrow-left"}} 返回工作任务列表</a>
 				{{if and .CanReleaseTask .TaskRequirementNotApproved}}
 					{{/* the requirement approval takes precedence over the start conditions */}}
-				{{else if and .CanReleaseTask .TaskStartCheck (not .TaskStartCheck.Ready)}}
+				{{else if and .CanReleaseTask ($.MenuNav.HasPerm "odm:task:release") .TaskStartCheck (not .TaskStartCheck.Ready)}}
 					<button class="ui disabled button" type="button" disabled title="启动条件未满足，暂不能下达">正式下达</button>
 				{{else if and .CanReleaseTask ($.MenuNav.HasPerm "odm:task:release")}}
 					<form method="post" action="{{AppSubUrl}}/odm/tasks/{{.Task.ID}}/release" data-odm-confirm="确定正式下达该任务？下达后进入处理人的待办。">
@@ -55,10 +55,10 @@
 				</div>
 				<div class="ui bottom attached segment odm-task-tab-segment">
 
-				{{if .TaskProcessError}}<div class="ui warning message" role="alert">行动项配置无法读取：{{.TaskProcessError}}</div>{{end}}
+				{{if .TaskProcessError}}<div class="ui warning message" role="alert">任务配置无法读取：{{.TaskProcessError}}</div>{{end}}
 				{{if .TaskProcess}}
 					<div class="ui message odm-task-process" role="note">
-						<div>由行动项模板 v{{.TaskProcess.TemplateVersion}}「{{.TaskProcess.Title}}」生成，按生成时的配置快照执行。</div>
+						<div>由任务模板 v{{.TaskProcess.TemplateVersion}}「{{.TaskProcess.Title}}」生成，按生成时的配置快照执行。</div>
 						{{if .TaskProcess.StartConditions}}<div class="tw-text-sm">启动条件：{{range $i, $c := .TaskProcess.StartConditions}}{{if $i}}，且 {{end}}{{$c.Text}}{{end}}</div>{{end}}
 						{{if or .TaskProcess.CompleteTaskFields .TaskProcess.CompleteRequirementFields}}<div class="tw-text-sm">完成必填：{{range $i, $f := .TaskProcess.CompleteTaskFields}}{{if $i}}、{{end}}任务·{{$f.Label}}{{end}}{{if and .TaskProcess.CompleteTaskFields .TaskProcess.CompleteRequirementFields}}、{{end}}{{range $i, $f := .TaskProcess.CompleteRequirementFields}}{{if $i}}、{{end}}需求·{{$f.Label}}{{end}}</div>{{end}}
 					</div>
@@ -93,7 +93,7 @@
 					</section>
 				{{end}}
 				{{if .IsTaskPlanned}}
-					<div class="ui info message" role="status">该任务处于「计划中」，尚未进入处理人的待办。可调整处理人和时间，{{if .TaskRequirementNotApproved}}需求审批通过后才能正式下达{{else if .CanReleaseTask}}确认后点击「正式下达」{{else}}由需求负责人、任务发起人或管理员正式下达{{end}}。</div>
+					<div class="ui info message" role="status">该任务处于「计划中」，尚未进入处理人的待办。可调整处理人和时间，{{if .TaskRequirementNotApproved}}工作事项审批通过后才能正式下达{{else if and .CanReleaseTask ($.MenuNav.HasPerm "odm:task:release")}}确认后点击「正式下达」{{else}}由有下达权限的人员正式下达{{end}}。</div>
 				{{end}}
 				{{if eq .ActiveTab "info"}}
 					<div class="odm-task-body">

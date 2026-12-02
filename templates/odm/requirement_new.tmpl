@@ -20,7 +20,7 @@
 			</div>
 		</div>
 		<div class="ui attached segment odm-page-head-desc">
-			<p class="odm-page-desc">需求由 AR 或获授权人员整理登记。每条新工作事项必须归属一条线索，客户和机会点从线索取得。分类决定需要填写的内容和行动项。</p>
+			<p class="odm-page-desc">工作事项由 AR 或获授权人员整理登记。每条新工作事项必须归属一条线索，客户和机会点从线索取得。分类决定需要填写的内容与任务计划。</p>
 		</div>
 
 		<form class="ui form odm-project-new-form odm-requirement-new-form" {{if and (not .IsEdit) .ErrorMsg}}data-requirement-posted="1" {{end}}method="post" enctype="multipart/form-data" action="{{AppSubUrl}}/odm/work-items{{if .IsEdit}}/{{.Requirement.ID}}/edit{{end}}">
@@ -136,7 +136,7 @@
 						<label>原工作事项摘要</label>
 						<div class="odm-requirement-readonly-value">
 							<a href="{{AppSubUrl}}/odm/work-items/{{.SelectedSourceRequirement.ID}}" target="_blank" rel="noopener">{{if .SelectedSourceRequirement.RequirementCode}}{{.SelectedSourceRequirement.RequirementCode}} · {{end}}{{.SelectedSourceRequirement.Title}}</a>
-							{{with .SourceRequirementHeritage}}<div class="odm-project-new-help">性质：{{.NatureLabel}} · 分类：{{if $.RequirementCategory}}{{$.RequirementCategory.Name}}{{else}}未分类{{end}} · 行动项模板 {{if .TemplateVersion}}v{{.TemplateVersion}}{{if .TemplateName}}「{{.TemplateName}}」{{end}}{{else}}未保存{{end}}</div>{{end}}
+							{{with .SourceRequirementHeritage}}<div class="odm-project-new-help">性质：{{.NatureLabel}} · 分类：{{if $.RequirementCategory}}{{$.RequirementCategory.Name}}{{else}}未分类{{end}} · 任务模板 {{if .TemplateVersion}}v{{.TemplateVersion}}{{if .TemplateName}}「{{.TemplateName}}」{{end}}{{else}}未保存{{end}}</div>{{end}}
 						</div>
 						<div class="odm-project-new-help">在新窗口打开原工作事项，不影响本页已填写的内容。</div>
 					</div>
@@ -149,7 +149,7 @@
 							{{if .IsEdit}}
 							<div class="odm-project-new-help">工作事项分类创建后不可修改。如选错分类，请关闭该工作事项后按正确分类重新登记。</div>
 							{{else}}
-							<div class="odm-project-new-help">变更工作事项的分类由原工作事项带出，不可修改。需要填写的内容和行动项按原工作事项保存的配置显示和校验。</div>
+							<div class="odm-project-new-help">变更工作事项的分类由原工作事项带出，不可修改。所需内容与任务计划按原工作事项保存的配置显示和校验。</div>
 							{{end}}
 						{{else if .IsChangeRequirement}}
 							<div class="odm-project-new-help">选择原工作事项后将带出分类，且不可修改。</div>
@@ -166,7 +166,7 @@
 					{{if not .IsEdit}}
 					<div class="field">
 						<label>配置版本</label>
-						<div class="odm-requirement-readonly-value">{{if .IsChangeRequirement}}{{if and .SelectedSourceRequirement .SourceRequirementHeritage}}沿用原工作事项：行动项模板 {{if .SourceRequirementHeritage.TemplateVersion}}v{{.SourceRequirementHeritage.TemplateVersion}}{{if .SourceRequirementHeritage.TemplateName}}「{{.SourceRequirementHeritage.TemplateName}}」{{end}}{{else}}未保存{{end}}{{else}}选择原工作事项后，沿用原工作事项保存的填写内容和行动项模板版本。{{end}}{{else}}按所选分类当前启用的配置填写，行动项见下方。{{end}}</div>
+						<div class="odm-requirement-readonly-value">{{if .IsChangeRequirement}}{{if and .SelectedSourceRequirement .SourceRequirementHeritage}}沿用原工作事项：任务模板 {{if .SourceRequirementHeritage.TemplateVersion}}v{{.SourceRequirementHeritage.TemplateVersion}}{{if .SourceRequirementHeritage.TemplateName}}「{{.SourceRequirementHeritage.TemplateName}}」{{end}}{{else}}未保存{{end}}{{else}}选择原工作事项后，沿用原工作事项保存的填写内容和任务模板版本。{{end}}{{else}}按所选分类当前启用的配置填写，任务计划见下方。{{end}}</div>
 						{{if and .LeadStage .LeadStage.ChangeBlocked}}<p class="ui warning message" role="alert">{{.LeadStage.ChangeBlocked}}</p>{{end}}
 					</div>
 					{{end}}
@@ -176,7 +176,7 @@
 			{{if .RequirementBasisPending}}
 			<section class="odm-project-new-card" aria-labelledby="odm-requirement-new-pending">
 				<h2 id="odm-requirement-new-pending">{{svg "octicon-info" 16}} 请先确定登记依据</h2>
-				<p class="odm-project-new-help">{{if not .Form.LeadID}}请先选择所属线索。选定后按线索带入客户和机会点，再填写需求内容和行动项。{{else}}请先选择原工作事项，选定后按原工作事项保存的配置展示需要填写的内容和行动项。{{end}}</p>
+				<p class="odm-project-new-help">{{if not .Form.LeadID}}请先选择所属线索。选定后按线索带入客户和机会点，再填写工作事项内容和任务计划。{{else}}请先选择原工作事项，选定后按原工作事项保存的配置展示需要填写的内容与任务计划。{{end}}</p>
 			</section>
 			{{else}}
 			<section class="odm-project-new-card" aria-labelledby="odm-requirement-new-basic" data-dirty-group="基本信息">
@@ -259,7 +259,7 @@
 			{{if and (not .IsEdit) .InquiryBOM}}
 			<section class="odm-project-new-card" aria-labelledby="odm-requirement-new-bom" data-dirty-group="BOM 选择">
 				<h2 id="odm-requirement-new-bom">{{svg "octicon-package" 16}} 待询价 BOM 明细</h2>
-				<p class="odm-project-new-help">勾选需要询价的 BOM 明细，范围为所属线索绑定的产品仓库中你有权查看的配置版本。保存后，询价类行动项按勾选的 BOM 明细逐条生成任务：每条明细一个任务，标题为「行动项标题-物料名（版本）」；其余行动项不受影响。任务只关联物料询价单：物料已有进行中的询价单时关联该询价单，没有时自动新建一张，同一物料的多条明细共用这一张询价单；报价在询价单中录入。不勾选则不拆分。</p>
+				<p class="odm-project-new-help">勾选需要询价的 BOM 明细，范围为所属线索绑定的产品仓库中你有权查看的配置版本。保存后，询价任务计划按勾选的 BOM 明细逐条生成任务：每条明细一个任务，标题为「任务标题-物料名（版本）」；其余任务按原计划生成。任务只关联物料询价单：物料已有进行中的询价单时关联该询价单，没有时自动新建一张，同一物料的多条明细共用这一张询价单；报价在询价单中录入。不勾选则不拆分。</p>
 				{{if .InquiryBOM.Rows}}
 				<div class="odm-requirement-process-table-wrap">
 				<table class="ui very basic compact table">
@@ -285,45 +285,45 @@
 			{{end}}
 
 			{{if and (not .IsEdit) (or .RequirementProcessSections .ChangeProcessLoadError)}}
-			<section class="odm-project-new-card" aria-labelledby="odm-requirement-new-process" data-dirty-group="行动项" data-requirement-process-card {{if not .IsChangeRequirement}}hidden{{end}}>
-				<h2 id="odm-requirement-new-process">{{svg "octicon-tasklist" 16}} 行动项</h2>
+			<section class="odm-project-new-card" aria-labelledby="odm-requirement-new-process" data-dirty-group="任务计划" data-requirement-process-card {{if not .IsChangeRequirement}}hidden{{end}}>
+				<h2 id="odm-requirement-new-process">{{svg "octicon-tasklist" 16}} 任务计划</h2>
 				{{if .IsChangeRequirement}}
-				<p class="odm-project-new-help">保存工作事项时按原工作事项保存的行动项生成归属于本次变更的「计划中」任务。模板带出的行动项不能删除；取消勾选必须填写跳过原因。点「+」添加手工行动项，点「-」删除该行；可调整顺序、负责人和计划日期；负责人留空时按默认规则分配。启动条件和完成必填字段按原工作事项保存的版本执行。</p>
+				<p class="odm-project-new-help">保存时按原工作事项的任务计划，为本次变更生成「计划中」的工作任务。模板带出的任务可取消勾选，跳过时须填写原因。可手工添加任务，也可调整顺序、负责人和计划日期。负责人留空时按默认规则分配。启动条件和完成必填字段按原工作事项保存的版本执行。</p>
 				{{else}}
-				<p class="odm-project-new-help">保存工作事项时按下列行动项生成「计划中」任务。模板带出的行动项不能删除，可取消勾选不生成；点「+」添加手工行动项，点「-」删除该行；可调整顺序、负责人和计划日期；负责人留空时按默认规则分配。启动条件和完成必填字段按模板执行，生成后不随模板新版本变化。</p>
+				<p class="odm-project-new-help">保存时按勾选的计划生成「计划中」的工作任务。可手工添加任务，也可调整顺序、负责人和计划日期。负责人留空时按默认规则分配。启动条件和完成必填字段按模板执行，生成后不随模板新版本变化。</p>
 				{{end}}
 				{{if .ChangeProcessLoadError}}<p class="ui warning message" role="alert">{{.ChangeProcessLoadError}}</p>{{end}}
 				{{if and .IsChangeRequirement .SourceRequirementHeritage}}
 				<div class="odm-requirement-source-skipped">
-					<div class="odm-project-new-help"><strong>原工作事项登记时跳过、本次不再列出的行动项</strong></div>
+					<div class="odm-project-new-help"><strong>原工作事项已跳过的任务计划</strong></div>
 					{{if .SourceRequirementHeritage.Skipped}}
 					<ul class="odm-requirement-skip-list">
 						{{range .SourceRequirementHeritage.Skipped}}<li>{{if .Title}}{{.Title}}{{else}}{{.Key}}{{end}}：{{if .Reason}}{{.Reason}}{{else}}未记录原因{{end}}</li>{{end}}
 					</ul>
 					{{else}}
-					<p class="odm-project-new-help">原工作事项没有跳过的行动项。</p>
+					<p class="odm-project-new-help">原工作事项没有跳过的任务计划。</p>
 					{{end}}
 				</div>
 				{{end}}
 				{{range .RequirementProcessSections}}
 				<fieldset class="odm-requirement-ext-section" data-requirement-process-category="{{.CategoryID}}" data-process-section data-manual-limit="{{.ManualLimit}}" data-next-manual-index="{{.NextManualIndex}}" {{if ne .CategoryID $.Form.RequirementTypeID}}disabled hidden{{end}}>
-					<legend class="odm-project-new-help">{{if .Name}}{{.Name}} · {{end}}行动项模板 v{{.Version}}</legend>
+					<legend class="odm-project-new-help">{{if .Name}}{{.Name}} · {{end}}任务模板 v{{.Version}}</legend>
 					<input type="hidden" name="process.template_id" value="{{.TemplateID}}">
 					<div class="odm-requirement-process-table-wrap">
 					<table class="ui very basic compact table odm-requirement-process-table">
-						<thead><tr><th>生成</th><th>顺序</th><th>行动项</th><th>负责人</th><th>计划开始</th><th>计划截止</th><th>启动条件 / 完成必填</th></tr></thead>
+						<thead><tr><th>生成</th><th>顺序</th><th>任务名称</th><th>负责人</th><th>计划开始</th><th>计划截止</th><th>启动条件 / 完成必填</th></tr></thead>
 						<tbody data-process-rows>
 						{{$section := .}}
 						{{range .Rows}}
 						<tr {{if .Manual}}data-process-manual-row{{end}}>
 							<td>
 								<input type="hidden" name="process.keys" value="{{.Key}}">
-								{{if .Manual}}<button type="button" class="ui mini basic icon button" data-process-remove title="删除该手工行动项" aria-label="删除该手工行动项">-</button>{{else}}<input type="checkbox" class="odm-requirement-process-check" name="process.include.{{.Key}}" value="1" aria-label="生成 {{.Title}}" data-process-title="{{.Title}}" data-process-include {{if .Include}}checked{{end}}>{{if $.IsChangeRequirement}}<div class="odm-project-new-help" data-process-skip-wrap {{if .Include}}hidden{{end}}><label class="tw-text-xs" for="odm-process-skip-{{.Key}}">跳过原因</label><input id="odm-process-skip-{{.Key}}" type="text" name="process.skip_reason.{{.Key}}" value="{{.SkipReason}}" maxlength="200" placeholder="取消勾选时必填" aria-label="跳过 {{.Title}} 的原因"></div>{{end}}{{end}}
+								{{if .Manual}}<button type="button" class="ui mini basic icon button" data-process-remove title="移除此计划" aria-label="移除此计划">-</button>{{else}}<input type="checkbox" class="odm-requirement-process-check" name="process.include.{{.Key}}" value="1" aria-label="生成 {{.Title}}" data-process-title="{{.Title}}" data-process-include {{if .Include}}checked{{end}}>{{if $.IsChangeRequirement}}<div class="odm-project-new-help" data-process-skip-wrap {{if .Include}}hidden{{end}}><label class="tw-text-xs" for="odm-process-skip-{{.Key}}">跳过原因</label><input id="odm-process-skip-{{.Key}}" type="text" name="process.skip_reason.{{.Key}}" value="{{.SkipReason}}" maxlength="200" placeholder="取消勾选时必填" aria-label="跳过 {{.Title}} 的原因"></div>{{end}}{{end}}
 							</td>
 							<td><input type="number" name="process.order.{{.Key}}" value="{{.SortOrder}}" min="0" max="9999" step="1" aria-label="顺序" class="odm-requirement-process-order"></td>
 							<td>
 								{{if .Manual}}
-								<input type="text" name="process.title.{{.Key}}" value="{{.Title}}" maxlength="100" placeholder="填写标题即添加手工行动项" aria-label="手工行动项标题">
+								<input type="text" name="process.title.{{.Key}}" value="{{.Title}}" maxlength="100" placeholder="填写工作任务标题" aria-label="工作任务标题">
 								<select name="process.type.{{.Key}}" aria-label="任务分类">
 									<option value="">任务分类</option>
 									{{$row := .}}
@@ -348,17 +348,17 @@
 					</table>
 					</div>
 					{{if $.IsChangeRequirement}}<div class="odm-requirement-skip-summary" data-process-skip-summary role="status" aria-live="polite"></div>{{end}}
-					<button type="button" class="ui small basic button" data-process-add {{if ge .ManualCount .ManualLimit}}disabled{{end}}>+ 添加手工行动项</button>
-					<span class="odm-project-new-help">手工行动项最多 {{.ManualLimit}} 项，填写标题和任务分类后生成。</span>
+					<button type="button" class="ui small basic button" data-process-add {{if ge .ManualCount .ManualLimit}}disabled{{end}}>+ 添加工作任务</button>
+					<span class="odm-project-new-help">最多可手工添加 {{.ManualLimit}} 项，填写标题和任务分类后生成。</span>
 					<template data-process-manual-template>
 						<tr data-process-manual-row>
 							<td>
 								<input type="hidden" name="process.keys" value="__KEY__">
-								<button type="button" class="ui mini basic icon button" data-process-remove title="删除该手工行动项" aria-label="删除该手工行动项">-</button>
+								<button type="button" class="ui mini basic icon button" data-process-remove title="移除此计划" aria-label="移除此计划">-</button>
 							</td>
 							<td><input type="number" name="process.order.__KEY__" value="" min="0" max="9999" step="1" aria-label="顺序" class="odm-requirement-process-order"></td>
 							<td>
-								<input type="text" name="process.title.__KEY__" value="" maxlength="100" placeholder="填写手工行动项标题" aria-label="手工行动项标题">
+								<input type="text" name="process.title.__KEY__" value="" maxlength="100" placeholder="填写工作任务标题" aria-label="工作任务标题">
 								<select name="process.type.__KEY__" aria-label="任务分类">
 									<option value="">任务分类</option>
 									{{range .TaskTypes}}<option value="{{.ID}}">{{.Name}}</option>{{end}}
@@ -549,7 +549,7 @@
 	if(nature){
 		nature.addEventListener('change',function(){
 			const target=nature.value==='change'?'原工作事项保存的配置':'当前启用配置';
-			if(!confirmReload('切换工作事项性质会重新打开登记页，并按'+target+'展示字段和行动项。以下已填写内容不会保留：{groups}。确定切换？')){
+			if(!confirmReload('切换工作事项性质会重新打开登记页，并按'+target+'展示字段和任务计划。以下已填写内容不会保留：{groups}。确定切换？')){
 				restore(nature,'new');
 				return;
 			}
@@ -667,7 +667,7 @@
 			});
 			summary.replaceChildren();
 			if(!items.length){
-				summary.textContent='本次没有跳过的行动项。';
+				summary.textContent='本次没有跳过的任务计划。';
 				return;
 			}
 			const head=document.createElement('div');

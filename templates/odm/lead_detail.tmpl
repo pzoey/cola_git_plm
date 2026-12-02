@@ -101,7 +101,7 @@
 				{{if eq .ActiveTab "requirements"}}
 				<div class="ui bottom attached segment" id="lead-requirements">
 					<div class="odm-panel-header">
-						<div><h3 class="odm-panel-title">工作事项</h3><div class="odm-project-panel-hint">归属本线索的需求。一条线索可登记多条独立需求，每条工作事项按分类模板生成各自的行动项</div></div>
+						<div><h3 class="odm-panel-title">工作事项</h3><div class="odm-project-panel-hint">本线索登记的工作事项</div></div>
 						{{if $.MenuNav.HasPerm "odm:requirement:add"}}<a class="ui primary button" href="{{AppSubUrl}}/odm/work-items/new?lead_id={{.Lead.ID}}">{{svg "octicon-plus"}} 登记工作事项</a>{{end}}
 					</div>
 					{{if .LeadRequirements}}
@@ -156,7 +156,7 @@
 				{{if eq .ActiveTab "tasks"}}
 				<div class="ui bottom attached segment" id="lead-tasks">
 					<div class="odm-panel-header">
-						<div><h3 class="odm-panel-title">工作任务</h3><div class="odm-project-panel-hint">本线索各需求的行动项汇总，任务由工作事项分类的行动项模板生成</div></div>
+						<div><h3 class="odm-panel-title">工作任务</h3><div class="odm-project-panel-hint">汇总本线索下各工作事项的工作任务</div></div>
 					</div>
 					{{if .LeadTasks}}
 						<div class="odm-table-wrap">
@@ -178,7 +178,7 @@
 							</table>
 						</div>
 					{{else}}
-						<div class="odm-empty"><div class="odm-empty-title">暂无可查看的工作任务</div><div class="odm-empty-desc">登记工作事项并选择行动项模板后，生成的行动项会汇总到这里。</div></div>
+						<div class="odm-empty"><div class="odm-empty-title">暂无可查看的工作任务</div><div class="odm-empty-desc">本线索的工作事项生成任务后会显示在这里。</div></div>
 					{{end}}
 					{{template "odm/components/list_pagination" (dict "Pager" .ListPager "Label" "工作任务分页")}}
 				</div>
