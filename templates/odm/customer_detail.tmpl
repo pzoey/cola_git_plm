@@ -236,24 +236,7 @@
 {{end}}
 {{end}}
 {{if $.MenuNav.HasPerm "odm:customer:owner-change"}}
-<dialog id="odm-customer-owner-modal" class="modal-dialog odm-customer-dialog" aria-labelledby="odm-customer-owner-modal-title">
-	<div class="header"><span id="odm-customer-owner-modal-title">调整客户负责人</span><button type="button" class="close-modal" aria-label="关闭"></button></div>
-	<form class="ui form" method="post" action="{{AppSubUrl}}/odm/customers/{{.Customer.ID}}/owner">
-		{{.CsrfTokenHtml}}
-		<div class="content">
-			<div class="odm-customer-dialog-context">{{.Customer.CustomerName}} · {{.Customer.CustomerCode}}</div>
-			<div class="field">
-				<label>客户负责人</label>
-				<select name="owner_id" class="ui fluid search dropdown">
-					<option value="0" {{if eq .Customer.OwnerID 0}}selected{{end}}>暂未分配</option>
-					{{if .CustomerOwnerUnavailable}}<option value="{{.Customer.OwnerID}}" selected>原负责人账号不可用，请重新分配</option>{{end}}
-					{{range .CustomerUsers}}<option value="{{.ID}}" {{if eq $.Customer.OwnerID .ID}}selected{{end}}>{{if .FullName}}{{.FullName}} · {{end}}{{.Name}}</option>{{end}}
-				</select>
-			</div>
-		</div>
-		<div class="actions"><button type="button" class="ui cancel button">取消</button><button type="submit" class="ui primary button">保存负责人</button></div>
-	</form>
-</dialog>
+{{template "odm/components/owner_picker" (dict "ID" "odm-customer-owner-modal" "Title" "调整客户负责人" "Context" (print .Customer.CustomerName " · " .Customer.CustomerCode) "Label" "负责人" "Action" (print AppSubUrl "/odm/customers/" .Customer.ID "/owner") "Csrf" .CsrfTokenHtml "KeepTeam" true "Submit" "保存负责人")}}
 {{end}}
 {{template "base/footer" .}}
 

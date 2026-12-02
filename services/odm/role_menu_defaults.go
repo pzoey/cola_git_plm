@@ -184,6 +184,8 @@ var highRiskButtonPerms = map[string]bool{
 	"odm:lead:delete":             true,
 	"odm:task:release":            true,
 	"odm:customer:owner-change":   true,
+	"odm:lead:owner-change":       true,
+	"odm:project:owner-change":    true,
 	"odm:product:release-approve": true,
 	"odm:material:album-delete":   true,
 	"odm:customer:status":         true,

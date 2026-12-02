@@ -195,11 +195,19 @@
 						<label for="odm-lead-close">预计成交时间</label>
 						<input id="odm-lead-close" type="date" name="expected_close_at" value="{{.FormExpectedCloseAt}}">
 					</div>
+					{{if .IsEdit}}
+					<div class="field">
+						<label>负责人</label>
+						<div class="odm-form-static">{{if .FormOwnerName}}{{.FormOwnerName}}{{else}}未设置{{end}}</div>
+						<div class="odm-project-new-help">负责人请在线索详情页用「调整负责人」按钮变更。</div>
+					</div>
+					{{else}}
 					<div class="required field">
 						<label for="odm-lead-owner">负责人</label>
 						<input id="odm-lead-owner" type="text" name="owner_name" value="{{.FormOwnerName}}" required>
 						<div class="odm-project-new-help">填写系统用户名，默认由当前用户担任负责人。</div>
 					</div>
+					{{end}}
 				</div>
 			</section>
 

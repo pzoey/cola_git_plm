@@ -7,7 +7,11 @@ data attributes instead and this script binds them by delegation:
 - data-odm-batch on a list batch form: row checkboxes name="ids" form="<id>",
   data-odm-select-all="<id>" ticks the page, data-odm-batch-count shows the count
 - data-odm-columns on the column settings form: data-odm-col-move="top|up|down|bottom"
-  reorders rows immediately; hidden pos_* fields are updated to match */}}
+  reorders rows immediately; hidden pos_* fields are updated to match
+- data-odm-batch-requires="<form id>" on a button: refuse the click until a row is ticked
+- data-odm-owner-dialog (odm/components/owner_picker): data-odm-owner-search loads the
+  active people list, a picked row fills data-odm-owner-value, data-odm-owner-submit
+  refuses to submit before a person is picked */}}
 <script nonce="{{ctx.CspScriptNonce}}">
 (function () {
 	if (window.odmCspEventsBound) return;
@@ -29,7 +33,6 @@ data attributes instead and this script binds them by delegation:
 			const ticked = form ? Array.from(form.elements).filter(function (el) { return el.name === 'ids' && el.checked; }).length : 0;
 			let problem = '';
 			if (ticked === 0) problem = '请先勾选要处理的记录';
-			else if (batchButton.hasAttribute('data-odm-batch-needs-user') && form.elements.namedItem('user_name') && !form.elements.namedItem('user_name').value.trim()) problem = '请先填写人员账号';
 			if (problem) {
 				window.alert(problem);
 				event.preventDefault();
@@ -128,6 +131,117 @@ data attributes instead and this script binds them by delegation:
 			sync(form);
 		});
 		document.querySelectorAll('form[data-odm-columns]').forEach(sync);
+	})();
+	document.addEventListener('click', function (event) {
+		const target = event.target instanceof Element ? event.target : null;
+		const opener = target && target.closest('[data-odm-batch-requires]');
+		if (!opener) return;
+		const form = document.getElementById(opener.getAttribute('data-odm-batch-requires'));
+		const ticked = form ? Array.from(form.elements).filter(function (el) { return el.name === 'ids' && el.checked; }).length : 0;
+		if (ticked === 0) {
+			window.alert('请先勾选要处理的记录');
+			event.preventDefault();
+			event.stopImmediatePropagation();
+		}
+	}, true);
+	(function bindOwnerPicker() {
+		if (window.odmOwnerPickerBound) return;
+		window.odmOwnerPickerBound = true;
+		const timers = new WeakMap();
+		const parts = function (dialog) {
+			return {
+				search: dialog.querySelector('[data-odm-owner-search]'),
+				value: dialog.querySelector('[data-odm-owner-value]'),
+				chosen: dialog.querySelector('[data-odm-owner-chosen]'),
+				results: dialog.querySelector('[data-odm-owner-results]'),
+			};
+		};
+		const labelOf = function (item) {
+			let label = item.full_name ? item.full_name + '（' + item.name + '）' : item.name;
+			if (item.department_name) label += ' · ' + item.department_name;
+			return label;
+		};
+		const render = function (dialog, items, message) {
+			const p = parts(dialog);
+			if (!p.results) return;
+			p.results.replaceChildren();
+			if (message || !items.length) {
+				const li = document.createElement('li');
+				li.className = 'odm-owner-dialog-empty';
+				li.textContent = message || '未找到在职且账号可用的人员';
+				p.results.append(li);
+				return;
+			}
+			items.forEach(function (item) {
+				const li = document.createElement('li');
+				const button = document.createElement('button');
+				button.type = 'button';
+				button.className = 'odm-owner-dialog-option';
+				button.setAttribute('data-odm-owner-pick', String(item.id));
+				button.setAttribute('aria-pressed', p.value && p.value.value === String(item.id) ? 'true' : 'false');
+				button.textContent = labelOf(item);
+				li.append(button);
+				p.results.append(li);
+			});
+		};
+		const search = function (dialog) {
+			const p = parts(dialog);
+			if (!p.search) return;
+			const url = p.search.getAttribute('data-odm-owner-search') + '?q=' + encodeURIComponent(p.search.value.trim());
+			fetch(url, {headers: {Accept: 'application/json'}, credentials: 'same-origin'}).then(function (resp) {
+				return resp.json().then(function (data) {
+					if (!resp.ok) throw new Error(data && data.errorMessage ? data.errorMessage : '人员加载失败');
+					return data;
+				});
+			}).then(function (data) {
+				render(dialog, Array.isArray(data.items) ? data.items : [], '');
+			}).catch(function (err) {
+				render(dialog, [], err && err.message ? err.message : '人员加载失败');
+			});
+		};
+		document.addEventListener('input', function (event) {
+			const input = event.target instanceof Element ? event.target.closest('[data-odm-owner-search]') : null;
+			const dialog = input && input.closest('[data-odm-owner-dialog]');
+			if (!dialog) return;
+			window.clearTimeout(timers.get(dialog));
+			timers.set(dialog, window.setTimeout(function () { search(dialog); }, 250));
+		});
+		document.addEventListener('click', function (event) {
+			const target = event.target instanceof Element ? event.target : null;
+			if (!target) return;
+			const opener = target.closest('.show-modal[data-modal]');
+			if (opener) {
+				const dialog = document.querySelector(opener.getAttribute('data-modal'));
+				if (dialog && dialog.hasAttribute('data-odm-owner-dialog')) {
+					const p = parts(dialog);
+					if (p.results && !p.results.children.length) search(dialog);
+					window.setTimeout(function () { if (p.search) p.search.focus(); }, 50);
+				}
+				return;
+			}
+			const pick = target.closest('[data-odm-owner-pick]');
+			if (pick) {
+				const dialog = pick.closest('[data-odm-owner-dialog]');
+				const p = dialog ? parts(dialog) : null;
+				if (!p || !p.value) return;
+				p.value.value = pick.getAttribute('data-odm-owner-pick');
+				if (p.chosen) p.chosen.textContent = '已选择：' + pick.textContent;
+				p.results.querySelectorAll('[data-odm-owner-pick]').forEach(function (el) {
+					el.setAttribute('aria-pressed', el === pick ? 'true' : 'false');
+				});
+				return;
+			}
+			const submit = target.closest('[data-odm-owner-submit]');
+			if (submit) {
+				const dialog = submit.closest('[data-odm-owner-dialog]');
+				const p = dialog ? parts(dialog) : null;
+				if (p && p.value && !p.value.value) {
+					window.alert('请先在列表中选择人员');
+					event.preventDefault();
+					event.stopImmediatePropagation();
+				}
+			}
+		}, true);
 	})();
 	document.addEventListener('change', function (event) {
 		const select = event.target;

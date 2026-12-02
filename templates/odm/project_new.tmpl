@@ -47,9 +47,15 @@
  </div>
  <div id="odm-new-project-brand-hint" class="odm-project-new-help">必须选择属于当前客户的品牌。已有机会点若尚未填写品牌，编辑时需要补全。</div>
  </div>
- <div class="field"><label>机会点负责人{{if not .IsEdit}} *{{end}}</label>
- <input name="owner_name" value="{{.Form.OwnerName}}" required><div class="odm-project-new-help">{{if .IsEdit}}填写系统用户名，负责人同步加入机会点团队。{{else}}填写系统用户名，默认当前用户。{{end}}</div>
+ {{if .IsEdit}}
+ <div class="field"><label>机会点负责人</label>
+ <div class="odm-form-static">{{if .ProjectOwnerName}}{{.ProjectOwnerName}}{{else}}未设置{{end}}</div><div class="odm-project-new-help">负责人请在机会点详情页用「调整负责人」按钮变更，可选择原负责人是否保留在团队中。</div>
  </div>
+ {{else}}
+ <div class="field"><label>机会点负责人 *</label>
+ <input name="owner_name" value="{{.Form.OwnerName}}" required><div class="odm-project-new-help">填写系统用户名，默认当前用户。</div>
+ </div>
+ {{end}}
  <div class="field"><label>机会点类型</label><select name="project_type_id">
  <option value="0">未分类</option>
  {{range .ProjectTypes}}{{if or (eq .Status "enabled") (eq $.Form.ProjectTypeID .ID)}}<option value="{{.ID}}" {{if eq $.Form.ProjectTypeID .ID}}selected{{end}}>{{.Name}}{{if ne .Status "enabled"}}（已停用）{{end}}</option>{{end}}{{end}}

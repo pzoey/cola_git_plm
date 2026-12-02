@@ -61,6 +61,13 @@
 					</div>
 				</div>
 
+				{{if .Customer}}
+				<div class="field">
+					<label>客户负责人</label>
+					<div class="odm-form-static">{{if .CustomerOwnerName}}{{.CustomerOwnerName}}{{else}}暂未分配{{end}}</div>
+					<div class="odm-form-hint">负责人请在客户详情页用「调整负责人」按钮变更。</div>
+				</div>
+				{{else}}
 				<div class="field">
 					<label for="odm-customer-owner">客户负责人</label>
 					<select id="odm-customer-owner" name="owner_id" class="ui search dropdown">
@@ -70,6 +77,7 @@
 					</select>
 					<div class="odm-form-hint">选择有效的系统人员，负责该客户的业务跟进。</div>
 				</div>
+				{{end}}
 
 				<div class="field">
 					<label for="odm-customer-address">地址</label>

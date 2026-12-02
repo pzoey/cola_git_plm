@@ -419,12 +419,14 @@ func LeadUpdate(ctx *context.Context) {
 		return
 	}
 	input := readLeadFields(ctx)
-	ownerName := ctx.FormTrim("owner_name")
-	ownerID, err := odm_service.ResolveBusinessOwner(ctx, ownerName, lead.OwnerID, lead.OwnerID)
-	if err == nil {
-		input.OwnerID = ownerID
-		err = odm_service.UpdateLead(ctx, ctx.Doer, id, input)
+	// The owner is changed only through the owner change dialog
+	// (odm:lead:owner-change); the edit form keeps it.
+	ownerName := ""
+	if owner, ownerErr := user_model.GetUserByID(ctx, lead.OwnerID); ownerErr == nil {
+		ownerName = owner.Name
 	}
+	input.OwnerID = lead.OwnerID
+	err = odm_service.UpdateLead(ctx, ctx.Doer, id, input)
 	if err != nil {
 		ctx.Data["ErrorMsg"] = err.Error()
 		renderLeadFields(ctx, lead, input, ownerName)

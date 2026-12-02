@@ -15,7 +15,8 @@
 - **列表筛选、分页和返回。** 筛选用 GET 表单，不带 `page` 字段，搜索或清除后回到第 1 页。翻页由 `base/paginate` 保留其余查询参数。列表处理函数调用 `rememberListQuery`，详情处理函数调用 `assignListReturnURL`，详情页的返回链接用 `.ListReturnURL`，从详情回到列表时保留原来的筛选和页码。
 - **空状态。** 列表区分三种情况：当前页越界（给「返回第一页」）、有筛选无结果（给「清除搜索」）、本来没有数据（可给新建入口）。待办、日历、附件和跟进都要有空状态文字。
 - **字号与界面大小。** 新写的 ODM 字号和列表行距写成 `calc(N * var(--odm-px))`，N 为原像素值。`--odm-px` 由 `density_style` 定义，大号为 `1px`，中号、小号按比例缩小。
-- **批量与导出。** 勾选、全选、计数和未勾选提示由 `csp_events` 绑定（`data-odm-batch`、`data-odm-select-all`、`data-odm-batch-count`），页面不写脚本。批量路由复用对应的单条按钮权限和单条服务，逐条校验数据权限；失败原因只在 Flash 里列前 5 条。
+- **批量与导出。** 勾选、全选、计数和未勾选提示由 `csp_events` 绑定（`data-odm-batch`、`data-odm-select-all`、`data-odm-batch-count`；打开选人弹窗的按钮写 `data-odm-batch-requires="odm-batch-form"`，未勾选时拦下），页面不写脚本。
+- **调整负责人统一「点按钮→弹窗选人」。** 客户、线索、机会点的负责人和任务处理人，单条和批量都用 `owner_picker`；编辑表单里负责人只读显示，新建表单保持原样。选人脚本在 `csp_events`（`data-odm-owner-*`），不写内联事件。批量路由复用对应的单条按钮权限和单条服务，逐条校验数据权限；失败原因只在 Flash 里列前 5 条。
 - **维护。** 新增或修改组件，同一次提交里更新本规范和样板页（`templates/admin/odm/ui_kit.tmpl` 及 `routers/web/odm/ui_kit_admin.go` 的示例数据）。
 
 ## 2 组件清单
@@ -34,7 +35,8 @@
 | `list_empty` | 列表空状态 | `Icon`、`Title`、`Desc`；可选 `ActionHref`/`ActionLabel`/`ActionIcon` 主操作，`SecondaryHref`/`SecondaryLabel` 次操作 | `{{template "odm/components/list_empty" (dict "Icon" "octicon-people" "Title" "暂无客户" "Desc" "…" "SecondaryHref" .ListClearURL "SecondaryLabel" "清除搜索")}}` | 同上 7 个列表 |
 | `list_pagination` | 表格底部分页，总页数大于 1 才显示 | 页面上下文里的 `.Page`（`context.NewPagerBuilder(ctx)…Build()`）；可选 `.ListPaginationLabel` | `{{template "odm/components/list_pagination" .}}` | 同上 7 个列表 |
 | `list_columns` | 列设置：勾选要显示的列，每列右侧用置顶、上移、下移、置底四个按钮立即调整顺序，可恢复默认。列偏好是个人显示偏好，存 `user_setting` 的 `odm.list.<code>.columns`，提交到 `POST /odm/list-columns/{code}`，不登记按钮 | 页面上下文里的 `.ListColumns`（`odm_service.ResolveListColumns` 的结果，处理函数调用 `publishListTools` 发布）。表头写 `{{range .ListColumns.Visible}}<th>{{.Label}}</th>{{end}}`；单元格在 `range` 里按 `.Key` 写富内容，其余列写 `{{$v := call $c.Text $item}}` | 放在 `odm-list-toolbar-actions` 第一项：`{{template "odm/components/list_columns" .}}` | 客户库、物料库、线索、工作任务、订单管理 |
-| `list_batch` | 批量操作条：勾选计数、人员账号输入、批量按钮、「导出所选」「导出全部筛选结果」。只处理当前页勾选的记录，单次最多 200 条；导出全部最多 5000 条 | 页面上下文里的 `.ListBatch`（`publishListTools` 按按钮权限过滤后发布；没有可用操作时为空，页面不显示勾选列）。行勾选框写 `<input type="checkbox" name="ids" value="…" form="odm-batch-form">`，表头全选框写 `data-odm-select-all="odm-batch-form"`，都包在 `{{if $.ListBatch}}` 里 | 放在工具栏 `</div>` 之后：`{{template "odm/components/list_batch" .}}` | 客户库、物料库、线索、工作任务、订单管理（仅导出） |
+| `list_batch` | 批量操作条：勾选计数、批量按钮、「导出所选」「导出全部筛选结果」。需要选人的操作（调整负责人、指派处理人）点按钮后弹出 `owner_picker` 选人，不再在操作条里输入账号。只处理当前页勾选的记录，单次最多 200 条；导出全部最多 5000 条 | 页面上下文里的 `.ListBatch`（`publishListTools` 或只发布批量条的 `publishListBatch` 按按钮权限过滤后发布；没有可用操作时为空，页面不显示勾选列）。行勾选框写 `<input type="checkbox" name="ids" value="…" form="odm-batch-form">`，表头全选框写 `data-odm-select-all="odm-batch-form"`，都包在 `{{if $.ListBatch}}` 里 | 放在工具栏 `</div>` 之后：`{{template "odm/components/list_batch" .}}` | 客户库、物料库、线索、机会点（仅调整负责人）、工作任务、订单管理（仅导出） |
+| `owner_picker` | 负责人/处理人变更弹窗（点按钮→弹窗选人）。搜索框按姓名、用户名或邮箱查 `/odm/people/search`，只列在职、账号启用且允许登录的个人账号；选中后才能提交。可带「原负责人保留为团队人员」选项（默认勾选） | `dict`：`ID`、`Title`、`Context`（可选）、`Label`（如「负责人」「处理人」）、`Action`、`Submit`；单条用法传 `Csrf`（弹窗自带隐藏表单），批量用法传 `Form "odm-batch-form"`；`KeepTeam true` 显示保留选项，提交字段为 `owner_id`、`keep_in_team` | 打开按钮写 `class="show-modal" data-modal="#<ID>"`，弹窗放在页面末尾：`{{template "odm/components/owner_picker" (dict …)}}` | 客户、线索、机会点详情的「调整负责人」，任务详情的「指派任务/调整处理人」，以及上述列表的批量操作 |
 
 ### 详情
 
@@ -83,7 +85,8 @@
 | 同上 | `assignListReturnURL(ctx, path, cookie)` | 详情处理函数里调用，设置 `ListReturnURL`。 |
 | 同上 | `listReturnCookie*` 常量 | 每个列表一个 cookie，如 `odm_list_customers`。新列表在这里加常量。 |
 | `routers/web/odm/list_tools.go` | `publishListTools(ctx, code, basePath, actions...)` | 列表处理函数里调用。发布 `ListColumns` 和 `ListBatch`；按钮按各自的 `perm` 过滤，持有 `odm:<code>:export` 时加导出按钮。 |
-| 同上 | `runListBatch(ctx, listPath, verb, apply)`、`listBatchIDs`、`batchUserOrBack` | 批量路由：读取 `ids`（最多 200），逐条调用单条服务，汇总成功数和前 5 条失败原因，回到原列表。 |
+| 同上 | `runListBatch(ctx, listPath, verb, apply)`、`listBatchIDs`、`batchOwnerOrBack` | 批量路由：读取 `ids`（最多 200），逐条调用单条服务，汇总成功数和前 5 条失败原因，回到原列表。`batchOwnerOrBack` 读取弹窗选中的 `owner_id`，人员是否在职可用由服务逐条再校验。 |
+| 同上 | `listBatchAction{Picker, PickerLabel, KeepTeam}` | 需要选人的批量按钮：`Picker` 为真时按钮打开 `owner_picker`，`KeepTeam` 加「保留为团队人员」选项。 |
 | `routers/web/odm/list_export.go` | `exportList(ctx, code, listPath, title, loader)` | 「导出所选」（POST，重新取同一页同一筛选，再按勾选过滤）和「导出全部筛选结果」（GET，最多 5000 条）。只导出当前账号可见的列。 |
 | 同上 | `showListImport`、`listImportTemplate`、`runListImport` | 导入页、导入模板下载和导入执行。有效行直接导入，未导入的行在页面列出行号和原因。 |
 | `services/odm/list_columns.go` | `registerListColumns`、`ResolveListColumns`、`SaveListColumnPreference` | 列定义（`Key`、`Label`、`Default`、`Fixed`、`Perm` 列权限、`Text` 导出文本）、权限过滤和个人列偏好。 |

@@ -7,7 +7,6 @@ import (
 	"context"
 	"fmt"
 	"strings"
-	"time"
 	"unicode/utf8"
 
 	"gitea.dev/models/db"
@@ -227,7 +226,8 @@ func SaveProjectType(ctx context.Context, id int64, name, status string, sortOrd
 }
 
 // UpdateProjectMainInfo only changes the existing project's business fields.
-// Owner/team-leader synchronization follows project creation; lifecycle and source relationships remain separate.
+// The owner is not changed here; the team leader row is kept in step with the
+// current owner. Lifecycle and source relationships remain separate.
 func UpdateProjectMainInfo(ctx context.Context, doer *user_model.User, id int64, input CreateProjectInput) error {
 	if err := EnsureBusinessWritable(ctx, "project", id); err != nil {
 		return err
@@ -266,10 +266,9 @@ func UpdateProjectMainInfo(ctx context.Context, doer *user_model.User, id int64,
 	if !start.IsZero() && !end.IsZero() && end.Before(start) {
 		return fmt.Errorf("计划结束日期不能早于开始日期")
 	}
-	ownerID, err := ResolveBusinessOwner(ctx, input.OwnerName, project.OwnerID, project.OwnerID)
-	if err != nil {
-		return err
-	}
+	// The owner is changed only through the owner change dialog
+	// (ChangeProjectOwner, odm:project:owner-change); the edit form keeps it.
+	ownerID := project.OwnerID
 	// The edit form does not move an opportunity between customers. A different
 	// customer in the payload is rejected instead of silently mixed with the
 	// brand, so the brand is always validated against the stored customer.
@@ -332,24 +331,6 @@ func UpdateProjectMainInfo(ctx context.Context, doer *user_model.User, id int64,
 		).Update(project); err != nil {
 			return err
 		}
-		team := new(odm_model.ProjectTeam)
-		has, err := db.GetEngine(ctx).Where("project_id = ?", id).Get(team)
-		if err != nil {
-			return err
-		}
-		if !has {
-			return fmt.Errorf("机会点团队不存在，无法同步负责人")
-		}
-		memberExists, err := db.GetEngine(ctx).Where("project_team_id = ? AND user_id = ?", team.ID, ownerID).Exist(new(odm_model.ProjectTeamMember))
-		if err != nil {
-			return err
-		}
-		if !memberExists {
-			if _, err := db.GetEngine(ctx).Insert(&odm_model.ProjectTeamMember{ProjectTeamID: team.ID, UserID: ownerID, TeamRole: "leader", JoinedAt: time.Now()}); err != nil {
-				return err
-			}
-		}
-		_, err = db.GetEngine(ctx).ID(team.ID).Cols("team_leader_id").Update(&odm_model.ProjectTeam{TeamLeaderID: ownerID})
-		return err
+		return syncProjectTeamOwner(ctx, id, ownerID, ownerID, true)
 	})
 }

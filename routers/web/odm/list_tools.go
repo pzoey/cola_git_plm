@@ -10,7 +10,7 @@ import (
 	"strconv"
 	"strings"
 
-	user_model "gitea.dev/models/user"
+	odm_model "gitea.dev/models/odm"
 	"gitea.dev/modules/setting"
 	"gitea.dev/services/context"
 	odm_service "gitea.dev/services/odm"
@@ -25,23 +25,26 @@ const listExportMax = 5000
 
 // listBatchAction is one button of the batch bar.
 type listBatchAction struct {
-	Label     string
-	Action    string // POST URL
-	Confirm   string
-	Name      string // optional submit value name, e.g. status
-	Value     string
-	NeedsUser bool // shows the person input of the bar
-	UserLabel string
-	Danger    bool
-	perm      string
+	Label   string
+	Action  string // POST URL
+	Confirm string
+	Name    string // optional submit value name, e.g. status
+	Value   string
+	// Picker opens the owner change dialog (odm/components/owner_picker)
+	// instead of submitting at once; PickerLabel names the person, for
+	// example「负责人」or「处理人」, and KeepTeam adds the「保留为团队人员」option.
+	Picker      bool
+	PickerLabel string
+	KeepTeam    bool
+	DialogID    string
+	Danger      bool
+	perm        string
 }
 
 // listBatch is published as ListBatch for odm/components/list_batch. A list
 // without any permitted action gets no batch bar and no checkbox column.
 type listBatch struct {
-	Actions   []*listBatchAction
-	NeedsUser bool
-	UserLabel string
+	Actions []*listBatchAction
 	// Export links, filled when the caller holds the export button.
 	ExportSelectedURL string
 	ExportAllURL      string
@@ -56,18 +59,21 @@ func (b *listBatch) Show() bool {
 // publishListTools publishes the column set and the batch bar of a list page.
 func publishListTools(ctx *context.Context, code, basePath string, actions ...*listBatchAction) *listBatch {
 	ctx.Data["ListColumns"] = odm_service.ResolveListColumns(ctx, ctx.Doer, code, func(perm string) bool { return hasPerm(ctx, perm) })
-	batch := &listBatch{UserLabel: "负责人账号", ExportMax: listExportMax}
-	for _, action := range actions {
+	return publishListBatch(ctx, code, basePath, actions...)
+}
+
+// publishListBatch publishes only the batch bar, for a list page whose columns
+// are not configurable (the opportunity list).
+func publishListBatch(ctx *context.Context, code, basePath string, actions ...*listBatchAction) *listBatch {
+	batch := &listBatch{ExportMax: listExportMax}
+	for i, action := range actions {
 		if action.perm != "" && !hasPerm(ctx, action.perm) {
 			continue
 		}
-		batch.Actions = append(batch.Actions, action)
-		if action.NeedsUser {
-			batch.NeedsUser = true
-			if action.UserLabel != "" {
-				batch.UserLabel = action.UserLabel
-			}
+		if action.Picker && action.DialogID == "" {
+			action.DialogID = fmt.Sprintf("odm-batch-picker-%d", i)
 		}
+		batch.Actions = append(batch.Actions, action)
 	}
 	if exportPerm := "odm:" + code + ":export"; odm_service.IsRegisteredPerms(exportPerm) && hasPerm(ctx, exportPerm) {
 		// The ticked rows are exported from the same page with the same filters.
@@ -202,30 +208,17 @@ func runListBatch(ctx *context.Context, listPath, verb string, apply func(id int
 	ctx.RedirectToCurrentSite(back, fallback)
 }
 
-// batchUser resolves the person typed in the batch bar.
-func batchUser(ctx *context.Context) (*user_model.User, error) {
-	name := ctx.FormTrim("user_name")
-	if name == "" {
-		return nil, errors.New("请填写人员账号")
-	}
-	user, err := user_model.GetIndividualUserByName(ctx, name)
-	if err != nil {
-		if user_model.IsErrUserNotExist(err) {
-			return nil, errors.New("人员不存在，请填写系统用户名")
-		}
-		return nil, err
-	}
-	return user, nil
-}
-
-func batchUserOrBack(ctx *context.Context, listPath string) *user_model.User {
-	user, err := batchUser(ctx)
-	if err != nil {
-		ctx.Flash.Error(err.Error())
+// batchOwnerOrBack reads the person chosen in the owner change dialog of the
+// batch bar. It only parses the id; every row is checked again by the service
+// (active, allowed to sign in and still employed).
+func batchOwnerOrBack(ctx *context.Context, listPath string) int64 {
+	id, err := strconv.ParseInt(ctx.FormTrim("owner_id"), 10, 64)
+	if err != nil || id <= 0 {
+		ctx.Flash.Error("请在弹窗中选择人员")
 		ctx.RedirectToCurrentSite(ctx.FormString("redirect_to"), setting.AppSubURL+listPath)
-		return nil
+		return 0
 	}
-	return user
+	return id
 }
 
 // ---- customer ----
@@ -233,7 +226,7 @@ func batchUserOrBack(ctx *context.Context, listPath string) *user_model.User {
 func customerBatchActions() []*listBatchAction {
 	base := setting.AppSubURL + "/odm/customers/batch/"
 	return []*listBatchAction{
-		{Label: "调整负责人", Action: base + "owner", NeedsUser: true, perm: "odm:customer:owner-change"},
+		{Label: "调整负责人", Action: base + "owner", Picker: true, PickerLabel: "负责人", KeepTeam: true, perm: "odm:customer:owner-change"},
 		{Label: "停用", Action: base + "status", Name: "status", Value: "disabled", Confirm: "确定停用选中的客户？", perm: "odm:customer:status"},
 		{Label: "删除", Action: base + "delete", Confirm: "确定删除选中的客户？被机会点或工作事项引用的客户不会删除。", Danger: true, perm: "odm:customer:delete"},
 	}
@@ -265,16 +258,17 @@ func CustomerBatchStatus(ctx *context.Context) {
 }
 
 func CustomerBatchOwner(ctx *context.Context) {
-	owner := batchUserOrBack(ctx, "/odm/customers")
-	if owner == nil {
+	ownerID := batchOwnerOrBack(ctx, "/odm/customers")
+	if ownerID == 0 {
 		return
 	}
+	keep := ctx.FormString("keep_in_team") != ""
 	runListBatch(ctx, "/odm/customers", "调整负责人", func(id int64) (string, error) {
 		c, err := odm_service.GetCustomerForUser(ctx, ctx.Doer, id)
 		if err != nil {
 			return "", errors.New("客户不存在或无权查看")
 		}
-		err = odm_service.SetCustomerOwner(ctx, ctx.Doer, id, owner.ID)
+		err = odm_service.ChangeCustomerOwner(ctx, ctx.Doer, id, ownerID, keep)
 		if errors.Is(err, odm_service.ErrCustomerTeamPermission) {
 			err = errors.New("无权调整该客户的负责人")
 		}
@@ -322,7 +316,7 @@ func MaterialBatchDelete(ctx *context.Context) {
 func leadBatchActions() []*listBatchAction {
 	base := setting.AppSubURL + "/odm/leads/batch/"
 	return []*listBatchAction{
-		{Label: "调整负责人", Action: base + "owner", NeedsUser: true, perm: "odm:lead:edit"},
+		{Label: "调整负责人", Action: base + "owner", Picker: true, PickerLabel: "负责人", perm: "odm:lead:owner-change"},
 		{Label: "删除", Action: base + "delete", Confirm: "确定删除选中的线索？仅负责人和创建人可删除，已关联工作任务的线索不会删除。", Danger: true, perm: "odm:lead:delete"},
 	}
 }
@@ -346,8 +340,8 @@ func LeadBatchDelete(ctx *context.Context) {
 }
 
 func LeadBatchOwner(ctx *context.Context) {
-	owner := batchUserOrBack(ctx, "/odm/leads")
-	if owner == nil {
+	ownerID := batchOwnerOrBack(ctx, "/odm/leads")
+	if ownerID == 0 {
 		return
 	}
 	runListBatch(ctx, "/odm/leads", "调整负责人", func(id int64) (string, error) {
@@ -355,7 +349,7 @@ func LeadBatchOwner(ctx *context.Context) {
 		if name == "" {
 			return "", errors.New("线索不存在或无权查看")
 		}
-		return name, odm_service.SetLeadOwner(ctx, ctx.Doer, id, owner.ID)
+		return name, odm_service.SetLeadOwner(ctx, ctx.Doer, id, ownerID)
 	})
 }
 
@@ -363,13 +357,13 @@ func LeadBatchOwner(ctx *context.Context) {
 
 func taskBatchActions() []*listBatchAction {
 	return []*listBatchAction{
-		{Label: "指派处理人", Action: setting.AppSubURL + "/odm/tasks/batch/assign", NeedsUser: true, UserLabel: "处理人账号", perm: "odm:task:assign"},
+		{Label: "指派处理人", Action: setting.AppSubURL + "/odm/tasks/batch/assign", Picker: true, PickerLabel: "处理人", perm: "odm:task:assign"},
 	}
 }
 
 func TaskBatchAssign(ctx *context.Context) {
-	assignee := batchUserOrBack(ctx, "/odm/tasks")
-	if assignee == nil {
+	assigneeID := batchOwnerOrBack(ctx, "/odm/tasks")
+	if assigneeID == 0 {
 		return
 	}
 	runListBatch(ctx, "/odm/tasks", "指派", func(id int64) (string, error) {
@@ -377,10 +371,36 @@ func TaskBatchAssign(ctx *context.Context) {
 		if err != nil {
 			return "", errors.New("任务不存在")
 		}
-		err = odm_service.AssignProjectTaskForUser(ctx, ctx.Doer, id, assignee.ID)
+		err = odm_service.AssignProjectTaskForUser(ctx, ctx.Doer, id, assigneeID)
 		if err != nil && err.Error() == "任务不存在" {
 			return "", err
 		}
 		return task.TaskTitle, err
+	})
+}
+
+// ---- project ----
+
+func projectBatchActions() []*listBatchAction {
+	return []*listBatchAction{
+		{Label: "调整负责人", Action: setting.AppSubURL + "/odm/projects/batch/owner", Picker: true, PickerLabel: "负责人", KeepTeam: true, perm: "odm:project:owner-change"},
+	}
+}
+
+func ProjectBatchOwner(ctx *context.Context) {
+	ownerID := batchOwnerOrBack(ctx, "/odm/projects")
+	if ownerID == 0 {
+		return
+	}
+	keep := ctx.FormString("keep_in_team") != ""
+	runListBatch(ctx, "/odm/projects", "调整负责人", func(id int64) (string, error) {
+		if err := odm_service.EnsureCanReadProject(ctx, ctx.Doer, id); err != nil {
+			return "", errors.New("机会点不存在或无权查看")
+		}
+		project, err := odm_model.GetProjectByID(ctx, id)
+		if err != nil {
+			return "", errors.New("机会点不存在或无权查看")
+		}
+		return project.ProjectName, odm_service.ChangeProjectOwner(ctx, ctx.Doer, id, ownerID, keep)
 	})
 }

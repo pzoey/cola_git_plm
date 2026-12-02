@@ -109,11 +109,11 @@ func UpdateCustomer(ctx context.Context, actor *user_model.User, id int64, input
 		return err
 	}
 
+	// The owner is changed only through the owner change dialog
+	// (ChangeCustomerOwner, odm:customer:owner-change); editing keeps it.
+	input.OwnerID = customer.OwnerID
 	input.normalize()
 	if err := input.Validate(false); err != nil {
-		return err
-	}
-	if err := validateCustomerOwner(ctx, input.OwnerID); err != nil {
 		return err
 	}
 

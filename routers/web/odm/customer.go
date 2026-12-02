@@ -272,12 +272,15 @@ func FrontCustomerDetail(ctx *context.Context) {
 	ctx.HTML(http.StatusOK, tplCustomerDetail)
 }
 
+// CustomerOwnerUpdate is the owner change dialog of the customer detail page.
+// keep_in_team is ticked by default; without it the previous owner leaves the
+// customer team.
 func CustomerOwnerUpdate(ctx *context.Context) {
 	ownerID, err := strconv.ParseInt(ctx.FormTrim("owner_id"), 10, 64)
 	if err != nil {
-		ownerID = -1
+		ownerID = 0
 	}
-	err = odm_service.SetCustomerOwner(ctx, ctx.Doer, ctx.PathParamInt64("id"), ownerID)
+	err = odm_service.ChangeCustomerOwner(ctx, ctx.Doer, ctx.PathParamInt64("id"), ownerID, ctx.FormString("keep_in_team") != "")
 	finishCustomerTeamAction(ctx, err, "客户负责人已更新")
 }
 
@@ -338,6 +341,7 @@ func renderCustomerInputError(ctx *context.Context, original *odm_model.Customer
 	ctx.Data["Customer"], ctx.Data["CustomerForm"] = original, input
 	if original != nil {
 		input.CustomerCode = original.CustomerCode
+		input.OwnerID = original.OwnerID
 		ctx.Data["CustomerForm"] = input
 	}
 	ctx.Data["ErrorMsg"] = inputErr.Error()
@@ -370,5 +374,13 @@ func loadCustomerUsers(ctx *context.Context, selectedOwnerID int64) bool {
 		available = available || user.ID == selectedOwnerID
 	}
 	ctx.Data["CustomerOwnerUnavailable"] = !available
+	// The edit form shows the owner read-only; the owner change dialog changes it.
+	if selectedOwnerID > 0 {
+		if owner, err := user_model.GetUserByID(ctx, selectedOwnerID); err == nil {
+			ctx.Data["CustomerOwnerName"] = owner.GetDisplayName()
+		} else {
+			ctx.Data["CustomerOwnerName"] = "#" + strconv.FormatInt(selectedOwnerID, 10)
+		}
+	}
 	return true
 }

@@ -55,6 +55,7 @@ func init() {
 		menuButton{"milestone-add", "新增里程碑"},
 		menuButton{"milestone-complete", "标记里程碑完成"},
 		menuButton{"product-remove", "取消产品关联"},
+		menuButton{"owner-change", "变更机会点负责人"},
 	)
 	registerMenuButtons("lead",
 		menuButton{"add", "新建线索"},
@@ -63,6 +64,7 @@ func init() {
 		menuButton{"followup-add", "新增线索跟进"},
 		menuButton{"requirement-link", "关联或移出工作事项"},
 		menuButton{"export", "导出线索"},
+		menuButton{"owner-change", "变更线索负责人"},
 	)
 	registerMenuButtons("requirement",
 		menuButton{"add", "登记工作事项"},

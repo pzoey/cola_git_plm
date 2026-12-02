@@ -22,7 +22,7 @@
 				{{end}}
 				{{if .CanMutate}}
 					{{if $.MenuNav.HasPerm "odm:task:edit"}}<a class="ui button" href="{{AppSubUrl}}/odm/tasks/{{.Task.ID}}/edit">{{if .IsTaskPlanned}}调整计划{{else}}编辑任务{{end}}</a>{{end}}
-					{{if $.MenuNav.HasPerm "odm:task:assign"}}<a class="ui button" href="{{AppSubUrl}}/odm/tasks/{{.Task.ID}}/assign">{{if .IsTaskPlanned}}调整处理人{{else}}指派任务{{end}}</a>{{end}}
+					{{if $.MenuNav.HasPerm "odm:task:assign"}}<button type="button" class="ui button show-modal" data-modal="#odm-task-assign-modal">{{if .IsTaskPlanned}}调整处理人{{else}}指派任务{{end}}</button>{{end}}
 					{{if and .CanComplete ($.MenuNav.HasPerm "odm:task:complete")}}
 					{{if .TaskCompletion}}
 					<a class="ui primary button" href="#odm-task-complete">完成任务</a>
@@ -178,4 +178,7 @@
 @media (max-width: 600px){.odm-task-detail .odm-task-tab-segment > .ui.message,.odm-task-detail .odm-task-tab-segment > .odm-task-complete{margin:12px 16px 0}}
 </style>
 {{template "odm/detail_compact_style" .}}
+{{if and .CanMutate ($.MenuNav.HasPerm "odm:task:assign")}}
+{{template "odm/components/owner_picker" (dict "ID" "odm-task-assign-modal" "Title" (Iif .IsTaskPlanned "调整处理人" "指派任务") "Context" .Task.TaskTitle "Label" "处理人" "Action" (print AppSubUrl "/odm/tasks/" .Task.ID "/assign") "Csrf" .CsrfTokenHtml "Submit" "保存处理人")}}
+{{end}}
 {{template "base/footer" .}}

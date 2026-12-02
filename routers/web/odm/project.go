@@ -85,6 +85,7 @@ func ProjectList(ctx *context.Context) {
 		PerPageLimit(pageSize).
 		CurPage(page).
 		Build()
+	publishListBatch(ctx, "project", "/odm/projects", projectBatchActions()...)
 	rememberListQuery(ctx, "/odm/projects", listReturnCookieProjects)
 	ctx.HTML(http.StatusOK, tplProjectList)
 }

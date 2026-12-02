@@ -2549,3 +2549,73 @@ a.odm-stat-card.ui.segment:hover {
   opacity: .45;
   cursor: default;
 }
+
+/* Owner change dialog (odm/components/owner_picker). */
+.odm-owner-dialog {
+  width: min(calc(520 * var(--odm-px)), 92vw);
+}
+
+.odm-owner-dialog-context {
+  margin-bottom: calc(12 * var(--odm-px));
+  color: var(--color-text-light-1);
+  font-size: calc(13 * var(--odm-px));
+}
+
+.odm-owner-dialog-chosen {
+  margin: calc(8 * var(--odm-px)) 0;
+  color: var(--color-text);
+  font-size: calc(13 * var(--odm-px));
+}
+
+.odm-owner-dialog-results {
+  max-height: calc(260 * var(--odm-px));
+  overflow-y: auto;
+  margin: 0 0 calc(8 * var(--odm-px));
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--color-secondary);
+  border-radius: var(--border-radius);
+}
+
+.odm-owner-dialog-results > li + li {
+  border-top: 1px solid var(--color-secondary);
+}
+
+.odm-owner-dialog-option {
+  display: block;
+  width: 100%;
+  padding: calc(8 * var(--odm-px)) calc(12 * var(--odm-px));
+  border: 0;
+  background: transparent;
+  color: var(--color-text);
+  font-size: calc(13 * var(--odm-px));
+  text-align: left;
+  cursor: pointer;
+}
+
+.odm-owner-dialog-option:hover,
+.odm-owner-dialog-option:focus-visible {
+  background: var(--color-hover);
+}
+
+.odm-owner-dialog-option[aria-pressed="true"] {
+  background: var(--color-active);
+  color: var(--color-primary);
+  font-weight: 600;
+}
+
+.odm-owner-dialog-empty {
+  padding: calc(10 * var(--odm-px)) calc(12 * var(--odm-px));
+  color: var(--color-text-light-2);
+  font-size: calc(13 * var(--odm-px));
+}
+
+.odm-owner-dialog-keep {
+  margin-top: calc(12 * var(--odm-px));
+}
+
+.odm-form-static {
+  padding: calc(6 * var(--odm-px)) 0;
+  color: var(--color-text);
+  font-size: calc(14 * var(--odm-px));
+}

@@ -14,20 +14,14 @@ import (
 )
 
 // SetLeadOwner changes the owner of one lead the caller may read and write.
-// The route checks odm:lead:edit.
+// The routes (detail dialog and batch bar) check odm:lead:owner-change; the
+// new owner must be active, allowed to sign in and still employed.
 func SetLeadOwner(ctx context.Context, doer *user_model.User, id, ownerID int64) error {
 	if err := EnsureBusinessWritable(ctx, "lead", id); err != nil {
 		return err
 	}
-	owner, err := user_model.GetUserByID(ctx, ownerID)
-	if err != nil {
-		if user_model.IsErrUserNotExist(err) {
-			return fmt.Errorf("负责人不存在")
-		}
+	if _, err := RequireActiveStaff(ctx, ownerID, "负责人"); err != nil {
 		return err
-	}
-	if !owner.IsIndividual() || !owner.IsActive || owner.ProhibitLogin {
-		return fmt.Errorf("负责人账号不可用")
 	}
 	return db.WithTx(ctx, func(ctx context.Context) error {
 		lead, err := GetReadableLead(ctx, doer, id)
@@ -66,6 +60,9 @@ func AssignProjectTaskForUser(ctx context.Context, doer *user_model.User, taskID
 	}
 	if task.AssigneeID == assigneeID {
 		return nil
+	}
+	if _, err := RequireActiveStaff(ctx, assigneeID, "处理人"); err != nil {
+		return err
 	}
 	return AssignProjectTask(ctx, task.ID, assigneeID)
 }

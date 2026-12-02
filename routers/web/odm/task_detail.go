@@ -413,19 +413,23 @@ func TaskAssign(ctx *context.Context) {
 		return
 	}
 
-	assigneeName := ctx.FormTrim("assignee_name")
-	if assigneeName == "" {
-		ctx.Flash.Error("请选择处理人")
-		ctx.Redirect(taskDetailPath(detail.Task.ID))
-		return
-	}
-	assignee, err := user_model.GetIndividualUserByName(ctx, assigneeName)
-	if err != nil {
-		if user_model.IsErrUserNotExist(err) {
-			ctx.Flash.Error("处理人不存在，请从用户列表中选择")
-		} else {
-			ctx.Flash.Error(err.Error())
+	// The detail page dialog posts the picked person id; the older assign
+	// page posts a user name.
+	assigneeID := formOwnerID(ctx)
+	if assigneeID == 0 {
+		if assigneeName := ctx.FormTrim("assignee_name"); assigneeName != "" {
+			if user, err := user_model.GetIndividualUserByName(ctx, assigneeName); err == nil {
+				assigneeID = user.ID
+			} else if !user_model.IsErrUserNotExist(err) {
+				ctx.Flash.Error(err.Error())
+				ctx.Redirect(taskDetailPath(detail.Task.ID))
+				return
+			}
 		}
+	}
+	assignee, err := odm_service.RequireActiveStaff(ctx, assigneeID, "处理人")
+	if err != nil {
+		ctx.Flash.Error(err.Error())
 		ctx.Redirect(taskDetailPath(detail.Task.ID))
 		return
 	}
