@@ -63,6 +63,10 @@ Gitea Repository Team 由系统自动维护，不要求用户手工管理。产�
 - 不确定的业务规则先向用户确认，不自行推断。
 - 新的或改造的 ODM 列表页、详情页必须使用[《ODM 前端组件规范》](docs/cola_plm_doc/05_ODM前端组件规范.md)中的组件；新增组件先写入该规范，并加到组件样板页 `/-/admin/odm/ui-kit`。颜色禁止写死，必须使用 Gitea 主题变量。
 - 新增或修改前台 ODM 写操作时，必须先登记按钮权限，并在路由挂载 `odm.ReqPerm`、在模板用 `$.MenuNav.HasPerm` 成对接入，不得只隐藏按钮。详见[《菜单与按钮权限开发规范》](docs/cola_plm_doc/06_菜单与按钮权限开发规范.md)。
+- 前台 UI 要全站统一：列表工具栏、列头排序与筛选、分页、列设置、弹层等写成共享组件，不逐页另写一套；弹层用 `position:fixed` 由 `templates/odm/csp_events.tmpl` 按按钮定位，列表类和导航类表单加 `ignore-dirty`，避免触发离开页面确认。
+- 前端写法：内联 `<script>` 必须带 `nonce`，不写内联事件，用 `data-odm-confirm`、`data-odm-autosubmit`、`data-odm-reload-get` 等钩子，逻辑放在 `csp_events.tmpl`，尽量不需要重建前端；字号写 `calc(N * var(--odm-px))`；Flash 在重定向前不带 `true`、直接渲染前带 `true`。具体见 05 规范第 1 节。
+- 列表列先在源码用 `RegisterObjectColumns` 登记业务字段，启动时同步到 `odm_business_object_column`；产品、物料等的扩展字段只走分类 Schema 加 `ext_json`，不再新增键值对属性表；个人偏好存 `user_setting`（`odm.list.<code>.columns`、`odm.list.<code>.page_size`）。
+- 业务页面放前台 `/odm`，系统级配置页留在管理后台 `/-/admin`，不互相迁移。
 
 ## 五、正式资料与维护约定
 
