@@ -689,11 +689,15 @@ func ListProjectSummaries(
 }
 
 // ListVisibleProjectSummaries enforces team membership at the query boundary.
-func ListVisibleProjectSummaries(ctx context.Context, doer *user_model.User, keyword, status, stage string, page, pageSize int) ([]*ProjectSummary, int64, error) {
+func ListVisibleProjectSummaries(ctx context.Context, doer *user_model.User, keyword, status, stage string, spec odm_model.ListSpec, page, pageSize int) ([]*ProjectSummary, int64, error) {
 	if doer == nil {
 		return []*ProjectSummary{}, 0, nil
 	}
-	projects, total, err := ListVisibleProjects(ctx, doer, keyword, status, stage, page, pageSize)
+	scope, err := DataScopeCond(ctx, doer, "project")
+	if err != nil {
+		return nil, 0, err
+	}
+	projects, total, err := odm_model.ListProjectsWithSpec(ctx, scope, keyword, status, stage, spec, page, pageSize)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -947,8 +951,12 @@ func attachOrderProjects(ctx context.Context, views []*ProjectOrderView) ([]*Ord
 }
 
 // ListVisibleOrderItems lists orders the caller may see through project scope.
-func ListVisibleOrderItems(ctx context.Context, doer *user_model.User, keyword, status string, page, pageSize int) ([]*OrderListItem, int64, error) {
-	orders, total, err := ListVisibleOrders(ctx, doer, keyword, status, page, pageSize)
+func ListVisibleOrderItems(ctx context.Context, doer *user_model.User, keyword, status string, spec odm_model.ListSpec, page, pageSize int) ([]*OrderListItem, int64, error) {
+	scope, err := DataScopeCond(ctx, doer, "project")
+	if err != nil {
+		return nil, 0, err
+	}
+	orders, total, err := odm_model.ListProjectOrdersWithSpec(ctx, scope, keyword, status, spec, page, pageSize)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -1520,7 +1528,7 @@ func GetWorkbenchData(ctx context.Context, doer *user_model.User) (*WorkbenchDat
 		return nil, err
 	}
 
-	recentProjects, _, err := ListVisibleProjectSummaries(ctx, doer, "", "", "", 1, 5)
+	recentProjects, _, err := ListVisibleProjectSummaries(ctx, doer, "", "", "", odm_model.ListSpec{}, 1, 5)
 	if err != nil {
 		return nil, err
 	}

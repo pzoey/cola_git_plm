@@ -1,0 +1,50 @@
+{{/* 独立列表统一工具栏（docs 05「列表工具栏与列头筛选」）。左侧：关键字输入框（文本类字段检索）+ 已生效的筛选/排序 chip，chip 末尾 ⊗ 取消；
+右侧：纯图标按钮，名称写在 title / aria-label，悬停显示。新建、编辑、导入、导出按按钮权限由处理器发布（ListToolbar / ListBatch），刷新与列设置不登记权限。
+编辑 = 勾选恰好一条时可用，在弹窗里打开该条的现有编辑页（同一保存路由），保存成功后关闭弹窗并刷新列表。
+数据：.ListGrid（odm_service.ListGrid）、.ListToolbar、.ListBatch、.ListColumns。 */}}
+{{template "odm/components/list_grid_style"}}
+<div class="odm-grid-toolbar">
+	<div class="odm-grid-toolbar-left">
+		{{with .ListGrid}}
+			<form method="get" action="{{.Action}}" class="odm-grid-search" role="search">
+				{{range .KeywordKeep}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}
+				{{svg "octicon-search" 14}}
+				<input type="search" name="q" value="{{.Keyword}}" placeholder="{{if $.ListToolbar}}{{$.ListToolbar.Placeholder}}{{else}}支持文本类字段的检索{{end}}" aria-label="{{if $.ListToolbar}}{{$.ListToolbar.Placeholder}}{{else}}关键字检索{{end}}">
+			</form>
+			{{range .Chips}}
+				<span class="odm-grid-chip" title="{{.Label}}：{{.Text}}">
+					<span class="odm-grid-chip-text">{{.Label}}：{{.Text}}</span>
+					<a href="{{.RemoveURL}}" title="取消{{if .Sort}}排序{{else}}筛选{{end}}" aria-label="取消{{.Label}}{{if .Sort}}排序{{else}}筛选{{end}}">{{svg "octicon-x-circle-fill" 12}}</a>
+				</span>
+			{{end}}
+			{{if .Chips}}<a class="odm-grid-chip-clear" href="{{.ClearAllURL}}">全部清除</a>{{end}}
+		{{end}}
+	</div>
+	<div class="odm-grid-toolbar-right">
+		{{with .ListToolbar}}
+			{{if .NewURL}}<a class="odm-grid-icon" href="{{.NewURL}}" title="新建{{.Noun}}" aria-label="新建{{.Noun}}">{{svg "octicon-plus" 16}}</a>{{end}}
+			{{if .EditURL}}<button type="button" class="odm-grid-icon" data-odm-edit-one="odm-batch-form" data-odm-edit-url="{{.EditURL}}" data-odm-edit-title="编辑{{.Noun}}" title="编辑（勾选一条{{.Noun}}）" aria-label="编辑{{.Noun}}" disabled>{{svg "octicon-pencil" 16}}</button>{{end}}
+			{{if .ImportURL}}<a class="odm-grid-icon" href="{{.ImportURL}}" title="导入" aria-label="导入">{{svg "octicon-upload" 16}}</a>{{end}}
+		{{end}}
+		{{with .ListBatch}}{{if .ExportAllURL}}
+			<details class="odm-grid-menu">
+				<summary class="odm-grid-icon" title="导出" aria-label="导出">{{svg "octicon-download" 16}}</summary>
+				<div class="odm-grid-menu-panel">
+					<button type="submit" form="odm-batch-form" formaction="{{.ExportSelectedURL}}" data-odm-batch-requires="odm-batch-form">导出所选</button>
+					<a href="{{.ExportAllURL}}">导出全部筛选结果 <small>最多 {{.ExportMax}} 条</small></a>
+				</div>
+			</details>
+		{{end}}{{end}}
+		<a class="odm-grid-icon" href="{{$.CurrentURL}}" title="刷新" aria-label="刷新">{{svg "octicon-sync" 16}}</a>
+		{{template "odm/components/list_columns" .}}
+	</div>
+</div>
+{{if and .ListToolbar .ListToolbar.EditURL}}
+<dialog class="odm-edit-dialog" data-odm-edit-dialog aria-label="编辑">
+	<div class="odm-edit-dialog-head">
+		<strong data-odm-edit-title>编辑</strong>
+		<button type="button" class="odm-grid-icon" data-odm-edit-close title="关闭" aria-label="关闭">{{svg "octicon-x" 16}}</button>
+	</div>
+	<iframe data-odm-edit-frame title="编辑"></iframe>
+</dialog>
+{{end}}

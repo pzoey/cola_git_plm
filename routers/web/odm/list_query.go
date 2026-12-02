@@ -21,8 +21,13 @@ const (
 	listReturnCookieWorkItems = "odm_list_work_items"
 	listReturnCookieTasks     = "odm_list_tasks"
 	listReturnCookieBrands    = "odm_list_brands"
+	listReturnCookieOrders    = "odm_list_orders"
+	listReturnCookieSuppliers = "odm_list_suppliers"
+	listReturnCookieCategory  = "odm_list_categories"
+	listReturnCookieAttribute = "odm_list_attributes"
+	listReturnCookieProducts  = "odm_list_products"
 	listReturnCookieMaxAge    = 7 * 24 * 60 * 60
-	listReturnCookieMaxBytes  = 512
+	listReturnCookieMaxBytes  = 2048
 )
 
 var allowedListQueryKeys = map[string]bool{
@@ -104,7 +109,7 @@ func listReturnURL(ctx *context.Context, path, cookieName string) string {
 func encodeListQuery(values url.Values) string {
 	kept := url.Values{}
 	for key, vs := range values {
-		if !allowedListQueryKeys[key] {
+		if !allowedListQueryKeys[key] && !isListGridParam(key) {
 			continue
 		}
 		for _, v := range vs {

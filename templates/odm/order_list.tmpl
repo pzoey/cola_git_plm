@@ -14,33 +14,7 @@
 		</div>
 
 		<section class="odm-project-table-card" aria-label="订单清单">
-			<div class="odm-list-toolbar">
-				<form method="get" action="{{AppSubUrl}}/odm/orders" class="odm-list-toolbar-form" role="search" aria-label="筛选订单">
-					<div class="odm-project-search">
-						<label class="tw-sr-only" for="odm-order-keyword">搜索订单编号、名称、客户或客户 PO</label>
-						{{svg "octicon-search"}}
-						<input id="odm-order-keyword" type="search" name="q" value="{{.Keyword}}" placeholder="搜索订单编号、名称、客户或客户 PO">
-						<button type="submit" class="odm-project-search-button">搜索</button>
-					</div>
-					<div class="odm-project-filter-select">
-						<label class="tw-sr-only" for="odm-order-status">订单状态</label>
-						<select id="odm-order-status" name="status" data-odm-autosubmit>
-							<option value="" {{if eq .Status ""}}selected{{end}}>全部状态</option>
-							<option value="draft" {{if eq .Status "draft"}}selected{{end}}>草稿</option>
-							<option value="confirmed" {{if eq .Status "confirmed"}}selected{{end}}>已确认</option>
-							<option value="delivered" {{if eq .Status "delivered"}}selected{{end}}>已交付</option>
-							<option value="cancelled" {{if eq .Status "cancelled"}}selected{{end}}>已取消</option>
-						</select>
-					</div>
-					{{if or .Keyword .Status}}
-						<a class="odm-project-clear-link" href="{{AppSubUrl}}/odm/orders">{{svg "octicon-x-circle"}} 清除筛选</a>
-					{{end}}
-				</form>
-				<div class="odm-list-toolbar-actions">
-					{{template "odm/components/list_columns" .}}
-					<div class="odm-list-count" role="status">{{if or .Keyword .Status}}找到{{else}}共{{end}}<strong>{{.Total}}</strong>条订单</div>
-				</div>
-			</div>
+			{{template "odm/components/list_toolbar" .}}
 			{{template "odm/components/list_batch" .}}
 
 			{{if .Orders}}
@@ -49,7 +23,7 @@
 						<thead>
 							<tr>
 								{{if $.ListBatch}}<th scope="col" class="odm-batch-col"><input type="checkbox" data-odm-select-all="odm-batch-form" aria-label="勾选当前页全部订单"></th>{{end}}
-								{{range .ListColumns.Visible}}<th scope="col">{{.Label}}</th>{{end}}
+								{{range .ListColumns.Visible}}{{template "odm/components/list_th" (dict "Grid" $.ListGrid "Key" .Key "Label" .Label)}}{{end}}
 							</tr>
 						</thead>
 						<tbody>
@@ -80,12 +54,13 @@
 						</tbody>
 					</table>
 				</div>
-				{{template "odm/components/list_pagination" (dict "Pager" .ListPager "Label" "订单列表分页")}}
-			{{else if or .Keyword .Status}}
+			{{else if .ListGrid.HasFilter}}
 				{{template "odm/components/list_empty" (dict "Icon" "octicon-credit-card" "Title" "没有符合条件的订单" "Desc" "尝试调整关键词或筛选条件，也可以清除筛选查看全部可见订单。" "SecondaryHref" (print AppSubUrl "/odm/orders") "SecondaryLabel" "清除筛选条件")}}
 			{{else}}
 				{{template "odm/components/list_empty" (dict "Icon" "octicon-credit-card" "Title" "暂无可见订单" "Desc" "可在所属机会点的订单页签中登记订单。")}}
 			{{end}}
+
+			{{template "odm/components/list_pagination" (dict "Pager" .ListPager "Label" "订单列表分页")}}
 		</section>
 	</div>
 </main>

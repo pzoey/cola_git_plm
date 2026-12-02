@@ -1,8 +1,10 @@
 {{/* 列表批量操作条。行勾选框写 name="ids" form="odm-batch-form"，按钮用 formaction 提交到各自的批量路由；
 只处理当前页勾选的记录。按钮由处理器按按钮权限过滤后发布为 ListBatch，没有任何可用操作时不显示勾选列。
-需要选人的操作（调整负责人、指派处理人）先弹出 odm/components/owner_picker 选人，不再在操作条里输入账号。 */}}
+需要选人的操作（调整负责人、指派处理人）先弹出 odm/components/owner_picker 选人，不再在操作条里输入账号。
+导出所选、导出全部筛选结果和编辑已移到工具栏右侧图标（odm/components/list_toolbar），仍提交本表单；
+只有导出或编辑而没有批量操作时，表单隐藏，只承载勾选。 */}}
 {{with .ListBatch}}
-<form id="odm-batch-form" class="odm-list-batch" method="post" data-odm-batch aria-label="批量操作">
+<form id="odm-batch-form" class="odm-list-batch" method="post" data-odm-batch aria-label="批量操作"{{if not .Actions}} hidden{{end}}>
 	{{$.CsrfTokenHtml}}
 	<input type="hidden" name="redirect_to" value="{{$.CurrentURL}}">
 	<span class="odm-list-batch-count" data-odm-batch-count role="status">未勾选记录</span>
@@ -12,10 +14,6 @@
 		{{else}}
 			<button type="submit" class="ui tiny basic {{if .Danger}}red {{end}}button" formaction="{{.Action}}"{{if .Name}} name="{{.Name}}" value="{{.Value}}"{{end}}{{if .Confirm}} data-odm-confirm="{{.Confirm}}"{{end}}>{{.Label}}</button>
 		{{end}}
-	{{end}}
-	{{if .ExportSelectedURL}}
-		<button type="submit" class="ui tiny basic button" formaction="{{.ExportSelectedURL}}">{{svg "octicon-download" 14}} 导出所选</button>
-		<a class="ui tiny basic button" href="{{.ExportAllURL}}" title="按当前搜索和筛选条件导出，最多 {{.ExportMax}} 条">{{svg "octicon-download" 14}} 导出全部筛选结果</a>
 	{{end}}
 </form>
 {{range .Actions}}

@@ -167,12 +167,13 @@ func FrontCustomerList(ctx *context.Context) {
 	page := listPageNum(ctx, "page")
 	pageSize := resolveListPageSize(ctx, "customer")
 	keyword := ctx.FormTrim("q")
+	grid := customerGrid(ctx)
 
 	customers, total, err := odm_service.ListCustomersForUser(ctx, ctx.Doer, odm_model.CustomerListOptions{
 		Keyword:  keyword,
-		Status:   "enabled",
 		Page:     page,
 		PageSize: pageSize,
+		ListSpec: grid.Spec(),
 	})
 	if err != nil {
 		ctx.ServerErrorAuto(err)
@@ -185,7 +186,8 @@ func FrontCustomerList(ctx *context.Context) {
 	ctx.Data["Keyword"] = keyword
 	ctx.Data["Total"] = total
 	publishListPager(ctx, "customer", total, page, pageSize)
-	publishListTools(ctx, "customer", "/odm/customers", customerBatchActions()...)
+	batch := publishListTools(ctx, "customer", "/odm/customers", customerBatchActions()...)
+	publishListToolbar(ctx, customerToolbar, grid, batch)
 	rememberListQuery(ctx, "/odm/customers", listReturnCookieCustomers)
 	ctx.HTML(http.StatusOK, tplCustomerList)
 }

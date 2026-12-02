@@ -14,34 +14,7 @@
 		</div>
 
 		<section class="odm-project-table-card" aria-labelledby="odm-material-results-title">
-			<div class="odm-list-toolbar">
-				<form method="get" action="{{AppSubUrl}}/odm/materials" class="odm-list-toolbar-form" role="search" aria-label="搜索物料">
-					<div class="odm-project-filter-select">
-						<label class="tw-sr-only" for="odm-material-inquiry-status">询价状态</label>
-						<select id="odm-material-inquiry-status" name="inquiry_status" data-odm-autosubmit>
-							<option value="" {{if eq .InquiryStatus ""}}selected{{end}}>全部询价状态</option>
-							<option value="pending" {{if eq .InquiryStatus "pending"}}selected{{end}}>未询价</option>
-							<option value="processing" {{if eq .InquiryStatus "processing"}}selected{{end}}>询价中</option>
-							<option value="completed" {{if eq .InquiryStatus "completed"}}selected{{end}}>已完成</option>
-						</select>
-					</div>
-					<div class="odm-project-search">
-						<label class="tw-sr-only" for="odm-material-keyword">搜索物料编码、名称或规格</label>
-						{{svg "octicon-search"}}
-						<input id="odm-material-keyword" type="search" name="q" value="{{.Keyword}}" placeholder="搜索物料编码、名称或规格">
-						<button type="submit" class="odm-project-search-button">搜索</button>
-					</div>
-					{{if or .Keyword .InquiryStatus}}
-						<a class="odm-project-clear-link" href="{{AppSubUrl}}/odm/materials">{{svg "octicon-x-circle"}} 清除搜索</a>
-					{{end}}
-				</form>
-				<div class="odm-list-toolbar-actions">
-					{{template "odm/components/list_columns" .}}
-					{{if $.MenuNav.HasPerm "odm:material:import"}}<a class="ui tiny basic button" href="{{AppSubUrl}}/odm/materials/import">{{svg "octicon-upload" 14}} 导入</a>{{end}}
-					{{if $.MenuNav.HasPerm "odm:material:add"}}<a class="ui primary button" href="{{AppSubUrl}}/odm/materials/new">物料录入</a>{{end}}
-					<div class="odm-list-count" role="status">{{if or .Keyword .InquiryStatus}}找到{{else}}共{{end}}<strong>{{.Total}}</strong>个物料</div>
-				</div>
-			</div>
+			{{template "odm/components/list_toolbar" .}}
 			{{template "odm/components/list_batch" .}}
 
 			{{if .Materials}}
@@ -50,7 +23,7 @@
 						<thead>
 							<tr>
 								{{if $.ListBatch}}<th scope="col" class="odm-batch-col"><input type="checkbox" data-odm-select-all="odm-batch-form" aria-label="勾选当前页全部物料"></th>{{end}}
-								{{range .ListColumns.Visible}}<th scope="col"{{if eq .Key "thumb"}} class="odm-material-thumb-col"{{end}}>{{.Label}}</th>{{end}}
+								{{range .ListColumns.Visible}}{{template "odm/components/list_th" (dict "Grid" $.ListGrid "Key" .Key "Label" .Label "Class" (Iif (eq .Key "thumb") "odm-material-thumb-col" ""))}}{{end}}
 							</tr>
 						</thead>
 						<tbody>
@@ -80,10 +53,10 @@
 				</div>
 			{{else if .Total}}
 				{{template "odm/components/list_empty" (dict "Icon" "octicon-package" "Title" "当前页没有物料" "Desc" "列表可能已更新，请返回第一页继续查看。" "SecondaryHref" .ListFirstPageURL "SecondaryLabel" "返回第一页")}}
-			{{else if or .Keyword .InquiryStatus}}
-				{{template "odm/components/list_empty" (dict "Icon" "octicon-package" "Title" "没有找到匹配的物料" "Desc" "请尝试其他关键词或询价状态，或清除搜索查看全部已启用物料。" "SecondaryHref" .ListClearURL "SecondaryLabel" "清除搜索")}}
+			{{else if .ListGrid.HasFilter}}
+				{{template "odm/components/list_empty" (dict "Icon" "octicon-package" "Title" "没有找到匹配的物料" "Desc" "请尝试其他关键词或筛选条件，或全部清除后查看已启用物料。" "SecondaryHref" .ListGrid.ClearAllURL "SecondaryLabel" "全部清除")}}
 			{{else}}
-				{{template "odm/components/list_empty" (dict "Icon" "octicon-package" "Title" "暂无物料" "Desc" "当前物料库暂无已启用的物料资料。")}}
+				{{template "odm/components/list_empty" (dict "Icon" "octicon-package" "Title" "暂无物料" "Desc" "当前筛选下暂无物料资料。")}}
 			{{end}}
 
 			{{template "odm/components/list_pagination" (dict "Pager" .ListPager "Label" "物料列表分页")}}

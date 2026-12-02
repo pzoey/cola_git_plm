@@ -18,9 +18,9 @@ func OrderList(ctx *context.Context) {
 	page := listPageNum(ctx, "page")
 	pageSize := resolveListPageSize(ctx, "order")
 	keyword := ctx.FormTrim("q")
-	status := ctx.FormTrim("status")
+	grid := orderGrid(ctx)
 
-	items, total, err := odm_service.ListVisibleOrderItems(ctx, ctx.Doer, keyword, status, page, pageSize)
+	items, total, err := odm_service.ListVisibleOrderItems(ctx, ctx.Doer, keyword, "", grid.Spec(), page, pageSize)
 	if err != nil {
 		ctx.ServerErrorAuto(err)
 		return
@@ -31,8 +31,9 @@ func OrderList(ctx *context.Context) {
 	ctx.Data["Orders"] = items
 	ctx.Data["Total"] = total
 	ctx.Data["Keyword"] = keyword
-	ctx.Data["Status"] = status
 	publishListPager(ctx, "order", total, page, pageSize)
-	publishListTools(ctx, "order", "/odm/orders")
+	batch := publishListTools(ctx, "order", "/odm/orders")
+	publishListToolbar(ctx, orderToolbar, grid, batch)
+	rememberListQuery(ctx, "/odm/orders", listReturnCookieOrders)
 	ctx.HTML(http.StatusOK, tplOrderList)
 }

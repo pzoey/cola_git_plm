@@ -28,19 +28,8 @@ const (
 func FrontTaskList(ctx *context.Context) {
 	page := listPageNum(ctx, "page")
 	pageSize := resolveListPageSize(ctx, "task")
-	keyword := ctx.FormTrim("q")
-	scope := ctx.FormTrim("scope")
-	status := ctx.FormTrim("status")
-	if scope == "" {
-		scope = "assigned"
-	}
-	if status == "" {
-		if scope == "all" {
-			status = "all"
-		} else {
-			status = "open"
-		}
-	}
+	scope, keyword := taskListScope(ctx)
+	grid := taskGrid(ctx, scope)
 
 	userID := int64(0)
 	if ctx.Doer != nil {
@@ -50,10 +39,11 @@ func FrontTaskList(ctx *context.Context) {
 	tasks, total, err := odm_service.ListProjectTasksForUser(ctx, ctx.Doer, odm_service.ProjectTaskListOptions{
 		UserID:   userID,
 		Scope:    scope,
-		Status:   status,
+		Status:   "all",
 		Keyword:  keyword,
 		Page:     page,
 		PageSize: pageSize,
+		ListSpec: grid.Spec(),
 	})
 	if err != nil {
 		ctx.ServerErrorAuto(err)
@@ -65,10 +55,10 @@ func FrontTaskList(ctx *context.Context) {
 	ctx.Data["Tasks"] = tasks
 	ctx.Data["Keyword"] = keyword
 	ctx.Data["Scope"] = scope
-	ctx.Data["Status"] = status
 	ctx.Data["Total"] = total
 	publishListPager(ctx, "task", total, page, pageSize)
-	publishListTools(ctx, "task", "/odm/tasks", taskBatchActions()...)
+	batch := publishListTools(ctx, "task", "/odm/tasks", taskBatchActions()...)
+	publishListToolbar(ctx, taskToolbar, grid, batch)
 	rememberListQuery(ctx, "/odm/tasks", listReturnCookieTasks)
 	ctx.HTML(http.StatusOK, tplFrontTaskList)
 }

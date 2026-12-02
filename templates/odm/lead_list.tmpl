@@ -14,35 +14,7 @@
 		</div>
 
 		<section class="odm-project-table-card" aria-label="线索清单">
-			<div class="odm-list-toolbar">
-				<form method="get" action="{{AppSubUrl}}/odm/leads" class="odm-list-toolbar-form" role="search" aria-label="筛选线索">
-					<div class="odm-project-search">
-						<label class="tw-sr-only" for="odm-lead-keyword">搜索线索编号、名称或销售预期</label>
-						{{svg "octicon-search"}}
-						<input id="odm-lead-keyword" type="search" name="q" value="{{.Keyword}}" placeholder="搜索线索编号、名称或销售预期">
-						<button type="submit" class="odm-project-search-button">搜索</button>
-					</div>
-					<div class="odm-project-filter-select">
-						<label class="tw-sr-only" for="odm-lead-status">线索状态</label>
-						<select id="odm-lead-status" name="status" data-odm-autosubmit>
-							<option value="" {{if eq .Status ""}}selected{{end}}>全部状态</option>
-							<option value="open" {{if eq .Status "open"}}selected{{end}}>待跟进</option>
-							<option value="in_progress" {{if eq .Status "in_progress"}}selected{{end}}>推进中</option>
-							<option value="won" {{if eq .Status "won"}}selected{{end}}>已成交</option>
-							<option value="lost" {{if eq .Status "lost"}}selected{{end}}>未成交</option>
-							<option value="cancelled" {{if eq .Status "cancelled"}}selected{{end}}>已取消</option>
-						</select>
-					</div>
-					{{if or .Keyword .Status}}
-						<a class="odm-project-clear-link" href="{{AppSubUrl}}/odm/leads">{{svg "octicon-x-circle"}} 清除筛选</a>
-					{{end}}
-				</form>
-				<div class="odm-list-toolbar-actions">
-					{{template "odm/components/list_columns" .}}
-					{{if $.MenuNav.HasPerm "odm:lead:add"}}<a class="odm-project-primary-button" href="{{AppSubUrl}}/odm/leads/new">{{svg "octicon-plus"}} 新建线索</a>{{end}}
-					<div class="odm-list-count" role="status">{{if or .Keyword .Status}}找到{{else}}共{{end}}<strong>{{.Total}}</strong>条线索</div>
-				</div>
-			</div>
+			{{template "odm/components/list_toolbar" .}}
 			{{template "odm/components/list_batch" .}}
 
 			{{if .Leads}}
@@ -51,7 +23,7 @@
 						<thead>
 							<tr>
 								{{if $.ListBatch}}<th scope="col" class="odm-batch-col"><input type="checkbox" data-odm-select-all="odm-batch-form" aria-label="勾选当前页全部线索"></th>{{end}}
-								{{range .ListColumns.Visible}}<th scope="col">{{.Label}}</th>{{end}}
+								{{range .ListColumns.Visible}}{{template "odm/components/list_th" (dict "Grid" $.ListGrid "Key" .Key "Label" .Label)}}{{end}}
 							</tr>
 						</thead>
 						<tbody>
@@ -89,12 +61,13 @@
 						</tbody>
 					</table>
 				</div>
-				{{template "odm/components/list_pagination" (dict "Pager" .ListPager "Label" "线索列表分页")}}
-			{{else if or .Keyword .Status}}
-				{{template "odm/components/list_empty" (dict "Icon" "octicon-light-bulb" "Title" "没有找到匹配的线索" "Desc" "尝试调整关键词或筛选条件，也可以清除筛选查看全部可见线索。" "SecondaryHref" .ListClearURL "SecondaryLabel" "清除筛选条件")}}
+			{{else if .ListGrid.HasFilter}}
+				{{template "odm/components/list_empty" (dict "Icon" "octicon-light-bulb" "Title" "没有找到匹配的线索" "Desc" "尝试调整关键词或筛选条件，也可以清除筛选查看全部可见线索。" "SecondaryHref" .ListGrid.ClearAllURL "SecondaryLabel" "清除筛选条件")}}
 			{{else}}
 				{{template "odm/components/list_empty" (dict "Icon" "octicon-light-bulb" "Title" "暂无线索" "Desc" "新建线索后，可在此查看销售预期与推进状态。" "ActionHref" (print AppSubUrl "/odm/leads/new") "ActionIcon" "octicon-plus" "ActionLabel" "新建线索")}}
 			{{end}}
+
+			{{template "odm/components/list_pagination" (dict "Pager" .ListPager "Label" "线索列表分页")}}
 		</section>
 	</div>
 </main>

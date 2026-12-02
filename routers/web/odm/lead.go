@@ -31,11 +31,8 @@ func LeadList(ctx *context.Context) {
 	page := listPageNum(ctx, "page")
 	pageSize := resolveListPageSize(ctx, "lead")
 	keyword := ctx.FormTrim("q")
-	status := ctx.FormTrim("status")
-	if status != "" && !odm_model.IsValidLeadStatus(status) {
-		status = ""
-	}
-	items, total, err := odm_service.ListLeadsForUser(ctx, ctx.Doer, odm_model.LeadListOptions{Keyword: keyword, Status: status, Page: page, PageSize: pageSize})
+	grid := leadGrid(ctx)
+	items, total, err := odm_service.ListLeadsForUser(ctx, ctx.Doer, odm_model.LeadListOptions{Keyword: keyword, Page: page, PageSize: pageSize, ListSpec: grid.Spec()})
 	if err != nil {
 		ctx.ServerErrorAuto(err)
 		return
@@ -44,10 +41,10 @@ func LeadList(ctx *context.Context) {
 	ctx.Data["PageIsODMLeads"] = true
 	ctx.Data["Leads"] = odm_service.DecorateLeads(ctx, ctx.Doer, items)
 	ctx.Data["Keyword"] = keyword
-	ctx.Data["Status"] = status
 	ctx.Data["Total"] = total
 	publishListPager(ctx, "lead", total, page, pageSize)
-	publishListTools(ctx, "lead", "/odm/leads", leadBatchActions()...)
+	batch := publishListTools(ctx, "lead", "/odm/leads", leadBatchActions()...)
+	publishListToolbar(ctx, leadToolbar, grid, batch)
 	rememberListQuery(ctx, "/odm/leads", listReturnCookieLeads)
 	ctx.HTML(http.StatusOK, tplLeadList)
 }

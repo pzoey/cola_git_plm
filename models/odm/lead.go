@@ -190,6 +190,8 @@ type LeadListOptions struct {
 	Scope    builder.Cond
 	Page     int
 	PageSize int
+	// ListSpec is the column header filter and sort of the list page.
+	ListSpec
 }
 
 func leadVisibilitySQL() string {
@@ -248,12 +250,12 @@ func ListLeads(ctx context.Context, opts LeadListOptions) ([]*Lead, int64, error
 		db.GetEngine(ctx).Table("odm_lead"),
 		opts,
 	)
-	total, err := countQuery.Count(new(Lead))
+	total, err := opts.ListSpec.Where(countQuery).Count(new(Lead))
 	if err != nil {
 		return nil, 0, fmt.Errorf("统计线索失败: %w", err)
 	}
 	items := make([]*Lead, 0)
-	err = listQuery.Desc("updated_at").Desc("id").Limit(opts.PageSize, (opts.Page-1)*opts.PageSize).Find(&items)
+	err = opts.ListSpec.Order(opts.ListSpec.Where(listQuery), "updated_at", "id").Limit(opts.PageSize, (opts.Page-1)*opts.PageSize).Find(&items)
 	if err != nil {
 		return nil, 0, fmt.Errorf("查询线索失败: %w", err)
 	}

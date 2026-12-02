@@ -63,6 +63,8 @@ type CustomerListOptions struct {
 	// Scope is the unified data permission condition of the caller. It is built
 	// by services/odm.DataScopeCond and must be applied before counting.
 	Scope builder.Cond
+	// ListSpec is the column header filter and sort of the list page.
+	ListSpec
 }
 
 func ListCustomers(ctx context.Context, opts CustomerListOptions) ([]*Customer, int64, error) {
@@ -119,15 +121,15 @@ func ListCustomers(ctx context.Context, opts CustomerListOptions) ([]*Customer, 
 		countQuery = countQuery.Where(opts.Scope)
 		listQuery = listQuery.Where(opts.Scope)
 	}
+	countQuery = opts.ListSpec.Where(countQuery)
+	listQuery = opts.ListSpec.Where(listQuery)
 	total, err := countQuery.Count(new(Customer))
 	if err != nil {
 		return nil, 0, fmt.Errorf("ListCustomers: count: %w", err)
 	}
 
 	customers := make([]*Customer, 0)
-	err = listQuery.
-		Desc("updated_at").
-		Desc("id").
+	err = opts.ListSpec.Order(listQuery, "updated_at", "id").
 		Limit(opts.PageSize, (opts.Page-1)*opts.PageSize).
 		Find(&customers)
 	if err != nil {

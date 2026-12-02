@@ -11,7 +11,15 @@ data attributes instead and this script binds them by delegation:
 - data-odm-batch-requires="<form id>" on a button: refuse the click until a row is ticked
 - data-odm-owner-dialog (odm/components/owner_picker): data-odm-owner-search loads the
   active people list, a picked row fills data-odm-owner-value, data-odm-owner-submit
-  refuses to submit before a person is picked */}}
+  refuses to submit before a person is picked
+- data-odm-th-menu (odm/components/list_th): the column header panel opens fixed under its
+  toggle (the table scroll box would clip it), one panel at a time; data-odm-th-cancel
+  closes it, data-odm-th-all ticks the visible data-odm-th-option boxes, data-odm-th-search
+  hides options that do not contain the text; Escape, scroll and outside clicks close it
+- data-odm-edit-one="<form id>" (odm/components/list_toolbar): enabled while exactly one row
+  is ticked; opens data-odm-edit-url ({id} replaced) in the dialog[data-odm-edit-dialog]
+  iframe. The first loaded page records its post form action; when a later load no longer
+  has that form (the save redirected), the dialog closes and the list reloads */}}
 <script nonce="{{ctx.CspScriptNonce}}">
 (function () {
 	if (window.odmCspEventsBound) return;
@@ -242,6 +250,167 @@ data attributes instead and this script binds them by delegation:
 				}
 			}
 		}, true);
+	})();
+	(function bindListGrid() {
+		const menuSelector = 'details[data-odm-th-menu][open], details.odm-grid-menu[open]';
+		const closeMenus = function (except) {
+			document.querySelectorAll(menuSelector).forEach(function (menu) { if (menu !== except) menu.open = false; });
+		};
+		const place = function (menu) {
+			const panel = menu.querySelector('.odm-th-panel');
+			const toggle = menu.querySelector('summary');
+			if (!panel || !toggle) return;
+			const rect = toggle.getBoundingClientRect();
+			const width = panel.offsetWidth || 260;
+			let left = rect.right - width;
+			if (left < 8) left = Math.min(rect.left, window.innerWidth - width - 8);
+			panel.style.left = Math.max(8, left) + 'px';
+			const height = panel.offsetHeight;
+			let top = rect.bottom + 4;
+			if (top + height > window.innerHeight - 8 && rect.top - height - 4 > 8) top = rect.top - height - 4;
+			panel.style.top = top + 'px';
+		};
+		const syncAllBox = function (form) {
+			const all = form.querySelector('[data-odm-th-all]');
+			if (!all) return;
+			const shown = Array.from(form.querySelectorAll('[data-odm-th-option]')).filter(function (box) { return !box.closest('label').hidden; });
+			const ticked = shown.filter(function (box) { return box.checked; }).length;
+			all.checked = shown.length > 0 && ticked === shown.length;
+			all.indeterminate = ticked > 0 && ticked < shown.length;
+		};
+		document.addEventListener('toggle', function (event) {
+			const menu = event.target;
+			if (!(menu instanceof HTMLDetailsElement) || !menu.open) return;
+			if (!menu.hasAttribute('data-odm-th-menu') && !menu.classList.contains('odm-grid-menu')) return;
+			closeMenus(menu);
+			if (!menu.hasAttribute('data-odm-th-menu')) return;
+			place(menu);
+			const form = menu.querySelector('.odm-th-form');
+			if (form) {
+				syncAllBox(form);
+				const first = form.querySelector('input:not([type=hidden])');
+				if (first) first.focus();
+			}
+		}, true);
+		document.addEventListener('click', function (event) {
+			const target = event.target instanceof Element ? event.target : null;
+			if (!target) return;
+			const cancel = target.closest('[data-odm-th-cancel]');
+			if (cancel) {
+				const menu = cancel.closest('details');
+				if (menu) menu.open = false;
+				return;
+			}
+			if (!target.closest('details[data-odm-th-menu], details.odm-grid-menu')) closeMenus(null);
+		});
+		document.addEventListener('keydown', function (event) { if (event.key === 'Escape') closeMenus(null); });
+		window.addEventListener('scroll', function (event) {
+			const source = event.target instanceof Element ? event.target : null;
+			if (source && source.closest('.odm-th-panel')) return;
+			document.querySelectorAll('details[data-odm-th-menu][open]').forEach(function (menu) { menu.open = false; });
+		}, true);
+		window.addEventListener('resize', function () { closeMenus(null); });
+		document.addEventListener('change', function (event) {
+			const box = event.target;
+			if (!(box instanceof HTMLInputElement)) return;
+			const form = box.closest('.odm-th-form');
+			if (!form) return;
+			if (box.hasAttribute('data-odm-th-all')) {
+				form.querySelectorAll('[data-odm-th-option]').forEach(function (option) {
+					if (!option.closest('label').hidden) option.checked = box.checked;
+				});
+			}
+			syncAllBox(form);
+		});
+		document.addEventListener('input', function (event) {
+			const input = event.target;
+			if (!(input instanceof HTMLInputElement) || !input.hasAttribute('data-odm-th-search')) return;
+			const form = input.closest('.odm-th-form');
+			if (!form) return;
+			const text = input.value.trim().toLowerCase();
+			form.querySelectorAll('[data-odm-th-option]').forEach(function (option) {
+				const label = option.closest('label');
+				label.hidden = text !== '' && !label.textContent.toLowerCase().includes(text);
+			});
+			syncAllBox(form);
+		});
+		// The search field of an option panel must not submit the form on Enter.
+		document.addEventListener('keydown', function (event) {
+			const input = event.target;
+			if (event.key === 'Enter' && input instanceof HTMLInputElement && input.hasAttribute('data-odm-th-search')) event.preventDefault();
+		});
+	})();
+	(function bindListEdit() {
+		const tickedIds = function (formId) {
+			const form = document.getElementById(formId);
+			if (!form) return [];
+			return Array.from(form.elements).filter(function (el) { return el.name === 'ids' && el.checked; }).map(function (el) { return el.value; });
+		};
+		const sync = function () {
+			document.querySelectorAll('[data-odm-edit-one]').forEach(function (button) {
+				button.disabled = tickedIds(button.getAttribute('data-odm-edit-one')).length !== 1;
+			});
+		};
+		document.addEventListener('change', function (event) {
+			if (event.target instanceof HTMLInputElement && event.target.type === 'checkbox') sync();
+		});
+		sync();
+		const closeDialog = function (dialog, reload) {
+			window.odmEditFrameOpen = false;
+			const frame = dialog.querySelector('iframe[data-odm-edit-frame]');
+			if (dialog.open) dialog.close();
+			if (frame) {
+				frame.removeAttribute('data-odm-edit-action');
+				frame.src = 'about:blank';
+			}
+			if (reload) window.location.reload();
+		};
+		document.addEventListener('click', function (event) {
+			const target = event.target instanceof Element ? event.target : null;
+			if (!target) return;
+			const opener = target.closest('[data-odm-edit-one]');
+			if (opener) {
+				const ids = tickedIds(opener.getAttribute('data-odm-edit-one'));
+				if (opener.disabled || ids.length !== 1) return;
+				const url = opener.getAttribute('data-odm-edit-url').replace('{id}', encodeURIComponent(ids[0]));
+				const dialog = document.querySelector('dialog[data-odm-edit-dialog]');
+				const frame = dialog && dialog.querySelector('iframe[data-odm-edit-frame]');
+				if (!dialog || !frame || typeof dialog.showModal !== 'function') {
+					window.location.href = url;
+					return;
+				}
+				const title = dialog.querySelector('[data-odm-edit-title]');
+				if (title) title.textContent = opener.getAttribute('data-odm-edit-title') || '编辑';
+				frame.removeAttribute('data-odm-edit-action');
+				window.odmEditFrameOpen = true;
+				frame.src = url;
+				dialog.showModal();
+				return;
+			}
+			const closer = target.closest('[data-odm-edit-close]');
+			if (closer && closer.closest('dialog')) closeDialog(closer.closest('dialog'), false);
+		});
+		document.querySelectorAll('dialog[data-odm-edit-dialog]').forEach(function (dialog) {
+			dialog.addEventListener('cancel', function () { window.odmEditFrameOpen = false; });
+			const frame = dialog.querySelector('iframe[data-odm-edit-frame]');
+			if (!frame) return;
+			frame.addEventListener('load', function () {
+				if (!dialog.open) return;
+				let doc = null;
+				try { doc = frame.contentDocument; } catch (err) { doc = null; }
+				if (!doc || !doc.location || doc.location.href === 'about:blank') return;
+				const form = Array.from(doc.querySelectorAll('form')).find(function (f) {
+					return (f.getAttribute('method') || '').toLowerCase() === 'post' && f.closest('.page-content, main');
+				});
+				const action = form ? new URL(form.getAttribute('action') || doc.location.href, doc.location.href).pathname : '';
+				const expected = frame.getAttribute('data-odm-edit-action');
+				if (!expected) {
+					if (action) frame.setAttribute('data-odm-edit-action', action);
+					return;
+				}
+				if (action !== expected) closeDialog(dialog, true);
+			});
+		});
 	})();
 	document.addEventListener('change', function (event) {
 		const select = event.target;

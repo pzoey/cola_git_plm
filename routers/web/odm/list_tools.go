@@ -49,11 +49,14 @@ type listBatch struct {
 	ExportSelectedURL string
 	ExportAllURL      string
 	ExportMax         int
+	// Edit is set when the toolbar edit button needs the row checkboxes.
+	Edit bool
 }
 
-// Show reports whether the bar has anything to offer.
+// Show reports whether the rows need checkboxes: a batch action, the export
+// of ticked rows or the toolbar edit button.
 func (b *listBatch) Show() bool {
-	return b != nil && (len(b.Actions) > 0 || b.ExportSelectedURL != "")
+	return b != nil && (len(b.Actions) > 0 || b.ExportSelectedURL != "" || b.Edit)
 }
 
 // publishListTools publishes the column set and the batch bar of a list page.

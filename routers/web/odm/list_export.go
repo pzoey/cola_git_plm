@@ -23,7 +23,7 @@ type listLoader func(ctx *context.Context, page, pageSize int) (rows []any, ids 
 
 func customerRows(ctx *context.Context, page, pageSize int) ([]any, []int64, int64, error) {
 	items, total, err := odm_service.ListCustomersForUser(ctx, ctx.Doer, odm_model.CustomerListOptions{
-		Keyword: ctx.FormTrim("q"), Status: "enabled", Page: page, PageSize: pageSize,
+		Keyword: ctx.FormTrim("q"), Page: page, PageSize: pageSize, ListSpec: customerGrid(ctx).Spec(),
 	})
 	rows, ids := make([]any, 0, len(items)), make([]int64, 0, len(items))
 	for _, item := range items {
@@ -33,12 +33,8 @@ func customerRows(ctx *context.Context, page, pageSize int) ([]any, []int64, int
 }
 
 func materialRows(ctx *context.Context, page, pageSize int) ([]any, []int64, int64, error) {
-	inquiryStatus := ctx.FormTrim("inquiry_status")
-	if inquiryStatus != "" && !odm_model.ValidMaterialInquiryStatus(inquiryStatus) {
-		inquiryStatus = ""
-	}
 	items, total, err := odm_service.ListMaterialsForUser(ctx, ctx.Doer, odm_model.MaterialListOptions{
-		Keyword: ctx.FormTrim("q"), InquiryStatus: inquiryStatus, Status: "enabled", Page: page, PageSize: pageSize,
+		Keyword: ctx.FormTrim("q"), Page: page, PageSize: pageSize, ListSpec: materialGrid(ctx).Spec(),
 	})
 	rows, ids := make([]any, 0, len(items)), make([]int64, 0, len(items))
 	for _, item := range items {
@@ -48,11 +44,9 @@ func materialRows(ctx *context.Context, page, pageSize int) ([]any, []int64, int
 }
 
 func leadRows(ctx *context.Context, page, pageSize int) ([]any, []int64, int64, error) {
-	status := ctx.FormTrim("status")
-	if status != "" && !odm_model.IsValidLeadStatus(status) {
-		status = ""
-	}
-	items, total, err := odm_service.ListLeadsForUser(ctx, ctx.Doer, odm_model.LeadListOptions{Keyword: ctx.FormTrim("q"), Status: status, Page: page, PageSize: pageSize})
+	items, total, err := odm_service.ListLeadsForUser(ctx, ctx.Doer, odm_model.LeadListOptions{
+		Keyword: ctx.FormTrim("q"), Page: page, PageSize: pageSize, ListSpec: leadGrid(ctx).Spec(),
+	})
 	if err != nil {
 		return nil, nil, 0, err
 	}
@@ -64,32 +58,25 @@ func leadRows(ctx *context.Context, page, pageSize int) ([]any, []int64, int64, 
 	return rows, ids, total, nil
 }
 
-// taskListFilter reads the task list filters with the list page defaults.
-func taskListFilter(ctx *context.Context) (scope, status, keyword string) {
-	keyword = ctx.FormTrim("q")
+// taskListScope reads the task list scope tab (kept beside the column
+// filters) and the keyword.
+func taskListScope(ctx *context.Context) (scope, keyword string) {
 	scope = ctx.FormTrim("scope")
-	status = ctx.FormTrim("status")
-	if scope == "" {
+	if scope != "initiated" && scope != "all" {
 		scope = "assigned"
 	}
-	if status == "" {
-		if scope == "all" {
-			status = "all"
-		} else {
-			status = "open"
-		}
-	}
-	return scope, status, keyword
+	return scope, ctx.FormTrim("q")
 }
 
 func taskRows(ctx *context.Context, page, pageSize int) ([]any, []int64, int64, error) {
-	scope, status, keyword := taskListFilter(ctx)
+	scope, keyword := taskListScope(ctx)
 	userID := int64(0)
 	if ctx.Doer != nil {
 		userID = ctx.Doer.ID
 	}
 	items, total, err := odm_service.ListProjectTasksForUser(ctx, ctx.Doer, odm_service.ProjectTaskListOptions{
-		UserID: userID, Scope: scope, Status: status, Keyword: keyword, Page: page, PageSize: pageSize,
+		UserID: userID, Scope: scope, Status: "all", Keyword: keyword, Page: page, PageSize: pageSize,
+		ListSpec: taskGrid(ctx, scope).Spec(),
 	})
 	rows, ids := make([]any, 0, len(items)), make([]int64, 0, len(items))
 	for _, item := range items {
@@ -99,7 +86,7 @@ func taskRows(ctx *context.Context, page, pageSize int) ([]any, []int64, int64, 
 }
 
 func orderRows(ctx *context.Context, page, pageSize int) ([]any, []int64, int64, error) {
-	items, total, err := odm_service.ListVisibleOrderItems(ctx, ctx.Doer, ctx.FormTrim("q"), ctx.FormTrim("status"), page, pageSize)
+	items, total, err := odm_service.ListVisibleOrderItems(ctx, ctx.Doer, ctx.FormTrim("q"), "", orderGrid(ctx).Spec(), page, pageSize)
 	rows, ids := make([]any, 0, len(items)), make([]int64, 0, len(items))
 	for _, item := range items {
 		rows, ids = append(rows, item), append(ids, item.ID)

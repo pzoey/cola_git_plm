@@ -76,6 +76,8 @@ type MaterialListOptions struct {
 	// Scope is the unified data permission condition built by
 	// services/odm.DataScopeCond.
 	Scope builder.Cond
+	// ListSpec is the column header filter and sort of the list page.
+	ListSpec
 }
 
 func ListMaterials(ctx context.Context, opts MaterialListOptions) ([]*Material, int64, error) {
@@ -120,15 +122,15 @@ func ListMaterials(ctx context.Context, opts MaterialListOptions) ([]*Material, 
 		listQuery = listQuery.Where(opts.Scope)
 	}
 
+	countQuery = opts.ListSpec.Where(countQuery)
+	listQuery = opts.ListSpec.Where(listQuery)
 	total, err := countQuery.Count(new(Material))
 	if err != nil {
 		return nil, 0, fmt.Errorf("ListMaterials: count: %w", err)
 	}
 
 	materials := make([]*Material, 0)
-	err = listQuery.
-		Desc("updated_at").
-		Desc("id").
+	err = opts.ListSpec.Order(listQuery, "updated_at", "id").
 		Limit(opts.PageSize, (opts.Page-1)*opts.PageSize).
 		Find(&materials)
 	if err != nil {

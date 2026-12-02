@@ -1,0 +1,60 @@
+{{/* 列头单元格：标签 + 排序/筛选状态图标 + 右侧小箭头面板（顶部升序/降序，下面按字段类型渲染筛选，底部取消/确定）。
+参数 dict：Grid（.ListGrid）、Key（列 key）、Label、Class。列在字段定义里不可筛也不可排时只输出普通表头。
+面板提交 GET：保留其他参数（含排序、关键字、每页条数），回到第 1 页；字段类型 → 面板：文本=包含输入框；枚举/人员/布尔=搜索+全选+选项；数字/日期/日期时间=范围；可空列另有「空(未填写)」「不为空」。 */}}
+{{$h := ""}}{{if .Grid}}{{$h = .Grid.Head .Key}}{{end}}
+<th scope="col"{{if .Class}} class="{{.Class}}"{{end}}{{if $h}}{{if eq $h.SortDir "asc"}} aria-sort="ascending"{{else if eq $h.SortDir "desc"}} aria-sort="descending"{{end}}{{end}}>
+{{- if $h -}}
+	<div class="odm-th">
+		<span class="odm-th-label">{{.Label}}</span>
+		{{if eq $h.SortDir "asc"}}<span class="odm-th-state" title="升序">{{svg "octicon-arrow-up" 12}}</span>{{else if eq $h.SortDir "desc"}}<span class="odm-th-state" title="降序">{{svg "octicon-arrow-down" 12}}</span>{{end}}
+		{{if $h.Active}}<span class="odm-th-state" title="已筛选">{{svg "octicon-filter" 12}}</span>{{end}}
+		<details class="odm-th-menu" data-odm-th-menu>
+			<summary title="排序与筛选" aria-label="{{.Label}}：排序与筛选">{{svg "octicon-triangle-down" 12}}</summary>
+			<div class="odm-th-panel" role="dialog" aria-label="{{.Label}}：排序与筛选">
+				{{if $h.Sortable}}
+					<div class="odm-th-sorts">
+						<a href="{{$h.AscURL}}"{{if eq $h.SortDir "asc"}} class="is-active"{{end}}>{{svg "octicon-sort-asc" 14}} 升序</a>
+						<a href="{{$h.DescURL}}"{{if eq $h.SortDir "desc"}} class="is-active"{{end}}>{{svg "octicon-sort-desc" 14}} 降序</a>
+						{{if $h.SortDir}}<a href="{{$h.SortClearURL}}">取消</a>{{end}}
+					</div>
+				{{end}}
+				{{if $h.Filterable}}
+					<form method="get" action="{{$h.Action}}" class="odm-th-form">
+						{{range $h.Keep}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}
+						{{if $h.HasDefault}}<input type="hidden" name="f_{{$h.Key}}" value="__all__">{{end}}
+						<div class="odm-th-title"><span>筛选</span>{{if $h.Active}}<a href="{{$h.ClearURL}}">清除筛选</a>{{end}}</div>
+						{{if eq $h.Panel "text"}}
+							<input type="search" name="f_{{$h.Key}}" value="{{$h.Text}}" placeholder="包含的文字" aria-label="{{.Label}}包含的文字">
+						{{else if eq $h.Panel "range"}}
+							<div class="odm-th-range">
+								<span>{{if eq $h.InputType "number"}}最小值{{else}}开始{{end}}</span>
+								<input type="{{$h.InputType}}" name="fmin_{{$h.Key}}" value="{{$h.Min}}"{{if eq $h.InputType "number"}} step="any"{{end}} aria-label="{{.Label}}起">
+								<span>{{if eq $h.InputType "number"}}最大值{{else}}结束{{end}}</span>
+								<input type="{{$h.InputType}}" name="fmax_{{$h.Key}}" value="{{$h.Max}}"{{if eq $h.InputType "number"}} step="any"{{end}} aria-label="{{.Label}}止">
+							</div>
+						{{else}}
+							{{if gt (len $h.Options) 6}}<input type="search" placeholder="搜索" aria-label="搜索{{.Label}}选项" data-odm-th-search>{{end}}
+							{{if $h.Options}}<label><input type="checkbox" data-odm-th-all> 全选</label>{{end}}
+							<div class="odm-th-options">
+								{{range $h.Options}}<label><input type="checkbox" name="f_{{$h.Key}}" value="{{.Value}}" data-odm-th-option{{if .Checked}} checked{{end}}> {{.Label}}</label>{{end}}
+							</div>
+						{{end}}
+						{{if $h.Nullable}}
+							<div class="odm-th-empty">
+								<label><input type="checkbox" name="f_{{$h.Key}}" value="__empty__"{{if $h.Empty}} checked{{end}}> 空(未填写)</label>
+								<label><input type="checkbox" name="f_{{$h.Key}}" value="__nempty__"{{if $h.NotEmpty}} checked{{end}}> 不为空</label>
+							</div>
+						{{end}}
+						<div class="odm-th-actions">
+							<button type="button" class="ui tiny basic button" data-odm-th-cancel>取消</button>
+							<button type="submit" class="ui tiny primary button">确定</button>
+						</div>
+					</form>
+				{{end}}
+			</div>
+		</details>
+	</div>
+{{- else -}}
+	{{.Label}}
+{{- end -}}
+</th>

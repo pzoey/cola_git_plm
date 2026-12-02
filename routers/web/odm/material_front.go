@@ -24,19 +24,15 @@ func FrontMaterialList(ctx *context.Context) {
 	page := listPageNum(ctx, "page")
 	pageSize := resolveListPageSize(ctx, "material")
 	keyword := ctx.FormTrim("q")
-	inquiryStatus := ctx.FormTrim("inquiry_status")
-	if inquiryStatus != "" && !odm_model.ValidMaterialInquiryStatus(inquiryStatus) {
-		ctx.HTTPError(http.StatusBadRequest, "询价状态无效")
-		return
-	}
-	ctx.Data["InquiryStatus"] = inquiryStatus
+	grid := materialGrid(ctx)
 
-	// T21：物料库只展示物料。旧链接中的 tab=products、tab=all 等参数一律忽略，始终列出启用物料。
+	// T21：物料库只展示物料。旧链接中的 tab=products、tab=all 等参数一律忽略；
+	// 状态列默认只看启用，询价状态等改用列头筛选。
 	materials, total, err := odm_service.ListMaterialsForUser(ctx, ctx.Doer, odm_model.MaterialListOptions{
-		Keyword: keyword, InquiryStatus: inquiryStatus,
-		Status:   "enabled",
+		Keyword:  keyword,
 		Page:     page,
 		PageSize: pageSize,
+		ListSpec: grid.Spec(),
 	})
 	if err != nil {
 		ctx.ServerErrorAuto(err)
@@ -48,7 +44,8 @@ func FrontMaterialList(ctx *context.Context) {
 	ctx.Data["Keyword"] = keyword
 	ctx.Data["Total"] = total
 	publishListPager(ctx, "material", total, page, pageSize)
-	publishListTools(ctx, "material", "/odm/materials", materialBatchActions()...)
+	batch := publishListTools(ctx, "material", "/odm/materials", materialBatchActions()...)
+	publishListToolbar(ctx, materialToolbar, grid, batch)
 	rememberListQuery(ctx, "/odm/materials", listReturnCookieMaterials)
 	ctx.HTML(http.StatusOK, tplFrontMaterialList)
 }

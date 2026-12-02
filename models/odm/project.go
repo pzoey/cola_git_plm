@@ -320,6 +320,12 @@ func ProjectTeamScopeCond(userID int64) builder.Cond {
 // ListProjectsScoped lists projects with the caller's data permission
 // condition applied before counting and paging. A nil scope means unrestricted.
 func ListProjectsScoped(ctx context.Context, scope builder.Cond, keyword, status, stage string, page, pageSize int, customerIDs ...int64) ([]*Project, int64, error) {
+	return ListProjectsWithSpec(ctx, scope, keyword, status, stage, ListSpec{}, page, pageSize, customerIDs...)
+}
+
+// ListProjectsWithSpec is ListProjectsScoped with the column header filter
+// and sort of the opportunity list.
+func ListProjectsWithSpec(ctx context.Context, scope builder.Cond, keyword, status, stage string, spec ListSpec, page, pageSize int, customerIDs ...int64) ([]*Project, int64, error) {
 	if page <= 0 {
 		page = 1
 	}
@@ -351,12 +357,12 @@ func ListProjectsScoped(ctx context.Context, scope builder.Cond, keyword, status
 		countQuery = countQuery.And("project_stage = ?", stage)
 		listQuery = listQuery.And("project_stage = ?", stage)
 	}
-	total, err := countQuery.Count(new(Project))
+	total, err := spec.Where(countQuery).Count(new(Project))
 	if err != nil {
 		return nil, 0, err
 	}
 	projects := make([]*Project, 0)
-	err = listQuery.Desc("updated_at").Desc("id").Limit(pageSize, (page-1)*pageSize).Find(&projects)
+	err = spec.Order(spec.Where(listQuery), "updated_at", "id").Limit(pageSize, (page-1)*pageSize).Find(&projects)
 	return projects, total, err
 }
 
@@ -579,18 +585,24 @@ func applyProjectOrderListFilters(query db.Engine, projectScope builder.Cond, ke
 
 // ListProjectOrdersScoped lists orders whose opportunity is inside projectScope.
 func ListProjectOrdersScoped(ctx context.Context, projectScope builder.Cond, keyword, status string, page, pageSize int) ([]*ProjectOrder, int64, error) {
+	return ListProjectOrdersWithSpec(ctx, projectScope, keyword, status, ListSpec{}, page, pageSize)
+}
+
+// ListProjectOrdersWithSpec is ListProjectOrdersScoped with the column header
+// filter and sort of the order list.
+func ListProjectOrdersWithSpec(ctx context.Context, projectScope builder.Cond, keyword, status string, spec ListSpec, page, pageSize int) ([]*ProjectOrder, int64, error) {
 	if page <= 0 {
 		page = 1
 	}
 	if pageSize <= 0 {
 		pageSize = 20
 	}
-	total, err := applyProjectOrderListFilters(db.GetEngine(ctx).Table("odm_project_order"), projectScope, keyword, status).Count(new(ProjectOrder))
+	total, err := spec.Where(applyProjectOrderListFilters(db.GetEngine(ctx).Table("odm_project_order"), projectScope, keyword, status)).Count(new(ProjectOrder))
 	if err != nil {
 		return nil, 0, fmt.Errorf("统计订单失败: %w", err)
 	}
 	orders := make([]*ProjectOrder, 0)
-	if err := applyProjectOrderListFilters(db.GetEngine(ctx).Table("odm_project_order"), projectScope, keyword, status).Desc("ordered_at").Desc("id").Limit(pageSize, (page-1)*pageSize).Find(&orders); err != nil {
+	if err := spec.Order(spec.Where(applyProjectOrderListFilters(db.GetEngine(ctx).Table("odm_project_order"), projectScope, keyword, status)), "ordered_at", "id").Limit(pageSize, (page-1)*pageSize).Find(&orders); err != nil {
 		return nil, 0, fmt.Errorf("查询订单失败: %w", err)
 	}
 	return orders, total, nil

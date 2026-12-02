@@ -62,7 +62,7 @@ func ProjectList(ctx *context.Context) {
 	stage := ctx.FormTrim("stage")
 	pageSize := resolveListPageSize(ctx, "project")
 
-	items, total, err := odm_service.ListVisibleProjectSummaries(ctx, ctx.Doer, keyword, status, stage, page, pageSize)
+	items, total, err := odm_service.ListVisibleProjectSummaries(ctx, ctx.Doer, keyword, status, stage, odm_model.ListSpec{}, page, pageSize)
 	if err != nil {
 		ctx.ServerErrorAuto(err)
 		return

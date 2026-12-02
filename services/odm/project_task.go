@@ -742,6 +742,8 @@ type ProjectTaskListOptions struct {
 	// DataScope is the unified data permission condition of the caller. When it
 	// is nil the legacy team-visible condition is used.
 	DataScope builder.Cond
+	// ListSpec is the column header filter and sort of the task list.
+	ListSpec odm_model.ListSpec
 }
 
 // ProjectTaskItem is a work item with display fields for the list page.
@@ -836,6 +838,9 @@ func ListProjectTasks(
 	} else {
 		cond = cond.And(odm_model.ProjectTeamScopeCond(opts.UserID))
 	}
+	if opts.ListSpec.Filter != nil {
+		cond = cond.And(opts.ListSpec.Filter)
+	}
 	engine := db.GetEngine(ctx)
 	total, err := engine.Where(cond).Count(new(odm_model.ProjectTask))
 	if err != nil {
@@ -843,10 +848,7 @@ func ListProjectTasks(
 	}
 
 	tasks := make([]*odm_model.ProjectTask, 0)
-	err = engine.
-		Where(cond).
-		Desc("created_at").
-		Desc("id").
+	err = opts.ListSpec.Order(engine.Where(cond), "created_at", "id").
 		Limit(opts.PageSize, (opts.Page-1)*opts.PageSize).
 		Find(&tasks)
 	if err != nil {
