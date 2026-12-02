@@ -191,6 +191,14 @@ var highRiskButtonPerms = map[string]bool{
 	"odm:brand:delete":            true,
 	"odm:material:delete":         true,
 	"odm:supplier:delete":         true,
+	// Exports hand a whole customer, lead or order list out of the system;
+	// imports write many records at once.
+	"odm:customer:export": true,
+	"odm:lead:export":     true,
+	"odm:order:export":    true,
+	"odm:customer:import": true,
+	"odm:supplier:import": true,
+	"odm:material:import": true,
 }
 
 var highRiskButtonRoles = map[string]bool{
@@ -205,6 +213,15 @@ var highRiskButtonRoles = map[string]bool{
 var restrictedButtonRoles = map[string]map[string]bool{
 	"odm:material:purchase-price": purchaseButtonRoles,
 	"odm:material:status":         purchaseButtonRoles,
+	"odm:customer:export":         salesExportButtonRoles,
+	"odm:lead:export":             salesExportButtonRoles,
+	"odm:order:export":            salesExportButtonRoles,
+}
+
+// salesExportButtonRoles get the customer, lead and order exports by default.
+var salesExportButtonRoles = map[string]bool{
+	odm_model.RoleCodeEnterpriseAdmin: true,
+	odm_model.RoleCodeSalesManager:    true,
 }
 
 // purchaseButtonRoles are the built-in roles that maintain purchase data.

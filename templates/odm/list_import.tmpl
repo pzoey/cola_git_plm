@@ -1,0 +1,51 @@
+{{template "base/head" .}}
+{{template "odm/components/form_style" .}}
+{{template "odm/components/page_header" .}}
+
+<main role="main" aria-label="{{.Title}}" class="page-content odm-page odm-list-import-page">
+	<div class="ui container">
+		{{template "base/alert" .}}
+
+		<div class="ui top attached header flex-left-right odm-page-head">
+			<h1 class="odm-page-head-title">{{.Title}}</h1>
+			<a class="ui tiny basic button" href="{{.ImportListURL}}">返回{{.Import.Title}}列表</a>
+		</div>
+		<div class="ui attached segment">
+			<ol class="odm-list-import-steps">
+				<li>下载 <a href="{{.ImportTemplateURL}}">{{svg "octicon-download" 14}} {{.Import.Title}}导入模板</a>，带 * 的列必须填写。</li>
+				<li>每行一条{{.Import.Title}}，一次最多 {{.ImportMaxRows}} 行，文件不超过 5 MB。</li>
+				<li>上传后直接导入有效行；有问题的行不导入，并在下方列出原因。导入只新增记录，编码已存在的行不会覆盖原资料。</li>
+			</ol>
+			<form class="ui form odm-form" method="post" action="{{.ImportActionURL}}" enctype="multipart/form-data">
+				{{.CsrfTokenHtml}}
+				<div class="required field">
+					<label for="odm-import-file">Excel 文件（.xlsx）</label>
+					<input id="odm-import-file" type="file" name="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required>
+				</div>
+				<button type="submit" class="ui primary button">{{svg "octicon-upload" 16}} 开始导入</button>
+			</form>
+		</div>
+
+		{{with .ImportResult}}
+			<section class="ui segment odm-list-import-result" aria-labelledby="odm-import-result-title">
+				<h2 id="odm-import-result-title" class="tw-text-base">导入结果</h2>
+				<p>共 {{.Total}} 行，成功导入 {{.Created}} 行{{if .Pending}}（其中 {{.Pending}} 行等待审批）{{end}}，{{len .Errors}} 行未导入。</p>
+				{{if .Errors}}
+					<table class="ui compact table">
+						<thead><tr><th scope="col">行号</th><th scope="col">原因</th></tr></thead>
+						<tbody>
+							{{range .Errors}}<tr><td>第 {{.Row}} 行</td><td>{{.Reason}}</td></tr>{{end}}
+						</tbody>
+					</table>
+				{{end}}
+			</section>
+		{{end}}
+	</div>
+</main>
+
+<style>
+.odm-list-import-steps{margin:0 0 16px;padding-left:20px;color:var(--color-text-light-1);line-height:1.8}
+.odm-list-import-result table td:first-child{width:110px;white-space:nowrap}
+</style>
+
+{{template "base/footer" .}}

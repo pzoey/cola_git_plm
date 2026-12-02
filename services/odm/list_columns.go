@@ -22,7 +22,9 @@ type ListColumn struct {
 	Default bool   // shown when the user has no preference
 	Fixed   bool   // always shown first, can not be hidden or moved
 	Perm    string // button permission needed to see the column, empty = none
-	Text    func(row any) string
+	// ExportAlso names a column exported right after this one when hidden.
+	ExportAlso string
+	Text       func(row any) string
 }
 
 // ListColumnChoice is one line of the column settings form.
@@ -162,7 +164,7 @@ func dateTimeText(t time.Time) string {
 
 func init() {
 	registerListColumns("customer",
-		&ListColumn{Key: "name", Label: "客户名称 / 编码", Fixed: true, Text: func(r any) string { return r.(*odm_model.Customer).CustomerName }},
+		&ListColumn{Key: "name", Label: "客户名称 / 编码", Fixed: true, ExportAlso: "code", Text: func(r any) string { return r.(*odm_model.Customer).CustomerName }},
 		&ListColumn{Key: "code", Label: "客户编码", Text: func(r any) string { return r.(*odm_model.Customer).CustomerCode }},
 		&ListColumn{Key: "country", Label: "国家 / 地区", Default: true, Text: func(r any) string { return strings.TrimSpace(r.(*odm_model.Customer).Country) }},
 		&ListColumn{Key: "contact", Label: "联系人", Default: true, Text: func(r any) string { return strings.TrimSpace(r.(*odm_model.Customer).ContactName) }},
@@ -177,7 +179,7 @@ func init() {
 	)
 
 	registerListColumns("material",
-		&ListColumn{Key: "name", Label: "物料名称 / 编码", Fixed: true, Text: func(r any) string { return r.(*odm_model.Material).MaterialName }},
+		&ListColumn{Key: "name", Label: "物料名称 / 编码", Fixed: true, ExportAlso: "code", Text: func(r any) string { return r.(*odm_model.Material).MaterialName }},
 		&ListColumn{Key: "code", Label: "物料编码", Text: func(r any) string { return r.(*odm_model.Material).MaterialCode }},
 		&ListColumn{Key: "thumb", Label: "图片", Default: true},
 		&ListColumn{Key: "category", Label: "分类", Default: true, Text: func(r any) string { return r.(*odm_model.Material).CategoryName }},
@@ -195,7 +197,7 @@ func init() {
 	)
 
 	registerListColumns("lead",
-		&ListColumn{Key: "name", Label: "线索名称 / 编号", Fixed: true, Text: func(r any) string { return r.(*LeadView).Name }},
+		&ListColumn{Key: "name", Label: "线索名称 / 编号", Fixed: true, ExportAlso: "code", Text: func(r any) string { return r.(*LeadView).Name }},
 		&ListColumn{Key: "code", Label: "线索编号", Text: func(r any) string { return r.(*LeadView).LeadCode }},
 		&ListColumn{Key: "customer", Label: "客户", Default: true, Text: func(r any) string { return r.(*LeadView).CustomerName }},
 		&ListColumn{Key: "requirement", Label: "关联工作事项", Default: true, Text: func(r any) string {
@@ -217,8 +219,28 @@ func init() {
 		&ListColumn{Key: "updated", Label: "最近更新", Default: true, Text: func(r any) string { return dateTimeText(r.(*LeadView).UpdatedAt) }},
 	)
 
+	registerListColumns("order",
+		&ListColumn{Key: "name", Label: "订单编号 / 名称", Fixed: true, ExportAlso: "order_name", Text: func(r any) string { return r.(*OrderListItem).OrderCode }},
+		&ListColumn{Key: "order_name", Label: "订单名称", Text: func(r any) string { return r.(*OrderListItem).OrderName }},
+		&ListColumn{Key: "customer", Label: "客户", Default: true, Text: func(r any) string { return r.(*OrderListItem).CustomerName }},
+		&ListColumn{Key: "customer_po", Label: "客户 PO", Default: true, Text: func(r any) string { return r.(*OrderListItem).CustomerPO }},
+		&ListColumn{Key: "project", Label: "机会点", Default: true, Text: func(r any) string { return r.(*OrderListItem).ProjectName }},
+		&ListColumn{Key: "currency", Label: "币种", Default: true, Text: func(r any) string { return r.(*OrderListItem).Currency }},
+		&ListColumn{Key: "quantity", Label: "数量", Default: true, Text: func(r any) string { return strconv.FormatInt(r.(*OrderListItem).Quantity, 10) }},
+		&ListColumn{Key: "amount", Label: "金额", Default: true, Text: func(r any) string { return r.(*OrderListItem).AmountText }},
+		&ListColumn{Key: "status", Label: "状态", Default: true, Text: func(r any) string { return r.(*OrderListItem).StatusLabel }},
+		&ListColumn{Key: "progress", Label: "交付 / 回款", Default: true, Text: func(r any) string {
+			v := r.(*OrderListItem)
+			return v.DeliveryStatusLabel + " / " + v.PaymentStatusLabel
+		}},
+		&ListColumn{Key: "ordered_at", Label: "下单日期", Default: true, Text: func(r any) string { return dateText(r.(*OrderListItem).OrderedAt) }},
+		&ListColumn{Key: "payment_terms", Label: "付款条件", Text: func(r any) string { return r.(*OrderListItem).PaymentTerms }},
+		&ListColumn{Key: "shipping_method", Label: "运输方式", Text: func(r any) string { return r.(*OrderListItem).ShippingMethod }},
+		&ListColumn{Key: "remark", Label: "备注", Text: func(r any) string { return r.(*OrderListItem).Remark }},
+	)
+
 	registerListColumns("task",
-		&ListColumn{Key: "name", Label: "任务名称 / 编号", Fixed: true, Text: func(r any) string { return r.(*ProjectTaskItem).TaskTitle }},
+		&ListColumn{Key: "name", Label: "任务名称 / 编号", Fixed: true, ExportAlso: "code", Text: func(r any) string { return r.(*ProjectTaskItem).TaskTitle }},
 		&ListColumn{Key: "code", Label: "任务编号", Text: func(r any) string { return r.(*ProjectTaskItem).TaskCode }},
 		&ListColumn{Key: "type", Label: "类型", Default: true, Text: func(r any) string { return r.(*ProjectTaskItem).TypeLabel }},
 		&ListColumn{Key: "lead", Label: "关联线索", Default: true, Text: func(r any) string { return r.(*ProjectTaskItem).LeadName }},

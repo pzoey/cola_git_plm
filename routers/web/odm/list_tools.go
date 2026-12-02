@@ -70,7 +70,11 @@ func publishListTools(ctx *context.Context, code, basePath string, actions ...*l
 		}
 	}
 	if exportPerm := "odm:" + code + ":export"; odm_service.IsRegisteredPerms(exportPerm) && hasPerm(ctx, exportPerm) {
+		// The ticked rows are exported from the same page with the same filters.
 		batch.ExportSelectedURL = setting.AppSubURL + basePath + "/export"
+		if raw := ctx.Req.URL.RawQuery; raw != "" {
+			batch.ExportSelectedURL += "?" + raw
+		}
 		query := ctx.Req.URL.Query()
 		query.Del("page")
 		batch.ExportAllURL = setting.AppSubURL + basePath + "/export?" + query.Encode()

@@ -61,6 +61,7 @@ func init() {
 		menuButton{"delete", "删除线索"},
 		menuButton{"followup-add", "新增线索跟进"},
 		menuButton{"requirement-link", "关联或移出工作事项"},
+		menuButton{"export", "导出线索"},
 	)
 	registerMenuButtons("requirement",
 		menuButton{"add", "登记工作事项"},
@@ -76,6 +77,7 @@ func init() {
 		menuButton{"cancel", "取消任务"},
 		menuButton{"release", "正式下达任务"},
 		menuButton{"issue-create", "创建关联 Issue"},
+		menuButton{"export", "导出任务"},
 	)
 	registerMenuButtons("customer",
 		menuButton{"add", "新增客户"},
@@ -84,6 +86,8 @@ func init() {
 		menuButton{"delete", "删除客户"},
 		menuButton{"owner-change", "变更客户负责人"},
 		menuButton{"team-manage", "管理客户团队"},
+		menuButton{"export", "导出客户"},
+		menuButton{"import", "导入客户"},
 	)
 	registerMenuButtons("brand",
 		menuButton{"add", "新增品牌"},
@@ -117,12 +121,18 @@ func init() {
 		menuButton{"inquiry-status", "变更物料询价状态"},
 		menuButton{"inquiry-quote", "维护询价供应商与报价"},
 		menuButton{"inquiry-close", "完成或重新开启询价"},
+		menuButton{"export", "导出物料"},
+		menuButton{"import", "导入物料"},
 	)
 	registerMenuButtons("supplier",
 		menuButton{"add", "新增供应商"},
 		menuButton{"edit", "编辑供应商"},
 		menuButton{"status", "启用或停用供应商"},
 		menuButton{"delete", "删除供应商"},
+		menuButton{"import", "导入供应商"},
+	)
+	registerMenuButtons("order",
+		menuButton{"export", "导出订单"},
 	)
 	registerMenuButtons("category",
 		menuButton{"add", "新增分类"},

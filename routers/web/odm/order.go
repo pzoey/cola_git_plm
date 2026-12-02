@@ -36,5 +36,7 @@ func OrderList(ctx *context.Context) {
 	ctx.Data["Keyword"] = keyword
 	ctx.Data["Status"] = status
 	ctx.Data["Page"] = context.NewPagerBuilder(ctx).TotalCount(total).PerPageLimit(pageSize).CurPage(page).Build()
+	ctx.Data["ListPaginationLabel"] = "订单列表分页"
+	publishListTools(ctx, "order", "/odm/orders")
 	ctx.HTML(http.StatusOK, tplOrderList)
 }

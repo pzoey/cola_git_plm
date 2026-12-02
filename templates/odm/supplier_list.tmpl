@@ -37,6 +37,7 @@
 					{{end}}
 				</form>
 				<div class="odm-list-toolbar-actions">
+					{{if $.MenuNav.HasPerm "odm:supplier:import"}}<a class="ui tiny basic button" href="{{AppSubUrl}}/odm/suppliers/import">{{svg "octicon-upload" 14}} 导入</a>{{end}}
 					{{if $.MenuNav.HasPerm "odm:supplier:add"}}
 						<a class="odm-project-primary-button" href="{{AppSubUrl}}/odm/suppliers/new">{{svg "octicon-plus"}} 新增供应商</a>
 					{{end}}

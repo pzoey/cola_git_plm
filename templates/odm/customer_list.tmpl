@@ -27,6 +27,7 @@
 				</form>
 				<div class="odm-list-toolbar-actions">
 					{{template "odm/components/list_columns" .}}
+					{{if $.MenuNav.HasPerm "odm:customer:import"}}<a class="ui tiny basic button" href="{{AppSubUrl}}/odm/customers/import">{{svg "octicon-upload" 14}} 导入</a>{{end}}
 					{{if $.MenuNav.HasPerm "odm:customer:add"}}
 						<a class="odm-project-primary-button" href="{{AppSubUrl}}/odm/customers/new">{{svg "octicon-plus"}} 新增客户</a>
 					{{end}}

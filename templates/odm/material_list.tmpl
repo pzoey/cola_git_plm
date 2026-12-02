@@ -37,6 +37,7 @@
 				</form>
 				<div class="odm-list-toolbar-actions">
 					{{template "odm/components/list_columns" .}}
+					{{if $.MenuNav.HasPerm "odm:material:import"}}<a class="ui tiny basic button" href="{{AppSubUrl}}/odm/materials/import">{{svg "octicon-upload" 14}} 导入</a>{{end}}
 					{{if $.MenuNav.HasPerm "odm:material:add"}}<a class="ui primary button" href="{{AppSubUrl}}/odm/materials/new">物料录入</a>{{end}}
 					<div class="odm-list-count" role="status">{{if or .Keyword .InquiryStatus}}找到{{else}}共{{end}}<strong>{{.Total}}</strong>个物料</div>
 				</div>
