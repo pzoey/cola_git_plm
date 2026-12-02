@@ -1,6 +1,6 @@
 # ODM 前端组件规范
 
-2026-12-01 · 依据 [03 第 2、3 项](03_美源演示准备专项开发任务.md)、[04 开发方案](04_美源演示准备专项开发方案.md) 和 [PRD §8.3](ColaGitPLM_产品需求规格书_PRD.md#83-odm-列表详情与左侧菜单)
+2026-12-02 · 依据 [03 第 2、3 项](03_美源演示准备专项开发任务.md)、[04 开发方案](04_美源演示准备专项开发方案.md) 和 [PRD §8.3](ColaGitPLM_产品需求规格书_PRD.md#83-odm-列表详情与左侧菜单)
 
 新做或改造的 ODM 列表页、详情页和表单页，必须用本文列出的组件，不再在页面里另写一套。组件都放在 `templates/odm/components/`，样式写在组件自带的内联 `<style>` 里，改模板即可生效，不用重建前端。
 
@@ -14,6 +14,8 @@
 - **Flash。** 处理完重定向时写 `ctx.Flash.Error(msg)` 或 `ctx.Flash.Success(msg)`，不带第二个参数；当前请求直接渲染页面时写 `ctx.Flash.Error(msg, true)`。页面用 `{{template "base/alert" .}}` 显示。
 - **列表筛选、分页和返回。** 筛选用 GET 表单，不带 `page` 字段，搜索或清除后回到第 1 页。翻页由 `base/paginate` 保留其余查询参数。列表处理函数调用 `rememberListQuery`，详情处理函数调用 `assignListReturnURL`，详情页的返回链接用 `.ListReturnURL`，从详情回到列表时保留原来的筛选和页码。
 - **空状态。** 列表区分三种情况：当前页越界（给「返回第一页」）、有筛选无结果（给「清除搜索」）、本来没有数据（可给新建入口）。待办、日历、附件和跟进都要有空状态文字。
+- **字号与界面大小。** 新写的 ODM 字号和列表行距写成 `calc(N * var(--odm-px))`，N 为原像素值。`--odm-px` 由 `density_style` 定义，大号为 `1px`，中号、小号按比例缩小。
+- **批量与导出。** 勾选、全选、计数和未勾选提示由 `csp_events` 绑定（`data-odm-batch`、`data-odm-select-all`、`data-odm-batch-count`），页面不写脚本。批量路由复用对应的单条按钮权限和单条服务，逐条校验数据权限；失败原因只在 Flash 里列前 5 条。
 - **维护。** 新增或修改组件，同一次提交里更新本规范和样板页（`templates/admin/odm/ui_kit.tmpl` 及 `routers/web/odm/ui_kit_admin.go` 的示例数据）。
 
 ## 2 组件清单
@@ -31,6 +33,8 @@
 | `list_style` | 紧凑列表的筛选工具栏、表格和分页样式。页头用 `page_header`，不要再写面包屑。列表的新建按钮放在工具栏，不放在页头（产品库除外）。 | 传页面上下文 `.`。页面根节点加 `odm-project-list-page odm-compact-list-page`，工具栏用 `odm-list-toolbar`、`odm-list-toolbar-form`、`odm-list-toolbar-actions`、`odm-list-count` | `{{template "odm/components/list_style" .}}`，放在 `base/head` 之后，并同时引入 `page_header` | 客户库、物料库、品牌库、机会点、线索、工作事项、工作任务列表 |
 | `list_empty` | 列表空状态 | `Icon`、`Title`、`Desc`；可选 `ActionHref`/`ActionLabel`/`ActionIcon` 主操作，`SecondaryHref`/`SecondaryLabel` 次操作 | `{{template "odm/components/list_empty" (dict "Icon" "octicon-people" "Title" "暂无客户" "Desc" "…" "SecondaryHref" .ListClearURL "SecondaryLabel" "清除搜索")}}` | 同上 7 个列表 |
 | `list_pagination` | 表格底部分页，总页数大于 1 才显示 | 页面上下文里的 `.Page`（`context.NewPagerBuilder(ctx)…Build()`）；可选 `.ListPaginationLabel` | `{{template "odm/components/list_pagination" .}}` | 同上 7 个列表 |
+| `list_columns` | 列设置：勾选要显示的列、填数字调整顺序、恢复默认。列偏好是个人显示偏好，存 `user_setting` 的 `odm.list.<code>.columns`，提交到 `POST /odm/list-columns/{code}`，不登记按钮 | 页面上下文里的 `.ListColumns`（`odm_service.ResolveListColumns` 的结果，处理函数调用 `publishListTools` 发布）。表头写 `{{range .ListColumns.Visible}}<th>{{.Label}}</th>{{end}}`；单元格在 `range` 里按 `.Key` 写富内容，其余列写 `{{$v := call $c.Text $item}}` | 放在 `odm-list-toolbar-actions` 第一项：`{{template "odm/components/list_columns" .}}` | 客户库、物料库、线索、工作任务、订单管理 |
+| `list_batch` | 批量操作条：勾选计数、人员账号输入、批量按钮、「导出所选」「导出全部筛选结果」。只处理当前页勾选的记录，单次最多 200 条；导出全部最多 5000 条 | 页面上下文里的 `.ListBatch`（`publishListTools` 按按钮权限过滤后发布；没有可用操作时为空，页面不显示勾选列）。行勾选框写 `<input type="checkbox" name="ids" value="…" form="odm-batch-form">`，表头全选框写 `data-odm-select-all="odm-batch-form"`，都包在 `{{if $.ListBatch}}` 里 | 放在工具栏 `</div>` 之后：`{{template "odm/components/list_batch" .}}` | 客户库、物料库、线索、工作任务、订单管理（仅导出） |
 
 ### 详情
 
@@ -56,9 +60,20 @@
 
 `templates/base/odm_sidebar.tmpl` 是前台业务左侧菜单，由 `base/head` 在 `ctx.RootData.ODMSideGroup` 有值时自动渲染，页面不需要引用。菜单项来自菜单资源和账号授权，组件本身不判断权限。收展状态存在 cookie `odm_sidebar`。管理后台侧栏在 `templates/admin/navbar.tmpl`，外观相同，收展状态存在 `odm_admin_sidebar`。新增后台页面时在对应目录下加一项，并在处理函数里设置 `PageIsAdmin…` 标记。
 
-### 主题切换
+### 外观（主题与界面大小）
 
-头像菜单的主题切换由 `routers/web/odm/theme.go` 提供：`MenuNavigation` 发布 `ODMThemeMenu`，`templates/base/head_navbar.tmpl` 渲染；站点启用 `gitea-auto` 时显示白天、黑夜、跟随系统三项，否则显示单个切换按钮。表单提交到 `POST /-/odm-theme`，保存到个人主题后回到原页面。页面不需要引用，新页面只要颜色全部用主题变量即可跟随切换。
+头像菜单的「外观」分区由 `routers/web/odm/theme.go` 提供：`MenuNavigation` 发布 `ODMThemeMenu`、`ODMSizeMenu` 和 `ODMUISize`，`templates/base/head_navbar.tmpl` 渲染。主题在站点启用 `gitea-auto` 时显示白天、黑夜、跟随系统三项，否则显示单个切换按钮；界面大小显示「大 / 中 / 小」三个按钮。表单都提交到 `POST /-/odm-theme`（`theme=` 或 `size=`），主题保存到个人主题，界面大小保存到 `user_setting` 的 `odm.ui.size`（大号不保存），然后回到原页面。菜单里的 `<button class="item">` 已去掉浏览器原生按钮底色，与链接项一致。
+
+| 组件 | 用途 | 参数 / 上下文 | 引用写法 | 当前引用页面 |
+|---|---|---|---|---|
+| `density_style` | 界面大小：定义 `--odm-px`，中号、小号缩小基础字号。大号是现有样式，`<html>` 不带 `data-odm-size` | 无参数；`<html data-odm-size="medium|small">` 由 `base/head` 按 `ODMUISize` 输出 | `base/head` 已引入，页面不需要引用 | 全站 |
+
+### 打印模板
+
+| 组件 | 用途 | 参数 / 上下文 | 引用写法 | 当前引用页面 |
+|---|---|---|---|---|
+| 打印页 `writePrintPage`（`routers/web/odm/print_template.go`） | 业务单据打印。按打印对象的启用模板（默认优先）渲染一张 A4 独立页面，不套站点布局；响应头 CSP 为 `default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:`，不能运行脚本，用浏览器打印或另存为 PDF | 打印对象在 `services/odm/print_template.go` 用 `registerPrintObject` 注册：`Code`、`Name`、`Fields`（编辑页字段说明）、`Sample`（示例数据）。模板只读取该对象整理好的字符串结构，例如订单的 `OrderPrintDoc` | 路由写 `odm.ReqPerm("odm:<page>:<object>-print"), odm.PrintDocument("<object>")`；详情页按钮 `target="_blank"` 链到打印路由 | 订单详情「打印订单确认单」 |
+| 模板编辑页 `print_template_form` | 系统管理「打印模板」的新建和编辑。保存时 bluemonday 清理脚本和事件属性，并用示例数据试渲染；预览用 `<iframe sandbox="allow-same-origin">` | `.Form`、`.PrintObjects`、`.PrintObject` | 页面模板 | 打印模板 |
 
 ## 3 后端辅助函数
 
@@ -67,6 +82,12 @@
 | `routers/web/odm/list_query.go` | `rememberListQuery(ctx, path, cookie)` | 列表处理函数里调用。保存当前筛选到 cookie，并设置 `ListClearURL`、`ListFirstPageURL`、`ListKeywordClearURL` 给空状态用。只保存 `allowedListQueryKeys` 里的参数，长度超过 512 字节不保存。 |
 | 同上 | `assignListReturnURL(ctx, path, cookie)` | 详情处理函数里调用，设置 `ListReturnURL`。 |
 | 同上 | `listReturnCookie*` 常量 | 每个列表一个 cookie，如 `odm_list_customers`。新列表在这里加常量。 |
+| `routers/web/odm/list_tools.go` | `publishListTools(ctx, code, basePath, actions...)` | 列表处理函数里调用。发布 `ListColumns` 和 `ListBatch`；按钮按各自的 `perm` 过滤，持有 `odm:<code>:export` 时加导出按钮。 |
+| 同上 | `runListBatch(ctx, listPath, verb, apply)`、`listBatchIDs`、`batchUserOrBack` | 批量路由：读取 `ids`（最多 200），逐条调用单条服务，汇总成功数和前 5 条失败原因，回到原列表。 |
+| `routers/web/odm/list_export.go` | `exportList(ctx, code, listPath, title, loader)` | 「导出所选」（POST，重新取同一页同一筛选，再按勾选过滤）和「导出全部筛选结果」（GET，最多 5000 条）。只导出当前账号可见的列。 |
+| 同上 | `showListImport`、`listImportTemplate`、`runListImport` | 导入页、导入模板下载和导入执行。有效行直接导入，未导入的行在页面列出行号和原因。 |
+| `services/odm/list_columns.go` | `registerListColumns`、`ResolveListColumns`、`SaveListColumnPreference` | 列定义（`Key`、`Label`、`Default`、`Fixed`、`Perm` 列权限、`Text` 导出文本）、权限过滤和个人列偏好。 |
+| `services/odm/list_excel.go` | `BuildListWorkbook`、`ImportTemplateWorkbook`、`ImportCustomers`、`ImportSuppliers`、`ImportMaterials` | Excel 读写（`github.com/xuri/excelize/v2`）。单元格一律写成文本，不会写成公式。导入只新增，编码已存在的行不导入。 |
 | `routers/web/odm/detail_agenda.go` | `assignDetailAgenda(ctx, todos, events, navBase)` | 详情页侧栏待办和日历。读取 `cal` 参数，设置 `DetailTodos`、`DetailCalendar`、`CalendarNavBase`。 |
 | `services/odm/calendar.go` | `TodoItemView`、`CalendarEvent`、`CalendarView` | 待办和日历的视图结构。 |
 | 同上 | `ParseCalendarMonth`、`BuildCalendarView` | 解析 `cal=YYYY-MM`，按周一开头排出月历。 |
@@ -75,4 +96,4 @@
 
 ## 4 不按本规范的页面
 
-以下页面有意保留固定颜色：素材大图预览（`material_media_preview`）和物料视频占位块保持深色；钉钉「美源车间」页（`templates/odm/workshop/`）是封闭移动入口，固定浅色；`templates/odm/demo/` 是原型页，使用写死的演示数据和配色；`base/head` 里公共登录页固定浅色。改造这些页面时另行确认。
+以下页面有意保留固定颜色：素材大图预览（`material_media_preview`）和物料视频占位块保持深色；钉钉「美源车间」页（`templates/odm/workshop/`）是封闭移动入口，固定浅色；`templates/odm/demo/` 是原型页，使用写死的演示数据和配色；打印页和打印模板内容（`services/odm/print_template_builtin.go` 及管理员保存的模板）是白纸打印稿，固定黑白配色；`base/head` 里公共登录页固定浅色。改造这些页面时另行确认。
