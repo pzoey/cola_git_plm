@@ -1,6 +1,7 @@
 {{/* 界面大小（大/中/小）。大 = 现有样式，不设 data-odm-size；中/小只缩放字号与列表行距。
-ODM 样式里的字号与列表行距写成 calc(N * var(--odm-px, 1px))，未设置时等于原像素值。 */}}
+ODM 样式里的字号与列表行距写成 calc(N * var(--odm-px))；--odm-px 默认 1px，即原像素值。base/head 每页引入。 */}}
 <style>
+:root{--odm-px:1px}
 html[data-odm-size="medium"]{--odm-px:0.93px}
 html[data-odm-size="small"]{--odm-px:0.86px}
 html[data-odm-size="medium"],html[data-odm-size="medium"] body{font-size:13px}
