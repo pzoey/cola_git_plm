@@ -526,6 +526,7 @@ func prepareMigrationTasks() []*migration {
 		newMigration(446, "Add ODM user organization local fields and override flags", v30.AddODMUserOrgLocalFields),
 		newMigration(447, "Add ODM print template", v30.AddODMPrintTemplate),
 		newMigration(448, "Add ODM resignation handover record", v30.AddODMOffboardingRecord),
+		newMigration(449, "Add ODM task columns to notification", v30.AddODMTaskNotificationColumns),
 	}
 	return preparedMigrations
 }

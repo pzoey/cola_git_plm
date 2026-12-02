@@ -64,5 +64,5 @@ func AssignProjectTaskForUser(ctx context.Context, doer *user_model.User, taskID
 	if _, err := RequireActiveStaff(ctx, assigneeID, "处理人"); err != nil {
 		return err
 	}
-	return AssignProjectTask(ctx, task.ID, assigneeID)
+	return AssignProjectTaskWithReason(ctx, doer, task.ID, assigneeID, TaskAssignReasonBatch)
 }

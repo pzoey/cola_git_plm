@@ -46,6 +46,8 @@ const (
 	NotificationSourceCommit
 	// NotificationSourceRepository is a notification for a repository
 	NotificationSourceRepository
+	// NotificationSourceODMTask is a notification for an ODM work task (no repository, no issue)
+	NotificationSourceODMTask
 )
 
 // Notification represents a notification
@@ -62,6 +64,10 @@ type Notification struct {
 	CommentID int64
 
 	UpdatedBy int64 `xorm:"NOT NULL"`
+
+	// ODMTaskID and ODMContent are only used by NotificationSourceODMTask (RepoID and IssueID are 0)
+	ODMTaskID  int64  `xorm:"'odm_task_id' NOT NULL DEFAULT 0"`
+	ODMContent string `xorm:"'odm_content' TEXT"`
 
 	Issue      *issues_model.Issue    `xorm:"-"`
 	Repository *repo_model.Repository `xorm:"-"`
@@ -222,7 +228,7 @@ func (n *Notification) LoadAttributes(ctx context.Context) (err error) {
 }
 
 func (n *Notification) loadRepo(ctx context.Context) (err error) {
-	if n.Repository == nil {
+	if n.Repository == nil && n.RepoID != 0 {
 		n.Repository, err = repo_model.GetRepositoryByID(ctx, n.RepoID)
 		if err != nil {
 			return fmt.Errorf("getRepositoryByID [%d]: %w", n.RepoID, err)
@@ -290,6 +296,8 @@ func (n *Notification) HTMLURL(ctx context.Context) string {
 		return n.Repository.HTMLURL(ctx) + "/commit/" + url.PathEscape(n.CommitID)
 	case NotificationSourceRepository:
 		return n.Repository.HTMLURL(ctx)
+	case NotificationSourceODMTask:
+		return setting.AppURL + "odm/tasks/" + strconv.FormatInt(n.ODMTaskID, 10)
 	}
 	return ""
 }
@@ -306,6 +314,8 @@ func (n *Notification) Link(ctx context.Context) string {
 		return n.Repository.Link() + "/commit/" + url.PathEscape(n.CommitID)
 	case NotificationSourceRepository:
 		return n.Repository.Link()
+	case NotificationSourceODMTask:
+		return setting.AppSubURL + "/odm/tasks/" + strconv.FormatInt(n.ODMTaskID, 10)
 	}
 	return ""
 }
@@ -421,4 +431,29 @@ func UpdateNotificationStatuses(ctx context.Context, user *user_model.User, curr
 		Where("user_id = ? AND status = ?", user.ID, currentStatus).
 		Cols("status", "updated_by", "updated_unix").
 		Update(n)
+}
+
+// CreateODMTaskNotification inserts an unread in-app notification for an ODM work task.
+func CreateODMTaskNotification(ctx context.Context, userID, taskID, updatedBy int64, content string) (*Notification, error) {
+	n := &Notification{
+		UserID:     userID,
+		RepoID:     0,
+		Status:     NotificationStatusUnread,
+		Source:     NotificationSourceODMTask,
+		UpdatedBy:  updatedBy,
+		ODMTaskID:  taskID,
+		ODMContent: content,
+	}
+	if err := db.Insert(ctx, n); err != nil {
+		return nil, err
+	}
+	return n, nil
+}
+
+// SetODMTaskNotificationsRead marks the user's unread notifications of one ODM task as read and returns the number changed.
+func SetODMTaskNotificationsRead(ctx context.Context, userID, taskID int64) (int64, error) {
+	return db.GetEngine(ctx).
+		Where("user_id = ? AND source = ? AND odm_task_id = ? AND status = ?", userID, NotificationSourceODMTask, taskID, NotificationStatusUnread).
+		Cols("status").
+		Update(&Notification{Status: NotificationStatusRead})
 }

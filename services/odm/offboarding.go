@@ -519,6 +519,5 @@ func handOverRecords(ctx context.Context, userID, successorID int64, leaving *od
 
 // notifyOffboardedProjectTask tells the successor about a task handed over.
 func notifyOffboardedProjectTask(ctx context.Context, actor *user_model.User, change *offboardingTaskChange) {
-	_ = actor
-	notifyReassignedProjectTask(ctx, change.Task, change.PreviousID, change.PreviousStatus)
+	notifyReassignedProjectTask(ctx, actor, change.Task, change.PreviousID, change.PreviousStatus, TaskAssignReasonOffboarded)
 }

@@ -202,7 +202,7 @@ func ReleaseProjectTask(ctx context.Context, doer *user_model.User, taskID int64
 	if err != nil {
 		return err
 	}
-	notifyReleasedProjectTask(ctx, released)
+	notifyReleasedProjectTask(ctx, doer, released)
 	return nil
 }
 

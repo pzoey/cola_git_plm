@@ -520,11 +520,23 @@ func UpdateProjectTask(
 	return nil
 }
 
-// AssignProjectTask changes the task assignee.
+// AssignProjectTask changes the task assignee (manual adjustment, no known operator).
 func AssignProjectTask(
 	ctx context.Context,
 	taskID int64,
 	assigneeID int64,
+) error {
+	return AssignProjectTaskWithReason(ctx, nil, taskID, assigneeID, TaskAssignReasonManual)
+}
+
+// AssignProjectTaskWithReason changes the task assignee and, for a released
+// task, tells the new assignee who it came from and why.
+func AssignProjectTaskWithReason(
+	ctx context.Context,
+	doer *user_model.User,
+	taskID int64,
+	assigneeID int64,
+	reason string,
 ) error {
 	task, err := GetProjectTaskByID(ctx, taskID)
 	if err != nil {
@@ -549,7 +561,7 @@ func AssignProjectTask(
 	if affected == 0 {
 		return fmt.Errorf("任务处理人未发生更新")
 	}
-	notifyReassignedProjectTask(ctx, task, previousAssigneeID, previousStatus)
+	notifyReassignedProjectTask(ctx, doer, task, previousAssigneeID, previousStatus, reason)
 	return nil
 }
 

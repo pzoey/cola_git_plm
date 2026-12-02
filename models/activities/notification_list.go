@@ -207,7 +207,7 @@ func (nl NotificationList) LoadAttributes(ctx context.Context) error {
 
 func (nl NotificationList) getPendingRepoIDs() []int64 {
 	return container.FilterSlice(nl, func(n *Notification) (int64, bool) {
-		if n.Repository != nil {
+		if n.Repository != nil || n.RepoID == 0 {
 			return 0, false
 		}
 		return n.RepoID, true
@@ -237,6 +237,10 @@ func (nl NotificationList) LoadRepos(ctx context.Context) (repo_model.Repository
 
 	reposList := make(repo_model.RepositoryList, 0, len(repoIDs))
 	for i, notification := range nl {
+		if notification.RepoID == 0 {
+			// ODM task notifications have no repository
+			continue
+		}
 		if notification.Repository == nil {
 			notification.Repository = repos[notification.RepoID]
 		}

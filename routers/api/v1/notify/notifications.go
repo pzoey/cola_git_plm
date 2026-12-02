@@ -71,6 +71,8 @@ func subjectToSource(value []string) (result []activities_model.NotificationSour
 			result = append(result, activities_model.NotificationSourceCommit)
 		case "repository":
 			result = append(result, activities_model.NotificationSourceRepository)
+		case "odmtask":
+			result = append(result, activities_model.NotificationSourceODMTask)
 		}
 	}
 	return result

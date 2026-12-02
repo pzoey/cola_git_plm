@@ -23,6 +23,17 @@ func ToNotificationThread(ctx context.Context, n *activities_model.Notification)
 		URL:       n.APIURL(),
 	}
 
+	if n.Source == activities_model.NotificationSourceODMTask {
+		link := n.HTMLURL(ctx)
+		result.Subject = &api.NotificationSubject{
+			Type:    api.NotifySubjectODMTask,
+			Title:   n.ODMContent,
+			URL:     link,
+			HTMLURL: link,
+		}
+		return result
+	}
+
 	// since user only get notifications when he has access to use minimal access mode
 	if n.Repository == nil {
 		return result

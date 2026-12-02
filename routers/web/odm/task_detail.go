@@ -177,6 +177,8 @@ func TaskDetail(ctx *context.Context) {
 	if detail == nil {
 		return
 	}
+	// Opening the task reads its in-app task notices (bell count follows).
+	odm_service.MarkODMTaskNoticesRead(ctx, ctx.Doer.ID, detail.Task.ID)
 	renderTaskDetail(ctx, detail)
 }
 
@@ -433,7 +435,7 @@ func TaskAssign(ctx *context.Context) {
 		ctx.Redirect(taskDetailPath(detail.Task.ID))
 		return
 	}
-	if err := odm_service.AssignProjectTask(ctx, detail.Task.ID, assignee.ID); err != nil {
+	if err := odm_service.AssignProjectTaskWithReason(ctx, ctx.Doer, detail.Task.ID, assignee.ID, odm_service.TaskAssignReasonManual); err != nil {
 		ctx.Flash.Error(err.Error())
 		ctx.Redirect(taskDetailPath(detail.Task.ID))
 		return

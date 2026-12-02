@@ -32,6 +32,8 @@ type DingTalkTaskNoticeInput struct {
 	TaskID          int64
 	TaskTitle       string
 	RecipientUserID int64
+	// Message, when set, replaces the default sentence (link still appended).
+	Message string
 }
 
 // EnqueueDingTalkTaskNotice writes a send record and attempts delivery.
@@ -52,6 +54,9 @@ func EnqueueDingTalkTaskNotice(ctx context.Context, input DingTalkTaskNoticeInpu
 		TaskTitle:       strings.TrimSpace(input.TaskTitle),
 		Content:         dingTalkNoticeContent(eventType, strings.TrimSpace(input.TaskTitle), input.TaskID),
 		Status:          odm_model.DingTalkNoticePending,
+	}
+	if message := strings.TrimSpace(input.Message); message != "" {
+		notice.Content = "【ColaGitPLM】" + message + "。" + dingTalkTaskLink(input.TaskID)
 	}
 	if err := db.Insert(ctx, notice); err != nil {
 		return fmt.Errorf("登记钉钉任务通知失败：%w", err)
@@ -270,6 +275,10 @@ func RetryDingTalkNotice(ctx context.Context, doer *user_model.User, noticeID in
 // notifyProjectTaskDingTalk is called after the business write has committed.
 // Enqueue errors are logged and never returned to the operator.
 func notifyProjectTaskDingTalk(ctx context.Context, eventType string, task *odm_model.ProjectTask) {
+	notifyProjectTaskDingTalkMessage(ctx, eventType, task, "")
+}
+
+func notifyProjectTaskDingTalkMessage(ctx context.Context, eventType string, task *odm_model.ProjectTask, message string) {
 	if task == nil || task.ID <= 0 {
 		return
 	}
@@ -278,6 +287,7 @@ func notifyProjectTaskDingTalk(ctx context.Context, eventType string, task *odm_
 		TaskID:          task.ID,
 		TaskTitle:       task.TaskTitle,
 		RecipientUserID: task.AssigneeID,
+		Message:         message,
 	})
 	if err != nil {
 		log.Warn("DingTalk task notice enqueue failed: task=%d event=%s: %v", task.ID, eventType, err)
@@ -296,20 +306,6 @@ func odmDateTimeEqual(a, b time.Time) bool {
 		return false
 	}
 	return a.Unix() == b.Unix()
-}
-
-func notifyReleasedProjectTask(ctx context.Context, task *odm_model.ProjectTask) {
-	notifyProjectTaskDingTalk(ctx, odm_model.DingTalkNoticeEventReleased, task)
-}
-
-func notifyReassignedProjectTask(ctx context.Context, task *odm_model.ProjectTask, previousAssigneeID int64, previousStatus string) {
-	if task == nil || !projectTaskAlreadyReleased(previousStatus) {
-		return
-	}
-	if task.AssigneeID <= 0 || task.AssigneeID == previousAssigneeID {
-		return
-	}
-	notifyProjectTaskDingTalk(ctx, odm_model.DingTalkNoticeEventReassigned, task)
 }
 
 func notifyProjectTaskPlanChanged(ctx context.Context, task *odm_model.ProjectTask, previousStatus string, startedAtBefore, dueAtBefore time.Time) {

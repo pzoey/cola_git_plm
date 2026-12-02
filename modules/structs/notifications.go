@@ -76,4 +76,6 @@ const (
 	NotifySubjectCommit NotifySubjectType = "Commit"
 	// NotifySubjectRepository a repository is subject of an notification
 	NotifySubjectRepository NotifySubjectType = "Repository"
+	// NotifySubjectODMTask an ODM work task is subject of a notification
+	NotifySubjectODMTask NotifySubjectType = "ODMTask"
 )
