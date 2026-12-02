@@ -175,3 +175,231 @@ func ApplyRoleDefaultMenus(ctx context.Context, doer *user_model.User) (*RoleDef
 	}
 	return result, nil
 }
+
+// highRiskButtonPerms are the buttons whose action is hard to undo or hands a
+// record to someone else. By default only highRiskButtonRoles get them; every
+// other button goes to each built-in role that holds the button's page.
+var highRiskButtonPerms = map[string]bool{
+	"odm:lead:delete":             true,
+	"odm:task:release":            true,
+	"odm:customer:owner-change":   true,
+	"odm:product:release-approve": true,
+	"odm:material:album-delete":   true,
+}
+
+var highRiskButtonRoles = map[string]bool{
+	odm_model.RoleCodeEnterpriseAdmin: true,
+	odm_model.RoleCodeSalesManager:    true,
+	odm_model.RoleCodeProductOwner:    true,
+}
+
+// IsHighRiskButton reports whether a button is granted by default only to the
+// enterprise administrator, the sales manager and the product owner.
+func IsHighRiskButton(perms string) bool {
+	return highRiskButtonPerms[perms]
+}
+
+// RoleDefaultButtonFill is one built-in role that currently has no button grant
+// and would receive the default buttons of the pages it holds.
+type RoleDefaultButtonFill struct {
+	Role    *odm_model.Role
+	Buttons []*RoleDefaultButton
+}
+
+// RoleDefaultButton is one button of a fill, with the page it belongs to.
+type RoleDefaultButton struct {
+	Button   *odm_model.MenuResource
+	Page     *odm_model.MenuResource
+	HighRisk bool
+}
+
+// RoleDefaultButtonConfigured is one built-in role that already has button
+// grants. It is left untouched so manual grants and revocations are kept.
+type RoleDefaultButtonConfigured struct {
+	Role        *odm_model.Role
+	ButtonCount int
+}
+
+// RoleDefaultButtonPlan is the preview of the default button fill.
+type RoleDefaultButtonPlan struct {
+	Fill       []*RoleDefaultButtonFill
+	Configured []*RoleDefaultButtonConfigured
+	Notes      []string
+}
+
+// roleButtonCatalog is the button data both the plan and the apply step need.
+type roleButtonCatalog struct {
+	// buttonIDs holds every button row, usable or not, to count grants.
+	buttonIDs map[int64]bool
+	// usable lists the registered and enabled buttons in tree order.
+	usable []*odm_model.MenuResource
+	// pages maps a usable page code to its row.
+	pages map[string]*odm_model.MenuResource
+}
+
+func loadRoleButtonCatalog(ctx context.Context) (*roleButtonCatalog, error) {
+	menus, err := ListMenuResources(ctx)
+	if err != nil {
+		return nil, err
+	}
+	catalog := &roleButtonCatalog{
+		buttonIDs: make(map[int64]bool, 64),
+		usable:    make([]*odm_model.MenuResource, 0, 64),
+		pages:     make(map[string]*odm_model.MenuResource, 32),
+	}
+	for _, menu := range menus {
+		usable := menu.Registered && menu.Enabled
+		switch {
+		case menu.IsButton():
+			catalog.buttonIDs[menu.ID] = true
+			if usable {
+				catalog.usable = append(catalog.usable, menu)
+			}
+		case menu.IsPage() && usable:
+			catalog.pages[menu.Code] = menu
+		}
+	}
+	return catalog, nil
+}
+
+// defaultButtons returns the default buttons of a role for the menu ids it
+// currently holds: a button needs its page granted, and a high-risk button also
+// needs one of the high-risk roles.
+func (c *roleButtonCatalog) defaultButtons(roleCode string, granted map[int64]bool) []*RoleDefaultButton {
+	buttons := make([]*RoleDefaultButton, 0, len(c.usable))
+	for _, button := range c.usable {
+		page := c.pages[button.ParentCode]
+		if page == nil || !granted[page.ID] {
+			continue
+		}
+		highRisk := IsHighRiskButton(button.Perms)
+		if highRisk && !highRiskButtonRoles[roleCode] {
+			continue
+		}
+		buttons = append(buttons, &RoleDefaultButton{Button: button, Page: page, HighRisk: highRisk})
+	}
+	return buttons
+}
+
+// roleMenuGrants loads the menu ids a role holds and how many are buttons.
+func (c *roleButtonCatalog) roleMenuGrants(ctx context.Context, roleID int64) (map[int64]bool, int, error) {
+	ids, err := odm_model.ListRoleMenuIDs(ctx, roleID)
+	if err != nil {
+		return nil, 0, err
+	}
+	granted := make(map[int64]bool, len(ids))
+	buttonCount := 0
+	for _, id := range ids {
+		granted[id] = true
+		if c.buttonIDs[id] {
+			buttonCount++
+		}
+	}
+	return granted, buttonCount, nil
+}
+
+// PlanRoleDefaultButtons lists which built-in roles have no button grant at all
+// and the default buttons each of them would get from the pages it currently
+// holds. It writes nothing.
+func PlanRoleDefaultButtons(ctx context.Context) (*RoleDefaultButtonPlan, error) {
+	catalog, err := loadRoleButtonCatalog(ctx)
+	if err != nil {
+		return nil, err
+	}
+	plan := &RoleDefaultButtonPlan{}
+	for _, def := range builtinRoleDefaultMenus {
+		role, err := odm_model.GetRoleByCode(ctx, def.RoleCode)
+		if err != nil {
+			return nil, err
+		}
+		if role == nil {
+			plan.Notes = append(plan.Notes, fmt.Sprintf("内置角色 %s 不存在，已跳过", def.RoleCode))
+			continue
+		}
+		if !role.IsSystem || role.IsBuiltinSystemAdmin() {
+			plan.Notes = append(plan.Notes, fmt.Sprintf("角色「%s」不是可补默认按钮的内置角色，已跳过", role.Name))
+			continue
+		}
+		granted, buttonCount, err := catalog.roleMenuGrants(ctx, role.ID)
+		if err != nil {
+			return nil, err
+		}
+		if buttonCount > 0 {
+			plan.Configured = append(plan.Configured, &RoleDefaultButtonConfigured{Role: role, ButtonCount: buttonCount})
+			continue
+		}
+		if len(granted) == 0 {
+			plan.Notes = append(plan.Notes, fmt.Sprintf("角色「%s」还没有任何菜单授权，请先补齐默认菜单", role.Name))
+			continue
+		}
+		buttons := catalog.defaultButtons(role.Code, granted)
+		if len(buttons) == 0 {
+			plan.Notes = append(plan.Notes, fmt.Sprintf("角色「%s」持有的页面下没有可补的按钮，已跳过", role.Name))
+			continue
+		}
+		plan.Fill = append(plan.Fill, &RoleDefaultButtonFill{Role: role, Buttons: buttons})
+	}
+	return plan, nil
+}
+
+// ApplyRoleDefaultButtons inserts the default buttons of every built-in role
+// that has no button grant. Each role is written in its own transaction, which
+// checks again that the role still has no button grant and recomputes the
+// buttons from the pages it holds at that moment; nothing is ever deleted.
+func ApplyRoleDefaultButtons(ctx context.Context, doer *user_model.User) (*RoleDefaultMenuResult, error) {
+	plan, err := PlanRoleDefaultButtons(ctx)
+	if err != nil {
+		return nil, err
+	}
+	catalog, err := loadRoleButtonCatalog(ctx)
+	if err != nil {
+		return nil, err
+	}
+	result := &RoleDefaultMenuResult{Skipped: append([]string(nil), plan.Notes...)}
+
+	createdBy := int64(0)
+	if doer != nil {
+		createdBy = doer.ID
+	}
+
+	for _, fill := range plan.Fill {
+		role := fill.Role
+		var written []*RoleDefaultButton
+		err := db.WithTx(ctx, func(ctx context.Context) error {
+			granted, buttonCount, err := catalog.roleMenuGrants(ctx, role.ID)
+			if err != nil {
+				return err
+			}
+			if buttonCount > 0 {
+				return nil
+			}
+			buttons := catalog.defaultButtons(role.Code, granted)
+			if len(buttons) == 0 {
+				return nil
+			}
+			rows := make([]*odm_model.RoleMenu, 0, len(buttons))
+			for _, item := range buttons {
+				rows = append(rows, &odm_model.RoleMenu{RoleID: role.ID, MenuID: item.Button.ID, CreatedBy: createdBy})
+			}
+			if _, err := db.GetEngine(ctx).Insert(rows); err != nil {
+				return fmt.Errorf("保存角色按钮授权失败: %w", err)
+			}
+			written = buttons
+			return nil
+		})
+		switch {
+		case err != nil:
+			result.Skipped = append(result.Skipped, fmt.Sprintf("角色「%s」写入失败：%v", role.Name, err))
+		case len(written) == 0:
+			result.Skipped = append(result.Skipped, fmt.Sprintf("角色「%s」已有按钮授权或没有可补的按钮，未改动", role.Name))
+		default:
+			perms := make([]string, 0, len(written))
+			for _, item := range written {
+				perms = append(perms, item.Button.Perms)
+			}
+			RecordRoleChange(ctx, doer, role, "default_buttons", "perms", perms)
+			result.Filled = append(result.Filled, fmt.Sprintf("%s（%d 项）", role.Name, len(written)))
+		}
+	}
+	return result, nil
+}

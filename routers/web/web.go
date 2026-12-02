@@ -1147,6 +1147,9 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 		m.Combo("/roles/default-menus").
 			Get(odm.AdminRoleDefaultMenus).
 			Post(odm.AdminRoleDefaultMenusApply)
+		m.Combo("/roles/default-buttons").
+			Get(odm.AdminRoleDefaultButtons).
+			Post(odm.AdminRoleDefaultButtonsApply)
 		m.Combo("/roles/new").
 			Get(odm.AdminRoleNew).
 			Post(odm.AdminRoleCreate)

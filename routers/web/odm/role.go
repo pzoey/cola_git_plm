@@ -18,14 +18,15 @@ import (
 )
 
 const (
-	tplAdminRoleList         templates.TplName = "admin/odm/role_list"
-	tplAdminRoleEdit         templates.TplName = "admin/odm/role_edit"
-	tplAdminRoleMenus        templates.TplName = "admin/odm/role_menu"
-	tplAdminRoleMembers      templates.TplName = "admin/odm/role_members"
-	tplAdminUserRoleList     templates.TplName = "admin/odm/user_role_list"
-	tplAdminUserRoles        templates.TplName = "admin/odm/user_roles"
-	tplAdminMenuResourceList templates.TplName = "admin/odm/menu_resource_list"
-	tplAdminRoleDefaultMenus templates.TplName = "admin/odm/role_default_menus"
+	tplAdminRoleList           templates.TplName = "admin/odm/role_list"
+	tplAdminRoleEdit           templates.TplName = "admin/odm/role_edit"
+	tplAdminRoleMenus          templates.TplName = "admin/odm/role_menu"
+	tplAdminRoleMembers        templates.TplName = "admin/odm/role_members"
+	tplAdminUserRoleList       templates.TplName = "admin/odm/user_role_list"
+	tplAdminUserRoles          templates.TplName = "admin/odm/user_roles"
+	tplAdminMenuResourceList   templates.TplName = "admin/odm/menu_resource_list"
+	tplAdminRoleDefaultMenus   templates.TplName = "admin/odm/role_default_menus"
+	tplAdminRoleDefaultButtons templates.TplName = "admin/odm/role_default_buttons"
 )
 
 // roleListURL is the single place that builds the role management entry URL.
@@ -108,6 +109,43 @@ func AdminRoleDefaultMenusApply(ctx *context.Context) {
 		ctx.Flash.Success(msg)
 	}
 	ctx.Redirect(roleListURL()+"/default-menus", http.StatusSeeOther)
+}
+
+// AdminRoleDefaultButtons previews which built-in roles without any button
+// grant would receive the default buttons of the pages they hold.
+func AdminRoleDefaultButtons(ctx *context.Context) {
+	plan, err := odm_service.PlanRoleDefaultButtons(ctx)
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+	ctx.Data["Title"] = "补齐角色默认按钮"
+	ctx.Data["Plan"] = plan
+	ctx.Data["PageIsAdminODMRoles"] = true
+	ctx.HTML(http.StatusOK, tplAdminRoleDefaultButtons)
+}
+
+// AdminRoleDefaultButtonsApply fills the default buttons of the built-in roles
+// that still have no button grant, then returns to the preview with the result.
+func AdminRoleDefaultButtonsApply(ctx *context.Context) {
+	result, err := odm_service.ApplyRoleDefaultButtons(ctx, ctx.Doer)
+	switch {
+	case err != nil:
+		ctx.Flash.Error("补齐默认按钮失败：" + err.Error())
+	case len(result.Filled) == 0:
+		msg := "没有需要补齐默认按钮的角色"
+		if len(result.Skipped) > 0 {
+			msg += "。" + strings.Join(result.Skipped, "；")
+		}
+		ctx.Flash.Warning(msg)
+	default:
+		msg := "已补齐默认按钮：" + strings.Join(result.Filled, "、")
+		if len(result.Skipped) > 0 {
+			msg += "。跳过：" + strings.Join(result.Skipped, "；")
+		}
+		ctx.Flash.Success(msg)
+	}
+	ctx.Redirect(roleListURL()+"/default-buttons", http.StatusSeeOther)
 }
 
 // AdminRoleNew renders an empty role form.
