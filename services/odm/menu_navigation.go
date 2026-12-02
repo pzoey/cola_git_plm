@@ -104,6 +104,7 @@ type Navigation struct {
 	once    sync.Once
 	resolve func() ([]*MenuTreeNode, bool)
 	codes   map[string]bool
+	perms   map[string]bool
 }
 
 // BuildNavigation prepares the navigation of one account for one request path.
@@ -120,13 +121,14 @@ func BuildNavigation(ctx context.Context, doer *user_model.User, requestPath str
 	}
 
 	nav.resolve = func() ([]*MenuTreeNode, bool) {
-		tree, err := ResolveUserMenuTree(ctx, doer)
+		access, err := resolveUserMenuAccess(ctx, doer)
 		if err != nil {
 			nav.ResolveErr = err
 			log.Error("解析用户菜单失败: %v", err)
 			return nil, false
 		}
-		return tree, doer.IsAdmin
+		nav.perms = access.Perms
+		return access.Tree, doer.IsAdmin
 	}
 	return nav
 }
@@ -162,6 +164,22 @@ func (n *Navigation) Can(code string) bool {
 		return false
 	}
 	return n.codes[code]
+}
+
+// HasPerm reports whether the account holds one button permission, for
+// example odm:project:add. It refuses when the account is signed out or the
+// lookup failed, so a broken lookup hides operations instead of showing them.
+// It is checked together with the business conditions of the page, never
+// instead of them.
+func (n *Navigation) HasPerm(perms string) bool {
+	if n == nil || n.SignedOut {
+		return false
+	}
+	n.Load()
+	if n.ResolveErr != nil {
+		return false
+	}
+	return n.perms[perms]
 }
 
 // TopGroups returns the groups for the top navigation: the same tree as Groups

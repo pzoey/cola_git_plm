@@ -17,11 +17,11 @@ import (
 
 // SyncMenuResources mirrors the source menu registry into odm_menu_resource.
 //
-// The source is authoritative for code, name, parent, path, icon, component key,
-// description and sort order. The sync never deletes rows, never touches the
-// administrator-maintained enabled switch and marks menus the source no longer
-// registers as unregistered, so a stale menu can never be granted again. The
-// unique code makes every run idempotent.
+// The source is authoritative for code, name, parent, menu type, permission
+// identifier, path, icon, component key, description and sort order. The sync
+// never deletes rows, never touches the administrator-maintained enabled switch
+// and marks menus the source no longer registers as unregistered, so a stale
+// menu can never be granted again. The unique code makes every run idempotent.
 func SyncMenuResources(ctx context.Context) error {
 	if !setting.InstallLock {
 		return nil
@@ -53,6 +53,8 @@ func SyncMenuResources(ctx context.Context) error {
 					Code:         def.Code,
 					Name:         def.Name,
 					ParentCode:   def.ParentCode,
+					MenuType:     def.MenuType,
+					Perms:        def.Perms,
 					Path:         def.Path,
 					Icon:         def.Icon,
 					ComponentKey: def.ComponentKey,
@@ -77,6 +79,8 @@ func SyncMenuResources(ctx context.Context) error {
 			if _, err := engine.ID(existing.ID).Cols(cols...).Update(&odm_model.MenuResource{
 				Name:         def.Name,
 				ParentCode:   def.ParentCode,
+				MenuType:     def.MenuType,
+				Perms:        def.Perms,
 				Path:         def.Path,
 				Icon:         def.Icon,
 				ComponentKey: def.ComponentKey,
@@ -120,6 +124,12 @@ func changedMenuResourceColumns(existing *odm_model.MenuResource, def MenuResour
 	if existing.ParentCode != def.ParentCode {
 		cols = append(cols, "parent_code")
 	}
+	if existing.MenuType != def.MenuType {
+		cols = append(cols, "menu_type")
+	}
+	if existing.Perms != def.Perms {
+		cols = append(cols, "perms")
+	}
 	if existing.Path != def.Path {
 		cols = append(cols, "path")
 	}
@@ -141,9 +151,23 @@ func changedMenuResourceColumns(existing *odm_model.MenuResource, def MenuResour
 	return cols
 }
 
-// ListMenuResources returns every menu row for the read-only admin page.
+// ListMenuResources returns every menu row for the read-only admin page, in
+// tree order so each page is directly followed by its buttons.
 func ListMenuResources(ctx context.Context) ([]*odm_model.MenuResource, error) {
-	return odm_model.ListAllMenuResources(ctx)
+	menus, err := odm_model.ListAllMenuResources(ctx)
+	if err != nil {
+		return nil, err
+	}
+	ordered := make([]*odm_model.MenuResource, 0, len(menus))
+	var walk func(nodes []*MenuTreeNode)
+	walk = func(nodes []*MenuTreeNode) {
+		for _, node := range nodes {
+			ordered = append(ordered, node.MenuResource)
+			walk(node.Children)
+		}
+	}
+	walk(buildMenuTree(menus))
+	return ordered, nil
 }
 
 // SetMenuResourceEnabled switches one registered menu on or off.

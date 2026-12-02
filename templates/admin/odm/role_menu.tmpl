@@ -3,7 +3,7 @@
 		{{range .Nodes}}
 		<li style="margin:6px 0;">
 			<label style="display:inline-flex;align-items:center;gap:8px;">
-				<input type="checkbox" name="menu_ids" value="{{.ID}}" {{if .Checked}}checked{{end}} {{if not .Selectable}}disabled{{end}}>
+				<input type="checkbox" name="menu_ids" value="{{.ID}}" {{if .IsPage}}data-role-page="{{.Code}}"{{end}} {{if .Checked}}checked{{end}} {{if not .Selectable}}disabled{{end}}>
 				<span>{{.Name}}</span>
 				<code style="font-size:11px;color:var(--color-text-light-2);">{{.Code}}</code>
 				{{if .IsGroup}}<span class="ui mini basic label">分组</span>{{end}}
@@ -15,9 +15,33 @@
 				<input type="hidden" name="menu_ids" value="{{.ID}}">
 			{{end}}
 			{{if .Children}}
-				<div style="padding-left:24px;">
-					{{template "odm_role_menu_nodes" (dict "Nodes" .Children)}}
-				</div>
+				{{if .IsPage}}
+					{{/* The children of a page are its buttons. */}}
+					<div class="odm-role-buttons">
+						<div class="odm-role-buttons-head">
+							<span>按钮权限</span>
+							<button class="ui mini basic button" type="button" data-role-buttons-toggle="{{.Code}}" data-role-buttons-on="true">全选按钮</button>
+							<button class="ui mini basic button" type="button" data-role-buttons-toggle="{{.Code}}" data-role-buttons-on="false">全不选</button>
+						</div>
+						<div class="odm-role-buttons-list">
+							{{range .Children}}
+							<label class="odm-role-button-item">
+								<input type="checkbox" name="menu_ids" value="{{.ID}}" data-role-button-of="{{.ParentCode}}" {{if .Checked}}checked{{end}} {{if not .Selectable}}disabled{{end}}>
+								<span>{{.Name}}</span>
+								<code>{{.Perms}}</code>
+								{{if not .Selectable}}<span class="ui mini basic label" data-tooltip-content="已停用的按钮对所有人都不生效；保留勾选以便重新启用后自动恢复">停用中</span>{{end}}
+							</label>
+							{{if and .Checked (not .Selectable)}}
+								<input type="hidden" name="menu_ids" value="{{.ID}}">
+							{{end}}
+							{{end}}
+						</div>
+					</div>
+				{{else}}
+					<div style="padding-left:24px;">
+						{{template "odm_role_menu_nodes" (dict "Nodes" .Children)}}
+					</div>
+				{{end}}
 			{{end}}
 		</li>
 		{{end}}
@@ -43,13 +67,14 @@
 				如果父级本身是一个页面（例如「管理后台」），需要单独勾选它才能访问。
 			</p>
 			<p style="margin:6px 0;">停用的菜单不再向任何用户展示；停用前已有的勾选会被保留，重新启用后自动恢复。</p>
+			<p style="margin:6px 0;">页面下的按钮控制新建、编辑、删除、下达等操作。按钮只在勾选了所属页面时生效：勾选按钮会自动勾选页面，取消页面会同时取消它的按钮。按钮权限不放宽数据权限和业务规则，两者同时满足才能办理。</p>
 		</div>
 
 		{{if .Locked}}
 			<div class="ui positive message">系统管理员角色始终拥有全部菜单权限，不需要也不能单独配置。</div>
 		{{end}}
 
-		<form class="ui form" method="post" action="{{AppSubUrl}}/-/admin/odm/roles/{{.Role.ID}}/menus">
+		<form class="ui form" id="odm-role-menu-form" method="post" action="{{AppSubUrl}}/-/admin/odm/roles/{{.Role.ID}}/menus">
 			<input type="hidden" name="_csrf" value="{{.CsrfToken}}">
 
 			<fieldset {{if .Locked}}disabled{{end}}>
@@ -65,5 +90,45 @@
 	</div>
 
 </div>
+
+<style>
+	.odm-role-buttons { margin: 6px 0 4px 24px; padding: 8px 10px; border: 1px solid var(--color-secondary); border-radius: 6px; background: var(--color-box-body); }
+	.odm-role-buttons-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; font-size: 12px; color: var(--color-text-light-2); }
+	.odm-role-buttons-list { display: flex; flex-wrap: wrap; gap: 6px 18px; }
+	.odm-role-button-item { display: inline-flex; align-items: center; gap: 6px; }
+	.odm-role-button-item code { font-size: 11px; color: var(--color-text-light-2); }
+</style>
+<script nonce="{{ctx.CspScriptNonce}}">
+(() => {
+	const form = document.querySelector('#odm-role-menu-form');
+	if (!form) return;
+	const pageOf = (code) => form.querySelector(`input[data-role-page="${CSS.escape(code)}"]`);
+	const buttonsOf = (code) => form.querySelectorAll(`input[data-role-button-of="${CSS.escape(code)}"]`);
+	const checkPage = (code) => {
+		const page = pageOf(code);
+		if (page && !page.disabled) page.checked = true;
+	};
+	form.addEventListener('change', (e) => {
+		const input = e.target;
+		if (!(input instanceof HTMLInputElement) || input.type !== 'checkbox') return;
+		if (input.dataset.rolePage && !input.checked) {
+			for (const button of buttonsOf(input.dataset.rolePage)) {
+				if (!button.disabled) button.checked = false;
+			}
+		}
+		if (input.dataset.roleButtonOf && input.checked) checkPage(input.dataset.roleButtonOf);
+	});
+	form.addEventListener('click', (e) => {
+		const toggle = e.target.closest('[data-role-buttons-toggle]');
+		if (!toggle) return;
+		const code = toggle.getAttribute('data-role-buttons-toggle');
+		const on = toggle.getAttribute('data-role-buttons-on') === 'true';
+		for (const button of buttonsOf(code)) {
+			if (!button.disabled) button.checked = on;
+		}
+		if (on) checkPage(code);
+	});
+})();
+</script>
 
 {{template "admin/layout_footer" .}}

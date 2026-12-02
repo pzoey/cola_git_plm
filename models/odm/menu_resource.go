@@ -16,6 +16,19 @@ import (
 // page of its own, so it can never be the target of a navigation link.
 const MenuComponentGroup = "group"
 
+// MenuComponentButton is the component key of a button row. A button has no
+// page either; it names one operation on the page that is its parent.
+const MenuComponentButton = "button"
+
+// Menu types, following the common RBAC menu table: a group (directory) only
+// holds child menus, a page opens a route, a button is one operation on its
+// parent page and carries a permission identifier such as odm:project:add.
+const (
+	MenuTypeGroup  = "group"
+	MenuTypePage   = "page"
+	MenuTypeButton = "button"
+)
+
 // MenuResource is one entry of the source-registered menu tree. Codes, paths and
 // component keys come from the source registry; administrators may only switch a
 // row on or off, which keeps a registered menu always backed by a real page.
@@ -25,6 +38,11 @@ type MenuResource struct {
 	Code       string `xorm:"VARCHAR(100) NOT NULL UNIQUE"`
 	Name       string `xorm:"VARCHAR(255) NOT NULL"`
 	ParentCode string `xorm:"VARCHAR(100) NOT NULL DEFAULT '' INDEX"`
+
+	// MenuType is group, page or button. Perms is the permission identifier
+	// of a button row and equals its code; group and page rows leave it empty.
+	MenuType string `xorm:"VARCHAR(10) NOT NULL DEFAULT 'page' INDEX"`
+	Perms    string `xorm:"VARCHAR(100) NOT NULL DEFAULT '' INDEX"`
 
 	Path         string `xorm:"VARCHAR(255) NOT NULL DEFAULT ''"`
 	Icon         string `xorm:"VARCHAR(100)"`
@@ -46,7 +64,29 @@ func (MenuResource) TableName() string {
 
 // IsGroup reports whether the menu is a pure container without a page.
 func (m *MenuResource) IsGroup() bool {
-	return m.Path == ""
+	return m.MenuType == MenuTypeGroup
+}
+
+// IsPage reports whether the menu opens a page of its own.
+func (m *MenuResource) IsPage() bool {
+	return m.MenuType == MenuTypePage
+}
+
+// IsButton reports whether the menu is an operation on its parent page.
+func (m *MenuResource) IsButton() bool {
+	return m.MenuType == MenuTypeButton
+}
+
+// TypeName returns the display name of the menu type.
+func (m *MenuResource) TypeName() string {
+	switch m.MenuType {
+	case MenuTypeGroup:
+		return "分组"
+	case MenuTypeButton:
+		return "按钮"
+	default:
+		return "页面"
+	}
 }
 
 // RoleMenu grants one menu resource to one role.

@@ -130,10 +130,32 @@ func IsSystemAdministrator(ctx context.Context, doer *user_model.User) (bool, er
 //     when the user is the system administrator;
 //   - a granted child keeps its ancestors visible as containers so the path to
 //     the page exists, but an ancestor that was not granted itself never grants
-//     its own page or its other children.
+//     its own page or its other children;
+//   - buttons are never part of the tree; they are resolved as permissions.
 func ResolveUserMenuTree(ctx context.Context, doer *user_model.User) ([]*MenuTreeNode, error) {
+	access, err := resolveUserMenuAccess(ctx, doer)
+	if err != nil {
+		return nil, err
+	}
+	return access.Tree, nil
+}
+
+// userMenuAccess is the resolved menu tree and button permission set of one
+// account. Both come from the same two queries.
+type userMenuAccess struct {
+	Tree  []*MenuTreeNode
+	Perms map[string]bool
+}
+
+// resolveUserMenuAccess resolves the menu tree and the button permissions of
+// one account. A button permission is held when the button is registered and
+// enabled, an enabled role of the account grants it and the same account also
+// holds its parent page. The system administrator holds every enabled button;
+// a disabled button is held by nobody, administrators included.
+func resolveUserMenuAccess(ctx context.Context, doer *user_model.User) (*userMenuAccess, error) {
+	access := &userMenuAccess{Perms: map[string]bool{}}
 	if doer == nil || doer.ID <= 0 {
-		return nil, nil
+		return access, nil
 	}
 
 	usable, err := odm_model.ListUsableMenuResources(ctx)
@@ -157,13 +179,51 @@ func ResolveUserMenuTree(ctx context.Context, doer *user_model.User) ([]*MenuTre
 		}
 	}
 
-	tree := buildMenuTree(usable)
-	return filterMenuTree(tree, func(node *MenuTreeNode) (bool, bool) {
+	menus := make([]*odm_model.MenuResource, 0, len(usable))
+	buttons := make([]*odm_model.MenuResource, 0, len(usable))
+	pages := make(map[string]*odm_model.MenuResource, len(usable))
+	for _, menu := range usable {
+		if menu.IsButton() {
+			buttons = append(buttons, menu)
+			continue
+		}
+		menus = append(menus, menu)
+		if menu.IsPage() {
+			pages[menu.Code] = menu
+		}
+	}
+
+	for _, button := range buttons {
+		page, ok := pages[button.ParentCode]
+		if !ok || button.Perms == "" {
+			continue
+		}
+		if fullAccess || (granted[button.ID] && granted[page.ID]) {
+			access.Perms[button.Perms] = true
+		}
+	}
+
+	tree := buildMenuTree(menus)
+	access.Tree = filterMenuTree(tree, func(node *MenuTreeNode) (bool, bool) {
 		if fullAccess {
 			return true, true
 		}
 		return granted[node.ID], granted[node.ID]
-	}), nil
+	})
+	return access, nil
+}
+
+// UserHasPerm reports whether the account holds one button permission. Any
+// lookup failure is returned as an error and callers must refuse.
+func UserHasPerm(ctx context.Context, doer *user_model.User, perms string) (bool, error) {
+	if doer == nil || doer.ID <= 0 || perms == "" {
+		return false, nil
+	}
+	access, err := resolveUserMenuAccess(ctx, doer)
+	if err != nil {
+		return false, err
+	}
+	return access.Perms[perms], nil
 }
 
 // RoleMenuTree returns the complete registered menu tree with the stored grants
@@ -228,7 +288,6 @@ func UpdateRoleMenus(ctx context.Context, doer *user_model.User, roleID int64, m
 		return ErrRoleMenuReadOnly
 	}
 
-	valid := make(map[int64]bool, len(menuIDs))
 	if len(menuIDs) > 0 {
 		// Only menus registered by the source may be granted. A menu that is
 		// currently disabled can keep an existing grant but grants nothing until it
@@ -237,14 +296,40 @@ func UpdateRoleMenus(ctx context.Context, doer *user_model.User, roleID int64, m
 		if err != nil {
 			return err
 		}
+		valid := make(map[int64]*odm_model.MenuResource, len(menus))
+		pageByCode := make(map[string]*odm_model.MenuResource, len(menus))
 		for _, menu := range menus {
-			if menu.Registered {
-				valid[menu.ID] = true
+			if !menu.Registered {
+				continue
+			}
+			valid[menu.ID] = menu
+			if menu.IsPage() {
+				pageByCode[menu.Code] = menu
 			}
 		}
+		selected := make(map[int64]bool, len(menuIDs))
 		for _, id := range menuIDs {
-			if id > 0 && !valid[id] {
+			if id <= 0 {
+				continue
+			}
+			if valid[id] == nil {
 				return fmt.Errorf("菜单 %d 不可授权：它已不再由源码注册", id)
+			}
+			selected[id] = true
+		}
+		// A button only works on its page, so a button may only be granted
+		// together with the page it belongs to.
+		for id := range selected {
+			menu := valid[id]
+			if !menu.IsButton() {
+				continue
+			}
+			page := pageByCode[menu.ParentCode]
+			if page == nil {
+				return fmt.Errorf("按钮「%s」的所属页面未注册，不能授权", menu.Name)
+			}
+			if !selected[page.ID] {
+				return fmt.Errorf("按钮「%s」所属的页面「%s」未勾选，请先勾选页面", menu.Name, page.Name)
 			}
 		}
 	}

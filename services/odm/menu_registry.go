@@ -28,6 +28,12 @@ type MenuResourceDefinition struct {
 	ComponentKey string
 	Description  string
 	SortOrder    int
+	// MenuType is group, page or button. Left empty, a group component key
+	// makes a group and anything else a page.
+	MenuType string
+	// Perms is the permission identifier of a button (odm:<page>:<action>).
+	// A button's code equals its perms; groups and pages leave it empty.
+	Perms string
 	// Presentation only applies to a group: MenuNavPrimary lists its children
 	// directly in the top bar, MenuNavDropdown collapses them into one menu. It
 	// shapes the shipped navigation and is not stored in the database.
@@ -50,6 +56,15 @@ func RegisterMenuResource(def MenuResourceDefinition) {
 	def.Icon = strings.TrimSpace(def.Icon)
 	def.ComponentKey = strings.TrimSpace(def.ComponentKey)
 	def.Description = strings.TrimSpace(def.Description)
+	def.MenuType = strings.TrimSpace(def.MenuType)
+	def.Perms = strings.TrimSpace(def.Perms)
+	if def.MenuType == "" {
+		if def.ComponentKey == odm_model.MenuComponentGroup {
+			def.MenuType = odm_model.MenuTypeGroup
+		} else {
+			def.MenuType = odm_model.MenuTypePage
+		}
+	}
 
 	switch {
 	case def.Code == "":
@@ -66,12 +81,36 @@ func RegisterMenuResource(def MenuResourceDefinition) {
 		menuRegistryErrors = append(menuRegistryErrors, fmt.Errorf("菜单资源 %s 的页面路径必须以 / 开头", def.Code))
 		return
 	}
-	if def.Path == "" && def.ComponentKey != odm_model.MenuComponentGroup {
-		menuRegistryErrors = append(menuRegistryErrors, fmt.Errorf("菜单资源 %s 没有页面路径，组件标识必须是 %s", def.Code, odm_model.MenuComponentGroup))
+	switch def.MenuType {
+	case odm_model.MenuTypeGroup:
+		if def.Path != "" || def.ComponentKey != odm_model.MenuComponentGroup {
+			menuRegistryErrors = append(menuRegistryErrors, fmt.Errorf("菜单分组 %s 不能有页面路径，组件标识必须是 %s", def.Code, odm_model.MenuComponentGroup))
+			return
+		}
+	case odm_model.MenuTypePage:
+		if def.Path == "" {
+			menuRegistryErrors = append(menuRegistryErrors, fmt.Errorf("菜单页面 %s 缺少页面路径", def.Code))
+			return
+		}
+		if def.ComponentKey == odm_model.MenuComponentGroup || def.ComponentKey == odm_model.MenuComponentButton {
+			menuRegistryErrors = append(menuRegistryErrors, fmt.Errorf("菜单页面 %s 的组件标识不能是 %s", def.Code, def.ComponentKey))
+			return
+		}
+	case odm_model.MenuTypeButton:
+		if def.Path != "" || def.ComponentKey != odm_model.MenuComponentButton {
+			menuRegistryErrors = append(menuRegistryErrors, fmt.Errorf("按钮 %s 不能有页面路径，组件标识必须是 %s", def.Code, odm_model.MenuComponentButton))
+			return
+		}
+		if def.Perms == "" || def.Perms != def.Code {
+			menuRegistryErrors = append(menuRegistryErrors, fmt.Errorf("按钮 %s 的权限标识必须与编码相同", def.Code))
+			return
+		}
+	default:
+		menuRegistryErrors = append(menuRegistryErrors, fmt.Errorf("菜单资源 %s 的类型 %s 无效", def.Code, def.MenuType))
 		return
 	}
-	if def.Path != "" && def.ComponentKey == odm_model.MenuComponentGroup {
-		menuRegistryErrors = append(menuRegistryErrors, fmt.Errorf("菜单资源 %s 有页面路径，不能声明为分组", def.Code))
+	if def.MenuType != odm_model.MenuTypeButton && def.Perms != "" {
+		menuRegistryErrors = append(menuRegistryErrors, fmt.Errorf("菜单资源 %s 不是按钮，不能声明权限标识", def.Code))
 		return
 	}
 	for _, existing := range menuResourceDefinitions {
@@ -154,13 +193,27 @@ func ValidateMenuResourceRegistry() error {
 	problems := make([]error, 0)
 
 	for _, def := range menuResourceDefinitions {
+		if def.MenuType == odm_model.MenuTypeButton {
+			// A button belongs to exactly one page, and its identifier names
+			// that page, so a typo can not attach it to another page.
+			parent, ok := byCode[def.ParentCode]
+			switch {
+			case def.ParentCode == "" || !ok:
+				problems = append(problems, fmt.Errorf("按钮 %s 的所属页面 %s 未注册", def.Code, def.ParentCode))
+			case parent.MenuType != odm_model.MenuTypePage:
+				problems = append(problems, fmt.Errorf("按钮 %s 的上级 %s 不是页面", def.Code, def.ParentCode))
+			case !strings.HasPrefix(def.Perms, "odm:"+def.ParentCode+":"):
+				problems = append(problems, fmt.Errorf("按钮 %s 的权限标识必须以 odm:%s: 开头", def.Code, def.ParentCode))
+			}
+			continue
+		}
 		if def.ParentCode != "" {
 			parent, ok := byCode[def.ParentCode]
 			if !ok {
 				problems = append(problems, fmt.Errorf("菜单资源 %s 的上级 %s 未注册", def.Code, def.ParentCode))
 				continue
 			}
-			if parent.ComponentKey != odm_model.MenuComponentGroup {
+			if parent.MenuType != odm_model.MenuTypeGroup {
 				problems = append(problems, fmt.Errorf("菜单资源 %s 的上级 %s 不是分组", def.Code, def.ParentCode))
 			}
 			childCount[def.ParentCode]++
@@ -174,7 +227,7 @@ func ValidateMenuResourceRegistry() error {
 	}
 
 	for _, def := range menuResourceDefinitions {
-		if def.ComponentKey == odm_model.MenuComponentGroup && childCount[def.Code] == 0 {
+		if def.MenuType == odm_model.MenuTypeGroup && childCount[def.Code] == 0 {
 			problems = append(problems, fmt.Errorf("菜单分组 %s 没有子菜单", def.Code))
 		}
 	}
@@ -183,6 +236,22 @@ func ValidateMenuResourceRegistry() error {
 		return errors.Join(problems...)
 	}
 	return nil
+}
+
+// IsRegisteredPerms reports whether a permission identifier belongs to a
+// registered button. Route guards use it to refuse unknown identifiers.
+func IsRegisteredPerms(perms string) bool {
+	def, ok := lookupMenuResourceDefinition(perms)
+	return ok && def.MenuType == odm_model.MenuTypeButton && def.Perms == perms
+}
+
+// PermsName returns the button name of a permission identifier, or the
+// identifier itself when it is unknown.
+func PermsName(perms string) string {
+	if def, ok := lookupMenuResourceDefinition(perms); ok && def.MenuType == odm_model.MenuTypeButton {
+		return def.Name
+	}
+	return perms
 }
 
 // lookupMenuResourceDefinition returns one registered definition by code.

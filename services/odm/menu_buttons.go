@@ -1,0 +1,112 @@
+// Copyright 2026 The Gitea Authors. All rights reserved.
+// SPDX-License-Identifier: MIT
+
+package odm
+
+import (
+	odm_model "gitea.dev/models/odm"
+)
+
+// menuButtonSortBase keeps button rows after every group and page in the
+// flat sort order; inside one page the buttons keep their declared order.
+const menuButtonSortBase = 1000
+
+// menuButton is one operation of a page: action becomes the last part of the
+// permission identifier odm:<page>:<action>.
+type menuButton struct {
+	Action string
+	Name   string
+}
+
+// registerMenuButtons adds the buttons of one page. The code of a button row
+// is its permission identifier, so the unique code also keeps the identifier
+// unique.
+func registerMenuButtons(pageCode string, buttons ...menuButton) {
+	for i, button := range buttons {
+		perms := "odm:" + pageCode + ":" + button.Action
+		RegisterMenuResource(MenuResourceDefinition{
+			Code:         perms,
+			Name:         button.Name,
+			ParentCode:   pageCode,
+			ComponentKey: odm_model.MenuComponentButton,
+			SortOrder:    menuButtonSortBase + i,
+			MenuType:     odm_model.MenuTypeButton,
+			Perms:        perms,
+		})
+	}
+}
+
+func init() {
+	// Only operations with a real route are registered. Viewing and
+	// downloading stay governed by the page grant and the data permission.
+	// The approval page is left out on purpose: approving is authorized by the
+	// approval task assignment.
+	registerMenuButtons("project",
+		menuButton{"add", "新增机会点"},
+		menuButton{"edit", "编辑机会点资料"},
+		menuButton{"advance", "推进机会点阶段"},
+		menuButton{"order-add", "添加订单"},
+		menuButton{"order-edit", "编辑订单"},
+		menuButton{"order-delivery", "登记实际发货"},
+		menuButton{"order-payment", "登记收款"},
+		menuButton{"attachment-upload", "上传机会点附件"},
+		menuButton{"log-add", "新增跟进记录"},
+		menuButton{"milestone-add", "新增里程碑"},
+		menuButton{"milestone-complete", "标记里程碑完成"},
+		menuButton{"product-remove", "取消产品关联"},
+	)
+	registerMenuButtons("lead",
+		menuButton{"add", "新建线索"},
+		menuButton{"edit", "编辑线索"},
+		menuButton{"delete", "删除线索"},
+		menuButton{"followup-add", "新增线索跟进"},
+		menuButton{"requirement-link", "关联或移出工作事项"},
+	)
+	registerMenuButtons("requirement",
+		menuButton{"add", "登记工作事项"},
+		menuButton{"edit", "编辑工作事项"},
+		menuButton{"followup-add", "新增工作事项跟进"},
+		menuButton{"lead-link", "归属或移出线索"},
+	)
+	registerMenuButtons("task",
+		menuButton{"add", "新建任务"},
+		menuButton{"edit", "编辑任务"},
+		menuButton{"assign", "指派任务"},
+		menuButton{"complete", "完成任务"},
+		menuButton{"cancel", "取消任务"},
+		menuButton{"release", "正式下达任务"},
+		menuButton{"issue-create", "创建关联 Issue"},
+	)
+	registerMenuButtons("customer",
+		menuButton{"owner-change", "变更客户负责人"},
+		menuButton{"team-manage", "管理客户团队"},
+	)
+	registerMenuButtons("brand",
+		menuButton{"add", "新增品牌"},
+		menuButton{"edit", "编辑品牌"},
+	)
+	registerMenuButtons("product",
+		menuButton{"add", "新建、升级或派生产品"},
+		menuButton{"edit", "编辑产品信息"},
+		menuButton{"version-edit", "编辑版本信息"},
+		menuButton{"price-tier", "维护价格档"},
+		menuButton{"team-manage", "管理产品团队"},
+		menuButton{"workspace-edit", "编辑工程资料"},
+		menuButton{"bom-edit", "编辑 BOM"},
+		menuButton{"commit", "提交工程变更"},
+		menuButton{"release-create", "发起正式发布"},
+		menuButton{"release-approve", "审批正式发布"},
+		menuButton{"material-add", "产品页添加物料"},
+		menuButton{"inquiry-add", "产品页发起询价"},
+	)
+	registerMenuButtons("material",
+		menuButton{"add", "新增物料"},
+		menuButton{"edit", "编辑物料"},
+		menuButton{"album-edit", "上传和维护相册"},
+		menuButton{"album-delete", "删除相册图片或视频"},
+		menuButton{"inquiry-add", "发起询价"},
+		menuButton{"inquiry-status", "变更物料询价状态"},
+		menuButton{"inquiry-quote", "维护询价供应商与报价"},
+		menuButton{"inquiry-close", "完成或重新开启询价"},
+	)
+}

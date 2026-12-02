@@ -522,6 +522,7 @@ func prepareMigrationTasks() []*migration {
 		newMigration(442, "Add ODM material album cover and media caption", v30.AddODMMaterialAlbum),
 		newMigration(443, "Add ODM project product categories", v30.AddODMProjectProductCategories),
 		newMigration(444, "Rename ODM requirement tables and columns to work item", v30.RenameODMRequirementToWorkItem),
+		newMigration(445, "Add ODM menu resource type and button permission identifier", v30.AddODMMenuResourceTypeAndPerms),
 	}
 	return preparedMigrations
 }
