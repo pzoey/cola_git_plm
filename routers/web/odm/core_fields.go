@@ -675,9 +675,9 @@ func ProjectTypes(ctx *context.Context) {
 		ctx.ServerErrorAuto(err)
 		return
 	}
-	ctx.Data["Title"], ctx.Data["PageIsAdminODMProjectTypes"] = "机会点类型", true
+	ctx.Data["Title"], ctx.Data["PageIsODMProjectTypes"] = "机会点类型", true
 	ctx.Data["ProjectTypes"] = types
-	ctx.HTML(http.StatusOK, templates.TplName("admin/odm/project_types"))
+	ctx.HTML(http.StatusOK, templates.TplName("odm/project_types"))
 }
 
 func ProjectTypeSave(ctx *context.Context) {
@@ -689,7 +689,7 @@ func ProjectTypeSave(ctx *context.Context) {
 	} else {
 		ctx.Flash.Success("机会点类型已保存")
 	}
-	ctx.Redirect(setting.AppSubURL + "/-/admin/odm/project-types")
+	ctx.Redirect(setting.AppSubURL + "/odm/project-types")
 }
 
 func formStringValues(ctx *context.Context, name string) []string {

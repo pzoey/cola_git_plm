@@ -1,12 +1,14 @@
-{{template "admin/layout_head" (dict "pageClass" "admin odm")}}
-<div class="admin-setting-content">
+{{template "base/head" .}}
+{{template "odm/components/page_header" .}}
+<main class="page-content odm-page odm-config-page odm-config-project-stages" aria-label="{{.Title}}">
+<div class="ui container">
 	<h4 class="ui top attached header">机会点阶段配置</h4>
 	<div class="ui attached segment">
 		{{template "base/alert" .}}
 		<p>维护机会点业务阶段、达标条件与推进填写项。条件之间为 AND。被机会点占用的阶段不能删除，可以停用；停用或缺失时，历史机会点仍保留原阶段标识并按标识显示名称。</p>
 		<p>数字条件支持等于、不等于、大于、大于等于、小于、小于等于。布尔条件支持是、否。销售金额类条件与填写按「元」输入，系统按分存储和比较。订单数量、订单金额为只读汇总，不能作为推进填写项，推进时也不能把汇总值手填成订单。</p>
 
-		<form class="ui form" method="post" action="{{AppSubUrl}}/-/admin/odm/project-stages">
+		<form class="ui form" method="post" action="{{AppSubUrl}}/odm/project-stages">
 			{{.CsrfTokenHtml}}
 			<input type="hidden" name="id" value="0">
 			<div class="fields">
@@ -23,7 +25,7 @@
 
 		{{range $stage := .ProjectStages}}
 		<div class="ui segment">
-			<form class="ui form" method="post" action="{{AppSubUrl}}/-/admin/odm/project-stages">
+			<form class="ui form" method="post" action="{{AppSubUrl}}/odm/project-stages">
 				{{$.CsrfTokenHtml}}
 				<input type="hidden" name="id" value="{{$stage.ID}}">
 				<div class="fields">
@@ -42,7 +44,7 @@
 				<button class="ui button" type="submit">保存阶段</button>
 			</form>
 			{{if $stage.CanDelete}}
-			<form class="ui form tw-mt-2" method="post" action="{{AppSubUrl}}/-/admin/odm/project-stages/{{$stage.ID}}/delete" data-odm-confirm="确定删除该阶段？">
+			<form class="ui form tw-mt-2" method="post" action="{{AppSubUrl}}/odm/project-stages/{{$stage.ID}}/delete" data-odm-confirm="确定删除该阶段？">
 				{{$.CsrfTokenHtml}}
 				<button class="ui red button" type="submit">删除阶段</button>
 			</form>
@@ -60,7 +62,7 @@
 							<td>{{$cond.OperatorLabel}}</td>
 							<td>{{$cond.ValueLabel}}</td>
 							<td>
-								<form method="post" action="{{AppSubUrl}}/-/admin/odm/project-stages/{{$stage.ID}}/conditions/{{$cond.ID}}/delete">
+								<form method="post" action="{{AppSubUrl}}/odm/project-stages/{{$stage.ID}}/conditions/{{$cond.ID}}/delete">
 									{{$.CsrfTokenHtml}}
 									<button class="ui mini button" type="submit">删除</button>
 								</form>
@@ -73,7 +75,7 @@
 			{{else}}
 			<p class="muted">尚未配置达标条件。没有条件时，填写项校验通过后即可进入本阶段。</p>
 			{{end}}
-			<form class="ui form tw-mt-2" method="post" action="{{AppSubUrl}}/-/admin/odm/project-stages/{{$stage.ID}}/conditions" data-stage-condition="true">
+			<form class="ui form tw-mt-2" method="post" action="{{AppSubUrl}}/odm/project-stages/{{$stage.ID}}/conditions" data-stage-condition="true">
 				{{$.CsrfTokenHtml}}
 				<div class="fields">
 					<div class="required six wide field">
@@ -112,7 +114,7 @@
 							<td>{{if $field.Required}}必填{{else}}选填{{end}}</td>
 							<td>{{if $field.HelpText}}{{$field.HelpText}}{{else}}—{{end}}</td>
 							<td>
-								<form method="post" action="{{AppSubUrl}}/-/admin/odm/project-stages/{{$stage.ID}}/fields/{{$field.ID}}/delete">
+								<form method="post" action="{{AppSubUrl}}/odm/project-stages/{{$stage.ID}}/fields/{{$field.ID}}/delete">
 									{{$.CsrfTokenHtml}}
 									<button class="ui mini button" type="submit">删除</button>
 								</form>
@@ -125,7 +127,7 @@
 			{{else}}
 			<p class="muted">尚未配置推进填写项。推进时可以不填写新字段，但仍会按更新后的机会点数据检查达标条件。</p>
 			{{end}}
-			<form class="ui form tw-mt-2" method="post" action="{{AppSubUrl}}/-/admin/odm/project-stages/{{$stage.ID}}/fields">
+			<form class="ui form tw-mt-2" method="post" action="{{AppSubUrl}}/odm/project-stages/{{$stage.ID}}/fields">
 				{{$.CsrfTokenHtml}}
 				<div class="fields">
 					<div class="required six wide field">
@@ -217,4 +219,5 @@
 	});
 })();
 </script>
-{{template "admin/layout_footer" .}}
+</main>
+{{template "base/footer" .}}

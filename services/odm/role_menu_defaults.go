@@ -20,7 +20,8 @@ var builtinRoleDefaultMenus = []struct {
 	RoleCode  string
 	MenuCodes []string
 }{
-	{odm_model.RoleCodeEnterpriseAdmin, []string{"workbench", "customer", "brand", "project", "lead", "requirement", "task", "approvals", "product", "material", "supplier", "category", "attribute", MenuCodeMail}},
+	{odm_model.RoleCodeEnterpriseAdmin, []string{"workbench", "customer", "brand", "project", "lead", "requirement", "task", "approvals", "product", "material", "supplier", "category", "attribute", MenuCodeMail,
+		"requirement_type", "requirement_followup_type", "task_type", "schema", "process_template", "lead_stage", "project_type", "project_stage", "approval_flow"}},
 	{odm_model.RoleCodeSales, []string{"workbench", "customer", "brand", "project", "lead", "requirement", "task", "approvals", MenuCodeMail}},
 	{odm_model.RoleCodeSalesManager, []string{"workbench", "customer", "brand", "project", "lead", "requirement", "task", "approvals", MenuCodeMail}},
 	{odm_model.RoleCodeRND, []string{"workbench", "requirement", "task", "approvals", "product", "material"}},

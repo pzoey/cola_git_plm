@@ -22,8 +22,8 @@ const (
 	tplMyApprovalList     = "odm/approval_list"
 	tplMyApprovalDetail   = "odm/approval_detail"
 	tplAdminApprovalList  = "admin/odm/approval_list"
-	tplAdminApprovalFlow  = "admin/odm/approval_flow_list"
-	tplAdminApprovalNew   = "admin/odm/approval_flow_new"
+	tplAdminApprovalFlow  = "odm/approval_flow_list"
+	tplAdminApprovalNew   = "odm/approval_flow_new"
 	approvalFlowStepCount = 5
 )
 
@@ -400,7 +400,7 @@ func AdminApprovalFlowList(ctx *context.Context) {
 	}
 
 	ctx.Data["Title"] = "审批流程"
-	ctx.Data["PageIsAdminODMApprovalFlows"] = true
+	ctx.Data["PageIsODMApprovalFlows"] = true
 	ctx.Data["Flows"] = views
 	ctx.Data["Total"] = total
 	ctx.Data["BusinessObjects"] = odm_service.ListApprovalBusinessObjectDefinitions()
@@ -415,7 +415,7 @@ func AdminApprovalFlowNew(ctx *context.Context) {
 		return
 	}
 	ctx.Data["Title"] = "新增审批流程"
-	ctx.Data["PageIsAdminODMApprovalFlows"] = true
+	ctx.Data["PageIsODMApprovalFlows"] = true
 	ctx.Data["BusinessObjects"] = odm_service.ListApprovalBusinessObjectDefinitions()
 	ctx.Data["Roles"] = roles
 	ctx.Data["StepSlots"] = approvalFlowStepSlots()
@@ -442,20 +442,20 @@ func AdminApprovalFlowCreate(ctx *context.Context) {
 		return
 	}
 	ctx.Flash.Success("审批流程已保存并启用")
-	ctx.Redirect(setting.AppSubURL + "/-/admin/odm/approvals/flows")
+	ctx.Redirect(setting.AppSubURL + "/odm/approval-flows")
 }
 
 // AdminApprovalFlowStatus enables or disables one flow version.
 func AdminApprovalFlowStatus(ctx *context.Context) {
 	enabled := ctx.FormString("enabled") == "true"
 	if err := odm_service.SetApprovalDefinitionStatus(ctx, ctx.Doer, ctx.PathParamInt64("id"), enabled); err != nil {
-		ctx.Flash.Error(err.Error(), true)
+		ctx.Flash.Error(err.Error())
 	} else if enabled {
 		ctx.Flash.Success("审批流程已启用")
 	} else {
 		ctx.Flash.Success("审批流程已停用")
 	}
-	ctx.Redirect(setting.AppSubURL + "/-/admin/odm/approvals/flows")
+	ctx.Redirect(setting.AppSubURL + "/odm/approval-flows")
 }
 
 // approvalFlowStepSlots numbers the fixed form slots so the template stays
@@ -489,7 +489,7 @@ func renderApprovalFlowError(ctx *context.Context, err error) {
 	form["description"] = ctx.FormTrim("description")
 
 	ctx.Data["Title"] = "新增审批流程"
-	ctx.Data["PageIsAdminODMApprovalFlows"] = true
+	ctx.Data["PageIsODMApprovalFlows"] = true
 	ctx.Data["BusinessObjects"] = odm_service.ListApprovalBusinessObjectDefinitions()
 	ctx.Data["Roles"] = roles
 	ctx.Data["StepSlots"] = approvalFlowStepSlots()

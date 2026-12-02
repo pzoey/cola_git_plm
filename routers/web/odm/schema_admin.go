@@ -19,12 +19,12 @@ import (
 )
 
 const (
-	tplAdminTaskTypes    templates.TplName = "admin/odm/task_types"
-	tplAdminSchemaList   templates.TplName = "admin/odm/schema_list"
-	tplAdminSchemaDetail templates.TplName = "admin/odm/schema_detail"
+	tplAdminTaskTypes    templates.TplName = "odm/task_types"
+	tplAdminSchemaList   templates.TplName = "odm/schema_list"
+	tplAdminSchemaDetail templates.TplName = "odm/schema_detail"
 )
 
-func adminSchemaBaseURL() string { return setting.AppSubURL + "/-/admin/odm/schemas" }
+func adminSchemaBaseURL() string { return setting.AppSubURL + "/odm/schemas" }
 
 func adminSchemaCategoryURL(objectType string, categoryID int64) string {
 	return fmt.Sprintf("%s/%s/%d", adminSchemaBaseURL(), objectType, categoryID)
@@ -42,7 +42,7 @@ func AdminTaskTypes(ctx *context.Context) {
 		return
 	}
 	ctx.Data["Title"] = "任务分类"
-	ctx.Data["PageIsAdminODMTaskTypes"] = true
+	ctx.Data["PageIsODMTaskTypes"] = true
 	ctx.Data["TaskTypes"] = types
 	ctx.HTML(http.StatusOK, tplAdminTaskTypes)
 }
@@ -59,7 +59,7 @@ func AdminTaskTypeSave(ctx *context.Context) {
 	} else {
 		ctx.Flash.Success("任务分类已保存")
 	}
-	ctx.Redirect(setting.AppSubURL + "/-/admin/odm/task-types")
+	ctx.Redirect(setting.AppSubURL + "/odm/task-types")
 }
 
 // AdminSchemaList shows requirement and task categories with their schema state.
@@ -90,7 +90,7 @@ func AdminSchemaList(ctx *context.Context) {
 		return
 	}
 	ctx.Data["Title"] = "分类 Schema"
-	ctx.Data["PageIsAdminODMSchemas"] = true
+	ctx.Data["PageIsODMSchemas"] = true
 	ctx.Data["RequirementCategories"] = requirementCategories
 	ctx.Data["TaskCategories"] = taskCategories
 	ctx.Data["MaterialCategories"] = materialCategories
@@ -171,7 +171,7 @@ func renderSchemaDetail(ctx *context.Context, category *odm_service.SchemaCatego
 		state = &schemaDetailState{}
 	}
 	ctx.Data["Title"] = category.Name + " · 分类 Schema"
-	ctx.Data["PageIsAdminODMSchemas"] = true
+	ctx.Data["PageIsODMSchemas"] = true
 	ctx.Data["Category"] = category
 	ctx.Data["ObjectLabel"] = odm_service.SchemaObjectLabel(category.ObjectType)
 	ctx.Data["Versions"] = versions

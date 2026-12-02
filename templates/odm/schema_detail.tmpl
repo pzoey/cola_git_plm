@@ -1,8 +1,10 @@
-{{template "admin/layout_head" (dict "pageClass" "admin odm")}}
-<div class="admin-setting-content">
+{{template "base/head" .}}
+{{template "odm/components/page_header" .}}
+<main class="page-content odm-page odm-config-page odm-config-schema-detail" aria-label="{{.Title}}">
+<div class="ui container">
 	<h4 class="ui top attached header">
 		<div class="flex-text-block">
-			<a href="{{AppSubUrl}}/-/admin/odm/schemas">分类 Schema</a> / {{.ObjectLabel}} / {{.Category.Name}} <code class="tw-text-sm">{{.Category.Code}}</code>
+			<a href="{{AppSubUrl}}/odm/schemas">分类 Schema</a> / {{.ObjectLabel}} / {{.Category.Name}} <code class="tw-text-sm">{{.Category.Code}}</code>
 		</div>
 		<div class="ui right">
 			<form class="tw-inline" method="post" action="{{.CategoryURL}}/drafts">
@@ -173,4 +175,5 @@
 		</div>
 	</div>
 </div>
-{{template "admin/layout_footer" .}}
+</main>
+{{template "base/footer" .}}

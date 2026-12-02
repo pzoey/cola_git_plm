@@ -267,12 +267,12 @@ func ValidateRecordExtJSON(ctx context.Context, objectType string, categoryID in
 	return normalized, err
 }
 
+// ensureSchemaActor only requires a signed-in user. Who may maintain the
+// Schema and action templates is decided by the menu and button permissions
+// on the /odm configuration routes, not by the site administrator flag.
 func ensureSchemaActor(doer *user_model.User) error {
 	if doer == nil || doer.ID <= 0 {
 		return fmt.Errorf("请先登录")
-	}
-	if !doer.IsAdmin {
-		return fmt.Errorf("只有管理员可以维护 Schema")
 	}
 	return nil
 }

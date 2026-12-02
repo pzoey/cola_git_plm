@@ -20,12 +20,12 @@ import (
 // field catalogs the items may reference.
 
 const (
-	tplAdminProcessTemplateList   templates.TplName = "admin/odm/process_template_list"
-	tplAdminProcessTemplateDetail templates.TplName = "admin/odm/process_template_detail"
+	tplAdminProcessTemplateList   templates.TplName = "odm/process_template_list"
+	tplAdminProcessTemplateDetail templates.TplName = "odm/process_template_detail"
 )
 
 func adminProcessTemplateBaseURL() string {
-	return setting.AppSubURL + "/-/admin/odm/process-templates"
+	return setting.AppSubURL + "/odm/process-templates"
 }
 
 func adminProcessTemplateURL(typeID int64, version int) string {
@@ -57,7 +57,7 @@ func AdminProcessTemplateList(ctx *context.Context) {
 		return
 	}
 	ctx.Data["Title"] = "行动项模板"
-	ctx.Data["PageIsAdminODMProcessTemplates"] = true
+	ctx.Data["PageIsODMProcessTemplates"] = true
 	ctx.Data["Rows"] = rows
 	ctx.HTML(http.StatusOK, tplAdminProcessTemplateList)
 }
@@ -92,7 +92,7 @@ func renderProcessTemplateDetail(ctx *context.Context, typ *odm_model.Requiremen
 		state = &processTemplateState{}
 	}
 	ctx.Data["Title"] = typ.Name + " · 行动项模板"
-	ctx.Data["PageIsAdminODMProcessTemplates"] = true
+	ctx.Data["PageIsODMProcessTemplates"] = true
 	ctx.Data["Category"] = typ
 	ctx.Data["Versions"] = versions
 	ctx.Data["Selected"] = selected

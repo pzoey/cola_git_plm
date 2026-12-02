@@ -13,7 +13,7 @@ import (
 )
 
 func redirectProjectStages(ctx *context.Context) {
-	ctx.Redirect(setting.AppSubURL + "/-/admin/odm/project-stages")
+	ctx.Redirect(setting.AppSubURL + "/odm/project-stages")
 }
 
 func renderProjectStages(ctx *context.Context) {
@@ -23,7 +23,7 @@ func renderProjectStages(ctx *context.Context) {
 		return
 	}
 	ctx.Data["Title"] = "机会点阶段配置"
-	ctx.Data["PageIsAdminODMProjectStages"] = true
+	ctx.Data["PageIsODMProjectStages"] = true
 	ctx.Data["ProjectStages"] = items
 	ctx.Data["StageFields"] = odm_service.ProjectStageFieldCatalog()
 	ctx.Data["NumberOperators"] = []struct{ Value, Label string }{
@@ -34,7 +34,7 @@ func renderProjectStages(ctx *context.Context) {
 		{odm_service.StageOpLT, "小于"},
 		{odm_service.StageOpLTE, "小于等于"},
 	}
-	ctx.HTML(http.StatusOK, templates.TplName("admin/odm/project_stages"))
+	ctx.HTML(http.StatusOK, templates.TplName("odm/project_stages"))
 }
 
 func ProjectStages(ctx *context.Context) {

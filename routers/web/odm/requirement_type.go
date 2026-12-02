@@ -24,9 +24,9 @@ func renderRequirementTypes(ctx *context.Context) {
 		return
 	}
 	ctx.Data["Title"] = "工作事项类型"
-	ctx.Data["PageIsAdminODMRequirementTypes"] = true
+	ctx.Data["PageIsODMRequirementTypes"] = true
 	ctx.Data["RequirementTypes"] = types
-	ctx.HTML(http.StatusOK, templates.TplName("admin/odm/requirement_types"))
+	ctx.HTML(http.StatusOK, templates.TplName("odm/requirement_types"))
 }
 
 func RequirementTypeSave(ctx *context.Context) {
@@ -37,7 +37,7 @@ func RequirementTypeSave(ctx *context.Context) {
 	} else {
 		ctx.Flash.Success("工作事项类型已保存")
 	}
-	ctx.Redirect(setting.AppSubURL + "/-/admin/odm/requirement-types")
+	ctx.Redirect(setting.AppSubURL + "/odm/requirement-types")
 }
 
 // meiyuanInitView is the result list shown after installing the Meiyuan V1
@@ -56,7 +56,7 @@ func RequirementTypeInitMeiyuanV1(ctx *context.Context) {
 	result, err := odm_service.ApplyMeiyuanV1Config(ctx, ctx.Doer)
 	if err != nil {
 		ctx.Flash.Error(err.Error())
-		ctx.Redirect(setting.AppSubURL + "/-/admin/odm/requirement-types")
+		ctx.Redirect(setting.AppSubURL + "/odm/requirement-types")
 		return
 	}
 	view := &meiyuanInitView{Inserted: result.Inserted, Skipped: result.Skipped, Conflicts: result.Conflicts, Failed: result.Failed}
@@ -81,7 +81,7 @@ func RequirementTypeInitMeiyuanV2(ctx *context.Context) {
 	result, err := odm_service.ApplyMeiyuanV2Config(ctx, ctx.Doer)
 	if err != nil {
 		ctx.Flash.Error(err.Error())
-		ctx.Redirect(setting.AppSubURL + "/-/admin/odm/requirement-types")
+		ctx.Redirect(setting.AppSubURL + "/odm/requirement-types")
 		return
 	}
 	switch {
@@ -105,9 +105,9 @@ func RequirementFollowupTypes(ctx *context.Context) {
 		return
 	}
 	ctx.Data["Title"] = "工作事项跟进类型"
-	ctx.Data["PageIsAdminODMRequirementFollowupTypes"] = true
+	ctx.Data["PageIsODMRequirementFollowupTypes"] = true
 	ctx.Data["RequirementFollowupTypes"] = types
-	ctx.HTML(http.StatusOK, templates.TplName("admin/odm/requirement_followup_types"))
+	ctx.HTML(http.StatusOK, templates.TplName("odm/requirement_followup_types"))
 }
 
 func RequirementFollowupTypeSave(ctx *context.Context) {
@@ -118,5 +118,5 @@ func RequirementFollowupTypeSave(ctx *context.Context) {
 	} else {
 		ctx.Flash.Success("工作事项跟进类型已保存")
 	}
-	ctx.Redirect(setting.AppSubURL + "/-/admin/odm/requirement-followup-types")
+	ctx.Redirect(setting.AppSubURL + "/odm/requirement-followup-types")
 }

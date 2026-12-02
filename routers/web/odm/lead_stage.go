@@ -85,10 +85,10 @@ func LeadStages(ctx *context.Context) {
 		views = append(views, view)
 	}
 	ctx.Data["Title"] = "线索业务阶段"
-	ctx.Data["PageIsAdminODMLeadStages"] = true
+	ctx.Data["PageIsODMLeadStages"] = true
 	ctx.Data["LeadStages"] = views
 	ctx.Data["LeadStageNewTypes"] = newTypes
-	ctx.HTML(http.StatusOK, templates.TplName("admin/odm/lead_stages"))
+	ctx.HTML(http.StatusOK, templates.TplName("odm/lead_stages"))
 }
 
 // LeadStageSave creates or updates one stage.
@@ -100,7 +100,7 @@ func LeadStageSave(ctx *context.Context) {
 	} else {
 		ctx.Flash.Success("线索业务阶段已保存")
 	}
-	ctx.Redirect(setting.AppSubURL + "/-/admin/odm/lead-stages")
+	ctx.Redirect(setting.AppSubURL + "/odm/lead-stages")
 }
 
 // leadStageOptions returns the enabled stages for the lead form, plus the

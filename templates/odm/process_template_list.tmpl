@@ -1,5 +1,7 @@
-{{template "admin/layout_head" (dict "pageClass" "admin odm")}}
-<div class="admin-setting-content">
+{{template "base/head" .}}
+{{template "odm/components/page_header" .}}
+<main class="page-content odm-page odm-config-page odm-config-process-template-list" aria-label="{{.Title}}">
+<div class="ui container">
 	<h4 class="ui top attached header">
 		<div class="flex-text-block">{{svg "octicon-tasklist"}} 行动项模板</div>
 	</h4>
@@ -17,13 +19,14 @@
 						<td>{{if .ActiveVersion}}v{{.ActiveVersion}}{{if .ActiveName}} · {{.ActiveName}}{{end}}{{else}}<span class="text grey">未配置（按现有流程）</span>{{end}}</td>
 						<td>{{if .ActiveVersion}}{{.ActiveItems}}{{else}}—{{end}}</td>
 						<td>{{if .DraftVersion}}v{{.DraftVersion}}{{else}}—{{end}}</td>
-						<td class="right aligned"><a class="ui mini button" href="{{AppSubUrl}}/-/admin/odm/process-templates/{{.Category.ID}}">管理模板</a></td>
+						<td class="right aligned"><a class="ui mini button" href="{{AppSubUrl}}/odm/process-templates/{{.Category.ID}}">管理模板</a></td>
 					</tr>
 				{{else}}
-					<tr><td colspan="7" class="text grey">尚未配置工作事项分类。<a href="{{AppSubUrl}}/-/admin/odm/requirement-types">维护工作事项分类</a></td></tr>
+					<tr><td colspan="7" class="text grey">尚未配置工作事项分类。<a href="{{AppSubUrl}}/odm/requirement-types">维护工作事项分类</a></td></tr>
 				{{end}}
 			</tbody>
 		</table>
 	</div>
 </div>
-{{template "admin/layout_footer" .}}
+</main>
+{{template "base/footer" .}}

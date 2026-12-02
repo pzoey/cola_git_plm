@@ -135,4 +135,37 @@ func init() {
 		menuButton{"edit", "编辑属性"},
 		menuButton{"status", "启用或停用属性"},
 	)
+	// Configuration pages in the system group.
+	registerMenuButtons("requirement_type",
+		menuButton{"save", "新增或保存工作事项类型"},
+		menuButton{"init", "安装或补齐美源工作事项配置"},
+	)
+	registerMenuButtons("requirement_followup_type",
+		menuButton{"save", "新增或保存跟进类型"},
+	)
+	registerMenuButtons("task_type",
+		menuButton{"save", "新增或保存任务分类"},
+	)
+	registerMenuButtons("schema",
+		menuButton{"initialize", "补齐标准初始化版本"},
+		menuButton{"edit", "新建、保存、预览或删除 Schema 草稿"},
+		menuButton{"publish", "发布、启停或切换 Schema 版本"},
+	)
+	registerMenuButtons("process_template",
+		menuButton{"edit", "新建、保存或删除行动项模板草稿"},
+		menuButton{"publish", "发布或启停行动项模板版本"},
+	)
+	registerMenuButtons("lead_stage",
+		menuButton{"save", "新增或保存线索阶段"},
+	)
+	registerMenuButtons("project_type",
+		menuButton{"save", "新增或保存机会点类型"},
+	)
+	registerMenuButtons("project_stage",
+		menuButton{"edit", "维护机会点阶段、条件与推进填写项"},
+	)
+	registerMenuButtons("approval_flow",
+		menuButton{"add", "新增审批流程版本"},
+		menuButton{"status", "启用或停用审批流程"},
+	)
 }

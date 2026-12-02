@@ -1,16 +1,20 @@
-{{template "admin/layout_head" (dict "pageClass" "admin odm")}}
-<div class="admin-setting-content">
+{{template "base/head" .}}
+{{template "odm/components/page_header" .}}
+<main class="page-content odm-page odm-config-page odm-config-requirement-types" aria-label="{{.Title}}">
+<div class="ui container">
 	<h4 class="ui top attached header">
 		<div class="flex-text-block">工作事项类型</div>
 		<div class="ui right">
-			<form class="tw-inline" method="post" action="{{AppSubUrl}}/-/admin/odm/requirement-types/init-meiyuan-v1">
+			{{if $.MenuNav.HasPerm "odm:requirement_type:init"}}
+			<form class="tw-inline" method="post" action="{{AppSubUrl}}/odm/requirement-types/init-meiyuan-v1">
 				{{.CsrfTokenHtml}}
 				<button class="ui tiny button" type="submit" title="只补齐缺失的分类、Schema、行动项模板和工作事项评审流程，不覆盖已有配置">{{svg "octicon-sync"}} 安装/补齐美源 V1 工作事项配置</button>
 			</form>
-			<form class="tw-inline" method="post" action="{{AppSubUrl}}/-/admin/odm/requirement-types/init-meiyuan-v2">
+			<form class="tw-inline" method="post" action="{{AppSubUrl}}/odm/requirement-types/init-meiyuan-v2">
 				{{.CsrfTokenHtml}}
 				<button class="ui tiny button" type="submit" title="按已有分类逐类安装工作事项 Schema v2 与行动项模板 v2（固定发起字段），核对两者能配成一套后一起启用；已有更高版本生效或已有内容不同时报告冲突并保留现有配置，不创建分类，不停用 V1">{{svg "octicon-sync"}} 安装并配套启用美源 V2 工作事项配置</button>
 			</form>
+			{{end}}
 		</div>
 	</h4>
 	<div class="ui attached segment">
@@ -36,8 +40,8 @@
 				{{if .Skipped}}<p><strong>跳过</strong></p><ul>{{range .Skipped}}<li>{{.}}</li>{{end}}</ul>{{end}}
 			</div>
 		{{end}}
-		<p>统一维护工作事项分类。分类编码是稳定标识，创建后不能修改，留空时系统自动生成。停用后不再供新工作事项选择，历史工作事项仍显示原类型；修改类型名称将同步更新已使用该类型的工作事项。扩展字段在 <a href="{{AppSubUrl}}/-/admin/odm/schemas">分类 Schema</a> 中维护。</p>
-		<form class="ui form" method="post" action="{{AppSubUrl}}/-/admin/odm/requirement-types">
+		<p>统一维护工作事项分类。分类编码是稳定标识，创建后不能修改，留空时系统自动生成。停用后不再供新工作事项选择，历史工作事项仍显示原类型；修改类型名称将同步更新已使用该类型的工作事项。扩展字段在 <a href="{{AppSubUrl}}/odm/schemas">分类 Schema</a> 中维护。</p>
+		<form class="ui form" method="post" action="{{AppSubUrl}}/odm/requirement-types">
 			{{.CsrfTokenHtml}}
 			<input type="hidden" name="id" value="0">
 			<div class="fields">
@@ -47,11 +51,11 @@
 				<div class="two wide field"><label>排序</label><input type="number" name="sort_order" value="0"></div>
 				<div class="two wide field"><label>状态</label><select name="status"><option value="enabled">启用</option><option value="disabled">停用</option></select></div>
 			</div>
-			<button class="ui primary button" type="submit">新增类型</button>
+			{{if $.MenuNav.HasPerm "odm:requirement_type:save"}}<button class="ui primary button" type="submit">新增类型</button>{{end}}
 		</form>
 		<div class="ui divider"></div>
 		{{range .RequirementTypes}}
-			<form class="ui form tw-mb-4" method="post" action="{{AppSubUrl}}/-/admin/odm/requirement-types">
+			<form class="ui form tw-mb-4" method="post" action="{{AppSubUrl}}/odm/requirement-types">
 				{{$.CsrfTokenHtml}}
 				<input type="hidden" name="id" value="{{.ID}}">
 				<div class="fields">
@@ -61,11 +65,12 @@
 					<div class="two wide field"><label>排序</label><input type="number" name="sort_order" value="{{.SortOrder}}"></div>
 					<div class="two wide field"><label>状态</label><select name="status"><option value="enabled" {{if eq .Status "enabled"}}selected{{end}}>启用</option><option value="disabled" {{if eq .Status "disabled"}}selected{{end}}>停用</option></select></div>
 				</div>
-				<button class="ui button" type="submit">保存</button>
+				{{if $.MenuNav.HasPerm "odm:requirement_type:save"}}<button class="ui button" type="submit">保存</button>{{end}}
 			</form>
 		{{else}}
 			<p class="muted">尚未配置工作事项类型，请先新增。</p>
 		{{end}}
 	</div>
 </div>
-{{template "admin/layout_footer" .}}
+</main>
+{{template "base/footer" .}}

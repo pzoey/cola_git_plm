@@ -308,14 +308,25 @@ func init() {
 	registerMenuGroup("personal", "个人中心", "octicon-person", "个人账号相关功能。", 30, MenuNavDropdown)
 	registerMenuPage("mail", "邮件管理", "personal", "/user/settings/mail", "octicon-mail", "user/settings/mail", "个人邮箱设置与管理。", 31)
 
-	registerMenuGroup("system", "系统管理", "octicon-gear", "组织、角色、权限与系统设置。", 90, MenuNavDropdown)
+	registerMenuGroup("system", "系统管理", "octicon-gear", "组织、角色、权限、业务配置与系统设置。", 90, MenuNavDropdown)
 	registerMenuPage("admin_dashboard", "管理后台", "system", "/-/admin", "octicon-dashboard", "admin/dashboard", "管理后台概览。", 91)
 	registerMenuPage("admin_users", "组织用户管理", "system", "/-/admin/users", "octicon-people", "admin/odm/organization", "账户、部门与在职状态管理。", 92)
 	registerMenuPage("admin_roles", "角色管理", "system", "/-/admin/odm/roles", "octicon-shield-check", "admin/odm/role_list", "角色、菜单授权与角色成员。", 93)
 	registerMenuPage("admin_menus", "菜单资源", "system", "/-/admin/odm/menus", "octicon-list-unordered", "admin/odm/menu_resource_list", "源码注册菜单的同步状态与启停。", 94)
 	registerMenuPage("admin_data_rights", "数据权限配置", "system", "/-/admin/odm/data-rights", "octicon-lock", "admin/odm/data_right_list", "业务对象的数据可见范围。", 95)
 	registerMenuPage("admin_business_objects", "业务对象注册", "system", "/-/admin/odm/business-objects", "octicon-database", "admin/odm/business_object_list", "源码注册的业务对象清单。", 96)
-	registerMenuPage("admin_approval_flows", "审批流程", "system", "/-/admin/odm/approvals/flows", "octicon-checklist", "admin/odm/approval_flow_list", "业务对象新建审批的流程配置。", 98)
+	registerMenuPage("approval_flow", "审批流程", "system", "/odm/approval-flows", "octicon-checklist", "odm/approval_flow_list", "业务对象新建审批的流程配置。", 98)
 	registerMenuPage("admin_approvals", "审批管理", "system", "/-/admin/odm/approvals", "octicon-verified", "admin/odm/approval_list", "审批实例查询与管理员处理。", 99)
 	registerMenuPage("admin_config", "系统设置", "system", "/-/admin/config", "octicon-sliders", "admin/config", "站点配置与系统参数。", 97)
+	// Business configuration pages moved out of the admin area. They stay in
+	// the system group but live under /odm and are authorized by menu and
+	// button grants instead of the site administrator flag.
+	registerMenuPage("requirement_type", "工作事项类型", "system", "/odm/requirement-types", "octicon-checklist", "odm/requirement_types", "工作事项分类字典与美源配置安装。", 100)
+	registerMenuPage("requirement_followup_type", "工作事项跟进类型", "system", "/odm/requirement-followup-types", "octicon-comment-discussion", "odm/requirement_followup_types", "工作事项跟进记录的分类字典。", 101)
+	registerMenuPage("task_type", "任务分类", "system", "/odm/task-types", "octicon-tasklist", "odm/task_types", "工作任务分类字典。", 102)
+	registerMenuPage("schema", "分类 Schema", "system", "/odm/schemas", "octicon-code-square", "odm/schema_list", "各分类扩展字段的 Schema 版本。", 103)
+	registerMenuPage("process_template", "行动项模板", "system", "/odm/process-templates", "octicon-tasklist", "odm/process_template_list", "工作事项分类的行动项模板版本。", 104)
+	registerMenuPage("lead_stage", "线索业务阶段", "system", "/odm/lead-stages", "octicon-light-bulb", "odm/lead_stages", "线索阶段与可发起的工作事项分类。", 105)
+	registerMenuPage("project_type", "机会点类型", "system", "/odm/project-types", "octicon-graph", "odm/project_types", "机会点分类字典。", 106)
+	registerMenuPage("project_stage", "机会点阶段配置", "system", "/odm/project-stages", "octicon-milestone", "odm/project_stages", "机会点阶段、达标条件与推进填写项。", 107)
 }

@@ -1,6 +1,8 @@
-{{template "admin/layout_head" (dict "pageClass" "admin odm")}}
-
-<div class="admin-setting-content">
+{{template "base/head" .}}
+{{template "odm/components/page_header" .}}
+<main class="page-content odm-page odm-config-page odm-config-approval-flow-new" aria-label="{{.Title}}">
+<div class="ui container">
+	{{template "base/alert" .}}
 
 	<h4 class="ui top attached header">
 		<div class="flex-text-block">
@@ -10,9 +12,9 @@
 	</h4>
 
 	<div class="ui attached segment">
-		<a class="ui tiny button" href="{{AppSubUrl}}/-/admin/odm/approvals/flows">返回审批流程</a>
+		<a class="ui tiny button" href="{{AppSubUrl}}/odm/approval-flows">返回审批流程</a>
 
-		<form class="ui form" method="post" action="{{AppSubUrl}}/-/admin/odm/approvals/flows/new" style="margin-top:16px;">
+		<form class="ui form" method="post" action="{{AppSubUrl}}/odm/approval-flows/new" style="margin-top:16px;">
 			{{.CsrfTokenHtml}}
 			{{if .ErrorMsg}}<div class="ui negative message">{{.ErrorMsg}}</div>{{end}}
 
@@ -92,9 +94,10 @@
 			{{end}}
 
 			<button class="ui primary button" type="submit">保存并启用</button>
-			<a class="ui button" href="{{AppSubUrl}}/-/admin/odm/approvals/flows">取消</a>
+			<a class="ui button" href="{{AppSubUrl}}/odm/approval-flows">取消</a>
 		</form>
 	</div>
 </div>
 
-{{template "admin/layout_footer" .}}
+</main>
+{{template "base/footer" .}}

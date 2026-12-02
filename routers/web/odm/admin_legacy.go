@@ -26,6 +26,15 @@ var legacyAdminODMPaths = []struct {
 	{"/suppliers", "/odm/suppliers"},
 	{"/categories", "/odm/material-categories"},
 	{"/attributes", "/odm/attributes"},
+	{"/requirement-types", "/odm/requirement-types"},
+	{"/requirement-followup-types", "/odm/requirement-followup-types"},
+	{"/task-types", "/odm/task-types"},
+	{"/schemas", "/odm/schemas"},
+	{"/process-templates", "/odm/process-templates"},
+	{"/lead-stages", "/odm/lead-stages"},
+	{"/project-types", "/odm/project-types"},
+	{"/project-stages", "/odm/project-stages"},
+	{"/approvals/flows", "/odm/approval-flows"},
 }
 
 // AdminLegacyRedirect answers an old /-/admin/odm address of a moved business
