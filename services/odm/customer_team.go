@@ -38,8 +38,33 @@ func ensureCanManageCustomerTeam(ctx context.Context, actor *user_model.User) er
 	return nil
 }
 
+// ensureCanChangeCustomerOwner allows any active person whose route already
+// holds odm:customer:owner-change, as long as the customer is inside the
+// person's data permission. Team members stay limited to CanManageCustomerTeam.
+func ensureCanChangeCustomerOwner(ctx context.Context, actor *user_model.User, customerID int64) error {
+	if actor == nil || actor.ID <= 0 {
+		return ErrCustomerTeamPermission
+	}
+	current, err := user_model.GetUserByID(ctx, actor.ID)
+	if err != nil {
+		if user_model.IsErrUserNotExist(err) {
+			return ErrCustomerTeamPermission
+		}
+		return err
+	}
+	if !current.IsIndividual() || !current.IsActive || current.ProhibitLogin {
+		return ErrCustomerTeamPermission
+	}
+	if err := EnsureBusinessReadable(ctx, current, "customer", customerID); err != nil {
+		return ErrCustomerTeamPermission
+	}
+	return nil
+}
+
+// SetCustomerOwner changes the owner of one customer. The caller's route
+// checks odm:customer:owner-change; the data permission is checked here.
 func SetCustomerOwner(ctx context.Context, actor *user_model.User, customerID, ownerID int64) error {
-	if err := ensureCanManageCustomerTeam(ctx, actor); err != nil {
+	if err := ensureCanChangeCustomerOwner(ctx, actor, customerID); err != nil {
 		return err
 	}
 	return db.WithTx(ctx, func(ctx context.Context) error {

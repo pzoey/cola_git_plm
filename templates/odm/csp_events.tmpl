@@ -3,7 +3,9 @@ nonce, so inline on* attributes are ignored by the browser; elements carry
 data attributes instead and this script binds them by delegation:
 - data-odm-confirm="text" on a form (submit) or a button/link (click): ask first
 - data-odm-autosubmit on a select: submit its form on change ("request" uses requestSubmit)
-- data-odm-remove-parent on a button: remove its parent element on click */}}
+- data-odm-remove-parent on a button: remove its parent element on click
+- data-odm-batch on a list batch form: row checkboxes name="ids" form="<id>",
+  data-odm-select-all="<id>" ticks the page, data-odm-batch-count shows the count */}}
 <script nonce="{{ctx.CspScriptNonce}}">
 (function () {
 	if (window.odmCspEventsBound) return;
@@ -19,6 +21,20 @@ data attributes instead and this script binds them by delegation:
 	document.addEventListener('click', function (event) {
 		const target = event.target instanceof Element ? event.target : null;
 		if (!target) return;
+		const batchButton = target.closest('form[data-odm-batch] button[type=submit]');
+		if (batchButton) {
+			const form = batchButton.form;
+			const ticked = form ? Array.from(form.elements).filter(function (el) { return el.name === 'ids' && el.checked; }).length : 0;
+			let problem = '';
+			if (ticked === 0) problem = '请先勾选要处理的记录';
+			else if (batchButton.hasAttribute('data-odm-batch-needs-user') && form.elements.namedItem('user_name') && !form.elements.namedItem('user_name').value.trim()) problem = '请先填写人员账号';
+			if (problem) {
+				window.alert(problem);
+				event.preventDefault();
+				event.stopImmediatePropagation();
+				return;
+			}
+		}
 		const confirmEl = target.closest('button[data-odm-confirm],a[data-odm-confirm],input[data-odm-confirm]');
 		if (confirmEl && !window.confirm(confirmEl.getAttribute('data-odm-confirm'))) {
 			event.preventDefault();
@@ -30,6 +46,34 @@ data attributes instead and this script binds them by delegation:
 			removeEl.parentElement.remove();
 		}
 	}, true);
+	const syncBatch = function (formId) {
+		const form = document.getElementById(formId);
+		if (!form) return;
+		const boxes = Array.from(form.elements).filter(function (el) { return el.name === 'ids'; });
+		const ticked = boxes.filter(function (el) { return el.checked; }).length;
+		const count = form.querySelector('[data-odm-batch-count]');
+		if (count) count.textContent = ticked ? '已勾选 ' + ticked + ' 条' : '未勾选记录';
+		document.querySelectorAll('[data-odm-select-all="' + formId + '"]').forEach(function (all) {
+			all.checked = boxes.length > 0 && ticked === boxes.length;
+			all.indeterminate = ticked > 0 && ticked < boxes.length;
+		});
+	};
+	document.addEventListener('change', function (event) {
+		const box = event.target;
+		if (box instanceof HTMLInputElement && box.type === 'checkbox') {
+			const allFor = box.getAttribute('data-odm-select-all');
+			if (allFor) {
+				const form = document.getElementById(allFor);
+				if (form) Array.from(form.elements).forEach(function (el) { if (el.name === 'ids') el.checked = box.checked; });
+				syncBatch(allFor);
+				return;
+			}
+			if (box.name === 'ids' && box.form && box.form.hasAttribute('data-odm-batch')) {
+				syncBatch(box.form.id);
+				return;
+			}
+		}
+	});
 	document.addEventListener('change', function (event) {
 		const select = event.target;
 		if (!(select instanceof Element) || !select.hasAttribute('data-odm-autosubmit') || !select.form) return;

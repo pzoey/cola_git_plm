@@ -76,6 +76,7 @@ func FrontTaskList(ctx *context.Context) {
 		PerPageLimit(pageSize).
 		CurPage(page).
 		Build()
+	publishListTools(ctx, "task", "/odm/tasks", taskBatchActions()...)
 	rememberListQuery(ctx, "/odm/tasks", listReturnCookieTasks)
 	ctx.HTML(http.StatusOK, tplFrontTaskList)
 }

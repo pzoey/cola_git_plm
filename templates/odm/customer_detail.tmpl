@@ -61,9 +61,9 @@
 		<section class="odm-customer-card" aria-labelledby="odm-customer-team-title">
 			<div class="odm-customer-team-heading">
 				<h2 id="odm-customer-team-title">{{svg "octicon-people"}} 客户人员 <span class="ui mini label">团队成员 {{len .CustomerTeam.Members}}</span></h2>
-				{{if .CanManageCustomerTeam}}<div class="odm-customer-team-actions">
+				{{if or .CanManageCustomerTeam ($.MenuNav.HasPerm "odm:customer:owner-change")}}<div class="odm-customer-team-actions">
 					{{if $.MenuNav.HasPerm "odm:customer:owner-change"}}<button type="button" class="ui tiny button show-modal" data-modal="#odm-customer-owner-modal">调整负责人</button>{{end}}
-					{{if $.MenuNav.HasPerm "odm:customer:team-manage"}}<button type="button" class="ui tiny primary button show-modal" data-modal="#odm-customer-member-modal">{{svg "octicon-person-add"}} 添加成员</button>{{end}}
+					{{if and .CanManageCustomerTeam ($.MenuNav.HasPerm "odm:customer:team-manage")}}<button type="button" class="ui tiny primary button show-modal" data-modal="#odm-customer-member-modal">{{svg "octicon-person-add"}} 添加成员</button>{{end}}
 				</div>{{end}}
 			</div>
 			<div class="odm-customer-field-label">客户负责人</div>
@@ -234,6 +234,7 @@
 	</form>
 </dialog>
 {{end}}
+{{end}}
 {{if $.MenuNav.HasPerm "odm:customer:owner-change"}}
 <dialog id="odm-customer-owner-modal" class="modal-dialog odm-customer-dialog" aria-labelledby="odm-customer-owner-modal-title">
 	<div class="header"><span id="odm-customer-owner-modal-title">调整客户负责人</span><button type="button" class="close-modal" aria-label="关闭"></button></div>
@@ -253,7 +254,6 @@
 		<div class="actions"><button type="button" class="ui cancel button">取消</button><button type="submit" class="ui primary button">保存负责人</button></div>
 	</form>
 </dialog>
-{{end}}
 {{end}}
 {{template "base/footer" .}}
 

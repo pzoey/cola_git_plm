@@ -56,6 +56,7 @@ func FrontMaterialList(ctx *context.Context) {
 		PerPageLimit(pageSize).
 		CurPage(page).
 		Build()
+	publishListTools(ctx, "material", "/odm/materials", materialBatchActions()...)
 	rememberListQuery(ctx, "/odm/materials", listReturnCookieMaterials)
 	ctx.HTML(http.StatusOK, tplFrontMaterialList)
 }

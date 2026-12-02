@@ -26,34 +26,40 @@
 					{{end}}
 				</form>
 				<div class="odm-list-toolbar-actions">
+					{{template "odm/components/list_columns" .}}
 					{{if $.MenuNav.HasPerm "odm:customer:add"}}
 						<a class="odm-project-primary-button" href="{{AppSubUrl}}/odm/customers/new">{{svg "octicon-plus"}} 新增客户</a>
 					{{end}}
 					<div class="odm-list-count" role="status">{{if .Keyword}}找到{{else}}共{{end}}<strong>{{.Total}}</strong>个客户</div>
 				</div>
 			</div>
+			{{template "odm/components/list_batch" .}}
 
 			{{if .Customers}}
 				<div class="odm-project-table-scroll" role="region" tabindex="0" aria-label="客户表格，可横向滚动查看完整字段">
 					<table class="ui unstackable table odm-project-table" aria-label="客户清单">
 						<thead>
 							<tr>
-								<th scope="col">客户名称 / 编码</th>
-								<th scope="col">国家 / 地区</th>
-								<th scope="col">联系人</th>
+								{{if $.ListBatch}}<th scope="col" class="odm-batch-col"><input type="checkbox" data-odm-select-all="odm-batch-form" aria-label="勾选当前页全部客户"></th>{{end}}
+								{{range .ListColumns.Visible}}<th scope="col">{{.Label}}</th>{{end}}
 							</tr>
 						</thead>
 						<tbody>
 							{{range $item := .Customers}}
 								<tr>
-									<td>
-										<div class="odm-customer-name-cell">
-											<a class="odm-project-name" href="{{AppSubUrl}}/odm/customers/{{$item.ID}}" title="{{$item.CustomerName}}">{{$item.CustomerName}}</a>
-											<code class="odm-project-code">{{$item.CustomerCode}}</code>
-										</div>
-									</td>
-									<td>{{if $item.Country}}{{$item.Country}}{{else}}—{{end}}</td>
-									<td>{{if $item.ContactName}}{{$item.ContactName}}{{else}}—{{end}}</td>
+									{{if $.ListBatch}}<td class="odm-batch-col"><input type="checkbox" name="ids" value="{{$item.ID}}" form="odm-batch-form" aria-label="勾选 {{$item.CustomerName}}"></td>{{end}}
+									{{range $c := $.ListColumns.Visible}}
+										{{if eq $c.Key "name"}}
+											<td>
+												<div class="odm-customer-name-cell">
+													<a class="odm-project-name" href="{{AppSubUrl}}/odm/customers/{{$item.ID}}" title="{{$item.CustomerName}}">{{$item.CustomerName}}</a>
+													<code class="odm-project-code">{{$item.CustomerCode}}</code>
+												</div>
+											</td>
+										{{else}}
+											{{$v := call $c.Text $item}}<td>{{if $v}}{{$v}}{{else}}—{{end}}</td>
+										{{end}}
+									{{end}}
 								</tr>
 							{{end}}
 						</tbody>

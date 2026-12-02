@@ -1,0 +1,23 @@
+{{/* 列设置：个人显示偏好，保存在 user_setting，不登记按钮权限。固定列总是显示；数字小的列排在前面。 */}}
+{{with .ListColumns}}
+<details class="odm-list-columns">
+	<summary class="ui tiny basic button">{{svg "octicon-columns" 14}} 列设置</summary>
+	<form class="odm-list-columns-panel" method="post" action="{{AppSubUrl}}/odm/list-columns/{{.Code}}">
+		{{$.CsrfTokenHtml}}
+		<input type="hidden" name="redirect_to" value="{{$.CurrentURL}}">
+		<p class="odm-list-columns-hint">勾选要显示的列，数字小的排在前面。</p>
+		<ul>
+			{{range .Choices}}
+				<li>
+					<label><input type="checkbox" name="col" value="{{.Key}}"{{if .Visible}} checked{{end}}{{if .Fixed}} disabled{{end}}> {{.Label}}</label>
+					{{if .Fixed}}<span class="odm-list-columns-fixed">固定</span>{{else}}<input type="number" name="pos_{{.Key}}" value="{{.Pos}}" min="1" max="99" aria-label="{{.Label}}的顺序">{{end}}
+				</li>
+			{{end}}
+		</ul>
+		<div class="odm-list-columns-actions">
+			<button type="submit" class="ui tiny primary button">保存</button>
+			<button type="submit" class="ui tiny basic button" name="reset" value="1">恢复默认</button>
+		</div>
+	</form>
+</details>
+{{end}}

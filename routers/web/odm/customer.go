@@ -196,6 +196,7 @@ func FrontCustomerList(ctx *context.Context) {
 		PerPageLimit(pageSize).
 		CurPage(page).
 		Build()
+	publishListTools(ctx, "customer", "/odm/customers", customerBatchActions()...)
 	rememberListQuery(ctx, "/odm/customers", listReturnCookieCustomers)
 	ctx.HTML(http.StatusOK, tplCustomerList)
 }
@@ -252,7 +253,7 @@ func FrontCustomerDetail(ctx *context.Context) {
 	ctx.Data["CanManageCustomerTeam"] = canManage
 	ctx.Data["CanCreateBrand"] = odm_service.CanCreateBrand(ctx.Doer)
 	ctx.Data["CanManageBrand"] = odm_service.CanManageBrand(ctx.Doer)
-	if canManage {
+	if canManage || hasPerm(ctx, "odm:customer:owner-change") {
 		if !loadCustomerUsers(ctx, customer.OwnerID) {
 			return
 		}

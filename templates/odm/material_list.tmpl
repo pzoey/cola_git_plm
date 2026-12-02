@@ -36,36 +36,42 @@
 					{{end}}
 				</form>
 				<div class="odm-list-toolbar-actions">
+					{{template "odm/components/list_columns" .}}
 					{{if $.MenuNav.HasPerm "odm:material:add"}}<a class="ui primary button" href="{{AppSubUrl}}/odm/materials/new">物料录入</a>{{end}}
 					<div class="odm-list-count" role="status">{{if or .Keyword .InquiryStatus}}找到{{else}}共{{end}}<strong>{{.Total}}</strong>个物料</div>
 				</div>
 			</div>
+			{{template "odm/components/list_batch" .}}
 
 			{{if .Materials}}
 				<div class="odm-project-table-scroll" role="region" tabindex="0" aria-label="物料表格，可横向滚动查看完整字段">
 					<table class="ui unstackable table odm-project-table" aria-label="物料清单">
 						<thead>
 							<tr>
-								<th scope="col" class="odm-material-thumb-col">图片</th>
-								<th scope="col">物料名称 / 编码</th>
-								<th scope="col">分类</th>
-								<th scope="col">规格</th>
-								<th scope="col">单位</th>
-								<th scope="col">询价状态</th>
+								{{if $.ListBatch}}<th scope="col" class="odm-batch-col"><input type="checkbox" data-odm-select-all="odm-batch-form" aria-label="勾选当前页全部物料"></th>{{end}}
+								{{range .ListColumns.Visible}}<th scope="col"{{if eq .Key "thumb"}} class="odm-material-thumb-col"{{end}}>{{.Label}}</th>{{end}}
 							</tr>
 						</thead>
 						<tbody>
 							{{range $item := .Materials}}
 								<tr>
-									<td class="odm-material-thumb-col">{{template "odm/material_thumb" dict "CoverID" $item.CoverID "Name" $item.MaterialName}}</td>
-									<td>
-										<a class="odm-project-name" href="{{AppSubUrl}}/odm/materials/{{$item.ID}}" title="{{$item.MaterialName}}">{{$item.MaterialName}}</a>
-										<code class="odm-project-code">{{$item.MaterialCode}}</code>
-									</td>
-									<td>{{if $item.CategoryName}}{{$item.CategoryName}}{{else}}未分类{{end}}</td>
-									<td>{{if $item.Specification}}<span class="odm-product-description" title="{{$item.Specification}}">{{$item.Specification}}</span>{{else}}—{{end}}</td>
-									<td>{{if $item.Unit}}{{$item.Unit}}{{else}}—{{end}}</td>
-									<td>{{$item.InquiryStatusLabel}}</td>
+									{{if $.ListBatch}}<td class="odm-batch-col"><input type="checkbox" name="ids" value="{{$item.ID}}" form="odm-batch-form" aria-label="勾选 {{$item.MaterialName}}"></td>{{end}}
+									{{range $c := $.ListColumns.Visible}}
+										{{if eq $c.Key "name"}}
+											<td>
+												<a class="odm-project-name" href="{{AppSubUrl}}/odm/materials/{{$item.ID}}" title="{{$item.MaterialName}}">{{$item.MaterialName}}</a>
+												<code class="odm-project-code">{{$item.MaterialCode}}</code>
+											</td>
+										{{else if eq $c.Key "thumb"}}
+											<td class="odm-material-thumb-col">{{template "odm/material_thumb" dict "CoverID" $item.CoverID "Name" $item.MaterialName}}</td>
+										{{else if eq $c.Key "category"}}
+											<td>{{if $item.CategoryName}}{{$item.CategoryName}}{{else}}未分类{{end}}</td>
+										{{else if eq $c.Key "spec"}}
+											<td>{{if $item.Specification}}<span class="odm-product-description" title="{{$item.Specification}}">{{$item.Specification}}</span>{{else}}—{{end}}</td>
+										{{else}}
+											{{$v := call $c.Text $item}}<td>{{if $v}}{{$v}}{{else}}—{{end}}</td>
+										{{end}}
+									{{end}}
 								</tr>
 							{{end}}
 						</tbody>

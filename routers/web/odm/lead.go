@@ -50,6 +50,7 @@ func LeadList(ctx *context.Context) {
 	ctx.Data["Total"] = total
 	ctx.Data["ListPaginationLabel"] = "线索列表分页"
 	ctx.Data["Page"] = context.NewPagerBuilder(ctx).TotalCount(total).PerPageLimit(20).CurPage(page).Build()
+	publishListTools(ctx, "lead", "/odm/leads", leadBatchActions()...)
 	rememberListQuery(ctx, "/odm/leads", listReturnCookieLeads)
 	ctx.HTML(http.StatusOK, tplLeadList)
 }
