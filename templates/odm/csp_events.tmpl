@@ -5,7 +5,9 @@ data attributes instead and this script binds them by delegation:
 - data-odm-autosubmit on a select: submit its form on change ("request" uses requestSubmit)
 - data-odm-remove-parent on a button: remove its parent element on click
 - data-odm-batch on a list batch form: row checkboxes name="ids" form="<id>",
-  data-odm-select-all="<id>" ticks the page, data-odm-batch-count shows the count */}}
+  data-odm-select-all="<id>" ticks the page, data-odm-batch-count shows the count
+- data-odm-columns on the column settings form: data-odm-col-move="top|up|down|bottom"
+  reorders rows immediately; hidden pos_* fields are updated to match */}}
 <script nonce="{{ctx.CspScriptNonce}}">
 (function () {
 	if (window.odmCspEventsBound) return;
@@ -74,6 +76,59 @@ data attributes instead and this script binds them by delegation:
 			}
 		}
 	});
+	(function bindListColumns() {
+		if (window.odmListColumnsBound) return;
+		window.odmListColumnsBound = true;
+		const itemsOf = function (list) {
+			return Array.from(list.children).filter(function (el) { return el.tagName === 'LI'; });
+		};
+		const firstMovable = function (items) {
+			const index = items.findIndex(function (item) { return !item.hasAttribute('data-odm-col-fixed'); });
+			return index < 0 ? items.length : index;
+		};
+		const sync = function (form) {
+			const list = form.querySelector('ul');
+			if (!list) return;
+			const items = itemsOf(list);
+			const last = items.length - 1;
+			const floor = firstMovable(items);
+			items.forEach(function (item, index) {
+				const pos = item.querySelector('input[name^="pos_"]');
+				if (pos) pos.value = String(index + 1);
+				const fixed = item.hasAttribute('data-odm-col-fixed');
+				item.querySelectorAll('[data-odm-col-move]').forEach(function (button) {
+					const action = button.getAttribute('data-odm-col-move');
+					button.disabled = fixed ||
+						((action === 'top' || action === 'up') && index <= floor) ||
+						((action === 'bottom' || action === 'down') && index >= last);
+				});
+			});
+		};
+		document.addEventListener('click', function (event) {
+			const target = event.target instanceof Element ? event.target : null;
+			const button = target && target.closest('[data-odm-col-move]');
+			if (!button || button.disabled || !button.closest('form[data-odm-columns]')) return;
+			event.preventDefault();
+			const item = button.closest('li');
+			const form = button.closest('form[data-odm-columns]');
+			if (!item || !form || item.hasAttribute('data-odm-col-fixed') || !item.parentElement) return;
+			const items = itemsOf(item.parentElement);
+			const index = items.indexOf(item);
+			const floor = firstMovable(items);
+			const action = button.getAttribute('data-odm-col-move');
+			let to = index;
+			if (action === 'up') to = index - 1;
+			else if (action === 'down') to = index + 1;
+			else if (action === 'top') to = floor;
+			else if (action === 'bottom') to = items.length - 1;
+			else return;
+			if (to < floor || to > items.length - 1 || to === index) return;
+			if (to > index) items[to].after(item);
+			else items[to].before(item);
+			sync(form);
+		});
+		document.querySelectorAll('form[data-odm-columns]').forEach(sync);
+	})();
 	document.addEventListener('change', function (event) {
 		const select = event.target;
 		if (!(select instanceof Element) || !select.hasAttribute('data-odm-autosubmit') || !select.form) return;

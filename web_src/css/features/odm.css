@@ -2511,3 +2511,41 @@ a.odm-stat-card.ui.segment:hover {
     grid-template-columns: 1fr;
   }
 }
+
+.odm-list-columns-moves {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.odm-list-columns-move {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: calc(22 * var(--odm-px));
+  height: calc(22 * var(--odm-px));
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--color-text-light-1);
+  cursor: pointer;
+}
+
+.odm-list-columns-move svg {
+  width: calc(12 * var(--odm-px));
+  height: calc(12 * var(--odm-px));
+  fill: currentColor;
+}
+
+.odm-list-columns-move:hover:not(:disabled) {
+  background: var(--color-hover);
+  color: var(--color-text);
+}
+
+.odm-list-columns-move:disabled {
+  color: var(--color-text-light-2);
+  opacity: .45;
+  cursor: default;
+}
