@@ -224,6 +224,11 @@ func createProductRelease(
 		ReleaseStatus:    odm_model.ProductReleasePendingApproval,
 		CreatedBy:        userID,
 	}
+	if version.SchemaVersion > 0 {
+		release.SchemaCategoryID = versionSchemaCategoryID(product, version)
+		release.SchemaVersion = version.SchemaVersion
+		release.ExtJSON = version.ExtJSON
+	}
 
 	// 创建记录和锁定版本必须在同一个数据库事务中。
 	err = db.WithTx(ctx, func(txCtx context.Context) error {

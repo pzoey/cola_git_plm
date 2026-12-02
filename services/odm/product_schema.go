@@ -270,6 +270,35 @@ func VersionExtForDisplay(ctx context.Context, product *odm_model.Product, versi
 	return CatalogExtForDisplay(ctx, odm_model.SchemaObjectProductVersion, versionSchemaCategoryID(product, version), version.SchemaVersion, version.ExtJSON)
 }
 
+// ReleaseSourceVersionExtJSON is the version ext_json a new version or a
+// derived product inherits from its source: the snapshot frozen into the
+// source release when there is one, otherwise the source version's current
+// ext_json (branch and commit sources).
+func ReleaseSourceVersionExtJSON(release *odm_model.ProductRelease, version *odm_model.ProductVersion) string {
+	if release != nil && release.SchemaVersion > 0 {
+		return release.ExtJSON
+	}
+	if version != nil {
+		return version.ExtJSON
+	}
+	return ""
+}
+
+// ReleaseExtForDisplay renders the product version extension snapshot frozen
+// into each release with the snapshot's own Schema version. Releases without
+// a snapshot (common fields only, or created before the snapshot existed) are
+// left out of the map.
+func ReleaseExtForDisplay(ctx context.Context, releases []*odm_model.ProductRelease) map[int64]*CatalogExtView {
+	views := make(map[int64]*CatalogExtView, len(releases))
+	for _, release := range releases {
+		if release == nil || release.SchemaVersion <= 0 {
+			continue
+		}
+		views[release.ID] = CatalogExtForDisplay(ctx, odm_model.SchemaObjectProductVersion, release.SchemaCategoryID, release.SchemaVersion, release.ExtJSON)
+	}
+	return views
+}
+
 func applyExtensionToProduct(product *odm_model.Product, ext *materialExtension) {
 	if product == nil || ext == nil {
 		return

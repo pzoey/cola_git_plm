@@ -1,0 +1,20 @@
+{
+  "object_type": "product_version",
+  "category_code": "*",
+  "version": 1,
+  "note": "标准基线：化妆品 ODM 产品版本 V1。只在后台「分类 Schema」页点击「补齐标准初始化版本」时，写入尚无任何产品版本 Schema 版本的产品分类。",
+  "schema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "title": "产品版本标准字段",
+    "additionalProperties": false,
+    "required": [],
+    "properties": {
+      "formula_code": {"title": "配方编号", "x-control": "text", "type": "string", "maxLength": 64},
+      "net_content": {"title": "净含量", "x-control": "number", "type": "number", "minimum": 0, "x-unit": "g/mL"},
+      "shelf_life_months": {"title": "保质期", "x-control": "number", "type": "integer", "minimum": 0, "maximum": 120, "x-unit": "月"},
+      "packaging_spec": {"title": "包材规格", "x-control": "text", "type": "string", "maxLength": 200},
+      "filing_no": {"title": "备案/注册编号", "x-control": "text", "type": "string", "maxLength": 64}
+    }
+  }
+}

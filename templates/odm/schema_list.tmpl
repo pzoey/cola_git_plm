@@ -8,7 +8,7 @@
 			{{if $.MenuNav.HasPerm "odm:schema:initialize"}}
 			<form class="tw-inline" method="post" action="{{AppSubUrl}}/odm/schemas/initialize">
 				{{.CsrfTokenHtml}}
-				<button class="ui tiny button" type="submit" title="只补齐缺失的标准版本，不覆盖已有配置">{{svg "octicon-sync"}} 补齐标准初始化版本</button>
+				<button class="ui tiny button" type="submit" title="只补齐缺失的标准版本，不覆盖已有配置；物料、产品、产品版本的标准字段只写入尚无任何版本的分类">{{svg "octicon-sync"}} 补齐标准初始化版本</button>
 			</form>
 			{{end}}
 		</div>

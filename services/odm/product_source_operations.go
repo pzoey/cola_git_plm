@@ -107,7 +107,7 @@ func CreateProductVersionFromRelease(
 	versionExt, err := resolveCatalogExtension(ctx, odm_model.SchemaObjectProductVersion, source.Product.CategoryID, catalogPostedExt{
 		Form: input.ExtForm, Values: input.ExtValues,
 		FrozenVersion: input.SchemaVersion, FrozenJSON: input.ExtJSON,
-	}, catalogPreviousExt{}, source.Version.ExtJSON)
+	}, catalogPreviousExt{}, ReleaseSourceVersionExtJSON(source.Release, source.Version))
 	if err != nil {
 		return nil, err
 	}
@@ -251,7 +251,7 @@ func DeriveProductFromRelease(
 	versionExt, err := resolveCatalogExtension(ctx, odm_model.SchemaObjectProductVersion, source.Product.CategoryID, catalogPostedExt{
 		Form: input.VersionExtForm, Values: input.VersionExtValues,
 		FrozenVersion: input.VersionSchemaVersion, FrozenJSON: input.VersionExtJSON,
-	}, catalogPreviousExt{}, source.Version.ExtJSON)
+	}, catalogPreviousExt{}, ReleaseSourceVersionExtJSON(source.Release, source.Version))
 	if err != nil {
 		return nil, err
 	}

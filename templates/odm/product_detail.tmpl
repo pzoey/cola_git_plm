@@ -623,6 +623,20 @@
                                             <code class="tw-break-all">{{.CommitSHA}}</code>
                                         </div>
                                     </div>
+                                    {{with index $.ReleaseExtViews .ID}}
+                                        <div class="tw-mt-3">
+                                            <div class="text grey tw-text-sm tw-mb-1">发布时固化的版本字段</div>
+                                            {{if .Error}}
+                                                <div class="ui warning message" role="alert">部分字段暂时无法显示，请联系管理员</div>
+                                            {{else}}
+                                                <div class="tw-grid tw-grid-cols-1 md:tw-grid-cols-2 tw-gap-3">
+                                                    {{range .Fields}}
+                                                        <div class="tw-min-w-0"><div class="text grey tw-text-sm tw-mb-1">{{.Label}}</div>{{if .Value}}{{template "odm/schema/value" .}}{{else}}<span class="text grey">未填写</span>{{end}}</div>
+                                                    {{end}}
+                                                </div>
+                                            {{end}}
+                                        </div>
+                                    {{end}}
                                     {{if .CostSnapshot}}
                                         <div class="tw-mt-3">
                                             <div class="text grey tw-text-sm tw-mb-1">发布时固化的成本与价格档（CNY）</div>

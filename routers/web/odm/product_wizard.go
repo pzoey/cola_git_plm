@@ -277,7 +277,7 @@ func renderProductEvolution(ctx *context.Context, productID int64, mode string, 
 			} else {
 				wizardReady = true
 				ctx.Data["SchemaSourceProduct"] = source.Product
-				ctx.Data["SchemaSourceVersion"] = source.Version
+				ctx.Data["SchemaSourceVersionExt"] = odm_service.ReleaseSourceVersionExtJSON(source.Release, source.Version)
 			}
 		}
 	} else {
@@ -298,7 +298,7 @@ func renderProductEvolution(ctx *context.Context, productID int64, mode string, 
 				form.CommitSHA = source.CommitSHA
 				ctx.Data["ResolvedSource"] = source
 				ctx.Data["SchemaSourceProduct"] = source.Product
-				ctx.Data["SchemaSourceVersion"] = source.Version
+				ctx.Data["SchemaSourceVersionExt"] = odm_service.ReleaseSourceVersionExtJSON(source.Release, source.Version)
 			}
 		}
 	}
@@ -439,20 +439,12 @@ func formExt(ctx *context.Context) url.Values {
 }
 
 func attachWizardSchemaForms(ctx *context.Context, form *productWizardForm, product *odm_model.Product, mode string) bool {
-	var sourceProduct *odm_model.Product
-	var sourceVersion *odm_model.ProductVersion
-	if value, ok := ctx.Data["SchemaSourceProduct"].(*odm_model.Product); ok {
-		sourceProduct = value
-	}
-	if value, ok := ctx.Data["SchemaSourceVersion"].(*odm_model.ProductVersion); ok {
-		sourceVersion = value
-	}
 	inheritedProduct, inheritedVersion := "", ""
-	if sourceProduct != nil {
-		inheritedProduct = sourceProduct.ExtJSON
+	if value, ok := ctx.Data["SchemaSourceProduct"].(*odm_model.Product); ok && value != nil {
+		inheritedProduct = value.ExtJSON
 	}
-	if sourceVersion != nil {
-		inheritedVersion = sourceVersion.ExtJSON
+	if value, ok := ctx.Data["SchemaSourceVersionExt"].(string); ok {
+		inheritedVersion = value
 	}
 	categoryID := int64(0)
 	if form != nil {

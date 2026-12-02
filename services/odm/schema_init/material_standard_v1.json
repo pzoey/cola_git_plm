@@ -1,0 +1,20 @@
+{
+  "object_type": "material",
+  "category_code": "*",
+  "version": 1,
+  "note": "标准基线：化妆品 ODM 物料 V1。只在后台「分类 Schema」页点击「补齐标准初始化版本」时，写入尚无任何物料 Schema 版本的物料分类。",
+  "schema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "title": "物料标准字段",
+    "additionalProperties": false,
+    "required": [],
+    "properties": {
+      "material_form": {"title": "物料形态", "x-control": "select", "type": "string", "enum": ["liquid", "paste", "powder", "solid", "packaging"], "x-enum-labels": ["液体", "膏体", "粉末", "固体", "包材"]},
+      "inci_name": {"title": "INCI 名称", "x-control": "text", "type": "string", "maxLength": 200},
+      "cas_no": {"title": "CAS 号", "x-control": "text", "type": "string", "maxLength": 64},
+      "recommended_dosage": {"title": "推荐添加量", "x-control": "number", "type": "number", "minimum": 0, "maximum": 100, "x-unit": "%"},
+      "coa_url": {"title": "COA/MSDS 链接", "x-control": "url", "type": "string"}
+    }
+  }
+}

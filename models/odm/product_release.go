@@ -43,6 +43,13 @@ type ProductRelease struct {
 	UnitCost     string `xorm:"DECIMAL(18,6) NOT NULL DEFAULT 0"`
 	CostSnapshot string `xorm:"TEXT"`
 
+	// Immutable extension snapshot of the product version, captured with the
+	// BOM snapshot: the Schema category, the Schema version and ext_json the
+	// version carried. SchemaVersion 0 means the version had common fields only.
+	SchemaCategoryID int64  `xorm:"NOT NULL DEFAULT 0"`
+	SchemaVersion    int    `xorm:"NOT NULL DEFAULT 0"`
+	ExtJSON          string `xorm:"TEXT"`
+
 	CreatedAt time.Time `xorm:"created"`
 	UpdatedAt time.Time `xorm:"updated"`
 

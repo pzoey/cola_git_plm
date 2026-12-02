@@ -263,6 +263,7 @@ func ProductDetail(ctx *context.Context) {
 				return
 			}
 			ctx.Data["ProductReleases"] = pageReleases
+			ctx.Data["ReleaseExtViews"] = odm_service.ReleaseExtForDisplay(ctx, pageReleases)
 			ctx.Data["ProductReleaseTotal"] = len(releases)
 		}
 	}
