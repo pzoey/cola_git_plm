@@ -4,7 +4,7 @@
 
 <div role="main" aria-label="工作事项详情" class="page-content odm-page odm-project-detail-page odm-compact-detail odm-requirement-detail-page">
 <style>
-.odm-requirement-detail-page .odm-requirement-heading-status{display:inline-flex;align-items:center;padding:4px 9px;border-radius:5px;background:var(--color-secondary-bg);font-size:12px;font-weight:600}
+.odm-requirement-detail-page .odm-requirement-heading-status{display:inline-flex;align-items:center;padding:4px 9px;border-radius:5px;background:var(--color-secondary-bg);font-size:calc(12 * var(--odm-px, 1px));font-weight:600}
 .odm-requirement-detail-page .odm-requirement-heading-status.is-open{color:var(--color-orange)}
 .odm-requirement-detail-page .odm-requirement-heading-status.is-active{color:var(--color-primary)}
 .odm-requirement-detail-page .odm-requirement-heading-status.is-closed{color:var(--color-text-light)}
@@ -12,16 +12,16 @@
 .odm-requirement-detail-page .odm-requirement-content-block{padding:14px 0;border-bottom:1px solid var(--color-secondary)}
 .odm-requirement-detail-page .odm-requirement-content-block:first-of-type{padding-top:4px}
 .odm-requirement-detail-page .odm-requirement-content-block:last-child{padding-bottom:0;border-bottom:0}
-.odm-requirement-detail-page .odm-requirement-content-label{margin-bottom:7px;color:var(--color-text-light);font-size:12px;font-weight:600}
-.odm-requirement-detail-page .odm-requirement-empty{color:var(--color-text-light);font-size:13px}
+.odm-requirement-detail-page .odm-requirement-content-label{margin-bottom:7px;color:var(--color-text-light);font-size:calc(12 * var(--odm-px, 1px));font-weight:600}
+.odm-requirement-detail-page .odm-requirement-empty{color:var(--color-text-light);font-size:calc(13 * var(--odm-px, 1px))}
 .odm-requirement-detail-page .odm-requirement-followup-form{padding:16px;background:var(--color-box-header);border:1px solid var(--color-secondary);border-radius:8px}
 .odm-requirement-detail-page .odm-requirement-followup-form .field:last-of-type{margin-bottom:12px}
 .odm-requirement-detail-page .odm-requirement-feed{padding:16px 0;border-bottom:1px solid var(--color-secondary)}
 .odm-requirement-detail-page .odm-requirement-feed:last-child{border-bottom:0;padding-bottom:0}
-.odm-requirement-detail-page .odm-requirement-feed-meta{display:flex;flex-wrap:wrap;gap:8px;color:var(--color-text-light);font-size:12px;margin-bottom:8px}
+.odm-requirement-detail-page .odm-requirement-feed-meta{display:flex;flex-wrap:wrap;gap:8px;color:var(--color-text-light);font-size:calc(12 * var(--odm-px, 1px));margin-bottom:8px}
 .odm-requirement-detail-page .odm-requirement-side-row{padding:10px 0;border-bottom:1px solid var(--color-secondary)}
 .odm-requirement-detail-page .odm-requirement-side-row:last-child{border-bottom:0;padding-bottom:0}
-.odm-requirement-detail-page .odm-requirement-side-label{margin-bottom:4px;color:var(--color-text-light);font-size:12px}
+.odm-requirement-detail-page .odm-requirement-side-label{margin-bottom:4px;color:var(--color-text-light);font-size:calc(12 * var(--odm-px, 1px))}
 .odm-requirement-detail-page .odm-requirement-side-value{overflow-wrap:anywhere}
 @media(max-width:600px){
  .odm-requirement-detail-page .odm-requirement-panel{padding:16px}
@@ -34,9 +34,9 @@
 .odm-rich-content p,.odm-rich-content div{margin:0 0 .7em}.odm-rich-content ul{list-style:disc;padding-left:1.8em}.odm-rich-content ol{list-style:decimal;padding-left:1.8em}
 .odm-requirement-detail-page .odm-requirement-overview{margin:14px 0 0;padding:16px 20px}
 .odm-requirement-detail-page .odm-requirement-overview-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 18px;margin:10px 0 0}
-.odm-requirement-detail-page .odm-requirement-overview-grid dt{margin-bottom:4px;color:var(--color-text-light);font-size:12px}
+.odm-requirement-detail-page .odm-requirement-overview-grid dt{margin-bottom:4px;color:var(--color-text-light);font-size:calc(12 * var(--odm-px, 1px))}
 .odm-requirement-detail-page .odm-requirement-overview-grid dd{margin:0;overflow-wrap:anywhere}
-.odm-requirement-detail-page .odm-requirement-overview-note{margin-top:4px;color:var(--color-text-light);font-size:12px}
+.odm-requirement-detail-page .odm-requirement-overview-note{margin-top:4px;color:var(--color-text-light);font-size:calc(12 * var(--odm-px, 1px))}
 .odm-requirement-detail-page .odm-requirement-overview-note.is-ok{color:var(--color-green)}
 .odm-requirement-detail-page .odm-requirement-overview-note.is-warn{color:var(--color-orange)}
 @media(max-width:900px){.odm-requirement-detail-page .odm-requirement-overview-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -45,8 +45,8 @@
 .odm-requirement-detail-page .odm-requirement-overview.ui.segment{margin:0 0 12px;padding:10px 16px;border:1px solid var(--color-secondary);border-radius:10px;box-shadow:none}
 .odm-requirement-detail-page .odm-requirement-overview-grid{gap:8px 18px;margin-top:6px}
 .odm-requirement-detail-page .odm-requirement-overview-grid dt{margin-bottom:2px}
-.odm-requirement-detail-page .odm-requirement-overview-grid dd{font-size:13px}
-.odm-requirement-detail-page .odm-requirement-overview-note{margin-top:2px;font-size:11px;line-height:1.5}
+.odm-requirement-detail-page .odm-requirement-overview-grid dd{font-size:calc(13 * var(--odm-px, 1px))}
+.odm-requirement-detail-page .odm-requirement-overview-note{margin-top:2px;font-size:calc(11 * var(--odm-px, 1px));line-height:1.5}
 </style>
 {{template "odm/detail_compact_style" .}}
 {{template "odm/components/detail_blocks_style" .}}

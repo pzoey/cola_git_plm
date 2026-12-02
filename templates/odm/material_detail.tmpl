@@ -217,20 +217,20 @@
 #album .odm-panel-header{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 #album .odm-panel-header .odm-panel-title{margin:0;flex:1 1 auto}
 #album .odm-album-upload{margin-bottom:14px}
-.odm-album-caption-text{font-size:12px;line-height:1.4;color:var(--color-text);overflow-wrap:anywhere}
+.odm-album-caption-text{font-size:calc(12 * var(--odm-px, 1px));line-height:1.4;color:var(--color-text);overflow-wrap:anywhere}
 .odm-album-caption-text.is-empty{color:var(--color-text-light)}
 #album .odm-album-item.is-editing-caption .odm-album-caption-text,
 #album .odm-album-item.is-editing-caption [data-odm-album-caption-open]{display:none}
-#album .odm-album-help{margin:0 0 8px;font-size:12px}
+#album .odm-album-help{margin:0 0 8px;font-size:calc(12 * var(--odm-px, 1px))}
 .odm-album-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:12px}
 .odm-album-item{position:relative;display:flex;flex-direction:column;gap:6px;padding:8px;border:1px solid var(--color-secondary);border-radius:8px}
 .odm-album-media{display:block;width:100%;padding:0;border:0;background:none;cursor:zoom-in}
 .odm-album-media .odm-material-thumb{width:100%;height:140px}
-.odm-album-video{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;width:100%;height:140px;border-radius:6px;background:#222;color:#fff;font-size:12px}
+.odm-album-video{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;width:100%;height:140px;border-radius:6px;background:#222;color:#fff;font-size:calc(12 * var(--odm-px, 1px))}
 .odm-album-cover-badge.ui.label{position:absolute;top:12px;left:12px;margin:0}
-.odm-album-name{font-size:12px;color:var(--color-text-light);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.odm-album-name{font-size:calc(12 * var(--odm-px, 1px));color:var(--color-text-light);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .odm-album-caption{display:flex;gap:4px}
-.odm-album-caption input{flex:1;min-width:0;padding:4px 6px;border:1px solid var(--color-input-border);border-radius:4px;background:var(--color-input-background);color:var(--color-input-text);font-size:12px}
+.odm-album-caption input{flex:1;min-width:0;padding:4px 6px;border:1px solid var(--color-input-border);border-radius:4px;background:var(--color-input-background);color:var(--color-input-text);font-size:calc(12 * var(--odm-px, 1px))}
 .odm-album-caption .ui.button,.odm-album-actions .ui.button{margin:0}
 .odm-album-actions{display:flex;flex-wrap:wrap;gap:4px}
 .odm-album-actions form{display:inline}

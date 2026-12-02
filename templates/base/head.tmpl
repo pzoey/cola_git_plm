@@ -1,7 +1,8 @@
 <!DOCTYPE html>
-<html lang="{{ctx.Locale.Lang}}" data-theme="{{if or .PageIsHome .PageIsSignIn}}gitea{{else}}{{ctx.CurrentWebTheme.InternalName}}{{end}}">
+<html lang="{{ctx.Locale.Lang}}" data-theme="{{if or .PageIsHome .PageIsSignIn}}gitea{{else}}{{ctx.CurrentWebTheme.InternalName}}{{end}}"{{if .ODMUISize}} data-odm-size="{{.ODMUISize}}"{{end}}>
 <head>
 	{{ctx.HeadMetaContentSecurityPolicy}}
+	{{if .ODMUISize}}{{template "odm/components/density_style"}}{{end}}
 	<meta name="viewport" content="width=device-width, initial-scale=1">
 	<title>{{if .Title}}{{.Title}} - {{end}}{{.PageTitleCommon}}</title>
 	<link rel="manifest" href="{{ctx.SiteManifestURL}}">

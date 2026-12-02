@@ -85,29 +85,42 @@
 						</a>
 					{{end}}
 
-					{{with .ODMThemeMenu}}
+					{{if or .ODMThemeMenu .ODMSizeMenu}}
 						<style>
 							/* Menu buttons must look like the link items: no native ButtonFace background in the dark theme. */
 							.ui.dropdown .menu.user-menu > button.item {width:100%;margin:0;border:0;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer;-webkit-appearance:none;appearance:none}
 							.ui.dropdown .menu.user-menu > button.item:hover {background:var(--color-hover)}
 							.ui.dropdown .menu.user-menu > button.item.active {background:var(--color-active)}
+							.ui.dropdown .menu.user-menu .odm-size-switch {display:flex;gap:4px;padding:4px 16px 8px}
+							.ui.dropdown .menu.user-menu .odm-size-switch button {flex:1;padding:4px 0;border:1px solid var(--color-secondary);border-radius:4px;background:transparent;color:inherit;font:inherit;cursor:pointer;-webkit-appearance:none;appearance:none}
+							.ui.dropdown .menu.user-menu .odm-size-switch button:hover {background:var(--color-hover)}
+							.ui.dropdown .menu.user-menu .odm-size-switch button.active {border-color:var(--color-primary);color:var(--color-primary)}
 						</style>
 						<div class="divider"></div>
+						<div class="header">外观</div>
 						<form id="odm-theme-form" method="post" action="{{AppSubUrl}}/-/odm-theme" hidden>
 							{{$.CsrfTokenHtml}}
 							<input type="hidden" name="redirect_to" value="{{$.CurrentURL}}">
 						</form>
-						{{if .Toggle}}
-							<button type="submit" class="item" form="odm-theme-form" name="theme" value="{{.Toggle.Name}}">
-								{{svg .Toggle.Icon}} {{.Toggle.Label}}
-							</button>
-						{{else}}
-							<div class="header">主题</div>
-							{{range .Items}}
-								<button type="submit" class="{{if .Active}}active {{end}}item" form="odm-theme-form" name="theme" value="{{.Name}}"{{if .Active}} aria-pressed="true"{{end}}>
-									{{svg .Icon}} {{.Label}}{{if .Active}} {{svg "octicon-check"}}{{end}}
+						{{with .ODMThemeMenu}}
+							{{if .Toggle}}
+								<button type="submit" class="item" form="odm-theme-form" name="theme" value="{{.Toggle.Name}}">
+									{{svg .Toggle.Icon}} {{.Toggle.Label}}
 								</button>
+							{{else}}
+								{{range .Items}}
+									<button type="submit" class="{{if .Active}}active {{end}}item" form="odm-theme-form" name="theme" value="{{.Name}}"{{if .Active}} aria-pressed="true"{{end}}>
+										{{svg .Icon}} {{.Label}}{{if .Active}} {{svg "octicon-check"}}{{end}}
+									</button>
+								{{end}}
 							{{end}}
+						{{end}}
+						{{with .ODMSizeMenu}}
+							<div class="odm-size-switch" role="group" aria-label="界面大小">
+								{{range .}}
+									<button type="submit" class="{{if .Active}}active{{end}}" form="odm-theme-form" name="size" value="{{.Name}}"{{if .Active}} aria-pressed="true"{{end}} title="界面大小：{{.Label}}">{{.Label}}</button>
+								{{end}}
+							</div>
 						{{end}}
 					{{end}}
 
