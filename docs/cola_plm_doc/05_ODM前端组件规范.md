@@ -47,7 +47,7 @@
 
 | 组件 | 用途 | 参数 / 上下文 | 引用写法 | 当前引用页面 |
 |---|---|---|---|---|
-| `form_style` | 表单提示、错误和错误字段边框 | 传 `.`；提示用 `odm-form-hint`，出错字段加 `field error` | `{{template "odm/components/form_style" .}}` | 线索详情、工作事项详情、工作任务详情、物料详情 |
+| `form_style` | 表单提示、错误和错误字段边框 | 传 `.`；提示用 `odm-form-hint`，出错字段加 `field error` | `{{template "odm/components/form_style" .}}` | 线索详情、工作事项详情、工作任务详情、物料详情、后台账户编辑页 |
 | `form_alerts` | 表单顶部的错误和提示 | `Error`、`Hint`，都可为空 | `{{template "odm/components/form_alerts" (dict "Error" .ErrorMsg "Hint" "…")}}` | 线索详情、工作事项详情、工作任务详情、物料详情 |
 | `todo_list` | 待办列表，逾期项标橙色 | `Title`、可选 `TitleID`、`Desc`、`MoreHref`（不带 `AppSubUrl`）、`MoreLabel`；`Items` 为 `[]*odm_service.TodoItemView`；`EmptyTitle`、`EmptyDesc` | `{{template "odm/components/todo_list" (dict "Title" "待办任务" "Items" .DetailTodos "EmptyTitle" "暂无待办任务")}}` | 工作台、线索详情、工作事项详情 |
 | `calendar` | 服务端渲染的月历和当月事件列表 | `Title`；`View` 为 `*odm_service.CalendarView`；`NavBase` 为带 `?` 或 `&` 结尾的当前地址，组件在后面拼 `cal=YYYY-MM`；可选 `Empty`。不传 `View` 显示「暂无日历数据」 | `{{template "odm/components/calendar" (dict "Title" "日程" "View" .DetailCalendar "NavBase" .CalendarNavBase)}}` | 工作台、线索详情、工作事项详情 |
