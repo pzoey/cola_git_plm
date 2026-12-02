@@ -16,7 +16,7 @@
  <form class="ui form" method="get" action="{{.FormAction}}">
   {{if .Workspace}}<input type="hidden" name="version_id" value="{{.CurrentVersionID}}">{{end}}
   <div class="field"><label for="material-category">物料分类</label><select id="material-category" name="category_id" required><option value="">请选择分类</option>{{range .Categories}}<option value="{{.ID}}" {{if eq $.SelectedCategoryID .ID}}selected{{end}}>{{.Name}}</option>{{end}}</select>{{if .SelectedCategoryID}}<div class="help">物料分类负责人：{{if and .MaterialCategoryOwner .MaterialCategoryOwner.Configured}}{{.MaterialCategoryOwner.DisplayName}}{{else}}待配置{{end}}。未配置负责人时仍可继续维护物料。</div>{{end}}</div>
-  <button class="ui button" type="submit">加载分类属性</button>
+  <button class="ui button" type="submit">加载分类字段</button>
  </form><div class="ui divider"></div>
  <form class="ui form" method="post" enctype="multipart/form-data" action="{{.FormAction}}">
   {{.CsrfTokenHtml}}<input type="hidden" name="category_id" value="{{.SelectedCategoryID}}">
@@ -32,8 +32,6 @@
   {{end}}
   {{if .MaterialUseSchema}}
   {{if .MaterialExtSection.LoadError}}<div class="ui warning message" role="alert">部分字段暂时无法显示，请联系管理员</div>{{else}}{{template "odm/schema/form_fields" (dict "Fields" .MaterialExtSection.Fields)}}{{end}}
-  {{else}}
-  {{template "odm/product_wizard_attributes" (dict "Fields" .MaterialAttributeFields "Prefix" "attributes")}}
   {{end}}
   <div class="field"><label>备注说明</label><textarea name="remark" rows="3">{{if .Material}}{{.Material.Remark}}{{end}}</textarea></div>
   <div class="two fields"><div class="field"><label>物料图片（支持多张）</label><input type="file" name="images" multiple accept="image/png,image/jpeg,image/gif,image/webp"></div><div class="field"><label>物料附件</label><input type="file" name="attachments" multiple></div></div>

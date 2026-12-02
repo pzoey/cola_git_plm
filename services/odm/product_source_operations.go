@@ -24,7 +24,6 @@ type ProductVersionFromReleaseInput struct {
 	VersionName     string
 	Description     string
 	SourceVersionID int64
-	Attributes      map[int64]string
 	ExtForm         url.Values
 	ExtValues       map[string]any
 	SchemaVersion   int
@@ -35,8 +34,6 @@ type DeriveProductInput struct {
 	SourceProductID      int64
 	SourceReleaseID      int64
 	SourceVersionID      int64
-	Attributes           map[int64]string
-	VersionAttributes    map[int64]string
 	ExtForm              url.Values
 	ExtValues            map[string]any
 	SchemaVersion        int
@@ -107,20 +104,10 @@ func CreateProductVersionFromRelease(
 		return nil, err
 	}
 
-	savedAttributes, err := ListVersionAttributeValues(ctx, source.Version.ID)
-	if err != nil {
-		return nil, err
-	}
-	inheritedJSON := ""
-	inheritedAttrs := savedAttributes
-	if source.Version.SchemaVersion > 0 {
-		inheritedJSON = source.Version.ExtJSON
-		inheritedAttrs = nil
-	}
 	versionExt, err := resolveCatalogExtension(ctx, odm_model.SchemaObjectProductVersion, source.Product.CategoryID, catalogPostedExt{
-		Form: input.ExtForm, Values: input.ExtValues, Attributes: input.Attributes,
+		Form: input.ExtForm, Values: input.ExtValues,
 		FrozenVersion: input.SchemaVersion, FrozenJSON: input.ExtJSON,
-	}, catalogPreviousExt{}, inheritedJSON, inheritedAttrs, "version")
+	}, catalogPreviousExt{}, source.Version.ExtJSON)
 	if err != nil {
 		return nil, err
 	}
@@ -178,9 +165,7 @@ func CreateProductVersionFromRelease(
 			return err
 		}
 
-		return createAttributeValuesIfLegacy(txCtx, versionExt, func(value *odm_model.AttributeValue) {
-			value.ProductVersionID = version.ID
-		})
+		return nil
 	})
 	if err != nil {
 		return nil, cleanupCreatedProductBranch(ctx, doer, source.Repository, branchName, err)
@@ -256,37 +241,17 @@ func DeriveProductFromRelease(
 
 	repoName := strings.ToLower(input.ProductCode)
 
-	// 读取来源产品级属性。
-	sourceAttributes, err := odm_model.ListProductAttributeValues(
-		ctx,
-		source.Product.ID,
-	)
-	if err != nil {
-		return nil, fmt.Errorf("读取来源产品属性失败: %w", err)
-	}
-	savedVersionAttributes, err := ListVersionAttributeValues(ctx, source.Version.ID)
-	if err != nil {
-		return nil, err
-	}
-	productInheritedJSON, productInheritedAttrs := "", sourceAttributes
-	if source.Product.SchemaVersion > 0 {
-		productInheritedJSON, productInheritedAttrs = source.Product.ExtJSON, nil
-	}
-	versionInheritedJSON, versionInheritedAttrs := "", savedVersionAttributes
-	if source.Version.SchemaVersion > 0 {
-		versionInheritedJSON, versionInheritedAttrs = source.Version.ExtJSON, nil
-	}
 	productExt, err := resolveCatalogExtension(ctx, odm_model.SchemaObjectProduct, source.Product.CategoryID, catalogPostedExt{
-		Form: input.ExtForm, Values: input.ExtValues, Attributes: input.Attributes,
+		Form: input.ExtForm, Values: input.ExtValues,
 		FrozenVersion: input.SchemaVersion, FrozenJSON: input.ExtJSON,
-	}, catalogPreviousExt{}, productInheritedJSON, productInheritedAttrs, "product")
+	}, catalogPreviousExt{}, source.Product.ExtJSON)
 	if err != nil {
 		return nil, err
 	}
 	versionExt, err := resolveCatalogExtension(ctx, odm_model.SchemaObjectProductVersion, source.Product.CategoryID, catalogPostedExt{
-		Form: input.VersionExtForm, Values: input.VersionExtValues, Attributes: input.VersionAttributes,
+		Form: input.VersionExtForm, Values: input.VersionExtValues,
 		FrozenVersion: input.VersionSchemaVersion, FrozenJSON: input.VersionExtJSON,
-	}, catalogPreviousExt{}, versionInheritedJSON, versionInheritedAttrs, "version")
+	}, catalogPreviousExt{}, source.Version.ExtJSON)
 	if err != nil {
 		return nil, err
 	}
@@ -425,17 +390,6 @@ func DeriveProductFromRelease(
 			version.ID,
 			doer.ID,
 		); err != nil {
-			return err
-		}
-
-		if err := createAttributeValuesIfLegacy(txCtx, productExt, func(value *odm_model.AttributeValue) {
-			value.ProductID = product.ID
-		}); err != nil {
-			return err
-		}
-		if err := createAttributeValuesIfLegacy(txCtx, versionExt, func(value *odm_model.AttributeValue) {
-			value.ProductVersionID = version.ID
-		}); err != nil {
 			return err
 		}
 

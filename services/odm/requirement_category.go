@@ -541,6 +541,9 @@ func newRequirementFormDocument(ctx context.Context, categoryID int64, doc *Sche
 type RequirementExtValue struct {
 	Label string
 	Value string
+	// Link is set for a url field with a valid http(s) value; the shared
+	// template odm/schema/value shows it as a link.
+	Link string
 	// Source is the title of the action item that writes the field back,
 	// set only for result fields of a template with initiation (V2.18).
 	Source string
@@ -586,7 +589,7 @@ func RequirementExtForDisplay(ctx context.Context, item *odm_model.ProjectRequir
 	}
 	if cfg == nil {
 		for _, field := range doc.Fields {
-			view.Fields = append(view.Fields, &RequirementExtValue{Label: field.Label, Value: requirementExtDisplayValue(field, values[field.Key])})
+			view.Fields = append(view.Fields, newRequirementExtValue(field, values[field.Key]))
 		}
 		return view
 	}
@@ -601,13 +604,13 @@ func RequirementExtForDisplay(ctx context.Context, item *odm_model.ProjectRequir
 			continue
 		}
 		shown[field.Key] = true
-		view.Fields = append(view.Fields, &RequirementExtValue{Label: field.Label, Value: requirementExtDisplayValue(field, values[field.Key])})
+		view.Fields = append(view.Fields, newRequirementExtValue(field, values[field.Key]))
 	}
 	for _, field := range doc.Fields {
 		if shown[field.Key] {
 			continue
 		}
-		row := &RequirementExtValue{Label: field.Label, Value: requirementExtDisplayValue(field, values[field.Key])}
+		row := newRequirementExtValue(field, values[field.Key])
 		if owner := cfg.ResultFieldItem(field.Key); owner != nil {
 			row.Source = owner.Title
 		}
@@ -654,8 +657,29 @@ func requirementExtDisplayValue(field *SchemaField, value any) string {
 			return parsed.In(time.Local).Format("2006-01-02 15:04")
 		}
 		return text
+	case SchemaControlNumber:
+		if field.Unit != "" {
+			return schemaDisplayString(value) + " " + field.Unit
+		}
 	}
 	return schemaDisplayString(value)
+}
+
+// schemaExtLink returns the link of a url field value, or "" when the field
+// is not a link or the stored value is not a valid http(s) address.
+func schemaExtLink(field *SchemaField, value any) string {
+	if field == nil || field.Control != SchemaControlURL {
+		return ""
+	}
+	text, ok := value.(string)
+	if !ok || !IsSchemaURL(strings.TrimSpace(text)) {
+		return ""
+	}
+	return strings.TrimSpace(text)
+}
+
+func newRequirementExtValue(field *SchemaField, value any) *RequirementExtValue {
+	return &RequirementExtValue{Label: field.Label, Value: requirementExtDisplayValue(field, value), Link: schemaExtLink(field, value)}
 }
 
 // requirementChangeFieldLabels names the requirement fields in the change log.

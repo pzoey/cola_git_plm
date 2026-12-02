@@ -11,12 +11,14 @@
     <div class="odm-product-create-grid">
      <div class="required field"><label for="product-create-name">产品名称</label><input id="product-create-name" name="product_name" value="{{.Form.ProductName}}" maxlength="255" placeholder="请输入产品名称" required></div>
      <div class="required field"><label for="product-create-code">产品编号</label><input id="product-create-code" name="product_code" value="{{.Form.ProductCode}}" maxlength="100" pattern="[A-Za-z0-9][A-Za-z0-9._-]*" placeholder="例如：PRD-001" aria-describedby="product-create-code-help" required><p class="odm-product-create-help" id="product-create-code-help">以字母或数字开头，可包含字母、数字、点、下划线和连字符。</p></div>
-     <div class="required field odm-product-create-wide"><label for="product-category">产品分类</label><select name="category_id" id="product-category" data-attributes-url="{{AppSubUrl}}/odm/categories/{id}/product-attributes" aria-describedby="product-create-category-help" required><option value="">请选择产品分类</option>{{range .Categories}}<option value="{{.ID}}" {{if eq .ID $.Form.CategoryID}}selected{{end}}>{{.Name}}</option>{{end}}</select><p class="odm-product-create-help" id="product-create-category-help">分类决定下方产品属性及初始版本属性；切换分类后将按新分类重新加载属性。</p></div>
+     <div class="required field odm-product-create-wide"><label for="product-category">产品分类</label><select name="category_id" id="product-category" data-odm-reload-get="{{AppSubUrl}}/odm/products/new?mode=new" aria-describedby="product-create-category-help" required><option value="">请选择产品分类</option>{{range .Categories}}<option value="{{.ID}}" {{if eq .ID $.Form.CategoryID}}selected{{end}}>{{.Name}}</option>{{end}}</select><p class="odm-product-create-help" id="product-create-category-help">分类决定下方产品字段及初始版本字段；切换分类后页面按新分类重新加载字段，已填写的基本信息会保留。分类未配置字段时只填写基本信息。</p></div>
      <div class="field odm-product-create-wide"><label for="product-create-description">产品描述</label><textarea id="product-create-description" name="description" rows="3" placeholder="填写产品用途、特点或其他说明（选填）">{{.Form.Description}}</textarea></div>
     </div>
-    <div id="product-attributes" class="odm-product-create-attribute-fields" data-product-attributes-scope="product" aria-live="polite">
-     {{if gt .Form.CategoryID 0}}{{if .ProductUseSchema}}{{if .ProductExtSection.LoadError}}<div class="ui warning message" role="alert">部分字段暂时无法显示，请联系管理员</div>{{else}}{{template "odm/schema/form_fields" (dict "Fields" .ProductExtSection.Fields)}}{{end}}{{else}}{{template "odm/product_wizard_attributes" (dict "Fields" .ProductAttributes "Prefix" "attributes")}}{{end}}{{end}}
+    {{if and (gt .Form.CategoryID 0) .ProductUseSchema}}
+    <div id="product-ext-fields" class="odm-product-create-attribute-fields">
+     {{if .ProductExtSection.LoadError}}<div class="ui warning message" role="alert">部分字段暂时无法显示，请联系管理员</div>{{else}}{{template "odm/schema/form_fields" (dict "Fields" .ProductExtSection.Fields)}}{{end}}
     </div>
+    {{end}}
    </section>
    <div class="odm-product-create-version">{{template "odm/product_wizard_version_fields" .}}</div>
    <div class="odm-product-create-actions"><a class="odm-project-secondary-button" href="{{.WizardReturnURL}}">取消并返回产品库</a><a class="odm-project-secondary-button" href="{{AppSubUrl}}/odm/products/new">返回创建向导</a><button class="ui primary button" type="submit">{{svg "octicon-plus"}} 创建产品</button></div>

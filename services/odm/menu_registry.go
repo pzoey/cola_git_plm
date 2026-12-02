@@ -293,14 +293,13 @@ func init() {
 	registerMenuPage("requirement", "工作事项", "business_work", "/odm/work-items", "octicon-checklist", "odm/requirement_list", "工作事项登记、跟进与转化。", 18)
 	registerMenuPage("task", "工作任务", "business_work", "/odm/tasks", "octicon-tasklist", "odm/task_list", "工作任务分派与完成情况。", 19)
 	registerMenuPage("approvals", "我的审批", "business_work", "/-/approvals", "octicon-verified", "odm/approval_list", "待我审批的节点与我发起的提交。", 20)
-	registerMenuSubGroup("business_product", "产品与物料", "business", "octicon-package", "产品、版本、物料、供应商与分类属性。", 21)
+	registerMenuSubGroup("business_product", "产品与物料", "business", "octicon-package", "产品、版本、物料、供应商与分类。", 21)
 	registerMenuPage("product", "产品库", "business_product", "/odm/products", "octicon-package", "odm/product_list", "产品、版本与研发工作区。", 22)
 	registerMenuPage("material", "物料库", "business_product", "/odm/materials", "octicon-stack", "odm/material_list", "物料档案、询价与报价。", 23)
-	// Supplier, category and attribute master data moved out of the admin area.
+	// Supplier and category master data moved out of the admin area.
 	// The category path is not /odm/categories: that prefix routes to products.
 	registerMenuPage("supplier", "供应商", "business_product", "/odm/suppliers", "octicon-organization", "odm/supplier_list", "询价与报价使用的供应商档案。", 25)
-	registerMenuPage("category", "物料与产品分类", "business_product", "/odm/material-categories", "octicon-list-unordered", "odm/category_list", "产品和物料共用的分类目录、物料负责人与分类属性。", 26)
-	registerMenuPage("attribute", "属性定义库", "business_product", "/odm/attributes", "octicon-list-ordered", "odm/attribute_list", "产品、版本与物料使用的扩展属性定义。", 27)
+	registerMenuPage("category", "物料与产品分类", "business_product", "/odm/material-categories", "octicon-list-unordered", "odm/category_list", "产品和物料共用的分类目录与物料负责人；扩展字段在分类 Schema 中配置。", 26)
 	// The DingTalk「美源车间」entry is a closed mobile page. It is registered so a
 	// role can be granted it; the PLM top bar leaves it out (see TopGroups).
 	registerMenuPage(MenuCodeProductionAssistant, "美源车间", "business", ProductionAssistantPath, "octicon-package-dependencies", "odm/workshop/home", "钉钉「美源车间」移动端入口，不在 PLM 导航中显示。", 24)

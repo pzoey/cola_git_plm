@@ -322,6 +322,8 @@ func fillTypesCompatible(control, valueType string) bool {
 		return valueType == SchemaControlBoolean
 	case SchemaControlMultiSelect:
 		return false
+	case SchemaControlURL:
+		return valueType == SchemaControlText
 	default:
 		return control == valueType
 	}

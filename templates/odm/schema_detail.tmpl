@@ -77,7 +77,7 @@
 							<div class="field">
 								<label for="odm-schema-json">Schema JSON（草稿）</label>
 								<textarea id="odm-schema-json" class="odm-schema-editor" name="schema_json" rows="22" spellcheck="false">{{.EditorJSON}}</textarea>
-								<div class="odm-schema-help">只支持 {{StringUtils.Join .SchemaControls "、"}} 八种控件。不支持脚本、$ref、条件规则和未知关键字；字段键不能与公共字段重名；已发布过的字段键不能改控件类型。扩展字段可配置创建时默认值：<code>x-auto-fill</code> 为 true 时填写 <code>x-fill-source</code>，固定值为 <code>{"type":"fixed","value":"first"}</code>，关联值为 <code>{"type":"relation","path":"requirement.lead.product_version.id"}</code>。路径必须从下方目录中组合。</div>
+								<div class="odm-schema-help">只支持 {{StringUtils.Join .SchemaControls "、"}} 九种控件。数字控件可用 <code>x-unit</code> 声明单位（如 "g"、"mL"，最多 20 字），表单在输入框旁显示、详情显示为“数值 单位”；<code>url</code> 控件只接受 http:// 或 https:// 链接，详情显示为新窗口打开的链接，启动条件只能判断是否为空。不支持脚本、$ref、条件规则和未知关键字；字段键不能与公共字段重名；已发布过的字段键不能改控件类型。扩展字段可配置创建时默认值：<code>x-auto-fill</code> 为 true 时填写 <code>x-fill-source</code>，固定值为 <code>{"type":"fixed","value":"first"}</code>，关联值为 <code>{"type":"relation","path":"requirement.lead.product_version.id"}</code>。路径必须从下方目录中组合。</div>
 							</div>
 							<div class="field">
 								<label for="odm-schema-note">版本说明</label>
@@ -128,7 +128,7 @@
 									<tr>
 										<td><code>{{.Key}}</code></td>
 										<td>{{.Label}}</td>
-										<td>{{.Type}}</td>
+										<td>{{.Type}}{{if .Unit}}（{{.Unit}}）{{end}}</td>
 										<td>{{if eq .Source "common"}}公共{{else if eq .Source "computed"}}只读判定{{else}}扩展{{end}}</td>
 										<td>{{if .Nullable}}是{{else}}否{{end}}</td>
 										<td>{{range $i, $o := .Options}}{{if $i}}、{{end}}{{$o.Label}}{{end}}</td>

@@ -112,7 +112,7 @@
 						<section class="odm-task-section"><h2>执行结果</h2><div class="odm-pre {{if not .Task.ResultText}}odm-task-empty{{end}}">{{if .Task.ResultText}}{{.Task.ResultText}}{{else}}尚未填写执行结果{{end}}</div></section>
 						{{if .TaskExt}}{{if gt .TaskExt.SchemaVersion 0}}
 						{{if .TaskExt.Error}}<div class="ui warning message" role="alert">部分字段暂时无法显示，请联系管理员</div>
-						{{else if .TaskExt.Fields}}<section class="odm-task-section"><dl class="odm-task-summary">{{range .TaskExt.Fields}}<div><dt>{{.Label}}</dt><dd>{{if .Value}}{{.Value}}{{else}}未填写{{end}}</dd></div>{{end}}</dl></section>
+						{{else if .TaskExt.Fields}}<section class="odm-task-section"><dl class="odm-task-summary">{{range .TaskExt.Fields}}<div><dt>{{.Label}}</dt><dd>{{if .Value}}{{template "odm/schema/value" .}}{{else}}未填写{{end}}</dd></div>{{end}}</dl></section>
 						{{end}}
 						{{end}}{{end}}
 					</div>

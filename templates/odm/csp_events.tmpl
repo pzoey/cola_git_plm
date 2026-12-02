@@ -3,6 +3,9 @@ nonce, so inline on* attributes are ignored by the browser; elements carry
 data attributes instead and this script binds them by delegation:
 - data-odm-confirm="text" on a form (submit) or a button/link (click): ask first
 - data-odm-autosubmit on a select: submit its form on change ("request" uses requestSubmit)
+- data-odm-reload-get="<url>" on a select: on change open <url> with the form's text
+  fields in the query (the CSRF token, files and "ext." Schema fields are left out), so
+  the server renders the form again for the new choice, e.g. a category's Schema fields
 - data-odm-remove-parent on a button: remove its parent element on click
 - data-odm-batch on a list batch form: row checkboxes name="ids" form="<id>",
   data-odm-select-all="<id>" ticks the page, data-odm-batch-count shows the count
@@ -416,6 +419,17 @@ data attributes instead and this script binds them by delegation:
 			});
 		});
 	})();
+	document.addEventListener('change', function (event) {
+		const reload = event.target;
+		if (!(reload instanceof HTMLSelectElement) || !reload.hasAttribute('data-odm-reload-get') || !reload.form) return;
+		const target = new URL(reload.getAttribute('data-odm-reload-get'), window.location.href);
+		new FormData(reload.form).forEach(function (value, name) {
+			if (typeof value !== 'string' || name === '_csrf' || name.indexOf('ext.') === 0) return;
+			target.searchParams.set(name, value);
+		});
+		reload.form.classList.add('ignore-dirty');
+		window.location.assign(target.toString());
+	});
 	document.addEventListener('change', function (event) {
 		const select = event.target;
 		if (!(select instanceof Element) || !select.hasAttribute('data-odm-autosubmit') || !select.form) return;

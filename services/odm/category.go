@@ -38,11 +38,6 @@ func ListCategories(
 
 	engine := db.GetEngine(ctx)
 
-	hasAttributeTable, err := engine.IsTableExist("odm_category_attribute")
-	if err != nil {
-		return nil, 0, fmt.Errorf("ListCategories: check attribute table: %w", err)
-	}
-
 	hasProductTable, err := engine.IsTableExist("odm_product")
 	if err != nil {
 		return nil, 0, fmt.Errorf("ListCategories: check product table: %w", err)
@@ -54,16 +49,6 @@ func ListCategories(
 	}
 
 	for _, category := range categories {
-		if hasAttributeTable {
-			category.AttributeCount, err = db.GetEngine(ctx).
-				Table("odm_category_attribute").
-				Where("category_id = ?", category.ID).
-				Count()
-			if err != nil {
-				return nil, 0, fmt.Errorf("ListCategories: count attributes: %w", err)
-			}
-		}
-
 		if hasProductTable {
 			category.ProductCount, err = db.GetEngine(ctx).
 				Table("odm_product").

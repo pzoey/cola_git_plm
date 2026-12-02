@@ -30,7 +30,6 @@ type Category struct {
 	CreatedAt time.Time `xorm:"created"`
 	UpdatedAt time.Time `xorm:"updated"`
 
-	AttributeCount          int64  `xorm:"-"`
 	ProductCount            int64  `xorm:"-"`
 	MaterialCount           int64  `xorm:"-"`
 	MaterialOwnerConfigured bool   `xorm:"-"`

@@ -278,7 +278,6 @@ func init() {
 	registerMainObject("material_inquiry", "物料询价", "针对物料的供应商询价", new(odm_model.MaterialInquiry), 120, "")
 	registerMainObject("supplier", "供应商", "供应商主数据", new(odm_model.Supplier), 130, "")
 	registerMainObject("category", "物料与产品分类", "物料与产品的分类树", new(odm_model.Category), 140, "")
-	registerMainObject("attribute", "属性定义", "产品与版本使用的扩展字段定义", new(odm_model.Attribute), 150, "")
 	registerMainObject("commit_workspace", "资料提交工作区", "产品工程资料待提交工作区", new(odm_model.CommitWorkspace), 160, "")
 
 	registerMainObject("project_type", "机会点类型", "机会点类型字典", new(odm_model.ProjectType), 170, "")
@@ -325,8 +324,6 @@ func init() {
 	registerSubObject("material_inquiry_supplier", "询价供应商报价", "物料询价中单个供应商的报价", new(odm_model.MaterialInquirySupplier), 390, "material_inquiry")
 	registerSubObject("material_attachment", "物料附件", "物料与询价的附件", new(odm_model.MaterialAttachment), 391, "material")
 
-	registerSubObject("attribute_value", "属性值", "产品或版本上的扩展属性值", new(odm_model.AttributeValue), 400, "attribute")
-	registerSubObject("category_attribute", "分类属性关联", "分类与属性定义的关联", new(odm_model.CategoryAttribute), 401, "category")
 	registerSubObject("bom_update_record", "BOM 变更记录", "BOM 的变更历史", new(odm_model.BOMUpdateRecord), 410, "bom")
 
 	registerSubObject("project_stage_condition", "阶段推进条件", "机会点阶段推进条件配置", new(odm_model.ProjectStageCondition), 420, "project_stage")

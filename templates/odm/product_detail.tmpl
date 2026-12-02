@@ -248,14 +248,9 @@
                                 {{else}}
                                     {{range .VersionExtView.Fields}}
                                         <dt>{{.Label}}</dt>
-                                        <dd>{{if .Value}}{{.Value}}{{else}}未填写{{end}}</dd>
+                                        <dd>{{if .Value}}{{template "odm/schema/value" .}}{{else}}未填写{{end}}</dd>
                                     {{end}}
                                 {{end}}
-                            {{else}}
-                            {{range .VersionAttributeDisplays}}
-                                <dt>{{.AttributeName}}{{if .Unit}}（{{.Unit}}）{{end}}</dt>
-                                <dd>{{if .HasValue}}{{.DisplayValue}}{{else}}未填写{{end}}</dd>
-                            {{end}}
                             {{end}}
                         </dl>
                     </section>
@@ -301,23 +296,8 @@
 					{{if and .ProductExtView (gt .ProductExtView.SchemaVersion 0)}}
 					{{if not .ProductExtView.Error}}
 					{{range .ProductExtView.Fields}}
-					<div class="column"><div class="odm-kv-row"><div class="odm-kv-label">{{.Label}}</div><div class="odm-kv-value">{{if .Value}}<strong>{{.Value}}</strong>{{else}}<span class="text grey">未填写</span>{{end}}</div></div></div>
+					<div class="column"><div class="odm-kv-row"><div class="odm-kv-label">{{.Label}}</div><div class="odm-kv-value">{{if .Value}}<strong>{{template "odm/schema/value" .}}</strong>{{else}}<span class="text grey">未填写</span>{{end}}</div></div></div>
 					{{end}}
-					{{end}}
-					{{else}}
-					{{range $attribute := .ProductAttributes}}
-					<div class="column">
-						<div class="odm-kv-row">
-							<div class="odm-kv-label">{{$attribute.AttributeName}}</div>
-							<div class="odm-kv-value">
-								{{if $attribute.HasValue}}
-									<strong>{{$attribute.DisplayValue}}</strong>{{if $attribute.Unit}}<span class="text grey tw-ml-1">{{$attribute.Unit}}</span>{{end}}
-								{{else}}
-									<span class="text grey">未填写</span>
-								{{end}}
-							</div>
-						</div>
-					</div>
 					{{end}}
 					{{end}}
 				</div>
@@ -810,7 +790,7 @@
                 </div>
 
 				<div class="ui segment odm-panel odm-side-meta">
-					<h4 class="ui header">{{svg "octicon-info"}} 产品属性</h4>
+					<h4 class="ui header">{{svg "octicon-info"}} 产品信息</h4>
                     <div class="tw-mb-2">
                         <div class="text grey tw-text-sm">产品名称</div>
                         <strong>{{.Product.ProductName}}</strong>

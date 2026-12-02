@@ -4,10 +4,7 @@
 package odm
 
 import (
-	"encoding/json"
-	"fmt"
 	"strconv"
-	"strings"
 
 	odm_model "gitea.dev/models/odm"
 	"gitea.dev/modules/setting"
@@ -15,13 +12,12 @@ import (
 	odm_service "gitea.dev/services/odm"
 )
 
-// loadMaterialEditData loads categories, suppliers and dynamic attributes.
+// loadMaterialEditData loads categories, suppliers and the category Schema form.
 
 func loadMaterialEditData(
 	ctx *context.Context,
 	material *odm_model.Material,
 	selectedCategoryID int64,
-	submitted ...map[int64]string,
 ) error {
 	// 1. 加载物料分类
 	categories, _, err := odm_service.ListCategories(
@@ -92,31 +88,8 @@ func loadMaterialEditData(
 	ctx.Data["Suppliers"] = suppliers
 
 	if selectedCategoryID <= 0 {
-		ctx.Data["MaterialAttributeFields"] = []odm_service.WizardAttribute{}
 		return attachMaterialCategoryOwner(ctx, 0)
 	}
-
-	var values []*odm_model.AttributeValue
-	if material != nil && material.ID > 0 {
-		values, err = odm_model.ListMaterialAttributeValues(ctx, material.ID)
-		if err != nil {
-			return err
-		}
-	}
-	var input map[int64]string
-	if len(submitted) > 0 {
-		input = submitted[0]
-	}
-	var fields []odm_service.WizardAttribute
-	if material != nil && material.ID > 0 {
-		fields, err = odm_service.EditableAttributeFields(ctx, selectedCategoryID, "material", values, input)
-	} else {
-		fields, err = odm_service.ProductWizardAttributes(ctx, selectedCategoryID, "material", nil, input)
-	}
-	if err != nil {
-		return err
-	}
-	ctx.Data["MaterialAttributeFields"] = fields
 
 	if err := attachMaterialSchemaForm(ctx, material, selectedCategoryID); err != nil {
 		return err
@@ -183,7 +156,6 @@ func readMaterialInput(ctx *context.Context) (odm_service.MaterialInput, error) 
 		StorageCondition:     ctx.FormTrim("storage_condition"),
 		Status:               ctx.FormTrim("status"),
 		Remark:               ctx.FormTrim("remark"),
-		Attributes:           make(map[int64]string),
 		CreatedBy:            ctx.Doer.ID,
 		SubmitToken:          ctx.FormString("submit_token"),
 	}
@@ -203,32 +175,6 @@ func readMaterialInput(ctx *context.Context) (odm_service.MaterialInput, error) 
 		input.MinPurchaseQty = quantity
 	} else if ctx.FormTrim("min_purchase_qty") != "" {
 		return input, err
-	}
-
-	// Dynamic attribute form field:
-	// attributes[ATTRIBUTE_ID]
-	for key, values := range ctx.Req.PostForm {
-		if !strings.HasPrefix(key, "attributes[") ||
-			!strings.HasSuffix(key, "]") {
-			continue
-		}
-
-		idText := strings.TrimSuffix(
-			strings.TrimPrefix(key, "attributes["),
-			"]",
-		)
-
-		attributeID, err := strconv.ParseInt(idText, 10, 64)
-		if err != nil || attributeID <= 0 {
-			return input, fmt.Errorf("物料属性参数无效")
-		}
-
-		encoded, err := json.Marshal(values)
-		if err != nil {
-			return input, err
-		}
-
-		input.Attributes[attributeID] = string(encoded)
 	}
 
 	return input, nil
@@ -253,6 +199,5 @@ func attachMaterialSchemaForm(ctx *context.Context, material *odm_model.Material
 	}
 	ctx.Data["MaterialUseSchema"] = true
 	ctx.Data["MaterialExtSection"] = section
-	ctx.Data["MaterialAttributeFields"] = []odm_service.WizardAttribute{}
 	return nil
 }

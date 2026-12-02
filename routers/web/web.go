@@ -699,7 +699,7 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 	m.Post("/odm/brands/{id}/status", reqSignIn, odm.ReqPerm("odm:brand:status"), odm.BrandUpdateStatus)
 	m.Post("/odm/brands/{id}/delete", reqSignIn, odm.ReqPerm("odm:brand:delete"), odm.BrandDelete)
 
-	// Supplier, category and attribute master data (moved from the admin area)
+	// Supplier and category master data (moved from the admin area)
 	m.Get("/odm/suppliers", reqSignIn, odm.SupplierList)
 	m.Get("/odm/suppliers/export", reqSignIn, odm.ReqPerm("odm:supplier:export"), odm.SupplierExport)
 	m.Post("/odm/suppliers/export", reqSignIn, odm.ReqPerm("odm:supplier:export"), odm.SupplierExport)
@@ -720,17 +720,6 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 	m.Get("/odm/material-categories/{id}/edit", reqSignIn, odm.ReqPerm("odm:category:edit"), odm.CategoryEdit)
 	m.Post("/odm/material-categories/{id}/edit", reqSignIn, odm.ReqPerm("odm:category:edit"), odm.CategoryUpdate)
 	m.Post("/odm/material-categories/{id}/status", reqSignIn, odm.ReqPerm("odm:category:status"), odm.CategoryUpdateStatus)
-	m.Get("/odm/material-categories/{id}/attributes", reqSignIn, odm.CategoryAttribute)
-	m.Post("/odm/material-categories/{id}/attributes", reqSignIn, odm.ReqPerm("odm:category:attribute-bind"), odm.CategoryAttributeCreate)
-	m.Post("/odm/material-categories/{id}/attributes/delete", reqSignIn, odm.ReqPerm("odm:category:attribute-bind"), odm.CategoryAttributeDelete)
-	m.Get("/odm/attributes", reqSignIn, odm.AttributeList)
-	m.Get("/odm/attributes/export", reqSignIn, odm.ReqPerm("odm:attribute:export"), odm.AttributeExport)
-	m.Post("/odm/attributes/export", reqSignIn, odm.ReqPerm("odm:attribute:export"), odm.AttributeExport)
-	m.Get("/odm/attributes/new", reqSignIn, odm.ReqPerm("odm:attribute:add"), odm.AttributeNew)
-	m.Post("/odm/attributes/new", reqSignIn, odm.ReqPerm("odm:attribute:add"), odm.AttributeCreate)
-	m.Get("/odm/attributes/{id}/edit", reqSignIn, odm.ReqPerm("odm:attribute:edit"), odm.AttributeEdit)
-	m.Post("/odm/attributes/{id}/edit", reqSignIn, odm.ReqPerm("odm:attribute:edit"), odm.AttributeUpdate)
-	m.Post("/odm/attributes/{id}/status", reqSignIn, odm.ReqPerm("odm:attribute:status"), odm.AttributeUpdateStatus)
 
 	// Business configuration pages (system group, moved from the admin area).
 	// Access follows the menu and button grants; there is no admin check.
@@ -844,12 +833,6 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 		reqSignIn,
 		odm.ReqPerm("odm:product:add"),
 		odm.ProductDeriveCreate,
-	)
-
-	// 分类动态属性
-	m.Get("/odm/categories/{id}/product-attributes",
-		reqSignIn,
-		odm.ProductAttributes,
 	)
 
 	// 产品详情
@@ -1319,7 +1302,7 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 		m.Get("/menus", odm.AdminMenuResourceList)
 		m.Post("/menus/{id}/status", odm.AdminMenuResourceStatus)
 		m.Get("/ui-kit", odm.AdminUIKit)
-		// Materials, customers, brands, suppliers, categories and attributes
+		// Materials, customers, brands, suppliers and categories
 		// moved to the front end; the old admin addresses answer with a
 		// redirect to the new pages.
 		m.Get("/materials", odm.AdminLegacyRedirect)
@@ -1333,8 +1316,6 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 		m.Get("/suppliers/*", odm.AdminLegacyRedirect)
 		m.Get("/categories", odm.AdminLegacyRedirect)
 		m.Get("/categories/*", odm.AdminLegacyRedirect)
-		m.Get("/attributes", odm.AdminLegacyRedirect)
-		m.Get("/attributes/*", odm.AdminLegacyRedirect)
 		// Business configuration pages moved to /odm/... (system group).
 		for _, prefix := range []string{"/requirement-types", "/requirement-followup-types", "/task-types", "/schemas", "/process-templates", "/lead-stages", "/project-types", "/project-stages"} {
 			m.Get(prefix, odm.AdminLegacyRedirect)

@@ -36,6 +36,7 @@ type CatalogExtFormSection struct {
 type CatalogExtValue struct {
 	Label string
 	Value string
+	Link  string // url fields: the http(s) link shown by odm/schema/value
 }
 
 // CatalogExtView is the read-only extension block of a catalog record.
@@ -154,20 +155,17 @@ func CatalogExtForDisplay(ctx context.Context, objectType string, categoryID int
 		view.Fields = append(view.Fields, &CatalogExtValue{
 			Label: field.Label,
 			Value: requirementExtDisplayValue(field, values[field.Key]),
+			Link:  schemaExtLink(field, values[field.Key]),
 		})
 	}
 	return view
 }
 
+// materialExtension is the resolved schema version and ext_json of a
+// material, product or product version. Version 0 means common fields only.
 type materialExtension struct {
-	Version         int
-	ExtJSON         string
-	UseSchema       bool
-	AttributeValues []*odm_model.AttributeValue
-}
-
-func materialKeepsLegacyAttributes(previous *odm_model.Material, categoryID int64) bool {
-	return previous != nil && previous.SchemaVersion <= 0 && previous.CategoryID == categoryID
+	Version int
+	ExtJSON string
 }
 
 func materialUsesFrozenSchema(input MaterialInput) bool {
@@ -175,65 +173,17 @@ func materialUsesFrozenSchema(input MaterialInput) bool {
 }
 
 func resolveMaterialExtension(ctx context.Context, input MaterialInput, previous *odm_model.Material) (*materialExtension, error) {
+	prev := catalogPreviousExt{}
+	if previous != nil {
+		prev = catalogPreviousExt{Exists: true, CategoryID: previous.CategoryID, SchemaVersion: previous.SchemaVersion, ExtJSON: previous.ExtJSON}
+	}
+	frozenVersion := 0
 	if materialUsesFrozenSchema(input) {
-		normalized, err := ValidateRecordExtJSON(ctx, odm_model.SchemaObjectMaterial, input.CategoryID, input.SchemaVersion, input.ExtJSON)
-		if err != nil {
-			return nil, err
-		}
-		return &materialExtension{Version: input.SchemaVersion, ExtJSON: normalized, UseSchema: true}, nil
+		frozenVersion = input.SchemaVersion
 	}
-
-	if materialKeepsLegacyAttributes(previous, input.CategoryID) {
-		values, err := buildWizardAttributeValues(ctx, input.CategoryID, "material", nil, input.Attributes)
-		if err != nil {
-			return nil, err
-		}
-		return &materialExtension{AttributeValues: values}, nil
-	}
-
-	if previous != nil && previous.SchemaVersion > 0 && previous.CategoryID == input.CategoryID {
-		doc, err := catalogSchemaDocument(ctx, odm_model.SchemaObjectMaterial, input.CategoryID, previous.SchemaVersion)
-		if err != nil {
-			return nil, fieldConfigError(fmt.Errorf("读取物料 Schema 失败：%w", err))
-		}
-		extValues := input.ExtValues
-		if input.ExtForm == nil && extValues == nil {
-			extValues = decodeExtJSON(firstNonEmpty(input.ExtJSON, previous.ExtJSON))
-		}
-		extJSON, err := buildCatalogExt(doc, input.CategoryID, input.ExtForm, extValues)
-		if err != nil {
-			return nil, err
-		}
-		return &materialExtension{Version: previous.SchemaVersion, ExtJSON: extJSON, UseSchema: true}, nil
-	}
-
-	// A workspace draft or API payload without a schema form keeps the
-	// original attribute path, even if a Schema has since been activated.
-	if input.ExtForm == nil && input.SchemaVersion == 0 && input.ExtValues == nil {
-		values, err := buildWizardAttributeValues(ctx, input.CategoryID, "material", nil, input.Attributes)
-		if err != nil {
-			return nil, err
-		}
-		return &materialExtension{AttributeValues: values}, nil
-	}
-
-	doc, version, err := activeCatalogSchema(ctx, odm_model.SchemaObjectMaterial, input.CategoryID)
-	if err != nil {
-		return nil, err
-	}
-	if doc != nil {
-		extJSON, err := buildCatalogExt(doc, input.CategoryID, input.ExtForm, input.ExtValues)
-		if err != nil {
-			return nil, err
-		}
-		return &materialExtension{Version: version, ExtJSON: extJSON, UseSchema: true}, nil
-	}
-
-	values, err := buildWizardAttributeValues(ctx, input.CategoryID, "material", nil, input.Attributes)
-	if err != nil {
-		return nil, err
-	}
-	return &materialExtension{AttributeValues: values}, nil
+	return resolveCatalogExtension(ctx, odm_model.SchemaObjectMaterial, input.CategoryID, catalogPostedExt{
+		Form: input.ExtForm, Values: input.ExtValues, FrozenVersion: frozenVersion, FrozenJSON: input.ExtJSON,
+	}, prev, "")
 }
 
 func firstNonEmpty(values ...string) string {
@@ -246,7 +196,7 @@ func firstNonEmpty(values ...string) string {
 }
 
 // MaterialExtForm returns the schema form block for the selected category, or
-// nil when the material should keep the legacy attribute path.
+// nil when the category has no active material schema.
 func MaterialExtForm(ctx context.Context, material *odm_model.Material, selectedCategoryID int64, posted url.Values, errs FieldErrors) (*CatalogExtFormSection, error) {
 	if selectedCategoryID <= 0 {
 		return nil, nil
@@ -276,10 +226,6 @@ func MaterialExtForm(ctx context.Context, material *odm_model.Material, selected
 			SchemaVersion: material.SchemaVersion,
 			Fields:        catalogFormFields(doc, selectedCategoryID, values, errs),
 		}, nil
-	}
-
-	if material != nil && material.ID > 0 && material.SchemaVersion <= 0 && material.CategoryID == selectedCategoryID {
-		return nil, nil
 	}
 
 	doc, version, err := activeCatalogSchema(ctx, odm_model.SchemaObjectMaterial, selectedCategoryID)
@@ -323,8 +269,5 @@ func FreezeMaterialSchema(input *MaterialInput, ext *materialExtension) {
 	input.SchemaVersion = ext.Version
 	input.ExtJSON = ext.ExtJSON
 	input.ExtForm = nil
-	if ext.UseSchema {
-		input.Attributes = nil
-		input.ExtValues = decodeExtJSON(ext.ExtJSON)
-	}
+	input.ExtValues = decodeExtJSON(ext.ExtJSON)
 }

@@ -529,6 +529,7 @@ func prepareMigrationTasks() []*migration {
 		newMigration(449, "Add ODM task columns to notification", v30.AddODMTaskNotificationColumns),
 		newMigration(450, "Add ODM customer contact table and drop single contact columns", v30.AddODMCustomerContact),
 		newMigration(451, "Add ODM business object column definitions", v30.AddODMBusinessObjectColumn),
+		newMigration(452, "Drop ODM attribute library tables", v30.DropODMAttributeTables),
 	}
 	return preparedMigrations
 }

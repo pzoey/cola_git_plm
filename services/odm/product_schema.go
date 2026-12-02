@@ -14,7 +14,6 @@ import (
 type catalogPostedExt struct {
 	Form          url.Values
 	Values        map[string]any
-	Attributes    map[int64]string
 	FrozenVersion int
 	FrozenJSON    string
 }
@@ -57,6 +56,10 @@ func mergeExtValues(base map[string]any, overlay map[string]any) map[string]any 
 	return out
 }
 
+// resolveCatalogExtension returns the schema version and ext_json to save. A
+// record keeps its own schema version while its category is unchanged; a new
+// record, or one moved to another category, uses the category's active
+// version. Without an active schema the record has only common fields.
 func resolveCatalogExtension(
 	ctx context.Context,
 	objectType string,
@@ -64,23 +67,13 @@ func resolveCatalogExtension(
 	posted catalogPostedExt,
 	previous catalogPreviousExt,
 	inheritedJSON string,
-	inheritedAttrs []*odm_model.AttributeValue,
-	attrScope string,
 ) (*materialExtension, error) {
 	if posted.Form == nil && posted.FrozenVersion > 0 {
 		normalized, err := ValidateRecordExtJSON(ctx, objectType, categoryID, posted.FrozenVersion, firstNonEmpty(posted.FrozenJSON, posted.ValuesJSON()))
 		if err != nil {
 			return nil, err
 		}
-		return &materialExtension{Version: posted.FrozenVersion, ExtJSON: normalized, UseSchema: true}, nil
-	}
-
-	if previous.Exists && previous.SchemaVersion <= 0 && previous.CategoryID == categoryID {
-		values, err := buildWizardAttributeValues(ctx, categoryID, attrScope, inheritedAttrs, posted.Attributes)
-		if err != nil {
-			return nil, err
-		}
-		return &materialExtension{AttributeValues: values}, nil
+		return &materialExtension{Version: posted.FrozenVersion, ExtJSON: normalized}, nil
 	}
 
 	if previous.Exists && previous.SchemaVersion > 0 && previous.CategoryID == categoryID {
@@ -96,44 +89,41 @@ func resolveCatalogExtension(
 		if err != nil {
 			return nil, err
 		}
-		return &materialExtension{Version: previous.SchemaVersion, ExtJSON: extJSON, UseSchema: true}, nil
+		return &materialExtension{Version: previous.SchemaVersion, ExtJSON: extJSON}, nil
 	}
 
 	doc, version, err := activeCatalogSchema(ctx, objectType, categoryID)
 	if err != nil {
 		return nil, err
 	}
-	if doc != nil {
-		base := carryCompatibleExtValues(doc, firstNonEmpty(inheritedJSON, previous.ExtJSON))
-		if posted.Form != nil {
-			formValues, err := catalogExtValues(doc, categoryID, posted.Form, nil)
-			if err != nil {
-				return nil, err
-			}
-			base = mergeExtValues(base, formValues)
-			normalized, err := doc.ValidateData(base)
-			if err != nil {
-				return nil, err
-			}
-			extJSON, err := encodeExtJSON(normalized)
-			if err != nil {
-				return nil, err
-			}
-			return &materialExtension{Version: version, ExtJSON: extJSON, UseSchema: true}, nil
+	if doc == nil {
+		if _, err := catalogExtValues(nil, categoryID, posted.Form, nil); err != nil {
+			return nil, err
 		}
-		extValues := mergeExtValues(base, posted.Values)
-		extJSON, err := buildCatalogExt(doc, categoryID, nil, extValues)
+		return &materialExtension{}, nil
+	}
+	base := carryCompatibleExtValues(doc, firstNonEmpty(inheritedJSON, previous.ExtJSON))
+	if posted.Form != nil {
+		formValues, err := catalogExtValues(doc, categoryID, posted.Form, nil)
 		if err != nil {
 			return nil, err
 		}
-		return &materialExtension{Version: version, ExtJSON: extJSON, UseSchema: true}, nil
+		base = mergeExtValues(base, formValues)
+		normalized, err := doc.ValidateData(base)
+		if err != nil {
+			return nil, err
+		}
+		extJSON, err := encodeExtJSON(normalized)
+		if err != nil {
+			return nil, err
+		}
+		return &materialExtension{Version: version, ExtJSON: extJSON}, nil
 	}
-
-	values, err := buildWizardAttributeValues(ctx, categoryID, attrScope, inheritedAttrs, posted.Attributes)
+	extJSON, err := buildCatalogExt(doc, categoryID, nil, mergeExtValues(base, posted.Values))
 	if err != nil {
 		return nil, err
 	}
-	return &materialExtension{AttributeValues: values}, nil
+	return &materialExtension{Version: version, ExtJSON: extJSON}, nil
 }
 
 func (p catalogPostedExt) ValuesJSON() string {
@@ -217,7 +207,8 @@ func catalogExtForm(
 	}, nil
 }
 
-// ProductExtForm returns the product-master schema form, or nil for the legacy path.
+// ProductExtForm returns the product-master schema form, or nil when the
+// category has no active schema.
 func ProductExtForm(ctx context.Context, product *odm_model.Product, selectedCategoryID int64, posted url.Values, inheritedJSON string) (*CatalogExtFormSection, error) {
 	categoryName := ""
 	if selectedCategoryID > 0 {
@@ -230,9 +221,6 @@ func ProductExtForm(ctx context.Context, product *odm_model.Product, selectedCat
 	if product != nil {
 		storedVersion, storedJSON = product.SchemaVersion, product.ExtJSON
 	}
-	if product != nil && product.ID > 0 && product.SchemaVersion <= 0 && product.CategoryID == selectedCategoryID {
-		return nil, nil
-	}
 	base := carryCompatibleExtValues(nil, inheritedJSON)
 	if inheritedJSON != "" {
 		if doc, _, err := activeCatalogSchema(ctx, odm_model.SchemaObjectProduct, selectedCategoryID); err == nil && doc != nil {
@@ -242,7 +230,8 @@ func ProductExtForm(ctx context.Context, product *odm_model.Product, selectedCat
 	return catalogExtForm(ctx, odm_model.SchemaObjectProduct, categoryName, selectedCategoryID, storedVersion, storedJSON, useStored, posted, base, nil)
 }
 
-// VersionExtForm returns the product-version schema form, or nil for the legacy path.
+// VersionExtForm returns the product-version schema form, or nil when the
+// category has no active schema.
 func VersionExtForm(ctx context.Context, product *odm_model.Product, version *odm_model.ProductVersion, selectedCategoryID int64, posted url.Values, inheritedJSON string) (*CatalogExtFormSection, error) {
 	if selectedCategoryID <= 0 {
 		selectedCategoryID = versionSchemaCategoryID(product, version)
@@ -257,9 +246,6 @@ func VersionExtForm(ctx context.Context, product *odm_model.Product, version *od
 	storedVersion, storedJSON := 0, ""
 	if version != nil {
 		storedVersion, storedJSON = version.SchemaVersion, version.ExtJSON
-	}
-	if version != nil && version.ID > 0 && version.SchemaVersion <= 0 && versionSchemaCategoryID(product, version) == selectedCategoryID {
-		return nil, nil
 	}
 	base := map[string]any{}
 	if inheritedJSON != "" {
@@ -298,17 +284,8 @@ func applyExtensionToVersion(version *odm_model.ProductVersion, categoryID int64
 	}
 	version.SchemaVersion = ext.Version
 	version.ExtJSON = ext.ExtJSON
-	if ext.UseSchema {
+	version.SchemaCategoryID = 0
+	if ext.Version > 0 {
 		version.SchemaCategoryID = categoryID
 	}
-}
-
-func createAttributeValuesIfLegacy(ctx context.Context, ext *materialExtension, assign func(*odm_model.AttributeValue)) error {
-	if ext == nil || ext.UseSchema || len(ext.AttributeValues) == 0 {
-		return nil
-	}
-	for _, value := range ext.AttributeValues {
-		assign(value)
-	}
-	return odm_model.CreateAttributeValues(ctx, ext.AttributeValues)
 }

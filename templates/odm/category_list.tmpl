@@ -28,7 +28,6 @@
 								{{template "odm/components/list_th" (dict "Grid" $.ListGrid "Key" "type" "Label" "历史类型")}}
 								{{template "odm/components/list_th" (dict "Grid" $.ListGrid "Key" "owner" "Label" "物料负责人")}}
 								{{template "odm/components/list_th" (dict "Grid" $.ListGrid "Key" "description" "Label" "分类说明")}}
-								{{template "odm/components/list_th" (dict "Grid" $.ListGrid "Key" "attributes" "Label" "属性数量")}}
 								{{template "odm/components/list_th" (dict "Grid" $.ListGrid "Key" "linked" "Label" "关联数量")}}
 								{{template "odm/components/list_th" (dict "Grid" $.ListGrid "Key" "status" "Label" "状态")}}
 								<th scope="col" class="right aligned">操作</th>
@@ -43,11 +42,9 @@
 									<td><span class="ui mini basic label">{{if eq .CategoryType "material"}}物料{{else}}产品{{end}}</span></td>
 									<td>{{if .MaterialOwnerConfigured}}{{.MaterialOwnerName}}{{else}}<span class="text grey">待配置</span>{{end}}</td>
 									<td>{{if .Description}}{{.Description}}{{else}}—{{end}}</td>
-									<td>{{.AttributeCount}}</td>
 									<td>{{if eq .CategoryType "material"}}{{.MaterialCount}}{{else}}{{.ProductCount}}{{end}}</td>
 									<td><span class="ui mini label{{if ne .Status "enabled"}} basic{{end}}">{{if eq .Status "enabled"}}启用{{else}}停用{{end}}</span></td>
 									<td class="right aligned">
-										<a class="ui tiny basic button" href="{{AppSubUrl}}/odm/material-categories/{{.ID}}/attributes">属性配置</a>
 										{{if $.MenuNav.HasPerm "odm:category:edit"}}
 											<a class="ui tiny basic button" href="{{AppSubUrl}}/odm/material-categories/{{.ID}}/edit">编辑</a>
 										{{end}}

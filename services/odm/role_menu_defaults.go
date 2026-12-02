@@ -20,12 +20,12 @@ var builtinRoleDefaultMenus = []struct {
 	RoleCode  string
 	MenuCodes []string
 }{
-	{odm_model.RoleCodeEnterpriseAdmin, []string{"workbench", "customer", "brand", "project", "lead", "requirement", "task", "approvals", "product", "material", "supplier", "category", "attribute", MenuCodeMail,
+	{odm_model.RoleCodeEnterpriseAdmin, []string{"workbench", "customer", "brand", "project", "lead", "requirement", "task", "approvals", "product", "material", "supplier", "category", MenuCodeMail,
 		"requirement_type", "requirement_followup_type", "task_type", "schema", "process_template", "lead_stage", "project_type", "project_stage", "approval_flow", "print_template", "admin_users"}},
 	{odm_model.RoleCodeSales, []string{"workbench", "customer", "brand", "project", "lead", "requirement", "task", "approvals", MenuCodeMail}},
 	{odm_model.RoleCodeSalesManager, []string{"workbench", "customer", "brand", "project", "lead", "requirement", "task", "approvals", MenuCodeMail}},
 	{odm_model.RoleCodeRND, []string{"workbench", "requirement", "task", "approvals", "product", "material"}},
-	{odm_model.RoleCodeProductOwner, []string{"workbench", "requirement", "task", "approvals", "product", "material", "supplier", "category", "attribute"}},
+	{odm_model.RoleCodeProductOwner, []string{"workbench", "requirement", "task", "approvals", "product", "material", "supplier", "category"}},
 	{odm_model.RoleCodePurchaser, []string{"workbench", "task", "approvals", "material", "supplier"}},
 	{odm_model.RoleCodeStaff, []string{"workbench", "task", "approvals"}},
 }

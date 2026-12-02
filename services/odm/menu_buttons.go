@@ -160,14 +160,7 @@ func init() {
 		menuButton{"add", "新增分类"},
 		menuButton{"edit", "编辑分类"},
 		menuButton{"status", "启用或停用分类"},
-		menuButton{"attribute-bind", "配置分类属性"},
 		menuButton{"export", "导出分类"},
-	)
-	registerMenuButtons("attribute",
-		menuButton{"add", "新增属性"},
-		menuButton{"edit", "编辑属性"},
-		menuButton{"status", "启用或停用属性"},
-		menuButton{"export", "导出属性"},
 	)
 	// Configuration pages in the system group.
 	registerMenuButtons("requirement_type",

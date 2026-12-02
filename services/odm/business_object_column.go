@@ -397,13 +397,6 @@ func init() {
 	}
 	RegisterColumnOptionSource("material_category", categorySource(odm_model.CategoryTypeMaterial))
 	RegisterColumnOptionSource("product_category", categorySource(odm_model.CategoryTypeProduct))
-	RegisterColumnOptionSource("attribute_data_type", func(context.Context) []SchemaOption {
-		return []SchemaOption{
-			{Value: "text", Label: "单行文本"}, {Value: "textarea", Label: "多行文本"}, {Value: "number", Label: "数字"},
-			{Value: "date", Label: "日期"}, {Value: "datetime", Label: "日期时间"}, {Value: "boolean", Label: "是/否"},
-			{Value: "select", Label: "单选"}, {Value: "multi_select", Label: "多选"}, {Value: "url", Label: "链接"},
-		}
-	})
 }
 
 // ColumnUserOptions lists the individual accounts a user column filter can
@@ -584,17 +577,6 @@ func init() {
 		objCol("code", "分类编码", odm_model.ColumnFieldText, colFilter|colSort),
 		objCol("name", "分类名称", odm_model.ColumnFieldText, colFilter|colSort),
 		objCol("category_type", "分类类型", odm_model.ColumnFieldEnum, colFilter, optionSource("category_type")),
-		objCol("description", "说明", odm_model.ColumnFieldTextarea, colFilter|colNull),
-		objCol("status", "状态", odm_model.ColumnFieldEnum, colFilter, enabled),
-		objCol("created_at", "创建时间", odm_model.ColumnFieldDatetime, colFilter|colSort),
-		objCol("updated_at", "最近更新", odm_model.ColumnFieldDatetime, colFilter|colSort),
-	)
-
-	RegisterObjectColumns("attribute",
-		objCol("attribute_code", "属性编码", odm_model.ColumnFieldText, colFilter|colSort),
-		objCol("attribute_name", "属性名称", odm_model.ColumnFieldText, colFilter|colSort),
-		objCol("data_type", "数据类型", odm_model.ColumnFieldEnum, colFilter, optionSource("attribute_data_type")),
-		objCol("unit", "单位", odm_model.ColumnFieldText, colFilter|colNull),
 		objCol("description", "说明", odm_model.ColumnFieldTextarea, colFilter|colNull),
 		objCol("status", "状态", odm_model.ColumnFieldEnum, colFilter, enabled),
 		objCol("created_at", "创建时间", odm_model.ColumnFieldDatetime, colFilter|colSort),

@@ -4,12 +4,10 @@
 package odm
 
 import (
-	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/url"
 	"strconv"
-	"strings"
 
 	odm_model "gitea.dev/models/odm"
 	access_model "gitea.dev/models/perm/access"
@@ -31,8 +29,6 @@ type productWizardForm struct {
 	SourceType         string
 	ReleaseID          int64
 	CommitSHA          string
-	Attributes         map[int64]string
-	VersionAttributes  map[int64]string
 }
 
 type productWizardRelease struct {
@@ -95,28 +91,6 @@ func ProductVersionLegacyNew(ctx *context.Context) {
 	ctx.Redirect(target)
 }
 
-func readWizardAttributes(ctx *context.Context, prefix string) (map[int64]string, error) {
-	result := make(map[int64]string)
-	for key, values := range ctx.Req.PostForm {
-		if !strings.HasPrefix(key, prefix+"[") {
-			continue
-		}
-		if !strings.HasSuffix(key, "]") {
-			return nil, fmt.Errorf("属性参数格式不正确")
-		}
-		id, err := strconv.ParseInt(strings.TrimSuffix(strings.TrimPrefix(key, prefix+"["), "]"), 10, 64)
-		if err != nil || id <= 0 {
-			return nil, fmt.Errorf("属性参数不正确")
-		}
-		encoded, err := json.Marshal(values)
-		if err != nil {
-			return nil, err
-		}
-		result[id] = string(encoded)
-	}
-	return result, nil
-}
-
 func readProductWizardForm(ctx *context.Context) (*productWizardForm, error) {
 	if err := ctx.Req.ParseForm(); err != nil {
 		return nil, fmt.Errorf("读取产品表单失败: %w", err)
@@ -128,17 +102,19 @@ func readProductWizardForm(ctx *context.Context) (*productWizardForm, error) {
 		VersionDescription: ctx.FormString("version_description"), SourceType: ctx.FormTrim("source_type"),
 		ReleaseID: ctx.FormInt64("release_id"), CommitSHA: ctx.FormTrim("commit_sha"),
 	}
-	var err error
-	form.Attributes, err = readWizardAttributes(ctx, "attributes")
-	if err == nil {
-		form.VersionAttributes, err = readWizardAttributes(ctx, "version_attributes")
-	}
-	return form, err
+	return form, nil
 }
 
 // ProductNew renders the existing product creation flow inside the wizard.
+// Choosing a category reloads the page with the typed common fields in the
+// query (data-odm-reload-get), so the category Schema fields are rendered.
 func ProductNew(ctx *context.Context) {
-	renderProductNew(ctx, &productWizardForm{CategoryID: ctx.FormInt64("category_id")}, http.StatusOK)
+	renderProductNew(ctx, &productWizardForm{
+		CategoryID: ctx.FormInt64("category_id"), ProductName: ctx.FormString("product_name"),
+		ProductCode: ctx.FormString("product_code"), Description: ctx.FormString("description"),
+		VersionCode: ctx.FormString("version_code"), VersionName: ctx.FormString("version_name"),
+		VersionDescription: ctx.FormString("version_description"),
+	}, http.StatusOK)
 }
 
 func renderProductNew(ctx *context.Context, form *productWizardForm, status int) {
@@ -161,18 +137,6 @@ func renderProductNew(ctx *context.Context, form *productWizardForm, status int)
 		validCategory = validCategory || category.ID == form.CategoryID
 	}
 	if validCategory {
-		productFields, err := odm_service.ProductWizardAttributes(ctx, form.CategoryID, "product", nil, form.Attributes)
-		if err != nil {
-			ctx.ServerErrorAuto(err)
-			return
-		}
-		versionFields, err := odm_service.ProductWizardAttributes(ctx, form.CategoryID, "version", nil, form.VersionAttributes)
-		if err != nil {
-			ctx.ServerErrorAuto(err)
-			return
-		}
-		ctx.Data["ProductAttributes"] = productFields
-		ctx.Data["VersionAttributes"] = versionFields
 		if !attachWizardSchemaForms(ctx, form, nil, "new") {
 			return
 		}
@@ -191,8 +155,8 @@ func ProductCreate(ctx *context.Context) {
 	product, err := odm_service.CreateProduct(ctx, ctx.Doer, odm_service.ProductInput{
 		ProductName: form.ProductName, ProductCode: form.ProductCode, CategoryID: form.CategoryID,
 		Description: form.Description, VersionCode: form.VersionCode, VersionName: form.VersionName,
-		VersionDescription: form.VersionDescription, Attributes: form.Attributes, VersionAttributes: form.VersionAttributes,
-		ExtForm: formExt(ctx), VersionExtForm: formExt(ctx),
+		VersionDescription: form.VersionDescription,
+		ExtForm:            formExt(ctx), VersionExtForm: formExt(ctx),
 	})
 	if product != nil {
 		if err != nil {
@@ -298,7 +262,6 @@ func renderProductEvolution(ctx *context.Context, productID int64, mode string, 
 		form.SourceType = sourceType
 	}
 
-	var savedVersionValues []*odm_model.AttributeValue
 	wizardReady := false
 	if mode == "derive" {
 		// Derive stays release-only. A release is selected explicitly and
@@ -312,11 +275,6 @@ func renderProductEvolution(ctx *context.Context, productID int64, mode string, 
 				ctx.Flash.Error(err.Error(), true)
 				form.ReleaseID = 0
 			} else {
-				savedVersionValues, err = odm_service.ListVersionAttributeValues(ctx, source.Version.ID)
-				if err != nil {
-					ctx.ServerErrorAuto(err)
-					return
-				}
 				wizardReady = true
 				ctx.Data["SchemaSourceProduct"] = source.Product
 				ctx.Data["SchemaSourceVersion"] = source.Version
@@ -337,35 +295,12 @@ func renderProductEvolution(ctx *context.Context, productID int64, mode string, 
 				ctx.Flash.Error(err.Error(), true)
 				wizardReady = false
 			} else {
-				savedVersionValues, err = odm_service.ListVersionAttributeValues(ctx, source.Version.ID)
-				if err != nil {
-					ctx.ServerErrorAuto(err)
-					return
-				}
 				form.CommitSHA = source.CommitSHA
 				ctx.Data["ResolvedSource"] = source
 				ctx.Data["SchemaSourceProduct"] = source.Product
 				ctx.Data["SchemaSourceVersion"] = source.Version
 			}
 		}
-	}
-	versionFields, err := odm_service.ProductWizardAttributes(ctx, product.CategoryID, "version", savedVersionValues, form.VersionAttributes)
-	if err != nil {
-		ctx.ServerErrorAuto(err)
-		return
-	}
-	if mode == "derive" {
-		savedValues, err := odm_model.ListProductAttributeValues(ctx, productID)
-		if err != nil {
-			ctx.ServerErrorAuto(err)
-			return
-		}
-		fields, err := odm_service.ProductWizardAttributes(ctx, product.CategoryID, "product", savedValues, form.Attributes)
-		if err != nil {
-			ctx.ServerErrorAuto(err)
-			return
-		}
-		ctx.Data["ProductAttributes"] = fields
 	}
 	ctx.Data["Title"] = "升级现有产品"
 	ctx.Data["WizardTitle"] = "升级现有产品"
@@ -383,7 +318,6 @@ func renderProductEvolution(ctx *context.Context, productID int64, mode string, 
 	ctx.Data["SourceVersionID"] = sourceVersionID
 	ctx.Data["SourceVersions"] = versions
 	ctx.Data["Releases"] = releases
-	ctx.Data["VersionAttributes"] = versionFields
 	ctx.Data["WizardReady"] = wizardReady
 	if !attachWizardSchemaForms(ctx, form, product, mode) {
 		return
@@ -410,8 +344,8 @@ func ProductVersionFromReleaseCreate(ctx *context.Context) {
 		ProductID: ctx.PathParamInt64("id"), SourceType: form.SourceType, ReleaseID: form.ReleaseID,
 		CommitSHA: form.CommitSHA, SourceVersionID: ctx.FormInt64("source_version_id"),
 		VersionCode: form.VersionCode, VersionName: form.VersionName,
-		Description: form.VersionDescription, Attributes: form.VersionAttributes,
-		ExtForm: formExt(ctx),
+		Description: form.VersionDescription,
+		ExtForm:     formExt(ctx),
 	})
 	if version != nil {
 		if err != nil {
@@ -442,7 +376,6 @@ func ProductDeriveCreate(ctx *context.Context) {
 		SourceVersionID: ctx.FormInt64("source_version_id"), ProductCode: form.ProductCode,
 		ProductName: form.ProductName, Description: form.Description, VersionCode: form.VersionCode,
 		VersionName: form.VersionName, VersionDescription: form.VersionDescription,
-		Attributes: form.Attributes, VersionAttributes: form.VersionAttributes,
 		ExtForm: formExt(ctx), VersionExtForm: formExt(ctx),
 	})
 	if product != nil {
@@ -515,10 +448,10 @@ func attachWizardSchemaForms(ctx *context.Context, form *productWizardForm, prod
 		sourceVersion = value
 	}
 	inheritedProduct, inheritedVersion := "", ""
-	if sourceProduct != nil && sourceProduct.SchemaVersion > 0 {
+	if sourceProduct != nil {
 		inheritedProduct = sourceProduct.ExtJSON
 	}
-	if sourceVersion != nil && sourceVersion.SchemaVersion > 0 {
+	if sourceVersion != nil {
 		inheritedVersion = sourceVersion.ExtJSON
 	}
 	categoryID := int64(0)
@@ -538,7 +471,6 @@ func attachWizardSchemaForms(ctx *context.Context, form *productWizardForm, prod
 		if section != nil {
 			ctx.Data["ProductUseSchema"] = true
 			ctx.Data["ProductExtSection"] = section
-			ctx.Data["ProductAttributes"] = []odm_service.WizardAttribute{}
 		}
 	}
 	section, err := odm_service.VersionExtForm(ctx, product, nil, categoryID, posted, inheritedVersion)
@@ -549,7 +481,6 @@ func attachWizardSchemaForms(ctx *context.Context, form *productWizardForm, prod
 	if section != nil {
 		ctx.Data["VersionUseSchema"] = true
 		ctx.Data["VersionExtSection"] = section
-		ctx.Data["VersionAttributes"] = []odm_service.WizardAttribute{}
 	}
 	return true
 }

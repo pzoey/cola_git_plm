@@ -21,7 +21,7 @@
       <div class="field odm-derive-wide"><label for="derive-category">产品分类</label><input id="derive-category" value="{{.Product.CategoryName}}" readonly aria-describedby="derive-category-help"><p class="odm-derive-help" id="derive-category-help">沿用来源产品分类，当前派生流程不支持切换分类。</p></div>
       <div class="field odm-derive-wide"><label for="derive-description">产品描述</label><textarea id="derive-description" name="description" rows="3" placeholder="填写新产品的用途或说明（选填）">{{.Form.Description}}</textarea></div>
      </div>
-     <div class="odm-derive-attributes">{{if .ProductUseSchema}}{{if .ProductExtSection.LoadError}}<div class="ui warning message" role="alert">部分字段暂时无法显示，请联系管理员</div>{{else}}{{template "odm/schema/form_fields" (dict "Fields" .ProductExtSection.Fields)}}{{end}}{{else}}{{template "odm/product_wizard_attributes" (dict "Fields" .ProductAttributes "Prefix" "attributes")}}{{end}}</div>
+     {{if .ProductUseSchema}}<div class="odm-derive-attributes">{{if .ProductExtSection.LoadError}}<div class="ui warning message" role="alert">部分字段暂时无法显示，请联系管理员</div>{{else}}{{template "odm/schema/form_fields" (dict "Fields" .ProductExtSection.Fields)}}{{end}}</div>{{end}}
     </section>
     <div class="odm-derive-version">{{template "odm/product_wizard_version_fields" .}}</div>
     <section class="odm-derive-confirm" aria-label="确认派生"><h2>确认派生</h2><p>提交后创建独立产品及初始研发版本，并进入新产品详情。请核对上方正式发布基线和新产品编号。</p></section>

@@ -71,6 +71,9 @@ var schemaOperatorWhitelist = map[string][]string{
 	SchemaControlDate:        {OperatorEq, OperatorGt, OperatorGte, OperatorLt, OperatorLte, OperatorIsEmpty, OperatorIsNotEmpty},
 	SchemaControlDatetime:    {OperatorEq, OperatorGt, OperatorGte, OperatorLt, OperatorLte, OperatorIsEmpty, OperatorIsNotEmpty},
 	SchemaControlMultiSelect: {OperatorContains, OperatorNotContains, OperatorIsEmpty, OperatorIsNotEmpty},
+	// A link is only checked for presence; comparing addresses is not a
+	// business condition.
+	SchemaControlURL: {OperatorIsEmpty, OperatorIsNotEmpty},
 }
 
 // OperatorsForFieldType returns a copy of the operators allowed for a type.
@@ -83,6 +86,7 @@ type FieldCatalogEntry struct {
 	Key       string         `json:"key"`
 	Label     string         `json:"label"`
 	Type      string         `json:"type"`
+	Unit      string         `json:"unit,omitempty"`
 	Source    string         `json:"source"`
 	Options   []SchemaOption `json:"options,omitempty"`
 	Nullable  bool           `json:"nullable"`
@@ -225,7 +229,7 @@ func BuildFieldCatalog(objectType string, category *SchemaCategory, version int,
 	}
 	for _, field := range doc.Fields {
 		catalog.Fields = append(catalog.Fields, &FieldCatalogEntry{
-			Key: field.Key, Label: field.Label, Type: field.Control, Source: FieldSourceExtension,
+			Key: field.Key, Label: field.Label, Type: field.Control, Unit: field.Unit, Source: FieldSourceExtension,
 			Options: append([]SchemaOption(nil), field.Options...), Nullable: !field.Required,
 			Operators: OperatorsForFieldType(field.Control),
 		})

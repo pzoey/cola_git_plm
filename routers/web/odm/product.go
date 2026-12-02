@@ -4,7 +4,6 @@
 package odm
 
 import (
-	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -26,98 +25,10 @@ import (
 
 const (
 	tplProductCreate             templates.TplName = "odm/product_create"
-	tplProductVersionCreate      templates.TplName = "odm/product_version_create"
 	tplProductVersionFromRelease templates.TplName = "odm/product_version_from_release"
 	tplProductDerive             templates.TplName = "odm/product_derive"
 	tplProductEdit               templates.TplName = "odm/product_edit"
 )
-
-// ProductAttributeResponse represents one dynamic product attribute.
-type ProductAttributeResponse struct {
-	AttributeID   int64  `json:"attribute_id"`
-	AttributeCode string `json:"attribute_code"`
-	AttributeName string `json:"attribute_name"`
-	DataType      string `json:"data_type"`
-	Unit          string `json:"unit"`
-	Required      bool   `json:"required"`
-	Visible       bool   `json:"visible"`
-	Editable      bool   `json:"editable"`
-	DefaultValue  string `json:"default_value"`
-	Options       any    `json:"options"`
-}
-
-// ProductAttributes returns the product-level attributes
-// configured for a category.
-func ProductAttributes(ctx *context.Context) {
-	categoryID := ctx.PathParamInt64("id")
-	if categoryID <= 0 {
-		ctx.JSONError("产品分类ID不正确")
-		return
-	}
-
-	scope := ctx.FormString("scope")
-	if scope == "" {
-		scope = "product"
-	}
-	if scope != "product" && scope != "version" {
-		ctx.JSONError("属性所属范围不正确")
-		return
-	}
-
-	configurations, err := odm_service.ListCategoryAttributeConfigs(
-		ctx,
-		categoryID,
-	)
-	if err != nil {
-		ctx.ServerErrorAuto(err)
-		return
-	}
-
-	result := make([]ProductAttributeResponse, 0)
-
-	for _, config := range configurations {
-		if config.ValueScope != scope || !config.Visible {
-			continue
-		}
-
-		attribute, err := odm_service.GetAttribute(ctx, config.AttributeID)
-		if err != nil {
-			ctx.ServerErrorAuto(err)
-			return
-		}
-
-		if attribute.Status != "enabled" {
-			continue
-		}
-
-		var options any
-
-		if attribute.OptionsJSON != "" {
-			if err := json.Unmarshal(
-				[]byte(attribute.OptionsJSON),
-				&options,
-			); err != nil {
-				ctx.ServerErrorAuto(err)
-				return
-			}
-		}
-
-		result = append(result, ProductAttributeResponse{
-			AttributeID:   attribute.ID,
-			AttributeCode: attribute.AttributeCode,
-			AttributeName: attribute.AttributeName,
-			DataType:      attribute.DataType,
-			Unit:          attribute.Unit,
-			Required:      config.Required,
-			Visible:       config.Visible,
-			Editable:      config.Editable,
-			DefaultValue:  attribute.DefaultValue,
-			Options:       options,
-		})
-	}
-
-	ctx.JSON(http.StatusOK, result)
-}
 
 type ProductFileItem struct {
 	Name             string
@@ -216,7 +127,6 @@ func ProductDetail(ctx *context.Context) {
 	ctx.Data["Product"] = detail.Product
 	ctx.Data["Repository"] = detail.Repository
 	ctx.Data["CreatorName"] = detail.CreatorName
-	ctx.Data["ProductAttributes"] = detail.ProductAttributes
 	ctx.Data["ProductExtView"] = odm_service.ProductExtForDisplay(ctx, detail.Product)
 	ctx.Data["Versions"] = detail.Versions
 	ctx.Data["RelatedProducts"] = detail.RelatedProducts
@@ -254,12 +164,6 @@ func ProductDetail(ctx *context.Context) {
 	}
 
 	if currentVersion != nil {
-		versionAttributes, err := odm_service.VersionAttributeDisplays(ctx, detail.Product.CategoryID, currentVersion.ID)
-		if err != nil {
-			ctx.ServerErrorAuto(err)
-			return
-		}
-		ctx.Data["VersionAttributeDisplays"] = versionAttributes
 		ctx.Data["VersionExtView"] = odm_service.VersionExtForDisplay(ctx, detail.Product, &currentVersion.ProductVersion)
 	}
 	ctx.Data["CurrentVersion"] = currentVersion
@@ -883,7 +787,7 @@ func ProductEdit(ctx *context.Context) {
 	if categoryID := ctx.FormInt64("category_id"); categoryID > 0 {
 		product.CategoryID = categoryID
 	}
-	renderProductFields(ctx, &product, versionID, nil)
+	renderProductFields(ctx, &product, versionID)
 }
 
 // ProductUpdate saves the main product information.
@@ -896,17 +800,13 @@ func ProductUpdate(ctx *context.Context) {
 	if !productVersionContextAllowed(ctx, detail.Product.ID, versionID) {
 		return
 	}
-	attributes, err := readWizardAttributes(ctx, "attributes")
 	product := *detail.Product
 	product.ProductName, product.Description = ctx.FormTrim("product_name"), ctx.FormTrim("description")
 	product.CategoryID, product.ProductStatus = ctx.FormInt64("category_id"), ctx.FormTrim("product_status")
-	if err == nil {
-		_ = ctx.Req.ParseForm()
-		err = odm_service.UpdateProductMainInfoWithExt(ctx, ctx.Doer, product.ID, product.ProductName, product.CategoryID, product.Description, product.ProductStatus, attributes, ctx.Req.PostForm)
-	}
-	if err != nil {
+	_ = ctx.Req.ParseForm()
+	if err := odm_service.UpdateProductMainInfoWithExt(ctx, ctx.Doer, product.ID, product.ProductName, product.CategoryID, product.Description, product.ProductStatus, ctx.Req.PostForm); err != nil {
 		ctx.Data["ErrorMsg"] = err.Error()
-		renderProductFields(ctx, &product, versionID, attributes)
+		renderProductFields(ctx, &product, versionID)
 		return
 	}
 	ctx.Flash.Success("产品主要信息已更新")

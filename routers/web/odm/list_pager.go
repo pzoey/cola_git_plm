@@ -28,7 +28,7 @@ var listPageCodes = map[string]bool{
 	// stand-alone lists
 	"customer": true, "material": true, "lead": true, "task": true, "order": true,
 	"project": true, "requirement": true, "brand": true, "supplier": true,
-	"category": true, "attribute": true, "product": true, "print_template": true,
+	"category": true, "product": true, "print_template": true,
 	"schema": true, "process_template": true, "approval_flow": true,
 	"my_approval": true, "workspace_history": true,
 	"product_wizard": true,

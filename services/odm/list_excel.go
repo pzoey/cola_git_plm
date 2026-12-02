@@ -184,6 +184,10 @@ func ImportTemplateWorkbook(sheet string, fields []ImportField) ([]byte, error) 
 type importRow struct {
 	Line   int
 	Values map[string]string
+	// Extra holds the cells of header columns that are not template fields,
+	// keyed by the trimmed header text. The material import matches them to
+	// the category Schema fields by label or key.
+	Extra map[string]string
 }
 
 // readImportRows reads the first sheet. Columns are matched by header label
@@ -210,12 +214,15 @@ func readImportRows(r io.Reader, fields []ImportField) ([]*importRow, error) {
 		byLabel[field.Label] = field.Key
 	}
 	index := map[int]string{}
+	extraIndex := map[int]string{}
 	found := map[string]bool{}
 	for i, title := range rows[0] {
-		title = strings.TrimSuffix(strings.TrimSpace(title), "*")
-		if key, ok := byLabel[strings.TrimSpace(title)]; ok {
+		title = strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(title), "*"))
+		if key, ok := byLabel[title]; ok {
 			index[i] = key
 			found[key] = true
+		} else if title != "" {
+			extraIndex[i] = title
 		}
 	}
 	missing := make([]string, 0)
@@ -229,23 +236,25 @@ func readImportRows(r io.Reader, fields []ImportField) ([]*importRow, error) {
 	}
 	out := make([]*importRow, 0, len(rows)-1)
 	for i, cells := range rows[1:] {
-		values := map[string]string{}
+		values, extra := map[string]string{}, map[string]string{}
 		empty := true
 		for j, cell := range cells {
-			key, ok := index[j]
-			if !ok {
+			cell = strings.TrimSpace(cell)
+			if key, ok := index[j]; ok {
+				values[key] = cell
+			} else if title, ok := extraIndex[j]; ok {
+				extra[title] = cell
+			} else {
 				continue
 			}
-			cell = strings.TrimSpace(cell)
 			if cell != "" {
 				empty = false
 			}
-			values[key] = cell
 		}
 		if empty {
 			continue
 		}
-		out = append(out, &importRow{Line: i + 2, Values: values})
+		out = append(out, &importRow{Line: i + 2, Values: values, Extra: extra})
 	}
 	if len(out) == 0 {
 		return nil, errors.New("文件中没有数据行")
@@ -418,7 +427,89 @@ func importNumber(label, raw string) (float64, error) {
 	return n, nil
 }
 
+// MaterialImportNotes explains the extension columns of the material import.
+var MaterialImportNotes = []string{
+	"扩展字段按物料分类当前生效的 Schema 导入：在模板后追加列，表头填写字段名称或字段标识（key），表头末尾的 * 可省略。",
+	"单选、多选可填写选项名称或选项值，多选用逗号、顿号或分号分隔；是/否填写“是”或“否”；日期填写 YYYY-MM-DD；数字不带单位。",
+	"未匹配到当前分类字段的列不导入；分类未配置生效 Schema 时只导入通用字段；扩展字段校验不通过的行整行不导入并列出原因。",
+}
+
+// importSchemaValue turns one import cell into the value form that
+// SchemaDocument.ValidateData accepts. Option labels map to option values.
+func importSchemaValue(field *SchemaField, cell string) any {
+	optionValue := func(text string) string {
+		text = strings.TrimSpace(text)
+		for _, option := range field.Options {
+			if option.Label == text {
+				return option.Value
+			}
+		}
+		return text
+	}
+	switch field.Control {
+	case SchemaControlSelect:
+		return optionValue(cell)
+	case SchemaControlMultiSelect:
+		parts := strings.FieldsFunc(cell, func(r rune) bool {
+			return r == ',' || r == '，' || r == '、' || r == ';' || r == '；'
+		})
+		items := make([]string, 0, len(parts))
+		for _, part := range parts {
+			if part = strings.TrimSpace(part); part != "" {
+				items = append(items, optionValue(part))
+			}
+		}
+		return items
+	case SchemaControlBoolean:
+		switch strings.TrimSpace(cell) {
+		case "是", "true", "TRUE", "1":
+			return "true"
+		case "否", "false", "FALSE", "0":
+			return "false"
+		}
+	case SchemaControlNumber:
+		return strings.ReplaceAll(cell, ",", "")
+	}
+	return cell
+}
+
+// importMaterialExt matches the extra columns of a row to the fields of the
+// category's active material Schema. It returns nil values when the category
+// has no active Schema; field errors name the field label.
+func importMaterialExt(doc *SchemaDocument, extra map[string]string) (map[string]any, error) {
+	if doc == nil {
+		return nil, nil
+	}
+	values := map[string]any{}
+	for _, field := range doc.Fields {
+		cell, ok := extra[field.Label]
+		if !ok {
+			cell, ok = extra[field.Key]
+		}
+		if !ok || strings.TrimSpace(cell) == "" {
+			continue
+		}
+		values[field.Key] = importSchemaValue(field, cell)
+	}
+	if _, err := doc.ValidateData(values); err != nil {
+		var fieldErrs FieldErrors
+		if errors.As(err, &fieldErrs) {
+			parts := make([]string, 0, len(fieldErrs))
+			for _, field := range doc.Fields {
+				if msg, ok := fieldErrs[field.Key]; ok {
+					parts = append(parts, "扩展字段「"+field.Label+"」"+msg)
+				}
+			}
+			return nil, errors.New(strings.Join(parts, "；"))
+		}
+		return nil, err
+	}
+	return values, nil
+}
+
 // ImportMaterials creates one material per valid row through CreateMaterial.
+// Extension columns are read against the active Schema of the row's category
+// (MaterialImportNotes) and validated again by CreateMaterial.
 func ImportMaterials(ctx context.Context, doer *user_model.User, r io.Reader, withPurchase bool) (*ImportResult, error) {
 	fields := MaterialImportFields(withPurchase)
 	rows, err := readImportRows(r, fields)
@@ -426,6 +517,7 @@ func ImportMaterials(ctx context.Context, doer *user_model.User, r io.Reader, wi
 		return nil, err
 	}
 	result := &ImportResult{Total: len(rows)}
+	schemas := map[int64]*SchemaDocument{}
 	for _, row := range rows {
 		if err := checkRequired(row, fields); err != nil {
 			result.fail(row.Line, err)
@@ -442,12 +534,25 @@ func ImportMaterials(ctx context.Context, doer *user_model.User, r io.Reader, wi
 			result.fail(row.Line, err)
 			continue
 		}
+		doc, cached := schemas[category.ID]
+		if !cached {
+			if doc, _, err = activeCatalogSchema(ctx, odm_model.SchemaObjectMaterial, category.ID); err != nil {
+				result.fail(row.Line, err)
+				continue
+			}
+			schemas[category.ID] = doc
+		}
+		extValues, err := importMaterialExt(doc, row.Extra)
+		if err != nil {
+			result.fail(row.Line, err)
+			continue
+		}
 		input := MaterialInput{
 			MaterialCode: v["material_code"], MaterialName: v["material_name"], CategoryID: category.ID,
 			Specification: v["specification"], Unit: v["unit"], SupplierID: supplierID,
 			SupplierMaterialCode: v["supplier_material_code"], Brand: v["brand"], Model: v["model"],
 			Manufacturer: v["manufacturer"], Remark: v["remark"], Status: "enabled",
-			Attributes: map[int64]string{}, CreatedBy: doer.ID,
+			ExtValues: extValues, CreatedBy: doer.ID,
 		}
 		if withPurchase {
 			if input.PurchasePrice, err = importNumber("采购价", v["purchase_price"]); err == nil {

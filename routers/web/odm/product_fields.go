@@ -25,7 +25,7 @@ func productVersionContextAllowed(ctx *context.Context, productID, versionID int
 	return true
 }
 
-func renderProductFields(ctx *context.Context, product *odm_model.Product, versionID int64, submitted map[int64]string) {
+func renderProductFields(ctx *context.Context, product *odm_model.Product, versionID int64) {
 	categories, _, err := odm_service.ListCategories(ctx, odm_model.CategoryListOptions{
 		Status: "enabled", Page: 1, PageSize: 1000,
 	})
@@ -42,18 +42,8 @@ func renderProductFields(ctx *context.Context, product *odm_model.Product, versi
 			categories = append(categories, category)
 		}
 	}
-	values, err := odm_model.ListProductAttributeValues(ctx, product.ID)
-	if err != nil {
-		ctx.ServerErrorAuto(err)
-		return
-	}
-	fields, err := odm_service.EditableAttributeFields(ctx, product.CategoryID, "product", values, submitted)
-	if err != nil {
-		ctx.ServerErrorAuto(err)
-		return
-	}
 	ctx.Data["Title"], ctx.Data["Product"] = "编辑主要信息", product
-	ctx.Data["Categories"], ctx.Data["ProductAttributeFields"] = categories, fields
+	ctx.Data["Categories"] = categories
 	ctx.Data["CurrentVersionID"] = versionID
 	if !attachProductSchemaForm(ctx, product, product.CategoryID) {
 		return
@@ -78,19 +68,8 @@ func loadVersionForEdit(ctx *context.Context) (*odm_model.Product, *odm_model.Pr
 	return detail.Product, version
 }
 
-func renderVersionFields(ctx *context.Context, product *odm_model.Product, version *odm_model.ProductVersion, submitted map[int64]string) {
-	values, err := odm_service.ListVersionAttributeValues(ctx, version.ID)
-	if err != nil {
-		ctx.ServerErrorAuto(err)
-		return
-	}
-	fields, err := odm_service.EditableAttributeFields(ctx, product.CategoryID, "version", values, submitted)
-	if err != nil {
-		ctx.ServerErrorAuto(err)
-		return
-	}
+func renderVersionFields(ctx *context.Context, product *odm_model.Product, version *odm_model.ProductVersion) {
 	ctx.Data["Title"], ctx.Data["Product"], ctx.Data["Version"] = "编辑版本信息", product, version
-	ctx.Data["VersionAttributeFields"] = fields
 	if !attachVersionSchemaForm(ctx, product, version) {
 		return
 	}
@@ -102,7 +81,7 @@ func ProductVersionEdit(ctx *context.Context) {
 	if version == nil {
 		return
 	}
-	renderVersionFields(ctx, product, version, nil)
+	renderVersionFields(ctx, product, version)
 }
 
 func ProductVersionUpdate(ctx *context.Context) {
@@ -110,15 +89,11 @@ func ProductVersionUpdate(ctx *context.Context) {
 	if version == nil {
 		return
 	}
-	attributes, err := readWizardAttributes(ctx, "version_attributes")
 	version.VersionName, version.Description = ctx.FormTrim("version_name"), ctx.FormTrim("description")
-	if err == nil {
-		_ = ctx.Req.ParseForm()
-		err = odm_service.UpdateProductVersionInfoWithExt(ctx, ctx.Doer, product.ID, version.ID, version.VersionName, version.Description, attributes, ctx.Req.PostForm)
-	}
-	if err != nil {
+	_ = ctx.Req.ParseForm()
+	if err := odm_service.UpdateProductVersionInfoWithExt(ctx, ctx.Doer, product.ID, version.ID, version.VersionName, version.Description, ctx.Req.PostForm); err != nil {
 		ctx.Data["ErrorMsg"] = err.Error()
-		renderVersionFields(ctx, product, version, attributes)
+		renderVersionFields(ctx, product, version)
 		return
 	}
 	ctx.Flash.Success("版本信息已更新")
@@ -136,7 +111,6 @@ func attachProductSchemaForm(ctx *context.Context, product *odm_model.Product, c
 	}
 	ctx.Data["ProductUseSchema"] = true
 	ctx.Data["ProductExtSection"] = section
-	ctx.Data["ProductAttributeFields"] = []odm_service.WizardAttribute{}
 	return true
 }
 
@@ -151,6 +125,5 @@ func attachVersionSchemaForm(ctx *context.Context, product *odm_model.Product, v
 	}
 	ctx.Data["VersionUseSchema"] = true
 	ctx.Data["VersionExtSection"] = section
-	ctx.Data["VersionAttributeFields"] = []odm_service.WizardAttribute{}
 	return true
 }

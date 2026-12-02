@@ -32,8 +32,8 @@
       </div>
       <form class="ui form odm-edit-card" method="get" action="{{AppSubUrl}}/odm/products/{{.Product.ID}}/edit">
  {{if .CurrentVersionID}}<input type="hidden" name="version_id" value="{{.CurrentVersionID}}">{{end}}
- <div class="field"><label>选择分类并加载属性</label><select name="category_id">{{range .Categories}}<option value="{{.ID}}" {{if eq $.Product.CategoryID .ID}}selected{{end}}>{{.Name}}</option>{{end}}</select></div>
- <button class="ui button" type="submit">加载分类属性</button><p class="odm-edit-hint">切换分类会重新加载表单，请先加载分类，再填写其他资料。</p>
+ <div class="field"><label>选择分类并加载字段</label><select name="category_id">{{range .Categories}}<option value="{{.ID}}" {{if eq $.Product.CategoryID .ID}}selected{{end}}>{{.Name}}</option>{{end}}</select></div>
+ <button class="ui button" type="submit">加载分类字段</button><p class="odm-edit-hint">切换分类会重新加载表单，请先加载分类，再填写其他资料。</p>
  </form>
       <form class="ui form" method="post" action="{{AppSubUrl}}/odm/products/{{.Product.ID}}/edit">
         {{.CsrfTokenHtml}}
@@ -68,8 +68,6 @@
           </div>
 {{if .ProductUseSchema}}
   {{if .ProductExtSection.LoadError}}<div class="ui warning message" role="alert">部分字段暂时无法显示，请联系管理员</div>{{else}}{{template "odm/schema/form_fields" (dict "Fields" .ProductExtSection.Fields)}}{{end}}
-{{else}}
- {{template "odm/product_wizard_attributes" (dict "Fields" .ProductAttributeFields "Prefix" "attributes")}}
 {{end}}
         </section>
         <section class="odm-edit-card">

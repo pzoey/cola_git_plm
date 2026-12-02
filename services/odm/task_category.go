@@ -218,7 +218,7 @@ func TaskExtForDisplay(ctx context.Context, task *odm_model.ProjectTask) *Requir
 	}
 	values := decodeRequirementExt(task.ExtJSON)
 	for _, field := range doc.Fields {
-		view.Fields = append(view.Fields, &RequirementExtValue{Label: field.Label, Value: requirementExtDisplayValue(field, values[field.Key])})
+		view.Fields = append(view.Fields, newRequirementExtValue(field, values[field.Key]))
 	}
 	return view
 }

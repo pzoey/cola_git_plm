@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"io"
 	"math"
+	"net/url"
 	"regexp"
 	"sort"
 	"strconv"
@@ -23,7 +24,7 @@ import (
 // The category schema is a controlled subset of JSON Schema (draft 2020-12
 // keywords plus a few x- extensions). It is parsed and enforced by this file
 // instead of a general JSON Schema validator: the subset must reject every
-// keyword outside the eight supported controls ($ref, patternProperties,
+// keyword outside the nine supported controls ($ref, patternProperties,
 // conditionals, remote references, ...), must keep the property order for
 // form rendering and must expose field metadata to the field catalog. A
 // general validator would accept far more than the product allows, so it would
@@ -39,12 +40,15 @@ const (
 	SchemaControlBoolean     = "boolean"
 	SchemaControlSelect      = "select"
 	SchemaControlMultiSelect = "multi_select"
+	// SchemaControlURL is an http(s) link, shown as a link on detail pages.
+	SchemaControlURL = "url"
 )
 
 // SchemaControls lists the controls in display order.
 var SchemaControls = []string{
 	SchemaControlText, SchemaControlTextarea, SchemaControlNumber, SchemaControlDate,
 	SchemaControlDatetime, SchemaControlBoolean, SchemaControlSelect, SchemaControlMultiSelect,
+	SchemaControlURL,
 }
 
 // SchemaControlLabel returns the Chinese label of a control.
@@ -66,6 +70,8 @@ func SchemaControlLabel(control string) string {
 		return "单选"
 	case SchemaControlMultiSelect:
 		return "多选"
+	case SchemaControlURL:
+		return "链接"
 	default:
 		return control
 	}
@@ -82,6 +88,8 @@ const (
 	schemaDefaultTextMax  = 500
 	schemaDefaultAreaMax  = 5000
 	schemaHardTextMax     = 20000
+	schemaDefaultURLMax   = 2000
+	schemaMaxUnitRunes    = 20
 	schemaDatetimeLayout  = "2006-01-02T15:04"
 	schemaDatetimeLayoutS = "2006-01-02T15:04:05"
 )
@@ -101,15 +109,18 @@ type SchemaField struct {
 	Description string
 	Placeholder string
 	Control     string
-	Required    bool
-	Integer     bool
-	Options     []SchemaOption
-	MinLength   *int
-	MaxLength   *int
-	Minimum     *float64
-	Maximum     *float64
-	MinItems    *int
-	MaxItems    *int
+	// Unit is the optional unit of a number field (x-unit), shown beside the
+	// input and after the value on detail pages.
+	Unit      string
+	Required  bool
+	Integer   bool
+	Options   []SchemaOption
+	MinLength *int
+	MaxLength *int
+	Minimum   *float64
+	Maximum   *float64
+	MinItems  *int
+	MaxItems  *int
 	// AutoFill and the fill source are optional create-time defaults (SDD §26.8).
 	AutoFill  bool
 	FillType  string
@@ -302,8 +313,10 @@ func parseSchemaField(key string, raw json.RawMessage, errs *SchemaErrors) *Sche
 	case SchemaControlText, SchemaControlTextarea:
 		allowed["minLength"], allowed["maxLength"] = true, true
 	case SchemaControlNumber:
-		allowed["minimum"], allowed["maximum"] = true, true
+		allowed["minimum"], allowed["maximum"], allowed["x-unit"] = true, true, true
 		expectType = ""
+	case SchemaControlURL:
+		allowed["maxLength"] = true
 	case SchemaControlDate, SchemaControlDatetime:
 		allowed["format"] = true
 	case SchemaControlBoolean:
@@ -353,7 +366,15 @@ func parseSchemaField(key string, raw json.RawMessage, errs *SchemaErrors) *Sche
 		if field.MinLength != nil && field.MaxLength != nil && *field.MinLength > *field.MaxLength {
 			*errs = append(*errs, prefix+"minLength 不能大于 maxLength")
 		}
+	case SchemaControlURL:
+		field.MaxLength = decodeSchemaInt(props, "maxLength", prefix, errs)
+		if field.MaxLength != nil && *field.MaxLength > schemaDefaultURLMax {
+			*errs = append(*errs, fmt.Sprintf("%smaxLength 不能超过 %d", prefix, schemaDefaultURLMax))
+		}
 	case SchemaControlNumber:
+		if value, ok := props["x-unit"]; ok {
+			field.Unit = decodeSchemaText(value, key+".x-unit", schemaMaxUnitRunes, errs)
+		}
 		field.Minimum = decodeSchemaFloat(props, "minimum", prefix, errs)
 		field.Maximum = decodeSchemaFloat(props, "maximum", prefix, errs)
 		if field.Minimum != nil && field.Maximum != nil && *field.Minimum > *field.Maximum {
@@ -680,6 +701,23 @@ func normalizeSchemaValue(field *SchemaField, value any) (any, bool, error) {
 			return int64(number), false, nil
 		}
 		return number, false, nil
+	case SchemaControlURL:
+		text, ok := value.(string)
+		if !ok {
+			return nil, false, fmt.Errorf("必须是链接")
+		}
+		text = strings.TrimSpace(text)
+		maxLength := schemaDefaultURLMax
+		if field.MaxLength != nil {
+			maxLength = *field.MaxLength
+		}
+		if utf8.RuneCountInString(text) > maxLength {
+			return nil, false, fmt.Errorf("不能超过 %d 字", maxLength)
+		}
+		if !IsSchemaURL(text) {
+			return nil, false, fmt.Errorf("须为 http:// 或 https:// 开头的有效链接")
+		}
+		return text, false, nil
 	case SchemaControlDate:
 		text, ok := value.(string)
 		if !ok {
@@ -746,6 +784,19 @@ func normalizeSchemaValue(field *SchemaField, value any) (any, bool, error) {
 		return ordered, false, nil
 	}
 	return nil, false, fmt.Errorf("控件类型不受支持")
+}
+
+// IsSchemaURL reports whether text is an absolute http or https link with a
+// host and without spaces or control characters.
+func IsSchemaURL(text string) bool {
+	if text == "" || strings.ContainsFunc(text, func(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) }) {
+		return false
+	}
+	parsed, err := url.Parse(text)
+	if err != nil || parsed.Host == "" || parsed.User != nil {
+		return false
+	}
+	return parsed.Scheme == "http" || parsed.Scheme == "https"
 }
 
 func schemaNumber(value any) (float64, error) {

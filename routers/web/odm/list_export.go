@@ -166,17 +166,6 @@ func categoryRows(ctx *context.Context, page, pageSize int) ([]any, []int64, int
 	return rows, ids, total, err
 }
 
-func attributeRows(ctx *context.Context, page, pageSize int) ([]any, []int64, int64, error) {
-	items, total, err := odm_service.ListAttributes(ctx, odm_model.AttributeListOptions{
-		Keyword: ctx.FormTrim("q"), Page: page, PageSize: pageSize, ListSpec: attributeGrid(ctx).Spec(),
-	})
-	rows, ids := make([]any, 0, len(items)), make([]int64, 0, len(items))
-	for _, item := range items {
-		rows, ids = append(rows, item), append(ids, item.ID)
-	}
-	return rows, ids, total, err
-}
-
 func productRows(ctx *context.Context, page, pageSize int) ([]any, []int64, int64, error) {
 	items, total, err := odm_service.ListProductsWithSpec(ctx, ctx.Doer, ctx.FormTrim("q"), productGrid(ctx).Spec(), page, pageSize)
 	rows, ids := make([]any, 0, len(items)), make([]int64, 0, len(items))
@@ -310,10 +299,6 @@ func CategoryExport(ctx *context.Context) {
 	exportList(ctx, "category", categoryListPath, "分类", categoryRows)
 }
 
-func AttributeExport(ctx *context.Context) {
-	exportList(ctx, "attribute", "/odm/attributes", "属性", attributeRows)
-}
-
 func ProductExport(ctx *context.Context) {
 	exportList(ctx, "product", "/odm/products", "产品", productRows)
 }
@@ -325,6 +310,7 @@ type listImport struct {
 	Title    string // 客户
 	ListPath string // /odm/customers
 	Fields   []odm_service.ImportField
+	Notes    []string // extra import rules shown on the page
 	Run      func(ctx *context.Context, file *bytes.Reader) (*odm_service.ImportResult, error)
 }
 
@@ -345,6 +331,7 @@ func supplierImport(ctx *context.Context) *listImport {
 func materialImport(ctx *context.Context) *listImport {
 	withPurchase := hasPerm(ctx, "odm:material:purchase-price")
 	return &listImport{Title: "物料", ListPath: "/odm/materials", Fields: odm_service.MaterialImportFields(withPurchase),
+		Notes: odm_service.MaterialImportNotes,
 		Run: func(ctx *context.Context, file *bytes.Reader) (*odm_service.ImportResult, error) {
 			return odm_service.ImportMaterials(ctx, ctx.Doer, file, withPurchase)
 		}}

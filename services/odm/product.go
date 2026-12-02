@@ -2,13 +2,10 @@ package odm
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"net/url"
 	"regexp"
-	"strconv"
 	"strings"
-	"time"
 
 	"gitea.dev/models/db"
 	git_model "gitea.dev/models/git"
@@ -19,19 +16,6 @@ import (
 	"gitea.dev/modules/util"
 	"gitea.dev/services/repository"
 )
-
-// ProductAttributeDisplay represents an attribute displayed
-// on the product workspace.
-type ProductAttributeDisplay struct {
-	AttributeID   int64
-	AttributeCode string
-	AttributeName string
-	DataType      string
-	Unit          string
-	DisplayValue  string
-	HasValue      bool
-	SortOrder     int
-}
 
 // ProductVersionDisplay represents a product version
 // and its associated Git branch.
@@ -71,12 +55,11 @@ type RelatedProductDisplay struct {
 // ProductDetailData contains all data required by
 // the ODM product workspace.
 type ProductDetailData struct {
-	Product           *odm_model.Product
-	Repository        *repo_model.Repository
-	CreatorName       string
-	ProductAttributes []ProductAttributeDisplay
-	Versions          []ProductVersionDisplay
-	RelatedProducts   []RelatedProductDisplay
+	Product         *odm_model.Product
+	Repository      *repo_model.Repository
+	CreatorName     string
+	Versions        []ProductVersionDisplay
+	RelatedProducts []RelatedProductDisplay
 }
 
 type ProductInput struct {
@@ -89,11 +72,6 @@ type ProductInput struct {
 	VersionName        string
 	VersionDescription string
 
-	// 每个属性对应一个 JSON 数组字符串。
-	// 普通属性数组中只有一个元素，多选属性可以有多个元素。
-	Attributes        map[int64]string
-	VersionAttributes map[int64]string
-
 	ExtForm              url.Values
 	ExtValues            map[string]any
 	SchemaVersion        int
@@ -102,19 +80,6 @@ type ProductInput struct {
 	VersionExtValues     map[string]any
 	VersionSchemaVersion int
 	VersionExtJSON       string
-}
-
-type ProductAttribute struct {
-	AttributeID   int64
-	AttributeCode string
-	AttributeName string
-	DataType      string
-	Unit          string
-	Required      bool
-	Visible       bool
-	Editable      bool
-	DefaultValue  string
-	Options       []AttributeOption
 }
 
 var productCodePattern = regexp.MustCompile(
@@ -191,16 +156,16 @@ func CreateProduct(
 
 	// 4. 校验并整理产品级与版本级扩展字段
 	productExt, err := resolveCatalogExtension(ctx, odm_model.SchemaObjectProduct, input.CategoryID, catalogPostedExt{
-		Form: input.ExtForm, Values: input.ExtValues, Attributes: input.Attributes,
+		Form: input.ExtForm, Values: input.ExtValues,
 		FrozenVersion: input.SchemaVersion, FrozenJSON: input.ExtJSON,
-	}, catalogPreviousExt{}, "", nil, "product")
+	}, catalogPreviousExt{}, "")
 	if err != nil {
 		return nil, fmt.Errorf("CreateProduct: %w", err)
 	}
 	versionExt, err := resolveCatalogExtension(ctx, odm_model.SchemaObjectProductVersion, input.CategoryID, catalogPostedExt{
-		Form: input.VersionExtForm, Values: input.VersionExtValues, Attributes: input.VersionAttributes,
+		Form: input.VersionExtForm, Values: input.VersionExtValues,
 		FrozenVersion: input.VersionSchemaVersion, FrozenJSON: input.VersionExtJSON,
-	}, catalogPreviousExt{}, "", nil, "version")
+	}, catalogPreviousExt{}, "")
 	if err != nil {
 		return nil, err
 	}
@@ -300,14 +265,7 @@ func CreateProduct(
 			return err
 		}
 
-		if err := createAttributeValuesIfLegacy(txCtx, productExt, func(value *odm_model.AttributeValue) {
-			value.ProductID = product.ID
-		}); err != nil {
-			return err
-		}
-		return createAttributeValuesIfLegacy(txCtx, versionExt, func(value *odm_model.AttributeValue) {
-			value.ProductVersionID = version.ID
-		})
+		return nil
 	})
 	if err != nil {
 		return nil, cleanupCreatedRepository(
@@ -345,141 +303,6 @@ func cleanupCreatedRepository(
 	}
 
 	return cause
-}
-
-// buildProductAttributeValues validates and prepares product attributes.
-func buildProductAttributeValues(
-	ctx context.Context,
-	categoryID int64,
-	submitted map[int64]string,
-) ([]*odm_model.AttributeValue, error) {
-	return buildWizardAttributeValues(ctx, categoryID, "product", nil, submitted)
-}
-
-// normalizeProductAttribute converts and validates one submitted value.
-func normalizeProductAttributeValue(
-	attribute *odm_model.Attribute,
-	raw string,
-) (any, bool, error) {
-	var items []string
-
-	if err := json.Unmarshal([]byte(raw), &items); err != nil {
-		// 兼容直接传入单值的调用方式。
-		items = []string{raw}
-	}
-
-	switch attribute.DataType {
-	case "multi_select":
-		if len(items) == 0 {
-			return nil, true, nil
-		}
-
-		for _, item := range items {
-			if strings.TrimSpace(item) == "" {
-				return nil, true, fmt.Errorf("存在空选项")
-			}
-		}
-
-		return items, false, validateAttributeOptions(
-			attribute,
-			items,
-		)
-
-	case "text", "textarea", "select", "url", "date", "datetime",
-		"number", "boolean":
-		if len(items) == 0 {
-			return nil, true, nil
-		}
-		if len(items) != 1 {
-			return nil, false, fmt.Errorf("只能提交一个值")
-		}
-
-	default:
-		return nil, false, fmt.Errorf("不支持的数据类型")
-	}
-
-	value := strings.TrimSpace(items[0])
-
-	if value == "" {
-		return nil, true, nil
-	}
-
-	switch attribute.DataType {
-	case "text", "textarea":
-		return value, false, nil
-
-	case "number":
-		number, err := strconv.ParseFloat(value, 64)
-		if err != nil {
-			return nil, false, fmt.Errorf("必须为有效数字")
-		}
-		return number, false, nil
-
-	case "boolean":
-		boolean, err := strconv.ParseBool(value)
-		if err != nil {
-			return nil, false, fmt.Errorf("必须为有效布尔值")
-		}
-		return boolean, false, nil
-
-	case "date":
-		if _, err := time.Parse("2006-01-02", value); err != nil {
-			return nil, false, fmt.Errorf("日期格式不正确")
-		}
-		return value, false, nil
-
-	case "datetime":
-		if _, err := time.Parse("2006-01-02T15:04", value); err != nil {
-			return nil, false, fmt.Errorf("日期时间格式不正确")
-		}
-		return value, false, nil
-
-	case "url":
-		parsed, err := url.ParseRequestURI(value)
-		if err != nil || parsed.Scheme == "" || parsed.Host == "" {
-			return nil, false, fmt.Errorf("URL 格式不正确")
-		}
-		return value, false, nil
-
-	case "select":
-		if err := validateAttributeOptions(attribute, []string{value}); err != nil {
-			return nil, false, err
-		}
-		return value, false, nil
-	}
-
-	return nil, false, fmt.Errorf("不支持的数据类型")
-}
-
-// validateAttributeOptions checks selected values against the configured options.
-func validateAttributeOptions(
-	attribute *odm_model.Attribute,
-	selected []string,
-) error {
-	if attribute.OptionsJSON == "" {
-		return fmt.Errorf("属性未配置选项")
-	}
-
-	var options []AttributeOption
-	if err := json.Unmarshal(
-		[]byte(attribute.OptionsJSON),
-		&options,
-	); err != nil {
-		return fmt.Errorf("属性选项配置格式错误")
-	}
-
-	allowed := make(map[string]bool, len(options))
-	for _, option := range options {
-		allowed[option.Value] = true
-	}
-
-	for _, value := range selected {
-		if !allowed[value] {
-			return fmt.Errorf("包含无效选项：%s", value)
-		}
-	}
-
-	return nil
 }
 
 // GetProduct returns a product by ID if the user can read it.
@@ -551,15 +374,6 @@ func ListReadableProductVersionsByProductIDs(ctx context.Context, doer *user_mod
 		return nil, err
 	}
 	return odm_model.ListProductVersionsByProductIDsScoped(ctx, scope, productIDs)
-}
-
-// ListProductAttributes returns the product-level attributes configured for a category.
-func ListProductAttributes(
-	ctx context.Context,
-	categoryID int64,
-) ([]ProductAttribute, error) {
-	// 动态属性查询接口目前已经完成，本轮不重复实现。
-	return nil, nil
 }
 
 // getRelatedProductDisplays loads source and derived products
@@ -829,15 +643,6 @@ func GetProductDetail(
 		)
 	}
 
-	// 6. 产品动态属性
-	attributes, err := getProductAttributeDisplays(
-		ctx,
-		product,
-	)
-	if err != nil {
-		return nil, fmt.Errorf("GetProductDetail: %w", err)
-	}
-
 	// 7. 来源产品及派生产品
 	relatedProducts, err := getRelatedProductDisplays(
 		ctx,
@@ -852,192 +657,22 @@ func GetProductDetail(
 	}
 
 	return &ProductDetailData{
-		Product:           product,
-		Repository:        repo,
-		CreatorName:       creator.Name,
-		ProductAttributes: attributes,
-		Versions:          versionDisplays,
-		RelatedProducts:   relatedProducts,
+		Product:         product,
+		Repository:      repo,
+		CreatorName:     creator.Name,
+		Versions:        versionDisplays,
+		RelatedProducts: relatedProducts,
 	}, nil
 }
 
-// getProductAttributeDisplays builds visible product-level attributes.
-func getProductAttributeDisplays(
-	ctx context.Context,
-	product *odm_model.Product,
-) ([]ProductAttributeDisplay, error) {
-	configurations, err := odm_model.ListCategoryAttributes(
-		ctx,
-		product.CategoryID,
-	)
-	if err != nil {
-		return nil, fmt.Errorf(
-			"getProductAttributeDisplays: %w",
-			err,
-		)
-	}
-
-	values, err := odm_model.ListProductAttributeValues(
-		ctx,
-		product.ID,
-	)
-	if err != nil {
-		return nil, fmt.Errorf(
-			"getProductAttributeDisplays: %w",
-			err,
-		)
-	}
-
-	valueMap := make(map[int64]string, len(values))
-
-	for _, value := range values {
-		valueMap[value.AttributeID] = value.ValueJSON
-	}
-
-	result := make(
-		[]ProductAttributeDisplay,
-		0,
-		len(configurations),
-	)
-
-	for _, config := range configurations {
-
-		// 只显示产品级、可见属性。
-		if config.ValueScope != "product" || !config.Visible {
-			continue
-		}
-
-		attribute, err := odm_model.GetAttributeByID(
-			ctx,
-			config.AttributeID,
-		)
-		if err != nil {
-			return nil, fmt.Errorf(
-				"getProductAttributeDisplays: %w",
-				err,
-			)
-		}
-
-		raw, exists := valueMap[attribute.ID]
-
-		display := ProductAttributeDisplay{
-			AttributeID:   attribute.ID,
-			AttributeCode: attribute.AttributeCode,
-			AttributeName: attribute.AttributeName,
-			DataType:      attribute.DataType,
-			Unit:          attribute.Unit,
-			SortOrder:     config.SortOrder,
-			HasValue:      exists && strings.TrimSpace(raw) != "",
-		}
-
-		if display.HasValue {
-			display.DisplayValue = formatProductAttributeValue(
-				attribute,
-				raw,
-			)
-		}
-
-		result = append(result, display)
-	}
-
-	return result, nil
-}
-
-// formatProductAttributeValue converts stored JSON values
-// into human-readable values.
-func formatProductAttributeValue(
-	attribute *odm_model.Attribute,
-	raw string,
-) string {
-	var value any
-
-	if err := json.Unmarshal([]byte(raw), &value); err != nil {
-		return raw
-	}
-
-	if value == nil {
-		return ""
-	}
-
-	// 解析选项型属性。
-	var options []AttributeOption
-
-	if attribute.OptionsJSON != "" {
-		_ = json.Unmarshal(
-			[]byte(attribute.OptionsJSON),
-			&options,
-		)
-	}
-
-	optionLabels := make(map[string]string)
-
-	for _, option := range options {
-		optionLabels[option.Value] = option.Label
-	}
-
-	switch attribute.DataType {
-
-	case "select":
-		selected := fmt.Sprint(value)
-
-		if label, ok := optionLabels[selected]; ok {
-			return label
-		}
-
-		return selected
-
-	case "multi_select":
-		items, ok := value.([]any)
-		if !ok {
-			return fmt.Sprint(value)
-		}
-
-		labels := make([]string, 0, len(items))
-
-		for _, item := range items {
-			selected := fmt.Sprint(item)
-
-			if label, ok := optionLabels[selected]; ok {
-				labels = append(labels, label)
-			} else {
-				labels = append(labels, selected)
-			}
-		}
-
-		return strings.Join(labels, "、")
-
-	case "boolean":
-		if boolean, ok := value.(bool); ok {
-			if boolean {
-				return "是"
-			}
-			return "否"
-		}
-
-	case "number":
-		if number, ok := value.(float64); ok {
-			return strconv.FormatFloat(
-				number,
-				'f',
-				-1,
-				64,
-			)
-		}
-	}
-
-	return fmt.Sprint(value)
-}
-
 // UpdateProductMainInfo updates a product's name, category, description and status.
-func UpdateProductMainInfo(ctx context.Context, doer *user_model.User, productID int64, name string, categoryID int64, description, status string, attributeInputs ...map[int64]string) error {
-	var attributes map[int64]string
-	if len(attributeInputs) > 0 {
-		attributes = attributeInputs[0]
-	}
-	return UpdateProductMainInfoWithExt(ctx, doer, productID, name, categoryID, description, status, attributes, nil)
+func UpdateProductMainInfo(ctx context.Context, doer *user_model.User, productID int64, name string, categoryID int64, description, status string) error {
+	return UpdateProductMainInfoWithExt(ctx, doer, productID, name, categoryID, description, status, nil)
 }
 
-func UpdateProductMainInfoWithExt(ctx context.Context, doer *user_model.User, productID int64, name string, categoryID int64, description, status string, attributes map[int64]string, extForm url.Values) error {
+// UpdateProductMainInfoWithExt also saves the product-master extension fields
+// posted with the form.
+func UpdateProductMainInfoWithExt(ctx context.Context, doer *user_model.User, productID int64, name string, categoryID int64, description, status string, extForm url.Values) error {
 	if doer == nil {
 		return fmt.Errorf("未登录")
 	}
@@ -1073,10 +708,10 @@ func UpdateProductMainInfoWithExt(ctx context.Context, doer *user_model.User, pr
 		return fmt.Errorf("当前产品分类不可用")
 	}
 	extension, err := resolveCatalogExtension(ctx, odm_model.SchemaObjectProduct, categoryID, catalogPostedExt{
-		Form: extForm, Attributes: attributes,
+		Form: extForm,
 	}, catalogPreviousExt{
 		Exists: true, CategoryID: product.CategoryID, SchemaVersion: product.SchemaVersion, ExtJSON: product.ExtJSON,
-	}, product.ExtJSON, nil, "product")
+	}, product.ExtJSON)
 	if err != nil {
 		return err
 	}
@@ -1085,12 +720,5 @@ func UpdateProductMainInfoWithExt(ctx context.Context, doer *user_model.User, pr
 	product.Description = description
 	product.ProductStatus = status
 	applyExtensionToProduct(product, extension)
-	return db.WithTx(ctx, func(ctx context.Context) error {
-		if !extension.UseSchema {
-			if err := saveEditableAttributes(ctx, categoryID, "product", productID, attributes); err != nil {
-				return err
-			}
-		}
-		return odm_model.UpdateProduct(ctx, product)
-	})
+	return odm_model.UpdateProduct(ctx, product)
 }

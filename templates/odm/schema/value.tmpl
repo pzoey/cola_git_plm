@@ -1,0 +1,6 @@
+{{/*
+Shared display of one extension field value on detail pages.
+Input: a *odm_service.CatalogExtValue or *odm_service.RequirementExtValue
+(Value is the display text, number units included; Link is set for a url
+field with a valid http(s) address). Callers render "未填写" for empty values.
+*/}}{{if .Link}}<a class="odm-schema-link" href="{{.Link}}" target="_blank" rel="noopener noreferrer">{{.Value}}</a>{{else}}{{.Value}}{{end}}

@@ -17,8 +17,6 @@ var menuRouteAliases = []struct {
 	Prefix string
 	Code   string
 }{
-	// Attribute helper used by the product forms.
-	{"/odm/categories/", "product"},
 	// Material inquiry pages and attachment downloads belong to the material page.
 	{"/odm/inquiries/", "material"},
 	{"/odm/material-files/", "material"},

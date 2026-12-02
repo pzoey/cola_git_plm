@@ -167,10 +167,6 @@ func categoryGrid(ctx *context.Context) *odm_service.ListGrid {
 	return listGrid(ctx, "category", categoryListPath, nil)
 }
 
-func attributeGrid(ctx *context.Context) *odm_service.ListGrid {
-	return listGrid(ctx, "attribute", "/odm/attributes", nil)
-}
-
 func productGrid(ctx *context.Context) *odm_service.ListGrid {
 	return listGrid(ctx, "product", "/odm/products", nil)
 }
@@ -181,7 +177,6 @@ var (
 	brandToolbar       = listToolbarSpec{Code: "brand", Path: "/odm/brands", Noun: "品牌", Placeholder: "搜索品牌名称或说明"}
 	supplierToolbar    = listToolbarSpec{Code: "supplier", Path: supplierListPath, Noun: "供应商", Placeholder: "搜索供应商名称或编码",
 		ImportPath: supplierListPath + "/import"}
-	categoryToolbar  = listToolbarSpec{Code: "category", Path: categoryListPath, Noun: "分类", Placeholder: "搜索分类名称或编码"}
-	attributeToolbar = listToolbarSpec{Code: "attribute", Path: "/odm/attributes", Noun: "属性", Placeholder: "搜索属性名称或编码"}
-	productToolbar   = listToolbarSpec{Code: "product", Path: "/odm/products", Noun: "产品", Placeholder: "搜索产品名称或编码"}
+	categoryToolbar = listToolbarSpec{Code: "category", Path: categoryListPath, Noun: "分类", Placeholder: "搜索分类名称或编码"}
+	productToolbar  = listToolbarSpec{Code: "product", Path: "/odm/products", Noun: "产品", Placeholder: "搜索产品名称或编码"}
 )

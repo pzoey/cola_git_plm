@@ -24,7 +24,6 @@ const (
 	listReturnCookieOrders    = "odm_list_orders"
 	listReturnCookieSuppliers = "odm_list_suppliers"
 	listReturnCookieCategory  = "odm_list_categories"
-	listReturnCookieAttribute = "odm_list_attributes"
 	listReturnCookieProducts  = "odm_list_products"
 	listReturnCookieMaxAge    = 7 * 24 * 60 * 60
 	listReturnCookieMaxBytes  = 2048

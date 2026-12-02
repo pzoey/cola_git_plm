@@ -4,7 +4,8 @@ the main fields: no section title, no version, nothing when there are none.
 Input: dict "Fields" []*odm_service.SchemaFormField, optional "Disabled" bool.
 Fields come from SchemaDocument.FormFields; posted values are read back with
 SchemaDocument.ReadForm and checked on the server with ValidateData.
-Only the eight controls of the schema subset are rendered; labels and options
+Only the nine controls of the schema subset are rendered (url is an http(s)
+link input; a number field with a unit shows the unit beside the input); labels and options
 are plain text and escaped by the template engine.
 */}}
 <div class="odm-schema-form">
@@ -38,7 +39,12 @@ are plain text and escaped by the template engine.
 				<textarea id="{{.ID}}" name="{{.Name}}" rows="3" maxlength="{{.MaxLength}}" {{if .Placeholder}}placeholder="{{.Placeholder}}"{{end}} {{if .Required}}required{{end}} {{if $.Disabled}}disabled{{end}}>{{.Value}}</textarea>
 			{{else if eq .Control "number"}}
 				<label for="{{.ID}}">{{.Label}}</label>
+				{{if .Unit}}<div class="ui right labeled input">{{end}}
 				<input id="{{.ID}}" type="number" name="{{.Name}}" value="{{.Value}}" step="{{.Step}}" {{if .Min}}min="{{.Min}}"{{end}} {{if .Max}}max="{{.Max}}"{{end}} {{if .Placeholder}}placeholder="{{.Placeholder}}"{{end}} {{if .Required}}required{{end}} {{if $.Disabled}}disabled{{end}}>
+				{{if .Unit}}<div class="ui basic label">{{.Unit}}</div></div>{{end}}
+			{{else if eq .Control "url"}}
+				<label for="{{.ID}}">{{.Label}}</label>
+				<input id="{{.ID}}" type="url" name="{{.Name}}" value="{{.Value}}" maxlength="{{.MaxLength}}" pattern="https?://.+" placeholder="{{if .Placeholder}}{{.Placeholder}}{{else}}https://{{end}}" {{if .Required}}required{{end}} {{if $.Disabled}}disabled{{end}}>
 			{{else if eq .Control "date"}}
 				<label for="{{.ID}}">{{.Label}}</label>
 				<input id="{{.ID}}" type="date" name="{{.Name}}" value="{{.Value}}" {{if .Required}}required{{end}} {{if $.Disabled}}disabled{{end}}>

@@ -25,7 +25,6 @@ var legacyAdminODMPaths = []struct {
 	{"/materials", "/odm/materials"},
 	{"/suppliers", "/odm/suppliers"},
 	{"/categories", "/odm/material-categories"},
-	{"/attributes", "/odm/attributes"},
 	{"/requirement-types", "/odm/requirement-types"},
 	{"/requirement-followup-types", "/odm/requirement-followup-types"},
 	{"/task-types", "/odm/task-types"},

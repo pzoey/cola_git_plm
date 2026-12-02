@@ -63,11 +63,6 @@ func FrontMaterialDetail(ctx *context.Context) {
 		return
 	}
 	assignListReturnURL(ctx, "/odm/materials", listReturnCookieMaterials)
-	attributes, err := odm_service.MaterialAttributeDisplays(ctx, material)
-	if err != nil {
-		ctx.ServerErrorAuto(err)
-		return
-	}
 	participations, err := odm_service.ListMaterialProductParticipations(ctx, ctx.Doer, material.ID)
 	if err != nil {
 		ctx.ServerErrorAuto(err)
@@ -76,7 +71,6 @@ func FrontMaterialDetail(ctx *context.Context) {
 	ctx.Data["Title"] = material.MaterialName
 	ctx.Data["Material"] = material
 	ctx.Data["Participations"], ctx.Data["ParticipationPager"] = paginateList(ctx, "material_detail", "participation_page", participations)
-	ctx.Data["MaterialAttributes"] = attributes
 	ctx.Data["MaterialExtView"] = odm_service.MaterialExtForDisplay(ctx, material)
 	files, err := odm_service.ListMaterialFiles(ctx, id, 0, 0)
 	if err != nil {

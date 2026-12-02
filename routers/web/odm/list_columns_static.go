@@ -58,11 +58,6 @@ func requirementStatusText(status string) string {
 	return "待跟进"
 }
 
-var attributeDataTypeLabels = map[string]string{
-	"text": "单行文本", "textarea": "多行文本", "number": "数字", "date": "日期", "datetime": "日期时间",
-	"boolean": "是/否", "select": "单选", "multi_select": "多选", "url": "链接",
-}
-
 func categoryTypeText(categoryType string) string {
 	if categoryType == odm_model.CategoryTypeMaterial {
 		return "物料"
@@ -149,7 +144,6 @@ func init() {
 			return "待配置"
 		}},
 		&col{Key: "description", Field: "description", Label: "分类说明", Default: true, Text: func(r any) string { return r.(*odm_model.Category).Description }},
-		&col{Key: "attributes", Label: "属性数量", Default: true, Text: func(r any) string { return strconv.FormatInt(r.(*odm_model.Category).AttributeCount, 10) }},
 		&col{Key: "linked", Label: "关联数量", Default: true, Text: func(r any) string {
 			c := r.(*odm_model.Category)
 			if c.CategoryType == odm_model.CategoryTypeMaterial {
@@ -158,22 +152,6 @@ func init() {
 			return strconv.FormatInt(c.ProductCount, 10)
 		}},
 		&col{Key: "status", Field: "status", Label: "状态", Default: true, Text: func(r any) string { return odm_service.ListEnabledText(r.(*odm_model.Category).Status) }},
-	)
-
-	odm_service.RegisterListColumns("attribute", "attribute",
-		&col{Key: "id", Label: "ID", Fixed: true, Text: func(r any) string { return strconv.FormatInt(r.(*odm_model.Attribute).ID, 10) }},
-		&col{Key: "name", Field: "attribute_name", Label: "属性名称", Default: true, Text: func(r any) string { return r.(*odm_model.Attribute).AttributeName }},
-		&col{Key: "code", Field: "attribute_code", Label: "属性编码", Default: true, Text: func(r any) string { return r.(*odm_model.Attribute).AttributeCode }},
-		&col{Key: "data_type", Field: "data_type", Label: "数据类型", Default: true, Text: func(r any) string {
-			dataType := r.(*odm_model.Attribute).DataType
-			if label := attributeDataTypeLabels[dataType]; label != "" {
-				return label
-			}
-			return dataType
-		}},
-		&col{Key: "unit", Field: "unit", Label: "单位", Default: true, Text: func(r any) string { return r.(*odm_model.Attribute).Unit }},
-		&col{Key: "description", Field: "description", Label: "说明", Default: true, Text: func(r any) string { return r.(*odm_model.Attribute).Description }},
-		&col{Key: "status", Field: "status", Label: "状态", Default: true, Text: func(r any) string { return odm_service.ListEnabledText(r.(*odm_model.Attribute).Status) }},
 	)
 
 	odm_service.RegisterListColumns("product", "product",

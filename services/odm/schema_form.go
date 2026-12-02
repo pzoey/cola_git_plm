@@ -33,6 +33,7 @@ type SchemaFormField struct {
 	Placeholder  string
 	Control      string
 	ControlLabel string
+	Unit         string // number fields only
 	Required     bool
 	Value        string
 	Options      []SchemaFormOption
@@ -71,8 +72,15 @@ func (d *SchemaDocument) FormFields(prefix string, values map[string]any, errs F
 			if field.MaxLength != nil {
 				view.MaxLength = *field.MaxLength
 			}
+		case SchemaControlURL:
+			view.Value = schemaDisplayString(value)
+			view.MaxLength = schemaDefaultURLMax
+			if field.MaxLength != nil {
+				view.MaxLength = *field.MaxLength
+			}
 		case SchemaControlNumber:
 			view.Value = schemaDisplayString(value)
+			view.Unit = field.Unit
 			view.Step = "any"
 			if field.Integer {
 				view.Step = "1"
