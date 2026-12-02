@@ -113,99 +113,15 @@ func (c *FieldCatalog) Field(key string) *FieldCatalogEntry {
 	return nil
 }
 
-// requirementCommonFields are the requirement columns a start condition may
-// reference. Rich text, identifiers and user/customer references are left out:
-// they have no type in the eight-control whitelist. T03 added priority and
-// the expected completion date.
-func requirementCommonFields() []*FieldCatalogEntry {
-	statusOptions := []SchemaOption{
-		{Value: odm_model.RequirementStatusOpen, Label: "待跟进"},
-		{Value: odm_model.RequirementStatusActive, Label: "处理中"},
-		{Value: odm_model.RequirementStatusClosed, Label: "已关闭"},
-	}
-	sourceOptions := make([]SchemaOption, 0)
-	for _, source := range []string{
-		odm_model.RequirementSourceManual, odm_model.RequirementSourceMail, odm_model.RequirementSourcePhone,
-		odm_model.RequirementSourceVisit, odm_model.RequirementSourceExhibition, odm_model.RequirementSourceOther,
-	} {
-		sourceOptions = append(sourceOptions, SchemaOption{Value: source, Label: odm_model.RequirementSourceLabel(source)})
-	}
-	priorityOptions := make([]SchemaOption, 0, len(odm_model.RequirementPriorities))
-	for _, priority := range odm_model.RequirementPriorities {
-		priorityOptions = append(priorityOptions, SchemaOption{Value: priority, Label: odm_model.RequirementPriorityLabel(priority)})
-	}
-	return []*FieldCatalogEntry{
-		{Key: "title", Label: "工作事项标题", Type: SchemaControlText},
-		{Key: "status", Label: "工作事项状态", Type: SchemaControlSelect, Options: statusOptions},
-		{Key: "source_type", Label: "工作事项来源", Type: SchemaControlSelect, Options: sourceOptions},
-		{Key: "priority", Label: "优先级", Type: SchemaControlSelect, Options: priorityOptions},
-		{Key: "expected_completion_at", Label: "期望完成日期", Type: SchemaControlDate, Nullable: true},
-		{Key: "expected_result", Label: "预期结果", Type: SchemaControlTextarea, Nullable: true},
-		{Key: "acceptance_criteria", Label: "验收标准", Type: SchemaControlTextarea, Nullable: true},
-		{Key: "created_at", Label: "创建时间", Type: SchemaControlDatetime},
-	}
-}
-
-// taskCommonFields are the task columns exposed in the task catalog.
-func taskCommonFields() []*FieldCatalogEntry {
-	statusOptions := make([]SchemaOption, 0)
-	for _, status := range []string{
-		odm_model.ProjectTaskStatusPlanned, odm_model.ProjectTaskStatusPending, odm_model.ProjectTaskStatusInProgress, odm_model.ProjectTaskStatusCompleted,
-		odm_model.ProjectTaskStatusRejected, odm_model.ProjectTaskStatusCancelled,
-	} {
-		statusOptions = append(statusOptions, SchemaOption{Value: status, Label: projectTaskStatusLabel(status)})
-	}
-	return []*FieldCatalogEntry{
-		{Key: "task_title", Label: "任务标题", Type: SchemaControlText},
-		{Key: "task_status", Label: "任务状态", Type: SchemaControlSelect, Options: statusOptions},
-		{Key: "work_goal", Label: "工作目标", Type: SchemaControlTextarea, Nullable: true},
-		{Key: "acceptance_criteria", Label: "完成标准", Type: SchemaControlTextarea, Nullable: true},
-		{Key: "result_text", Label: "执行结果", Type: SchemaControlTextarea, Nullable: true},
-		{Key: "due_at", Label: "截止时间", Type: SchemaControlDatetime, Nullable: true},
-	}
-}
-
-func materialCommonFields() []*FieldCatalogEntry {
-	statusOptions := []SchemaOption{
-		{Value: "enabled", Label: "启用"},
-		{Value: "disabled", Label: "停用"},
-	}
-	return []*FieldCatalogEntry{
-		{Key: "material_code", Label: "物料编码", Type: SchemaControlText},
-		{Key: "material_name", Label: "物料名称", Type: SchemaControlText},
-		{Key: "specification", Label: "规格", Type: SchemaControlText, Nullable: true},
-		{Key: "model", Label: "型号", Type: SchemaControlText, Nullable: true},
-		{Key: "unit", Label: "单位", Type: SchemaControlText},
-		{Key: "brand", Label: "品牌", Type: SchemaControlText, Nullable: true},
-		{Key: "manufacturer", Label: "制造商", Type: SchemaControlText, Nullable: true},
-		{Key: "status", Label: "物料状态", Type: SchemaControlSelect, Options: statusOptions},
-		{Key: "created_at", Label: "创建时间", Type: SchemaControlDatetime},
-	}
-}
-
-func productCommonFields() []*FieldCatalogEntry {
-	statusOptions := []SchemaOption{
-		{Value: "development", Label: "开发中"},
-		{Value: "published", Label: "已发布"},
-		{Value: "discontinued", Label: "已停产"},
-	}
-	return []*FieldCatalogEntry{
-		{Key: "product_code", Label: "产品编码", Type: SchemaControlText},
-		{Key: "product_name", Label: "产品名称", Type: SchemaControlText},
-		{Key: "description", Label: "产品说明", Type: SchemaControlTextarea, Nullable: true},
-		{Key: "product_status", Label: "产品状态", Type: SchemaControlSelect, Options: statusOptions},
-		{Key: "created_at", Label: "创建时间", Type: SchemaControlDatetime},
-	}
-}
-
-func productVersionCommonFields() []*FieldCatalogEntry {
-	return []*FieldCatalogEntry{
-		{Key: "version_code", Label: "版本编码", Type: SchemaControlText},
-		{Key: "version_name", Label: "版本名称", Type: SchemaControlText, Nullable: true},
-		{Key: "description", Label: "版本说明", Type: SchemaControlTextarea, Nullable: true},
-		{Key: "branch_name", Label: "配置分支", Type: SchemaControlText, Nullable: true},
-		{Key: "created_at", Label: "创建时间", Type: SchemaControlDatetime},
-	}
+// schemaObjectBusinessCodes maps a Schema object type to the business object
+// whose column definitions (odm_business_object_column) hold its common
+// fields. The Schema type "task" is the business object "project_task".
+var schemaObjectBusinessCodes = map[string]string{
+	odm_model.SchemaObjectRequirement:    "requirement",
+	odm_model.SchemaObjectTask:           "project_task",
+	odm_model.SchemaObjectMaterial:       "material",
+	odm_model.SchemaObjectProduct:        "product",
+	odm_model.SchemaObjectProductVersion: "product_version",
 }
 
 // schemaReservedKeys are common column names of the object. Extension keys
@@ -244,23 +160,27 @@ var schemaReservedKeys = map[string][]string{
 	},
 }
 
+// commonFieldsFor returns the referable common fields of a Schema object
+// type. They are the columns marked SchemaRef in the business object column
+// definitions, the only source of field labels, types and options. Rich text,
+// identifiers and user/customer references are not referable: they have no
+// type in the eight-control whitelist.
 func commonFieldsFor(objectType string) []*FieldCatalogEntry {
-	var fields []*FieldCatalogEntry
-	switch objectType {
-	case odm_model.SchemaObjectRequirement:
-		fields = requirementCommonFields()
-	case odm_model.SchemaObjectTask:
-		fields = taskCommonFields()
-	case odm_model.SchemaObjectMaterial:
-		fields = materialCommonFields()
-	case odm_model.SchemaObjectProduct:
-		fields = productCommonFields()
-	case odm_model.SchemaObjectProductVersion:
-		fields = productVersionCommonFields()
+	code, ok := schemaObjectBusinessCodes[objectType]
+	if !ok {
+		return nil
 	}
-	for _, field := range fields {
-		field.Source = FieldSourceCommon
-		field.Operators = OperatorsForFieldType(field.Type)
+	fields := make([]*FieldCatalogEntry, 0, 12)
+	for _, col := range ObjectColumns(code) {
+		control := SchemaControlForColumnType(col.FieldType)
+		if !col.SchemaRef || control == "" {
+			continue
+		}
+		fields = append(fields, &FieldCatalogEntry{
+			Key: col.Key, Label: col.Label, Type: control, Source: FieldSourceCommon,
+			Options: col.OptionList(context.Background()), Nullable: col.Nullable,
+			Operators: OperatorsForFieldType(control),
+		})
 	}
 	return fields
 }

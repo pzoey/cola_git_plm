@@ -114,7 +114,8 @@ func SyncBusinessObjects(ctx context.Context) error {
 
 	log.Info("Business object registry synced: total=%d created=%d updated=%d unchanged=%d",
 		len(definitions), created, updated, unchanged)
-	return nil
+	// Column definitions reference the objects, so they follow the objects.
+	return SyncBusinessObjectColumns(ctx)
 }
 
 // changedBusinessObjectColumns lists the source-controlled columns whose value
