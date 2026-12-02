@@ -18,7 +18,7 @@
 				<div class="odm-list-toolbar-form"></div>
 				<div class="odm-list-toolbar-actions">
 					{{if $.MenuNav.HasPerm "odm:print_template:add"}}<a class="odm-project-primary-button" href="{{AppSubUrl}}/odm/print-templates/new">{{svg "octicon-plus"}} 新建打印模板</a>{{end}}
-					<div class="odm-list-count" role="status">共<strong>{{len .PrintTemplates}}</strong>个模板</div>
+					<div class="odm-list-count" role="status">共<strong>{{.ListPager.Total}}</strong>个模板</div>
 				</div>
 			</div>
 			{{if .PrintTemplates}}
@@ -56,6 +56,7 @@
 			{{else}}
 				{{template "odm/components/list_empty" (dict "Icon" "octicon-file" "Title" "暂无打印模板" "Desc" "系统启动时会自动生成内置的订单确认单模板。")}}
 			{{end}}
+			{{template "odm/components/list_pagination" (dict "Pager" .ListPager "Label" "打印模板分页")}}
 		</section>
 	</div>
 </main>

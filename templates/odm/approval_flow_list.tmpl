@@ -77,9 +77,11 @@
 		</table>
 	</div>
 
+	{{template "odm/components/list_pagination" (dict "Pager" .ListPager "Label" "审批流程分页")}}
+
 	<div class="ui bottom attached secondary segment">
 		<div class="flex-text-block" style="justify-content:space-between;flex-wrap:wrap;">
-			<span>共 {{.Total}} 条流程版本</span>
+			<span>流程版本共 {{.Total}} 条</span>
 			{{if and .SignedUser .SignedUser.IsAdmin}}<a class="ui button" href="{{AppSubUrl}}/-/admin/odm/approvals">查看审批实例</a>{{end}}
 		</div>
 	</div>

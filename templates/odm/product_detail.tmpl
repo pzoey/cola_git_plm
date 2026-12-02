@@ -111,7 +111,8 @@
                     </a>
                 </div>
                 {{if eq .ActiveTab "tasks"}}
-                    {{template "odm/product_work_tasks" (dict "Tasks" .BranchTasks "Compact" false)}}
+                    {{template "odm/product_work_tasks" (dict "Tasks" .TaskRows "Compact" false)}}
+                    {{template "odm/components/list_pagination" (dict "Pager" .ListPager "Label" "工作事项分页")}}
                 {{end}}
                 <!-- 工程资料 -->
                 {{if eq .ActiveTab "files"}}
@@ -447,7 +448,7 @@
                         </tr>
                     </thead>
                     <tbody>
-                        {{range $member := .ProductTeamMembers}}
+                        {{range $member := .ProductTeamRows}}
                             <tr>
                                 <td>
                                     <strong>{{$member.UserName}}</strong>
@@ -510,6 +511,7 @@
                         {{end}}
                     </tbody>
                 </table></div>
+                {{template "odm/components/list_pagination" (dict "Pager" .ListPager "Label" "团队成员分页")}}
             </div>
         {{end}}
 
@@ -566,6 +568,7 @@
                     {{end}}
                 </tbody>
             </table></div>
+            {{template "odm/components/list_pagination" (dict "Pager" .ListPager "Label" "BOM 分页")}}
             </div>
         {{end}}
         {{if and (eq .ActiveTab "cost") .VersionCost}}
@@ -584,7 +587,7 @@
                                     <code class="tw-ml-1">{{.CurrentVersion.VersionCode}}</code>
                                 </div>
                             </div>
-                            <span class="ui small basic label">{{len .ProductReleases}} 条记录</span>
+                            <span class="ui small basic label">{{.ProductReleaseTotal}} 条记录</span>
                         </div>
                         {{if and .CurrentVersion .CanWriteCode .HasPendingRelease}}
                             <div class="ui warning message">
@@ -683,6 +686,7 @@
                                 </div>
                             {{end}}
                         </div>
+                        {{template "odm/components/list_pagination" (dict "Pager" .ListPager "Label" "正式发布分页")}}
                     </div>
                 {{end}}
 </div><!-- /left main -->

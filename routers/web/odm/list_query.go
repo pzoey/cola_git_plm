@@ -28,6 +28,7 @@ const (
 var allowedListQueryKeys = map[string]bool{
 	"q":              true,
 	"page":           true,
+	"limit":          true,
 	"status":         true,
 	"stage":          true,
 	"scope":          true,

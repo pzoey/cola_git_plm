@@ -84,7 +84,7 @@
 						</tbody>
 					</table>
 				</div>
-				{{template "odm/components/list_pagination" .}}
+				{{template "odm/components/list_pagination" (dict "Pager" .ListPager "Label" "工作事项列表分页")}}
 			{{else if .Total}}
 				{{template "odm/components/list_empty" (dict "Icon" "octicon-inbox" "Title" "当前页没有工作事项" "Desc" "列表数据可能已更新，请返回第一页继续查看。" "SecondaryHref" .ListFirstPageURL "SecondaryLabel" "返回第一页")}}
 			{{else if or .Keyword .Status}}

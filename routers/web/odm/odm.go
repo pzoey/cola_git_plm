@@ -74,10 +74,7 @@ type ProductListItem struct {
 
 // ProductList renders the ODM product list.
 func ProductList(ctx *context.Context) {
-	page := ctx.FormInt("page")
-	if page <= 0 {
-		page = 1
-	}
+	page := listPageNum(ctx, "page")
 
 	keyword := ctx.FormTrim("q")
 	sortOrder := ctx.FormString("sort")
@@ -87,7 +84,7 @@ func ProductList(ctx *context.Context) {
 		sortOrder = "recentupdate"
 	}
 
-	pageSize := setting.UI.ExplorePagingNum
+	pageSize := resolveListPageSize(ctx, "product")
 
 	products, count, err := odm_service.ListProducts(
 		ctx,
@@ -132,11 +129,7 @@ func ProductList(ctx *context.Context) {
 	ctx.Data["SortType"] = sortOrder
 	ctx.Data["Total"] = count
 	ctx.Data["Products"] = items
-	ctx.Data["Page"] = context.NewPagerBuilder(ctx).
-		TotalCount(count).
-		PerPageLimit(pageSize).
-		CurPage(page).
-		Build()
+	publishListPager(ctx, "product", count, page, pageSize)
 
 	ctx.HTML(http.StatusOK, templates.TplName("odm/product_list"))
 }

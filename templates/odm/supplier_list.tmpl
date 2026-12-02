@@ -95,7 +95,7 @@
 				{{template "odm/components/list_empty" (dict "Icon" "octicon-organization" "Title" "暂无供应商" "Desc" "新增供应商后可在物料询价中选择。")}}
 			{{end}}
 
-			{{template "odm/components/list_pagination" (dict "Page" .Page "ListPaginationLabel" "供应商列表分页")}}
+			{{template "odm/components/list_pagination" (dict "Pager" .ListPager "Label" "供应商列表分页")}}
 		</section>
 	</div>
 </main>

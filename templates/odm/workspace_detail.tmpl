@@ -49,7 +49,7 @@
 				<div class="odm-table-wrap"><table class="ui very basic table">
 					<thead><tr><th>操作</th><th>路径</th><th>大小</th></tr></thead>
 					<tbody>
-						{{range .FileChanges}}
+						{{range .FileRows}}
 							<tr>
 								<td>{{if eq .Operation "create"}}<span class="ui green label">新增</span>{{else if eq .Operation "update"}}<span class="ui blue label">替换</span>{{else if eq .Operation "delete"}}<span class="ui red label">删除</span>{{else}}{{.Operation}}{{end}}</td>
 								<td><code>{{.Path}}</code></td>
@@ -61,6 +61,7 @@
 			{{else}}
 				<div class="odm-empty"><div class="odm-empty-title">无工程资料变更</div></div>
 			{{end}}
+			{{template "odm/components/list_pagination" (dict "Pager" .FilePager "Label" "工程资料分页")}}
 		</div>
 
 		<div class="ui segment odm-panel">
@@ -69,7 +70,7 @@
 				<div class="odm-table-wrap"><table class="ui very basic table">
 					<thead><tr><th>记录</th><th>操作</th><th>处理状态</th><th>提交</th></tr></thead>
 					<tbody>
-						{{range .BOMChanges}}
+						{{range .BOMRows}}
 							<tr>
 								<td>#{{.ID}}</td>
 								<td>{{if eq .Operation "create"}}<span class="ui green label">新增</span>{{else if eq .Operation "update"}}<span class="ui blue label">修改</span>{{else if eq .Operation "delete"}}<span class="ui red label">删除</span>{{else}}{{.Operation}}{{end}}</td>
@@ -82,6 +83,7 @@
 			{{else}}
 				<div class="odm-empty"><div class="odm-empty-title">无 BOM 变更</div></div>
 			{{end}}
+			{{template "odm/components/list_pagination" (dict "Pager" .BOMPager "Label" "BOM 变更分页")}}
 		</div>
 
 		<div class="ui segment odm-panel">
@@ -90,7 +92,7 @@
 				<div class="odm-table-wrap"><table class="ui very basic table">
 					<thead><tr><th>物料编码 / 名称</th><th>规格 / 型号</th><th>品牌 / 制造商</th><th>备注</th><th>附件</th></tr></thead>
 					<tbody>
-						{{range .MaterialDrafts}}
+						{{range .DraftRows}}
 							<tr>
 								<td><strong>{{.Input.MaterialCode}}</strong><div>{{.Input.MaterialName}}</div></td>
 								<td>{{.Input.Specification}}{{if .Input.Model}}<div class="text grey">{{.Input.Model}}</div>{{end}}</td>
@@ -104,6 +106,7 @@
 			{{else}}
 				<div class="odm-empty"><div class="odm-empty-title">无物料建档操作</div></div>
 			{{end}}
+			{{template "odm/components/list_pagination" (dict "Pager" .DraftPager "Label" "物料建档分页")}}
 		</div>
 	</div>
 </div>

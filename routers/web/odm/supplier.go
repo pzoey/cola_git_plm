@@ -21,15 +21,8 @@ const (
 const supplierListPath = "/odm/suppliers"
 
 func SupplierList(ctx *context.Context) {
-	page := ctx.FormInt("page")
-	if page <= 0 {
-		page = 1
-	}
-
-	pageSize := setting.UI.Admin.UserPagingNum
-	if pageSize <= 0 {
-		pageSize = 20
-	}
+	page := listPageNum(ctx, "page")
+	pageSize := resolveListPageSize(ctx, "supplier")
 
 	keyword := ctx.FormTrim("q")
 	status := ctx.FormTrim("status")
@@ -61,11 +54,7 @@ func SupplierList(ctx *context.Context) {
 	ctx.Data["PageIsODMSuppliers"] = true
 	assignListFilterURLs(ctx, supplierListPath)
 
-	ctx.Data["Page"] = context.NewPagerBuilder(ctx).
-		TotalCount(total).
-		PerPageLimit(pageSize).
-		CurPage(page).
-		Build()
+	publishListPager(ctx, "supplier", total, page, pageSize)
 
 	ctx.HTML(http.StatusOK, tplSupplierList)
 }

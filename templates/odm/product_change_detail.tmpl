@@ -78,7 +78,7 @@
 							</tr>
 						</thead>
 						<tbody>
-							{{range $item := .BOMChanges}}
+							{{range $item := .BOMRows}}
 							<tr>
 								<td><span class="odm-change-badge">{{or $item.OperationLabel "未记录"}}</span></td>
 								<td>{{with $item.MaterialCode}}<code>{{.}}</code>{{else}}—{{end}}</td>
@@ -130,6 +130,7 @@
 			{{else}}
 				<p class="odm-change-empty">未找到本次提交对应的 BOM 变更记录。</p>
 			{{end}}
+			{{template "odm/components/list_pagination" (dict "Pager" .BOMPager "Label" "BOM 变更分页")}}
 		</section>
 
 		<section class="odm-change-card" aria-labelledby="odm-change-files">

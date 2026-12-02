@@ -49,6 +49,11 @@ func ProjectOrderDetail(ctx *context.Context) {
 	if err != nil { ctx.ServerErrorAuto(err); return }
 	ctx.Data["Title"] = detail.OrderName
 	ctx.Data["Order"], ctx.Data["OrderForm"] = detail, detail
+	// Four grids share one personal page size; each keeps its own page parameter.
+	ctx.Data["LineRows"], ctx.Data["LinePager"] = paginateList(ctx, "order_detail", "line_page", detail.Lines)
+	ctx.Data["PlanRows"], ctx.Data["PlanPager"] = paginateList(ctx, "order_detail", "plan_page", detail.Plans)
+	ctx.Data["DeliveryRows"], ctx.Data["DeliveryPager"] = paginateList(ctx, "order_detail", "delivery_page", detail.Deliveries)
+	ctx.Data["PaymentRows"], ctx.Data["PaymentPager"] = paginateList(ctx, "order_detail", "payment_page", detail.Payments)
 	ctx.HTML(http.StatusOK, "odm/project_order_detail")
 }
 

@@ -86,7 +86,7 @@
 				{{template "odm/components/list_empty" (dict "Icon" "octicon-package" "Title" "暂无物料" "Desc" "当前物料库暂无已启用的物料资料。")}}
 			{{end}}
 
-			{{template "odm/components/list_pagination" .}}
+			{{template "odm/components/list_pagination" (dict "Pager" .ListPager "Label" "物料列表分页")}}
 		</section>
 	</div>
 </main>

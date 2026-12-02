@@ -56,14 +56,11 @@ func projectLogStorageDir() string {
 
 // ProjectList renders the sales project list.
 func ProjectList(ctx *context.Context) {
-	page := ctx.FormInt("page")
-	if page <= 0 {
-		page = 1
-	}
+	page := listPageNum(ctx, "page")
 	keyword := ctx.FormTrim("q")
 	status := ctx.FormTrim("status")
 	stage := ctx.FormTrim("stage")
-	pageSize := setting.UI.ExplorePagingNum
+	pageSize := resolveListPageSize(ctx, "project")
 
 	items, total, err := odm_service.ListVisibleProjectSummaries(ctx, ctx.Doer, keyword, status, stage, page, pageSize)
 	if err != nil {
@@ -79,12 +76,7 @@ func ProjectList(ctx *context.Context) {
 	ctx.Data["Projects"] = items
 	ctx.Data["Total"] = total
 	ctx.Data["Link"] = setting.AppSubURL + "/odm/projects"
-	ctx.Data["ListPaginationLabel"] = "机会点列表分页"
-	ctx.Data["Page"] = context.NewPagerBuilder(ctx).
-		TotalCount(total).
-		PerPageLimit(pageSize).
-		CurPage(page).
-		Build()
+	publishListPager(ctx, "project", total, page, pageSize)
 	publishListBatch(ctx, "project", "/odm/projects", projectBatchActions()...)
 	rememberListQuery(ctx, "/odm/projects", listReturnCookieProjects)
 	ctx.HTML(http.StatusOK, tplProjectList)
@@ -116,11 +108,8 @@ func ProjectDetail(ctx *context.Context) {
 	}
 	assignListReturnURL(ctx, "/odm/projects", listReturnCookieProjects)
 	tab := odm_service.NormalizeProjectDetailTab(ctx.FormTrim("tab"))
-	page := ctx.FormInt("page")
-	if page <= 0 {
-		page = 1
-	}
-	pageSize := setting.UI.ExplorePagingNum
+	page := listPageNum(ctx, "page")
+	pageSize := resolveListPageSize(ctx, "project_detail")
 	detail, err := odm_service.GetProjectDetail(ctx, ctx.Doer, projectID, odm_service.ProjectDetailQuery{Tab: tab, Page: page, PageSize: pageSize})
 	if err != nil {
 		ctx.NotFound()
@@ -176,11 +165,7 @@ func ProjectDetail(ctx *context.Context) {
 	ctx.Data["StageLabels"] = odm_service.ProjectStageLabelMap(ctx)
 	ctx.Data["StateLabels"] = map[string]string{"active": "正常推进", "paused": "已暂停", "terminated": "已终止", "lost": "未成交", "completed": "已完成"}
 	ctx.Data["Link"] = fmt.Sprintf("%s/odm/projects/%d", setting.AppSubURL, projectID)
-	ctx.Data["Page"] = context.NewPagerBuilder(ctx).
-		TotalCount(activeTotal).
-		PerPageLimit(pageSize).
-		CurPage(page).
-		Build()
+	publishListPager(ctx, "project_detail", activeTotal, page, pageSize)
 	ctx.HTML(http.StatusOK, tplProjectDetail)
 }
 

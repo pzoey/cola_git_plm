@@ -664,6 +664,7 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 	m.Get("/odm/customers/import/template", reqSignIn, odm.ReqPerm("odm:customer:import"), odm.CustomerImportTemplate)
 	m.Post("/odm/customers/import", reqSignIn, odm.ReqPerm("odm:customer:import"), odm.CustomerImportRun)
 	m.Post("/odm/list-columns/{code}", reqSignIn, odm.ListColumnsSave)
+	m.Post("/odm/list-page-size/{code}", reqSignIn, odm.ListPageSizeSave)
 	m.Get("/odm/customers/search", reqSignIn, odm.CustomerSearchCandidates)
 	m.Get("/odm/customers/new", reqSignIn, odm.ReqPerm("odm:customer:add"), odm.CustomerNew)
 	m.Post("/odm/customers/new", reqSignIn, odm.ReqPerm("odm:customer:add"), odm.CustomerCreate)

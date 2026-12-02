@@ -617,6 +617,33 @@ func ListApprovalTasksForUser(ctx context.Context, userID int64, limit int) ([]*
 	return items, nil
 }
 
+// ListApprovalTasksForUserPage returns one page of the running tasks of one
+// account, newest first, with the total number of running tasks.
+func ListApprovalTasksForUserPage(ctx context.Context, userID int64, page, pageSize int) ([]*ApprovalTask, int64, error) {
+	if userID <= 0 {
+		return nil, 0, fmt.Errorf("用户 ID 不正确")
+	}
+	if page <= 0 {
+		page = 1
+	}
+	if pageSize <= 0 {
+		pageSize = 20
+	}
+	total, err := CountApprovalTasksForUser(ctx, userID)
+	if err != nil {
+		return nil, 0, fmt.Errorf("统计我的审批任务失败: %w", err)
+	}
+	items := make([]*ApprovalTask, 0, pageSize)
+	if err := db.GetEngine(ctx).
+		Where("assignee_id = ? AND status = ?", userID, ApprovalTaskStatusPending).
+		OrderBy("id DESC").
+		Limit(pageSize, (page-1)*pageSize).
+		Find(&items); err != nil {
+		return nil, 0, fmt.Errorf("查询我的审批任务失败: %w", err)
+	}
+	return items, total, nil
+}
+
 // CountApprovalTasksForUser counts the running tasks of one account for the badge.
 func CountApprovalTasksForUser(ctx context.Context, userID int64) (int64, error) {
 	if userID <= 0 {

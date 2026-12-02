@@ -95,7 +95,7 @@
 				{{template "odm/components/list_empty" (dict "Icon" "octicon-tag" "Title" "暂无品牌" "Desc" "可在品牌库直接新增品牌，并选择所属客户。")}}
 			{{end}}
 
-			{{template "odm/components/list_pagination" (dict "Page" .Page "ListPaginationLabel" "品牌列表分页")}}
+			{{template "odm/components/list_pagination" (dict "Pager" .ListPager "Label" "品牌列表分页")}}
 		</section>
 	</div>
 </main>

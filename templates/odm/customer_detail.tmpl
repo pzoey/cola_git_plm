@@ -75,7 +75,7 @@
 				<div class="odm-customer-table-scroll">
 					<table class="ui very basic unstackable table odm-customer-table">
 						<thead><tr><th scope="col">成员姓名 / 账号</th><th scope="col">人员状态</th>{{if and $.CanManageCustomerTeam ($.MenuNav.HasPerm "odm:customer:team-manage")}}<th scope="col" class="right aligned">操作</th>{{end}}</tr></thead>
-						<tbody>{{range .CustomerTeam.Members}}<tr>
+						<tbody>{{range .TeamRows}}<tr>
 							<td>{{if .Missing}}原成员账号已删除（#{{.UserID}}）{{else}}<strong>{{if .FullName}}{{.FullName}}{{else}}{{.Name}}{{end}}</strong><div class="odm-customer-muted">{{.Name}}</div>{{end}}</td>
 							<td>{{if .Available}}正常{{else}}<span class="ui mini grey label">账号不可用</span>{{end}}</td>
 							{{if and $.CanManageCustomerTeam ($.MenuNav.HasPerm "odm:customer:team-manage")}}<td class="right aligned">
@@ -88,6 +88,7 @@
 					</table>
 				</div>
 			{{else}}<div class="odm-customer-empty"><strong>暂无团队成员</strong>{{if and $.CanManageCustomerTeam ($.MenuNav.HasPerm "odm:customer:team-manage")}}点击「添加成员」选择参与客户协作的人员。{{else}}客户团队成员将在此展示。{{end}}</div>{{end}}
+			{{template "odm/components/list_pagination" (dict "Pager" .TeamPager "Label" "客户人员分页")}}
 			{{if and $.CanManageCustomerTeam ($.MenuNav.HasPerm "odm:customer:team-manage")}}<p class="odm-customer-team-note">负责人单独分配。移除团队成员不会调整客户负责人或其已有关联业务。</p>{{end}}
 		</section>
         <section class="odm-customer-card" aria-labelledby="odm-customer-contacts-title">
@@ -100,7 +101,7 @@
               <table class="ui very basic unstackable table odm-customer-table">
                 <thead><tr><th scope="col">姓名 / 职务</th><th scope="col">邮箱</th><th scope="col">电话</th><th scope="col">备注</th>{{if $.MenuNav.HasPerm "odm:customer:contact-manage"}}<th scope="col" class="right aligned">操作</th>{{end}}</tr></thead>
                 <tbody>
-                  {{range $contact := .CustomerContacts}}
+                  {{range $contact := .ContactRows}}
                     <tr>
                       <td><strong>{{$contact.Name}}</strong>{{if $contact.IsPrimary}} <span class="ui mini green label">主联系人</span>{{end}}{{if $contact.Title}}<div class="odm-customer-muted">{{$contact.Title}}</div>{{end}}</td>
                       <td><a href="mailto:{{$contact.Email}}">{{$contact.Email}}</a></td>
@@ -121,6 +122,7 @@
           {{else}}
             <div class="odm-customer-empty"><strong>暂无联系人</strong>{{if $.MenuNav.HasPerm "odm:customer:contact-manage"}}点击「新增联系人」记录客户方的联系人与邮箱，第一位联系人会自动成为主联系人。{{else}}客户方联系人将在此展示。{{end}}</div>
           {{end}}
+          {{template "odm/components/list_pagination" (dict "Pager" .ContactPager "Label" "联系人分页")}}
         </section>
         <section class="odm-customer-card" aria-labelledby="odm-customer-brands">
           <h2 id="odm-customer-brands">{{svg "octicon-tag"}} 品牌 <span class="ui mini label">共 {{len .CustomerBrands}} 个</span></h2>
@@ -129,7 +131,7 @@
               <table class="ui very basic unstackable table odm-customer-table">
                 <thead><tr><th scope="col">品牌名称</th><th scope="col">状态</th><th scope="col">更新时间</th><th scope="col" class="right aligned">操作</th></tr></thead>
                 <tbody>
-                  {{range $brand := .CustomerBrands}}
+                  {{range $brand := .BrandRows}}
                     <tr>
                       <td>
                         <a href="{{AppSubUrl}}/odm/brands/{{$brand.ID}}"><strong>{{$brand.BrandName}}</strong></a>
@@ -149,6 +151,7 @@
           {{else}}
             <div class="odm-customer-empty"><strong>暂无品牌</strong>该客户暂未建立品牌资料，请到品牌库新增并选择该客户。</div>
           {{end}}
+          {{template "odm/components/list_pagination" (dict "Pager" .BrandPager "Label" "品牌分页")}}
         </section>
         <section class="odm-customer-card" aria-labelledby="odm-customer-projects">
           <h2 id="odm-customer-projects">{{svg "octicon-project"}} 参与机会点</h2>
@@ -170,6 +173,7 @@
           {{else}}
             <div class="odm-customer-empty"><strong>暂无关联机会点</strong>该客户目前没有可展示的机会点。</div>
           {{end}}
+          {{template "odm/components/list_pagination" (dict "Pager" .ProjectPager "Label" "机会点分页")}}
         </section>
         <section class="odm-customer-card" aria-labelledby="odm-customer-requirements">
           <h2 id="odm-customer-requirements">{{svg "octicon-inbox"}} 关联工作事项</h2>
@@ -191,6 +195,7 @@
           {{else}}
             <div class="odm-customer-empty"><strong>暂无关联工作事项</strong>该客户目前没有可展示的工作事项。</div>
           {{end}}
+          {{template "odm/components/list_pagination" (dict "Pager" .RequirementPager "Label" "工作事项分页")}}
         </section>
         <section class="odm-customer-card" aria-labelledby="odm-customer-leads">
           <h2 id="odm-customer-leads">{{svg "octicon-pulse"}} 关联线索</h2>
@@ -212,6 +217,7 @@
           {{else}}
             <div class="odm-customer-empty"><strong>暂无关联线索</strong>该客户目前没有可展示的线索。</div>
           {{end}}
+          {{template "odm/components/list_pagination" (dict "Pager" .LeadPager "Label" "关联线索分页")}}
         </section>
         <section class="odm-customer-card" aria-labelledby="odm-customer-remark">
           <h2 id="odm-customer-remark">{{svg "octicon-note"}} 客户备注</h2>
@@ -295,7 +301,7 @@
 		<div class="actions"><button type="button" class="ui cancel button">取消</button><button type="submit" class="ui primary button">保存联系人</button></div>
 	</form>
 </dialog>
-{{range $contact := .CustomerContacts}}
+{{range $contact := .ContactRows}}
 <dialog id="odm-customer-contact-edit-{{$contact.ID}}" class="modal-dialog odm-customer-dialog" aria-labelledby="odm-customer-contact-edit-title-{{$contact.ID}}">
 	<div class="header"><span id="odm-customer-contact-edit-title-{{$contact.ID}}">编辑客户联系人</span><button type="button" class="close-modal" aria-label="关闭"></button></div>
 	<form class="ui form" method="post" action="{{AppSubUrl}}/odm/customers/{{$.Customer.ID}}/contacts/{{$contact.ID}}">

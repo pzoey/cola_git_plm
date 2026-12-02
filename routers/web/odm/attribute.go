@@ -25,15 +25,8 @@ type attributeView struct {
 
 // AttributeList renders the attribute definition list.
 func AttributeList(ctx *context.Context) {
-	page := ctx.FormInt("page")
-	if page <= 0 {
-		page = 1
-	}
-
-	pageSize := setting.UI.Admin.UserPagingNum
-	if pageSize <= 0 {
-		pageSize = 20
-	}
+	page := listPageNum(ctx, "page")
+	pageSize := resolveListPageSize(ctx, "attribute")
 
 	keyword := ctx.FormTrim("q")
 	dataType := ctx.FormTrim("data_type")
@@ -74,11 +67,7 @@ func AttributeList(ctx *context.Context) {
 
 	ctx.Data["PageIsODMAttributes"] = true
 
-	ctx.Data["Page"] = context.NewPagerBuilder(ctx).
-		TotalCount(total).
-		PerPageLimit(pageSize).
-		CurPage(page).
-		Build()
+	publishListPager(ctx, "attribute", total, page, pageSize)
 
 	ctx.HTML(http.StatusOK, tplAttributeList)
 }

@@ -91,11 +91,12 @@ func AdminSchemaList(ctx *context.Context) {
 	}
 	ctx.Data["Title"] = "分类 Schema"
 	ctx.Data["PageIsODMSchemas"] = true
-	ctx.Data["RequirementCategories"] = requirementCategories
-	ctx.Data["TaskCategories"] = taskCategories
-	ctx.Data["MaterialCategories"] = materialCategories
-	ctx.Data["ProductCategories"] = productCategories
-	ctx.Data["ProductVersionCategories"] = productVersionCategories
+	// Five tables share one page size; each keeps its own page parameter.
+	ctx.Data["RequirementCategories"], ctx.Data["RequirementPager"] = paginateList(ctx, "schema", "requirement_page", requirementCategories)
+	ctx.Data["TaskCategories"], ctx.Data["TaskPager"] = paginateList(ctx, "schema", "task_page", taskCategories)
+	ctx.Data["MaterialCategories"], ctx.Data["MaterialPager"] = paginateList(ctx, "schema", "material_page", materialCategories)
+	ctx.Data["ProductCategories"], ctx.Data["ProductPager"] = paginateList(ctx, "schema", "product_page", productCategories)
+	ctx.Data["ProductVersionCategories"], ctx.Data["ProductVersionPager"] = paginateList(ctx, "schema", "product_version_page", productVersionCategories)
 	ctx.HTML(http.StatusOK, tplAdminSchemaList)
 }
 

@@ -74,9 +74,8 @@
 				{{template "odm/components/list_empty" (dict "Icon" "octicon-people" "Title" "暂无客户" "Desc" "当前客户库暂无已启用的客户资料。")}}
 			{{end}}
 
-			{{/* base/paginate keeps every non-empty query parameter except page
-			     (Pagination.AddParamFromRequest), so the keyword survives paging. */}}
-			{{template "odm/components/list_pagination" .}}
+			{{/* 分页链接保留当前查询参数（关键字等），只替换 page。 */}}
+			{{template "odm/components/list_pagination" (dict "Pager" .ListPager "Label" "客户列表分页")}}
 		</section>
 	</div>
 </main>

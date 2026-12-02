@@ -25,16 +25,14 @@ const (
 )
 
 func RequirementList(ctx *context.Context) {
-	page := ctx.FormInt("page")
-	if page <= 0 {
-		page = 1
-	}
+	page := listPageNum(ctx, "page")
+	pageSize := resolveListPageSize(ctx, "requirement")
 	keyword := ctx.FormTrim("q")
 	status := ctx.FormTrim("status")
 	if status != "" && status != odm_model.RequirementStatusOpen && status != odm_model.RequirementStatusActive && status != odm_model.RequirementStatusClosed {
 		status = ""
 	}
-	items, total, err := odm_service.ListProjectRequirementsForUser(ctx, ctx.Doer, odm_model.RequirementListOptions{Keyword: keyword, Status: status, Page: page, PageSize: 20})
+	items, total, err := odm_service.ListProjectRequirementsForUser(ctx, ctx.Doer, odm_model.RequirementListOptions{Keyword: keyword, Status: status, Page: page, PageSize: pageSize})
 	if err != nil {
 		ctx.ServerErrorAuto(err)
 		return
@@ -49,8 +47,7 @@ func RequirementList(ctx *context.Context) {
 	ctx.Data["Keyword"] = keyword
 	ctx.Data["Status"] = status
 	ctx.Data["Total"] = total
-	ctx.Data["ListPaginationLabel"] = "工作事项列表分页"
-	ctx.Data["Page"] = context.NewPagerBuilder(ctx).TotalCount(total).PerPageLimit(20).CurPage(page).Build()
+	publishListPager(ctx, "requirement", total, page, pageSize)
 	rememberListQuery(ctx, "/odm/work-items", listReturnCookieWorkItems)
 	ctx.HTML(http.StatusOK, tplRequirementList)
 }
@@ -187,11 +184,8 @@ func RequirementDetail(ctx *context.Context) {
 		return
 	}
 	tab := normalizeRequirementTab(ctx.FormTrim("tab"))
-	page := ctx.FormInt("page")
-	if page <= 0 {
-		page = 1
-	}
-	const pageSize = 20
+	page := listPageNum(ctx, "page")
+	pageSize := resolveListPageSize(ctx, "requirement_detail")
 	followupTypes, err := odm_model.ListRequirementFollowupTypes(ctx, true)
 	if err != nil {
 		ctx.ServerErrorAuto(err)
@@ -248,6 +242,7 @@ func RequirementDetail(ctx *context.Context) {
 	ctx.Data["Project"] = project
 	ctx.Data["RequirementFollowupTypes"] = followupTypes
 	ctx.Data["Leads"] = leadViews
+	ctx.Data["LeadRows"], ctx.Data["LeadPager"] = paginateList(ctx, "requirement_detail", "lead_page", leadViews)
 	if len(leadViews) > 0 {
 		// The lead shown in the header and side column (PRD/SDD §24.7).
 		ctx.Data["PrimaryLead"] = leadViews[0]
@@ -265,6 +260,9 @@ func RequirementDetail(ctx *context.Context) {
 		return
 	}
 	ctx.Data["RequirementHeritage"] = heritage
+	if heritage != nil && heritage.IsChange {
+		ctx.Data["SkippedItems"], ctx.Data["SkippedPager"] = paginateList(ctx, "requirement_detail", "skipped_page", heritage.Skipped)
+	}
 	approval, err := odm_service.BusinessApprovalStatus(ctx, "requirement", item.ID, item.IsApproved)
 	if err != nil {
 		ctx.ServerErrorAuto(err)
@@ -335,7 +333,7 @@ func RequirementDetail(ctx *context.Context) {
 	ctx.Data["FollowupTotal"] = followupTotal
 	ctx.Data["LeadTotal"] = len(leadViews)
 	ctx.Data["Link"] = requirementPath(item.ID)
-	ctx.Data["Page"] = context.NewPagerBuilder(ctx).TotalCount(activeTotal).PerPageLimit(pageSize).CurPage(page).Build()
+	publishListPager(ctx, "requirement_detail", activeTotal, page, pageSize)
 	ctx.Data["CanAddRequirementTask"] = item.Status != odm_model.RequirementStatusClosed
 	agendaItems, err := odm_service.ListRequirementTasks(ctx, ctx.Doer, item)
 	if err != nil {

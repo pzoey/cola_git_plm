@@ -15,13 +15,10 @@ const tplOrderList templates.TplName = "odm/order_list"
 
 // OrderList shows orders the account may see through opportunity data scope.
 func OrderList(ctx *context.Context) {
-	page := ctx.FormInt("page")
-	if page <= 0 {
-		page = 1
-	}
+	page := listPageNum(ctx, "page")
+	pageSize := resolveListPageSize(ctx, "order")
 	keyword := ctx.FormTrim("q")
 	status := ctx.FormTrim("status")
-	const pageSize = 20
 
 	items, total, err := odm_service.ListVisibleOrderItems(ctx, ctx.Doer, keyword, status, page, pageSize)
 	if err != nil {
@@ -35,8 +32,7 @@ func OrderList(ctx *context.Context) {
 	ctx.Data["Total"] = total
 	ctx.Data["Keyword"] = keyword
 	ctx.Data["Status"] = status
-	ctx.Data["Page"] = context.NewPagerBuilder(ctx).TotalCount(total).PerPageLimit(pageSize).CurPage(page).Build()
-	ctx.Data["ListPaginationLabel"] = "订单列表分页"
+	publishListPager(ctx, "order", total, page, pageSize)
 	publishListTools(ctx, "order", "/odm/orders")
 	ctx.HTML(http.StatusOK, tplOrderList)
 }

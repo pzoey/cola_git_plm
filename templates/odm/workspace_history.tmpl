@@ -18,7 +18,7 @@
 			</p>
 		</div>
 		{{template "odm/product_workspace_history" .}}
-		{{template "base/paginate" .}}
+		{{template "odm/components/list_pagination" (dict "Pager" .ListPager "Label" "工程变更记录分页")}}
 	</div>
 </div>
 {{template "base/footer" .}}

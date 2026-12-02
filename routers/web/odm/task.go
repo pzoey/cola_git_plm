@@ -26,11 +26,8 @@ const (
 
 // FrontTaskList is the signed-in work-item list, sourced from odm_project_task.
 func FrontTaskList(ctx *context.Context) {
-	page := ctx.FormInt("page")
-	if page <= 0 {
-		page = 1
-	}
-	pageSize := 20
+	page := listPageNum(ctx, "page")
+	pageSize := resolveListPageSize(ctx, "task")
 	keyword := ctx.FormTrim("q")
 	scope := ctx.FormTrim("scope")
 	status := ctx.FormTrim("status")
@@ -70,12 +67,7 @@ func FrontTaskList(ctx *context.Context) {
 	ctx.Data["Scope"] = scope
 	ctx.Data["Status"] = status
 	ctx.Data["Total"] = total
-	ctx.Data["ListPaginationLabel"] = "任务列表分页"
-	ctx.Data["Page"] = context.NewPagerBuilder(ctx).
-		TotalCount(total).
-		PerPageLimit(pageSize).
-		CurPage(page).
-		Build()
+	publishListPager(ctx, "task", total, page, pageSize)
 	publishListTools(ctx, "task", "/odm/tasks", taskBatchActions()...)
 	rememberListQuery(ctx, "/odm/tasks", listReturnCookieTasks)
 	ctx.HTML(http.StatusOK, tplFrontTaskList)

@@ -90,11 +90,9 @@ func ProductWorkspaceHistory(ctx *context.Context) {
 	ctx.Data["CurrentVersion"] = version
 	ctx.Data["CurrentVersionID"] = versionID
 	ctx.Data["ProductID"] = productID
-	page := max(ctx.FormInt("page"), 1)
-	start := min((page-1)*20, len(items))
-	end := min(start+20, len(items))
-	ctx.Data["WorkspaceHistory"] = items[start:end]
-	ctx.Data["Page"] = context.NewPagerBuilder(ctx).TotalCount(int64(len(items))).PerPageLimit(20).CurPage(page).Build()
+	rows, pager := paginateList(ctx, "workspace_history", "page", items)
+	ctx.Data["WorkspaceHistory"] = rows
+	ctx.Data["ListPager"] = pager
 	ctx.HTML(http.StatusOK, "odm/workspace_history")
 }
 func ProductWorkspaceDetail(ctx *context.Context) {
@@ -161,6 +159,9 @@ func ProductWorkspaceDetail(ctx *context.Context) {
 	ctx.Data["MaterialDrafts"] = drafts
 	ctx.Data["FileChanges"] = files
 	ctx.Data["BOMChanges"] = bom
+	ctx.Data["FileRows"], ctx.Data["FilePager"] = paginateList(ctx, "workspace_detail", "file_page", files)
+	ctx.Data["BOMRows"], ctx.Data["BOMPager"] = paginateList(ctx, "workspace_detail", "bom_page", bom)
+	ctx.Data["DraftRows"], ctx.Data["DraftPager"] = paginateList(ctx, "workspace_detail", "draft_page", drafts)
 	ctx.Data["CanEditWorkspace"] = ctx.Doer.ID == w.OwnerUserID && odm_service.EnsureUserCanWriteProductVersion(ctx, ctx.Doer, w.ProductID, w.ProductVersionID) == nil
 	// 「进入工作区」只在确认打开的就是这一轮、且仍可办理时显示。
 	canEnter, err := isCurrentWorkspaceRound(ctx, ctx.Doer, w, version)

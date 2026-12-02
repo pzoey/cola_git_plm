@@ -1,8 +1,8 @@
-{{/* 列设置：个人显示偏好，保存在 user_setting，不登记按钮权限。固定列总是显示且排在最前，不能隐藏或移动。 */}}
+{{/* 列设置按钮只显示齿轮图标，名称写在 title 和 aria-label。个人显示偏好，保存在 user_setting，不登记按钮权限。固定列总是显示且排在最前，不能隐藏或移动。 */}}
 {{with .ListColumns}}
 {{$last := len .Choices}}
 <details class="odm-list-columns">
-	<summary class="ui tiny basic button">{{svg "octicon-columns" 14}} 列设置</summary>
+	<summary class="ui tiny basic icon button" title="列设置" aria-label="列设置">{{svg "octicon-gear" 14}}</summary>
 	<form class="odm-list-columns-panel" method="post" action="{{AppSubUrl}}/odm/list-columns/{{.Code}}" data-odm-columns>
 		{{$.CsrfTokenHtml}}
 		<input type="hidden" name="redirect_to" value="{{$.CurrentURL}}">

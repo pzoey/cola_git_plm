@@ -21,11 +21,8 @@ const (
 
 // FrontMaterialList is the signed-in material library list.
 func FrontMaterialList(ctx *context.Context) {
-	page := ctx.FormInt("page")
-	if page <= 0 {
-		page = 1
-	}
-	pageSize := 20
+	page := listPageNum(ctx, "page")
+	pageSize := resolveListPageSize(ctx, "material")
 	keyword := ctx.FormTrim("q")
 	inquiryStatus := ctx.FormTrim("inquiry_status")
 	if inquiryStatus != "" && !odm_model.ValidMaterialInquiryStatus(inquiryStatus) {
@@ -50,12 +47,7 @@ func FrontMaterialList(ctx *context.Context) {
 	ctx.Data["Materials"] = materials
 	ctx.Data["Keyword"] = keyword
 	ctx.Data["Total"] = total
-	ctx.Data["ListPaginationLabel"] = "物料列表分页"
-	ctx.Data["Page"] = context.NewPagerBuilder(ctx).
-		TotalCount(total).
-		PerPageLimit(pageSize).
-		CurPage(page).
-		Build()
+	publishListPager(ctx, "material", total, page, pageSize)
 	publishListTools(ctx, "material", "/odm/materials", materialBatchActions()...)
 	rememberListQuery(ctx, "/odm/materials", listReturnCookieMaterials)
 	ctx.HTML(http.StatusOK, tplFrontMaterialList)
@@ -86,7 +78,7 @@ func FrontMaterialDetail(ctx *context.Context) {
 	}
 	ctx.Data["Title"] = material.MaterialName
 	ctx.Data["Material"] = material
-	ctx.Data["Participations"] = participations
+	ctx.Data["Participations"], ctx.Data["ParticipationPager"] = paginateList(ctx, "material_detail", "participation_page", participations)
 	ctx.Data["MaterialAttributes"] = attributes
 	ctx.Data["MaterialExtView"] = odm_service.MaterialExtForDisplay(ctx, material)
 	files, err := odm_service.ListMaterialFiles(ctx, id, 0, 0)
@@ -112,7 +104,7 @@ func FrontMaterialDetail(ctx *context.Context) {
 		ctx.ServerErrorAuto(err)
 		return
 	}
-	ctx.Data["Inquiries"] = inquiries
+	ctx.Data["Inquiries"], ctx.Data["InquiryPager"] = paginateList(ctx, "material_detail", "inquiry_page", inquiries)
 	// 询价概况：进行中询价单取 ID 最大的一张；当前有效单价取 ID 最大的
 	// 已完成且有有效单价的询价单（与 T10 成本取价一致）。
 	var openInquiry, effectiveInquiry *odm_model.MaterialInquiry

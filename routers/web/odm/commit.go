@@ -231,6 +231,7 @@ func CommitWorkspace(ctx *context.Context) {
 	}
 
 	ctx.Data["BOMLines"] = bomLines
+	ctx.Data["BOMRows"], ctx.Data["BOMPager"] = paginateList(ctx, "commit_workspace", "bom_page", bomLines)
 	ctx.Data["BOMMaterials"] = materials
 
 	drafts, err := odm_service.WorkspaceMaterialDrafts(workspace)
@@ -250,6 +251,7 @@ func CommitWorkspace(ctx *context.Context) {
 	ctx.Data["LinkableTasks"] = tasks
 	ctx.Data["MaterialChangeCount"] = len(drafts)
 	ctx.Data["WorkspaceItems"] = workspaceItems
+	ctx.Data["ChangeRows"], ctx.Data["ChangePager"] = paginateList(ctx, "commit_workspace", "change_page", workspaceItems)
 	ctx.Data["FileChangeCount"] = len(changes)
 	ctx.Data["BOMChangeCount"] = len(bomPreview.Changes)
 	ctx.Data["ChangeCount"] = len(workspaceItems)

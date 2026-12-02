@@ -39,7 +39,7 @@
 					</tr>
 				</thead>
 				<tbody>
-					{{range $line := .BOMLines}}
+					{{range $line := .BOMRows}}
 					<tr{{if $line.PendingOperation}} class="odm-workspace-bom-pending"{{end}}>
 						<td><code>{{$line.MaterialCode}}</code></td>
 						<td>{{$line.MaterialName}}</td>
@@ -98,6 +98,7 @@
 			<div class="odm-workspace-bom-note">点击「新增物料」暂存第一条 BOM 明细。</div>
 		</div>
 	{{end}}
+	{{template "odm/components/list_pagination" (dict "Pager" .BOMPager "Label" "BOM 物料清单分页")}}
 
 </div>
 

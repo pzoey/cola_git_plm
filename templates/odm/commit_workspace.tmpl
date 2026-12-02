@@ -109,7 +109,7 @@
 						</tr>
 					</thead>
 					<tbody>
-						{{range $item := .WorkspaceItems}}
+						{{range $item := .ChangeRows}}
 						<tr>
 							<td>
 								{{if eq $item.Category "file"}}
@@ -179,6 +179,7 @@
 					</tbody>
 				</table>
 			</div>
+			{{template "odm/components/list_pagination" (dict "Pager" .ChangePager "Label" "待提交变更分页")}}
 		</div>
 
 		<div class="odm-workspace-section-heading"><span class="ui circular label">3</span><strong>提交或重新准备</strong></div>

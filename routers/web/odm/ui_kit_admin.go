@@ -52,11 +52,7 @@ func AdminUIKit(ctx *context.Context) {
 	ctx.Data["Keyword"] = ctx.FormTrim("q")
 	ctx.Data["Total"] = 45
 	page := max(ctx.FormInt("page"), 1)
-	ctx.Data["Page"] = context.NewPagerBuilder(ctx).
-		TotalCount(45).
-		PerPageLimit(10).
-		CurPage(page).
-		Build()
+	ctx.Data["ListPager"] = newListPager(ctx, "ui_kit", "page", 45, page, resolveListPageSize(ctx, "ui_kit"))
 
 	ctx.Data["UIKitTodos"] = []*odm_service.TodoItemView{
 		{Title: "确认样品包装方案", Href: "/-/admin/odm/ui-kit#odm-ui-kit-todo", Meta: "示例线索 · 示例客户 A", Status: "进行中", DueText: "截止 " + day(-2).Format("2006-01-02"), Overdue: true},

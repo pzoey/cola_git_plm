@@ -18,10 +18,6 @@ import (
 
 const tplListImport templates.TplName = "odm/list_import"
 
-// listPageSize is the page size of every common list; exporting the ticked
-// rows reloads the same page with the same filters.
-const listPageSize = 20
-
 // listLoader loads one page of a list with the filters of the request.
 type listLoader func(ctx *context.Context, page, pageSize int) (rows []any, ids []int64, total int64, err error)
 
@@ -138,7 +134,7 @@ func exportList(ctx *context.Context, code, listPath, title string, load listLoa
 		if page <= 0 {
 			page = 1
 		}
-		all, ids, _, err := load(ctx, page, listPageSize)
+		all, ids, _, err := load(ctx, page, resolveListPageSize(ctx, code))
 		if err != nil {
 			ctx.ServerErrorAuto(err)
 			return

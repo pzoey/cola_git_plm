@@ -91,6 +91,7 @@ func loadApprovalInstanceDetail(ctx *context.Context, instance *odm_model.Approv
 			view.CanReturn = true
 		}
 	}
+	ctx.Data["RecordRows"], ctx.Data["RecordPager"] = paginateList(ctx, "approval_detail", "record_page", view.Records)
 	return view, nil
 }
 
@@ -128,12 +129,11 @@ func attachRequirementApprovalHeritage(ctx *context.Context, view *approvalInsta
 // MyApprovalList renders the pending tasks of the current user plus the
 // submissions started by the current user.
 func MyApprovalList(ctx *context.Context) {
-	page := ctx.FormInt("page")
-	if page <= 0 {
-		page = 1
-	}
+	page := listPageNum(ctx, "page")
+	pendingPage := listPageNum(ctx, "pending_page")
+	pageSize := resolveListPageSize(ctx, "my_approval")
 
-	tasks, err := odm_model.ListApprovalTasksForUser(ctx, ctx.Doer.ID, 100)
+	tasks, pendingTotal, err := odm_model.ListApprovalTasksForUserPage(ctx, ctx.Doer.ID, pendingPage, pageSize)
 	if err != nil {
 		ctx.ServerErrorAuto(err)
 		return
@@ -141,7 +141,7 @@ func MyApprovalList(ctx *context.Context) {
 	submitted, total, err := odm_model.ListApprovalInstances(ctx, odm_model.ApprovalInstanceListOptions{
 		InitiatedBy: ctx.Doer.ID,
 		Page:        page,
-		PageSize:    20,
+		PageSize:    pageSize,
 	})
 	if err != nil {
 		ctx.ServerErrorAuto(err)
@@ -167,22 +167,15 @@ func MyApprovalList(ctx *context.Context) {
 		submittedRows = append(submittedRows, myApprovalInstanceRow{Instance: item, ObjectName: name})
 	}
 
-	pageURL := func(target int) string {
-		return setting.AppSubURL + "/-/approvals?page=" + strconv.Itoa(target)
-	}
+	ctx.Data["PendingPager"] = newListPager(ctx, "my_approval", "pending_page", pendingTotal, pendingPage, pageSize)
+	ctx.Data["SubmittedPager"] = newListPager(ctx, "my_approval", "page", total, page, pageSize)
 
 	ctx.Data["Title"] = "我的审批"
 	ctx.Data["PageIsODMApprovals"] = true
 	ctx.Data["Tasks"] = taskViews
 	ctx.Data["Submitted"] = submittedRows
 	ctx.Data["SubmittedTotal"] = total
-	ctx.Data["PendingCount"] = len(taskViews)
-	if page > 1 {
-		ctx.Data["PrevURL"] = pageURL(page - 1)
-	}
-	if int64(page*20) < total {
-		ctx.Data["NextURL"] = pageURL(page + 1)
-	}
+	ctx.Data["PendingCount"] = pendingTotal
 	ctx.HTML(http.StatusOK, tplMyApprovalList)
 }
 
@@ -388,11 +381,14 @@ func AdminApprovalDecide(ctx *context.Context) {
 
 // AdminApprovalFlowList lists the configured flow versions.
 func AdminApprovalFlowList(ctx *context.Context) {
-	items, total, err := odm_model.ListApprovalDefinitions(ctx, odm_model.ApprovalDefinitionListOptions{Page: 1, PageSize: 200})
+	page := listPageNum(ctx, "page")
+	pageSize := resolveListPageSize(ctx, "approval_flow")
+	items, total, err := odm_model.ListApprovalDefinitions(ctx, odm_model.ApprovalDefinitionListOptions{Page: page, PageSize: pageSize})
 	if err != nil {
 		ctx.ServerErrorAuto(err)
 		return
 	}
+	publishListPager(ctx, "approval_flow", total, page, pageSize)
 	names := odm_service.ApprovalObjectNameMap()
 	views := make([]*odm_service.ApprovalDefinitionView, 0, len(items))
 	for _, item := range items {

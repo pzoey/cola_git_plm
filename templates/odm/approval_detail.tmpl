@@ -212,7 +212,7 @@
 					</tr>
 				</thead>
 				<tbody>
-					{{range .Detail.Records}}
+					{{range .RecordRows}}
 					<tr>
 						<td>
 							{{if eq .Action "submit"}}提交
@@ -233,6 +233,7 @@
 					{{end}}
 				</tbody>
 			</table>
+			{{template "odm/components/list_pagination" (dict "Pager" .RecordPager "Label" "审批记录分页")}}
 		</div>
 	</div>
 </main>

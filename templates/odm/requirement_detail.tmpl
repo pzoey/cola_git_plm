@@ -209,12 +209,10 @@
 								</tbody>
 							</table>
 						</div>
-						{{if and .Page .Page.Paginator (gt .Page.Paginator.TotalPages 1)}}
-							<nav class="odm-project-pagination" aria-label="行动项分页">{{template "base/paginate" .}}</nav>
-						{{end}}
 					{{else}}
 						<div class="odm-empty"><div class="odm-empty-title">该工作事项还没有行动项</div><div class="odm-empty-desc">{{if .CanAddRequirementTask}}点击「添加行动项」安排第一项工作。{{else}}工作事项已关闭，不能再添加行动项。{{end}}</div></div>
 					{{end}}
+					{{template "odm/components/list_pagination" (dict "Pager" .ListPager "Label" "行动项分页")}}
 					<section class="tw-mt-4" id="odm-requirement-skipped" aria-labelledby="odm-requirement-skipped-title">
 						<div class="odm-panel-header"><h3 class="odm-panel-title" id="odm-requirement-skipped-title">已跳过的行动项</h3></div>
 						{{if and .RequirementHeritage .RequirementHeritage.IsChange}}
@@ -223,10 +221,11 @@
 								<table class="ui very basic table">
 									<thead><tr><th>行动项</th><th>跳过原因</th></tr></thead>
 									<tbody>
-										{{range .RequirementHeritage.Skipped}}<tr><td>{{if .Title}}{{.Title}}{{else}}{{.Key}}{{end}}</td><td>{{if .Reason}}{{.Reason}}{{else}}<span class="odm-requirement-empty">未记录原因</span>{{end}}</td></tr>{{end}}
+										{{range .SkippedItems}}<tr><td>{{if .Title}}{{.Title}}{{else}}{{.Key}}{{end}}</td><td>{{if .Reason}}{{.Reason}}{{else}}<span class="odm-requirement-empty">未记录原因</span>{{end}}</td></tr>{{end}}
 									</tbody>
 								</table>
 							</div>
+							{{template "odm/components/list_pagination" (dict "Pager" .SkippedPager "Label" "已跳过的行动项分页")}}
 							{{else}}
 							<p class="odm-requirement-empty">无跳过行动项</p>
 							{{end}}
@@ -245,7 +244,7 @@
 							<table class="ui very basic table">
 								<thead><tr><th>线索</th><th>产品品类</th><th>机会点</th><th>预计金额</th><th>转化概率</th><th>状态</th><th></th></tr></thead>
 								<tbody>
-									{{range $item := .Leads}}
+									{{range $item := .LeadRows}}
 										<tr>
 											<td><a href="{{AppSubUrl}}/odm/leads/{{$item.ID}}">{{$item.Name}}</a><div class="text grey tw-text-xs"><code>{{$item.LeadCode}}</code></div></td>
 											<td>{{if $item.ProductCategory}}{{$item.ProductCategory}}{{else}}未填写{{end}}</td>
@@ -266,6 +265,7 @@
 								</tbody>
 							</table>
 						</div>
+						{{template "odm/components/list_pagination" (dict "Pager" .LeadPager "Label" "所属线索分页")}}
 						{{if gt (len .Leads) 1}}<p class="text grey tw-text-xs tw-mt-2"><span class="ui mini orange label">多线索待确认</span> 历史工作事项关联了多条线索。每条工作事项只归属一条线索，请保留正确的一条并移除其余。</p>{{end}}
 					{{else}}<div class="odm-empty"><div class="odm-empty-title">该历史工作事项尚未归属线索（待确认）</div><div class="odm-empty-desc">请新建线索或归属到同一客户的已有线索，每条工作事项只归属一条线索。</div></div>{{end}}
 					{{if and .LinkableLeads ($.MenuNav.HasPerm "odm:requirement:lead-link")}}
@@ -357,9 +357,7 @@
 								<div class="odm-empty-desc">首次沟通后，可在上方记录沟通内容和下一步计划。</div>
 							</div>
 						{{end}}
-						{{if and .Page .Page.Paginator (gt .Page.Paginator.TotalPages 1)}}
-							<nav class="odm-project-pagination" aria-label="跟进记录分页">{{template "base/paginate" .}}</nav>
-						{{end}}
+						{{template "odm/components/list_pagination" (dict "Pager" .ListPager "Label" "跟进记录分页")}}
 					</div>
 				</div>
 				{{end}}

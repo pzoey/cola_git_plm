@@ -164,11 +164,8 @@ func readCustomerInput(ctx *context.Context) odm_service.CustomerInput {
 
 // FrontCustomerList is the signed-in customer library list.
 func FrontCustomerList(ctx *context.Context) {
-	page := ctx.FormInt("page")
-	if page <= 0 {
-		page = 1
-	}
-	pageSize := 20
+	page := listPageNum(ctx, "page")
+	pageSize := resolveListPageSize(ctx, "customer")
 	keyword := ctx.FormTrim("q")
 
 	customers, total, err := odm_service.ListCustomersForUser(ctx, ctx.Doer, odm_model.CustomerListOptions{
@@ -187,12 +184,7 @@ func FrontCustomerList(ctx *context.Context) {
 	ctx.Data["Customers"] = customers
 	ctx.Data["Keyword"] = keyword
 	ctx.Data["Total"] = total
-	ctx.Data["ListPaginationLabel"] = "客户列表分页"
-	ctx.Data["Page"] = context.NewPagerBuilder(ctx).
-		TotalCount(total).
-		PerPageLimit(pageSize).
-		CurPage(page).
-		Build()
+	publishListPager(ctx, "customer", total, page, pageSize)
 	publishListTools(ctx, "customer", "/odm/customers", customerBatchActions()...)
 	rememberListQuery(ctx, "/odm/customers", listReturnCookieCustomers)
 	ctx.HTML(http.StatusOK, tplCustomerList)
@@ -217,12 +209,17 @@ func FrontCustomerDetail(ctx *context.Context) {
 		ctx.ServerErrorAuto(err)
 		return
 	}
-	requirements, _, err := odm_service.ListProjectRequirementsForUser(ctx, ctx.Doer, odm_model.RequirementListOptions{CustomerID: customer.ID, Page: 1, PageSize: 20})
+	// All grids of the page share one personal page size; each grid keeps its
+	// own page parameter so paging one table leaves the others where they are.
+	pageSize := resolveListPageSize(ctx, "customer_detail")
+	requirementPage := listPageNum(ctx, "requirement_page")
+	requirements, requirementTotal, err := odm_service.ListProjectRequirementsForUser(ctx, ctx.Doer, odm_model.RequirementListOptions{CustomerID: customer.ID, Page: requirementPage, PageSize: pageSize})
 	if err != nil {
 		ctx.ServerErrorAuto(err)
 		return
 	}
-	leads, _, err := odm_service.ListLeadsForUser(ctx, ctx.Doer, odm_model.LeadListOptions{CustomerID: customer.ID, Page: 1, PageSize: 20})
+	leadPage := listPageNum(ctx, "lead_page")
+	leads, leadTotal, err := odm_service.ListLeadsForUser(ctx, ctx.Doer, odm_model.LeadListOptions{CustomerID: customer.ID, Page: leadPage, PageSize: pageSize})
 	if err != nil {
 		ctx.ServerErrorAuto(err)
 		return
@@ -231,27 +228,32 @@ func FrontCustomerDetail(ctx *context.Context) {
 	ctx.Data["Title"] = customer.CustomerName
 	ctx.Data["PageIsODMCustomers"] = true
 	ctx.Data["Customer"] = customer
-	ctx.Data["Projects"] = projects
+	ctx.Data["Projects"], ctx.Data["ProjectPager"] = paginateList(ctx, "customer_detail", "project_page", projects)
 	ctx.Data["Requirements"] = requirements
+	ctx.Data["RequirementPager"] = newListPager(ctx, "customer_detail", "requirement_page", requirementTotal, requirementPage, pageSize)
 	ctx.Data["Leads"] = odm_service.DecorateLeads(ctx, ctx.Doer, leads)
+	ctx.Data["LeadPager"] = newListPager(ctx, "customer_detail", "lead_page", leadTotal, leadPage, pageSize)
 	team, err := odm_service.GetCustomerTeamDisplay(ctx, customer)
 	if err != nil {
 		ctx.ServerErrorAuto(err)
 		return
 	}
 	ctx.Data["CustomerTeam"] = team
+	ctx.Data["TeamRows"], ctx.Data["TeamPager"] = paginateList(ctx, "customer_detail", "member_page", team.Members)
 	brands, err := odm_service.ListCustomerBrands(ctx, customer.ID)
 	if err != nil {
 		ctx.ServerErrorAuto(err)
 		return
 	}
 	ctx.Data["CustomerBrands"] = brands
+	ctx.Data["BrandRows"], ctx.Data["BrandPager"] = paginateList(ctx, "customer_detail", "brand_page", brands)
 	contacts, err := odm_service.ListCustomerContacts(ctx, customer.ID)
 	if err != nil {
 		ctx.ServerErrorAuto(err)
 		return
 	}
 	ctx.Data["CustomerContacts"] = contacts
+	ctx.Data["ContactRows"], ctx.Data["ContactPager"] = paginateList(ctx, "customer_detail", "contact_page", contacts)
 	for _, contact := range contacts {
 		if contact.IsPrimary {
 			ctx.Data["CustomerPrimaryContact"] = contact

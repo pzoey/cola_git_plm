@@ -21,8 +21,6 @@ const (
 	tplBrandEdit   templates.TplName = "odm/brand_edit"
 )
 
-const brandPageSize = 20
-
 func readBrandInput(ctx *context.Context) odm_service.BrandInput {
 	var customerID int64
 	if raw := ctx.FormTrim("customer_id"); raw != "" {
@@ -87,10 +85,8 @@ func loadBrandFormCustomers(ctx *context.Context, selectedID int64) bool {
 }
 
 func renderBrandListPage(ctx *context.Context) {
-	page := ctx.FormInt("page")
-	if page <= 0 {
-		page = 1
-	}
+	page := listPageNum(ctx, "page")
+	pageSize := resolveListPageSize(ctx, "brand")
 	keyword := ctx.FormTrim("q")
 	customerID := ctx.FormInt64("customer_id")
 	status := ctx.FormTrim("status")
@@ -103,7 +99,7 @@ func renderBrandListPage(ctx *context.Context) {
 		CustomerID: customerID,
 		Status:     status,
 		Page:       page,
-		PageSize:   brandPageSize,
+		PageSize:   pageSize,
 	})
 	if err != nil {
 		ctx.ServerErrorAuto(err)
@@ -127,11 +123,7 @@ func renderBrandListPage(ctx *context.Context) {
 	ctx.Data["PageIsODMBrands"] = true
 	ctx.Data["CanCreateBrand"] = odm_service.CanCreateBrand(ctx.Doer)
 	ctx.Data["CanManageBrand"] = odm_service.CanManageBrand(ctx.Doer)
-	ctx.Data["Page"] = context.NewPagerBuilder(ctx).
-		TotalCount(total).
-		PerPageLimit(brandPageSize).
-		CurPage(page).
-		Build()
+	publishListPager(ctx, "brand", total, page, pageSize)
 
 	rememberListQuery(ctx, "/odm/brands", listReturnCookieBrands)
 	ctx.HTML(http.StatusOK, tplBrandList)

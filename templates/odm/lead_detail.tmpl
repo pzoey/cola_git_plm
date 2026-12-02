@@ -64,12 +64,10 @@
 									</tbody>
 								</table>
 							</div>
-						{{if and .Page .Page.Paginator (gt .Page.Paginator.TotalPages 1)}}
-							<nav class="odm-project-pagination" aria-label="产品方案分页">{{template "base/paginate" .}}</nav>
-						{{end}}
 						{{else}}
 							<div class="odm-empty"><div class="odm-empty-title">暂无可查看的分支或配置版本</div><div class="odm-empty-desc">产品仓库还没有版本，或你不在任何版本团队中。</div></div>
 						{{end}}
+						{{template "odm/components/list_pagination" (dict "Pager" .ListPager "Label" "产品方案分页")}}
 						<h4 class="ui dividing header tw-mt-4">正式版本与已发布价格档</h4>
 						{{if .ProductPlan.Releases}}
 							{{range $release := .ProductPlan.Releases}}
@@ -132,12 +130,10 @@
 								</tbody>
 							</table>
 						</div>
-						{{if and .Page .Page.Paginator (gt .Page.Paginator.TotalPages 1)}}
-							<nav class="odm-project-pagination" aria-label="工作事项分页">{{template "base/paginate" .}}</nav>
-						{{end}}
 					{{else}}
 						<div class="odm-empty"><div class="odm-empty-title">暂无可查看的工作事项</div><div class="odm-empty-desc">点击「登记工作事项」，客户与机会点会从本线索自动带入。</div></div>
 					{{end}}
+					{{template "odm/components/list_pagination" (dict "Pager" .ListPager "Label" "工作事项分页")}}
 					{{if and .LinkableRequirements ($.MenuNav.HasPerm "odm:lead:requirement-link")}}
 						<details class="odm-project-maintenance tw-mt-3"><summary>归属历史工作事项（{{len .LinkableRequirements}} 条未归属线索）</summary>
 						<form class="ui form tw-mt-3" method="post" action="{{AppSubUrl}}/odm/leads/{{.Lead.ID}}/requirements">
@@ -181,12 +177,10 @@
 								</tbody>
 							</table>
 						</div>
-						{{if and .Page .Page.Paginator (gt .Page.Paginator.TotalPages 1)}}
-							<nav class="odm-project-pagination" aria-label="工作任务分页">{{template "base/paginate" .}}</nav>
-						{{end}}
 					{{else}}
 						<div class="odm-empty"><div class="odm-empty-title">暂无可查看的工作任务</div><div class="odm-empty-desc">登记工作事项并选择行动项模板后，生成的行动项会汇总到这里。</div></div>
 					{{end}}
+					{{template "odm/components/list_pagination" (dict "Pager" .ListPager "Label" "工作任务分页")}}
 				</div>
 				{{end}}
 
@@ -305,9 +299,7 @@
 						{{else}}
 							<div class="odm-empty"><div class="odm-empty-title">暂无进展记录</div><div class="odm-empty-desc">首次跟进后，线索状态将随进展记录一起更新。</div></div>
 						{{end}}
-						{{if and .Page .Page.Paginator (gt .Page.Paginator.TotalPages 1)}}
-							<nav class="odm-project-pagination" aria-label="进展记录分页">{{template "base/paginate" .}}</nav>
-						{{end}}
+						{{template "odm/components/list_pagination" (dict "Pager" .ListPager "Label" "进展记录分页")}}
 					</div>
 				</section>
 				</div>

@@ -89,7 +89,7 @@
 						</tbody>
 					</table>
 				</div>
-				{{template "odm/components/list_pagination" .}}
+				{{template "odm/components/list_pagination" (dict "Pager" .ListPager "Label" "线索列表分页")}}
 			{{else if or .Keyword .Status}}
 				{{template "odm/components/list_empty" (dict "Icon" "octicon-light-bulb" "Title" "没有找到匹配的线索" "Desc" "尝试调整关键词或筛选条件，也可以清除筛选查看全部可见线索。" "SecondaryHref" .ListClearURL "SecondaryLabel" "清除筛选条件")}}
 			{{else}}

@@ -102,11 +102,7 @@
 				</div>
 			{{end}}
 
-			{{if gt .Page.Paginator.TotalPages 1}}
-				<nav class="odm-project-pagination" aria-label="产品列表分页">
-					{{template "base/paginate" .}}
-				</nav>
-			{{end}}
+			{{template "odm/components/list_pagination" (dict "Pager" .ListPager "Label" "产品列表分页")}}
 		</section>
 	</div>
 </main>

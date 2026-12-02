@@ -84,21 +84,7 @@
       {{end}}
      </div>
     {{end}}
-    {{with .Page.Paginator}}
-     {{if gt .TotalPages 1}}
-      <nav class="odm-project-pagination" aria-label="来源产品分页">
-       <div class="ui borderless pagination menu">
-        {{if .HasPrevious}}<a class="item navigation" href="{{AppSubUrl}}/odm/products/new?mode={{$.WizardMode}}&amp;q={{$.Keyword}}&amp;page={{.Previous}}">上一页</a>{{end}}
-        {{range .Pages}}
-         {{if gt .Num 0}}
-          <a class="{{if .IsCurrent}}active {{end}}item" {{if not .IsCurrent}}href="{{AppSubUrl}}/odm/products/new?mode={{$.WizardMode}}&amp;q={{$.Keyword}}&amp;page={{.Num}}"{{end}}>{{.Num}}</a>
-         {{else}}<span class="disabled item">…</span>{{end}}
-        {{end}}
-        {{if .HasNext}}<a class="item navigation" href="{{AppSubUrl}}/odm/products/new?mode={{$.WizardMode}}&amp;q={{$.Keyword}}&amp;page={{.Next}}">下一页</a>{{end}}
-       </div>
-      </nav>
-     {{end}}
-    {{end}}
+    {{template "odm/components/list_pagination" (dict "Pager" .ListPager "Label" "来源产品分页")}}
    </section>
   {{end}}
  </div>
@@ -115,7 +101,6 @@
 .odm-product-wizard-page .odm-wizard-mode-action{margin-top:auto;padding-top:5px;color:var(--color-primary);font-weight:600;display:flex;align-items:center;gap:6px}
 .odm-product-wizard-page .odm-wizard-search{margin:0 16px 14px}
 .odm-product-wizard-page .odm-project-table-card{overflow:hidden}
-.odm-product-wizard-page .odm-project-pagination{padding:12px}
 .odm-product-wizard-page .odm-project-code{display:block;margin-top:5px;overflow-wrap:anywhere}
 @media(max-width:800px){.odm-product-wizard-page .odm-wizard-mode-grid{grid-template-columns:1fr}.odm-product-wizard-page .odm-wizard-mode-copy{min-height:0}.odm-product-wizard-page .odm-wizard-mode-card{padding:16px}}
 </style>

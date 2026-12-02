@@ -97,7 +97,7 @@
 				{{template "odm/components/list_empty" (dict "Icon" "octicon-list-unordered" "Title" "暂无分类" "Desc" "新增分类后可在产品和物料中选择。")}}
 			{{end}}
 
-			{{template "odm/components/list_pagination" (dict "Page" .Page "ListPaginationLabel" "分类列表分页")}}
+			{{template "odm/components/list_pagination" (dict "Pager" .ListPager "Label" "分类列表分页")}}
 		</section>
 	</div>
 </main>

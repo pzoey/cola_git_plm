@@ -317,6 +317,7 @@ func ProductChangeDetail(ctx *context.Context) {
 		return
 	}
 	ctx.Data["BOMChanges"] = bomChanges
+	ctx.Data["BOMRows"], ctx.Data["BOMPager"] = paginateList(ctx, "product_change_detail", "bom_page", bomChanges)
 	ctx.Data["BOMCount"] = len(bomChanges)
 	ctx.Data["HistoryURL"] = changeHistoryURL(productID, versionID, 1)
 	ctx.Data["ProductURL"] = fmt.Sprintf("%s/odm/products/%d", setting.AppSubURL, productID)

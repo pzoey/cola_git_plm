@@ -129,7 +129,7 @@
 					</tbody>
 				</table>
 			</div>
-			{{template "odm/components/list_pagination" .}}
+			{{template "odm/components/list_pagination" (dict "Pager" .ListPager "Label" "任务列表分页")}}
 		{{else if gt .Total 0}}
 			{{template "odm/components/list_empty" (dict "Icon" "octicon-checklist" "Title" "当前页没有任务" "Desc" "列表可能已更新，请返回第一页继续查看。" "SecondaryHref" .ListFirstPageURL "SecondaryLabel" "返回第一页")}}
 		{{else if .Keyword}}

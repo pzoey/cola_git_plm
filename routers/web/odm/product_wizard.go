@@ -59,7 +59,9 @@ func ProductWizard(ctx *context.Context) {
 			renderProductEvolution(ctx, productID, mode, nil, http.StatusOK)
 			return
 		}
-		products, total, err := odm_service.ListProducts(ctx, ctx.Doer, ctx.FormTrim("q"), max(ctx.FormInt("page"), 1), 20, "alphabetically")
+		wizardPage := listPageNum(ctx, "page")
+		wizardSize := resolveListPageSize(ctx, "product_wizard")
+		products, total, err := odm_service.ListProducts(ctx, ctx.Doer, ctx.FormTrim("q"), wizardPage, wizardSize, "alphabetically")
 		if err != nil {
 			ctx.ServerErrorAuto(err)
 			return
@@ -77,7 +79,7 @@ func ProductWizard(ctx *context.Context) {
 		ctx.Data["WizardMode"] = mode
 		ctx.Data["Products"] = products
 		ctx.Data["Keyword"] = ctx.FormTrim("q")
-		ctx.Data["Page"] = context.NewPagerBuilder(ctx).TotalCount(total).PerPageLimit(20).CurPage(max(ctx.FormInt("page"), 1)).Build()
+		publishListPager(ctx, "product_wizard", total, wizardPage, wizardSize)
 		ctx.HTML(http.StatusOK, "odm/product_wizard")
 	default:
 		ctx.NotFound()

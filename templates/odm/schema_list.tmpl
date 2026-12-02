@@ -35,6 +35,7 @@
 				{{end}}
 			</tbody>
 		</table>
+		{{template "odm/components/list_pagination" (dict "Pager" .RequirementPager "Label" "工作事项分类分页")}}
 
 		<h5 class="ui header">任务分类 <a class="tw-text-sm tw-font-normal" href="{{AppSubUrl}}/odm/task-types">维护分类</a></h5>
 		<table class="ui very basic table">
@@ -54,6 +55,7 @@
 				{{end}}
 			</tbody>
 		</table>
+		{{template "odm/components/list_pagination" (dict "Pager" .TaskPager "Label" "任务分类分页")}}
 
 		<h5 class="ui header">物料分类 Schema <a class="tw-text-sm tw-font-normal" href="{{AppSubUrl}}/odm/material-categories">维护共用分类</a></h5>
 		<table class="ui very basic table">
@@ -73,6 +75,7 @@
 				{{end}}
 			</tbody>
 		</table>
+		{{template "odm/components/list_pagination" (dict "Pager" .MaterialPager "Label" "物料分类 Schema 分页")}}
 
 		<h5 class="ui header">产品主档分类 Schema <a class="tw-text-sm tw-font-normal" href="{{AppSubUrl}}/odm/material-categories">维护共用分类</a></h5>
 		<table class="ui very basic table">
@@ -92,6 +95,7 @@
 				{{end}}
 			</tbody>
 		</table>
+		{{template "odm/components/list_pagination" (dict "Pager" .ProductPager "Label" "产品主档分类 Schema 分页")}}
 
 		<h5 class="ui header">产品版本分类 Schema <a class="tw-text-sm tw-font-normal" href="{{AppSubUrl}}/odm/material-categories">维护共用分类</a></h5>
 		<table class="ui very basic table">
@@ -111,6 +115,7 @@
 				{{end}}
 			</tbody>
 		</table>
+		{{template "odm/components/list_pagination" (dict "Pager" .ProductVersionPager "Label" "产品版本分类 Schema 分页")}}
 	</div>
 </div>
 </main>

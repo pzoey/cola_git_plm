@@ -58,7 +58,7 @@ func AdminProcessTemplateList(ctx *context.Context) {
 	}
 	ctx.Data["Title"] = "行动项模板"
 	ctx.Data["PageIsODMProcessTemplates"] = true
-	ctx.Data["Rows"] = rows
+	ctx.Data["Rows"], ctx.Data["ListPager"] = paginateList(ctx, "process_template", "page", rows)
 	ctx.HTML(http.StatusOK, tplAdminProcessTemplateList)
 }
 

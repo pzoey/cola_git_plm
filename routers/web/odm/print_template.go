@@ -39,7 +39,9 @@ func PrintTemplateList(ctx *context.Context) {
 		names[obj.Code] = obj.Name
 	}
 	ctx.Data["Title"] = "打印模板"
-	ctx.Data["PrintTemplates"] = items
+	rows, pager := paginateList(ctx, "print_template", "page", items)
+	ctx.Data["PrintTemplates"] = rows
+	ctx.Data["ListPager"] = pager
 	ctx.Data["PrintObjectNames"] = names
 	ctx.HTML(http.StatusOK, tplPrintTemplateList)
 }

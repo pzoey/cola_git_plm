@@ -103,7 +103,7 @@
 						</tbody>
 					</table>
 				</div>
-				{{template "odm/components/list_pagination" .}}
+				{{template "odm/components/list_pagination" (dict "Pager" .ListPager "Label" "机会点列表分页")}}
 			{{else if or .Keyword .Stage .Status}}
 				{{template "odm/components/list_empty" (dict "Icon" "octicon-project" "Title" "没有找到匹配的机会点" "Desc" "尝试调整关键词或筛选条件，也可以清除筛选查看全部可见机会点。" "SecondaryHref" .ListClearURL "SecondaryLabel" "清除筛选条件")}}
 			{{else}}

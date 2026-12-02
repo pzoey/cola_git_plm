@@ -236,6 +236,10 @@ func ProductDetail(ctx *context.Context) {
 	}
 
 	ctx.Data["BranchTasks"] = branchTasks
+	var detailPager *ListPager
+	if activeTab == "tasks" {
+		ctx.Data["TaskRows"], detailPager = paginateList(ctx, "product_detail", "page", branchTasks)
+	}
 	if currentVersion != nil {
 		history, err := odm_service.ProductWorkspaceHistory(ctx, ctx.Doer, currentVersion.ID)
 		if err != nil {
@@ -280,6 +284,7 @@ func ProductDetail(ctx *context.Context) {
 
 		ctx.Data["ProductTeam"] = team.Team
 		ctx.Data["ProductTeamMembers"] = team.Members
+		ctx.Data["ProductTeamRows"], detailPager = paginateList(ctx, "product_detail", "page", team.Members)
 		ctx.Data["ProductTeamSyncCheck"] = team.SyncCheck
 		ctx.Data["CanManageProductTeam"] = odm_service.EnsureUserCanManageProductTeam(ctx, ctx.Doer, currentVersion.ID) == nil
 	}
@@ -305,7 +310,7 @@ func ProductDetail(ctx *context.Context) {
 			ctx.ServerErrorAuto(err)
 			return
 		}
-		ctx.Data["BOMLines"] = bomLines
+		ctx.Data["BOMLines"], detailPager = paginateList(ctx, "product_detail", "page", bomLines)
 	}
 
 	// 成本与价格档（T10）：只读正式 BOM 与询价单有效单价，售价由系统计算。
@@ -347,11 +352,14 @@ func ProductDetail(ctx *context.Context) {
 		ctx.Data["HasPendingRelease"] = hasPendingRelease
 
 		if activeTab == "releases" {
-			if err := odm_service.FillReleaseCostSnapshots(ctx, releases); err != nil {
+			pageReleases, pager := paginateList(ctx, "product_detail", "page", releases)
+			detailPager = pager
+			if err := odm_service.FillReleaseCostSnapshots(ctx, pageReleases); err != nil {
 				ctx.ServerErrorAuto(err)
 				return
 			}
-			ctx.Data["ProductReleases"] = releases
+			ctx.Data["ProductReleases"] = pageReleases
+			ctx.Data["ProductReleaseTotal"] = len(releases)
 		}
 	}
 
@@ -363,6 +371,7 @@ func ProductDetail(ctx *context.Context) {
 		}
 	}
 
+	ctx.Data["ListPager"] = detailPager
 	ctx.HTML(http.StatusOK, templates.TplName("odm/product_detail"))
 }
 

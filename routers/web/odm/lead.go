@@ -28,16 +28,14 @@ func leadPath(id int64) string {
 }
 
 func LeadList(ctx *context.Context) {
-	page := ctx.FormInt("page")
-	if page <= 0 {
-		page = 1
-	}
+	page := listPageNum(ctx, "page")
+	pageSize := resolveListPageSize(ctx, "lead")
 	keyword := ctx.FormTrim("q")
 	status := ctx.FormTrim("status")
 	if status != "" && !odm_model.IsValidLeadStatus(status) {
 		status = ""
 	}
-	items, total, err := odm_service.ListLeadsForUser(ctx, ctx.Doer, odm_model.LeadListOptions{Keyword: keyword, Status: status, Page: page, PageSize: 20})
+	items, total, err := odm_service.ListLeadsForUser(ctx, ctx.Doer, odm_model.LeadListOptions{Keyword: keyword, Status: status, Page: page, PageSize: pageSize})
 	if err != nil {
 		ctx.ServerErrorAuto(err)
 		return
@@ -48,8 +46,7 @@ func LeadList(ctx *context.Context) {
 	ctx.Data["Keyword"] = keyword
 	ctx.Data["Status"] = status
 	ctx.Data["Total"] = total
-	ctx.Data["ListPaginationLabel"] = "线索列表分页"
-	ctx.Data["Page"] = context.NewPagerBuilder(ctx).TotalCount(total).PerPageLimit(20).CurPage(page).Build()
+	publishListPager(ctx, "lead", total, page, pageSize)
 	publishListTools(ctx, "lead", "/odm/leads", leadBatchActions()...)
 	rememberListQuery(ctx, "/odm/leads", listReturnCookieLeads)
 	ctx.HTML(http.StatusOK, tplLeadList)
@@ -265,11 +262,8 @@ func LeadDetail(ctx *context.Context) {
 	assignListReturnURL(ctx, "/odm/leads", listReturnCookieLeads)
 	ctx.Data["LeadBusinessStageLabel"] = leadStageLabel(ctx, view.Lead.BusinessStage)
 	tab := normalizeLeadTab(ctx.FormTrim("tab"))
-	page := ctx.FormInt("page")
-	if page <= 0 {
-		page = 1
-	}
-	const pageSize = 20
+	page := listPageNum(ctx, "page")
+	pageSize := resolveListPageSize(ctx, "lead_detail")
 
 	plan, err := odm_service.GetLeadProductPlan(ctx, ctx.Doer, view.Lead, page, pageSize)
 	if err != nil {
@@ -298,6 +292,7 @@ func LeadDetail(ctx *context.Context) {
 	}
 
 	activeTotal := plan.Total
+	var ordersPager *ListPager
 	switch tab {
 	case leadTabRequirements:
 		requirements, total, err := odm_service.ListLeadRequirements(ctx, ctx.Doer, view.Lead, page, pageSize)
@@ -345,7 +340,7 @@ func LeadDetail(ctx *context.Context) {
 			ctx.ServerErrorAuto(err)
 			return
 		}
-		ctx.Data["LeadOrders"] = orders
+		ctx.Data["LeadOrders"], ordersPager = paginateList(ctx, "lead_detail", "page", orders)
 		activeTotal = total
 	}
 
@@ -359,7 +354,11 @@ func LeadDetail(ctx *context.Context) {
 	ctx.Data["FollowupTotal"] = followupTotal
 	ctx.Data["OrderTotal"] = orderTotal
 	ctx.Data["Link"] = leadPath(id)
-	ctx.Data["Page"] = context.NewPagerBuilder(ctx).TotalCount(activeTotal).PerPageLimit(pageSize).CurPage(page).Build()
+	if ordersPager != nil {
+		ctx.Data["ListPager"] = ordersPager
+	} else {
+		publishListPager(ctx, "lead_detail", activeTotal, page, pageSize)
+	}
 	agendaTasks, _, err := odm_service.ListLeadTasks(ctx, ctx.Doer, view.Lead, 1, 20)
 	if err != nil {
 		ctx.ServerErrorAuto(err)

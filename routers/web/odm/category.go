@@ -25,17 +25,11 @@ const categoryListPath = "/odm/material-categories"
 
 // CategoryList renders the category list.
 func CategoryList(ctx *context.Context) {
-	page := ctx.FormInt("page")
-	if page <= 0 {
-		page = 1
-	}
+	page := listPageNum(ctx, "page")
 
 	categoryType := ctx.FormTrim("category_type")
 
-	pageSize := setting.UI.Admin.UserPagingNum
-	if pageSize <= 0 {
-		pageSize = 20
-	}
+	pageSize := resolveListPageSize(ctx, "category")
 
 	keyword := ctx.FormTrim("q")
 	status := ctx.FormTrim("status")
@@ -82,11 +76,7 @@ func CategoryList(ctx *context.Context) {
 	ctx.Data["CategoryType"] = categoryType
 	assignListFilterURLs(ctx, categoryListPath)
 
-	ctx.Data["Page"] = context.NewPagerBuilder(ctx).
-		TotalCount(total).
-		PerPageLimit(pageSize).
-		CurPage(page).
-		Build()
+	publishListPager(ctx, "category", total, page, pageSize)
 
 	ctx.HTML(http.StatusOK, tplCategoryList)
 }

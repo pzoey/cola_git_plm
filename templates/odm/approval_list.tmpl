@@ -47,6 +47,7 @@
 				</tbody>
 			</table>
 		</div>
+		{{template "odm/components/list_pagination" (dict "Pager" .PendingPager "Label" "待我审批分页")}}
 
 		<h4 class="ui top attached header" style="margin-top:24px;">我发起的</h4>
 		<div class="ui attached segment">
@@ -82,14 +83,8 @@
 					{{end}}
 				</tbody>
 			</table>
-
-			{{if or .PrevURL .NextURL}}
-			<div class="flex-text-block" style="justify-content:flex-end;margin-top:12px;">
-				{{if .PrevURL}}<a class="ui tiny button" href="{{.PrevURL}}">上一页</a>{{end}}
-				{{if .NextURL}}<a class="ui tiny button" href="{{.NextURL}}">下一页</a>{{end}}
-			</div>
-			{{end}}
 		</div>
+		{{template "odm/components/list_pagination" (dict "Pager" .SubmittedPager "Label" "我发起的分页")}}
 	</div>
 </main>
 

@@ -80,7 +80,7 @@
 						</tbody>
 					</table>
 				</div>
-				{{template "odm/components/list_pagination" .}}
+				{{template "odm/components/list_pagination" (dict "Pager" .ListPager "Label" "订单列表分页")}}
 			{{else if or .Keyword .Status}}
 				{{template "odm/components/list_empty" (dict "Icon" "octicon-credit-card" "Title" "没有符合条件的订单" "Desc" "尝试调整关键词或筛选条件，也可以清除筛选查看全部可见订单。" "SecondaryHref" (print AppSubUrl "/odm/orders") "SecondaryLabel" "清除筛选条件")}}
 			{{else}}

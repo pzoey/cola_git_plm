@@ -128,6 +128,8 @@
 		</table>
 	</div>
 
+	{{template "odm/components/list_pagination" (dict "Pager" .ListPager "Label" "属性列表分页")}}
+
 	<div class="ui bottom attached secondary segment">
 		<div class="flex-text-block" style="justify-content:space-between;">
 			<span>共 {{.Total}} 个属性</span>

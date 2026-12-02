@@ -196,6 +196,7 @@ func renderTaskDetail(ctx *context.Context, detail *odm_service.ProjectTaskDetai
 		history = []odm_service.WorkspaceHistoryItem{}
 	}
 	ctx.Data["WorkspaceHistory"] = history
+	ctx.Data["WorkspaceRows"], ctx.Data["ListPager"] = paginateList(ctx, "task_detail", "page", history)
 	ctx.HTML(http.StatusOK, tplTaskDetail)
 }
 
