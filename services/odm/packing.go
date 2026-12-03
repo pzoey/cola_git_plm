@@ -237,9 +237,17 @@ func packingCode(input string, product bool) (code, hash string, err error) {
 	return code, fmt.Sprintf("%x", sha256.Sum256([]byte(code))), nil
 }
 
-func packingUnitByHash(ctx context.Context, hash string) (*odm_model.PackingUnit, error) {
+// A task-scoped lookup can show history, preferring the current record.
+// Writes pass zero to check for a current record across all tasks.
+func packingUnitByHash(ctx context.Context, hash string, taskID int64) (*odm_model.PackingUnit, error) {
 	unit := new(odm_model.PackingUnit)
-	found, err := db.GetEngine(ctx).Where("code_hash = ?", hash).Get(unit)
+	query := db.GetEngine(ctx).Where("code_hash = ?", hash)
+	if taskID > 0 {
+		query.And("task_id = ?", taskID).Asc("returned").Desc("id")
+	} else {
+		query.And("return_key = 0")
+	}
+	found, err := query.Get(unit)
 	if err != nil || !found {
 		return nil, err
 	}
@@ -258,17 +266,17 @@ func packingUnitByID(ctx context.Context, id int64) (*odm_model.PackingUnit, err
 	return unit, nil
 }
 
-func LookupPackingUnit(ctx context.Context, input string) (*odm_model.PackingUnit, error) {
+func LookupPackingUnit(ctx context.Context, taskID int64, input string) (*odm_model.PackingUnit, error) {
 	_, hash, codeErr := packingCode(input, true)
 	if codeErr == nil {
-		unit, err := packingUnitByHash(ctx, hash)
+		unit, err := packingUnitByHash(ctx, hash, taskID)
 		if unit != nil || err != nil {
 			return unit, err
 		}
 	}
 	if strings.TrimSpace(input) != input {
 		if _, hash, err := packingCode(input, false); err == nil {
-			unit, err := packingUnitByHash(ctx, hash)
+			unit, err := packingUnitByHash(ctx, hash, taskID)
 			if err != nil || (unit != nil && unit.Kind != PackingProduct) {
 				return unit, err
 			}
@@ -295,7 +303,7 @@ func OpenPackingContainer(ctx context.Context, kind, input string, taskID int64)
 		if err != nil {
 			return err
 		}
-		container, err = packingUnitByHash(ctx, hash)
+		container, err = packingUnitByHash(ctx, hash, 0)
 		if err != nil {
 			return err
 		}
@@ -343,7 +351,7 @@ func AddPackingChild(ctx context.Context, taskID, parentID, actorID int64, input
 		if err != nil {
 			return err
 		}
-		child, err := packingUnitByHash(ctx, hash)
+		child, err := packingUnitByHash(ctx, hash, 0)
 		if err != nil {
 			return err
 		}
@@ -352,8 +360,6 @@ func AddPackingChild(ctx context.Context, taskID, parentID, actorID int64, input
 			return packingError("请扫描" + PackingKindLabel(kind) + "码")
 		case child != nil && child.TaskID != parent.TaskID:
 			return packingError("该编码不属于当前装箱任务")
-		case child != nil && child.Returned:
-			return packingError("该产品已退货，不能重新装入")
 		case child != nil && child.ParentID != 0:
 			return packingError("该编码已装入容器")
 		case child == nil && kind != PackingProduct:
@@ -380,7 +386,7 @@ func AddPackingChild(ctx context.Context, taskID, parentID, actorID int64, input
 	})
 }
 
-func ReturnPackingProduct(ctx context.Context, taskID, innerID, actorID int64, input string) error {
+func ReturnPackingProduct(ctx context.Context, taskID, innerID, actorID, productID int64, input string) error {
 	return packingWrite(ctx, func(ctx context.Context) error {
 		inner, err := packingUnitByID(ctx, innerID)
 		if err != nil {
@@ -392,18 +398,25 @@ func ReturnPackingProduct(ctx context.Context, taskID, innerID, actorID int64, i
 		if inner.Kind != PackingInner {
 			return packingError("退货时请先扫描内箱码")
 		}
-		unit, err := LookupPackingUnit(ctx, input)
+		var unit *odm_model.PackingUnit
+		if productID > 0 {
+			unit, err = packingUnitByID(ctx, productID)
+		} else {
+			var hash string
+			_, hash, err = packingCode(input, true)
+			if err != nil {
+				return err
+			}
+			unit, err = packingUnitByHash(ctx, hash, 0)
+		}
 		if err != nil {
 			return err
 		}
-		if unit.Kind != PackingProduct || unit.ParentID != inner.ID {
-			return packingError("该产品不在当前内箱")
+		if unit == nil || unit.Kind != PackingProduct || unit.ParentID != inner.ID || unit.Returned {
+			return packingError("当前内箱没有该产品的有效装箱记录")
 		}
-		if unit.Returned {
-			return packingError("该产品已退货")
-		}
-		_, err = db.GetEngine(ctx).ID(unit.ID).Cols("returned", "returned_at", "returned_by").
-			Update(&odm_model.PackingUnit{Returned: true, ReturnedAt: time.Now(), ReturnedBy: actorID})
+		_, err = db.GetEngine(ctx).ID(unit.ID).Cols("return_key", "returned", "returned_at", "returned_by").
+			Update(&odm_model.PackingUnit{ReturnKey: unit.ID, Returned: true, ReturnedAt: time.Now(), ReturnedBy: actorID})
 		return err
 	})
 }

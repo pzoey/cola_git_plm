@@ -61,13 +61,14 @@ func TestPackingTraceability(t *testing.T) {
 
 	task.ValidTo = "2029-12-03"
 	require.NoError(t, SavePackingTask(ctx, task))
-	require.NoError(t, ReturnPackingProduct(ctx, task.ID, inner.ID, 2, "product-1"))
-	require.ErrorContains(t, AddPackingChild(ctx, task.ID, inner.ID, 1, "product-1"), "已退货")
+	require.ErrorContains(t, AddPackingChild(ctx, other.ID, otherInner.ID, 1, "product-1"), "不属于当前装箱任务")
+	require.NoError(t, ReturnPackingProduct(ctx, task.ID, inner.ID, 2, 0, "product-1"))
+	require.ErrorContains(t, ReturnPackingProduct(ctx, task.ID, inner.ID, 2, 0, "product-1"), "有效装箱记录")
 	require.NoError(t, AddPackingChild(ctx, task.ID, inner.ID, 1, "product-3"))
 	require.ErrorContains(t, DeleteEmptyPackingContainer(ctx, inner.ID), "不能删除")
 	require.ErrorContains(t, DeletePackingTask(ctx, task.ID), "已有包装记录")
 
-	product, err := LookupPackingUnit(ctx, "product-1")
+	product, err := LookupPackingUnit(ctx, task.ID, "product-1")
 	require.NoError(t, err)
 	require.True(t, product.Returned)
 	require.EqualValues(t, 2, product.ReturnedBy)
@@ -99,6 +100,40 @@ func TestPackingTraceability(t *testing.T) {
 	require.NoError(t, err)
 	require.EqualValues(t, 1, total)
 	require.True(t, rows[0].Returned)
+
+	exportRows, exportTotal, err := ListPackingExportRows(ctx, task.OrderNumber, "product-1", 1)
+	require.NoError(t, err)
+	require.Zero(t, exportTotal)
+	require.Empty(t, exportRows)
+
+	require.NoError(t, AddPackingChild(ctx, other.ID, otherInner.ID, 3, "product-1"))
+	repacked, err := LookupPackingUnit(ctx, other.ID, "product-1")
+	require.NoError(t, err)
+	require.NotEqual(t, product.ID, repacked.ID)
+	require.False(t, repacked.Returned)
+	history, err := LookupPackingUnit(ctx, task.ID, "product-1")
+	require.NoError(t, err)
+	require.Equal(t, product.ID, history.ID)
+	require.ErrorContains(t, ReturnPackingProduct(ctx, task.ID, inner.ID, 2, 0, "product-1"), "有效装箱记录")
+	require.NoError(t, ReturnPackingProduct(ctx, other.ID, otherInner.ID, 4, repacked.ID, ""))
+	require.NoError(t, AddPackingChild(ctx, other.ID, otherInner.ID, 3, "product-1"))
+	require.ErrorContains(t, ReturnPackingProduct(ctx, other.ID, otherInner.ID, 4, repacked.ID, ""), "有效装箱记录")
+	current, err := LookupPackingUnit(ctx, other.ID, "product-1")
+	require.NoError(t, err)
+	require.NotEqual(t, repacked.ID, current.ID)
+	require.False(t, current.Returned)
+
+	rows, total, err = ListPackingRows(ctx, task.OrderNumber, "product-1", 1, 20)
+	require.NoError(t, err)
+	require.EqualValues(t, 3, total)
+	require.Len(t, rows, 3)
+	require.True(t, rows[1].Returned)
+	require.True(t, rows[2].Returned)
+	exportRows, exportTotal, err = ListPackingExportRows(ctx, task.OrderNumber, "product-1", 1)
+	require.NoError(t, err)
+	require.EqualValues(t, 1, exportTotal)
+	require.Len(t, exportRows, 1)
+	require.Equal(t, current.ID, exportRows[0].ID)
 }
 
 func TestPackingConcurrentFinalSlot(t *testing.T) {

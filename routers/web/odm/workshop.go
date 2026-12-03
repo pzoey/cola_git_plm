@@ -160,7 +160,7 @@ func ProductionAssistantScan(ctx *context.Context) {
 			id = unit.ID
 		}
 	case "lookup", "open_return":
-		unit, lookupErr := odm_service.LookupPackingUnit(ctx, code)
+		unit, lookupErr := odm_service.LookupPackingUnit(ctx, taskID, code)
 		err = lookupErr
 		if err == nil {
 			id = unit.ID
@@ -173,7 +173,7 @@ func ProductionAssistantScan(ctx *context.Context) {
 		err = odm_service.AddPackingChild(ctx, taskID, id, ctx.Doer.ID, code)
 	case "return":
 		mode = "return"
-		err = odm_service.ReturnPackingProduct(ctx, taskID, id, ctx.Doer.ID, code)
+		err = odm_service.ReturnPackingProduct(ctx, taskID, id, ctx.Doer.ID, 0, code)
 	default:
 		ctx.JSON(http.StatusBadRequest, map[string]string{"error": "未知的扫码操作"})
 		return

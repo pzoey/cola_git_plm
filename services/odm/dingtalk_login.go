@@ -102,7 +102,7 @@ func ResolveDingTalkLoginUser(ctx context.Context, code string) (*user_model.Use
 		return nil, fmt.Errorf("钉钉账号已停用或已离职，无法登录")
 	}
 	if employee.PLMUserID == nil || *employee.PLMUserID <= 0 {
-		return nil, fmt.Errorf("该钉钉账号尚未绑定 PLM 用户，无法登录（系统不会自动绑定）")
+		return nil, fmt.Errorf("该钉钉账号尚未绑定业务系统账号，无法登录，请联系管理员。")
 	}
 	user, err := user_model.GetUserByID(ctx, *employee.PLMUserID)
 	if err != nil || user == nil {

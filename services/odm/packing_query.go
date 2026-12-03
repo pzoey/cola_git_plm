@@ -119,8 +119,19 @@ func PackingOrderNumbers(ctx context.Context) ([]string, error) {
 }
 
 func ListPackingRows(ctx context.Context, orderNumber, keyword string, page, size int) ([]PackingRow, int64, error) {
+	return listPackingRows(ctx, orderNumber, keyword, page, size, true)
+}
+
+func ListPackingExportRows(ctx context.Context, orderNumber, keyword string, limit int) ([]PackingRow, int64, error) {
+	return listPackingRows(ctx, orderNumber, keyword, 1, limit, false)
+}
+
+func listPackingRows(ctx context.Context, orderNumber, keyword string, page, size int, includeReturned bool) ([]PackingRow, int64, error) {
 	where := " WHERE 1 = 1"
 	args := make([]any, 0, 8)
+	if !includeReturned {
+		where += " AND u.returned = FALSE"
+	}
 	if orderNumber = strings.TrimSpace(orderNumber); orderNumber != "" {
 		where += ` AND (LOWER(COALESCE(t.order_number, o.order_number)) = LOWER(?)
 			OR (u.task_id = 0 AND u.kind = 'pallet' AND EXISTS (

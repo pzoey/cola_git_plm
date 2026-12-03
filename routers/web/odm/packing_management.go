@@ -121,7 +121,7 @@ func PackingManagement(ctx *context.Context) {
 }
 
 func PackingExport(ctx *context.Context) {
-	items, total, err := odm_service.ListPackingRows(ctx, ctx.FormTrim("order"), ctx.FormTrim("q"), 1, listExportMax)
+	items, total, err := odm_service.ListPackingExportRows(ctx, ctx.FormTrim("order"), ctx.FormTrim("q"), listExportMax)
 	if err != nil {
 		ctx.ServerErrorAuto(err)
 		return
@@ -166,15 +166,7 @@ func PackingManagementWrite(ctx *context.Context) {
 	case "load":
 		err = odm_service.AddPackingChild(ctx, taskID, id, ctx.Doer.ID, code)
 	case "return":
-		if productID := ctx.FormInt64("product_id"); productID > 0 {
-			var product *odm_service.PackingRow
-			product, err = odm_service.PackingDetail(ctx, productID)
-			if err != nil {
-				break
-			}
-			code = product.Code
-		}
-		err = odm_service.ReturnPackingProduct(ctx, taskID, id, ctx.Doer.ID, code)
+		err = odm_service.ReturnPackingProduct(ctx, taskID, id, ctx.Doer.ID, ctx.FormInt64("product_id"), code)
 	default:
 		ctx.HTTPError(http.StatusBadRequest)
 		return

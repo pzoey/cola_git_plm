@@ -46,11 +46,13 @@ type PackingTask struct {
 func (PackingTask) TableName() string { return "odm_packing_task" }
 
 // PackingUnit represents a pallet, outer box, inner box, or scanned product.
-// A returned product retains its parent and unique code for traceability.
+// A returned product retains its parent and original code for traceability.
 type PackingUnit struct {
-	ID          int64  `xorm:"pk autoincr"`
-	Code        string `xorm:"VARCHAR(512) NOT NULL"`
-	CodeHash    string `xorm:"CHAR(64) NOT NULL UNIQUE"`
+	ID       int64  `xorm:"pk autoincr"`
+	Code     string `xorm:"VARCHAR(512) NOT NULL"`
+	CodeHash string `xorm:"CHAR(64) NOT NULL unique(code_return)"`
+	// ReturnKey is zero for current records and the row ID for returned records.
+	ReturnKey   int64  `xorm:"NOT NULL DEFAULT 0 unique(code_return)"`
 	Kind        string `xorm:"VARCHAR(16) NOT NULL"`
 	ParentID    int64  `xorm:"NOT NULL DEFAULT 0 INDEX"`
 	Capacity    int    `xorm:"NOT NULL DEFAULT 0"`
