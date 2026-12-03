@@ -170,7 +170,8 @@
 
 				{{if eq .ActiveTab "tasks"}}
 				<div class="ui bottom attached segment" id="odm-requirement-tasks">
-					<div class="odm-panel-header"><h2 class="odm-panel-title" id="odm-requirement-tasks-title">工作任务</h2>{{if and .CanAddRequirementTask ($.MenuNav.HasPerm "odm:task:add")}}<a class="ui primary button" href="{{AppSubUrl}}/odm/tasks/new?requirement_id={{.Requirement.ID}}">{{svg "octicon-plus"}} 添加工作任务</a>{{end}}</div>
+					{{if and .CanAddRequirementTask ($.MenuNav.HasPerm "odm:task:add")}}{{if .RequirementTaskTypes}}{{template "odm/task_create_modal" .}}{{end}}{{end}}
+					<div class="odm-panel-header"><h2 class="odm-panel-title" id="odm-requirement-tasks-title">工作任务</h2>{{if and .CanAddRequirementTask ($.MenuNav.HasPerm "odm:task:add")}}{{if .RequirementTaskTypes}}<button class="ui primary button" type="button" data-open-requirement-task-dialog>{{svg "octicon-plus"}} 添加工作任务</button>{{else}}<span class="text grey tw-text-sm">当前工作事项分类尚未配置可用的任务分类</span>{{end}}{{end}}</div>
 					<p class="text grey tw-text-sm">手工添加的工作任务先提交「工作任务」审批；审批通过后保持「计划中」，不会进入处理人的待办。确认负责人、时间及启动条件后，再「正式下达」进入处理人的待办。模板自动生成的任务不重复发起工作任务审批。</p>
 					{{if .RequirementTasks}}
 						<div class="odm-table-wrap">
