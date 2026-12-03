@@ -23,6 +23,21 @@
 	{{template "admin/odm/dingtalk_sync" .}}
 
 	<div class="ui segment">
+		<h2 class="ui small header">钉钉工作通知</h2>
+		<p>此开关独立控制 ColaFlow 工作任务事件是否发送到钉钉，不影响钉钉登录、通讯录同步及系统站内通知。默认关闭。</p>
+		<form method="post" action="{{AppSubUrl}}/-/admin/odm/dingtalk/task-notifications" class="ui form">
+			{{.CsrfTokenHtml}}
+			<div class="field">
+				<div class="ui checkbox">
+					<input type="checkbox" name="enabled" value="true" {{if .DingTalkTaskNoticeEnabled}}checked{{end}}>
+					<label>启用钉钉工作任务通知（正式下达、处理人改派、关键计划变更）</label>
+				</div>
+			</div>
+			<button class="ui primary button" type="submit">保存通知设置</button>
+			<span class="text grey">{{if .DingTalkTaskNoticeEnabled}}当前已开启{{else}}当前已关闭{{end}}</span>
+		</form>
+	</div>
+	<div class="ui segment">
 		<h2 class="ui small header">任务通知失败记录</h2>
 		{{template "base/alert" .}}
 		<p>正式下达、改派和关键计划变更会在业务成功后发送钉钉工作通知。发送失败不回滚业务。未绑定或账号不可用会记为「已跳过」。失败记录按 1、5、15、30 分钟自动重试，最多 5 次（含首次），也可在此手工重试。发送工作通知必须配置 AgentId，并在钉钉应用开通企业内工作通知权限。</p>
