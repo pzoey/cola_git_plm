@@ -10,9 +10,9 @@
     "additionalProperties": false,
     "required": [],
     "properties": {
-      "dosage_form": {"title": "剂型", "x-control": "select", "type": "string", "enum": ["cream", "lotion", "serum", "toner", "gel", "powder", "other"], "x-enum-labels": ["膏霜", "乳液", "精华", "水剂", "啫喱", "粉类", "其他"]},
-      "efficacy_claims": {"title": "功效宣称", "x-control": "multi_select", "type": "array", "uniqueItems": true, "items": {"type": "string", "enum": ["moisturizing", "whitening", "anti_wrinkle", "sunscreen", "repair", "cleansing"]}, "x-enum-labels": ["保湿", "美白", "抗皱", "防晒", "修护", "清洁"]},
-      "filing_category": {"title": "备案类别", "x-control": "select", "type": "string", "enum": ["general", "special"], "x-enum-labels": ["普通化妆品", "特殊化妆品"]},
+      "dosage_form": {"x-dictionary": "cosmetics_dosage_form", "title": "剂型", "x-control": "select", "type": "string", "enum": ["cream", "lotion", "serum", "toner", "gel", "powder", "other"], "x-enum-labels": ["膏霜", "乳液", "精华", "水剂", "啫喱", "粉类", "其他"]},
+      "efficacy_claims": {"x-dictionary": "cosmetics_efficacy_claim", "title": "功效宣称", "x-control": "multi_select", "type": "array", "uniqueItems": true, "items": {"type": "string", "enum": ["moisturizing", "whitening", "anti_wrinkle", "sunscreen", "repair", "cleansing"]}, "x-enum-labels": ["保湿", "美白", "抗皱", "防晒", "修护", "清洁"]},
+      "filing_category": {"x-dictionary": "cosmetics_filing_category", "title": "备案类别", "x-control": "select", "type": "string", "enum": ["general", "special"], "x-enum-labels": ["普通化妆品", "特殊化妆品"]},
       "reference_url": {"title": "参考链接", "x-control": "url", "type": "string", "description": "竞品或客户参考页面，须以 http:// 或 https:// 开头"}
     }
   }

@@ -420,15 +420,22 @@ func ColumnUserOptions(ctx context.Context) []SchemaOption {
 func init() {
 	enabled := optionSource("enabled_status")
 
+	registerCustomerDictionarySources()
 	RegisterObjectColumns("customer",
 		objCol("customer_code", "客户编码", odm_model.ColumnFieldText, colFilter|colSort),
 		objCol("customer_name", "客户名称", odm_model.ColumnFieldText, colFilter|colSort),
-		objCol("country", "国家 / 地区", odm_model.ColumnFieldText, colFilter|colNull),
+		objCol("country", "国家 / 地区", odm_model.ColumnFieldEnum, colFilter|colNull, optionSource("country_region")),
 		objCol("address", "地址", odm_model.ColumnFieldText, colFilter|colNull),
 		objCol("customer_type", "客户类型", odm_model.ColumnFieldText, colFilter|colNull),
 		objCol("cooperation_status", "合作状态", odm_model.ColumnFieldText, colFilter|colNull),
-		objCol("market", "市场", odm_model.ColumnFieldText, colFilter|colNull),
+		objCol("market", "所属市场", odm_model.ColumnFieldEnum, colFilter|colNull, optionSource("market_region")),
 		objCol("scale", "规模", odm_model.ColumnFieldText, colFilter|colNull),
+		objCol("customer_group", "客户群组", odm_model.ColumnFieldEnum, colFilter|colNull, optionSource("customer_group")),
+		objCol("customer_grade", "客户级别", odm_model.ColumnFieldEnum, colFilter|colNull, optionSource("customer_grade")),
+		objCol("customer_source", "客户来源", odm_model.ColumnFieldEnum, colFilter|colNull, optionSource("customer_source")),
+		objCol("customer_nature", "客户性质", odm_model.ColumnFieldEnum, colFilter|colNull, optionSource("customer_nature")),
+		objCol("industry", "行业", odm_model.ColumnFieldEnum, colFilter|colNull, optionSource("customer_industry")),
+		objCol("website", "公司网址", odm_model.ColumnFieldText, colFilter|colNull),
 		objCol("owner_id", "负责人", odm_model.ColumnFieldUser, colFilter),
 		objCol("status", "状态", odm_model.ColumnFieldEnum, colFilter, enabled),
 		objCol("created_at", "创建时间", odm_model.ColumnFieldDatetime, colFilter|colSort),

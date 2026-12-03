@@ -78,20 +78,21 @@ func SchemaControlLabel(control string) string {
 }
 
 const (
-	schemaDialect         = "https://json-schema.org/draft/2020-12/schema"
-	schemaMaxBytes        = 60000
-	schemaMaxFields       = 100
-	schemaMaxOptions      = 200
-	schemaMaxLabelRunes   = 100
-	schemaMaxDescRunes    = 500
-	schemaMaxOptionRunes  = 100
-	schemaDefaultTextMax  = 500
-	schemaDefaultAreaMax  = 5000
-	schemaHardTextMax     = 20000
-	schemaDefaultURLMax   = 2000
-	schemaMaxUnitRunes    = 20
-	schemaDatetimeLayout  = "2006-01-02T15:04"
-	schemaDatetimeLayoutS = "2006-01-02T15:04:05"
+	schemaDialect              = "https://json-schema.org/draft/2020-12/schema"
+	schemaMaxBytes             = 60000
+	schemaMaxFields            = 100
+	schemaMaxOptions           = 200
+	schemaMaxDictionaryOptions = 1000
+	schemaMaxLabelRunes        = 100
+	schemaMaxDescRunes         = 500
+	schemaMaxOptionRunes       = 100
+	schemaDefaultTextMax       = 500
+	schemaDefaultAreaMax       = 5000
+	schemaHardTextMax          = 20000
+	schemaDefaultURLMax        = 2000
+	schemaMaxUnitRunes         = 20
+	schemaDatetimeLayout       = "2006-01-02T15:04"
+	schemaDatetimeLayoutS      = "2006-01-02T15:04:05"
 )
 
 var schemaKeyPattern = regexp.MustCompile(`^[a-z][a-z0-9_]{0,63}$`)
@@ -322,9 +323,9 @@ func parseSchemaField(key string, raw json.RawMessage, errs *SchemaErrors) *Sche
 	case SchemaControlBoolean:
 		expectType = "boolean"
 	case SchemaControlSelect:
-		allowed["enum"], allowed["x-enum-labels"] = true, true
+		allowed["enum"], allowed["x-enum-labels"], allowed[schemaDictionaryKeyword] = true, true, true
 	case SchemaControlMultiSelect:
-		allowed["items"], allowed["uniqueItems"], allowed["x-enum-labels"], allowed["minItems"], allowed["maxItems"] = true, true, true, true, true
+		allowed["items"], allowed["uniqueItems"], allowed["x-enum-labels"], allowed["minItems"], allowed["maxItems"], allowed[schemaDictionaryKeyword] = true, true, true, true, true, true
 		expectType = "array"
 	}
 	for _, name := range sortedRawKeys(props) {
@@ -354,6 +355,15 @@ func parseSchemaField(key string, raw json.RawMessage, errs *SchemaErrors) *Sche
 	}
 	if value, ok := props["x-placeholder"]; ok {
 		field.Placeholder = decodeSchemaText(value, key+".x-placeholder", schemaMaxLabelRunes, errs)
+	}
+
+	optionLimit := schemaMaxOptions
+	if value, ok := props[schemaDictionaryKeyword]; ok {
+		var code string
+		if json.Unmarshal(value, &code) != nil || !dictionaryCodePattern.MatchString(code) {
+			*errs = append(*errs, prefix+"x-dictionary 必须为有效的字典编码")
+		}
+		optionLimit = schemaMaxDictionaryOptions
 	}
 
 	switch field.Control {
@@ -390,7 +400,7 @@ func parseSchemaField(key string, raw json.RawMessage, errs *SchemaErrors) *Sche
 			*errs = append(*errs, fmt.Sprintf("%s控件 %s 必须声明 format: %q", prefix, field.Control, want))
 		}
 	case SchemaControlSelect:
-		field.Options = decodeSchemaOptions(props["enum"], props["x-enum-labels"], prefix, errs)
+		field.Options = decodeSchemaOptions(props["enum"], props["x-enum-labels"], prefix, optionLimit, errs)
 	case SchemaControlMultiSelect:
 		var items map[string]json.RawMessage
 		if err := json.Unmarshal(props["items"], &items); err != nil {
@@ -410,7 +420,7 @@ func parseSchemaField(key string, raw json.RawMessage, errs *SchemaErrors) *Sche
 		if json.Unmarshal(props["uniqueItems"], &unique) != nil || !unique {
 			*errs = append(*errs, prefix+"多选控件必须声明 uniqueItems: true")
 		}
-		field.Options = decodeSchemaOptions(items["enum"], props["x-enum-labels"], prefix, errs)
+		field.Options = decodeSchemaOptions(items["enum"], props["x-enum-labels"], prefix, optionLimit, errs)
 		field.MinItems = decodeSchemaInt(props, "minItems", prefix, errs)
 		field.MaxItems = decodeSchemaInt(props, "maxItems", prefix, errs)
 		if field.MinItems != nil && field.MaxItems != nil && *field.MinItems > *field.MaxItems {
@@ -486,14 +496,14 @@ func decodeSchemaFloat(props map[string]json.RawMessage, name, prefix string, er
 	return &value
 }
 
-func decodeSchemaOptions(enumRaw, labelsRaw json.RawMessage, prefix string, errs *SchemaErrors) []SchemaOption {
+func decodeSchemaOptions(enumRaw, labelsRaw json.RawMessage, prefix string, optionLimit int, errs *SchemaErrors) []SchemaOption {
 	var values []string
 	if len(enumRaw) == 0 || json.Unmarshal(enumRaw, &values) != nil || len(values) == 0 {
 		*errs = append(*errs, prefix+"选项 enum 必须是非空字符串数组")
 		return nil
 	}
-	if len(values) > schemaMaxOptions {
-		*errs = append(*errs, fmt.Sprintf("%s选项不能超过 %d 个", prefix, schemaMaxOptions))
+	if len(values) > optionLimit {
+		*errs = append(*errs, fmt.Sprintf("%s选项不能超过 %d 个", prefix, optionLimit))
 	}
 	var labels []string
 	if len(labelsRaw) > 0 {

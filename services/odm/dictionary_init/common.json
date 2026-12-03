@@ -1,0 +1,1402 @@
+[
+  {
+    "code": "country_region",
+    "name": "国家 / 地区",
+    "description": "ISO 3166-1 alpha-2，显示名称使用简体中文。",
+    "items": [
+      {
+        "code": "CN",
+        "label": "中国"
+      },
+      {
+        "code": "HK",
+        "label": "中国香港"
+      },
+      {
+        "code": "MO",
+        "label": "中国澳门"
+      },
+      {
+        "code": "TW",
+        "label": "中国台湾"
+      },
+      {
+        "code": "US",
+        "label": "美国"
+      },
+      {
+        "code": "GB",
+        "label": "英国"
+      },
+      {
+        "code": "DE",
+        "label": "德国"
+      },
+      {
+        "code": "FR",
+        "label": "法国"
+      },
+      {
+        "code": "ES",
+        "label": "西班牙"
+      },
+      {
+        "code": "IT",
+        "label": "意大利"
+      },
+      {
+        "code": "JP",
+        "label": "日本"
+      },
+      {
+        "code": "KR",
+        "label": "韩国"
+      },
+      {
+        "code": "AU",
+        "label": "澳大利亚"
+      },
+      {
+        "code": "CA",
+        "label": "加拿大"
+      },
+      {
+        "code": "RU",
+        "label": "俄罗斯"
+      },
+      {
+        "code": "NL",
+        "label": "荷兰"
+      },
+      {
+        "code": "PL",
+        "label": "波兰"
+      },
+      {
+        "code": "IE",
+        "label": "爱尔兰"
+      },
+      {
+        "code": "CL",
+        "label": "智利"
+      },
+      {
+        "code": "PH",
+        "label": "菲律宾"
+      },
+      {
+        "code": "SA",
+        "label": "沙特阿拉伯"
+      },
+      {
+        "code": "VN",
+        "label": "越南"
+      },
+      {
+        "code": "AD",
+        "label": "安道尔"
+      },
+      {
+        "code": "AE",
+        "label": "阿联酋"
+      },
+      {
+        "code": "AF",
+        "label": "阿富汗"
+      },
+      {
+        "code": "AG",
+        "label": "安提瓜和巴布达"
+      },
+      {
+        "code": "AI",
+        "label": "安圭拉"
+      },
+      {
+        "code": "AL",
+        "label": "阿尔巴尼亚"
+      },
+      {
+        "code": "AM",
+        "label": "亚美尼亚"
+      },
+      {
+        "code": "AO",
+        "label": "安哥拉"
+      },
+      {
+        "code": "AQ",
+        "label": "南极洲"
+      },
+      {
+        "code": "AR",
+        "label": "阿根廷"
+      },
+      {
+        "code": "AS",
+        "label": "美属萨摩亚"
+      },
+      {
+        "code": "AT",
+        "label": "奥地利"
+      },
+      {
+        "code": "AW",
+        "label": "阿鲁巴"
+      },
+      {
+        "code": "AX",
+        "label": "奥兰群岛"
+      },
+      {
+        "code": "AZ",
+        "label": "阿塞拜疆"
+      },
+      {
+        "code": "BA",
+        "label": "波斯尼亚和黑塞哥维那"
+      },
+      {
+        "code": "BB",
+        "label": "巴巴多斯"
+      },
+      {
+        "code": "BD",
+        "label": "孟加拉"
+      },
+      {
+        "code": "BE",
+        "label": "比利时"
+      },
+      {
+        "code": "BF",
+        "label": "布基纳法索"
+      },
+      {
+        "code": "BG",
+        "label": "保加利亚"
+      },
+      {
+        "code": "BH",
+        "label": "巴林"
+      },
+      {
+        "code": "BI",
+        "label": "布隆迪"
+      },
+      {
+        "code": "BJ",
+        "label": "贝宁"
+      },
+      {
+        "code": "BL",
+        "label": "圣巴泰勒米岛"
+      },
+      {
+        "code": "BM",
+        "label": "百慕大"
+      },
+      {
+        "code": "BN",
+        "label": "文莱"
+      },
+      {
+        "code": "BO",
+        "label": "玻利维亚"
+      },
+      {
+        "code": "BQ",
+        "label": "博奈尔、圣尤斯特歇斯岛和萨巴"
+      },
+      {
+        "code": "BR",
+        "label": "巴西"
+      },
+      {
+        "code": "BS",
+        "label": "巴哈马"
+      },
+      {
+        "code": "BT",
+        "label": "不丹"
+      },
+      {
+        "code": "BV",
+        "label": "布维群岛"
+      },
+      {
+        "code": "BW",
+        "label": "博茨瓦纳"
+      },
+      {
+        "code": "BY",
+        "label": "白俄罗斯"
+      },
+      {
+        "code": "BZ",
+        "label": "伯利兹"
+      },
+      {
+        "code": "CC",
+        "label": "科科斯 (基林) 群岛"
+      },
+      {
+        "code": "CD",
+        "label": "刚果（金）"
+      },
+      {
+        "code": "CF",
+        "label": "中非共和国"
+      },
+      {
+        "code": "CG",
+        "label": "刚果（布）"
+      },
+      {
+        "code": "CH",
+        "label": "瑞士"
+      },
+      {
+        "code": "CI",
+        "label": "科特迪瓦"
+      },
+      {
+        "code": "CK",
+        "label": "库克群岛"
+      },
+      {
+        "code": "CM",
+        "label": "喀麦隆"
+      },
+      {
+        "code": "CO",
+        "label": "哥伦比亚"
+      },
+      {
+        "code": "CR",
+        "label": "哥斯达黎加"
+      },
+      {
+        "code": "CU",
+        "label": "古巴"
+      },
+      {
+        "code": "CV",
+        "label": "佛得角"
+      },
+      {
+        "code": "CW",
+        "label": "库拉索"
+      },
+      {
+        "code": "CX",
+        "label": "圣诞岛"
+      },
+      {
+        "code": "CY",
+        "label": "塞浦路斯"
+      },
+      {
+        "code": "CZ",
+        "label": "捷克"
+      },
+      {
+        "code": "DJ",
+        "label": "吉布提"
+      },
+      {
+        "code": "DK",
+        "label": "丹麦"
+      },
+      {
+        "code": "DM",
+        "label": "多米尼克"
+      },
+      {
+        "code": "DO",
+        "label": "多米尼加共和国"
+      },
+      {
+        "code": "DZ",
+        "label": "阿尔及利亚"
+      },
+      {
+        "code": "EC",
+        "label": "厄瓜多尔"
+      },
+      {
+        "code": "EE",
+        "label": "爱沙尼亚"
+      },
+      {
+        "code": "EG",
+        "label": "埃及"
+      },
+      {
+        "code": "EH",
+        "label": "西撒哈拉"
+      },
+      {
+        "code": "ER",
+        "label": "厄立特里亚"
+      },
+      {
+        "code": "ET",
+        "label": "埃塞俄比亚"
+      },
+      {
+        "code": "FI",
+        "label": "芬兰"
+      },
+      {
+        "code": "FJ",
+        "label": "斐济"
+      },
+      {
+        "code": "FK",
+        "label": "福克兰群岛 (马尔维纳斯)"
+      },
+      {
+        "code": "FM",
+        "label": "密克罗尼西亚"
+      },
+      {
+        "code": "FO",
+        "label": "法罗群岛"
+      },
+      {
+        "code": "GA",
+        "label": "加蓬"
+      },
+      {
+        "code": "GD",
+        "label": "格林纳达"
+      },
+      {
+        "code": "GE",
+        "label": "格鲁吉亚"
+      },
+      {
+        "code": "GF",
+        "label": "法属圭亚那"
+      },
+      {
+        "code": "GG",
+        "label": "根西岛"
+      },
+      {
+        "code": "GH",
+        "label": "加纳"
+      },
+      {
+        "code": "GI",
+        "label": "直布罗陀"
+      },
+      {
+        "code": "GL",
+        "label": "格陵兰"
+      },
+      {
+        "code": "GM",
+        "label": "冈比亚"
+      },
+      {
+        "code": "GN",
+        "label": "几内亚"
+      },
+      {
+        "code": "GP",
+        "label": "瓜德罗普"
+      },
+      {
+        "code": "GQ",
+        "label": "赤道几内亚"
+      },
+      {
+        "code": "GR",
+        "label": "希腊"
+      },
+      {
+        "code": "GS",
+        "label": "南乔治亚和南桑德韦奇群岛"
+      },
+      {
+        "code": "GT",
+        "label": "瓜地马拉"
+      },
+      {
+        "code": "GU",
+        "label": "关岛"
+      },
+      {
+        "code": "GW",
+        "label": "几内亚比绍"
+      },
+      {
+        "code": "GY",
+        "label": "圭亚那"
+      },
+      {
+        "code": "HM",
+        "label": "赫德岛与麦克唐纳群岛"
+      },
+      {
+        "code": "HN",
+        "label": "洪都拉斯"
+      },
+      {
+        "code": "HR",
+        "label": "克罗地亚"
+      },
+      {
+        "code": "HT",
+        "label": "海地"
+      },
+      {
+        "code": "HU",
+        "label": "匈牙利"
+      },
+      {
+        "code": "ID",
+        "label": "印度尼西亚"
+      },
+      {
+        "code": "IL",
+        "label": "以色列"
+      },
+      {
+        "code": "IM",
+        "label": "曼岛"
+      },
+      {
+        "code": "IN",
+        "label": "印度"
+      },
+      {
+        "code": "IO",
+        "label": "英属印度洋领地"
+      },
+      {
+        "code": "IQ",
+        "label": "伊拉克"
+      },
+      {
+        "code": "IR",
+        "label": "伊朗"
+      },
+      {
+        "code": "IS",
+        "label": "冰岛"
+      },
+      {
+        "code": "JE",
+        "label": "泽西岛"
+      },
+      {
+        "code": "JM",
+        "label": "牙买加"
+      },
+      {
+        "code": "JO",
+        "label": "约旦"
+      },
+      {
+        "code": "KE",
+        "label": "肯尼亚"
+      },
+      {
+        "code": "KG",
+        "label": "吉尔吉斯坦"
+      },
+      {
+        "code": "KH",
+        "label": "柬埔塞"
+      },
+      {
+        "code": "KI",
+        "label": "基里巴斯"
+      },
+      {
+        "code": "KM",
+        "label": "科摩罗"
+      },
+      {
+        "code": "KN",
+        "label": "圣基茨和尼维斯"
+      },
+      {
+        "code": "KP",
+        "label": "朝鲜"
+      },
+      {
+        "code": "KW",
+        "label": "科威特"
+      },
+      {
+        "code": "KY",
+        "label": "开曼群岛"
+      },
+      {
+        "code": "KZ",
+        "label": "哈萨克斯坦"
+      },
+      {
+        "code": "LA",
+        "label": "老挝"
+      },
+      {
+        "code": "LB",
+        "label": "黎巴嫩"
+      },
+      {
+        "code": "LC",
+        "label": "圣卢西亚"
+      },
+      {
+        "code": "LI",
+        "label": "列支敦士登"
+      },
+      {
+        "code": "LK",
+        "label": "斯里兰卡"
+      },
+      {
+        "code": "LR",
+        "label": "利比里亚"
+      },
+      {
+        "code": "LS",
+        "label": "莱索托"
+      },
+      {
+        "code": "LT",
+        "label": "立陶宛"
+      },
+      {
+        "code": "LU",
+        "label": "卢森堡"
+      },
+      {
+        "code": "LV",
+        "label": "拉脱维亚"
+      },
+      {
+        "code": "LY",
+        "label": "利比亚"
+      },
+      {
+        "code": "MA",
+        "label": "摩洛哥"
+      },
+      {
+        "code": "MC",
+        "label": "摩纳哥"
+      },
+      {
+        "code": "MD",
+        "label": "摩尔多瓦"
+      },
+      {
+        "code": "ME",
+        "label": "黑山"
+      },
+      {
+        "code": "MF",
+        "label": "法属圣马丁"
+      },
+      {
+        "code": "MG",
+        "label": "马达加斯加"
+      },
+      {
+        "code": "MH",
+        "label": "马绍尔群岛"
+      },
+      {
+        "code": "MK",
+        "label": "北马其顿"
+      },
+      {
+        "code": "ML",
+        "label": "马里"
+      },
+      {
+        "code": "MM",
+        "label": "缅甸"
+      },
+      {
+        "code": "MN",
+        "label": "蒙古"
+      },
+      {
+        "code": "MP",
+        "label": "北马里亚纳群岛"
+      },
+      {
+        "code": "MQ",
+        "label": "马提尼克"
+      },
+      {
+        "code": "MR",
+        "label": "毛里塔尼亚"
+      },
+      {
+        "code": "MS",
+        "label": "蒙特塞拉特"
+      },
+      {
+        "code": "MT",
+        "label": "马尔他"
+      },
+      {
+        "code": "MU",
+        "label": "毛里求斯"
+      },
+      {
+        "code": "MV",
+        "label": "马尔代夫"
+      },
+      {
+        "code": "MW",
+        "label": "马拉维"
+      },
+      {
+        "code": "MX",
+        "label": "墨西哥"
+      },
+      {
+        "code": "MY",
+        "label": "马来西亚"
+      },
+      {
+        "code": "MZ",
+        "label": "莫桑比克"
+      },
+      {
+        "code": "NA",
+        "label": "纳米比亚"
+      },
+      {
+        "code": "NC",
+        "label": "新喀里多尼亚"
+      },
+      {
+        "code": "NE",
+        "label": "尼日尔"
+      },
+      {
+        "code": "NF",
+        "label": "诺福克岛"
+      },
+      {
+        "code": "NG",
+        "label": "尼日利亚"
+      },
+      {
+        "code": "NI",
+        "label": "尼加拉瓜"
+      },
+      {
+        "code": "NO",
+        "label": "挪威"
+      },
+      {
+        "code": "NP",
+        "label": "尼泊尔"
+      },
+      {
+        "code": "NR",
+        "label": "瑙鲁"
+      },
+      {
+        "code": "NU",
+        "label": "纽埃"
+      },
+      {
+        "code": "NZ",
+        "label": "新西兰"
+      },
+      {
+        "code": "OM",
+        "label": "阿曼"
+      },
+      {
+        "code": "PA",
+        "label": "巴拿马"
+      },
+      {
+        "code": "PE",
+        "label": "秘鲁"
+      },
+      {
+        "code": "PF",
+        "label": "法属玻利尼西亚"
+      },
+      {
+        "code": "PG",
+        "label": "巴布亚新几内亚"
+      },
+      {
+        "code": "PK",
+        "label": "巴基斯坦"
+      },
+      {
+        "code": "PM",
+        "label": "圣皮埃尔和密克隆"
+      },
+      {
+        "code": "PN",
+        "label": "皮特凯恩"
+      },
+      {
+        "code": "PR",
+        "label": "波多黎各"
+      },
+      {
+        "code": "PS",
+        "label": "巴勒斯坦"
+      },
+      {
+        "code": "PT",
+        "label": "葡萄牙"
+      },
+      {
+        "code": "PW",
+        "label": "帕劳"
+      },
+      {
+        "code": "PY",
+        "label": "巴拉圭"
+      },
+      {
+        "code": "QA",
+        "label": "卡塔尔"
+      },
+      {
+        "code": "RE",
+        "label": "留尼汪"
+      },
+      {
+        "code": "RO",
+        "label": "罗马尼亚"
+      },
+      {
+        "code": "RS",
+        "label": "塞尔维亚"
+      },
+      {
+        "code": "RW",
+        "label": "卢旺达"
+      },
+      {
+        "code": "SB",
+        "label": "所罗门群岛"
+      },
+      {
+        "code": "SC",
+        "label": "塞舌尔"
+      },
+      {
+        "code": "SD",
+        "label": "苏丹"
+      },
+      {
+        "code": "SE",
+        "label": "瑞典"
+      },
+      {
+        "code": "SG",
+        "label": "新加坡"
+      },
+      {
+        "code": "SH",
+        "label": "圣赫勒拿-阿森松-特里斯坦-达库尼亚"
+      },
+      {
+        "code": "SI",
+        "label": "斯洛文尼亚"
+      },
+      {
+        "code": "SJ",
+        "label": "斯瓦尔巴和扬马延"
+      },
+      {
+        "code": "SK",
+        "label": "斯洛伐克"
+      },
+      {
+        "code": "SL",
+        "label": "塞拉利昂"
+      },
+      {
+        "code": "SM",
+        "label": "圣马力诺"
+      },
+      {
+        "code": "SN",
+        "label": "塞内加尔"
+      },
+      {
+        "code": "SO",
+        "label": "索马里"
+      },
+      {
+        "code": "SR",
+        "label": "苏里南"
+      },
+      {
+        "code": "SS",
+        "label": "南苏丹"
+      },
+      {
+        "code": "ST",
+        "label": "圣多美和普林西比"
+      },
+      {
+        "code": "SV",
+        "label": "萨尔瓦多"
+      },
+      {
+        "code": "SX",
+        "label": "荷属圣马丁"
+      },
+      {
+        "code": "SY",
+        "label": "叙利亚"
+      },
+      {
+        "code": "SZ",
+        "label": "斯威士兰"
+      },
+      {
+        "code": "TC",
+        "label": "特克斯和凯科斯群岛"
+      },
+      {
+        "code": "TD",
+        "label": "乍得"
+      },
+      {
+        "code": "TF",
+        "label": "法属南半球领地"
+      },
+      {
+        "code": "TG",
+        "label": "多哥"
+      },
+      {
+        "code": "TH",
+        "label": "泰国"
+      },
+      {
+        "code": "TJ",
+        "label": "塔吉克斯坦"
+      },
+      {
+        "code": "TK",
+        "label": "托克劳"
+      },
+      {
+        "code": "TL",
+        "label": "东帝汶"
+      },
+      {
+        "code": "TM",
+        "label": "土库曼斯坦"
+      },
+      {
+        "code": "TN",
+        "label": "突尼斯"
+      },
+      {
+        "code": "TO",
+        "label": "汤加"
+      },
+      {
+        "code": "TR",
+        "label": "土耳其"
+      },
+      {
+        "code": "TT",
+        "label": "特里尼达和多巴哥"
+      },
+      {
+        "code": "TV",
+        "label": "图瓦卢"
+      },
+      {
+        "code": "TZ",
+        "label": "坦桑尼亚"
+      },
+      {
+        "code": "UA",
+        "label": "乌克兰"
+      },
+      {
+        "code": "UG",
+        "label": "乌干达"
+      },
+      {
+        "code": "UM",
+        "label": "美国本土外小岛屿"
+      },
+      {
+        "code": "UY",
+        "label": "乌拉圭"
+      },
+      {
+        "code": "UZ",
+        "label": "乌兹别克斯坦"
+      },
+      {
+        "code": "VA",
+        "label": "梵蒂冈"
+      },
+      {
+        "code": "VC",
+        "label": "圣文森特和格林纳丁斯"
+      },
+      {
+        "code": "VE",
+        "label": "委内瑞拉"
+      },
+      {
+        "code": "VG",
+        "label": "英属维尔京群岛"
+      },
+      {
+        "code": "VI",
+        "label": "美属维尔京群岛"
+      },
+      {
+        "code": "VU",
+        "label": "瓦努阿图"
+      },
+      {
+        "code": "WF",
+        "label": "瓦利斯和富图纳"
+      },
+      {
+        "code": "WS",
+        "label": "萨摩亚"
+      },
+      {
+        "code": "YE",
+        "label": "也门"
+      },
+      {
+        "code": "YT",
+        "label": "马约特"
+      },
+      {
+        "code": "ZA",
+        "label": "南非"
+      },
+      {
+        "code": "ZM",
+        "label": "赞比亚"
+      },
+      {
+        "code": "ZW",
+        "label": "津巴布韦"
+      }
+    ]
+  },
+  {
+    "code": "currency",
+    "name": "币种",
+    "description": "常用 ISO 4217 币种。",
+    "items": [
+      {
+        "code": "CNY",
+        "label": "人民币"
+      },
+      {
+        "code": "USD",
+        "label": "美元"
+      },
+      {
+        "code": "EUR",
+        "label": "欧元"
+      },
+      {
+        "code": "GBP",
+        "label": "英镑"
+      },
+      {
+        "code": "HKD",
+        "label": "港元"
+      },
+      {
+        "code": "JPY",
+        "label": "日元"
+      },
+      {
+        "code": "KRW",
+        "label": "韩元"
+      },
+      {
+        "code": "AUD",
+        "label": "澳元"
+      },
+      {
+        "code": "CAD",
+        "label": "加元"
+      },
+      {
+        "code": "SGD",
+        "label": "新加坡元"
+      },
+      {
+        "code": "CHF",
+        "label": "瑞士法郎"
+      },
+      {
+        "code": "TWD",
+        "label": "新台币"
+      },
+      {
+        "code": "THB",
+        "label": "泰铢"
+      },
+      {
+        "code": "AED",
+        "label": "阿联酋迪拉姆"
+      },
+      {
+        "code": "SAR",
+        "label": "沙特里亚尔"
+      },
+      {
+        "code": "VND",
+        "label": "越南盾"
+      },
+      {
+        "code": "PHP",
+        "label": "菲律宾比索"
+      },
+      {
+        "code": "RUB",
+        "label": "俄罗斯卢布"
+      },
+      {
+        "code": "PLN",
+        "label": "波兰兹罗提"
+      },
+      {
+        "code": "CLP",
+        "label": "智利比索"
+      },
+      {
+        "code": "MYR",
+        "label": "马来西亚林吉特"
+      },
+      {
+        "code": "IDR",
+        "label": "印度尼西亚卢比"
+      },
+      {
+        "code": "MXN",
+        "label": "墨西哥比索"
+      },
+      {
+        "code": "BRL",
+        "label": "巴西雷亚尔"
+      },
+      {
+        "code": "SEK",
+        "label": "瑞典克朗"
+      },
+      {
+        "code": "DKK",
+        "label": "丹麦克朗"
+      },
+      {
+        "code": "TRY",
+        "label": "土耳其里拉"
+      }
+    ]
+  },
+  {
+    "code": "language",
+    "name": "常用语言",
+    "description": "",
+    "items": [
+      {
+        "code": "zh-CN",
+        "label": "简体中文"
+      },
+      {
+        "code": "zh-TW",
+        "label": "繁体中文"
+      },
+      {
+        "code": "en",
+        "label": "英语"
+      },
+      {
+        "code": "fr",
+        "label": "法语"
+      },
+      {
+        "code": "de",
+        "label": "德语"
+      },
+      {
+        "code": "es",
+        "label": "西班牙语"
+      },
+      {
+        "code": "it",
+        "label": "意大利语"
+      },
+      {
+        "code": "ja",
+        "label": "日语"
+      },
+      {
+        "code": "ko",
+        "label": "韩语"
+      },
+      {
+        "code": "ru",
+        "label": "俄语"
+      },
+      {
+        "code": "ar",
+        "label": "阿拉伯语"
+      },
+      {
+        "code": "pt",
+        "label": "葡萄牙语"
+      },
+      {
+        "code": "nl",
+        "label": "荷兰语"
+      },
+      {
+        "code": "pl",
+        "label": "波兰语"
+      },
+      {
+        "code": "vi",
+        "label": "越南语"
+      },
+      {
+        "code": "th",
+        "label": "泰语"
+      },
+      {
+        "code": "id",
+        "label": "印度尼西亚语"
+      },
+      {
+        "code": "tr",
+        "label": "土耳其语"
+      }
+    ]
+  },
+  {
+    "code": "market_region",
+    "name": "销售市场区域",
+    "description": "",
+    "items": [
+      {
+        "code": "ASIA",
+        "label": "亚洲区"
+      },
+      {
+        "code": "EUROPE",
+        "label": "欧洲区"
+      },
+      {
+        "code": "AMERICAS",
+        "label": "美洲区"
+      },
+      {
+        "code": "OCEANIA",
+        "label": "澳洲区"
+      },
+      {
+        "code": "AFRICA",
+        "label": "非洲区"
+      },
+      {
+        "code": "MIDDLE_EAST",
+        "label": "中东区"
+      },
+      {
+        "code": "GLOBAL",
+        "label": "全球"
+      }
+    ]
+  },
+  {
+    "code": "quantity_unit",
+    "name": "常用计量单位",
+    "description": "供字段选择引用，单位换算由业务模块定义。",
+    "items": [
+      {
+        "code": "piece",
+        "label": "件"
+      },
+      {
+        "code": "bottle",
+        "label": "瓶"
+      },
+      {
+        "code": "set",
+        "label": "套"
+      },
+      {
+        "code": "box",
+        "label": "盒"
+      },
+      {
+        "code": "carton",
+        "label": "箱"
+      },
+      {
+        "code": "pallet",
+        "label": "板"
+      },
+      {
+        "code": "gram",
+        "label": "克"
+      },
+      {
+        "code": "kilogram",
+        "label": "千克"
+      },
+      {
+        "code": "tonne",
+        "label": "吨"
+      },
+      {
+        "code": "millilitre",
+        "label": "毫升"
+      },
+      {
+        "code": "litre",
+        "label": "升"
+      },
+      {
+        "code": "millimetre",
+        "label": "毫米"
+      },
+      {
+        "code": "centimetre",
+        "label": "厘米"
+      },
+      {
+        "code": "metre",
+        "label": "米"
+      }
+    ]
+  },
+  {
+    "code": "trade_term",
+    "name": "贸易术语",
+    "description": "供记录贸易约定，合同仍需明确适用版本和指定地点。",
+    "items": [
+      {
+        "code": "EXW",
+        "label": "EXW"
+      },
+      {
+        "code": "FCA",
+        "label": "FCA"
+      },
+      {
+        "code": "CPT",
+        "label": "CPT"
+      },
+      {
+        "code": "CIP",
+        "label": "CIP"
+      },
+      {
+        "code": "DAP",
+        "label": "DAP"
+      },
+      {
+        "code": "DPU",
+        "label": "DPU"
+      },
+      {
+        "code": "DDP",
+        "label": "DDP"
+      },
+      {
+        "code": "FAS",
+        "label": "FAS"
+      },
+      {
+        "code": "FOB",
+        "label": "FOB"
+      },
+      {
+        "code": "CFR",
+        "label": "CFR"
+      },
+      {
+        "code": "CIF",
+        "label": "CIF"
+      }
+    ]
+  },
+  {
+    "code": "shipping_mode",
+    "name": "物流方式",
+    "description": "",
+    "items": [
+      {
+        "code": "sea",
+        "label": "海运"
+      },
+      {
+        "code": "air",
+        "label": "空运"
+      },
+      {
+        "code": "road",
+        "label": "陆运"
+      },
+      {
+        "code": "rail",
+        "label": "铁路"
+      },
+      {
+        "code": "courier",
+        "label": "快递"
+      },
+      {
+        "code": "pickup",
+        "label": "自提"
+      }
+    ]
+  },
+  {
+    "code": "payment_method",
+    "name": "结算方式",
+    "description": "",
+    "items": [
+      {
+        "code": "wire",
+        "label": "银行转账"
+      },
+      {
+        "code": "bank_acceptance",
+        "label": "银行承兑汇票"
+      },
+      {
+        "code": "letter_of_credit",
+        "label": "信用证"
+      },
+      {
+        "code": "other",
+        "label": "其他"
+      }
+    ]
+  }
+]

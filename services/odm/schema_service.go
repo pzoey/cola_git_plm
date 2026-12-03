@@ -360,7 +360,11 @@ func SaveSchemaDraft(ctx context.Context, doer *user_model.User, objectType stri
 	if err != nil {
 		return err
 	}
-	_, canonical, hash, err := ValidateSchemaJSON(objectType, raw)
+	resolved, err := resolveSchemaDictionaryOptions(ctx, raw)
+	if err != nil {
+		return err
+	}
+	_, canonical, hash, err := ValidateSchemaJSON(objectType, resolved)
 	if err != nil {
 		return err
 	}
@@ -377,10 +381,18 @@ func SaveSchemaDraft(ctx context.Context, doer *user_model.User, objectType stri
 // document rules, key conflicts and type stability against the published
 // versions. It returns the compatibility warnings.
 func CheckSchemaPublishable(ctx context.Context, objectType string, categoryID int64, raw string) ([]string, error) {
-	doc, _, _, err := ValidateSchemaJSON(objectType, raw)
+	resolved, err := resolveSchemaDictionaryOptions(ctx, raw)
 	if err != nil {
 		return nil, err
 	}
+	doc, _, _, err := ValidateSchemaJSON(objectType, resolved)
+	if err != nil {
+		return nil, err
+	}
+	return checkSchemaPublishable(ctx, objectType, categoryID, doc)
+}
+
+func checkSchemaPublishable(ctx context.Context, objectType string, categoryID int64, doc *SchemaDocument) ([]string, error) {
 	publishedItems, err := odm_model.ListPublishedSchemaDefinitions(ctx, objectType, categoryID)
 	if err != nil {
 		return nil, err
@@ -420,9 +432,23 @@ func PublishSchemaVersion(ctx context.Context, doer *user_model.User, objectType
 		if item.IsPublished() {
 			return fmt.Errorf("版本 %d 已发布，不能重复发布", version)
 		}
-		warnings, err = CheckSchemaPublishable(ctx, objectType, categoryID, item.SchemaJSON)
+		resolved, err := resolveSchemaDictionaryOptions(ctx, item.SchemaJSON)
 		if err != nil {
 			return err
+		}
+		doc, canonical, hash, err := ValidateSchemaJSON(objectType, resolved)
+		if err != nil {
+			return err
+		}
+		warnings, err = checkSchemaPublishable(ctx, objectType, categoryID, doc)
+		if err != nil {
+			return err
+		}
+		if hash != item.ContentHash {
+			if err := odm_model.UpdateSchemaDraft(ctx, item.ID, canonical, hash, item.Note, doer.ID); err != nil {
+				return err
+			}
+			item.SchemaJSON, item.ContentHash = canonical, hash
 		}
 		if err := odm_model.MarkSchemaPublished(ctx, item.ID, doer.ID, time.Now()); err != nil {
 			return err

@@ -1267,6 +1267,12 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 			})
 		})
 		m.Get("/business-objects", odm.AdminBusinessObjectList)
+		m.Get("/dictionaries", odm.AdminDictionaries)
+		m.Post("/dictionaries", odm.AdminDictionarySave)
+		m.Get("/dictionaries/{id}", odm.AdminDictionaries)
+		m.Post("/dictionaries/{id}", odm.AdminDictionarySave)
+		m.Post("/dictionaries/{id}/items", odm.AdminDictionaryItemSave)
+		m.Post("/dictionaries/{id}/items/{item_id}", odm.AdminDictionaryItemSave)
 		// Approval instances and flow configuration. Administrators may only
 		// approve or return an instance, never reassign or delete it.
 		m.Get("/approvals", odm.AdminApprovalInstanceList)

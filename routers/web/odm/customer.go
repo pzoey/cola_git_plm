@@ -26,7 +26,7 @@ const (
 )
 
 func CustomerNew(ctx *context.Context) {
-	if !loadCustomerUsers(ctx, 0) {
+	if !loadCustomerFormChoices(ctx) || !loadCustomerUsers(ctx, 0) {
 		return
 	}
 	ctx.Data["CustomerForm"] = odm_service.CustomerInput{Status: "enabled"}
@@ -51,7 +51,7 @@ func CustomerEdit(ctx *context.Context) {
 	ctx.Data["PageIsODMCustomers"] = true
 	ctx.Data["Customer"] = customer
 	ctx.Data["CustomerForm"] = customer
-	if !loadCustomerUsers(ctx, customer.OwnerID) {
+	if !loadCustomerFormChoices(ctx) || !loadCustomerUsers(ctx, customer.OwnerID) {
 		return
 	}
 	ctx.HTML(http.StatusOK, tplCustomerForm)
@@ -158,6 +158,12 @@ func readCustomerInput(ctx *context.Context) odm_service.CustomerInput {
 		CooperationStatus: ctx.FormTrim("cooperation_status"),
 		Market:            ctx.FormTrim("market"),
 		Scale:             ctx.FormTrim("scale"),
+		CustomerGroup:     ctx.FormTrim("customer_group"),
+		CustomerGrade:     ctx.FormTrim("customer_grade"),
+		CustomerSource:    ctx.FormTrim("customer_source"),
+		CustomerNature:    ctx.FormTrim("customer_nature"),
+		Industry:          ctx.FormTrim("industry"),
+		Website:           ctx.FormTrim("website"),
 		SubmitToken:       ctx.FormString("submit_token"),
 	}
 }
@@ -431,10 +437,20 @@ func renderCustomerInputError(ctx *context.Context, original *odm_model.Customer
 	if original == nil {
 		ctx.Data["ApprovalSubmitToken"] = input.SubmitToken
 	}
-	if !loadCustomerUsers(ctx, input.OwnerID) {
+	if !loadCustomerFormChoices(ctx) || !loadCustomerUsers(ctx, input.OwnerID) {
 		return
 	}
 	ctx.HTML(http.StatusOK, tplCustomerForm)
+}
+
+func loadCustomerFormChoices(ctx *context.Context) bool {
+	options, err := odm_service.CustomerDictionaryOptions(ctx)
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return false
+	}
+	ctx.Data["CustomerDictionaryOptions"] = options
+	return true
 }
 
 // Reuse the system user search and standard searchable dropdown. Inactive,

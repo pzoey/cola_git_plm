@@ -41,7 +41,7 @@
 
 				<div class="field">
 					<label for="odm-customer-country">国家/地区</label>
-					<input id="odm-customer-country" type="text" name="country" value="{{.CustomerForm.Country}}" maxlength="100">
+					{{template "odm/customer_dictionary_select" (dict "Key" "country" "Value" .CustomerForm.Country "Options" (index .CustomerDictionaryOptions "country"))}}
 					<div class="odm-form-hint">联系人与邮箱请在客户详情页的「客户联系人」中维护。</div>
 				</div>
 
@@ -81,11 +81,39 @@
 				<div class="two fields">
 					<div class="field">
 						<label for="odm-customer-market">所属市场</label>
-						<input id="odm-customer-market" type="text" name="market" value="{{.CustomerForm.Market}}" maxlength="100" placeholder="可选">
+						{{template "odm/customer_dictionary_select" (dict "Key" "market" "Value" .CustomerForm.Market "Options" (index .CustomerDictionaryOptions "market"))}}
 					</div>
 					<div class="field">
 						<label for="odm-customer-scale">规模</label>
 						<input id="odm-customer-scale" type="text" name="scale" value="{{.CustomerForm.Scale}}" maxlength="100" placeholder="可选">
+					</div>
+				</div>
+				<div class="three fields">
+					<div class="field">
+						<label for="odm-customer-customer_group">客户群组</label>
+						{{template "odm/customer_dictionary_select" (dict "Key" "customer_group" "Value" .CustomerForm.CustomerGroup "Options" (index .CustomerDictionaryOptions "customer_group"))}}
+					</div>
+					<div class="field">
+						<label for="odm-customer-customer_grade">客户级别</label>
+						{{template "odm/customer_dictionary_select" (dict "Key" "customer_grade" "Value" .CustomerForm.CustomerGrade "Options" (index .CustomerDictionaryOptions "customer_grade"))}}
+					</div>
+					<div class="field">
+						<label for="odm-customer-customer_source">客户来源</label>
+						{{template "odm/customer_dictionary_select" (dict "Key" "customer_source" "Value" .CustomerForm.CustomerSource "Options" (index .CustomerDictionaryOptions "customer_source"))}}
+					</div>
+				</div>
+				<div class="three fields">
+					<div class="field">
+						<label for="odm-customer-customer_nature">客户性质</label>
+						{{template "odm/customer_dictionary_select" (dict "Key" "customer_nature" "Value" .CustomerForm.CustomerNature "Options" (index .CustomerDictionaryOptions "customer_nature"))}}
+					</div>
+					<div class="field">
+						<label for="odm-customer-industry">行业</label>
+						{{template "odm/customer_dictionary_select" (dict "Key" "industry" "Value" .CustomerForm.Industry "Options" (index .CustomerDictionaryOptions "industry"))}}
+					</div>
+					<div class="field">
+						<label for="odm-customer-website">公司网址</label>
+						<input id="odm-customer-website" type="url" name="website" value="{{.CustomerForm.Website}}" maxlength="500" placeholder="https://">
 					</div>
 				</div>
 
@@ -104,3 +132,18 @@
 </main>
 
 {{template "base/footer" .}}
+
+{{define "odm/customer_dictionary_select"}}
+	<select id="odm-customer-{{.Key}}" class="ui search dropdown" name="{{.Key}}">
+		<option value="">未选择</option>
+		{{$found := false}}
+		{{range .Options}}
+			{{$current := eq .Value $.Value}}
+			{{if $current}}{{$found = true}}{{end}}
+			{{if or .Active $current}}
+				<option value="{{.Value}}" {{if $current}}selected{{end}}>{{.Label}}{{if not .Active}}（已停用）{{end}}</option>
+			{{end}}
+		{{end}}
+		{{if and .Value (not $found)}}<option value="{{.Value}}" selected>{{.Value}}（当前值）</option>{{end}}
+	</select>
+{{end}}

@@ -25,6 +25,12 @@ type CustomerInput struct {
 	CooperationStatus string
 	Market            string
 	Scale             string
+	CustomerGroup     string
+	CustomerGrade     string
+	CustomerSource    string
+	CustomerNature    string
+	Industry          string
+	Website           string
 	// SubmitToken is the rendered form token; it makes a double submit a single
 	// approval instance and is never trusted as an approval decision.
 	SubmitToken string
@@ -49,6 +55,9 @@ func ListCustomersForUser(ctx context.Context, doer *user_model.User, opts odm_m
 	if err := odm_model.LoadPrimaryContacts(ctx, customers); err != nil {
 		return nil, 0, err
 	}
+	if err := LoadCustomerDictionaryLabels(ctx, customers...); err != nil {
+		return nil, 0, err
+	}
 	return customers, total, nil
 }
 
@@ -66,6 +75,9 @@ func GetCustomerForUser(ctx context.Context, doer *user_model.User, id int64) (*
 	if err := EnsureBusinessReadable(ctx, doer, "customer", id); err != nil {
 		return nil, err
 	}
+	if err := LoadCustomerDictionaryLabels(ctx, customer); err != nil {
+		return nil, err
+	}
 	return customer, nil
 }
 
@@ -74,6 +86,9 @@ func GetCustomerForUser(ctx context.Context, doer *user_model.User, id int64) (*
 func prepareCustomerCreate(ctx context.Context, input *CustomerInput) error {
 	input.normalize()
 	if err := input.Validate(true); err != nil {
+		return err
+	}
+	if err := input.validateDictionaries(ctx, nil); err != nil {
 		return err
 	}
 	if err := validateCustomerOwner(ctx, input.OwnerID); err != nil {
@@ -153,6 +168,10 @@ func UpdateCustomer(ctx context.Context, actor *user_model.User, id int64, input
 	input.OwnerID = customer.OwnerID
 	input.normalize()
 	if err := input.Validate(false); err != nil {
+		return err
+	}
+
+	if err := input.validateDictionaries(ctx, customer); err != nil {
 		return err
 	}
 
@@ -270,6 +289,12 @@ func (input *CustomerInput) normalize() {
 	input.CooperationStatus = strings.TrimSpace(input.CooperationStatus)
 	input.Market = strings.TrimSpace(input.Market)
 	input.Scale = strings.TrimSpace(input.Scale)
+	input.CustomerGroup = strings.TrimSpace(input.CustomerGroup)
+	input.CustomerGrade = strings.TrimSpace(input.CustomerGrade)
+	input.CustomerSource = strings.TrimSpace(input.CustomerSource)
+	input.CustomerNature = strings.TrimSpace(input.CustomerNature)
+	input.Industry = strings.TrimSpace(input.Industry)
+	input.Website = strings.TrimSpace(input.Website)
 	if input.Status == "" {
 		input.Status = "enabled"
 	}
@@ -281,6 +306,9 @@ func (input CustomerInput) Validate(requireCode bool) error {
 	}
 	if input.CustomerName == "" {
 		return fmt.Errorf("客户名称不能为空")
+	}
+	if input.Website != "" && (len(input.Website) > 500 || !IsSchemaURL(input.Website)) {
+		return fmt.Errorf("公司网址须为有效的 http:// 或 https:// 链接，最多 500 字节")
 	}
 	if input.OwnerID < 0 {
 		return fmt.Errorf("客户负责人不正确")
@@ -305,5 +333,11 @@ func (input CustomerInput) toModel(id int64) *odm_model.Customer {
 		CooperationStatus: input.CooperationStatus,
 		Market:            input.Market,
 		Scale:             input.Scale,
+		CustomerGroup:     input.CustomerGroup,
+		CustomerGrade:     input.CustomerGrade,
+		CustomerSource:    input.CustomerSource,
+		CustomerNature:    input.CustomerNature,
+		Industry:          input.Industry,
+		Website:           input.Website,
 	}
 }

@@ -134,7 +134,10 @@ func BuildOrderPrintDoc(ctx context.Context, doer *user_model.User, projectID, o
 	}
 	if o.CustomerID > 0 {
 		if c, err := odm_model.GetCustomerByID(ctx, o.CustomerID); err == nil && c != nil {
-			doc.Customer = OrderPrintCustomer{Name: c.CustomerName, Code: c.CustomerCode, Country: c.Country, Address: c.Address}
+			if err := LoadCustomerDictionaryLabels(ctx, c); err != nil {
+				return nil, err
+			}
+			doc.Customer = OrderPrintCustomer{Name: c.CustomerName, Code: c.CustomerCode, Country: c.DictionaryLabels["country"], Address: c.Address}
 			// The customer contact printed on an order is the primary contact.
 			if contact, err := odm_model.GetPrimaryCustomerContact(ctx, c.ID); err == nil && contact != nil {
 				doc.Customer.ContactName, doc.Customer.ContactPhone, doc.Customer.ContactEmail = contact.Name, contact.Phone, contact.Email

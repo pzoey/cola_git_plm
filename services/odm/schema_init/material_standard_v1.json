@@ -10,7 +10,7 @@
     "additionalProperties": false,
     "required": [],
     "properties": {
-      "material_form": {"title": "物料形态", "x-control": "select", "type": "string", "enum": ["liquid", "paste", "powder", "solid", "packaging"], "x-enum-labels": ["液体", "膏体", "粉末", "固体", "包材"]},
+      "material_form": {"x-dictionary": "material_form", "title": "物料形态", "x-control": "select", "type": "string", "enum": ["liquid", "paste", "powder", "solid", "packaging"], "x-enum-labels": ["液体", "膏体", "粉末", "固体", "包材"]},
       "inci_name": {"title": "INCI 名称", "x-control": "text", "type": "string", "maxLength": 200},
       "cas_no": {"title": "CAS 号", "x-control": "text", "type": "string", "maxLength": 64},
       "recommended_dosage": {"title": "推荐添加量", "x-control": "number", "type": "number", "minimum": 0, "maximum": 100, "x-unit": "%"},

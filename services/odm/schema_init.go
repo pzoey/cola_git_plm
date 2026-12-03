@@ -213,19 +213,27 @@ func applyStandardSchemaFile(ctx context.Context, file *StandardSchemaFile, oper
 // insertStandardSchemaVersion inserts the file's version into one category
 // unless that version number exists; see applyStandardSchemaFile.
 func insertStandardSchemaVersion(ctx context.Context, file *StandardSchemaFile, category *SchemaCategory, operatorID int64) (standardSchemaOutcome, error) {
-	canonical, hash, err := CanonicalSchemaJSON(file.Schema)
-	if err != nil {
-		return 0, err
-	}
 	existing, err := odm_model.GetSchemaDefinition(ctx, file.ObjectType, category.ID, file.Version)
 	if err != nil {
 		return 0, err
 	}
 	if existing != nil {
+		_, hash, err := CanonicalSchemaJSON(file.Schema)
+		if err != nil {
+			return 0, err
+		}
 		if existing.ContentHash != hash {
 			return standardSchemaExistsDifferent, nil
 		}
 		return standardSchemaExists, nil
+	}
+	resolved, err := resolveSchemaDictionaryOptions(ctx, string(file.Schema))
+	if err != nil {
+		return 0, err
+	}
+	_, canonical, hash, err := ValidateSchemaJSON(file.ObjectType, resolved)
+	if err != nil {
+		return 0, err
 	}
 	if err := insertPublishedSchemaDefinition(ctx, &odm_model.SchemaDefinition{
 		ObjectType: file.ObjectType, CategoryID: category.ID, Version: file.Version,

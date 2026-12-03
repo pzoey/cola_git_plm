@@ -36,9 +36,10 @@ type ListColumn struct {
 	// Filter builds the condition of a related, computed or subquery column
 	// that has no plain field. FilterType names its panel type (a column
 	// field type) and FilterOptions lists the choices of an enum panel.
-	Filter        func(f *ListFilter) builder.Cond
-	FilterType    string
-	FilterOptions func(ctx context.Context) []SchemaOption
+	Filter                    func(f *ListFilter) builder.Cond
+	FilterType                string
+	FilterOptions             func(ctx context.Context) []SchemaOption
+	IncludeLegacyOptionLabels bool
 	// SortExpression is an SQL expression built from trusted column metadata.
 	SortExpression string
 	// Scale multiplies number filter input before comparing, e.g. 100 for an
@@ -231,7 +232,7 @@ func init() {
 	RegisterListColumns("customer", "customer",
 		&ListColumn{Key: "name", Field: "customer_name", Label: "客户名称 / 编码", Fixed: true, ExportAlso: "code", Text: func(r any) string { return r.(*odm_model.Customer).CustomerName }},
 		&ListColumn{Key: "code", Field: "customer_code", Label: "客户编码", Text: func(r any) string { return r.(*odm_model.Customer).CustomerCode }},
-		&ListColumn{Key: "country", Field: "country", Label: "国家 / 地区", Default: true, Text: func(r any) string { return strings.TrimSpace(r.(*odm_model.Customer).Country) }},
+		&ListColumn{Key: "country", Field: "country", Label: "国家 / 地区", Default: true, IncludeLegacyOptionLabels: true, Text: func(r any) string { return r.(*odm_model.Customer).DictionaryLabels["country"] }},
 		&ListColumn{Key: "contact", FilterType: odm_model.ColumnFieldText, Filter: SubqueryTextFilter("id", "odm_customer_contact", "customer_id", "name"), Label: "主联系人", Default: true, Text: func(r any) string {
 			if c := r.(*odm_model.Customer).PrimaryContact; c != nil {
 				return strings.TrimSpace(c.Name)
@@ -253,7 +254,13 @@ func init() {
 		&ListColumn{Key: "address", Field: "address", Label: "地址", Text: func(r any) string { return strings.TrimSpace(r.(*odm_model.Customer).Address) }},
 		&ListColumn{Key: "customer_type", Field: "customer_type", Label: "客户类型", Text: func(r any) string { return strings.TrimSpace(r.(*odm_model.Customer).CustomerType) }},
 		&ListColumn{Key: "cooperation_status", Field: "cooperation_status", Label: "合作状态", Text: func(r any) string { return strings.TrimSpace(r.(*odm_model.Customer).CooperationStatus) }},
-		&ListColumn{Key: "market", Field: "market", Label: "市场", Text: func(r any) string { return strings.TrimSpace(r.(*odm_model.Customer).Market) }},
+		&ListColumn{Key: "market", Field: "market", Label: "所属市场", IncludeLegacyOptionLabels: true, Text: func(r any) string { return r.(*odm_model.Customer).DictionaryLabels["market"] }},
+		&ListColumn{Key: "customer_group", Field: "customer_group", Label: "客户群组", Text: func(r any) string { return r.(*odm_model.Customer).DictionaryLabels["customer_group"] }},
+		&ListColumn{Key: "customer_grade", Field: "customer_grade", Label: "客户级别", Text: func(r any) string { return r.(*odm_model.Customer).DictionaryLabels["customer_grade"] }},
+		&ListColumn{Key: "customer_source", Field: "customer_source", Label: "客户来源", Text: func(r any) string { return r.(*odm_model.Customer).DictionaryLabels["customer_source"] }},
+		&ListColumn{Key: "customer_nature", Field: "customer_nature", Label: "客户性质", Text: func(r any) string { return r.(*odm_model.Customer).DictionaryLabels["customer_nature"] }},
+		&ListColumn{Key: "industry", Field: "industry", Label: "行业", Text: func(r any) string { return r.(*odm_model.Customer).DictionaryLabels["industry"] }},
+		&ListColumn{Key: "website", Field: "website", Label: "公司网址", Text: func(r any) string { return r.(*odm_model.Customer).Website }},
 		&ListColumn{Key: "scale", Field: "scale", Label: "规模", Text: func(r any) string { return strings.TrimSpace(r.(*odm_model.Customer).Scale) }},
 		&ListColumn{Key: "status", Field: "status", Label: "状态", Default: true, Text: func(r any) string { return enabledStatusText(r.(*odm_model.Customer).Status) }},
 		&ListColumn{Key: "updated", Field: "updated_at", Label: "最近更新", Text: func(r any) string { return dateTimeText(r.(*odm_model.Customer).UpdatedAt) }},

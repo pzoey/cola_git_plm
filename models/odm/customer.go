@@ -30,6 +30,12 @@ type Customer struct {
 	CooperationStatus string `xorm:"VARCHAR(100) NOT NULL DEFAULT ''"`
 	Market            string `xorm:"VARCHAR(255) NOT NULL DEFAULT ''"`
 	Scale             string `xorm:"VARCHAR(100) NOT NULL DEFAULT ''"`
+	CustomerGroup     string `xorm:"VARCHAR(64) NOT NULL DEFAULT ''"`
+	CustomerGrade     string `xorm:"VARCHAR(64) NOT NULL DEFAULT ''"`
+	CustomerSource    string `xorm:"VARCHAR(64) NOT NULL DEFAULT ''"`
+	CustomerNature    string `xorm:"VARCHAR(64) NOT NULL DEFAULT ''"`
+	Industry          string `xorm:"VARCHAR(64) NOT NULL DEFAULT ''"`
+	Website           string `xorm:"VARCHAR(500) NOT NULL DEFAULT ''"`
 
 	// IsApproved is owned by the approval service: a create starts unapproved
 	// while an approval flow is enabled and becomes visible once approved.
@@ -40,7 +46,8 @@ type Customer struct {
 
 	// PrimaryContact is filled only by the list services for display and
 	// export. It is not a column and is never part of a change snapshot.
-	PrimaryContact *CustomerContact `xorm:"-" json:"-"`
+	PrimaryContact   *CustomerContact  `xorm:"-" json:"-"`
+	DictionaryLabels map[string]string `xorm:"-" json:"-"`
 }
 
 func (Customer) TableName() string {
@@ -80,9 +87,12 @@ func ListCustomers(ctx context.Context, opts CustomerListOptions) ([]*Customer, 
 
 	if keyword := strings.TrimSpace(opts.Keyword); keyword != "" {
 		like := "%" + strings.ToLower(keyword) + "%"
-		condition := "(LOWER(customer_code) LIKE ? OR LOWER(customer_name) LIKE ? OR LOWER(country) LIKE ? OR id IN (SELECT customer_id FROM odm_customer_contact WHERE LOWER(name) LIKE ?))"
-		countQuery = countQuery.Where(condition, like, like, like, like)
-		listQuery = listQuery.Where(condition, like, like, like, like)
+		condition := `(LOWER(customer_code) LIKE ? OR LOWER(customer_name) LIKE ? OR LOWER(country) LIKE ?
+			OR country IN (SELECT item.code FROM odm_dictionary_item item JOIN odm_dictionary dictionary
+				ON dictionary.id = item.dictionary_id WHERE dictionary.code = ? AND LOWER(item.label) LIKE ?)
+			OR id IN (SELECT customer_id FROM odm_customer_contact WHERE LOWER(name) LIKE ?))`
+		countQuery = countQuery.Where(condition, like, like, like, "country_region", like, like)
+		listQuery = listQuery.Where(condition, like, like, like, "country_region", like, like)
 	}
 
 	if opts.Status != "" {
@@ -195,6 +205,12 @@ func UpdateCustomer(ctx context.Context, customer *Customer) error {
 			"cooperation_status",
 			"market",
 			"scale",
+			"customer_group",
+			"customer_grade",
+			"customer_source",
+			"customer_nature",
+			"industry",
+			"website",
 		).
 		Update(customer)
 	if err != nil {

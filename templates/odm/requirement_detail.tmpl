@@ -395,7 +395,7 @@
 					<div class="odm-panel-header"><h2 class="odm-panel-title" id="odm-requirement-ownership-title">归属信息</h2></div>
 					<div class="odm-requirement-side-row">
 						<div class="odm-requirement-side-label">客户</div>
-						<div class="odm-requirement-side-value">{{if .Customer}}{{.Customer.CustomerName}}{{if .Customer.CustomerType}} · {{.Customer.CustomerType}}{{end}}{{if .Customer.CooperationStatus}} · {{.Customer.CooperationStatus}}{{end}}{{if .Customer.Market}} · {{.Customer.Market}}{{end}}{{if .Customer.Scale}} · {{.Customer.Scale}}{{end}}{{else}}<span class="text grey">未关联客户</span>{{end}}</div>
+						<div class="odm-requirement-side-value">{{if .Customer}}{{.Customer.CustomerName}}{{if .Customer.CustomerType}} · {{.Customer.CustomerType}}{{end}}{{if .Customer.CooperationStatus}} · {{.Customer.CooperationStatus}}{{end}}{{with index .Customer.DictionaryLabels "market"}} · {{.}}{{end}}{{if .Customer.Scale}} · {{.Customer.Scale}}{{end}}{{else}}<span class="text grey">未关联客户</span>{{end}}</div>
 					</div>
 					<div class="odm-requirement-side-row">
 						<div class="odm-requirement-side-label">所属线索</div>

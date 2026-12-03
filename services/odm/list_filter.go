@@ -370,7 +370,18 @@ func BuildListGrid(ctx context.Context, opts ListGridOptions) *ListGrid {
 		if col.Filter != nil {
 			cond = col.Filter(f.ListFilter)
 		} else if sqlCol != "" {
-			cond = columnFilterCond(sqlCol, f.ListFilter)
+			filter := f.ListFilter
+			if col.IncludeLegacyOptionLabels && len(filter.Values) > 0 {
+				expanded := *filter
+				expanded.Values = slices.Clone(filter.Values)
+				for _, option := range options {
+					if option.Label != option.Value && slices.Contains(filter.Values, option.Value) {
+						expanded.Values = append(expanded.Values, option.Label)
+					}
+				}
+				filter = &expanded
+			}
+			cond = columnFilterCond(sqlCol, filter)
 		}
 		if cond != nil && cond.IsValid() {
 			g.conds = append(g.conds, cond)

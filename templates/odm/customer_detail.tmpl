@@ -237,11 +237,17 @@
 				<section class="ui segment odm-panel" aria-labelledby="odm-customer-basic">
 					<div class="odm-panel-header"><h2 class="odm-panel-title" id="odm-customer-basic">基本信息</h2></div>
 					{{template "odm/components/side_row" (dict "Label" "客户编码" "Value" .Customer.CustomerCode)}}
-					{{template "odm/components/side_row" (dict "Label" "国家 / 地区" "Value" .Customer.Country)}}
+					{{template "odm/components/side_row" (dict "Label" "国家 / 地区" "Value" (index .Customer.DictionaryLabels "country"))}}
 					{{template "odm/components/side_row" (dict "Label" "客户类型" "Value" .Customer.CustomerType)}}
 					{{template "odm/components/side_row" (dict "Label" "合作状态" "Value" .Customer.CooperationStatus)}}
-					{{template "odm/components/side_row" (dict "Label" "所属市场" "Value" .Customer.Market)}}
+					{{template "odm/components/side_row" (dict "Label" "所属市场" "Value" (index .Customer.DictionaryLabels "market"))}}
 					{{template "odm/components/side_row" (dict "Label" "规模" "Value" .Customer.Scale)}}
+					{{template "odm/components/side_row" (dict "Label" "客户群组" "Value" (index .Customer.DictionaryLabels "customer_group"))}}
+					{{template "odm/components/side_row" (dict "Label" "客户级别" "Value" (index .Customer.DictionaryLabels "customer_grade"))}}
+					{{template "odm/components/side_row" (dict "Label" "客户来源" "Value" (index .Customer.DictionaryLabels "customer_source"))}}
+					{{template "odm/components/side_row" (dict "Label" "客户性质" "Value" (index .Customer.DictionaryLabels "customer_nature"))}}
+					{{template "odm/components/side_row" (dict "Label" "行业" "Value" (index .Customer.DictionaryLabels "industry"))}}
+					{{template "odm/components/side_row" (dict "Label" "公司网址" "Value" .Customer.Website)}}
 				</section>
 				<section class="ui segment odm-panel" aria-labelledby="odm-customer-contact">
 					<div class="odm-panel-header"><h2 class="odm-panel-title" id="odm-customer-contact">联系信息</h2></div>

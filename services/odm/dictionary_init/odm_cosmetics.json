@@ -1,0 +1,599 @@
+[
+  {
+    "code": "customer_group",
+    "name": "客户群组",
+    "description": "",
+    "items": [
+      {
+        "code": "export",
+        "label": "外销客户"
+      },
+      {
+        "code": "domestic",
+        "label": "内销客户"
+      },
+      {
+        "code": "own_brand",
+        "label": "自主品牌"
+      }
+    ]
+  },
+  {
+    "code": "customer_grade",
+    "name": "客户级别",
+    "description": "",
+    "items": [
+      {
+        "code": "A",
+        "label": "A"
+      },
+      {
+        "code": "B_PLUS",
+        "label": "B+"
+      },
+      {
+        "code": "B",
+        "label": "B"
+      },
+      {
+        "code": "B_MINUS",
+        "label": "B-"
+      },
+      {
+        "code": "C_PLUS",
+        "label": "C+"
+      },
+      {
+        "code": "C",
+        "label": "C"
+      },
+      {
+        "code": "C_MINUS",
+        "label": "C-"
+      },
+      {
+        "code": "D_PLUS",
+        "label": "D+"
+      },
+      {
+        "code": "D",
+        "label": "D"
+      },
+      {
+        "code": "D_MINUS",
+        "label": "D-"
+      }
+    ]
+  },
+  {
+    "code": "customer_source",
+    "name": "客户来源",
+    "description": "",
+    "items": [
+      {
+        "code": "event",
+        "label": "市场活动"
+      },
+      {
+        "code": "outbound",
+        "label": "自拓"
+      },
+      {
+        "code": "referral",
+        "label": "转介绍"
+      },
+      {
+        "code": "inbound",
+        "label": "主动咨询"
+      },
+      {
+        "code": "partner",
+        "label": "合作伙伴"
+      },
+      {
+        "code": "other",
+        "label": "其他"
+      }
+    ]
+  },
+  {
+    "code": "customer_nature",
+    "name": "客户性质",
+    "description": "",
+    "items": [
+      {
+        "code": "importer",
+        "label": "进口商"
+      },
+      {
+        "code": "distributor",
+        "label": "分销商"
+      },
+      {
+        "code": "brand_owner",
+        "label": "品牌商"
+      },
+      {
+        "code": "trading_company",
+        "label": "贸易商"
+      },
+      {
+        "code": "retailer",
+        "label": "零售商"
+      },
+      {
+        "code": "manufacturer",
+        "label": "制造商"
+      },
+      {
+        "code": "other",
+        "label": "其他"
+      }
+    ]
+  },
+  {
+    "code": "customer_industry",
+    "name": "客户行业",
+    "description": "",
+    "items": [
+      {
+        "code": "cosmetics",
+        "label": "化妆品"
+      },
+      {
+        "code": "beauty_personal_care",
+        "label": "美妆及个人护理"
+      },
+      {
+        "code": "retail",
+        "label": "零售"
+      },
+      {
+        "code": "wholesale",
+        "label": "批发"
+      },
+      {
+        "code": "cross_border_ecommerce",
+        "label": "跨境电商"
+      },
+      {
+        "code": "packaging",
+        "label": "包装制造"
+      },
+      {
+        "code": "trading",
+        "label": "进出口贸易"
+      },
+      {
+        "code": "other",
+        "label": "其他"
+      }
+    ]
+  },
+  {
+    "code": "sales_channel",
+    "name": "销售渠道",
+    "description": "",
+    "items": [
+      {
+        "code": "online",
+        "label": "线上"
+      },
+      {
+        "code": "offline",
+        "label": "线下"
+      },
+      {
+        "code": "omnichannel",
+        "label": "线上及线下"
+      },
+      {
+        "code": "direct",
+        "label": "直销"
+      },
+      {
+        "code": "distributor",
+        "label": "经销"
+      }
+    ]
+  },
+  {
+    "code": "cosmetics_product_family",
+    "name": "彩妆产品大类",
+    "description": "",
+    "items": [
+      {
+        "code": "face",
+        "label": "面部彩妆"
+      },
+      {
+        "code": "lip",
+        "label": "唇部彩妆"
+      },
+      {
+        "code": "eye",
+        "label": "眼部彩妆"
+      },
+      {
+        "code": "brow",
+        "label": "眉部彩妆"
+      },
+      {
+        "code": "nail",
+        "label": "指甲彩妆"
+      },
+      {
+        "code": "body",
+        "label": "身体彩妆"
+      },
+      {
+        "code": "kit",
+        "label": "彩妆套装"
+      },
+      {
+        "code": "other",
+        "label": "其他"
+      }
+    ]
+  },
+  {
+    "code": "cosmetics_finish",
+    "name": "妆效",
+    "description": "",
+    "items": [
+      {
+        "code": "matte",
+        "label": "哑光"
+      },
+      {
+        "code": "satin",
+        "label": "缎光"
+      },
+      {
+        "code": "natural",
+        "label": "自然"
+      },
+      {
+        "code": "glossy",
+        "label": "亮光"
+      },
+      {
+        "code": "shimmer",
+        "label": "珠光"
+      },
+      {
+        "code": "glitter",
+        "label": "闪片"
+      },
+      {
+        "code": "metallic",
+        "label": "金属光"
+      }
+    ]
+  },
+  {
+    "code": "sample_type",
+    "name": "样品类型",
+    "description": "以美源打样工作事项的现有编码为基础，补充其他常用样品类型。",
+    "items": [
+      {
+        "code": "order_confirm",
+        "label": "订单确认样"
+      },
+      {
+        "code": "formula",
+        "label": "配方样"
+      },
+      {
+        "code": "structure",
+        "label": "结构样"
+      },
+      {
+        "code": "appearance",
+        "label": "外观样"
+      },
+      {
+        "code": "pre_production",
+        "label": "产前样"
+      },
+      {
+        "code": "reference",
+        "label": "参考样"
+      },
+      {
+        "code": "lab",
+        "label": "实验室样"
+      },
+      {
+        "code": "color",
+        "label": "色样"
+      },
+      {
+        "code": "packaging",
+        "label": "包材样"
+      },
+      {
+        "code": "pilot",
+        "label": "试产样"
+      },
+      {
+        "code": "retain",
+        "label": "留样"
+      }
+    ]
+  },
+  {
+    "code": "cosmetics_dosage_form",
+    "name": "化妆品剂型",
+    "description": "",
+    "items": [
+      {
+        "code": "cream",
+        "label": "膏霜"
+      },
+      {
+        "code": "lotion",
+        "label": "乳液"
+      },
+      {
+        "code": "serum",
+        "label": "精华"
+      },
+      {
+        "code": "toner",
+        "label": "水剂"
+      },
+      {
+        "code": "gel",
+        "label": "啫喱"
+      },
+      {
+        "code": "powder",
+        "label": "粉类"
+      },
+      {
+        "code": "pressed_powder",
+        "label": "压粉"
+      },
+      {
+        "code": "loose_powder",
+        "label": "散粉"
+      },
+      {
+        "code": "balm",
+        "label": "膏体"
+      },
+      {
+        "code": "stick",
+        "label": "棒状"
+      },
+      {
+        "code": "liquid",
+        "label": "液体"
+      },
+      {
+        "code": "pencil",
+        "label": "笔状"
+      },
+      {
+        "code": "spray",
+        "label": "喷雾"
+      },
+      {
+        "code": "other",
+        "label": "其他"
+      }
+    ]
+  },
+  {
+    "code": "cosmetics_efficacy_claim",
+    "name": "化妆品功效宣称",
+    "description": "业务登记词表，具体宣称须以适用市场法规和功效依据为准。",
+    "items": [
+      {
+        "code": "moisturizing",
+        "label": "保湿"
+      },
+      {
+        "code": "whitening",
+        "label": "美白"
+      },
+      {
+        "code": "anti_wrinkle",
+        "label": "抗皱"
+      },
+      {
+        "code": "sunscreen",
+        "label": "防晒"
+      },
+      {
+        "code": "repair",
+        "label": "修护"
+      },
+      {
+        "code": "cleansing",
+        "label": "清洁"
+      },
+      {
+        "code": "makeup",
+        "label": "美容修饰"
+      },
+      {
+        "code": "makeup_remover",
+        "label": "卸妆"
+      },
+      {
+        "code": "oil_control",
+        "label": "控油"
+      },
+      {
+        "code": "soothing",
+        "label": "舒缓"
+      },
+      {
+        "code": "waterproof",
+        "label": "防水"
+      }
+    ]
+  },
+  {
+    "code": "cosmetics_filing_category",
+    "name": "中国化妆品备案 / 注册类别",
+    "description": "",
+    "items": [
+      {
+        "code": "general",
+        "label": "普通化妆品"
+      },
+      {
+        "code": "special",
+        "label": "特殊化妆品"
+      }
+    ]
+  },
+  {
+    "code": "material_form",
+    "name": "物料形态",
+    "description": "",
+    "items": [
+      {
+        "code": "liquid",
+        "label": "液体"
+      },
+      {
+        "code": "paste",
+        "label": "膏体"
+      },
+      {
+        "code": "powder",
+        "label": "粉末"
+      },
+      {
+        "code": "solid",
+        "label": "固体"
+      },
+      {
+        "code": "packaging",
+        "label": "包材"
+      }
+    ]
+  },
+  {
+    "code": "packaging_component",
+    "name": "彩妆包材类型",
+    "description": "",
+    "items": [
+      {
+        "code": "bottle",
+        "label": "瓶"
+      },
+      {
+        "code": "jar",
+        "label": "罐"
+      },
+      {
+        "code": "tube",
+        "label": "软管"
+      },
+      {
+        "code": "compact",
+        "label": "粉盒"
+      },
+      {
+        "code": "lipstick_case",
+        "label": "口红管"
+      },
+      {
+        "code": "pencil",
+        "label": "笔管"
+      },
+      {
+        "code": "pump",
+        "label": "泵头"
+      },
+      {
+        "code": "cap",
+        "label": "盖"
+      },
+      {
+        "code": "applicator",
+        "label": "涂抹头"
+      },
+      {
+        "code": "brush",
+        "label": "刷具"
+      },
+      {
+        "code": "label",
+        "label": "标签"
+      },
+      {
+        "code": "carton",
+        "label": "彩盒"
+      },
+      {
+        "code": "insert",
+        "label": "内托"
+      },
+      {
+        "code": "gift_box",
+        "label": "礼盒"
+      },
+      {
+        "code": "shipping_carton",
+        "label": "运输箱"
+      }
+    ]
+  },
+  {
+    "code": "packaging_material",
+    "name": "包材材质",
+    "description": "",
+    "items": [
+      {
+        "code": "PET",
+        "label": "PET"
+      },
+      {
+        "code": "PP",
+        "label": "PP"
+      },
+      {
+        "code": "PE",
+        "label": "PE"
+      },
+      {
+        "code": "ABS",
+        "label": "ABS"
+      },
+      {
+        "code": "AS",
+        "label": "AS"
+      },
+      {
+        "code": "PS",
+        "label": "PS"
+      },
+      {
+        "code": "GLASS",
+        "label": "玻璃"
+      },
+      {
+        "code": "AL",
+        "label": "铝"
+      },
+      {
+        "code": "PAPER",
+        "label": "纸"
+      },
+      {
+        "code": "SILICONE",
+        "label": "硅胶"
+      },
+      {
+        "code": "OTHER",
+        "label": "其他"
+      }
+    ]
+  }
+]
