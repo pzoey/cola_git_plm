@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"gitea.dev/models/db"
+	odm_model "gitea.dev/models/odm"
 )
 
 type PackingRow struct {
@@ -80,6 +81,32 @@ const packingRowTables = `
 		ELSE 0 END
 `
 
+type PackingTaskSummary struct {
+	Planned    int64
+	Packed     int64
+	Remaining  int64
+	InnerBoxes int64
+	OuterBoxes int64
+	Pallets    int64
+}
+
+func GetPackingTaskSummary(ctx context.Context, task *odm_model.PackingTask) (PackingTaskSummary, error) {
+	var summary PackingTaskSummary
+	_, err := db.GetEngine(ctx).SQL(`
+		SELECT COUNT(1) AS packed,
+			COUNT(DISTINCT inner_box.id) AS inner_boxes,
+			COUNT(DISTINCT outer_box.id) AS outer_boxes,
+			COUNT(DISTINCT pallet.id) AS pallets
+		FROM odm_packing_unit product
+		JOIN odm_packing_unit inner_box ON inner_box.id = product.parent_id AND inner_box.kind = 'inner'
+		LEFT JOIN odm_packing_unit outer_box ON outer_box.id = inner_box.parent_id AND outer_box.kind = 'outer'
+		LEFT JOIN odm_packing_unit pallet ON pallet.id = outer_box.parent_id AND pallet.kind = 'pallet'
+		WHERE product.task_id = ? AND product.kind = 'product' AND product.returned = FALSE`, task.ID).Get(&summary)
+	summary.Planned = task.Quantity
+	summary.Remaining = max(0, summary.Planned-summary.Packed)
+	return summary, err
+}
+
 func PackingDetail(ctx context.Context, id int64) (*PackingRow, error) {
 	row := new(PackingRow)
 	found, err := db.GetEngine(ctx).SQL("SELECT "+packingRowFields+packingRowTables+" WHERE u.id = ?", id).Get(row)
@@ -119,18 +146,36 @@ func PackingOrderNumbers(ctx context.Context) ([]string, error) {
 }
 
 func ListPackingRows(ctx context.Context, orderNumber, keyword string, page, size int) ([]PackingRow, int64, error) {
-	return listPackingRows(ctx, orderNumber, keyword, page, size, true)
+	return listPackingRows(ctx, orderNumber, keyword, page, size, false)
 }
 
 func ListPackingExportRows(ctx context.Context, orderNumber, keyword string, limit int) ([]PackingRow, int64, error) {
-	return listPackingRows(ctx, orderNumber, keyword, 1, limit, false)
+	return listPackingRows(ctx, orderNumber, keyword, 1, limit, true)
 }
 
-func listPackingRows(ctx context.Context, orderNumber, keyword string, page, size int, includeReturned bool) ([]PackingRow, int64, error) {
+func listPackingRows(ctx context.Context, orderNumber, keyword string, page, size int, forExport bool) ([]PackingRow, int64, error) {
 	where := " WHERE 1 = 1"
 	args := make([]any, 0, 8)
-	if !includeReturned {
-		where += " AND u.returned = FALSE"
+	if forExport {
+		// A box or pallet belongs in the workbook only if its contents
+		// include a product that is still packed.
+		where += ` AND u.returned = FALSE AND (
+			u.kind = 'product'
+			OR (u.kind = 'inner' AND EXISTS (
+				SELECT 1 FROM odm_packing_unit product
+				WHERE product.parent_id = u.id AND product.kind = 'product' AND product.returned = FALSE))
+			OR (u.kind = 'outer' AND EXISTS (
+				SELECT 1 FROM odm_packing_unit inner_box
+				JOIN odm_packing_unit product ON product.parent_id = inner_box.id
+				WHERE inner_box.parent_id = u.id AND inner_box.kind = 'inner'
+					AND product.kind = 'product' AND product.returned = FALSE))
+			OR (u.kind = 'pallet' AND EXISTS (
+				SELECT 1 FROM odm_packing_unit outer_box
+				JOIN odm_packing_unit inner_box ON inner_box.parent_id = outer_box.id
+				JOIN odm_packing_unit product ON product.parent_id = inner_box.id
+				WHERE outer_box.parent_id = u.id AND outer_box.kind = 'outer' AND inner_box.kind = 'inner'
+					AND product.kind = 'product' AND product.returned = FALSE))
+		)`
 	}
 	if orderNumber = strings.TrimSpace(orderNumber); orderNumber != "" {
 		where += ` AND (LOWER(COALESCE(t.order_number, o.order_number)) = LOWER(?)

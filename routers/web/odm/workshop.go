@@ -96,6 +96,12 @@ func ProductionAssistantHome(ctx *context.Context) {
 			return
 		}
 		ctx.Data["PackingTask"] = task
+		summary, err := odm_service.GetPackingTaskSummary(ctx, task)
+		if err != nil {
+			log.Error("Load workshop packing task summary: %v", err)
+		} else {
+			ctx.Data["PackingTaskSummary"] = summary
+		}
 	} else {
 		tasks, err := odm_service.PackingTasks(ctx)
 		if err != nil {
@@ -183,6 +189,23 @@ func ProductionAssistantScan(ctx *context.Context) {
 		return
 	}
 	workshopDetail(ctx, taskID, id, mode)
+}
+
+func ProductionAssistantSummary(ctx *context.Context) {
+	if !workshopAPIAllowed(ctx) {
+		return
+	}
+	task, err := odm_service.PackingTaskDetail(ctx, ctx.FormInt64("task_id"))
+	if err != nil {
+		workshopAPIError(ctx, err)
+		return
+	}
+	summary, err := odm_service.GetPackingTaskSummary(ctx, task)
+	if err != nil {
+		workshopAPIError(ctx, err)
+		return
+	}
+	ctx.JSON(http.StatusOK, summary)
 }
 
 func ProductionAssistantDetail(ctx *context.Context) {

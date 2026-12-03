@@ -5,8 +5,18 @@
 		<header class="packing-summary">
 			<a class="packing-link" href="{{.WorkshopHome}}">← 装箱任务</a>
 			<h2>{{.PackingTask.OrderNumber}} · {{.PackingTask.ProductName}}</h2>
-			<p>批次 {{.PackingTask.Batch}} · 需装箱 {{.PackingTask.Quantity}}</p>
+			<p>批次 {{.PackingTask.Batch}}</p>
 			<p>有效期 {{.PackingTask.ValidFrom}} 至 {{.PackingTask.ValidTo}}</p>
+			{{$summary := .PackingTaskSummary}}
+			<dl id="packing-task-summary" class="packing-task-totals" aria-label="装箱任务汇总"{{if not $summary}} hidden{{end}}>
+				<div><dt>计划产品</dt><dd data-summary-key="Planned">{{with $summary}}{{.Planned}}{{end}}</dd></div>
+				<div><dt>已装产品</dt><dd data-summary-key="Packed">{{with $summary}}{{.Packed}}{{end}}</dd></div>
+				<div><dt>待装产品</dt><dd data-summary-key="Remaining">{{with $summary}}{{.Remaining}}{{end}}</dd></div>
+				<div><dt>有货内箱</dt><dd data-summary-key="InnerBoxes">{{with $summary}}{{.InnerBoxes}}{{end}}</dd></div>
+				<div><dt>有货外箱</dt><dd data-summary-key="OuterBoxes">{{with $summary}}{{.OuterBoxes}}{{end}}</dd></div>
+				<div><dt>有货卡板</dt><dd data-summary-key="Pallets">{{with $summary}}{{.Pallets}}{{end}}</dd></div>
+			</dl>
+			<p id="packing-task-summary-error" role="status"{{if $summary}} hidden{{end}}>暂时无法加载装箱汇总。</p>
 		</header>
 		<div class="workshop-grid">
 			<button type="button" class="workshop-tile" data-scan="inner">

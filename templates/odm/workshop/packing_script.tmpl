@@ -138,12 +138,31 @@
 		byID('action-label').textContent = mode === 'return' ? '扫码取出产品' : '扫码装入' + labels[childKind];
 	}
 
+	async function refreshTaskSummary(sequence) {
+		const summary = byID('task-summary');
+		const message = byID('task-summary-error');
+		try {
+			const data = await request('/summary');
+			if (sequence !== loadSequence) return;
+			for (const value of summary.querySelectorAll('[data-summary-key]')) {
+				value.textContent = data[value.dataset.summaryKey];
+			}
+			summary.hidden = false;
+			message.hidden = true;
+		} catch {
+			if (sequence !== loadSequence) return;
+			summary.hidden = true;
+			message.hidden = false;
+		}
+	}
+
 	function showHome() {
-		loadSequence++;
+		const sequence = ++loadSequence;
 		current = null;
 		detail.hidden = true;
 		home.hidden = false;
 		showFeedback('');
+		refreshTaskSummary(sequence);
 	}
 
 	async function navigate(id, mode, page = 1, push = true) {

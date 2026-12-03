@@ -529,6 +529,7 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 	m.Group("/odm/production-assistant", func() {
 		m.Get("", odm.ProductionAssistantHome)
 		m.Get("/login", auth.DingTalkWorkshopSignIn)
+		m.Get("/api/summary", odm.ProductionAssistantSummary)
 		m.Get("/api/units/{id}", odm.ProductionAssistantDetail)
 		m.Post("/api/scan", odm.ProductionAssistantScan)
 		m.Any("/*", odm.ProductionAssistantNotFound)
