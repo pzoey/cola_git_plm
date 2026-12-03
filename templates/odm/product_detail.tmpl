@@ -34,17 +34,16 @@
 		</div>
 
 		{{$base := printf "%s/odm/products/%d" AppSubUrl .Product.ID}}
-		{{$planQuery := ""}}{{if .CurrentVersionID}}{{$planQuery = printf "&version_id=%d" .CurrentVersionID}}{{end}}
 		<div class="odm-layout">
 			<div class="odm-layout-main">
 				<nav class="ui top attached tabular menu stackable odm-tab-menu" aria-label="产品详情">
-					<a class="{{if eq .ActiveTab "info"}}active {{end}}item" href="{{$base}}?tab=info{{$planQuery}}">方案信息</a>
-					<a class="{{if eq .ActiveTab "files"}}active {{end}}item" href="{{$base}}?tab=files{{$planQuery}}">工程资料</a>
-					<a class="{{if eq .ActiveTab "bom"}}active {{end}}item" href="{{$base}}?tab=bom{{$planQuery}}">物料清单（含成本）</a>
-					<a class="{{if eq .ActiveTab "changes"}}active {{end}}item" href="{{$base}}?tab=changes{{$planQuery}}">变更记录</a>
-					<a class="{{if eq .ActiveTab "releases"}}active {{end}}item" href="{{$base}}?tab=releases{{$planQuery}}">价格和版本</a>
-					<a class="{{if eq .ActiveTab "leads"}}active {{end}}item" href="{{$base}}?tab=leads{{$planQuery}}">线索列表</a>
-					<a class="{{if eq .ActiveTab "orders"}}active {{end}}item" href="{{$base}}?tab=orders{{$planQuery}}">订单列表</a>
+					<a class="{{if eq .ActiveTab "info"}}active {{end}}item" href="{{$base}}?tab=info{{if .CurrentVersionID}}&amp;version_id={{.CurrentVersionID}}{{end}}">方案信息</a>
+					<a class="{{if eq .ActiveTab "files"}}active {{end}}item" href="{{$base}}?tab=files{{if .CurrentVersionID}}&amp;version_id={{.CurrentVersionID}}{{end}}">工程资料</a>
+					<a class="{{if eq .ActiveTab "bom"}}active {{end}}item" href="{{$base}}?tab=bom{{if .CurrentVersionID}}&amp;version_id={{.CurrentVersionID}}{{end}}">物料清单</a>
+					<a class="{{if eq .ActiveTab "changes"}}active {{end}}item" href="{{$base}}?tab=changes{{if .CurrentVersionID}}&amp;version_id={{.CurrentVersionID}}{{end}}">变更记录</a>
+					<a class="{{if eq .ActiveTab "releases"}}active {{end}}item" href="{{$base}}?tab=releases{{if .CurrentVersionID}}&amp;version_id={{.CurrentVersionID}}{{end}}">价格和版本</a>
+					<a class="{{if eq .ActiveTab "leads"}}active {{end}}item" href="{{$base}}?tab=leads{{if .CurrentVersionID}}&amp;version_id={{.CurrentVersionID}}{{end}}">线索列表</a>
+					<a class="{{if eq .ActiveTab "orders"}}active {{end}}item" href="{{$base}}?tab=orders{{if .CurrentVersionID}}&amp;version_id={{.CurrentVersionID}}{{end}}">订单列表</a>
 				</nav>
 
 				{{if eq .ActiveTab "info"}}
