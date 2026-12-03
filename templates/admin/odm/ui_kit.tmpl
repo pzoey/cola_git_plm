@@ -25,41 +25,14 @@
 		</nav>
 	</div>
 
-	<h4 class="ui top attached header" id="odm-ui-kit-list">列表：page_header、list_style、list_empty、list_columns、list_pagination</h4>
+	<h4 class="ui top attached header" id="odm-ui-kit-list">列表：page_header、list_style、list_toolbar、list_empty、list_pagination</h4>
 	<div class="ui attached segment">
 		<div class="odm-project-list-page odm-compact-list-page odm-ui-kit-frame">
 			<div class="ui top attached header flex-left-right odm-page-head">
 				<h1 class="odm-page-head-title">示例列表</h1>
 			</div>
 			<section class="odm-project-table-card" aria-label="示例清单">
-				<div class="odm-list-toolbar">
-					<form method="get" action="{{AppSubUrl}}/-/admin/odm/ui-kit" class="odm-list-toolbar-form" role="search" aria-label="搜索示例">
-						<div class="odm-project-search">
-							<label class="tw-sr-only" for="odm-ui-kit-keyword">搜索示例</label>
-							{{svg "octicon-search"}}
-							<input id="odm-ui-kit-keyword" type="search" name="q" value="{{.Keyword}}" placeholder="搜索示例名称或编码">
-							<button type="submit" class="odm-project-search-button">搜索</button>
-						</div>
-						<div class="odm-project-filter-select">
-							<label class="tw-sr-only" for="odm-ui-kit-status">状态</label>
-							<select id="odm-ui-kit-status" name="status">
-								<option value="">全部状态</option>
-								<option value="enabled">启用</option>
-							</select>
-						</div>
-						{{if .Keyword}}
-							<a class="odm-project-clear-link" href="{{AppSubUrl}}/-/admin/odm/ui-kit">{{svg "octicon-x-circle"}} 清除</a>
-						{{end}}
-					</form>
-					<div class="odm-list-toolbar-actions">
-						<div class="odm-list-count" role="status">共<strong>{{.Total}}</strong>条</div>
-						<details class="odm-list-columns">
-							<summary class="ui tiny basic icon button" title="列设置" aria-label="列设置">{{svg "octicon-gear" 14}}</summary>
-							<div class="odm-list-columns-panel"><p class="odm-list-columns-hint">样板只展示按钮样式；真实列表在这里勾选要显示的列。</p></div>
-						</details>
-						<a class="odm-project-primary-button" href="#odm-ui-kit-list">{{svg "octicon-plus"}} 新建</a>
-					</div>
-				</div>
+				{{template "odm/components/list_toolbar" .}}
 				<div class="odm-project-table-scroll" role="region" tabindex="0" aria-label="示例表格，可横向滚动">
 					<table class="ui unstackable table odm-project-table" aria-label="示例清单">
 						<thead>
@@ -84,6 +57,12 @@
 			</section>
 		</div>
 	</div>
+
+	<dialog id="odm-ui-kit-list-dialog" class="modal-dialog">
+		<div class="header">列表工具栏弹窗<button type="button" class="close-modal" aria-label="关闭"></button></div>
+		<div class="content">本示例由列表工具栏按钮打开。</div>
+		<div class="actions"><button type="button" class="ui cancel button">关闭</button></div>
+	</dialog>
 
 	<h4 class="ui top attached header" id="odm-ui-kit-detail">详情：page_header、detail_compact_style、side_row</h4>
 	<div class="ui attached segment">

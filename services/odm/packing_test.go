@@ -17,43 +17,55 @@ func TestPackingTraceability(t *testing.T) {
 	ctx := t.Context()
 	require.NoError(t, InitializePackingSettings(ctx))
 	require.NoError(t, InitializePackingSettings(ctx))
-	_, err := OpenPackingContainer(ctx, PackingInner, "INNER-A", 0)
-	require.ErrorContains(t, err, "容量")
-	require.NoError(t, SavePackingSettings(ctx, 2, 1, 1))
-
-	inner, err := OpenPackingContainer(ctx, PackingInner, "INNER-A", 0)
+	task := &odm_model.PackingTask{
+		OrderNumber: "PO-PACK", ProductName: "Sample", Batch: "B1", Quantity: 2,
+		ValidFrom: "2026-12-03", ValidTo: "2028-12-03", InnerCapacity: 2, OuterCapacity: 1, PalletCapacity: 1,
+	}
+	require.NoError(t, SavePackingTask(ctx, task))
+	duplicate := *task
+	duplicate.ID, duplicate.OrderNumber = 0, " po-pack "
+	require.ErrorContains(t, SavePackingTask(ctx, &duplicate), "已存在")
+	other := *task
+	other.ID, other.Batch = 0, "B2"
+	require.NoError(t, SavePackingTask(ctx, &other))
+	inner, err := OpenPackingContainer(ctx, PackingInner, "INNER-A", task.ID)
 	require.NoError(t, err)
-	reopened, err := OpenPackingContainer(ctx, PackingInner, "INNER-A", 0)
+	_, err = OpenPackingContainer(ctx, PackingInner, "INNER-A", other.ID)
+	require.ErrorContains(t, err, "不属于当前装箱任务")
+	reopened, err := OpenPackingContainer(ctx, PackingInner, "INNER-A", task.ID)
 	require.NoError(t, err)
 	require.Equal(t, inner.ID, reopened.ID)
-	_, err = OpenPackingContainer(ctx, PackingPallet, "INNER-A", 0)
+	_, err = OpenPackingContainer(ctx, PackingPallet, "INNER-A", task.ID)
 	require.ErrorContains(t, err, "内箱")
 
-	require.NoError(t, AddPackingChild(ctx, inner.ID, 1, "product-1"))
-	require.ErrorContains(t, AddPackingChild(ctx, inner.ID, 1, "product-1"), "已装入")
-	require.NoError(t, AddPackingChild(ctx, inner.ID, 1, "product-2"))
-	require.ErrorContains(t, AddPackingChild(ctx, inner.ID, 1, "product-3"), "已装满")
-	require.ErrorContains(t, ResizePackingContainer(ctx, inner.ID, 1), "已装数量")
+	require.NoError(t, AddPackingChild(ctx, task.ID, inner.ID, 1, "product-1"))
+	require.ErrorContains(t, AddPackingChild(ctx, task.ID, inner.ID, 1, "product-1"), "已装入")
+	require.NoError(t, AddPackingChild(ctx, task.ID, inner.ID, 1, "product-2"))
+	require.ErrorContains(t, AddPackingChild(ctx, task.ID, inner.ID, 1, "product-3"), "已装满")
+	task.InnerCapacity = 1
+	require.ErrorContains(t, SavePackingTask(ctx, task), "已装数量")
+	task.InnerCapacity = 2
+	tasks, err := PackingTasks(ctx)
+	require.NoError(t, err)
+	require.Contains(t, tasks, *task)
+	outer, err := OpenPackingContainer(ctx, PackingOuter, "OUTER-A", task.ID)
+	require.NoError(t, err)
+	otherInner, err := OpenPackingContainer(ctx, PackingInner, "INNER-B", other.ID)
+	require.NoError(t, err)
+	require.Equal(t, other.ID, otherInner.TaskID)
+	require.ErrorContains(t, AddPackingChild(ctx, task.ID, outer.ID, 1, "INNER-B"), "不属于当前装箱任务")
+	require.NoError(t, AddPackingChild(ctx, task.ID, outer.ID, 1, "INNER-A"))
+	pallet, err := OpenPackingContainer(ctx, PackingPallet, "PALLET-A", task.ID)
+	require.NoError(t, err)
+	require.NoError(t, AddPackingChild(ctx, task.ID, pallet.ID, 1, "OUTER-A"))
 
-	order := &odm_model.PackingOrder{Number: "PO-PACK", ValidFrom: "2026-12-03", ValidTo: "2028-12-03", Enabled: true}
-	require.NoError(t, SavePackingOrder(ctx, order))
-	orders, err := PackingOrders(ctx, true)
-	require.NoError(t, err)
-	require.Contains(t, orders, *order)
-	outer, err := OpenPackingContainer(ctx, PackingOuter, "OUTER-A", order.ID)
-	require.NoError(t, err)
-	require.NoError(t, AddPackingChild(ctx, outer.ID, 1, "INNER-A"))
-	pallet, err := OpenPackingContainer(ctx, PackingPallet, "PALLET-A", 0)
-	require.NoError(t, err)
-	require.NoError(t, AddPackingChild(ctx, pallet.ID, 1, "OUTER-A"))
-
-	order.ValidTo = "2029-12-03"
-	require.NoError(t, SavePackingOrder(ctx, order))
-	require.NoError(t, ReturnPackingProduct(ctx, inner.ID, 2, "product-1"))
-	require.ErrorContains(t, AddPackingChild(ctx, inner.ID, 1, "product-1"), "已退货")
-	require.NoError(t, AddPackingChild(ctx, inner.ID, 1, "product-3"))
+	task.ValidTo = "2029-12-03"
+	require.NoError(t, SavePackingTask(ctx, task))
+	require.NoError(t, ReturnPackingProduct(ctx, task.ID, inner.ID, 2, "product-1"))
+	require.ErrorContains(t, AddPackingChild(ctx, task.ID, inner.ID, 1, "product-1"), "已退货")
+	require.NoError(t, AddPackingChild(ctx, task.ID, inner.ID, 1, "product-3"))
 	require.ErrorContains(t, DeleteEmptyPackingContainer(ctx, inner.ID), "不能删除")
-	require.ErrorContains(t, DeletePackingOrder(ctx, order.ID), "已有外箱")
+	require.ErrorContains(t, DeletePackingTask(ctx, task.ID), "已有包装记录")
 
 	product, err := LookupPackingUnit(ctx, "product-1")
 	require.NoError(t, err)
@@ -67,7 +79,8 @@ func TestPackingTraceability(t *testing.T) {
 	require.Equal(t, "INNER-A", row.InnerCode)
 	require.Equal(t, "product-1", row.ProductCode)
 	require.Equal(t, "PO-PACK", row.OrderNumber)
-	require.Equal(t, "2028-12-03", row.ValidTo)
+	require.Equal(t, "2029-12-03", row.ValidTo)
+	require.Equal(t, task.ID, row.TaskID)
 	require.Equal(t, "已退货", row.Status())
 
 	row, err = PackingDetail(ctx, inner.ID)
@@ -78,11 +91,11 @@ func TestPackingTraceability(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, children, 1)
 
-	rows, total, err := ListPackingRows(ctx, order.ID, "pallet-a", 1, 20)
+	rows, total, err := ListPackingRows(ctx, task.OrderNumber, "pallet-a", 1, 20)
 	require.NoError(t, err)
 	require.EqualValues(t, 6, total)
 	require.Len(t, rows, 6)
-	rows, total, err = ListPackingRows(ctx, order.ID, "product-1", 1, 20)
+	rows, total, err = ListPackingRows(ctx, task.OrderNumber, "product-1", 1, 20)
 	require.NoError(t, err)
 	require.EqualValues(t, 1, total)
 	require.True(t, rows[0].Returned)
@@ -92,8 +105,12 @@ func TestPackingConcurrentFinalSlot(t *testing.T) {
 	require.NoError(t, unittest.PrepareTestDatabase())
 	ctx := t.Context()
 	require.NoError(t, InitializePackingSettings(ctx))
-	require.NoError(t, SavePackingSettings(ctx, 1, 1, 1))
-	inner, err := OpenPackingContainer(ctx, PackingInner, "FINAL-INNER", 0)
+	task := &odm_model.PackingTask{
+		OrderNumber: "PO-FINAL", ProductName: "Sample", Batch: "B1", Quantity: 1,
+		ValidFrom: "2026-12-03", ValidTo: "2028-12-03", InnerCapacity: 1, OuterCapacity: 1, PalletCapacity: 1,
+	}
+	require.NoError(t, SavePackingTask(ctx, task))
+	inner, err := OpenPackingContainer(ctx, PackingInner, "FINAL-INNER", task.ID)
 	require.NoError(t, err)
 
 	start := make(chan struct{})
@@ -101,7 +118,7 @@ func TestPackingConcurrentFinalSlot(t *testing.T) {
 	for _, code := range []string{"FINAL-1", "FINAL-2"} {
 		go func() {
 			<-start
-			result <- AddPackingChild(ctx, inner.ID, 1, code)
+			result <- AddPackingChild(ctx, task.ID, inner.ID, 1, code)
 		}()
 	}
 	close(start)

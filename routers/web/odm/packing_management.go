@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
-	"strconv"
 	"time"
 
 	odm_model "gitea.dev/models/odm"
@@ -20,8 +19,8 @@ import (
 const packingPath = "/odm/packing"
 
 type packingGridRow struct {
-	EditURL string
-	Cells   []string
+	odm_service.PackingRow
+	Cells []string
 }
 
 func packingTime(t time.Time) string {
@@ -39,8 +38,10 @@ var packingColumns = []*odm_service.ListColumn{
 	{Label: "内箱码", Text: func(v any) string { return v.(odm_service.PackingRow).InnerCode }},
 	{Label: "产品码", Text: func(v any) string { return v.(odm_service.PackingRow).ProductCode }},
 	{Label: "订单号", Text: func(v any) string { return v.(odm_service.PackingRow).OrderNumber }},
-	{Label: "保质期起始", Text: func(v any) string { return v.(odm_service.PackingRow).ValidFrom }},
-	{Label: "保质期终止", Text: func(v any) string { return v.(odm_service.PackingRow).ValidTo }},
+	{Label: "产品名", Text: func(v any) string { return v.(odm_service.PackingRow).ProductName }},
+	{Label: "装箱批次", Text: func(v any) string { return v.(odm_service.PackingRow).Batch }},
+	{Label: "有效期起", Text: func(v any) string { return v.(odm_service.PackingRow).ValidFrom }},
+	{Label: "有效期止", Text: func(v any) string { return v.(odm_service.PackingRow).ValidTo }},
 	{Label: "已装 / 应装", Text: func(v any) string {
 		row := v.(odm_service.PackingRow)
 		if row.Kind == odm_service.PackingProduct {
@@ -56,60 +57,59 @@ var packingColumns = []*odm_service.ListColumn{
 
 func PackingManagement(ctx *context.Context) {
 	page, size := listPageNum(ctx, "page"), resolveListPageSize(ctx, "packing")
-	orderID, keyword := ctx.FormInt64("order_id"), ctx.FormTrim("q")
-	items, total, err := odm_service.ListPackingRows(ctx, orderID, keyword, page, size)
+	orderNumber, keyword := ctx.FormTrim("order"), ctx.FormTrim("q")
+	items, total, err := odm_service.ListPackingRows(ctx, orderNumber, keyword, page, size)
 	if err != nil {
 		ctx.ServerErrorAuto(err)
 		return
 	}
-	orders, err := odm_service.PackingOrders(ctx, false)
+	tasks, err := odm_service.PackingTasks(ctx)
 	if err != nil {
 		ctx.ServerErrorAuto(err)
 		return
 	}
-	capacities, err := odm_service.PackingSettings(ctx)
+	orderNumbers, err := odm_service.PackingOrderNumbers(ctx)
 	if err != nil {
 		ctx.ServerErrorAuto(err)
 		return
-	}
-	if editID := ctx.FormInt64("edit"); editID > 0 {
-		row, err := odm_service.PackingDetail(ctx, editID)
-		if err != nil {
-			var problem *odm_service.PackingError
-			if errors.As(err, &problem) && problem.NotFound {
-				ctx.NotFound()
-			} else {
-				ctx.ServerErrorAuto(err)
-			}
-			return
-		}
-		ctx.Data["PackingEdit"] = row
-	}
-	query := url.Values{}
-	if orderID > 0 {
-		query.Set("order_id", strconv.FormatInt(orderID, 10))
-	}
-	if keyword != "" {
-		query.Set("q", keyword)
 	}
 	path := setting.AppSubURL + packingPath
-	ctx.Data["PackingPath"] = path
-	ctx.Data["PackingCloseURL"] = path + "?" + query.Encode()
-	ctx.Data["PackingBack"] = setting.AppSubURL + ctx.Req.URL.RequestURI()
-	ctx.Data["PackingExportURL"] = path + "/export?" + query.Encode()
+	query := ctx.Req.URL.Query()
+	grid := odm_service.BuildListGrid(ctx, odm_service.ListGridOptions{Code: "packing", Action: path, Query: query})
+	orderOptions := make([]odm_service.SchemaOption, 0, len(orderNumbers))
+	for _, number := range orderNumbers {
+		orderOptions = append(orderOptions, odm_service.SchemaOption{Value: number, Label: number})
+	}
+	// All operations on this standalone page use the packing menu grant.
+	ctx.Data["ListGrid"] = grid
+	ctx.Data["ListToolbar"] = &listToolbar{
+		Placeholder: "搜索卡板、外箱、内箱或产品码",
+		SearchSelect: &listToolbarSelect{
+			Name: "order", Label: "筛选订单", AllLabel: "全部订单", Value: orderNumber, Options: orderOptions,
+		},
+		ModalActions: []listToolbarModal{
+			{Target: "#odm-packing-new", Label: "新建容器", Icon: "octicon-plus"},
+			{Target: "#odm-packing-tasks", Label: "装箱任务表", Icon: "octicon-list-unordered"},
+		},
+	}
+	exportQuery := url.Values{}
+	if orderNumber != "" {
+		exportQuery.Set("order", orderNumber)
+	}
+	if keyword != "" {
+		exportQuery.Set("q", keyword)
+	}
+	ctx.Data["ListBatch"] = &listBatch{ExportAllURL: path + "/export?" + exportQuery.Encode(), ExportMax: listExportMax}
 	ctx.Data["Title"] = "装箱管理"
-	ctx.Data["PackingOrders"] = orders
-	ctx.Data["PackingSelectedOrder"] = orderID
-	ctx.Data["PackingKeyword"] = keyword
-	ctx.Data["PackingCapacities"] = capacities
+	ctx.Data["PackingPath"] = path
+	ctx.Data["PackingHasFilter"] = orderNumber != "" || keyword != ""
+	ctx.Data["PackingTasks"] = tasks
 	ctx.Data["PackingCapacityMax"] = odm_service.PackingCapacityMax
 	ctx.Data["PackingColumns"] = packingColumns
 
 	rows := make([]packingGridRow, 0, len(items))
 	for _, item := range items {
-		editQuery := ctx.Req.URL.Query()
-		editQuery.Set("edit", strconv.FormatInt(item.ID, 10))
-		row := packingGridRow{EditURL: path + "?" + editQuery.Encode() + "#packing-edit", Cells: make([]string, 0, len(packingColumns))}
+		row := packingGridRow{PackingRow: item, Cells: make([]string, 0, len(packingColumns))}
 		for _, column := range packingColumns {
 			row.Cells = append(row.Cells, column.Text(item))
 		}
@@ -121,7 +121,7 @@ func PackingManagement(ctx *context.Context) {
 }
 
 func PackingExport(ctx *context.Context) {
-	items, total, err := odm_service.ListPackingRows(ctx, ctx.FormInt64("order_id"), ctx.FormTrim("q"), 1, listExportMax)
+	items, total, err := odm_service.ListPackingRows(ctx, ctx.FormTrim("order"), ctx.FormTrim("q"), 1, listExportMax)
 	if err != nil {
 		ctx.ServerErrorAuto(err)
 		return
@@ -146,27 +146,27 @@ func PackingExport(ctx *context.Context) {
 
 func PackingManagementWrite(ctx *context.Context) {
 	id := ctx.FormInt64("unit_id")
-	orderID := ctx.FormInt64("order_id")
+	taskID := ctx.FormInt64("task_id")
 	code := ctx.FormString("code")
 	var err error
 	switch ctx.FormString("action") {
-	case "settings":
-		err = odm_service.SavePackingSettings(ctx, ctx.FormInt("inner"), ctx.FormInt("outer"), ctx.FormInt("pallet"))
-	case "save_order":
-		err = odm_service.SavePackingOrder(ctx, &odm_model.PackingOrder{ID: orderID, Number: ctx.FormString("number"),
-			ValidFrom: ctx.FormString("valid_from"), ValidTo: ctx.FormString("valid_to"), Enabled: ctx.FormString("enabled") == "1"})
-	case "delete_order":
-		err = odm_service.DeletePackingOrder(ctx, orderID)
+	case "save_task":
+		err = odm_service.SavePackingTask(ctx, &odm_model.PackingTask{
+			ID: taskID, OrderNumber: ctx.FormString("order_number"), ProductName: ctx.FormString("product_name"),
+			Batch: ctx.FormString("batch"), Quantity: ctx.FormInt64("quantity"), ValidFrom: ctx.FormString("valid_from"),
+			ValidTo: ctx.FormString("valid_to"), InnerCapacity: ctx.FormInt("inner_capacity"),
+			OuterCapacity: ctx.FormInt("outer_capacity"), PalletCapacity: ctx.FormInt("pallet_capacity"),
+		})
+	case "delete_task":
+		err = odm_service.DeletePackingTask(ctx, taskID)
 	case "create":
-		_, err = odm_service.OpenPackingContainer(ctx, ctx.FormString("kind"), code, orderID)
-	case "resize":
-		err = odm_service.ResizePackingContainer(ctx, id, ctx.FormInt("capacity"))
+		_, err = odm_service.OpenPackingContainer(ctx, ctx.FormString("kind"), code, taskID)
 	case "remove":
 		err = odm_service.DeleteEmptyPackingContainer(ctx, id)
 	case "load":
-		err = odm_service.AddPackingChild(ctx, id, ctx.Doer.ID, code)
+		err = odm_service.AddPackingChild(ctx, taskID, id, ctx.Doer.ID, code)
 	case "return":
-		err = odm_service.ReturnPackingProduct(ctx, id, ctx.Doer.ID, code)
+		err = odm_service.ReturnPackingProduct(ctx, taskID, id, ctx.Doer.ID, code)
 	default:
 		ctx.HTTPError(http.StatusBadRequest)
 		return
@@ -182,9 +182,6 @@ func PackingManagementWrite(ctx *context.Context) {
 		return
 	default:
 		ctx.Flash.Success("已保存")
-		if ctx.FormString("action") == "remove" {
-			back = ""
-		}
 	}
 	ctx.RedirectToCurrentSite(back, setting.AppSubURL+packingPath)
 }

@@ -13,6 +13,7 @@ import (
 
 type PackingRow struct {
 	ID          int64
+	TaskID      int64
 	Code        string
 	Kind        string
 	Capacity    int
@@ -23,6 +24,8 @@ type PackingRow struct {
 	InnerCode   string
 	ProductCode string
 	OrderNumber string
+	ProductName string
+	Batch       string
 	ValidFrom   string
 	ValidTo     string
 	CreatedAt   time.Time
@@ -49,21 +52,24 @@ func (row PackingRow) Status() string {
 }
 
 const packingRowFields = `
-	u.id, u.code, u.kind, u.capacity, u.parent_id, u.created_at, u.packed_at, u.returned, u.returned_at,
+	u.id, u.task_id, u.code, u.kind, u.capacity, u.parent_id, u.created_at, u.packed_at, u.returned, u.returned_at,
 	COALESCE(p.code, '') AS parent_code,
 	CASE WHEN u.kind = 'pallet' THEN u.code WHEN p.kind = 'pallet' THEN p.code
 		WHEN g.kind = 'pallet' THEN g.code WHEN gp.kind = 'pallet' THEN gp.code ELSE '' END AS pallet_code,
 	COALESCE(o.code, '') AS outer_code,
 	CASE WHEN u.kind = 'inner' THEN u.code WHEN p.kind = 'inner' THEN p.code ELSE '' END AS inner_code,
 	CASE WHEN u.kind = 'product' THEN u.code ELSE '' END AS product_code,
-	COALESCE(o.order_number, '') AS order_number,
-	COALESCE(o.valid_from, '') AS valid_from,
-	COALESCE(o.valid_to, '') AS valid_to,
+	COALESCE(t.order_number, o.order_number, '') AS order_number,
+	COALESCE(t.product_name, '') AS product_name,
+	COALESCE(t.batch, '') AS batch,
+	COALESCE(t.valid_from, o.valid_from, '') AS valid_from,
+	COALESCE(t.valid_to, o.valid_to, '') AS valid_to,
 	(SELECT COUNT(1) FROM odm_packing_unit c WHERE c.parent_id = u.id AND c.returned = FALSE) AS loaded,
 	(SELECT COUNT(1) FROM odm_packing_unit c WHERE c.parent_id = u.id) AS history
 `
 const packingRowTables = `
 	FROM odm_packing_unit u
+	LEFT JOIN odm_packing_task t ON t.id = u.task_id
 	LEFT JOIN odm_packing_unit p ON p.id = u.parent_id
 	LEFT JOIN odm_packing_unit g ON g.id = p.parent_id
 	LEFT JOIN odm_packing_unit gp ON gp.id = g.parent_id
@@ -96,19 +102,37 @@ func PackingChildren(ctx context.Context, id int64, page, size int) ([]PackingRo
 	return rows, err
 }
 
-func ListPackingRows(ctx context.Context, orderID int64, keyword string, page, size int) ([]PackingRow, int64, error) {
+func PackingOrderNumbers(ctx context.Context) ([]string, error) {
+	var rows []struct{ OrderNumber string }
+	err := db.GetEngine(ctx).SQL(`SELECT order_number FROM odm_packing_task
+		UNION SELECT number AS order_number FROM odm_packing_order
+		UNION SELECT order_number FROM odm_packing_unit WHERE order_number <> ''
+		ORDER BY order_number`).Find(&rows)
+	if err != nil {
+		return nil, err
+	}
+	numbers := make([]string, 0, len(rows))
+	for _, row := range rows {
+		numbers = append(numbers, row.OrderNumber)
+	}
+	return numbers, nil
+}
+
+func ListPackingRows(ctx context.Context, orderNumber, keyword string, page, size int) ([]PackingRow, int64, error) {
 	where := " WHERE 1 = 1"
 	args := make([]any, 0, 8)
-	if orderID > 0 {
-		where += ` AND (o.order_id = ? OR (u.kind = 'pallet' AND EXISTS (
-			SELECT 1 FROM odm_packing_unit outer_box
-			WHERE outer_box.parent_id = u.id AND outer_box.order_id = ?)))`
-		args = append(args, orderID, orderID)
+	if orderNumber = strings.TrimSpace(orderNumber); orderNumber != "" {
+		where += ` AND (LOWER(COALESCE(t.order_number, o.order_number)) = LOWER(?)
+			OR (u.task_id = 0 AND u.kind = 'pallet' AND EXISTS (
+				SELECT 1 FROM odm_packing_unit outer_box
+				WHERE outer_box.parent_id = u.id AND LOWER(outer_box.order_number) = LOWER(?))))`
+		args = append(args, orderNumber, orderNumber)
 	}
 	if keyword = strings.TrimSpace(keyword); keyword != "" {
-		where += ` AND (INSTR(LOWER(u.code), LOWER(?)) > 0 OR INSTR(LOWER(p.code), LOWER(?)) > 0
-			OR INSTR(LOWER(g.code), LOWER(?)) > 0 OR INSTR(LOWER(gp.code), LOWER(?)) > 0)`
-		args = append(args, keyword, keyword, keyword, keyword)
+		pattern := "%" + strings.NewReplacer("!", "!!", "%", "!%", "_", "!_").Replace(keyword) + "%"
+		where += ` AND (LOWER(u.code) LIKE LOWER(?) ESCAPE '!' OR LOWER(p.code) LIKE LOWER(?) ESCAPE '!'
+			OR LOWER(g.code) LIKE LOWER(?) ESCAPE '!' OR LOWER(gp.code) LIKE LOWER(?) ESCAPE '!')`
+		args = append(args, pattern, pattern, pattern, pattern)
 	}
 
 	var count struct{ Total int64 }

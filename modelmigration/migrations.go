@@ -533,6 +533,7 @@ func prepareMigrationTasks() []*migration {
 		newMigration(453, "Add ODM product release extension snapshot", v30.AddODMProductReleaseExtSnapshot),
 		newMigration(454, "Add ODM published schema field references", v30.AddODMSchemaColumnReferences),
 		newMigration(455, "Add ODM workshop packing tables", v30.AddODMPacking),
+		newMigration(456, "Add ODM packing tasks", v30.AddODMPackingTasks),
 	}
 	return preparedMigrations
 }

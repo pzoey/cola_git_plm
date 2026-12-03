@@ -6,7 +6,6 @@
 	const home = byID('home');
 	const detail = byID('detail');
 	const feedback = byID('feedback');
-	const dialog = byID('order-dialog');
 	const labels = {inner: '内箱', outer: '外箱', pallet: '卡板', product: '产品'};
 	const childKinds = {inner: 'product', outer: 'inner', pallet: 'outer'};
 	const homeButtons = [...home.querySelectorAll('[data-scan]')];
@@ -31,7 +30,9 @@
 		}
 		let response;
 		try {
-			response = await fetch(root.dataset.api + path, options);
+			const url = new URL(root.dataset.api + path, window.location.origin);
+			url.searchParams.set('task_id', root.dataset.taskId);
+			response = await fetch(url, options);
 		} catch {
 			throw new Error('网络连接中断，请先查询当前装箱状态后再试。');
 		}
@@ -92,7 +93,7 @@
 		byID('capacity').textContent = unit.Capacity;
 		byID('loaded').textContent = unit.Loaded;
 		byID('order').textContent = unit.OrderNumber
-			? unit.OrderNumber + ' · 保质期 ' + unit.ValidFrom + ' 至 ' + unit.ValidTo : '';
+			? [unit.OrderNumber, unit.ProductName, '批次 ' + unit.Batch, '有效期 ' + unit.ValidFrom + ' 至 ' + unit.ValidTo].join(' · ') : '';
 		byID('order').hidden = !unit.OrderNumber;
 		byID('state').textContent = consumable
 			? [unit.Returned ? '已退货 ' + timeText(unit.ReturnedAt) : '已装货', '装入 ' + timeText(unit.PackedAt)].join(' · ')
@@ -199,32 +200,16 @@
 		}
 	}
 
-	function closeOrder() {
-		if (typeof dialog.close === 'function') dialog.close();
-		else dialog.removeAttribute('open');
-	}
-
 	for (const button of homeButtons) {
 		button.addEventListener('click', () => {
 			const action = button.dataset.scan;
-			if (action === 'outer') {
-				if (typeof dialog.showModal === 'function') dialog.showModal();
-				else dialog.setAttribute('open', '');
-			} else if (action === 'lookup' || action === 'open_return') {
+			if (action === 'lookup' || action === 'open_return') {
 				submitScan({action}, action === 'lookup' ? 'lookup' : 'return');
 			} else {
 				submitScan({action: 'open', kind: action}, 'load');
 			}
 		});
 	}
-	byID('order-cancel').addEventListener('click', closeOrder);
-	byID('order-form').addEventListener('submit', (event) => {
-		event.preventDefault();
-		const orderID = new FormData(event.currentTarget).get('order_id');
-		if (!orderID) return;
-		closeOrder();
-		submitScan({action: 'open', kind: 'outer', order_id: orderID}, 'load');
-	});
 	byID('add').addEventListener('click', () => {
 		if (!current) return;
 		const {id, mode} = current;

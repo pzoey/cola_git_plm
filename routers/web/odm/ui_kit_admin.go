@@ -49,8 +49,18 @@ func AdminUIKit(ctx *context.Context) {
 		{Name: "示例客户 B", Code: "CUS-0002", Country: "越南", Contact: "李四"},
 		{Name: "示例客户 C", Code: "CUS-0003", Country: "美国", Contact: ""},
 	}
-	ctx.Data["Keyword"] = ctx.FormTrim("q")
-	ctx.Data["Total"] = 45
+	listURL := setting.AppSubURL + "/-/admin/odm/ui-kit"
+	ctx.Data["ListGrid"] = odm_service.BuildListGrid(ctx, odm_service.ListGridOptions{
+		Code: "ui_kit", Action: listURL, Query: ctx.Req.URL.Query(),
+	})
+	ctx.Data["ListToolbar"] = &listToolbar{
+		Placeholder: "搜索示例名称或编码",
+		SearchSelect: &listToolbarSelect{
+			Name: "status", Label: "筛选状态", AllLabel: "全部状态", Value: ctx.FormString("status"),
+			Options: []odm_service.SchemaOption{{Value: "enabled", Label: "启用"}},
+		},
+		ModalActions: []listToolbarModal{{Target: "#odm-ui-kit-list-dialog", Label: "示例弹窗", Icon: "octicon-plus"}},
+	}
 	page := max(ctx.FormInt("page"), 1)
 	ctx.Data["ListPager"] = newListPager(ctx, "ui_kit", "page", 45, page, resolveListPageSize(ctx, "ui_kit"))
 

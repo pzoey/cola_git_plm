@@ -45,11 +45,27 @@ type listToolbarSpec struct {
 // Every button is already filtered by its button permission; refresh and the
 // column settings are not permissions.
 type listToolbar struct {
-	Noun        string
-	Placeholder string
-	NewURL      string
-	EditURL     string // with {id}
-	ImportURL   string
+	Noun         string
+	Placeholder  string
+	NewURL       string
+	EditURL      string // with {id}
+	ImportURL    string
+	SearchSelect *listToolbarSelect
+	ModalActions []listToolbarModal
+}
+
+type listToolbarSelect struct {
+	Name     string
+	Label    string
+	AllLabel string
+	Value    string
+	Options  []odm_service.SchemaOption
+}
+
+type listToolbarModal struct {
+	Target string
+	Label  string
+	Icon   string
 }
 
 // publishListToolbar publishes the toolbar and the header grid of a list

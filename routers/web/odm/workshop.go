@@ -68,7 +68,7 @@ func productionAssistantAccess(ctx *context.Context) (int, string) {
 	return http.StatusOK, ""
 }
 
-// ProductionAssistantHome renders the five mobile operations.
+// ProductionAssistantHome renders the task list or the selected task’s operations.
 func ProductionAssistantHome(ctx *context.Context) {
 	status, message := productionAssistantAccess(ctx)
 	switch status {
@@ -79,16 +79,32 @@ func ProductionAssistantHome(ctx *context.Context) {
 		RenderProductionAssistantMessage(ctx, status, "无法访问", message, false)
 		return
 	}
-	orders, err := odm_service.PackingOrders(ctx, true)
-	if err != nil {
-		log.Error("Load workshop packing orders: %v", err)
-		RenderProductionAssistantMessage(ctx, http.StatusInternalServerError, "加载失败", "暂时无法加载装箱订单。", true)
-		return
-	}
 	ctx.Data["Title"] = "美源车间"
-	ctx.Data["PackingOrders"] = orders
+	ctx.Data["WorkshopHome"] = setting.AppSubURL + odm_service.ProductionAssistantPath
 	ctx.Data["WorkshopAPI"] = setting.AppSubURL + odm_service.ProductionAssistantPath + "/api"
 	ctx.Data["WorkshopLogin"] = ProductionAssistantLoginURL()
+	if ctx.FormString("task_id") != "" {
+		task, err := odm_service.PackingTaskDetail(ctx, ctx.FormInt64("task_id"))
+		var problem *odm_service.PackingError
+		switch {
+		case errors.As(err, &problem):
+			ctx.Redirect(setting.AppSubURL + odm_service.ProductionAssistantPath)
+			return
+		case err != nil:
+			log.Error("Load workshop packing task: %v", err)
+			RenderProductionAssistantMessage(ctx, http.StatusInternalServerError, "加载失败", "暂时无法加载装箱任务。", true)
+			return
+		}
+		ctx.Data["PackingTask"] = task
+	} else {
+		tasks, err := odm_service.PackingTasks(ctx)
+		if err != nil {
+			log.Error("Load workshop packing tasks: %v", err)
+			RenderProductionAssistantMessage(ctx, http.StatusInternalServerError, "加载失败", "暂时无法加载装箱任务。", true)
+			return
+		}
+		ctx.Data["PackingTasks"] = tasks
+	}
 	ctx.HTML(http.StatusOK, tplProductionAssistantHome)
 }
 
@@ -127,13 +143,18 @@ func ProductionAssistantScan(ctx *context.Context) {
 	if !workshopAPIAllowed(ctx) {
 		return
 	}
+	taskID := ctx.FormInt64("task_id")
+	if taskID <= 0 {
+		ctx.JSON(http.StatusBadRequest, map[string]string{"error": "请先选择装箱任务"})
+		return
+	}
 	action, code := ctx.FormString("action"), ctx.FormString("code")
 	mode, id := "lookup", ctx.FormInt64("unit_id")
 	var err error
 	switch action {
 	case "open":
 		mode = "load"
-		unit, openErr := odm_service.OpenPackingContainer(ctx, ctx.FormString("kind"), code, ctx.FormInt64("order_id"))
+		unit, openErr := odm_service.OpenPackingContainer(ctx, ctx.FormString("kind"), code, taskID)
 		err = openErr
 		if err == nil {
 			id = unit.ID
@@ -149,10 +170,10 @@ func ProductionAssistantScan(ctx *context.Context) {
 		}
 	case "load":
 		mode = "load"
-		err = odm_service.AddPackingChild(ctx, id, ctx.Doer.ID, code)
+		err = odm_service.AddPackingChild(ctx, taskID, id, ctx.Doer.ID, code)
 	case "return":
 		mode = "return"
-		err = odm_service.ReturnPackingProduct(ctx, id, ctx.Doer.ID, code)
+		err = odm_service.ReturnPackingProduct(ctx, taskID, id, ctx.Doer.ID, code)
 	default:
 		ctx.JSON(http.StatusBadRequest, map[string]string{"error": "未知的扫码操作"})
 		return
@@ -161,20 +182,28 @@ func ProductionAssistantScan(ctx *context.Context) {
 		workshopAPIError(ctx, err)
 		return
 	}
-	workshopDetail(ctx, id, mode)
+	workshopDetail(ctx, taskID, id, mode)
 }
 
 func ProductionAssistantDetail(ctx *context.Context) {
 	if !workshopAPIAllowed(ctx) {
 		return
 	}
-	workshopDetail(ctx, ctx.PathParamInt64("id"), ctx.FormString("mode"))
+	workshopDetail(ctx, ctx.FormInt64("task_id"), ctx.PathParamInt64("id"), ctx.FormString("mode"))
 }
 
-func workshopDetail(ctx *context.Context, id int64, mode string) {
+func workshopDetail(ctx *context.Context, taskID, id int64, mode string) {
+	if taskID <= 0 {
+		ctx.JSON(http.StatusBadRequest, map[string]string{"error": "请先选择装箱任务"})
+		return
+	}
 	row, err := odm_service.PackingDetail(ctx, id)
 	if err != nil {
 		workshopAPIError(ctx, err)
+		return
+	}
+	if row.TaskID != taskID {
+		ctx.JSON(http.StatusNotFound, map[string]string{"error": "当前装箱任务中查无此编码"})
 		return
 	}
 	if mode == "return" && (row.Kind != odm_service.PackingInner || row.History == 0) {

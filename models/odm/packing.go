@@ -9,8 +9,7 @@ import (
 	"gitea.dev/models/db"
 )
 
-// PackingSettings holds capacities for newly created containers. Revision
-// also serializes packing writes across application instances.
+// PackingSettings retains the legacy settings row used to serialize packing writes.
 type PackingSettings struct {
 	ID             int64 `xorm:"pk"`
 	InnerCapacity  int
@@ -31,6 +30,21 @@ type PackingOrder struct {
 
 func (PackingOrder) TableName() string { return "odm_packing_order" }
 
+type PackingTask struct {
+	ID             int64  `xorm:"pk autoincr"`
+	OrderNumber    string `xorm:"VARCHAR(128) NOT NULL unique(task_key)"`
+	ProductName    string `xorm:"VARCHAR(128) NOT NULL unique(task_key)"`
+	Batch          string `xorm:"VARCHAR(128) NOT NULL unique(task_key)"`
+	Quantity       int64  `xorm:"NOT NULL"`
+	ValidFrom      string `xorm:"VARCHAR(10) NOT NULL"`
+	ValidTo        string `xorm:"VARCHAR(10) NOT NULL"`
+	InnerCapacity  int    `xorm:"NOT NULL"`
+	OuterCapacity  int    `xorm:"NOT NULL"`
+	PalletCapacity int    `xorm:"NOT NULL"`
+}
+
+func (PackingTask) TableName() string { return "odm_packing_task" }
+
 // PackingUnit represents a pallet, outer box, inner box, or scanned product.
 // A returned product retains its parent and unique code for traceability.
 type PackingUnit struct {
@@ -40,6 +54,7 @@ type PackingUnit struct {
 	Kind        string `xorm:"VARCHAR(16) NOT NULL"`
 	ParentID    int64  `xorm:"NOT NULL DEFAULT 0 INDEX"`
 	Capacity    int    `xorm:"NOT NULL DEFAULT 0"`
+	TaskID      int64  `xorm:"NOT NULL DEFAULT 0 INDEX"`
 	OrderID     int64  `xorm:"NOT NULL DEFAULT 0 INDEX"`
 	OrderNumber string `xorm:"VARCHAR(128)"`
 	ValidFrom   string `xorm:"VARCHAR(10)"`
@@ -57,5 +72,6 @@ func (PackingUnit) TableName() string { return "odm_packing_unit" }
 func init() {
 	db.RegisterModel(new(PackingSettings))
 	db.RegisterModel(new(PackingOrder))
+	db.RegisterModel(new(PackingTask))
 	db.RegisterModel(new(PackingUnit))
 }

@@ -77,18 +77,6 @@ func InitializePackingSettings(ctx context.Context) error {
 	return nil
 }
 
-func PackingSettings(ctx context.Context) (*odm_model.PackingSettings, error) {
-	settings := new(odm_model.PackingSettings)
-	found, err := db.GetEngine(ctx).ID(1).Get(settings)
-	if err != nil {
-		return nil, err
-	}
-	if !found {
-		return nil, fmt.Errorf("packing settings row is missing")
-	}
-	return settings, nil
-}
-
 func packingWrite(ctx context.Context, write func(context.Context) error) error {
 	return db.WithTx(ctx, func(ctx context.Context) error {
 		// Take a database write lock before any read. It protects both ends of
@@ -108,90 +96,122 @@ func packingWrite(ctx context.Context, write func(context.Context) error) error 
 	})
 }
 
-func SavePackingSettings(ctx context.Context, inner, outer, pallet int) error {
-	for _, capacity := range []int{inner, outer, pallet} {
-		if capacity < 1 || capacity > PackingCapacityMax {
-			return packingError("容量须为 1 至 100000 的整数")
-		}
-	}
-	return packingWrite(ctx, func(ctx context.Context) error {
-		_, err := db.GetEngine(ctx).ID(1).Cols("inner_capacity", "outer_capacity", "pallet_capacity").
-			Update(&odm_model.PackingSettings{InnerCapacity: inner, OuterCapacity: outer, PalletCapacity: pallet})
-		return err
-	})
+func PackingTasks(ctx context.Context) ([]odm_model.PackingTask, error) {
+	var tasks []odm_model.PackingTask
+	err := db.GetEngine(ctx).Asc("order_number", "product_name", "batch").Find(&tasks)
+	return tasks, err
 }
 
-func PackingOrders(ctx context.Context, activeOnly bool) ([]odm_model.PackingOrder, error) {
-	var orders []odm_model.PackingOrder
-	query := db.GetEngine(ctx).Asc("number")
-	if activeOnly {
-		query.Where("enabled = ?", true)
-	}
-	err := query.Find(&orders)
-	return orders, err
-}
-
-func getPackingOrder(ctx context.Context, id int64) (*odm_model.PackingOrder, error) {
+func PackingTaskDetail(ctx context.Context, id int64) (*odm_model.PackingTask, error) {
 	if id <= 0 {
-		return nil, packingError("请先选择订单")
+		return nil, packingError("请先选择装箱任务")
 	}
-	order := new(odm_model.PackingOrder)
-	found, err := db.GetEngine(ctx).ID(id).Get(order)
+	task := new(odm_model.PackingTask)
+	found, err := db.GetEngine(ctx).ID(id).Get(task)
 	if err != nil {
 		return nil, err
 	}
 	if !found {
-		return nil, &PackingError{Message: "订单不存在", NotFound: true}
+		return nil, &PackingError{Message: "装箱任务不存在", NotFound: true}
 	}
-	return order, nil
+	return task, nil
 }
 
-func SavePackingOrder(ctx context.Context, order *odm_model.PackingOrder) error {
-	order.Number = strings.TrimSpace(order.Number)
-	if order.Number == "" || utf8.RuneCountInString(order.Number) > 128 || strings.ContainsFunc(order.Number, unicode.IsControl) {
-		return packingError("请填写有效订单号，最多 128 个字符")
+func SavePackingTask(ctx context.Context, task *odm_model.PackingTask) error {
+	for _, value := range []*string{&task.OrderNumber, &task.ProductName, &task.Batch} {
+		*value = strings.TrimSpace(*value)
+		if *value == "" || !utf8.ValidString(*value) || utf8.RuneCountInString(*value) > 128 || strings.ContainsFunc(*value, unicode.IsControl) {
+			return packingError("订单号、产品名和装箱批次必填，每项最多 128 个字符")
+		}
 	}
-	from, fromErr := time.Parse(time.DateOnly, order.ValidFrom)
-	to, toErr := time.Parse(time.DateOnly, order.ValidTo)
+	from, fromErr := time.Parse(time.DateOnly, task.ValidFrom)
+	to, toErr := time.Parse(time.DateOnly, task.ValidTo)
 	if fromErr != nil || toErr != nil || to.Before(from) {
-		return packingError("请填写有效的保质期，结束日期不能早于起始日期")
+		return packingError("请填写有效期，结束日期不能早于起始日期")
+	}
+	if task.Quantity <= 0 {
+		return packingError("需装箱数量须为正整数")
+	}
+	for _, capacity := range []int{task.InnerCapacity, task.OuterCapacity, task.PalletCapacity} {
+		if capacity < 1 || capacity > PackingCapacityMax {
+			return packingError("内箱、外箱和卡板容量须为 1 至 100000 的整数")
+		}
 	}
 	return packingWrite(ctx, func(ctx context.Context) error {
 		engine := db.GetEngine(ctx)
-		var existing odm_model.PackingOrder
-		found, err := engine.Where("LOWER(number) = LOWER(?) AND id <> ?", order.Number, order.ID).Get(&existing)
+		found, err := engine.Where(`LOWER(order_number) = LOWER(?) AND LOWER(product_name) = LOWER(?)
+			AND LOWER(batch) = LOWER(?) AND id <> ?`, task.OrderNumber, task.ProductName, task.Batch, task.ID).
+			Exist(new(odm_model.PackingTask))
 		if err != nil {
 			return err
 		}
 		if found {
-			return packingError("订单号已存在")
+			return packingError("同一订单号、产品名和装箱批次的任务已存在")
 		}
-		if order.ID == 0 {
-			_, err = engine.Insert(order)
+		if task.ID == 0 {
+			_, err = engine.Insert(task)
 			return err
 		}
-		if _, err := getPackingOrder(ctx, order.ID); err != nil {
+		previous, err := PackingTaskDetail(ctx, task.ID)
+		if err != nil {
 			return err
 		}
-		_, err = engine.ID(order.ID).Cols("number", "valid_from", "valid_to", "enabled").Update(order)
+		for _, kind := range []string{PackingInner, PackingOuter, PackingPallet} {
+			capacity := packingTaskCapacity(task, kind)
+			oldCapacity := packingTaskCapacity(previous, kind)
+			if capacity == oldCapacity {
+				continue
+			}
+			if capacity < oldCapacity {
+				var existing struct{ ID int64 }
+				found, err := engine.SQL(`SELECT u.id FROM odm_packing_unit u
+					WHERE u.task_id = ? AND u.kind = ? AND
+					(SELECT COUNT(1) FROM odm_packing_unit c WHERE c.parent_id = u.id AND c.returned = FALSE) > ? LIMIT 1`,
+					task.ID, kind, capacity).Get(&existing)
+				if err != nil {
+					return err
+				}
+				if found {
+					return packingError(PackingKindLabel(kind) + "容量不能小于该任务下已有容器的已装数量")
+				}
+			}
+			if _, err := engine.Where("task_id = ? AND kind = ?", task.ID, kind).Cols("capacity").
+				Update(&odm_model.PackingUnit{Capacity: capacity}); err != nil {
+				return err
+			}
+		}
+		_, err = engine.ID(task.ID).Cols("order_number", "product_name", "batch", "quantity", "valid_from", "valid_to",
+			"inner_capacity", "outer_capacity", "pallet_capacity").Update(task)
 		return err
 	})
 }
 
-func DeletePackingOrder(ctx context.Context, id int64) error {
+func packingTaskCapacity(task *odm_model.PackingTask, kind string) int {
+	switch kind {
+	case PackingInner:
+		return task.InnerCapacity
+	case PackingOuter:
+		return task.OuterCapacity
+	case PackingPallet:
+		return task.PalletCapacity
+	}
+	return 0
+}
+
+func DeletePackingTask(ctx context.Context, id int64) error {
 	return packingWrite(ctx, func(ctx context.Context) error {
 		engine := db.GetEngine(ctx)
-		if _, err := getPackingOrder(ctx, id); err != nil {
+		if _, err := PackingTaskDetail(ctx, id); err != nil {
 			return err
 		}
-		used, err := engine.Where("order_id = ?", id).Exist(new(odm_model.PackingUnit))
+		used, err := engine.Where("task_id = ?", id).Exist(new(odm_model.PackingUnit))
 		if err != nil {
 			return err
 		}
 		if used {
-			return packingError("已有外箱引用此订单，请停用订单")
+			return packingError("装箱任务已有包装记录，不能删除")
 		}
-		_, err = engine.ID(id).Delete(new(odm_model.PackingOrder))
+		_, err = engine.ID(id).Delete(new(odm_model.PackingTask))
 		return err
 	})
 }
@@ -241,9 +261,8 @@ func LookupPackingUnit(ctx context.Context, input string) (*odm_model.PackingUni
 	return unit, nil
 }
 
-// OpenPackingContainer retrieves a scanned container or creates it with the
-// configured capacity and, for an outer box, a snapshot of the selected order.
-func OpenPackingContainer(ctx context.Context, kind, input string, orderID int64) (*odm_model.PackingUnit, error) {
+// OpenPackingContainer retrieves or registers a container within the selected task.
+func OpenPackingContainer(ctx context.Context, kind, input string, taskID int64) (*odm_model.PackingUnit, error) {
 	if packingChildKind(kind) == "" {
 		return nil, packingError("请选择容器类型")
 	}
@@ -253,46 +272,26 @@ func OpenPackingContainer(ctx context.Context, kind, input string, orderID int64
 	}
 	var container *odm_model.PackingUnit
 	err = packingWrite(ctx, func(ctx context.Context) error {
-		var err error
+		task, err := PackingTaskDetail(ctx, taskID)
+		if err != nil {
+			return err
+		}
 		container, err = packingUnitByHash(ctx, hash)
 		if err != nil {
 			return err
 		}
 		if container != nil {
+			if container.TaskID != task.ID {
+				return packingError("该编码不属于当前装箱任务")
+			}
 			if container.Kind != kind {
 				return packingError("请扫描" + PackingKindLabel(kind) + "码，此编码属于" + PackingKindLabel(container.Kind))
 			}
-			if kind == PackingOuter && container.OrderID != orderID {
-				return packingError("此外箱已关联其他订单")
-			}
 			return nil
 		}
-
-		settings, err := PackingSettings(ctx)
-		if err != nil {
-			return err
-		}
-		capacity := settings.InnerCapacity
-		if kind == PackingOuter {
-			capacity = settings.OuterCapacity
-		}
-		if kind == PackingPallet {
-			capacity = settings.PalletCapacity
-		}
-		if capacity <= 0 {
-			return packingError("请先在 Web 装箱管理设置" + PackingKindLabel(kind) + "容量")
-		}
-		container = &odm_model.PackingUnit{Code: code, CodeHash: hash, Kind: kind, Capacity: capacity, CreatedAt: time.Now()}
-		if kind == PackingOuter {
-			order, err := getPackingOrder(ctx, orderID)
-			if err != nil {
-				return err
-			}
-			if !order.Enabled {
-				return packingError("该订单已停用，请选择启用的订单")
-			}
-			container.OrderID, container.OrderNumber = order.ID, order.Number
-			container.ValidFrom, container.ValidTo = order.ValidFrom, order.ValidTo
+		container = &odm_model.PackingUnit{
+			Code: code, CodeHash: hash, Kind: kind, Capacity: packingTaskCapacity(task, kind),
+			TaskID: task.ID, CreatedAt: time.Now(),
 		}
 		_, err = db.GetEngine(ctx).Insert(container)
 		return err
@@ -308,7 +307,7 @@ func packingChildCount(ctx context.Context, parentID int64, activeOnly bool) (in
 	return query.Count(new(odm_model.PackingUnit))
 }
 
-func AddPackingChild(ctx context.Context, parentID, actorID int64, input string) error {
+func AddPackingChild(ctx context.Context, taskID, parentID, actorID int64, input string) error {
 	code, hash, err := packingCode(input)
 	if err != nil {
 		return err
@@ -317,6 +316,9 @@ func AddPackingChild(ctx context.Context, parentID, actorID int64, input string)
 		parent, err := packingUnitByID(ctx, parentID)
 		if err != nil {
 			return err
+		}
+		if parent.TaskID != taskID {
+			return packingError("该容器不属于当前装箱任务")
 		}
 		kind := packingChildKind(parent.Kind)
 		if kind == "" {
@@ -329,6 +331,8 @@ func AddPackingChild(ctx context.Context, parentID, actorID int64, input string)
 		switch {
 		case child != nil && child.Kind != kind:
 			return packingError("请扫描" + PackingKindLabel(kind) + "码")
+		case child != nil && child.TaskID != parent.TaskID:
+			return packingError("该编码不属于当前装箱任务")
 		case child != nil && child.Returned:
 			return packingError("该产品已退货，不能重新装入")
 		case child != nil && child.ParentID != 0:
@@ -347,7 +351,7 @@ func AddPackingChild(ctx context.Context, parentID, actorID int64, input string)
 		now := time.Now()
 		if child == nil {
 			_, err = engine.Insert(&odm_model.PackingUnit{
-				Code: code, CodeHash: hash, Kind: kind, ParentID: parentID, CreatedAt: now, PackedAt: now, PackedBy: actorID,
+				Code: code, CodeHash: hash, Kind: kind, ParentID: parentID, TaskID: parent.TaskID, CreatedAt: now, PackedAt: now, PackedBy: actorID,
 			})
 		} else {
 			_, err = engine.ID(child.ID).Cols("parent_id", "packed_at", "packed_by").
@@ -357,11 +361,14 @@ func AddPackingChild(ctx context.Context, parentID, actorID int64, input string)
 	})
 }
 
-func ReturnPackingProduct(ctx context.Context, innerID, actorID int64, input string) error {
+func ReturnPackingProduct(ctx context.Context, taskID, innerID, actorID int64, input string) error {
 	return packingWrite(ctx, func(ctx context.Context) error {
 		inner, err := packingUnitByID(ctx, innerID)
 		if err != nil {
 			return err
+		}
+		if inner.TaskID != taskID {
+			return packingError("该内箱不属于当前装箱任务")
 		}
 		if inner.Kind != PackingInner {
 			return packingError("退货时请先扫描内箱码")
@@ -378,30 +385,6 @@ func ReturnPackingProduct(ctx context.Context, innerID, actorID int64, input str
 		}
 		_, err = db.GetEngine(ctx).ID(unit.ID).Cols("returned", "returned_at", "returned_by").
 			Update(&odm_model.PackingUnit{Returned: true, ReturnedAt: time.Now(), ReturnedBy: actorID})
-		return err
-	})
-}
-
-func ResizePackingContainer(ctx context.Context, id int64, capacity int) error {
-	if capacity < 1 || capacity > PackingCapacityMax {
-		return packingError("容量须为 1 至 100000 的整数")
-	}
-	return packingWrite(ctx, func(ctx context.Context) error {
-		unit, err := packingUnitByID(ctx, id)
-		if err != nil {
-			return err
-		}
-		if packingChildKind(unit.Kind) == "" {
-			return packingError("产品码没有容量设置")
-		}
-		count, err := packingChildCount(ctx, id, true)
-		if err != nil {
-			return err
-		}
-		if count > int64(capacity) {
-			return packingError("容量不能小于已装数量")
-		}
-		_, err = db.GetEngine(ctx).ID(id).Cols("capacity").Update(&odm_model.PackingUnit{Capacity: capacity})
 		return err
 	})
 }

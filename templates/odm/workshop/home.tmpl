@@ -1,6 +1,13 @@
 {{template "odm/workshop/head" .}}
-<main class="workshop-main" aria-label="美源车间" id="workshop-packing" data-api="{{.WorkshopAPI}}">
+{{if .PackingTask}}
+<main class="workshop-main" aria-label="美源车间" id="workshop-packing" data-api="{{.WorkshopAPI}}" data-task-id="{{.PackingTask.ID}}">
 	<section id="packing-home" aria-label="车间操作">
+		<header class="packing-summary">
+			<a class="packing-link" href="{{.WorkshopHome}}">← 装箱任务</a>
+			<h2>{{.PackingTask.OrderNumber}} · {{.PackingTask.ProductName}}</h2>
+			<p>批次 {{.PackingTask.Batch}} · 需装箱 {{.PackingTask.Quantity}}</p>
+			<p>有效期 {{.PackingTask.ValidFrom}} 至 {{.PackingTask.ValidTo}}</p>
+		</header>
 		<div class="workshop-grid">
 			<button type="button" class="workshop-tile" data-scan="inner">
 				<strong>扫码装货</strong><span>产品装入内箱</span>
@@ -54,25 +61,27 @@
 
 	<p id="packing-feedback" class="packing-feedback" role="status" aria-live="polite" hidden></p>
 	<a id="packing-login" href="{{.WorkshopLogin}}" class="workshop-button" hidden>重新登录</a>
-	<dialog id="packing-order-dialog" aria-labelledby="packing-order-title">
-		<form id="packing-order-form">
-			<h2 id="packing-order-title">选择订单</h2>
-			{{if .PackingOrders}}
-				<label for="packing-order-select">订单号与保质期</label>
-				<select id="packing-order-select" name="order_id" required>
-					<option value="">请选择订单</option>
-					{{range .PackingOrders}}<option value="{{.ID}}">{{.Number}}（{{.ValidFrom}} 至 {{.ValidTo}}）</option>{{end}}
-				</select>
-			{{else}}
-				<p>暂无可选订单，请在 Web 装箱管理中启用订单。</p>
-			{{end}}
-			<div class="packing-dialog-actions">
-				<button type="button" id="packing-order-cancel">取消</button>
-				{{if .PackingOrders}}<button type="submit" class="workshop-button">扫码外箱</button>{{end}}
-			</div>
-		</form>
-	</dialog>
 </main>
 <script nonce="{{ctx.CspScriptNonce}}" src="https://g.alicdn.com/dingding/dingtalk-jsapi/3.0.45/dingtalk.open.js" defer></script>
 {{template "odm/workshop/packing_script" .}}
+{{else}}
+<main class="workshop-main" aria-labelledby="packing-tasks-title">
+	<section class="packing-list">
+		<h2 id="packing-tasks-title">装箱任务</h2>
+		{{if .PackingTasks}}
+			<ul>
+				{{range .PackingTasks}}
+					<li><a class="packing-line" href="{{$.WorkshopHome}}?task_id={{.ID}}">
+						<strong>{{.OrderNumber}} · {{.ProductName}}</strong>
+						<small>批次 {{.Batch}} · 需装箱 {{.Quantity}}</small>
+						<small>有效期 {{.ValidFrom}} 至 {{.ValidTo}}</small>
+					</a></li>
+				{{end}}
+			</ul>
+		{{else}}
+			<p>暂无装箱任务，请在 Web 装箱管理中录入。</p>
+		{{end}}
+	</section>
+</main>
+{{end}}
 {{template "odm/workshop/footer" .}}

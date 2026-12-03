@@ -28,9 +28,9 @@ ends with odm/workshop/footer. */}}
 		.workshop-tile strong { font-size: 17px; color: var(--color-text); }
 		.workshop-tile span { font-size: 13px; color: var(--color-text-light-2); }
 		.workshop-message { text-align: center; }
-		.workshop-message h2, .packing-summary h2, .packing-list h3 { margin: 6px 0 10px; font-size: 18px; }
+		.workshop-message h2, .packing-summary h2, .packing-list h2, .packing-list h3 { margin: 6px 0 10px; font-size: 18px; }
 		.workshop-message p { line-height: 1.6; overflow-wrap: anywhere; }
-		.workshop-button, .packing-pagination button, .packing-dialog-actions button {
+		.workshop-button, .packing-pagination button {
 			min-height: 44px; padding: 10px 14px; border: 1px solid var(--color-secondary); border-radius: 8px;
 		}
 		.workshop-button { display: block; background: var(--color-primary); color: var(--color-primary-contrast); text-align: center; }
@@ -45,16 +45,12 @@ ends with odm/workshop/footer. */}}
 		.packing-list ul { list-style: none; margin: 0; padding: 0; }
 		.packing-line { display: grid; gap: 4px; padding: 10px 0; border-bottom: 1px solid var(--color-secondary); overflow-wrap: anywhere; }
 		.packing-line small { color: var(--color-text-light-2); }
-		.packing-pagination, .packing-dialog-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 12px; }
+		.packing-pagination { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 12px; }
 		.packing-action { position: sticky; bottom: 0; padding: 8px 0 calc(8px + env(safe-area-inset-bottom)); background: var(--color-body); text-align: center; }
 		.packing-add { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 60px; font-size: 16px; font-weight: 600; }
 		.packing-add span:first-child { font-size: 30px; line-height: 1; }
 		.packing-feedback { position: sticky; top: 0; z-index: 2; padding: 12px; margin: 0 0 12px; border: 1px solid var(--color-secondary); border-radius: 8px; background: var(--color-box-body); overflow-wrap: anywhere; }
 		.packing-feedback[data-error="true"] { border-color: var(--color-red); }
-		#packing-order-dialog { width: min(90vw, 420px); padding: 18px; border: 1px solid var(--color-secondary); border-radius: 12px; background: var(--color-box-body); color: var(--color-text); }
-		#packing-order-dialog h2 { margin-top: 0; font-size: 18px; }
-		#packing-order-dialog select { width: 100%; min-height: 44px; margin-top: 6px; }
-		#packing-order-dialog::backdrop { background: var(--color-overlay-backdrop); }
 		button:disabled { opacity: .6; cursor: wait; }
 	</style>
 	{{template "base/head_script" .}}

@@ -1,178 +1,200 @@
 {{template "base/head" .}}
-{{template "odm/components/page_header" .}}
 {{template "odm/components/list_style" .}}
-<main class="page-content odm-page odm-engineering-page">
-	<div class="ui container">
+{{template "odm/components/page_header" .}}
+
+<main class="page-content odm-page odm-project-list-page odm-compact-list-page" aria-labelledby="odm-packing-title">
+	<div class="ui container odm-project-list-container">
 		{{template "base/alert" .}}
 		<div class="ui top attached header flex-left-right odm-page-head">
-			<h1 class="odm-page-head-title">装箱管理</h1>
+			<h1 class="odm-page-head-title" id="odm-packing-title">装箱管理</h1>
 		</div>
-
-		<div class="ui segment">
-			<form class="ui form ignore-dirty" method="get" action="{{.PackingPath}}">
-				<div class="fields">
-					<div class="six wide field">
-						<label for="packing-filter-order">订单</label>
-						<select name="order_id" id="packing-filter-order">
-							<option value="0">全部订单</option>
-							{{range .PackingOrders}}<option value="{{.ID}}" {{if eq .ID $.PackingSelectedOrder}}selected{{end}}>{{.Number}}</option>{{end}}
-						</select>
-					</div>
-					<div class="six wide field">
-						<label for="packing-filter-code">编码</label>
-						<input name="q" id="packing-filter-code" value="{{.PackingKeyword}}" placeholder="卡板、外箱、内箱或产品码">
-					</div>
-					<div class="field">
-						<label>查询操作</label>
-						<button type="submit" class="ui primary button">筛选</button>
-						<a class="ui button" href="{{.PackingPath}}">清除</a>
-						<a class="ui button" href="{{.PackingExportURL}}">{{svg "octicon-download"}} 导出 Excel</a>
-					</div>
+		<section class="odm-project-table-card" aria-label="装箱记录">
+			{{template "odm/components/list_toolbar" .}}
+			{{if .PackingRows}}
+				<div class="odm-project-table-scroll" role="region" tabindex="0" aria-label="装箱表格，可横向滚动查看完整字段">
+					<table class="ui unstackable table odm-project-table" aria-label="装箱记录">
+						<thead><tr>{{range .PackingColumns}}<th scope="col">{{.Label}}</th>{{end}}</tr></thead>
+						<tbody>
+						{{range $row := .PackingRows}}
+							<tr>
+								<td><button type="button" class="ui compact basic button show-modal" data-modal="#odm-packing-unit-{{$row.ID}}">{{$row.Code}}</button></td>
+								{{range slice $row.Cells 1}}<td>{{or . "—"}}</td>{{end}}
+							</tr>
+						{{end}}
+						</tbody>
+					</table>
 				</div>
-			</form>
-			<div class="odm-table-scroll" style="overflow-x:auto">
-				<table class="ui very compact selectable single line table">
-					<thead><tr>{{range .PackingColumns}}<th scope="col">{{.Label}}</th>{{end}}</tr></thead>
+			{{else if .PackingHasFilter}}
+				{{template "odm/components/list_empty" (dict "Icon" "octicon-package" "Title" "没有找到匹配的装箱记录" "SecondaryHref" .PackingPath "SecondaryLabel" "清除筛选")}}
+			{{else}}
+				{{template "odm/components/list_empty" (dict "Icon" "octicon-package" "Title" "暂无装箱记录")}}
+			{{end}}
+			{{template "odm/components/list_pagination" (dict "Pager" .ListPager "Label" "装箱记录分页")}}
+		</section>
+	</div>
+</main>
+
+<dialog id="odm-packing-new" class="modal-dialog">
+	<div class="header">新建容器<button type="button" class="close-modal" aria-label="关闭"></button></div>
+	<form class="ui form" method="post" action="{{.PackingPath}}">
+		{{template "odm/packing_management/write_context" .}}
+		<div class="content">
+			<div class="required field">
+				<label for="packing-new-kind">容器类型</label>
+				<select id="packing-new-kind" name="kind" required>
+					<option value="inner">内箱</option><option value="outer">外箱</option><option value="pallet">卡板</option>
+				</select>
+			</div>
+			<div class="required field"><label for="packing-new-code">编码</label><input id="packing-new-code" name="code" maxlength="512" required></div>
+			<div class="required field">
+				<label for="packing-new-task">装箱任务</label>
+				<select id="packing-new-task" name="task_id" required>
+					<option value="">请选择装箱任务</option>
+					{{range .PackingTasks}}<option value="{{.ID}}">{{.OrderNumber}} · {{.ProductName}} · {{.Batch}}</option>{{end}}
+				</select>
+			</div>
+		</div>
+		<div class="actions"><button type="button" class="ui cancel button">取消</button><button type="submit" name="action" value="create" class="ui primary button">创建</button></div>
+	</form>
+</dialog>
+
+<dialog id="odm-packing-tasks" class="modal-dialog">
+	<div class="header">装箱任务表<button type="button" class="close-modal" aria-label="关闭"></button></div>
+	<div class="content">
+		{{if .PackingTasks}}
+			<div class="odm-project-table-scroll" role="region" tabindex="0" aria-label="装箱任务，可横向滚动">
+				<table class="ui unstackable table odm-project-table" aria-label="装箱任务">
+					<thead>
+						<tr>
+							<th scope="col">订单号</th><th scope="col">产品名</th><th scope="col">装箱批次</th>
+							<th scope="col">需装箱数量</th><th scope="col">有效期起</th><th scope="col">有效期止</th>
+							<th scope="col">内箱容量</th><th scope="col">外箱容量</th><th scope="col">卡板容量</th>
+						</tr>
+					</thead>
 					<tbody>
-					{{range .PackingRows}}
-						{{$row := .}}
-						<tr>{{range $i, $cell := .Cells}}<td>{{if eq $i 0}}<a href="{{$row.EditURL}}">{{$cell}}</a>{{else}}{{$cell}}{{end}}</td>{{end}}</tr>
-					{{else}}
-						<tr><td colspan="{{len .PackingColumns}}">没有符合条件的装箱记录。</td></tr>
-					{{end}}
+						{{range .PackingTasks}}
+							<tr>
+								<td><button type="button" class="ui compact basic button show-modal" data-modal="#odm-packing-task-{{.ID}}" aria-label="编辑 {{.OrderNumber}} {{.ProductName}} {{.Batch}}">{{.OrderNumber}}</button></td>
+								<td>{{.ProductName}}</td><td>{{.Batch}}</td><td>{{.Quantity}}</td>
+								<td>{{.ValidFrom}}</td><td>{{.ValidTo}}</td>
+								<td>{{.InnerCapacity}}</td><td>{{.OuterCapacity}}</td><td>{{.PalletCapacity}}</td>
+							</tr>
+						{{end}}
 					</tbody>
 				</table>
 			</div>
-			{{template "odm/components/list_pagination" (dict "Pager" .ListPager "Label" "装箱记录分页")}}
-		</div>
-
-		{{with .PackingEdit}}
-			<section id="packing-edit" class="ui segment">
-				<div class="flex-text-block">
-					<h2 class="ui small header">{{.KindLabel}} · {{.Code}}</h2>
-					<a href="{{$.PackingCloseURL}}">关闭详情</a>
-				</div>
-				{{if .OrderNumber}}<p>订单 {{.OrderNumber}} · 保质期 {{.ValidFrom}} 至 {{.ValidTo}}</p>{{end}}
-				{{if .ParentCode}}<p>上级 {{.ParentCode}}</p>{{end}}
-				<p>{{.Status}}</p>
-				{{if eq .Kind "product"}}
-					{{if not .Returned}}
-						<form method="post" action="{{$.PackingPath}}" class="ignore-dirty" data-odm-confirm="确认将此产品标记为退货？退货后该编码不能再次装入。">
-							{{$.CsrfTokenHtml}}
-							<input type="hidden" name="redirect_to" value="{{$.PackingBack}}">
-							<input type="hidden" name="unit_id" value="{{.ParentID}}">
-							<input type="hidden" name="code" value="{{.Code}}">
-							<button name="action" value="return" class="ui red basic button">标记退货</button>
-						</form>
-					{{end}}
-				{{else}}
-					<p>已装 {{.Loaded}} / 应装 {{.Capacity}}</p>
-					<form method="post" action="{{$.PackingPath}}" class="ui form">
-						{{$.CsrfTokenHtml}}
-						<input type="hidden" name="redirect_to" value="{{$.PackingBack}}">
-						<input type="hidden" name="unit_id" value="{{.ID}}">
-						<div class="inline field">
-							<label for="packing-edit-capacity">应装数量</label>
-							<input id="packing-edit-capacity" name="capacity" type="number" min="1" max="{{$.PackingCapacityMax}}" value="{{.Capacity}}" required>
-							<button type="submit" class="ui button" name="action" value="resize">保存容量</button>
-						</div>
-					</form>
-					{{if lt .Loaded .Capacity}}
-						<form method="post" action="{{$.PackingPath}}" class="ui form">
-							{{$.CsrfTokenHtml}}
-							<input type="hidden" name="redirect_to" value="{{$.PackingBack}}">
-							<input type="hidden" name="unit_id" value="{{.ID}}">
-							<div class="inline field">
-								<label for="packing-load-code">装入编码</label>
-								<input id="packing-load-code" name="code" maxlength="512" placeholder="{{if eq .Kind "inner"}}产品码{{else if eq .Kind "outer"}}内箱码{{else}}外箱码{{end}}" required>
-								<button type="submit" class="ui button" name="action" value="load">装入</button>
-							</div>
-						</form>
-					{{end}}
-					{{if and (eq .History 0) (eq .ParentID 0)}}
-						<form method="post" action="{{$.PackingPath}}" class="ignore-dirty" data-odm-confirm="确认删除此空容器？">
-							{{$.CsrfTokenHtml}}
-							<input type="hidden" name="redirect_to" value="{{$.PackingBack}}">
-							<input type="hidden" name="unit_id" value="{{.ID}}">
-							<button type="submit" class="ui red basic button" name="action" value="remove">删除空容器</button>
-						</form>
-					{{end}}
-				{{end}}
-			</section>
+		{{else}}
+			<p>暂无装箱任务。</p>
 		{{end}}
-
-		<details class="ui segment">
-			<summary>新建容器</summary>
-			<form class="ui form" method="post" action="{{.PackingPath}}">
-				{{.CsrfTokenHtml}}
-				<input type="hidden" name="redirect_to" value="{{.PackingBack}}">
-				<div class="three fields">
-					<div class="field"><label for="packing-new-kind">容器类型</label>
-						<select id="packing-new-kind" name="kind" required>
-							<option value="inner">内箱</option><option value="outer">外箱</option><option value="pallet">卡板</option>
-						</select>
-					</div>
-					<div class="required field"><label for="packing-new-code">编码</label><input id="packing-new-code" name="code" maxlength="512" required></div>
-					<div class="field"><label for="packing-new-order">订单（创建外箱时必选）</label>
-						<select id="packing-new-order" name="order_id">
-							<option value="">请选择订单</option>
-							{{range .PackingOrders}}{{if .Enabled}}<option value="{{.ID}}">{{.Number}}</option>{{end}}{{end}}
-						</select>
-					</div>
-				</div>
-				<button type="submit" name="action" value="create" class="ui primary button">创建</button>
-			</form>
-		</details>
-
-		<details class="ui segment" {{if not .PackingCapacities.InnerCapacity}}open{{end}}>
-			<summary>新容器默认容量</summary>
-			<form class="ui form" method="post" action="{{.PackingPath}}">
-				{{.CsrfTokenHtml}}
-				<input type="hidden" name="redirect_to" value="{{.PackingBack}}">
-				<div class="three fields">
-					<div class="required field"><label for="packing-inner-capacity">每内箱可装产品数</label><input id="packing-inner-capacity" type="number" name="inner" min="1" max="{{.PackingCapacityMax}}" value="{{if .PackingCapacities.InnerCapacity}}{{.PackingCapacities.InnerCapacity}}{{end}}" required></div>
-					<div class="required field"><label for="packing-outer-capacity">每外箱可装内箱数</label><input id="packing-outer-capacity" type="number" name="outer" min="1" max="{{.PackingCapacityMax}}" value="{{if .PackingCapacities.OuterCapacity}}{{.PackingCapacities.OuterCapacity}}{{end}}" required></div>
-					<div class="required field"><label for="packing-pallet-capacity">每卡板可装外箱数</label><input id="packing-pallet-capacity" type="number" name="pallet" min="1" max="{{.PackingCapacityMax}}" value="{{if .PackingCapacities.PalletCapacity}}{{.PackingCapacities.PalletCapacity}}{{end}}" required></div>
-				</div>
-				<button type="submit" class="ui primary button" name="action" value="settings">保存容量</button>
-			</form>
-		</details>
-
-		<details class="ui segment">
-			<summary>订单选项</summary>
-			{{range .PackingOrders}}
-				<details>
-					<summary>{{.Number}} · {{.ValidFrom}} 至 {{.ValidTo}}{{if not .Enabled}} · 已停用{{end}}</summary>
-					{{template "odm/packing_management/order_form" (dict "Root" $ "Order" .)}}
-				</details>
-			{{end}}
-			<h2 class="ui small header">新增订单选项</h2>
-			{{template "odm/packing_management/order_form" (dict "Root" .)}}
-		</details>
 	</div>
-</main>
+	<div class="actions">
+		<button type="button" class="ui cancel button">关闭</button>
+		<button type="button" class="ui primary button show-modal" data-modal="#odm-packing-task-new">{{svg "octicon-plus"}} 新增任务</button>
+	</div>
+</dialog>
+
+{{template "odm/packing_management/task_dialog" (dict "Root" . "ID" "new")}}
+{{range .PackingTasks}}
+	{{template "odm/packing_management/task_dialog" (dict "Root" $ "ID" .ID "Task" .)}}
+{{end}}
+{{range .PackingRows}}
+	{{template "odm/packing_management/unit_dialog" (dict "Root" $ "Unit" .)}}
+{{end}}
 {{template "base/footer" .}}
 
-{{define "odm/packing_management/order_form"}}
-	{{$order := .Order}}
-	<form class="ui form" method="post" action="{{.Root.PackingPath}}">
-		{{.Root.CsrfTokenHtml}}
-		<input type="hidden" name="redirect_to" value="{{.Root.PackingBack}}">
-		{{with $order}}<input type="hidden" name="order_id" value="{{.ID}}">{{end}}
-		<div class="three fields">
-			<label class="required field">订单号<input name="number" maxlength="128" value="{{with $order}}{{.Number}}{{end}}" required></label>
-			<label class="required field">保质期起始<input type="date" name="valid_from" value="{{with $order}}{{.ValidFrom}}{{end}}" required></label>
-			<label class="required field">保质期终止<input type="date" name="valid_to" value="{{with $order}}{{.ValidTo}}{{end}}" required></label>
-		</div>
-		<label><input type="checkbox" name="enabled" value="1" {{with $order}}{{if .Enabled}}checked{{end}}{{else}}checked{{end}}> 启用</label>
-		<button type="submit" name="action" value="save_order" class="ui primary button">保存订单</button>
-	</form>
-	{{with $order}}
-		<form method="post" action="{{$.Root.PackingPath}}" class="ignore-dirty" data-odm-confirm="确认删除此订单选项？已有外箱引用的订单只能停用。">
-			{{$.Root.CsrfTokenHtml}}
-			<input type="hidden" name="redirect_to" value="{{$.Root.PackingBack}}">
-			<input type="hidden" name="order_id" value="{{.ID}}">
-			<button type="submit" name="action" value="delete_order" class="ui red basic button">删除订单</button>
+{{define "odm/packing_management/write_context"}}
+	{{.CsrfTokenHtml}}
+	<input type="hidden" name="redirect_to" value="{{.CurrentURL}}">
+{{end}}
+
+{{define "odm/packing_management/task_dialog"}}
+	{{$task := .Task}}
+	{{$prefix := printf "odm-packing-task-%v" .ID}}
+	{{$max := .Root.PackingCapacityMax}}
+	<dialog id="{{$prefix}}" class="modal-dialog">
+		<div class="header">{{if $task}}编辑装箱任务{{else}}新增装箱任务{{end}}<button type="button" class="close-modal" aria-label="关闭"></button></div>
+		<form class="ui form" method="post" action="{{.Root.PackingPath}}">
+			{{template "odm/packing_management/write_context" .Root}}
+			{{with $task}}<input type="hidden" name="task_id" value="{{.ID}}">{{end}}
+			<div class="content">
+				<div class="two fields">
+					<div class="required field"><label for="{{$prefix}}-order">订单号</label><input id="{{$prefix}}-order" name="order_number" maxlength="128" value="{{with $task}}{{.OrderNumber}}{{end}}" required></div>
+					<div class="required field"><label for="{{$prefix}}-product">产品名</label><input id="{{$prefix}}-product" name="product_name" maxlength="128" value="{{with $task}}{{.ProductName}}{{end}}" required></div>
+				</div>
+				<div class="two fields">
+					<div class="required field"><label for="{{$prefix}}-batch">装箱批次</label><input id="{{$prefix}}-batch" name="batch" maxlength="128" value="{{with $task}}{{.Batch}}{{end}}" required></div>
+					<div class="required field"><label for="{{$prefix}}-quantity">需装箱数量</label><input id="{{$prefix}}-quantity" type="number" name="quantity" min="1" value="{{with $task}}{{.Quantity}}{{end}}" required></div>
+				</div>
+				<div class="two fields">
+					<div class="required field"><label for="{{$prefix}}-from">有效期起</label><input id="{{$prefix}}-from" type="date" name="valid_from" value="{{with $task}}{{.ValidFrom}}{{end}}" required></div>
+					<div class="required field"><label for="{{$prefix}}-to">有效期止</label><input id="{{$prefix}}-to" type="date" name="valid_to" value="{{with $task}}{{.ValidTo}}{{end}}" required></div>
+				</div>
+				<div class="three fields">
+					<div class="required field"><label for="{{$prefix}}-inner">内箱容量</label><input id="{{$prefix}}-inner" type="number" name="inner_capacity" min="1" max="{{$max}}" value="{{with $task}}{{.InnerCapacity}}{{end}}" required></div>
+					<div class="required field"><label for="{{$prefix}}-outer">外箱容量</label><input id="{{$prefix}}-outer" type="number" name="outer_capacity" min="1" max="{{$max}}" value="{{with $task}}{{.OuterCapacity}}{{end}}" required></div>
+					<div class="required field"><label for="{{$prefix}}-pallet">卡板容量</label><input id="{{$prefix}}-pallet" type="number" name="pallet_capacity" min="1" max="{{$max}}" value="{{with $task}}{{.PalletCapacity}}{{end}}" required></div>
+				</div>
+			</div>
+			<div class="actions">
+				{{if $task}}<button type="submit" form="{{$prefix}}-delete" class="ui red basic button">删除任务</button>{{end}}
+				<button type="button" class="ui cancel button">取消</button>
+				<button type="submit" name="action" value="save_task" class="ui primary button">保存任务</button>
+			</div>
 		</form>
-	{{end}}
+		{{with $task}}
+			<form id="{{$prefix}}-delete" method="post" action="{{$.Root.PackingPath}}" class="ignore-dirty" data-odm-confirm="确认删除此装箱任务？">
+				{{template "odm/packing_management/write_context" $.Root}}
+				<input type="hidden" name="task_id" value="{{.ID}}">
+				<input type="hidden" name="action" value="delete_task">
+			</form>
+		{{end}}
+	</dialog>
+{{end}}
+
+{{define "odm/packing_management/unit_dialog"}}
+	{{$unit := .Unit}}
+	{{$prefix := printf "odm-packing-unit-%d" $unit.ID}}
+	<dialog id="{{$prefix}}" class="modal-dialog">
+		<div class="header">维护{{$unit.KindLabel}}<button type="button" class="close-modal" aria-label="关闭"></button></div>
+		<div class="content">
+			<p><code>{{$unit.Code}}</code> · {{$unit.Status}}</p>
+			{{if $unit.OrderNumber}}<p>订单 {{$unit.OrderNumber}}{{if $unit.TaskID}} · {{$unit.ProductName}} · 批次 {{$unit.Batch}}{{end}} · 有效期 {{$unit.ValidFrom}} 至 {{$unit.ValidTo}}</p>{{end}}
+			{{if $unit.ParentCode}}<p>上级 {{$unit.ParentCode}}</p>{{end}}
+			{{if ne $unit.Kind "product"}}
+				<p>已装 {{$unit.Loaded}} / 应装 {{$unit.Capacity}}</p>
+				{{if lt $unit.Loaded $unit.Capacity}}
+					<form class="ui form" method="post" action="{{.Root.PackingPath}}">
+						{{template "odm/packing_management/write_context" .Root}}
+						<input type="hidden" name="unit_id" value="{{$unit.ID}}">
+						<input type="hidden" name="task_id" value="{{$unit.TaskID}}">
+						<div class="inline field">
+							<label for="{{$prefix}}-code">装入编码</label>
+							<input id="{{$prefix}}-code" name="code" maxlength="512" placeholder="{{if eq $unit.Kind "inner"}}产品码{{else if eq $unit.Kind "outer"}}内箱码{{else}}外箱码{{end}}" required>
+							<button type="submit" name="action" value="load" class="ui primary button">装入</button>
+						</div>
+					</form>
+				{{end}}
+			{{end}}
+		</div>
+		<div class="actions">
+			{{if eq $unit.Kind "product"}}
+				{{if not $unit.Returned}}
+					<form method="post" action="{{.Root.PackingPath}}" class="ignore-dirty" data-odm-confirm="确认将此产品标记为退货？退货后该编码不能再次装入。">
+						{{template "odm/packing_management/write_context" .Root}}
+						<input type="hidden" name="unit_id" value="{{$unit.ParentID}}">
+						<input type="hidden" name="task_id" value="{{$unit.TaskID}}">
+						<input type="hidden" name="code" value="{{$unit.Code}}">
+						<button type="submit" name="action" value="return" class="ui red basic button">标记退货</button>
+					</form>
+				{{end}}
+			{{else if and (eq $unit.History 0) (eq $unit.ParentID 0)}}
+				<form method="post" action="{{.Root.PackingPath}}" class="ignore-dirty" data-odm-confirm="确认删除此空容器？">
+					{{template "odm/packing_management/write_context" .Root}}
+					<input type="hidden" name="unit_id" value="{{$unit.ID}}">
+					<button type="submit" name="action" value="remove" class="ui red basic button">删除空容器</button>
+				</form>
+			{{end}}
+			<button type="button" class="ui cancel button">关闭</button>
+		</div>
+	</dialog>
 {{end}}

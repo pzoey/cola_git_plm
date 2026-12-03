@@ -50,6 +50,8 @@
 | `list_th` | 列头单元格：标签、排序 / 筛选状态小图标、右侧小箭头面板。面板顶部升序、降序（可排序的列），下面按字段类型渲染筛选：文本 / 多行文本为「包含」输入框；枚举 / 多选枚举 / 人员 / 布尔为搜索框（选项超过 6 个）+ 全选 + 选项复选；数字 / 日期 / 日期时间为范围；可空列另有「空(未填写)」「不为空」；底部取消 / 确定。只能排序一列，再点另一列的排序会替换。面板提交 GET，保留其他参数并回到第 1 页。不可筛也不可排的列只输出普通表头 | `dict`：`Grid`（`$.ListGrid`）、`Key`（列 key）、`Label`、可选 `Class` | 配置列：`{{range .ListColumns.Visible}}{{template "odm/components/list_th" (dict "Grid" $.ListGrid "Key" .Key "Label" .Label)}}{{end}}`；固定表头：逐列写 `{{template "odm/components/list_th" (dict "Grid" $.ListGrid "Key" "status" "Label" "状态")}}` | 同 `list_batch` |
 | `owner_picker` | 负责人/处理人变更弹窗（点按钮→弹窗选人）。搜索框按姓名、用户名或邮箱查 `/odm/people/search`，只列在职、账号启用且允许登录的个人账号；选中后才能提交。可带「原负责人保留为团队人员」选项（默认勾选） | `dict`：`ID`、`Title`、`Context`（可选）、`Label`（如「负责人」「处理人」）、`Action`、`Submit`；单条用法传 `Csrf`（弹窗自带隐藏表单），批量用法传 `Form "odm-batch-form"`；`KeepTeam true` 显示保留选项，提交字段为 `owner_id`、`keep_in_team` | 打开按钮写 `class="show-modal" data-modal="#<ID>"`，弹窗放在页面末尾：`{{template "odm/components/owner_picker" (dict …)}}` | 客户、线索、机会点详情的「调整负责人」，任务详情的「指派任务/调整处理人」，以及上述列表的批量操作 |
 
+固定列的列表可省略 `.ListColumns`。通过 `.ListToolbar.SearchSelect` 在同一搜索表单中加入一个下拉筛选，选择后提交当前关键字。通过 `.ListToolbar.ModalActions` 让工具栏按钮打开同页标准弹窗。只提供 `.ListBatch.ExportAllURL` 时，导出菜单仅展示全部筛选结果。
+
 ### 详情
 
 | 组件 | 用途 | 参数 / 上下文 | 引用写法 | 当前引用页面 |
