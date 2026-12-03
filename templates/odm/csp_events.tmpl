@@ -19,6 +19,8 @@ data attributes instead and this script binds them by delegation:
   toggle (the table scroll box would clip it), one panel at a time; data-odm-th-cancel
   closes it, data-odm-th-all ticks the visible data-odm-th-option boxes, data-odm-th-search
   hides options that do not contain the text; Escape, scroll and outside clicks close it
+- data-odm-linked-grid: a source row link loads the related HTML panel with the same URL
+  as a full-page request and keeps browser history.
 - data-odm-edit-one="<form id>" (odm/components/list_toolbar): enabled while exactly one row
   is ticked; opens data-odm-edit-url ({id} replaced) in the dialog[data-odm-edit-dialog]
   iframe. The first loaded page records its post form action; when a later load no longer
@@ -27,6 +29,65 @@ data attributes instead and this script binds them by delegation:
 (function () {
 	if (window.odmCspEventsBound) return;
 	window.odmCspEventsBound = true;
+	document.querySelectorAll('[data-odm-linked-grid]').forEach(function (grid) {
+		const panel = grid.querySelector('[data-odm-linked-panel]');
+		if (!panel) return;
+		let pending;
+		const load = async function (url, addHistory) {
+			if (pending) pending.abort();
+			const request = new AbortController();
+			pending = request;
+			panel.setAttribute('aria-busy', 'true');
+			try {
+				const response = await fetch(url, {
+					headers: {'X-ODM-Linked-Grid': 'panel'},
+					signal: request.signal,
+				});
+				if (!response.ok || response.redirected) throw new Error('Panel request failed');
+				const markup = new DOMParser().parseFromString(await response.text(), 'text/html');
+				const content = markup.querySelector('[data-odm-linked-content]');
+				if (!content) throw new Error('Panel response missing');
+				if (request.signal.aborted) return;
+				panel.replaceChildren(content);
+				const selected = content.getAttribute('data-odm-linked-content');
+				grid.querySelectorAll('[data-odm-linked-key]').forEach(function (link) {
+					if (link.getAttribute('data-odm-linked-key') === selected) link.setAttribute('aria-current', 'true');
+					else link.removeAttribute('aria-current');
+				});
+				if (addHistory && url.href !== window.location.href) window.history.pushState(null, '', url);
+			} catch (err) {
+				if (!request.signal.aborted) window.location.assign(url);
+			} finally {
+				if (request === pending) {
+					pending = null;
+					panel.removeAttribute('aria-busy');
+				}
+			}
+		};
+		grid.addEventListener('click', function (event) {
+			if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+			if (!(event.target instanceof Element)) return;
+			const target = event.target;
+			const control = target.closest('a,button,input,select,label');
+			const link = control
+				? control.closest('a[data-odm-linked-key], [data-odm-linked-panel] .odm-list-pager a[href]')
+				: target.closest('tr')?.querySelector('a[data-odm-linked-key]');
+			if (!link) return;
+			event.preventDefault();
+			load(new URL(link.href), true);
+		});
+		panel.addEventListener('submit', function (event) {
+			const form = event.target;
+			if (!(form instanceof HTMLFormElement) || !form.matches('form.odm-grid-search')) return;
+			event.preventDefault();
+			const url = new URL(form.action);
+			url.search = new URLSearchParams(new FormData(form));
+			load(url, true);
+		});
+		window.addEventListener('popstate', function () {
+			load(new URL(window.location.href), false);
+		});
+	});
 	document.addEventListener('submit', function (event) {
 		const form = event.target;
 		if (!(form instanceof HTMLFormElement) || !form.hasAttribute('data-odm-confirm')) return;

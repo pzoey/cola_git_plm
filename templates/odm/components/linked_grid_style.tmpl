@@ -1,0 +1,17 @@
+{{/* A selectable source grid and a related detail grid. See ODM frontend component guide. */}}
+<style>
+.odm-linked-grid{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:14px;align-items:start}
+.odm-linked-grid>*{min-width:0}
+.odm-linked-grid .odm-project-table.ui.table{min-width:0;margin:0}
+.odm-linked-grid .odm-project-table td{overflow-wrap:anywhere}
+.odm-linked-grid .odm-project-table th,.odm-linked-grid .odm-project-table td:nth-last-child(-n+2){white-space:nowrap}
+.odm-linked-grid-title{margin:0;padding:10px 14px;border-bottom:1px solid var(--color-secondary);font-size:calc(15 * var(--odm-px))}
+.odm-linked-grid-source .odm-project-table-scroll{max-height:60vh}
+.odm-linked-grid-source tr:has([data-odm-linked-key]){cursor:pointer}
+.odm-linked-grid-source tr:has([data-odm-linked-key][aria-current="true"])>td{background:var(--color-active)}
+.odm-linked-grid-source [aria-current="true"]{font-weight:700;color:var(--color-primary)}
+.odm-linked-grid [data-odm-linked-panel][aria-busy="true"]{opacity:0.65}
+.odm-linked-grid .modal-dialog{width:min(440px,calc(100vw - 24px))}
+.odm-linked-grid .modal-dialog .actions{display:flex;justify-content:flex-end;gap:6px}
+@media(max-width:900px){.odm-linked-grid{grid-template-columns:minmax(0,1fr)}.odm-linked-grid-source .odm-project-table-scroll{max-height:40vh}}
+</style>

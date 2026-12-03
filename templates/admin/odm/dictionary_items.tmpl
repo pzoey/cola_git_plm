@@ -1,0 +1,57 @@
+<section class="odm-project-table-card" aria-labelledby="dictionary-values-title" data-odm-linked-content="{{with .Dictionary}}{{.ID}}{{end}}">
+	<h5 id="dictionary-values-title" class="odm-linked-grid-title">{{if .Dictionary}}{{.Dictionary.Name}} · {{end}}字典值</h5>
+	{{if .Dictionary}}
+		{{template "odm/components/list_toolbar" (dict "ListToolbar" .DictionaryItemsToolbar "ListGrid" .DictionaryItemsGrid "CurrentURL" .CurrentURL)}}
+		<div class="odm-project-table-scroll" role="region" aria-label="字典值表格" tabindex="0">
+			<table class="ui compact unstackable table odm-project-table">
+				<thead><tr><th scope="col">显示名称</th><th scope="col">编码</th><th scope="col">排序</th><th scope="col">状态</th><th scope="col">操作</th></tr></thead>
+				<tbody>
+					{{range .DictionaryItems}}
+						<tr>
+							<td>{{.Label}}</td><td><code>{{.Code}}</code></td><td>{{.SortOrder}}</td>
+							<td>{{template "admin/odm/dictionary_status" .Enabled}}</td>
+							<td><button type="button" class="odm-grid-icon show-modal" data-modal="#dictionary-item-edit-{{.ID}}" aria-label="编辑字典值 {{.Label}}" title="编辑字典值">{{svg "octicon-pencil" 16}}</button></td>
+						</tr>
+					{{else}}<tr><td colspan="5">{{if .DictionaryItemsGrid.Keyword}}没有匹配的字典值{{else}}暂无字典值{{end}}</td></tr>{{end}}
+				</tbody>
+			</table>
+		</div>
+		{{template "odm/components/list_pagination" (dict "Pager" .DictionaryItemsPager "Label" "字典值分页")}}
+
+		{{$base := printf "%s/items" .DictionaryURL}}
+		{{template "admin/odm/dictionary_item_form" (dict "ID" "dictionary-item-new" "Title" "新增字典值" "Action" $base "Csrf" .CsrfToken "Row" (dict "SortOrder" 100 "Enabled" true))}}
+		{{range .DictionaryItems}}
+			{{template "admin/odm/dictionary_item_form" (dict "ID" (printf "dictionary-item-edit-%d" .ID) "Title" "编辑字典值" "Action" (printf "%s/%d" $base .ID) "Csrf" $.CsrfToken "Row" .)}}
+		{{end}}
+	{{else}}
+		{{template "odm/components/list_empty" (dict "Title" "暂无字典")}}
+	{{end}}
+</section>
+
+{{define "admin/odm/dictionary_item_form"}}
+<dialog id="{{.ID}}" class="modal-dialog" aria-labelledby="{{.ID}}-title">
+	<div class="header"><span id="{{.ID}}-title">{{.Title}}</span><button type="button" class="close-modal" aria-label="关闭"></button></div>
+	<form class="ui form" method="post" action="{{.Action}}">
+		<input type="hidden" name="_csrf" value="{{.Csrf}}">
+		<div class="content">
+			<div class="required field">
+				<label for="{{.ID}}-code">字典值编码</label>
+				<input id="{{.ID}}-code" value="{{.Row.Code}}" maxlength="64" {{if .Row.ID}}readonly{{else}}name="code" required{{end}}>
+			</div>
+			<div class="required field">
+				<label for="{{.ID}}-label">显示名称</label>
+				<input id="{{.ID}}-label" name="label" value="{{.Row.Label}}" maxlength="100" required>
+			</div>
+			<div class="required field">
+				<label for="{{.ID}}-sort">排序</label>
+				<input id="{{.ID}}-sort" type="number" name="sort_order" value="{{.Row.SortOrder}}" min="0" max="1000000" required>
+			</div>
+			{{template "admin/odm/dictionary_enabled" (dict "ID" .ID "Enabled" .Row.Enabled)}}
+		</div>
+		<div class="actions">
+			<button type="button" class="ui cancel button">取消</button>
+			<button type="submit" class="ui primary button">保存</button>
+		</div>
+	</form>
+</dialog>
+{{end}}

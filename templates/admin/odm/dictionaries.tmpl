@@ -1,95 +1,80 @@
 {{template "admin/layout_head" (dict "pageClass" "admin odm")}}
+{{template "odm/components/linked_grid_style"}}
 {{$base := printf "%s/-/admin/odm/dictionaries" AppSubUrl}}
 <div class="admin-setting-content">
 	<h4 class="ui top attached header">数据字典</h4>
-	<div class="ui attached segment">
-		{{if .Dictionary}}
-			<a class="ui compact basic button" href="{{$base}}">{{svg "octicon-arrow-left"}} 返回字典列表</a>
-			<h4>{{.Dictionary.Name}}</h4>
-			{{$url := printf "%s/%d" $base .Dictionary.ID}}
-			<form class="ui form" method="post" action="{{$url}}">
-				{{.CsrfTokenHtml}}
-				<div class="three fields">
-					<div class="field"><label>编码</label><input value="{{.Dictionary.Code}}" readonly></div>
-					<div class="required field"><label>名称</label><input name="name" value="{{.Dictionary.Name}}" maxlength="100" required></div>
-					<div class="field"><label>状态</label>{{template "admin/odm/dictionary_enabled" .Dictionary.Enabled}}</div>
-				</div>
-				<div class="field"><label>说明</label><input name="description" value="{{.Dictionary.Description}}" maxlength="500"></div>
-				<button class="ui primary button">保存字典</button>
-			</form>
-			<h4 class="ui dividing header">选项</h4>
-			<form class="ui form" method="post" action="{{$url}}/items">
-				{{.CsrfTokenHtml}}
-				<div class="four fields">
-					<div class="required field"><label>选项编码</label><input name="code" maxlength="64" required></div>
-					<div class="required field"><label>显示名称</label><input name="label" maxlength="100" required></div>
-					<div class="field"><label>排序</label><input type="number" name="sort_order" value="100" min="0" max="1000000" required></div>
-					<div class="field"><label>状态</label>{{template "admin/odm/dictionary_enabled" true}}</div>
-				</div>
-				<button class="ui primary button">新增选项</button>
-			</form>
-			<div class="ui divider"></div>
-			<form class="ui form ignore-dirty tw-mb-2" method="get" action="{{$url}}">
-				<div class="ui action input">
-					<input name="q" value="{{.Query}}" aria-label="筛选选项" placeholder="按编码或名称筛选">
-					<button class="ui basic button">筛选</button>
-				</div>
-			</form>
-			<table class="ui compact table">
-				<thead><tr><th>编码</th><th>显示名称</th><th>排序</th><th>状态</th><th>操作</th></tr></thead>
-				<tbody>
-					{{range .DictionaryItems}}
-						{{$form := printf "dictionary-item-%d" .ID}}
-						<tr>
-							<td>{{.Code}}</td>
-							<td><div class="ui fluid input"><input form="{{$form}}" name="label" value="{{.Label}}" maxlength="100" required aria-label="显示名称"></div></td>
-							<td><div class="ui input"><input form="{{$form}}" type="number" name="sort_order" value="{{.SortOrder}}" min="0" max="1000000" required aria-label="排序"></div></td>
-							<td>
-								<select name="enabled" form="{{$form}}" aria-label="状态">
-									<option value="true" {{if .Enabled}}selected{{end}}>启用</option>
-									<option value="false" {{if not .Enabled}}selected{{end}}>停用</option>
-								</select>
-							</td>
-							<td>
-								<form id="{{$form}}" method="post" action="{{$url}}/items/{{.ID}}">
-									{{$.CsrfTokenHtml}}
-									<button class="ui compact basic button">保存</button>
-								</form>
-							</td>
-						</tr>
-					{{else}}<tr><td colspan="5">没有匹配的选项</td></tr>{{end}}
-				</tbody>
-			</table>
-		{{else}}
-			<form class="ui form" method="post" action="{{$base}}">
-				{{.CsrfTokenHtml}}
-				<div class="three fields">
-					<div class="required field"><label>字典编码</label><input name="code" maxlength="64" required></div>
-					<div class="required field"><label>名称</label><input name="name" maxlength="100" required></div>
-					<div class="field"><label>状态</label>{{template "admin/odm/dictionary_enabled" true}}</div>
-				</div>
-				<div class="field"><label>说明</label><input name="description" maxlength="500"></div>
-				<button class="ui primary button">新增字典</button>
-			</form>
-			<table class="ui compact table">
-				<thead><tr><th>名称</th><th>编码</th><th>说明</th><th>状态</th></tr></thead>
-				<tbody>
-					{{range .Dictionaries}}
-						<tr>
-							<td><a href="{{$base}}/{{.ID}}">{{.Name}}</a></td><td>{{.Code}}</td><td>{{.Description}}</td>
-							<td>{{if .Enabled}}启用{{else}}停用{{end}}</td>
-						</tr>
-					{{end}}
-				</tbody>
-			</table>
+	<div class="ui attached segment odm-linked-grid" data-odm-linked-grid>
+		<section class="odm-project-table-card odm-linked-grid-source" aria-labelledby="dictionary-list-title">
+			<h5 id="dictionary-list-title" class="odm-linked-grid-title">字典</h5>
+			{{template "odm/components/list_toolbar" (dict "ListToolbar" .DictionariesToolbar "CurrentURL" .CurrentURL)}}
+			<div class="odm-project-table-scroll" role="region" aria-label="字典表格" tabindex="0">
+				<table class="ui compact unstackable table odm-project-table">
+					<thead><tr><th scope="col">名称</th><th scope="col">编码</th><th scope="col">状态</th><th scope="col">操作</th></tr></thead>
+					<tbody>
+						{{range .Dictionaries}}
+							{{$url := printf "%s/%d" $base .ID}}
+							<tr>
+								<td><a class="odm-project-name" href="{{$url}}" data-odm-linked-key="{{.ID}}" aria-controls="dictionary-items-panel"{{if and $.Dictionary (eq $.Dictionary.ID .ID)}} aria-current="true"{{end}}>{{.Name}}</a></td>
+								<td><code>{{.Code}}</code></td>
+								<td>{{template "admin/odm/dictionary_status" .Enabled}}</td>
+								<td><button type="button" class="odm-grid-icon show-modal" data-modal="#dictionary-edit-{{.ID}}" aria-label="编辑字典 {{.Name}}" title="编辑字典">{{svg "octicon-pencil" 16}}</button></td>
+							</tr>
+						{{else}}<tr><td colspan="4">暂无字典</td></tr>{{end}}
+					</tbody>
+				</table>
+			</div>
+		</section>
+
+		<div id="dictionary-items-panel" data-odm-linked-panel>
+			{{template "admin/odm/dictionary_items" .}}
+		</div>
+
+		{{template "admin/odm/dictionary_form" (dict "ID" "dictionary-new" "Title" "新增字典" "Action" $base "Csrf" .CsrfToken "Row" (dict "Enabled" true))}}
+		{{range .Dictionaries}}
+			{{template "admin/odm/dictionary_form" (dict "ID" (printf "dictionary-edit-%d" .ID) "Title" "编辑字典" "Action" (printf "%s/%d" $base .ID) "Csrf" $.CsrfToken "Row" .)}}
 		{{end}}
 	</div>
 </div>
 {{template "admin/layout_footer" .}}
 
+{{define "admin/odm/dictionary_form"}}
+<dialog id="{{.ID}}" class="modal-dialog" aria-labelledby="{{.ID}}-title">
+	<div class="header"><span id="{{.ID}}-title">{{.Title}}</span><button type="button" class="close-modal" aria-label="关闭"></button></div>
+	<form class="ui form" method="post" action="{{.Action}}">
+		<input type="hidden" name="_csrf" value="{{.Csrf}}">
+		<div class="content">
+			<div class="required field">
+				<label for="{{.ID}}-code">字典编码</label>
+				<input id="{{.ID}}-code" value="{{.Row.Code}}" maxlength="64" {{if .Row.ID}}readonly{{else}}name="code" required pattern="[a-z][a-z0-9_]{0,63}"{{end}}>
+			</div>
+			<div class="required field">
+				<label for="{{.ID}}-name">名称</label>
+				<input id="{{.ID}}-name" name="name" value="{{.Row.Name}}" maxlength="100" required>
+			</div>
+			<div class="field">
+				<label for="{{.ID}}-description">说明</label>
+				<textarea id="{{.ID}}-description" name="description" rows="2" maxlength="500">{{.Row.Description}}</textarea>
+			</div>
+			{{template "admin/odm/dictionary_enabled" (dict "ID" .ID "Enabled" .Row.Enabled)}}
+		</div>
+		<div class="actions">
+			<button type="button" class="ui cancel button">取消</button>
+			<button type="submit" class="ui primary button">保存</button>
+		</div>
+	</form>
+</dialog>
+{{end}}
+
 {{define "admin/odm/dictionary_enabled"}}
-	<select class="ui dropdown" name="enabled">
-		<option value="true" {{if .}}selected{{end}}>启用</option>
-		<option value="false" {{if not .}}selected{{end}}>停用</option>
+<div class="field">
+	<label for="{{.ID}}-enabled">状态</label>
+	<select id="{{.ID}}-enabled" name="enabled">
+		<option value="true"{{if .Enabled}} selected{{end}}>启用</option>
+		<option value="false"{{if not .Enabled}} selected{{end}}>停用</option>
 	</select>
+</div>
+{{end}}
+
+{{define "admin/odm/dictionary_status"}}
+<span class="ui tiny {{if .}}green{{else}}grey{{end}} basic label">{{if .}}启用{{else}}停用{{end}}</span>
 {{end}}

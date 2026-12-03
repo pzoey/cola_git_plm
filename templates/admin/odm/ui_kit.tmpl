@@ -3,6 +3,7 @@
      Fixed sample data only; switch the theme to check light and dark mode.
      Add every new or changed component here as well. */}}
 {{template "odm/components/list_style" .}}
+{{template "odm/components/linked_grid_style"}}
 {{template "odm/components/page_header" .}}
 {{template "odm/components/form_style" .}}
 {{template "odm/components/detail_blocks_style" .}}
@@ -63,6 +64,24 @@
 		<div class="content">本示例由列表工具栏按钮打开。</div>
 		<div class="actions"><button type="button" class="ui cancel button">关闭</button></div>
 	</dialog>
+
+	<h4 class="ui top attached header">左右联动列表</h4>
+	<div class="ui attached segment odm-linked-grid">
+		<section class="odm-project-table-card odm-linked-grid-source" aria-label="示例字典">
+			<h5 class="odm-linked-grid-title">字典</h5>
+			<table class="ui compact unstackable table odm-project-table">
+				<thead><tr><th scope="col">名称</th><th scope="col">编码</th></tr></thead>
+				<tbody><tr><td><a href="#odm-ui-kit-linked-values" data-odm-linked-key="unit" aria-current="true">计量单位</a></td><td><code>unit</code></td></tr></tbody>
+			</table>
+		</section>
+		<section class="odm-project-table-card" id="odm-ui-kit-linked-values" aria-label="示例字典值">
+			<h5 class="odm-linked-grid-title">计量单位 · 字典值</h5>
+			<table class="ui compact unstackable table odm-project-table">
+				<thead><tr><th scope="col">显示名称</th><th scope="col">编码</th></tr></thead>
+				<tbody><tr><td>克</td><td><code>gram</code></td></tr></tbody>
+			</table>
+		</section>
+	</div>
 
 	<h4 class="ui top attached header" id="odm-ui-kit-detail">详情：page_header、detail_compact_style、side_row</h4>
 	<div class="ui attached segment">
