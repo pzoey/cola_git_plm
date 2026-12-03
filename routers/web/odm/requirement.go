@@ -336,6 +336,12 @@ func RequirementDetail(ctx *context.Context) {
 	ctx.Data["Link"] = requirementPath(item.ID)
 	publishListPager(ctx, "requirement_detail", activeTotal, page, pageSize)
 	ctx.Data["CanAddRequirementTask"] = item.Status != odm_model.RequirementStatusClosed
+	if item.Status != odm_model.RequirementStatusClosed && ctx.Data["CanAddRequirementTask"] == true {
+		if err := loadRequirementTaskModal(ctx, item); err != nil {
+			ctx.ServerErrorAuto(err)
+			return
+		}
+	}
 	agendaItems, err := odm_service.ListRequirementTasks(ctx, ctx.Doer, item)
 	if err != nil {
 		ctx.ServerErrorAuto(err)
