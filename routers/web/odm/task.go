@@ -63,8 +63,17 @@ func FrontTaskList(ctx *context.Context) {
 	ctx.HTML(http.StatusOK, tplFrontTaskList)
 }
 
-// TaskNew renders the create-task form.
+// TaskNew redirects legacy create links to the owning work item. Manual
+// tasks are created only from the work-item detail modal.
 func TaskNew(ctx *context.Context) {
+	requirementID := ctx.FormInt64("requirement_id")
+	if requirementID <= 0 {
+		ctx.NotFound()
+		return
+	}
+	ctx.Redirect(fmt.Sprintf("%s/odm/work-items/%d?tab=tasks", setting.AppSubURL, requirementID))
+	return
+/*
 	if err := loadTaskFormOptions(ctx); err != nil {
 		ctx.ServerErrorAuto(err)
 		return
@@ -122,6 +131,71 @@ func TaskNew(ctx *context.Context) {
 	ctx.Data["Title"] = "创建任务"
 	ctx.Data["ApprovalSubmitToken"] = odm_service.NewApprovalTraceID()
 	ctx.HTML(http.StatusOK, tplTaskNew)
+*/
+}
+
+// requirementTaskTypes returns only enabled task categories explicitly
+// permitted by the work item's saved process-template snapshot.
+func requirementTaskTypes(ctx *context.Context, requirement *odm_model.ProjectRequirement) ([]*odm_model.TaskType, error) {
+	if requirement == nil || requirement.RequirementTypeID <= 0 {
+		return nil, fmt.Errorf("工作事项分类无效")
+	}
+	var template *odm_model.RequirementProcessTemplate
+	instance, err := odm_model.GetRequirementProcessInstance(ctx, requirement.ID, 1)
+	if err != nil {
+		return nil, err
+	}
+	if instance != nil && instance.TemplateID > 0 {
+		template, err = odm_model.GetRequirementProcessTemplateByID(ctx, instance.TemplateID)
+	} else {
+		template, err = odm_model.GetActiveRequirementProcessTemplate(ctx, requirement.RequirementTypeID)
+	}
+	if err != nil {
+		return nil, err
+	}
+	if template == nil {
+		return []*odm_model.TaskType{}, nil
+	}
+	config, err := odm_service.ParseProcessTemplateConfig(template.ConfigJSON)
+	if err != nil {
+		return nil, err
+	}
+	allowed := make(map[int64]bool, len(config.Items))
+	for _, item := range config.Items {
+		if item != nil && item.TaskTypeID > 0 {
+			allowed[item.TaskTypeID] = true
+		}
+	}
+	all, err := odm_service.ListEnabledTaskTypes(ctx)
+	if err != nil {
+		return nil, err
+	}
+	result := make([]*odm_model.TaskType, 0, len(allowed))
+	for _, item := range all {
+		if item != nil && allowed[item.ID] {
+			result = append(result, item)
+		}
+	}
+	return result, nil
+}
+
+// loadRequirementTaskModal prepares the minimal manual-task form in the
+// work-item detail dialog. The category selector is constrained to the
+// work item's process-template snapshot.
+func loadRequirementTaskModal(ctx *context.Context, requirement *odm_model.ProjectRequirement) error {
+	types, err := requirementTaskTypes(ctx, requirement)
+	if err != nil {
+		return err
+	}
+	selected := int64(0)
+	if len(types) > 0 {
+		selected = types[0].ID
+	}
+	ctx.Data["RequirementTaskTypes"] = types
+	ctx.Data["RequirementTaskExtSections"] = odm_service.TaskExtFormsForNew(ctx, types, selected, nil, nil)
+	ctx.Data["RequirementTaskDefaultAssignee"] = ctx.Doer.Name
+	ctx.Data["RequirementTaskApprovalSubmitToken"] = odm_service.NewApprovalTraceID()
+	return nil
 }
 
 // loadTaskNewRequirementAndCategory prepares the requirement picker (T04:
@@ -213,6 +287,31 @@ func TaskCreate(ctx *context.Context) {
 
 	requirementID := ctx.FormInt64("requirement_id")
 	taskTypeID := ctx.FormInt64("task_type_id")
+	requirement, reqErr := odm_model.GetProjectRequirementByID(ctx, requirementID)
+	if reqErr != nil || odm_service.EnsureCanReadRequirement(ctx, ctx.Doer, requirement) != nil {
+		ctx.NotFound()
+		return
+	}
+	allowedTypes, typeErr := requirementTaskTypes(ctx, requirement)
+	if typeErr != nil {
+		ctx.ServerErrorAuto(typeErr)
+		return
+	}
+	typeAllowed := false
+	for _, allowed := range allowedTypes {
+		if allowed.ID == taskTypeID {
+			typeAllowed = true
+			break
+		}
+	}
+	if !typeAllowed {
+		setTaskSaveError(ctx, fmt.Errorf("当前工作事项不允许使用所选任务分类，请刷新页面后重试"))
+		ctx.Data["FormRequirementID"] = requirementID
+		ctx.Data["FormLockedRequirement"] = true
+		ctx.Data["FormTaskTypeID"] = taskTypeID
+		TaskNew(ctx)
+		return
+	}
 	task, err := createManualProjectTask(ctx, title, taskType, dueAt, leadID, projectID, productID, versionID, assigneeName)
 	if err != nil {
 		setTaskSaveError(ctx, err)
