@@ -192,7 +192,7 @@ func FrontCustomerList(ctx *context.Context) {
 	ctx.HTML(http.StatusOK, tplCustomerList)
 }
 
-// FrontCustomerDetail shows one customer and the projects that use it.
+// FrontCustomerDetail shows a customer's profile and related business records.
 func FrontCustomerDetail(ctx *context.Context) {
 	id := ctx.PathParamInt64("id")
 	if id <= 0 {
@@ -205,6 +205,30 @@ func FrontCustomerDetail(ctx *context.Context) {
 		return
 	}
 	assignListReturnURL(ctx, "/odm/customers", listReturnCookieCustomers)
+
+	detailURL := customerDetailURL(id)
+	tab := ctx.FormString("tab")
+	// Previously shared pagination links used only the table's page parameter.
+	if tab == "" {
+		query := ctx.Req.URL.Query()
+		for _, name := range []struct{ param, tab string }{
+			{"brand_page", "brands"},
+			{"project_page", "projects"},
+			{"lead_page", "leads"},
+			{"requirement_page", "requirements"},
+		} {
+			if query.Has(name.param) {
+				query.Set("tab", name.tab)
+				ctx.Redirect(detailURL + "?" + query.Encode())
+				return
+			}
+		}
+	}
+	switch tab {
+	case "brands", "projects", "leads", "requirements":
+	default:
+		tab = "profile"
+	}
 
 	projects, err := odm_service.ListCustomerProjects(ctx, customer)
 	if err != nil {
@@ -229,6 +253,8 @@ func FrontCustomerDetail(ctx *context.Context) {
 
 	ctx.Data["Title"] = customer.CustomerName
 	ctx.Data["PageIsODMCustomers"] = true
+	ctx.Data["CustomerDetailURL"] = detailURL
+	ctx.Data["ActiveTab"] = tab
 	ctx.Data["Customer"] = customer
 	ctx.Data["Projects"], ctx.Data["ProjectPager"] = paginateList(ctx, "customer_detail", "project_page", projects)
 	ctx.Data["Requirements"] = requirements
@@ -266,7 +292,7 @@ func FrontCustomerDetail(ctx *context.Context) {
 	ctx.Data["CanManageCustomerTeam"] = canManage
 	ctx.Data["CanCreateBrand"] = odm_service.CanCreateBrand(ctx.Doer)
 	ctx.Data["CanManageBrand"] = odm_service.CanManageBrand(ctx.Doer)
-	if canManage || hasPerm(ctx, "odm:customer:owner-change") {
+	if tab == "profile" && canManage && hasPerm(ctx, "odm:customer:team-manage") {
 		if !loadCustomerUsers(ctx, customer.OwnerID) {
 			return
 		}
