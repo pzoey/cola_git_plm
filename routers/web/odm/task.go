@@ -251,30 +251,12 @@ func TaskCreate(ctx *context.Context) {
 	}
 	task, err := createManualProjectTask(ctx, title, taskType, dueAt, leadID, projectID, productID, versionID, assigneeName)
 	if err != nil {
-		setTaskSaveError(ctx, err)
-		ctx.Data["FormRequirementID"] = requirementID
-		ctx.Data["FormLockedRequirement"] = ctx.FormBool("lock_requirement")
-		ctx.Data["FormTaskTypeID"] = taskTypeID
-		ctx.Data["FormTitle"] = title
-		ctx.Data["FormDescription"] = ctx.FormTrim("description")
-		ctx.Data["FormWorkGoal"] = ctx.FormTrim("work_goal")
-		ctx.Data["FormAcceptanceCriteria"] = ctx.FormTrim("acceptance_criteria")
-		ctx.Data["FormResultText"] = ctx.FormTrim("result_text")
-		ctx.Data["FormStartedAt"] = ctx.FormTrim("started_at")
-		ctx.Data["FormType"] = taskType
-		ctx.Data["FormDueAt"] = dueAt
-		ctx.Data["FormLeadID"] = leadID
-		ctx.Data["FormProjectID"] = projectID
-		ctx.Data["FormProductID"] = productID
-		ctx.Data["FormVersionID"] = versionID
-		ctx.Data["DefaultAssignee"] = assigneeName
-		ctx.Data["FormLockedProject"] = ctx.FormBool("lock_project")
-		ctx.Data["FormLockedLead"] = ctx.FormBool("lock_lead")
-		TaskNew(ctx)
+		ctx.Flash.Error(err.Error())
+		ctx.Redirect(fmt.Sprintf("%s/odm/work-items/%d?tab=tasks", setting.AppSubURL, requirementID))
 		return
 	}
 
-	reportApprovalStatus(ctx, "任务已保存为「计划中」，确认负责人和时间后请正式下达", task.IsApproved)
+	reportApprovalStatus(ctx, "工作任务已提交审批；审批通过后仍为「计划中」，需正式下达后才进入处理人的待办", task.IsApproved)
 	if ctx.FormBool("lock_requirement") {
 		ctx.Redirect(fmt.Sprintf("%s/odm/work-items/%d?tab=tasks#odm-requirement-tasks", setting.AppSubURL, task.RequirementID))
 		return
