@@ -32,7 +32,7 @@
 		{{if .RequirementTaskExtSections}}
 			<div class="odm-task-dialog-ext" data-requirement-task-ext>
 				{{range .RequirementTaskExtSections}}
-					<fieldset data-requirement-task-ext-category="{{.CategoryID}}" {{if ne .CategoryID (index $.RequirementTaskTypes 0).ID}}hidden disabled{{end}}>
+					<fieldset data-requirement-task-ext-category="{{.CategoryID}}" {{if ne .CategoryID $.RequirementTaskDefaultTypeID}}hidden disabled{{end}}>
 						{{if .LoadError}}
 							<div class="ui warning message" role="alert">任务扩展字段加载失败，请联系管理员</div>
 						{{else}}
