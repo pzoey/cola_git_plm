@@ -65,12 +65,14 @@
 							{{end}}
 						</td>
 						<td>
-							{{if .CanRetry}}
+							{{if and .CanRetry $.DingTalkTaskNoticeEnabled}}
 							<form method="post" action="{{AppSubUrl}}/-/admin/odm/dingtalk/notices/{{.ID}}/retry">
 								{{$.CsrfTokenHtml}}
 								<input type="hidden" name="redirect_to" value="{{AppSubUrl}}/-/admin/odm/dingtalk?notice_page={{$.DingTalkNoticePage}}">
 								<button class="ui tiny button" type="submit">重试</button>
 							</form>
+							{{else if .CanRetry}}
+								<span class="text grey">通知开关关闭</span>
 							{{end}}
 						</td>
 					</tr>
