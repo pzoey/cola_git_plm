@@ -555,6 +555,9 @@ func generateRequirementProcess(ctx context.Context, initiator *user_model.User,
 				SubmitToken:        fmt.Sprintf("process:%d:%s:%s:%d", instance.ID, item.Key, source.Object, source.ID),
 				DeferExtValidation: true,
 				Fill:               fill,
+				// The parent work item is the approval boundary for generated
+				// action items; do not create a second approval per task.
+				SkipApproval: true,
 			}
 			if item.UseStoredTaskSchema {
 				taskOpts.UseSchemaVersion = true
