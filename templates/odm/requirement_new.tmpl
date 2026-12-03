@@ -287,6 +287,7 @@
 			{{if and (not .IsEdit) (or .RequirementProcessSections .ChangeProcessLoadError)}}
 			<section class="odm-project-new-card" aria-labelledby="odm-requirement-new-process" data-dirty-group="任务计划" data-requirement-process-card {{if not .IsChangeRequirement}}hidden{{end}}>
 				<h2 id="odm-requirement-new-process">{{svg "octicon-tasklist" 16}} 任务计划</h2>
+				<p class="odm-project-new-help">行动项负责人从所属机会点的可用团队人员中选择。{{if not .ProcessTeamPeople}}当前没有可选团队人员，请确认线索已关联生效的机会点。{{end}}</p>
 				{{if .IsChangeRequirement}}
 				<p class="odm-project-new-help">保存时按原工作事项的任务计划，为本次变更生成「计划中」的工作任务。模板带出的任务可取消勾选，跳过时须填写原因。可手工添加任务，也可调整顺序、负责人和计划日期。负责人留空时按默认规则分配。启动条件和完成必填字段按原工作事项保存的版本执行。</p>
 				{{else}}
@@ -334,7 +335,11 @@
 								<div class="odm-project-new-help">{{.TaskTypeName}}{{if .SuggestedRole}} · 建议角色：{{.SuggestedRole}}{{end}}</div>
 								{{end}}
 							</td>
-							<td><input type="text" name="process.assignee.{{.Key}}" value="{{.AssigneeName}}" placeholder="默认：{{.AssigneeRule}}" aria-label="负责人用户名"></td>
+							<td><select name="process.assignee_id.{{.Key}}" aria-label="行动项负责人">
+								<option value="">选择团队人员</option>
+								{{$selectedID := .AssigneeID}}
+								{{range $.ProcessTeamPeople}}{{if .Available}}<option value="{{.ID}}" {{if eq .ID $selectedID}}selected{{end}}>{{.Name}}</option>{{end}}{{end}}
+							</select></td>
 							<td><input type="date" name="process.start.{{.Key}}" value="{{.StartDate}}" aria-label="计划开始"></td>
 							<td><input type="date" name="process.due.{{.Key}}" value="{{.DueDate}}" aria-label="计划截止"></td>
 							<td class="odm-project-new-help">
@@ -364,7 +369,10 @@
 									{{range .TaskTypes}}<option value="{{.ID}}">{{.Name}}</option>{{end}}
 								</select>
 							</td>
-							<td><input type="text" name="process.assignee.__KEY__" value="" placeholder="默认：需求负责人" aria-label="负责人用户名"></td>
+							<td><select name="process.assignee_id.__KEY__" aria-label="行动项负责人">
+								<option value="">选择团队人员</option>
+								{{range $.ProcessTeamPeople}}{{if .Available}}<option value="{{.ID}}">{{.Name}}</option>{{end}}{{end}}
+							</select></td>
 							<td><input type="date" name="process.start.__KEY__" value="{{.Today}}" aria-label="计划开始"></td>
 							<td><input type="date" name="process.due.__KEY__" value="{{.Today}}" aria-label="计划截止"></td>
 							<td class="odm-project-new-help">—</td>
@@ -516,6 +524,7 @@
 		const params=new URLSearchParams();
 		const leadID=overrides.lead_id!==undefined?overrides.lead_id:((picker&&picker.value)||current.get('lead_id')||'');
 		if(leadID)params.set('lead_id',leadID);
+		if(picker)params.set('choose_lead','1');
 		const projectID=(picker&&picker.getAttribute('data-project-id'))||current.get('project_id');
 		if(projectID)params.set('project_id',projectID);
 		if(current.get('inquiry')==='1')params.set('inquiry','1');

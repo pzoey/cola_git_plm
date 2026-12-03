@@ -560,6 +560,8 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 	m.Get("/odm/projects/new", reqSignIn, odm.ReqPerm("odm:project:add"), odm.ProjectNew)
 	m.Post("/odm/projects", reqSignIn, odm.ReqPerm("odm:project:add"), odm.ProjectCreate)
 	m.Get("/odm/projects/{id}", reqSignIn, odm.ProjectDetail)
+	m.Post("/odm/projects/{id}/team/add", reqSignIn, odm.ProjectTeamPeopleAdd)
+	m.Post("/odm/projects/{id}/team/{userID}/remove", reqSignIn, odm.ProjectTeamPersonRemove)
 	m.Get("/odm/projects/{id}/edit", reqSignIn, odm.ReqPerm("odm:project:edit"), odm.ProjectEdit)
 	m.Post("/odm/projects/{id}/edit", reqSignIn, odm.ReqPerm("odm:project:edit"), odm.ProjectUpdate)
 	m.Post("/odm/projects/{id}/owner", reqSignIn, odm.ReqPerm("odm:project:owner-change"), odm.ProjectOwnerUpdate)

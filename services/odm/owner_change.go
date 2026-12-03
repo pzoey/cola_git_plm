@@ -142,7 +142,7 @@ func ChangeProjectOwner(ctx context.Context, doer *user_model.User, projectID, o
 		return err
 	}
 	return db.WithTx(ctx, func(ctx context.Context) error {
-		project, err := odm_model.GetProjectByID(ctx, projectID)
+		project, err := lockProjectTeamOpportunity(ctx, projectID)
 		if err != nil {
 			return err
 		}

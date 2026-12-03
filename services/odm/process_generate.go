@@ -51,7 +51,8 @@ type RequirementProcessItemInput struct {
 	Include      bool
 	Title        string
 	TaskTypeID   int64
-	AssigneeName string
+	AssigneeID   int64
+	AssigneeName string // retained for source compatibility; assignments use AssigneeID only
 	StartDate    string
 	DueDate      string
 	SortOrder    int
@@ -110,20 +111,22 @@ func ReadRequirementProcessSelection(form url.Values) *RequirementProcessSelecti
 		seen[key] = true
 		order, _ := strconv.Atoi(strings.TrimSpace(form.Get("process.order." + key)))
 		typeID, _ := strconv.ParseInt(strings.TrimSpace(form.Get("process.type."+key)), 10, 64)
+		assigneeID, _ := strconv.ParseInt(strings.TrimSpace(form.Get("process.assignee_id."+key)), 10, 64)
 		item := &RequirementProcessItemInput{
 			Key:          key,
 			Manual:       strings.HasPrefix(key, "manual_"),
 			Include:      form.Get("process.include."+key) != "",
 			Title:        strings.TrimSpace(form.Get("process.title." + key)),
 			TaskTypeID:   typeID,
-			AssigneeName: strings.TrimSpace(form.Get("process.assignee." + key)),
+			AssigneeID:   assigneeID,
 			StartDate:    strings.TrimSpace(form.Get("process.start." + key)),
 			DueDate:      strings.TrimSpace(form.Get("process.due." + key)),
 			SortOrder:    order,
 			SkipReason:   strings.TrimSpace(form.Get("process.skip_reason." + key)),
 		}
-		if item.Manual {
-			// A manual row is added when it has a title.
+		if item.Manual && form.Has("process.title."+key) {
+			// A new manual row has a title input. An inherited manual row
+			// uses the same include checkbox as the other inherited rows.
 			item.Include = item.Title != ""
 		}
 		sel.Items = append(sel.Items, item)
@@ -133,21 +136,23 @@ func ReadRequirementProcessSelection(form url.Values) *RequirementProcessSelecti
 
 // ProcessFormRow is one row of the action item card.
 type ProcessFormRow struct {
-	Key            string
-	Manual         bool
-	Include        bool
-	Title          string
-	TaskTypeID     int64
-	TaskTypeName   string
-	SuggestedRole  string
-	AssigneeRule   string
-	AssigneeName   string
-	StartDate      string
-	DueDate        string
-	SortOrder      int
-	Conditions     []string
-	CompleteFields []string
-	SkipReason     string
+	Key             string
+	Manual          bool
+	Include         bool
+	Title           string
+	TaskTypeID      int64
+	TaskTypeName    string
+	SuggestedRole   string
+	AssigneeRule    string
+	AssigneeID      int64
+	AssigneeDefault string
+	AssigneePosted  bool
+	StartDate       string
+	DueDate         string
+	SortOrder       int
+	Conditions      []string
+	CompleteFields  []string
+	SkipReason      string
 }
 
 // ProcessFormSection is the action item card of one requirement category.
@@ -218,10 +223,9 @@ func BuildRequirementProcessForm(ctx context.Context, types []*odm_model.Require
 				StartDate: today.AddDate(0, 0, item.StartOffsetDays).Format("2006-01-02"),
 				DueDate:   today.AddDate(0, 0, item.DueOffsetDays).Format("2006-01-02"),
 			}
-			if item.Assignee == ProcessAssigneeUser && item.AssigneeUserID > 0 {
-				if user, err := user_model.GetUserByID(ctx, item.AssigneeUserID); err == nil {
-					row.AssigneeName = user.Name
-				}
+			row.AssigneeDefault = item.Assignee
+			if item.Assignee == ProcessAssigneeUser {
+				row.AssigneeID = item.AssigneeUserID
 			}
 			for _, cond := range item.StartConditions {
 				row.Conditions = append(row.Conditions, ProcessConditionText(cond))
@@ -233,7 +237,8 @@ func BuildRequirementProcessForm(ctx context.Context, types []*odm_model.Require
 				row.CompleteFields = append(row.CompleteFields, "工作事项·"+field.Label)
 			}
 			if input := posted.Item(item.Key); usePosted && input != nil {
-				row.Include, row.AssigneeName, row.StartDate, row.DueDate, row.SortOrder = input.Include, input.AssigneeName, input.StartDate, input.DueDate, input.SortOrder
+				row.Include, row.AssigneeID, row.StartDate, row.DueDate, row.SortOrder = input.Include, input.AssigneeID, input.StartDate, input.DueDate, input.SortOrder
+				row.AssigneePosted = true
 			} else if usePosted {
 				row.Include = false
 			}
@@ -249,7 +254,7 @@ func BuildRequirementProcessForm(ctx context.Context, types []*odm_model.Require
 				}
 				section.Rows = append(section.Rows, &ProcessFormRow{
 					Key: input.Key, Manual: true, Include: input.Include, Title: input.Title, TaskTypeID: input.TaskTypeID,
-					AssigneeRule: ProcessAssigneeRuleLabel(ProcessAssigneeRequirementOwner), AssigneeName: input.AssigneeName,
+					AssigneeRule: ProcessAssigneeRuleLabel(ProcessAssigneeRequirementOwner), AssigneeID: input.AssigneeID, AssigneePosted: true,
 					StartDate: input.StartDate, DueDate: input.DueDate, SortOrder: input.SortOrder,
 				})
 				section.ManualCount++
@@ -325,10 +330,9 @@ func BuildChangeRequirementProcessForm(ctx context.Context, source *odm_model.Pr
 			row.AssigneeRule = ProcessAssigneeRuleLabel(tplItem.Assignee)
 			row.StartDate = today.AddDate(0, 0, tplItem.StartOffsetDays).Format("2006-01-02")
 			row.DueDate = today.AddDate(0, 0, tplItem.DueOffsetDays).Format("2006-01-02")
-			if tplItem.Assignee == ProcessAssigneeUser && tplItem.AssigneeUserID > 0 && row.AssigneeName == "" {
-				if user, err := user_model.GetUserByID(ctx, tplItem.AssigneeUserID); err == nil {
-					row.AssigneeName = user.Name
-				}
+			row.AssigneeDefault = tplItem.Assignee
+			if tplItem.Assignee == ProcessAssigneeUser {
+				row.AssigneeID = tplItem.AssigneeUserID
 			}
 			for _, cond := range tplItem.StartConditions {
 				row.Conditions = append(row.Conditions, ProcessConditionText(cond))
@@ -351,15 +355,15 @@ func BuildChangeRequirementProcessForm(ctx context.Context, source *odm_model.Pr
 			}
 		}
 		if snap.AssigneeID > 0 {
-			if user, err := user_model.GetUserByID(ctx, snap.AssigneeID); err == nil {
-				row.AssigneeName = user.Name
-			}
+			row.AssigneeID = snap.AssigneeID
+			row.AssigneeDefault = ProcessAssigneeUser
 		}
 		if row.TaskTypeName == "" && snap.TaskTypeID > 0 {
 			row.TaskTypeName = taskTypeName[snap.TaskTypeID]
 		}
 		if input := posted.Item(snap.Key); usePosted && input != nil {
-			row.Include, row.AssigneeName, row.StartDate, row.DueDate, row.SortOrder = input.Include, input.AssigneeName, input.StartDate, input.DueDate, input.SortOrder
+			row.Include, row.AssigneeID, row.StartDate, row.DueDate, row.SortOrder = input.Include, input.AssigneeID, input.StartDate, input.DueDate, input.SortOrder
+			row.AssigneePosted = true
 			row.SkipReason = input.SkipReason
 		} else if usePosted {
 			row.Include = false
@@ -374,7 +378,7 @@ func BuildChangeRequirementProcessForm(ctx context.Context, source *odm_model.Pr
 			}
 			section.Rows = append(section.Rows, &ProcessFormRow{
 				Key: input.Key, Manual: true, Include: input.Include, Title: input.Title, TaskTypeID: input.TaskTypeID,
-				AssigneeRule: ProcessAssigneeRuleLabel(ProcessAssigneeRequirementOwner), AssigneeName: input.AssigneeName,
+				AssigneeRule: ProcessAssigneeRuleLabel(ProcessAssigneeRequirementOwner), AssigneeID: input.AssigneeID, AssigneePosted: true,
 				StartDate: input.StartDate, DueDate: input.DueDate, SortOrder: input.SortOrder,
 			})
 			section.ManualCount++
@@ -472,6 +476,9 @@ func generateRequirementProcess(ctx context.Context, initiator *user_model.User,
 		items, err = resolveProcessItems(ctx, cfg, tpl, requirement, reqDoc, sel)
 	}
 	if err != nil {
+		return err
+	}
+	if err := validateProcessTeamAssignments(ctx, initiator, requirement.ProjectID, items); err != nil {
 		return err
 	}
 	skippedJSON, err := marshalProcessSkippedItems(skipped)
@@ -620,11 +627,7 @@ func resolveProcessItems(
 		if item.DueDate == "" {
 			item.DueDate = today.AddDate(0, 0, tplItem.DueOffsetDays).Format("2006-01-02")
 		}
-		assignee, err := resolveProcessAssignee(ctx, input.AssigneeName, tplItem, requirement)
-		if err != nil {
-			return nil, fmt.Errorf("行动项「%s」：%w", tplItem.Title, err)
-		}
-		item.AssigneeID = assignee
+		item.AssigneeID = input.AssigneeID
 		taskDoc, taskVersion, err := activeTaskSchema(ctx, tplItem.TaskTypeID)
 		if err != nil {
 			return nil, fmt.Errorf("行动项「%s」：%w", tplItem.Title, err)
@@ -649,6 +652,9 @@ func resolveProcessItems(
 		if manualCount > ProcessManualLimit {
 			return nil, fmt.Errorf("手工行动项最多 %d 项", ProcessManualLimit)
 		}
+		if input.Title == "" {
+			return nil, fmt.Errorf("请填写手工行动项标题")
+		}
 		if utf8.RuneCountInString(input.Title) > 100 {
 			return nil, fmt.Errorf("手工行动项「%s」的标题不能超过 100 字", input.Title)
 		}
@@ -665,11 +671,7 @@ func resolveProcessItems(
 		if item.DueDate == "" {
 			item.DueDate = item.StartDate
 		}
-		assignee, err := resolveProcessAssignee(ctx, input.AssigneeName, &ProcessItem{Assignee: ProcessAssigneeRequirementOwner}, requirement)
-		if err != nil {
-			return nil, fmt.Errorf("手工行动项「%s」：%w", input.Title, err)
-		}
-		item.AssigneeID = assignee
+		item.AssigneeID = input.AssigneeID
 		position[input.Key] = len(cfg.Items) + len(position)
 		items = append(items, item)
 	}
@@ -753,15 +755,7 @@ func resolveChangeProcessItems(
 				item.TaskTypeID = tplItem.TaskTypeID
 			}
 		}
-		assigneeRule := &ProcessItem{Assignee: ProcessAssigneeRequirementOwner}
-		if tplItem != nil {
-			assigneeRule = tplItem
-		}
-		assignee, err := resolveProcessAssignee(ctx, input.AssigneeName, assigneeRule, requirement)
-		if err != nil {
-			return nil, nil, fmt.Errorf("行动项「%s」：%w", title, err)
-		}
-		item.AssigneeID = assignee
+		item.AssigneeID = input.AssigneeID
 		taskVersion, taskDoc, err := inheritedTaskSchema(ctx, snap)
 		if err != nil {
 			return nil, nil, err
@@ -816,6 +810,9 @@ func resolveChangeProcessItems(
 		if manualCount > ProcessManualLimit {
 			return nil, nil, fmt.Errorf("手工行动项最多 %d 项", ProcessManualLimit)
 		}
+		if input.Title == "" {
+			return nil, nil, fmt.Errorf("请填写手工行动项标题")
+		}
 		if utf8.RuneCountInString(input.Title) > 100 {
 			return nil, nil, fmt.Errorf("手工行动项「%s」的标题不能超过 100 字", input.Title)
 		}
@@ -832,11 +829,7 @@ func resolveChangeProcessItems(
 		if item.DueDate == "" {
 			item.DueDate = item.StartDate
 		}
-		assignee, err := resolveProcessAssignee(ctx, input.AssigneeName, &ProcessItem{Assignee: ProcessAssigneeRequirementOwner}, requirement)
-		if err != nil {
-			return nil, nil, fmt.Errorf("手工行动项「%s」：%w", input.Title, err)
-		}
-		item.AssigneeID = assignee
+		item.AssigneeID = input.AssigneeID
 		position[input.Key] = len(inherited.Items) + len(position)
 		items = append(items, item)
 	}
@@ -902,29 +895,68 @@ func inheritedTaskSchema(ctx context.Context, snap *ProcessInstanceItem) (int, *
 	return version, doc, nil
 }
 
-func resolveProcessAssignee(ctx context.Context, name string, item *ProcessItem, requirement *odm_model.ProjectRequirement) (int64, error) {
-	var user *user_model.User
-	var err error
-	switch {
-	case name != "":
-		user, err = user_model.GetUserByName(ctx, name)
-	case item.Assignee == ProcessAssigneeCreator:
-		user, err = user_model.GetUserByID(ctx, requirement.CreatedBy)
-	case item.Assignee == ProcessAssigneeUser:
-		user, err = user_model.GetUserByID(ctx, item.AssigneeUserID)
-	default:
-		user, err = user_model.GetUserByID(ctx, requirement.OwnerID)
+// FillProcessAssigneeDefaults selects a template default only while that
+// account is a valid member of the current opportunity team.
+func FillProcessAssigneeDefaults(sections []*ProcessFormSection, people []ProjectTeamPerson, creatorID, requirementOwnerID int64) {
+	allowed := make(map[int64]bool, len(people))
+	for _, person := range people {
+		allowed[person.ID] = person.Available
 	}
-	if err != nil {
-		if name != "" {
-			return 0, fmt.Errorf("负责人「%s」不存在", name)
+	for _, section := range sections {
+		for _, row := range section.Rows {
+			if !row.AssigneePosted {
+				switch row.AssigneeDefault {
+				case ProcessAssigneeCreator:
+					row.AssigneeID = creatorID
+				case ProcessAssigneeRequirementOwner:
+					row.AssigneeID = requirementOwnerID
+				}
+			}
+			if !allowed[row.AssigneeID] {
+				row.AssigneeID = 0
+			}
 		}
-		return 0, fmt.Errorf("默认负责人不存在，请指定负责人")
 	}
-	if user.IsOrganization() || !user.IsActive || user.ProhibitLogin {
-		return 0, fmt.Errorf("负责人「%s」不是可用的系统用户", user.Name)
+}
+
+func validateProcessTeamAssignments(ctx context.Context, actor *user_model.User, projectID int64, items []*ProcessInstanceItem) error {
+	if len(items) == 0 {
+		return nil
 	}
-	return user.ID, nil
+	if projectID <= 0 {
+		return fmt.Errorf("行动项必须从所属机会点团队选择负责人，请先将线索关联至已生效的机会点")
+	}
+	if err := EnsureCanReadProject(ctx, actor, projectID); err != nil {
+		return err
+	}
+	project, err := lockProjectTeamOpportunity(ctx, projectID)
+	if err != nil {
+		return err
+	}
+	if !project.IsApproved {
+		return fmt.Errorf("所属机会点尚未生效，不能分配行动项")
+	}
+	_, members, err := loadProjectTeam(ctx, projectID)
+	if err != nil {
+		return err
+	}
+	memberIDs := map[int64]bool{project.OwnerID: true}
+	for _, member := range members {
+		memberIDs[member.UserID] = true
+	}
+	checked := make(map[int64]bool)
+	for _, item := range items {
+		if item.AssigneeID <= 0 || !memberIDs[item.AssigneeID] {
+			return fmt.Errorf("行动项「%s」：请选择所属机会点团队中的负责人", item.Title)
+		}
+		if !checked[item.AssigneeID] {
+			if _, err := RequireActiveStaff(ctx, item.AssigneeID, "行动项负责人"); err != nil {
+				return fmt.Errorf("行动项「%s」：%w", item.Title, err)
+			}
+			checked[item.AssigneeID] = true
+		}
+	}
+	return nil
 }
 
 // checkProcessItemSchemas makes sure every extension field the item

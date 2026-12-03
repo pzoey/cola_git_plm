@@ -549,7 +549,9 @@ func projectTeamProjectIDsCond(userID int64) *builder.Builder {
 	return builder.Select("odm_project_team.project_id").
 		From("odm_project_team").
 		InnerJoin("odm_project_team_member", "odm_project_team_member.project_team_id = odm_project_team.id").
-		Where(builder.Eq{"odm_project_team_member.user_id": userID})
+		InnerJoin("odm_project", "odm_project.id = odm_project_team.project_id").
+		Where(builder.Eq{"odm_project_team_member.user_id": userID}).
+		And(builder.Or(builder.Eq{"odm_project.is_approved": true}, builder.Eq{"odm_project.owner_id": userID}))
 }
 
 func projectTeamCond(userID int64) builder.Cond {

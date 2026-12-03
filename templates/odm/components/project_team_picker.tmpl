@@ -1,0 +1,104 @@
+{{$id := .ID}}
+<div class="field" data-project-team-picker="{{AppSubUrl}}/odm/people/search">
+	<label for="{{$id}}-q">团队人员</label>
+	<input id="{{$id}}-q" type="search" autocomplete="off" placeholder="输入姓名或用户名搜索" aria-describedby="{{$id}}-hint" data-team-query>
+	<div id="{{$id}}-hint" class="odm-form-hint">{{.Hint}}</div>
+	<div class="ui relaxed list" data-team-results aria-label="可选团队人员"></div>
+	<div class="ui labels" data-team-picked aria-label="已选择团队人员">
+		{{range .Selected}}
+			<span class="ui label" data-team-person="{{.ID}}">
+				<input type="hidden" name="team_member_ids" value="{{.ID}}">
+				{{if .FullName}}{{.FullName}}{{else}}{{.Name}}{{end}}
+				<button class="ui mini basic button" type="button" data-team-unpick aria-label="取消选择 {{if .FullName}}{{.FullName}}{{else}}{{.Name}}{{end}}">移除</button>
+			</span>
+		{{end}}
+	</div>
+	<p class="odm-form-hint" data-team-status role="status"></p>
+</div>
+<script nonce="{{ctx.CspScriptNonce}}">
+(function () {
+	const query = document.getElementById('{{$id}}-q');
+	const root = query.closest('[data-project-team-picker]');
+	const results = root.querySelector('[data-team-results]');
+	const picked = root.querySelector('[data-team-picked]');
+	const status = root.querySelector('[data-team-status]');
+	let timer;
+	let request;
+	const update = async function () {
+		request?.abort();
+		const current = new AbortController();
+		request = current;
+		results.replaceChildren();
+		status.textContent = '正在查找团队人员…';
+		const url = new URL(root.dataset.projectTeamPicker, window.location.origin);
+		url.searchParams.set('q', query.value.trim());
+		try {
+			const response = await fetch(url, {signal: current.signal, credentials: 'same-origin'});
+			if (!response.ok) throw new Error('staff search');
+			const data = await response.json();
+			if (current.signal.aborted) return;
+			const ids = new Set(Array.from(picked.querySelectorAll('[data-team-person]'), item => item.dataset.teamPerson));
+			for (const person of data.items || []) {
+				const id = String(person.id);
+				if (ids.has(id)) continue;
+				const name = person.full_name || person.name;
+				const button = document.createElement('button');
+				button.type = 'button';
+				button.className = 'ui mini basic button';
+				button.textContent = [name, person.name !== name ? person.name : '', person.department_name].filter(Boolean).join(' · ');
+				button.addEventListener('click', function () {
+					if (picked.children.length >= 100) {
+						status.textContent = '一次最多选择 100 位团队人员。';
+						return;
+					}
+					const label = document.createElement('span');
+					label.className = 'ui label';
+					label.dataset.teamPerson = id;
+					const field = document.createElement('input');
+					field.type = 'hidden';
+					field.name = 'team_member_ids';
+					field.value = id;
+					const remove = document.createElement('button');
+					remove.type = 'button';
+					remove.className = 'ui mini basic button';
+					remove.dataset.teamUnpick = '';
+					remove.setAttribute('aria-label', '取消选择 ' + name);
+					remove.textContent = '移除';
+					label.append(field, document.createTextNode(name + ' '), remove);
+					picked.append(label);
+					button.remove();
+					status.textContent = '已选择 ' + name;
+					query.focus();
+				});
+				results.append(button);
+			}
+			status.textContent = results.children.length ? '点击姓名可多选。' : '未找到可选人员，请换个关键词。';
+		} catch (error) {
+			if (error.name !== 'AbortError') status.textContent = '人员加载失败，请重新搜索。';
+		}
+	};
+	query.addEventListener('focus', function () {
+		if (!request) update();
+	});
+	query.addEventListener('input', function () {
+		clearTimeout(timer);
+		request?.abort();
+		results.replaceChildren();
+		timer = setTimeout(update, 220);
+	});
+	query.addEventListener('keydown', function (event) {
+		if (event.key === 'Enter') {
+			event.preventDefault();
+			clearTimeout(timer);
+			update();
+		}
+	});
+	picked.addEventListener('click', function (event) {
+		const button = event.target.closest('[data-team-unpick]');
+		if (!button) return;
+		button.closest('[data-team-person]').remove();
+		update();
+		query.focus();
+	});
+})();
+</script>

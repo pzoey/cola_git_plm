@@ -55,6 +55,7 @@
  <div class="field"><label>机会点负责人 *</label>
  <input name="owner_name" value="{{.Form.OwnerName}}" required><div class="odm-project-new-help">填写系统用户名，默认当前用户。</div>
  </div>
+ {{template "odm/components/project_team_picker" (dict "ID" "odm-new-project-team" "Selected" .ProjectTeamSelected "Hint" "机会点负责人自动加入。团队人员随本机会点审批，审批通过后生效。")}}
  {{end}}
  <div class="field"><label>机会点类型</label><select name="project_type_id">
  <option value="0">未分类</option>

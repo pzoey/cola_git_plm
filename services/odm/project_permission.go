@@ -22,7 +22,9 @@ func projectTeamCanRead(ctx context.Context, doer *user_model.User, projectID in
 	return db.GetEngine(ctx).
 		Table("odm_project_team_member").
 		Join("INNER", "odm_project_team", "odm_project_team.id = odm_project_team_member.project_team_id").
+		Join("INNER", "odm_project", "odm_project.id = odm_project_team.project_id").
 		Where("odm_project_team.project_id = ?", projectID).
+		And("(odm_project.is_approved = ? OR odm_project.owner_id = ?)", true, doer.ID).
 		And("odm_project_team_member.user_id = ?", doer.ID).
 		Exist(&odm_model.ProjectTeamMember{})
 }

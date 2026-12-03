@@ -47,6 +47,15 @@
 			{{end}}
 		</div>
 
+		{{if .ApprovalProjectTeamPeople}}
+		<h4 class="ui top attached header">机会点团队人员</h4>
+		<div class="ui attached segment">
+			<ul class="ui list">
+				{{range .ApprovalProjectTeamPeople}}<li>{{.Name}}{{if .IsOwner}}（机会点负责人）{{end}}</li>{{end}}
+			</ul>
+		</div>
+		{{end}}
+
 		{{if .RequirementHeritage}}
 		<h4 class="ui top attached header">工作事项摘要</h4>
 		<div class="ui attached segment">

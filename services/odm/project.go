@@ -159,6 +159,7 @@ const (
 	ProjectDetailTabOrders       = "orders"
 	ProjectDetailTabAttachments  = "attachments"
 	ProjectDetailTabLogs         = "logs"
+	ProjectDetailTabTeam         = "team"
 )
 
 type ProjectDetailQuery struct {
@@ -169,7 +170,7 @@ type ProjectDetailQuery struct {
 
 func NormalizeProjectDetailTab(tab string) string {
 	switch strings.TrimSpace(tab) {
-	case ProjectDetailTabLeads, ProjectDetailTabRequirements, ProjectDetailTabTasks, ProjectDetailTabProducts, ProjectDetailTabOrders, ProjectDetailTabAttachments, ProjectDetailTabLogs:
+	case ProjectDetailTabLeads, ProjectDetailTabRequirements, ProjectDetailTabTasks, ProjectDetailTabProducts, ProjectDetailTabOrders, ProjectDetailTabAttachments, ProjectDetailTabLogs, ProjectDetailTabTeam:
 		return strings.TrimSpace(tab)
 	default:
 		return ProjectDetailTabLeads
@@ -476,6 +477,7 @@ func nextSerialCode(ctx context.Context, prefix string) (string, error) {
 
 // CreateProjectInput is the form payload for a new sales project.
 type CreateProjectInput struct {
+	TeamMemberIDs         []int64
 	ProjectTypeID         int64
 	ProjectCode           string
 	ProjectName           string
@@ -615,6 +617,11 @@ func CreateProject(ctx context.Context, input CreateProjectInput) (*odm_model.Pr
 		return nil, fmt.Errorf("机会点负责人无效")
 	}
 
+	memberIDs, err := validateProjectTeamMemberIDs(ctx, input.TeamMemberIDs)
+	if err != nil {
+		return nil, err
+	}
+
 	initiator, err := approvalInitiatorOf(ctx, input.CreatedBy)
 	if err != nil {
 		return nil, err
@@ -657,6 +664,9 @@ func CreateProject(ctx context.Context, input CreateProjectInput) (*odm_model.Pr
 				CreatedBy:               input.CreatedBy,
 			}
 			if err := odm_model.InsertProject(ctx, item); err != nil {
+				return 0, "", err
+			}
+			if err := addInitialProjectTeamMembers(ctx, item.ID, ownerID, memberIDs); err != nil {
 				return 0, "", err
 			}
 			*project = *item

@@ -80,7 +80,43 @@
 					<a class="{{if eq .ActiveTab "orders"}}active {{end}}item" href="{{AppSubUrl}}/odm/projects/{{.Project.ID}}?tab=orders">{{svg "octicon-credit-card"}} 订单{{if .OrderTotal}}（{{.OrderTotal}}）{{end}}</a>
 					<a class="{{if eq .ActiveTab "attachments"}}active {{end}}item" href="{{AppSubUrl}}/odm/projects/{{.Project.ID}}?tab=attachments">{{svg "octicon-file"}} 附件{{if .AttachmentTotal}}（{{.AttachmentTotal}}）{{end}}</a>
 					<a class="{{if eq .ActiveTab "logs"}}active {{end}}item" href="{{AppSubUrl}}/odm/projects/{{.Project.ID}}?tab=logs">{{svg "octicon-comment"}} 跟进记录{{if .LogTotal}}（{{.LogTotal}}）{{end}}</a>
+					<a class="{{if eq .ActiveTab "team"}}active {{end}}item" href="{{AppSubUrl}}/odm/projects/{{.Project.ID}}?tab=team">{{svg "octicon-people"}} 团队人员</a>
 				</div>
+
+				{{if eq .ActiveTab "team"}}
+				<div class="ui bottom attached segment" id="project-team">
+					<div class="odm-panel-header"><div><h3 class="odm-panel-title">团队人员</h3><div class="odm-project-panel-hint">团队用于行动项分派。数据访问仍按现有权限配置执行。</div></div></div>
+					{{if not .Project.IsApproved}}<div class="ui warning message">团队将随机会点审批通过后生效。</div>{{end}}
+					<table class="ui very basic compact table">
+						<thead><tr><th scope="col">姓名</th><th scope="col">账号</th><th scope="col">角色</th>{{if .CanManageTeam}}<th scope="col">操作</th>{{end}}</tr></thead>
+						<tbody>
+							{{range .TeamPeople}}
+							<tr>
+								<td>{{.Name}}{{if not .Available}} <span class="ui mini basic label">不可用</span>{{end}}</td>
+								<td>{{if .Login}}{{.Login}}{{else}}—{{end}}</td>
+								<td>{{if .IsOwner}}机会点负责人{{else}}成员{{end}}</td>
+								{{if $.CanManageTeam}}<td>
+									{{if not .IsOwner}}
+									<form method="post" action="{{AppSubUrl}}/odm/projects/{{$.Project.ID}}/team/{{.ID}}/remove">
+										{{$.CsrfTokenHtml}}
+										{{if .UnfinishedTasks}}<p class="odm-form-hint">有 {{.UnfinishedTasks}} 项未完成任务，移除不会改派，请安排交接。</p>{{end}}
+										<button type="submit" class="ui mini basic button">移除</button>
+									</form>
+									{{end}}
+								</td>{{end}}
+							</tr>
+							{{else}}<tr><td colspan="{{if $.CanManageTeam}}4{{else}}3{{end}}">暂无团队人员</td></tr>{{end}}
+						</tbody>
+					</table>
+					{{if .CanManageTeam}}
+						<form class="ui form" method="post" action="{{AppSubUrl}}/odm/projects/{{.Project.ID}}/team/add">
+							{{.CsrfTokenHtml}}
+							{{template "odm/components/project_team_picker" (dict "ID" "odm-project-team-add" "Hint" "仅机会点负责人可维护。新增团队人员直接生效，无需另行审批。")}}
+							<button type="submit" class="ui primary button">{{svg "octicon-plus"}} 添加所选人员</button>
+						</form>
+					{{end}}
+				</div>
+				{{end}}
 
 				{{if eq .ActiveTab "leads"}}
 				<div class="ui bottom attached segment" id="project-leads">

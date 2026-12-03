@@ -282,6 +282,28 @@ func renderRequirementFields(ctx *context.Context, item *odm_model.ProjectRequir
 				}
 			}
 		}
+		if input.LeadID > 0 && input.ProjectID > 0 {
+			readable, err := odm_service.CanReadProject(ctx, ctx.Doer, input.ProjectID)
+			if err != nil {
+				ctx.ServerErrorAuto(err)
+				return
+			}
+			if readable {
+				project, err := odm_model.GetProjectByID(ctx, input.ProjectID)
+				if err != nil {
+					ctx.ServerErrorAuto(err)
+					return
+				}
+				if project.IsApproved {
+					people, err := odm_service.ListProjectTeamPeople(ctx, project, false)
+					if err != nil {
+						ctx.ServerErrorAuto(err)
+						return
+					}
+					ctx.Data["ProcessTeamPeople"] = people
+				}
+			}
+		}
 		var postedProcess *odm_service.RequirementProcessSelection
 		if posted != nil {
 			postedProcess = input.Process
@@ -313,6 +335,9 @@ func renderRequirementFields(ctx *context.Context, item *odm_model.ProjectRequir
 			}
 			ctx.Data["RequirementProcessSections"] = processSections
 		}
+		processSections, _ := ctx.Data["RequirementProcessSections"].([]*odm_service.ProcessFormSection)
+		people, _ := ctx.Data["ProcessTeamPeople"].([]odm_service.ProjectTeamPerson)
+		odm_service.FillProcessAssigneeDefaults(processSections, people, ctx.Doer.ID, input.OwnerID)
 		ctx.Data["SelectedRequirementTypeID"] = input.RequirementTypeID
 		if stageView != nil {
 			ctx.Data["LeadStage"] = stageView
@@ -344,7 +369,7 @@ func renderRequirementFields(ctx *context.Context, item *odm_model.ProjectRequir
 		if ctx.Data["LeadLocked"] != true && !loadRequirementLeadOptions(ctx, input, customers, visibleProjects) {
 			return
 		}
-		if ctx.Data["LeadLocked"] == true && input.LeadID > 0 && !loadRequirementInquiryBOM(ctx, input) {
+		if input.LeadID > 0 && !loadRequirementInquiryBOM(ctx, input) {
 			return
 		}
 	}
@@ -553,6 +578,7 @@ func readProjectFields(ctx *context.Context) odm_service.CreateProjectInput {
 		CooperationBackground: ctx.FormTrim("cooperation_background"),
 		CloseReason:           ctx.FormTrim("close_reason"),
 		ProductCategories:     formStringValues(ctx, "product_categories"),
+		TeamMemberIDs:         formProjectTeamIDs(ctx),
 		SubmitToken:           ctx.FormString("submit_token"),
 	}
 }
@@ -600,6 +626,7 @@ func renderProjectFields(ctx *context.Context, item *odm_model.Project, input od
 	}
 	ctx.Data["SelectedCategories"] = selected
 	if item == nil {
+		ctx.Data["ProjectTeamSelected"] = projectTeamPreselected(ctx, input.TeamMemberIDs)
 		// A fresh token per rendered form keeps a double submit on the same
 		// approval instance instead of creating a second one.
 		ctx.Data["ApprovalSubmitToken"] = odm_service.NewApprovalTraceID()
@@ -730,7 +757,11 @@ func applySourceLeadToRequirementInput(ctx *context.Context, input *odm_service.
 		ctx.NotFound()
 		return false
 	}
-	locked := ctx.Req.Method == http.MethodGet || ctx.FormString("lead_locked") == "1"
+	if ctx.Data["ProjectLocked"] == true && input.ProjectID > 0 && lead.ProjectID != input.ProjectID {
+		ctx.NotFound()
+		return false
+	}
+	locked := (ctx.Req.Method == http.MethodGet && ctx.FormString("choose_lead") != "1") || ctx.FormString("lead_locked") == "1"
 	input.CustomerID = lead.CustomerID
 	input.ProjectID = lead.ProjectID
 	if input.ProductVersionID == 0 {
