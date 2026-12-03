@@ -529,8 +529,16 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 	m.Group("/odm/production-assistant", func() {
 		m.Get("", odm.ProductionAssistantHome)
 		m.Get("/login", auth.DingTalkWorkshopSignIn)
+		m.Get("/api/units/{id}", odm.ProductionAssistantDetail)
+		m.Post("/api/scan", odm.ProductionAssistantScan)
 		m.Any("/*", odm.ProductionAssistantNotFound)
 	})
+
+	m.Group("/odm/packing", func() {
+		m.Get("", odm.PackingManagement)
+		m.Get("/export", odm.PackingExport)
+		m.Post("", odm.PackingManagementWrite)
+	}, reqSignIn)
 
 	// "我的审批" is the approver entry point. It only needs a signed-in account:
 	// approving a task is authorized by the task assignment, not by the site
@@ -2383,4 +2391,3 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 		ctx.NotFound()
 	})
 }
-

@@ -6,29 +6,56 @@ ends with odm/workshop/footer. */}}
 <head>
 	{{ctx.HeadMetaContentSecurityPolicy}}
 	<meta charset="utf-8">
-	<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+	<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 	<meta name="referrer" content="same-origin">
 	<meta name="robots" content="noindex, nofollow">
 	<title>美源车间</title>
 	<link rel="icon" href="{{AssetUrlPrefix}}/img/favicon.svg" type="image/svg+xml">
 	{{template "base/head_style" .}}
 	<style>
-		html, body.workshop-page { background: #f4f6f9 !important; color: #263445 !important; }
-		body.workshop-page { margin: 0; font-size: 15px; -webkit-text-size-adjust: 100%; }
-		.workshop-shell { max-width: 640px; margin: 0 auto; min-height: 100vh; padding: 0 0 calc(16px + env(safe-area-inset-bottom)); }
-		.workshop-header { background: #1858c7; color: #fff; padding: calc(14px + env(safe-area-inset-top)) 16px 14px; }
-		.workshop-header h1 { margin: 0; font-size: 20px; font-weight: 600; color: #fff; }
-		.workshop-header .workshop-user { margin-top: 4px; font-size: 13px; opacity: .85; }
+		.workshop-page { margin: 0; font-size: 15px; background: var(--color-body); color: var(--color-text); -webkit-text-size-adjust: 100%; }
+		.workshop-page [hidden] { display: none !important; }
+		.workshop-shell { max-width: 640px; margin: 0 auto; min-height: 100vh; padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
+		.workshop-header { background: var(--color-primary); color: var(--color-primary-contrast); padding: calc(16px + env(safe-area-inset-top)) 18px 16px; }
+		.workshop-header h1 { margin: 0; font-size: 21px; color: inherit; }
+		.workshop-user { margin-top: 4px; font-size: 13px; }
 		.workshop-main { padding: 16px; }
-		.workshop-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-		.workshop-tile { background: #fff; border: 1px solid #e5e9ef; border-radius: 10px; padding: 18px 14px; min-height: 96px; display: flex; flex-direction: column; justify-content: space-between; color: #8b96a5; cursor: default; user-select: none; }
-		.workshop-tile-name { font-size: 17px; font-weight: 600; color: #526074; }
-		.workshop-tile-status { font-size: 12px; color: #8b96a5; }
-		.workshop-note { margin-top: 16px; font-size: 13px; color: #8b96a5; text-align: center; }
-		.workshop-message { background: #fff; border: 1px solid #e5e9ef; border-radius: 10px; padding: 24px 16px; text-align: center; }
-		.workshop-message h2 { margin: 0 0 10px; font-size: 18px; color: #263445; }
-		.workshop-message p { margin: 0; color: #526074; line-height: 1.6; word-break: break-word; }
-		.workshop-button { display: block; margin-top: 20px; padding: 12px; border-radius: 8px; background: #1858c7; color: #fff !important; font-size: 16px; text-decoration: none; }
+		.workshop-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+		.workshop-tile, .packing-summary, .packing-list, .workshop-message {
+			background: var(--color-box-body); border: 1px solid var(--color-secondary); border-radius: 12px; padding: 16px;
+		}
+		.workshop-tile { display: grid; gap: 10px; min-height: 96px; align-content: center; text-align: left; }
+		.workshop-tile strong { font-size: 17px; color: var(--color-text); }
+		.workshop-tile span { font-size: 13px; color: var(--color-text-light-2); }
+		.workshop-message { text-align: center; }
+		.workshop-message h2, .packing-summary h2, .packing-list h3 { margin: 6px 0 10px; font-size: 18px; }
+		.workshop-message p { line-height: 1.6; overflow-wrap: anywhere; }
+		.workshop-button, .packing-pagination button, .packing-dialog-actions button {
+			min-height: 44px; padding: 10px 14px; border: 1px solid var(--color-secondary); border-radius: 8px;
+		}
+		.workshop-button { display: block; background: var(--color-primary); color: var(--color-primary-contrast); text-align: center; }
+		.workshop-button:hover { color: var(--color-primary-contrast); }
+		.packing-summary, .packing-list { margin-bottom: 12px; }
+		.packing-summary p { margin: 6px 0; }
+		.packing-code { font-weight: 600; overflow-wrap: anywhere; }
+		.packing-amounts { display: flex; gap: 32px; padding: 10px 0; }
+		.packing-amounts div { display: flex; align-items: baseline; gap: 10px; }
+		.packing-amounts strong { font-size: 28px; }
+		.packing-link { min-height: 40px; padding: 0; border: 0; background: transparent; color: var(--color-primary); text-align: left; overflow-wrap: anywhere; }
+		.packing-list ul { list-style: none; margin: 0; padding: 0; }
+		.packing-line { display: grid; gap: 4px; padding: 10px 0; border-bottom: 1px solid var(--color-secondary); overflow-wrap: anywhere; }
+		.packing-line small { color: var(--color-text-light-2); }
+		.packing-pagination, .packing-dialog-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 12px; }
+		.packing-action { position: sticky; bottom: 0; padding: 8px 0 calc(8px + env(safe-area-inset-bottom)); background: var(--color-body); text-align: center; }
+		.packing-add { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 60px; font-size: 16px; font-weight: 600; }
+		.packing-add span:first-child { font-size: 30px; line-height: 1; }
+		.packing-feedback { position: sticky; top: 0; z-index: 2; padding: 12px; margin: 0 0 12px; border: 1px solid var(--color-secondary); border-radius: 8px; background: var(--color-box-body); overflow-wrap: anywhere; }
+		.packing-feedback[data-error="true"] { border-color: var(--color-red); }
+		#packing-order-dialog { width: min(90vw, 420px); padding: 18px; border: 1px solid var(--color-secondary); border-radius: 12px; background: var(--color-box-body); color: var(--color-text); }
+		#packing-order-dialog h2 { margin-top: 0; font-size: 18px; }
+		#packing-order-dialog select { width: 100%; min-height: 44px; margin-top: 6px; }
+		#packing-order-dialog::backdrop { background: var(--color-overlay-backdrop); }
+		button:disabled { opacity: .6; cursor: wait; }
 	</style>
 	{{template "base/head_script" .}}
 </head>

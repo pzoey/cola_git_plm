@@ -1,25 +1,78 @@
 {{template "odm/workshop/head" .}}
-<main class="workshop-main" aria-label="美源车间">
-	{{/* Placeholders only: the packaging collection of T22 is not built yet, so
-	     the tiles carry no link and open nothing. */}}
-	<div class="workshop-grid">
-		<div class="workshop-tile" aria-disabled="true">
-			<span class="workshop-tile-name">内箱</span>
-			<span class="workshop-tile-status">建设中</span>
+<main class="workshop-main" aria-label="美源车间" id="workshop-packing" data-api="{{.WorkshopAPI}}">
+	<section id="packing-home" aria-label="车间操作">
+		<div class="workshop-grid">
+			<button type="button" class="workshop-tile" data-scan="inner">
+				<strong>扫码装货</strong><span>产品装入内箱</span>
+			</button>
+			<button type="button" class="workshop-tile" data-scan="lookup">
+				<strong>扫码查箱</strong><span>查卡板、外箱、内箱或产品</span>
+			</button>
+			<button type="button" class="workshop-tile" data-scan="open_return">
+				<strong>扫码退货</strong><span>从内箱取出产品</span>
+			</button>
+			<button type="button" class="workshop-tile" data-scan="outer">
+				<strong>扫码装箱</strong><span>内箱装入外箱</span>
+			</button>
+			<button type="button" class="workshop-tile" data-scan="pallet">
+				<strong>扫码装板</strong><span>外箱装入卡板</span>
+			</button>
 		</div>
-		<div class="workshop-tile" aria-disabled="true">
-			<span class="workshop-tile-name">外箱</span>
-			<span class="workshop-tile-status">建设中</span>
+	</section>
+
+	<section id="packing-detail" hidden aria-labelledby="packing-title">
+		<header class="packing-summary">
+			<button type="button" class="packing-link" id="packing-back">← 返回</button>
+			<h2 id="packing-title"></h2>
+			<p class="packing-code" id="packing-code"></p>
+			<div id="packing-amounts" class="packing-amounts">
+				<div><span>应装</span><strong id="packing-capacity"></strong></div>
+				<div><span>已装</span><strong id="packing-loaded"></strong></div>
+			</div>
+			<p id="packing-order"></p>
+			<p id="packing-state"></p>
+			<button type="button" class="packing-link" id="packing-parent" hidden></button>
+		</header>
+		<section class="packing-list" id="packing-items" aria-labelledby="packing-list-title">
+			<h3 id="packing-list-title"></h3>
+			<ul id="packing-rows"></ul>
+			<p id="packing-empty" hidden>暂无记录</p>
+			<div id="packing-pagination" class="packing-pagination" hidden>
+				<button type="button" id="packing-prev">上一页</button>
+				<span id="packing-page"></span>
+				<button type="button" id="packing-next">下一页</button>
+			</div>
+		</section>
+		<div class="packing-action" id="packing-action" hidden>
+			<button type="button" id="packing-add" class="workshop-button packing-add">
+				<span id="packing-action-symbol" aria-hidden="true">＋</span>
+				<span id="packing-action-label">扫码装货</span>
+			</button>
+			<p id="packing-full" role="status" hidden></p>
 		</div>
-		<div class="workshop-tile" aria-disabled="true">
-			<span class="workshop-tile-name">卡板</span>
-			<span class="workshop-tile-status">建设中</span>
-		</div>
-		<div class="workshop-tile" aria-disabled="true">
-			<span class="workshop-tile-name">装箱清单</span>
-			<span class="workshop-tile-status">建设中</span>
-		</div>
-	</div>
-	<div class="workshop-note">功能建设中，暂不可使用。</div>
+	</section>
+
+	<p id="packing-feedback" class="packing-feedback" role="status" aria-live="polite" hidden></p>
+	<a id="packing-login" href="{{.WorkshopLogin}}" class="workshop-button" hidden>重新登录</a>
+	<dialog id="packing-order-dialog" aria-labelledby="packing-order-title">
+		<form id="packing-order-form">
+			<h2 id="packing-order-title">选择订单</h2>
+			{{if .PackingOrders}}
+				<label for="packing-order-select">订单号与保质期</label>
+				<select id="packing-order-select" name="order_id" required>
+					<option value="">请选择订单</option>
+					{{range .PackingOrders}}<option value="{{.ID}}">{{.Number}}（{{.ValidFrom}} 至 {{.ValidTo}}）</option>{{end}}
+				</select>
+			{{else}}
+				<p>暂无可选订单，请在 Web 装箱管理中启用订单。</p>
+			{{end}}
+			<div class="packing-dialog-actions">
+				<button type="button" id="packing-order-cancel">取消</button>
+				{{if .PackingOrders}}<button type="submit" class="workshop-button">扫码外箱</button>{{end}}
+			</div>
+		</form>
+	</dialog>
 </main>
+<script nonce="{{ctx.CspScriptNonce}}" src="https://g.alicdn.com/dingding/dingtalk-jsapi/3.0.45/dingtalk.open.js" defer></script>
+{{template "odm/workshop/packing_script" .}}
 {{template "odm/workshop/footer" .}}

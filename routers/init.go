@@ -142,6 +142,7 @@ func InitWebInstalled(ctx context.Context) {
 	mustInit(release_service.Init)
 
 	mustInitCtx(ctx, models.Init)
+	mustInitCtx(ctx, odm_service.InitializePackingSettings)
 	mustInitCtx(ctx, odm_service.CheckSystemOrg)
 	mustInitCtx(ctx, odm_service.SyncBusinessObjects)
 	mustInitCtx(ctx, odm_service.InitializeDataRightConfigs)

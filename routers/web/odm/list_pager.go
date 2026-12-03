@@ -26,7 +26,7 @@ var listPageSizeOptions = []int{10, 20, 50, 100}
 // all tables of one detail page share the detail page's code.
 var listPageCodes = map[string]bool{
 	// stand-alone lists
-	"customer": true, "material": true, "lead": true, "task": true, "order": true,
+	"customer": true, "material": true, "lead": true, "task": true, "order": true, "packing": true,
 	"project": true, "requirement": true, "brand": true, "supplier": true,
 	"category": true, "product": true, "print_template": true,
 	"schema": true, "process_template": true, "approval_flow": true,

@@ -4,8 +4,10 @@
 package odm
 
 import (
+	"errors"
 	"net/http"
 
+	"gitea.dev/modules/log"
 	"gitea.dev/modules/setting"
 	"gitea.dev/modules/templates"
 	"gitea.dev/routers/common"
@@ -13,9 +15,7 @@ import (
 	odm_service "gitea.dev/services/odm"
 )
 
-// 「美源车间」（T22）是钉钉工作台里的封闭移动入口。本文件只做入口隔离：
-// 独立布局、独立登录入口、独立的拒绝页和 404，页面中不出现任何 PLM 链接。
-// 包装采集功能尚未开发。
+// 「美源车间」（T22）是钉钉工作台里的封闭移动入口。
 //
 // 这些页面不挂 reqSignIn：未登录时不能落到 PLM 登录页，停用账号也不能落到
 // PLM 的提示页，所以账号检查由 productionAssistantSignedIn 自己完成。
@@ -48,39 +48,152 @@ func RenderProductionAssistantMessage(ctx *context.Context, status int, title, m
 	ctx.HTML(status, tplProductionAssistantMessage)
 }
 
-// productionAssistantSignedIn checks the account and the「美源车间」grant. It
-// answers the request itself and returns false when the page may not open.
-func productionAssistantSignedIn(ctx *context.Context) bool {
+// productionAssistantAccess is shared by the mobile page and its JSON API.
+func productionAssistantAccess(ctx *context.Context) (int, string) {
+	ctx.Resp.Header().Set("Cache-Control", "private, no-store")
 	if !ctx.IsSigned || ctx.Doer == nil {
-		ctx.Redirect(ProductionAssistantLoginURL())
-		return false
+		return http.StatusUnauthorized, "请重新登录美源车间。"
 	}
 	check := common.CheckSignedInUser(ctx.Doer, ctx.Session)
 	if check.NeedActivateAccount || check.LoginIsProhibited {
-		RenderProductionAssistantMessage(ctx, http.StatusForbidden, "账号不可用", "当前账号已停用或未激活，请联系管理员。", false)
-		return false
+		return http.StatusForbidden, "当前账号已停用或未激活，请联系管理员。"
 	}
-	// A first sign-in password change is not required here: the person entered
-	// through DingTalk and does not use the password on this page.
-
 	nav, _ := ctx.Data["MenuNav"].(*odm_service.Navigation)
 	if nav == nil {
 		nav = odm_service.BuildNavigation(ctx, ctx.Doer, ctx.Req.URL.Path)
 	}
 	if nav.SignedOut || !nav.Can(odm_service.MenuCodeProductionAssistant) {
-		RenderProductionAssistantMessage(ctx, http.StatusForbidden, "无访问权限", "当前账号未开通「美源车间」，请联系管理员在角色管理中授权。", false)
+		return http.StatusForbidden, "当前账号未开通「美源车间」，请联系管理员在角色管理中授权。"
+	}
+	return http.StatusOK, ""
+}
+
+// ProductionAssistantHome renders the five mobile operations.
+func ProductionAssistantHome(ctx *context.Context) {
+	status, message := productionAssistantAccess(ctx)
+	switch status {
+	case http.StatusUnauthorized:
+		ctx.Redirect(ProductionAssistantLoginURL())
+		return
+	case http.StatusForbidden:
+		RenderProductionAssistantMessage(ctx, status, "无法访问", message, false)
+		return
+	}
+	orders, err := odm_service.PackingOrders(ctx, true)
+	if err != nil {
+		log.Error("Load workshop packing orders: %v", err)
+		RenderProductionAssistantMessage(ctx, http.StatusInternalServerError, "加载失败", "暂时无法加载装箱订单。", true)
+		return
+	}
+	ctx.Data["Title"] = "美源车间"
+	ctx.Data["PackingOrders"] = orders
+	ctx.Data["WorkshopAPI"] = setting.AppSubURL + odm_service.ProductionAssistantPath + "/api"
+	ctx.Data["WorkshopLogin"] = ProductionAssistantLoginURL()
+	ctx.HTML(http.StatusOK, tplProductionAssistantHome)
+}
+
+func workshopAPIAllowed(ctx *context.Context) bool {
+	status, message := productionAssistantAccess(ctx)
+	if status != http.StatusOK {
+		ctx.JSON(status, map[string]string{"error": message})
 		return false
 	}
 	return true
 }
 
-// ProductionAssistantHome renders the「美源车间」home page.
-func ProductionAssistantHome(ctx *context.Context) {
-	if !productionAssistantSignedIn(ctx) {
+func workshopAPIError(ctx *context.Context, err error) {
+	status := http.StatusInternalServerError
+	message := "操作未确认，请查询当前装箱状态后重试。"
+	var problem *odm_service.PackingError
+	if errors.As(err, &problem) {
+		status = http.StatusBadRequest
+		if problem.NotFound {
+			status = http.StatusNotFound
+		}
+		message = problem.Message
+	} else {
+		log.Error("Workshop packing: %v", err)
+	}
+	ctx.JSON(status, map[string]string{"error": message})
+}
+
+var workshopCrossOrigin = http.NewCrossOriginProtection()
+
+func ProductionAssistantScan(ctx *context.Context) {
+	if err := workshopCrossOrigin.Check(ctx.Req); err != nil {
+		ctx.JSON(http.StatusForbidden, map[string]string{"error": "请从美源车间页面发起扫码。"})
 		return
 	}
-	ctx.Data["Title"] = "美源车间"
-	ctx.HTML(http.StatusOK, tplProductionAssistantHome)
+	if !workshopAPIAllowed(ctx) {
+		return
+	}
+	action, code := ctx.FormString("action"), ctx.FormString("code")
+	mode, id := "lookup", ctx.FormInt64("unit_id")
+	var err error
+	switch action {
+	case "open":
+		mode = "load"
+		unit, openErr := odm_service.OpenPackingContainer(ctx, ctx.FormString("kind"), code, ctx.FormInt64("order_id"))
+		err = openErr
+		if err == nil {
+			id = unit.ID
+		}
+	case "lookup", "open_return":
+		unit, lookupErr := odm_service.LookupPackingUnit(ctx, code)
+		err = lookupErr
+		if err == nil {
+			id = unit.ID
+		}
+		if action == "open_return" {
+			mode = "return"
+		}
+	case "load":
+		mode = "load"
+		err = odm_service.AddPackingChild(ctx, id, ctx.Doer.ID, code)
+	case "return":
+		mode = "return"
+		err = odm_service.ReturnPackingProduct(ctx, id, ctx.Doer.ID, code)
+	default:
+		ctx.JSON(http.StatusBadRequest, map[string]string{"error": "未知的扫码操作"})
+		return
+	}
+	if err != nil {
+		workshopAPIError(ctx, err)
+		return
+	}
+	workshopDetail(ctx, id, mode)
+}
+
+func ProductionAssistantDetail(ctx *context.Context) {
+	if !workshopAPIAllowed(ctx) {
+		return
+	}
+	workshopDetail(ctx, ctx.PathParamInt64("id"), ctx.FormString("mode"))
+}
+
+func workshopDetail(ctx *context.Context, id int64, mode string) {
+	row, err := odm_service.PackingDetail(ctx, id)
+	if err != nil {
+		workshopAPIError(ctx, err)
+		return
+	}
+	if mode == "return" && (row.Kind != odm_service.PackingInner || row.History == 0) {
+		ctx.JSON(http.StatusBadRequest, map[string]string{"error": "请扫描有装箱记录的内箱码"})
+		return
+	}
+	if mode == "load" && row.Kind == odm_service.PackingProduct {
+		ctx.JSON(http.StatusBadRequest, map[string]string{"error": "请扫描容器码"})
+		return
+	}
+	const pageSize = 20
+	pages := max(1, int((row.History+pageSize-1)/pageSize))
+	page := min(listPageNum(ctx, "page"), pages)
+	children, err := odm_service.PackingChildren(ctx, id, page, pageSize)
+	if err != nil {
+		workshopAPIError(ctx, err)
+		return
+	}
+	ctx.JSON(http.StatusOK, map[string]any{"unit": row, "children": children, "page": page, "pages": pages})
 }
 
 // ProductionAssistantNotFound answers an unknown「美源车间」path inside the

@@ -1,0 +1,245 @@
+<script nonce="{{ctx.CspScriptNonce}}">
+(() => {
+	const root = document.getElementById('workshop-packing');
+	if (!root) return;
+	const byID = (id) => document.getElementById('packing-' + id);
+	const home = byID('home');
+	const detail = byID('detail');
+	const feedback = byID('feedback');
+	const dialog = byID('order-dialog');
+	const labels = {inner: '内箱', outer: '外箱', pallet: '卡板', product: '产品'};
+	const childKinds = {inner: 'product', outer: 'inner', pallet: 'outer'};
+	const homeButtons = [...home.querySelectorAll('[data-scan]')];
+	let current = null;
+	let busy = false;
+	let loadSequence = 0;
+
+	home.before(feedback, byID('login'));
+	history.replaceState(null, '');
+
+	function showFeedback(message, error = false) {
+		feedback.hidden = !message;
+		feedback.textContent = message;
+		feedback.dataset.error = String(error);
+	}
+
+	async function request(path, params) {
+		const options = {headers: {Accept: 'application/json'}};
+		if (params) {
+			options.method = 'POST';
+			options.body = new URLSearchParams(params);
+		}
+		let response;
+		try {
+			response = await fetch(root.dataset.api + path, options);
+		} catch {
+			throw new Error('网络连接中断，请先查询当前装箱状态后再试。');
+		}
+		const data = await response.json().catch(() => null);
+		if (response.status === 401) byID('login').hidden = false;
+		if (!response.ok || !data) throw new Error(data?.error || '操作未确认，请查询当前装箱状态后再试。');
+		return data;
+	}
+
+	function scan() {
+		const sdk = window.dd;
+		if (!sdk || !/DingTalk/i.test(navigator.userAgent)) {
+			return Promise.reject(new Error('请在手机钉钉中打开美源车间。'));
+		}
+		return new Promise((resolve, reject) => {
+			const success = (result) => {
+				const code = typeof result === 'string' ? result : result?.text;
+				if (typeof code === 'string' && code.trim()) resolve(code);
+				else reject(new Error('没有读到编码，请重新扫码。'));
+			};
+			const fail = (error) => {
+				const message = String(error?.errorMessage ?? error?.message ?? error?.error ?? '');
+				if (/cancel|取消/i.test(message)) resolve(null);
+				else reject(new Error('无法完成扫码，请检查钉钉相机权限后重试。'));
+			};
+			try {
+				if (typeof sdk.scan === 'function') {
+					const pending = sdk.scan({type: 'all', success, fail});
+					if (pending && typeof pending.then === 'function') pending.then(success, fail);
+				} else if (typeof sdk.biz?.util?.scan === 'function') {
+					sdk.biz.util.scan({type: 'all', onSuccess: success, onFail: fail});
+				} else {
+					reject(new Error('当前钉钉版本无法扫码，请升级后重试。'));
+				}
+			} catch {
+				fail();
+			}
+		});
+	}
+
+	function timeText(value) {
+		if (!value || value.startsWith('0001-')) return '';
+		return new Date(value).toLocaleString('zh-CN', {hour12: false});
+	}
+
+	function render(data, mode) {
+		const {unit, children, page, pages} = data;
+		current = {id: unit.ID, mode, page};
+		home.hidden = true;
+		detail.hidden = false;
+		const childKind = childKinds[unit.Kind];
+		const consumable = !childKind;
+		const full = !consumable && unit.Loaded >= unit.Capacity;
+		byID('title').textContent = mode === 'lookup' ? '查询' + labels[unit.Kind] :
+			mode === 'return' ? '内箱退货' : {inner: '扫码装货', outer: '扫码装箱', pallet: '扫码装板'}[unit.Kind];
+		byID('code').textContent = unit.Code;
+		byID('amounts').hidden = consumable;
+		byID('capacity').textContent = unit.Capacity;
+		byID('loaded').textContent = unit.Loaded;
+		byID('order').textContent = unit.OrderNumber
+			? unit.OrderNumber + ' · 保质期 ' + unit.ValidFrom + ' 至 ' + unit.ValidTo : '';
+		byID('order').hidden = !unit.OrderNumber;
+		byID('state').textContent = consumable
+			? [unit.Returned ? '已退货 ' + timeText(unit.ReturnedAt) : '已装货', '装入 ' + timeText(unit.PackedAt)].join(' · ')
+			: '登记 ' + timeText(unit.CreatedAt);
+		const parent = byID('parent');
+		parent.hidden = mode !== 'lookup' || !unit.ParentID;
+		parent.textContent = '上级 · ' + unit.ParentCode;
+		parent.onclick = () => navigate(unit.ParentID, 'lookup');
+		byID('items').hidden = consumable;
+		byID('list-title').textContent = childKind ? labels[childKind] + '清单' : '';
+		const list = byID('rows');
+		list.replaceChildren();
+		for (const row of children ?? []) {
+			const item = document.createElement('li');
+			item.className = 'packing-line';
+			const code = mode === 'lookup' ? document.createElement('button') : document.createElement('strong');
+			code.textContent = row.Code;
+			if (mode === 'lookup') {
+				code.className = 'packing-link';
+				code.type = 'button';
+				code.addEventListener('click', () => navigate(row.ID, 'lookup'));
+			}
+			item.append(code);
+			const metadata = document.createElement('small');
+			const pieces = ['装入 ' + timeText(row.PackedAt)];
+			if (row.Returned) pieces.push('已退货 ' + timeText(row.ReturnedAt));
+			if (row.OrderNumber && row.Kind === 'outer') pieces.push(row.OrderNumber);
+			metadata.textContent = pieces.join(' · ');
+			item.append(metadata);
+			list.append(item);
+		}
+		byID('empty').hidden = (children?.length ?? 0) > 0;
+		byID('pagination').hidden = pages < 2;
+		byID('prev').disabled = page <= 1;
+		byID('next').disabled = page >= pages;
+		byID('page').textContent = page + ' / ' + pages;
+		byID('action').hidden = mode === 'lookup';
+		byID('add').hidden = mode === 'return' ? unit.Loaded === 0 : full;
+		byID('full').hidden = mode === 'return' ? unit.Loaded > 0 : !full;
+		byID('full').textContent = mode === 'return' ? '箱内无可退产品' : (unit.Kind === 'pallet' ? '此卡板已装满' : '此箱已装满');
+		byID('action-symbol').textContent = mode === 'return' ? '−' : '＋';
+		byID('action-label').textContent = mode === 'return' ? '扫码取出产品' : '扫码装入' + labels[childKind];
+	}
+
+	function showHome() {
+		loadSequence++;
+		current = null;
+		detail.hidden = true;
+		home.hidden = false;
+		showFeedback('');
+	}
+
+	async function navigate(id, mode, page = 1, push = true) {
+		if (busy && push) return;
+		const sequence = ++loadSequence;
+		showFeedback('');
+		try {
+			const data = await request('/units/' + id + '?' + new URLSearchParams({mode, page}));
+			if (sequence !== loadSequence) return;
+			const state = {id, mode, page: data.page};
+			if (push) history.pushState(state, '');
+			else history.replaceState(state, '');
+			render(data, mode);
+			if (push) window.scrollTo(0, 0);
+		} catch (error) {
+			if (sequence === loadSequence) showFeedback(error.message, true);
+		}
+	}
+
+	async function submitScan(params, mode, successMessage = '') {
+		if (busy) return;
+		busy = true;
+		const sequence = ++loadSequence;
+		for (const button of [...homeButtons, byID('add'), byID('back')]) button.disabled = true;
+		showFeedback('');
+		try {
+			const code = await scan();
+			if (!code || sequence !== loadSequence) return;
+			const data = await request('/scan', {...params, code});
+			if (sequence !== loadSequence) return;
+			const next = {id: data.unit.ID, mode, page: data.page};
+			if (params.unit_id) history.replaceState(next, '');
+			else history.pushState(next, '');
+			render(data, mode);
+			showFeedback(successMessage);
+			if (!params.unit_id) window.scrollTo(0, 0);
+		} catch (error) {
+			if (sequence !== loadSequence) return;
+			if (params.unit_id) {
+				try {
+					const data = await request('/units/' + params.unit_id + '?' + new URLSearchParams({mode}));
+					if (sequence === loadSequence) {
+						history.replaceState({id: data.unit.ID, mode, page: data.page}, '');
+						render(data, mode);
+					}
+				} catch {
+					// Keep the last known view and show the original failure.
+				}
+			}
+			if (sequence === loadSequence) showFeedback(error.message, true);
+		} finally {
+			busy = false;
+			for (const button of [...homeButtons, byID('add'), byID('back')]) button.disabled = false;
+		}
+	}
+
+	function closeOrder() {
+		if (typeof dialog.close === 'function') dialog.close();
+		else dialog.removeAttribute('open');
+	}
+
+	for (const button of homeButtons) {
+		button.addEventListener('click', () => {
+			const action = button.dataset.scan;
+			if (action === 'outer') {
+				if (typeof dialog.showModal === 'function') dialog.showModal();
+				else dialog.setAttribute('open', '');
+			} else if (action === 'lookup' || action === 'open_return') {
+				submitScan({action}, action === 'lookup' ? 'lookup' : 'return');
+			} else {
+				submitScan({action: 'open', kind: action}, 'load');
+			}
+		});
+	}
+	byID('order-cancel').addEventListener('click', closeOrder);
+	byID('order-form').addEventListener('submit', (event) => {
+		event.preventDefault();
+		const orderID = new FormData(event.currentTarget).get('order_id');
+		if (!orderID) return;
+		closeOrder();
+		submitScan({action: 'open', kind: 'outer', order_id: orderID}, 'load');
+	});
+	byID('add').addEventListener('click', () => {
+		if (!current) return;
+		const {id, mode} = current;
+		submitScan({action: mode, unit_id: id}, mode, mode === 'return' ? '已退货' : '已装入');
+	});
+	byID('back').addEventListener('click', () => history.back());
+	byID('prev').addEventListener('click', () => {
+		if (current && !busy) navigate(current.id, current.mode, current.page - 1, false);
+	});
+	byID('next').addEventListener('click', () => {
+		if (current && !busy) navigate(current.id, current.mode, current.page + 1, false);
+	});
+	window.addEventListener('popstate', (event) => {
+		if (event.state?.id) navigate(event.state.id, event.state.mode, event.state.page, false);
+		else showHome();
+	});
+})();
+</script>
