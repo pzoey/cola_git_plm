@@ -1260,6 +1260,7 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 	// ODM management
 	m.Group("/-/admin/odm", func() {
 		m.Get("/dingtalk", admin.ODMDingTalk)
+		m.Post("/dingtalk/task-notifications", admin.ODMDingTalkTaskNoticeSettings)
 		m.Post("/dingtalk/notices/{id}/retry", admin.ODMDingTalkNoticeRetry)
 		m.Group("/dingtalk/data", func() {
 			org_routes.RegisterDingTalk(m, func(handler func(*context.Base)) any {
