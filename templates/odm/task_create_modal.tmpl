@@ -1,0 +1,101 @@
+<dialog class="odm-task-create-dialog" data-requirement-task-dialog aria-labelledby="odm-task-dialog-title">
+	<div class="odm-task-dialog-head">
+		<div>
+			<h2 id="odm-task-dialog-title">添加工作任务</h2>
+			<p>任务将关联当前工作事项。提交后先进入工作任务审批，审批通过后仍需正式下达。</p>
+		</div>
+		<button type="button" class="ui basic icon button" data-close-requirement-task-dialog aria-label="关闭">×</button>
+	</div>
+	<form class="ui form odm-task-dialog-form" method="post" action="{{AppSubUrl}}/odm/tasks">
+		{{.CsrfTokenHtml}}
+		<input type="hidden" name="requirement_id" value="{{.Requirement.ID}}">
+		<input type="hidden" name="lock_requirement" value="1">
+		<input type="hidden" name="submit_token" value="{{.RequirementTaskApprovalSubmitToken}}">
+		<div class="required field">
+			<label>任务标题</label>
+			<input type="text" name="task_title" maxlength="255" placeholder="输入工作任务标题" required>
+		</div>
+		<div class="two fields">
+			<div class="required field">
+				<label>任务分类</label>
+				<select name="task_type_id" required data-requirement-task-category>
+					{{range .RequirementTaskTypes}}
+						<option value="{{.ID}}">{{.Name}}</option>
+					{{end}}
+				</select>
+			</div>
+			<div class="field">
+				<label>截止日期</label>
+				<input type="date" name="due_at">
+			</div>
+		</div>
+		{{if .RequirementTaskExtSections}}
+			<div class="odm-task-dialog-ext" data-requirement-task-ext>
+				{{range .RequirementTaskExtSections}}
+					<fieldset data-requirement-task-ext-category="{{.CategoryID}}" {{if ne .CategoryID (index $.RequirementTaskTypes 0).ID}}hidden disabled{{end}}>
+						{{if .LoadError}}
+							<div class="ui warning message" role="alert">任务扩展字段加载失败，请联系管理员</div>
+						{{else}}
+							{{template "odm/schema/form_fields" (dict "Fields" .Fields)}}
+						{{end}}
+					</fieldset>
+				{{end}}
+			</div>
+		{{end}}
+		<div class="required field" style="overflow:visible">
+			<label>处理人</label>
+			<div id="requirement-task-search-user-box" class="ui fluid search">
+				<div class="ui fluid icon input">
+					<input class="prompt" name="assignee_name" value="{{.RequirementTaskDefaultAssignee}}" placeholder="搜索用户名或姓名" autocomplete="off" required>
+					{{svg "octicon-search"}}
+				</div>
+			</div>
+			<div class="text grey tw-text-sm">输入至少 2 个字符，从系统用户中选择处理人。</div>
+		</div>
+		<div class="field">
+			<label>任务说明</label>
+			<textarea name="description" rows="3" placeholder="补充任务背景和要求（选填）"></textarea>
+		</div>
+		<div class="odm-task-dialog-actions">
+			<button class="ui button" type="button" data-close-requirement-task-dialog>取消</button>
+			<button class="ui primary button" type="submit">提交审批</button>
+		</div>
+	</form>
+</dialog>
+<style>
+.odm-task-create-dialog{width:min(760px,calc(100vw - 28px));max-height:calc(100vh - 40px);padding:0;border:1px solid var(--color-secondary);border-radius:12px;background:var(--color-body);color:var(--color-text);box-shadow:0 18px 60px var(--color-shadow)}
+.odm-task-create-dialog::backdrop{background:rgba(0,0,0,.48)}
+.odm-task-dialog-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding:20px 24px;border-bottom:1px solid var(--color-secondary)}
+.odm-task-dialog-head h2{margin:0;font-size:18px}
+.odm-task-dialog-head p{margin:6px 0 0;color:var(--color-text-light-2);font-size:13px}
+.odm-task-dialog-form{padding:22px 24px;overflow:auto;max-height:calc(100vh - 170px)}
+.odm-task-dialog-form> .field>label{font-weight:600!important}
+.odm-task-dialog-form input,.odm-task-dialog-form select,.odm-task-dialog-form textarea{border-radius:6px!important}
+.odm-task-dialog-form fieldset{border:0;padding:0;margin:0;min-width:0}
+.odm-task-dialog-form fieldset[hidden]{display:none}
+.odm-task-dialog-actions{display:flex;justify-content:flex-end;gap:8px;padding-top:18px;margin-top:18px;border-top:1px solid var(--color-secondary)}
+@media(max-width:600px){.odm-task-dialog-head,.odm-task-dialog-form{padding:16px}.odm-task-dialog-form .two.fields{display:block!important}.odm-task-dialog-form .two.fields>.field{width:100%!important;margin:0 0 14px!important}}
+</style>
+<script nonce="{{ctx.CspScriptNonce}}">
+(function(){
+	const dialog=document.querySelector('[data-requirement-task-dialog]');
+	if(!dialog)return;
+	const open=document.querySelector('[data-open-requirement-task-dialog]');
+	const closeButtons=dialog.querySelectorAll('[data-close-requirement-task-dialog]');
+	const category=dialog.querySelector('[data-requirement-task-category]');
+	const sections=dialog.querySelectorAll('[data-requirement-task-ext-category]');
+	function syncSections(){
+		if(!category)return;
+		sections.forEach(function(section){
+			const active=section.getAttribute('data-requirement-task-ext-category')===category.value;
+			section.hidden=!active;
+			section.disabled=!active;
+		});
+	}
+	if(open)open.addEventListener('click',function(){dialog.showModal();syncSections();});
+	closeButtons.forEach(function(button){button.addEventListener('click',function(){dialog.close();});});
+	if(category)category.addEventListener('change',syncSections);
+	dialog.addEventListener('click',function(event){if(event.target===dialog)dialog.close();});
+	syncSections();
+})();
+</script>
