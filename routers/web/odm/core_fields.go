@@ -153,6 +153,7 @@ func renderRequirementFields(ctx *context.Context, item *odm_model.ProjectRequir
 		}
 	}
 	ctx.Data["FormCustomer"], ctx.Data["FormProject"] = formCustomer, formProject
+	var leadProductID int64
 	if item != nil {
 		leads, _, err := odm_service.ListLeadsForUser(ctx, ctx.Doer, odm_model.LeadListOptions{RequirementID: item.ID, Page: 1, PageSize: 50})
 		if err != nil {
@@ -160,9 +161,38 @@ func renderRequirementFields(ctx *context.Context, item *odm_model.ProjectRequir
 			return
 		}
 		ctx.Data["RequirementLeads"] = odm_service.DecorateLeads(ctx, ctx.Doer, leads)
+		if len(leads) == 1 {
+			leadProductID = leads[0].ProductID
+		}
+	} else if input.LeadID > 0 {
+		lead, err := odm_service.GetReadableLead(ctx, ctx.Doer, input.LeadID)
+		if err != nil {
+			ctx.NotFound()
+			return
+		}
+		leadProductID = lead.ProductID
 	}
 	versions := make([]*odm_model.ProductVersion, 0)
-	if input.ProjectID == 0 {
+	if leadProductID > 0 {
+		items, err := odm_service.ListReadableProductVersions(ctx, ctx.Doer, leadProductID)
+		if err != nil {
+			ctx.ServerErrorAuto(err)
+			return
+		}
+		for _, version := range items {
+			if strings.TrimSpace(version.BranchName) == "" {
+				continue
+			}
+			allowed, err := odm_service.CanUserReadProductVersion(ctx, ctx.Doer, version.ID)
+			if err != nil {
+				ctx.ServerErrorAuto(err)
+				return
+			}
+			if allowed {
+				versions = append(versions, version)
+			}
+		}
+	} else if item != nil && input.ProjectID == 0 {
 		products, _, err := odm_service.ListProducts(ctx, ctx.Doer, "", 1, 1000, "alphabetically")
 		if err != nil {
 			ctx.ServerErrorAuto(err)
@@ -764,9 +794,6 @@ func applySourceLeadToRequirementInput(ctx *context.Context, input *odm_service.
 	locked := (ctx.Req.Method == http.MethodGet && ctx.FormString("choose_lead") != "1") || ctx.FormString("lead_locked") == "1"
 	input.CustomerID = lead.CustomerID
 	input.ProjectID = lead.ProjectID
-	if input.ProductVersionID == 0 {
-		input.ProductVersionID = lead.ProductVersionID
-	}
 	views := odm_service.DecorateLeads(ctx, ctx.Doer, []*odm_model.Lead{lead})
 	if len(views) > 0 {
 		ctx.Data["SourceLead"] = views[0]

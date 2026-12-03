@@ -602,7 +602,7 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 	m.Get("/odm/leads/{id}", reqSignIn, odm.LeadDetail)
 	m.Get("/odm/leads/{id}/edit", reqSignIn, odm.ReqPerm("odm:lead:edit"), odm.LeadEdit)
 	m.Post("/odm/leads/{id}/edit", reqSignIn, odm.ReqPerm("odm:lead:edit"), odm.LeadUpdate)
-	m.Post("/odm/leads/{id}/followups", reqSignIn, odm.ReqPerm("odm:lead:followup-add"), odm.LeadFollowupCreate)
+	m.Post("/odm/leads/{id}/followups", reqSignIn, odm.LeadFollowupCreate)
 	m.Post("/odm/leads/{id}/delete", reqSignIn, odm.ReqPerm("odm:lead:delete"), odm.LeadDelete)
 	m.Post("/odm/leads/batch/delete", reqSignIn, odm.ReqPerm("odm:lead:delete"), odm.LeadBatchDelete)
 	m.Post("/odm/leads/batch/owner", reqSignIn, odm.ReqPerm("odm:lead:owner-change"), odm.LeadBatchOwner)

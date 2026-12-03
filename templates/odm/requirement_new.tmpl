@@ -183,12 +183,12 @@
 				<h2 id="odm-requirement-new-basic">{{svg "octicon-gear" 16}} 基本信息</h2>
 				<div class="odm-project-new-grid">
 					<div class="field">
- <label>产品版本（可选）</label>
+ <label>产品方案（可选）</label>
  <select name="product_version_id">
  <option value="0">暂不选择</option>
- {{range .ProductVersions}}<option value="{{.ID}}" {{if eq $.Form.ProductVersionID .ID}}selected{{end}}>{{.ProductName}} · {{.VersionCode}}{{if .VersionName}} · {{.VersionName}}{{end}}</option>{{end}}
- {{if and .IsEdit .Requirement.ProductVersionID (not .HasRequirementVersionOption)}}<option value="{{.Requirement.ProductVersionID}}" {{if eq .Form.ProductVersionID .Requirement.ProductVersionID}}selected{{end}}>保留原产品版本 #{{.Requirement.ProductVersionID}}</option>{{end}}
- </select><div class="odm-project-new-help">产品版本可选，未选择时沿用所属线索的历史产品版本。线索绑定的产品仓库及分支在线索详情「产品方案」中查看。</div>
+ {{range .ProductVersions}}<option value="{{.ID}}" {{if eq $.Form.ProductVersionID .ID}}selected{{end}}>{{if .ProductName}}{{.ProductName}} · {{end}}{{or .VersionName .VersionCode .BranchName}}{{if .BranchName}}（{{.BranchName}}）{{end}}</option>{{end}}
+ {{if and .IsEdit .Requirement.ProductVersionID (not .HasRequirementVersionOption)}}<option value="{{.Requirement.ProductVersionID}}" {{if eq .Form.ProductVersionID .Requirement.ProductVersionID}}selected{{end}}>保留原方案 #{{.Requirement.ProductVersionID}}</option>{{end}}
+ </select><div class="odm-project-new-help">仅在工作事项需要指定方案时选择；新登记不默认沿用历史方案。产品仓库和分支可在线索详情「方案清单」查看。</div>
  </div>
 					<div class="field">
 						<label for="odm-requirement-priority">优先级</label>

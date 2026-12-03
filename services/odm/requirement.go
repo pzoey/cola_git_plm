@@ -372,10 +372,24 @@ func applyLeadToNewRequirement(ctx context.Context, input *RequirementInput) err
 		return fmt.Errorf("需求所属机会点必须与线索一致")
 	}
 	input.ProjectID = lead.ProjectID
-	if input.ProductVersionID == 0 {
-		input.ProductVersionID = lead.ProductVersionID
+	return ensureLeadScheme(ctx, doer, lead, input.ProductVersionID)
+}
+
+func ensureLeadScheme(ctx context.Context, doer *user_model.User, lead *odm_model.Lead, schemeID int64) error {
+	if schemeID <= 0 {
+		return nil
 	}
-	return nil
+	if lead.ProductID <= 0 {
+		return fmt.Errorf("所属线索尚未绑定产品仓库，不能选择方案")
+	}
+	scheme, err := odm_model.GetProductVersionByID(ctx, schemeID)
+	if err != nil {
+		return fmt.Errorf("所选产品方案无效：%w", err)
+	}
+	if scheme.ProductID != lead.ProductID || strings.TrimSpace(scheme.BranchName) == "" {
+		return fmt.Errorf("所选方案不属于线索绑定的产品仓库")
+	}
+	return EnsureUserCanReadProductVersion(ctx, doer, scheme.ID)
 }
 
 // attachRequirementLeadOnCreate writes odm_work_item_lead inside the

@@ -106,13 +106,6 @@
 							<div class="odm-project-new-help">一条线索最多绑定一个产品仓库，同一客户和产品只能有一条有效线索。全新产品尚未建仓时可先登记线索，建仓后再绑定（绑定后不可更换）。</div>
 						{{end}}
 					</div>
-					{{if and .IsEdit .Lead.ProductVersionID}}
-					<div class="field">
-						<label>历史产品版本</label>
-						<input type="text" value="{{if .LeadVersionLabel}}{{.LeadVersionLabel}}{{else}}#{{.Lead.ProductVersionID}}{{end}}" readonly>
-						<div class="odm-project-new-help">旧版本字段仅保留查看，不再修改；分支与配置版本见线索详情「产品方案」。</div>
-					</div>
-					{{end}}
 				</div>
 			</section>
 			{{end}}
@@ -161,6 +154,17 @@
 					<div class="field">
 						<label for="odm-lead-rate">转化概率（%）</label>
 						<input id="odm-lead-rate" type="number" name="conversion_rate" min="0" max="100" step="1" value="{{.Form.ConversionRate}}">
+					</div>
+					<div class="field">
+						<label for="odm-lead-status">线索状态</label>
+						<select id="odm-lead-status" name="status">
+							<option value="open" {{if eq .Form.Status "open"}}selected{{end}}>待跟进</option>
+							<option value="in_progress" {{if eq .Form.Status "in_progress"}}selected{{end}}>推进中</option>
+							<option value="won" {{if eq .Form.Status "won"}}selected{{end}}>已成交</option>
+							<option value="lost" {{if eq .Form.Status "lost"}}selected{{end}}>未成交</option>
+							<option value="cancelled" {{if eq .Form.Status "cancelled"}}selected{{end}}>已取消</option>
+						</select>
+						<div class="odm-project-new-help">跟进记录不改变此状态。</div>
 					</div>
 					<div class="field">
 						<label for="odm-lead-stage">业务阶段</label>

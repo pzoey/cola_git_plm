@@ -323,12 +323,12 @@ func ListLeadFollowups(ctx context.Context, leadID int64, page, pageSize int) ([
 	engine := db.GetEngine(ctx).Where("lead_id = ?", leadID)
 	total, err := engine.Count(new(LeadFollowup))
 	if err != nil {
-		return nil, 0, fmt.Errorf("统计线索进展失败: %w", err)
+		return nil, 0, fmt.Errorf("统计线索跟进记录失败: %w", err)
 	}
 	items := make([]*LeadFollowup, 0)
 	err = db.GetEngine(ctx).Where("lead_id = ?", leadID).Desc("created_at").Desc("id").Limit(pageSize, (page-1)*pageSize).Find(&items)
 	if err != nil {
-		return nil, 0, fmt.Errorf("查询线索进展失败: %w", err)
+		return nil, 0, fmt.Errorf("查询线索跟进记录失败: %w", err)
 	}
 	for _, item := range items {
 		if item == nil {

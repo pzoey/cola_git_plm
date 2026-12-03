@@ -75,8 +75,25 @@ func UpdateRequirement(ctx context.Context, doer *user_model.User, id int64, inp
 		return err
 	}
 	if input.ProductVersionID != item.ProductVersionID && input.ProductVersionID > 0 {
-		if err := EnsureUserCanReadProductVersion(ctx, doer, input.ProductVersionID); err != nil {
+		leads, err := odm_model.ListLeadIDsByRequirement(ctx, item.ID)
+		if err != nil {
 			return err
+		}
+		switch len(leads) {
+		case 0:
+			if err := EnsureUserCanReadProductVersion(ctx, doer, input.ProductVersionID); err != nil {
+				return err
+			}
+		case 1:
+			lead, err := GetReadableLead(ctx, doer, leads[0])
+			if err != nil {
+				return err
+			}
+			if err := ensureLeadScheme(ctx, doer, lead, input.ProductVersionID); err != nil {
+				return err
+			}
+		default:
+			return fmt.Errorf("请先确认工作事项所属的唯一线索，再选择方案")
 		}
 	}
 	priority, expectedAt, err := normalizeRequirementCommon(input, item.Priority)

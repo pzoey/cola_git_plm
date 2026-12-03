@@ -26,9 +26,8 @@ type LeadInput struct {
 	// it remains the one product the lead follows, and once set it cannot be
 	// changed or cleared (PRD §24.1, §24.7).
 	ProductID int64
-	// ProductVersionID is the legacy single configuration version. The lead
-	// form no longer posts it; when a caller still passes one on create, the
-	// product is taken from it. Updates keep the stored value.
+	// ProductVersionID is a legacy input kept for source compatibility.
+	// Neither creation nor editing uses it to bind the lead.
 	ProductVersionID    int64
 	SalesExpectation    string
 	TargetQuantity      int
@@ -44,6 +43,7 @@ type LeadInput struct {
 	// BusinessStage is the lead business stage code (v440): empty or an
 	// enabled stage.
 	BusinessStage   string
+	Status          string // Edit only. Follow-ups never update this field.
 	ConversionRate  int
 	ExpectedAmount  string
 	ExpectedCloseAt string
@@ -223,7 +223,7 @@ func GetReadableLead(ctx context.Context, doer *user_model.User, id int64) (*odm
 }
 
 // validateLeadAssociations checks the opportunity, brand, optional initial
-// requirement and product version. A lead always belongs to an opportunity:
+// requirement and product repository. A lead always belongs to an opportunity:
 // the independent lead mode is not offered.
 func validateLeadAssociations(ctx context.Context, input *LeadInput) error {
 	if input.ProjectID <= 0 {
@@ -261,17 +261,6 @@ func validateLeadAssociations(ctx context.Context, input *LeadInput) error {
 		}
 		if requirement.CustomerID != input.CustomerID {
 			return fmt.Errorf("关联工作事项必须属于同一客户")
-		}
-	}
-	if input.ProductVersionID > 0 {
-		version, err := odm_model.GetProductVersionByID(ctx, input.ProductVersionID)
-		if err != nil {
-			return fmt.Errorf("产品版本无效：%w", err)
-		}
-		if input.ProductID == 0 {
-			input.ProductID = version.ProductID
-		} else if input.ProductID != version.ProductID {
-			return fmt.Errorf("产品版本不属于所选产品")
 		}
 	}
 	if input.ProductID > 0 {
@@ -419,11 +408,6 @@ func CreateLead(ctx context.Context, doer *user_model.User, input LeadInput) (*o
 	if err := EnsureCanReadProject(ctx, doer, input.ProjectID); err != nil {
 		return nil, err
 	}
-	if input.ProductVersionID > 0 {
-		if err := EnsureUserCanReadProductVersion(ctx, doer, input.ProductVersionID); err != nil {
-			return nil, err
-		}
-	}
 	if input.ProductID > 0 {
 		if err := EnsureUserCanReadProduct(ctx, doer, input.ProductID); err != nil {
 			return nil, fmt.Errorf("无权选择该产品仓库")
@@ -447,7 +431,6 @@ func CreateLead(ctx context.Context, doer *user_model.User, input LeadInput) (*o
 				CustomerID:           input.CustomerID,
 				ProjectID:            input.ProjectID,
 				ProductID:            input.ProductID,
-				ProductVersionID:     input.ProductVersionID,
 				SalesExpectation:     input.SalesExpectation,
 				TargetQuantity:       input.TargetQuantity,
 				ProductCategory:      input.ProductCategory,
@@ -507,6 +490,20 @@ func CreateLead(ctx context.Context, doer *user_model.User, input LeadInput) (*o
 }
 
 func UpdateLead(ctx context.Context, doer *user_model.User, id int64, input LeadInput) error {
+	if _, err := GetReadableLead(ctx, doer, id); err != nil {
+		return err
+	}
+	return db.WithTx(ctx, func(tx context.Context) error {
+		// Serialize first binding and edits so two requests cannot each
+		// bind the same previously unbound lead to a different repository.
+		if _, err := db.GetEngine(tx).ID(id).SetExpr("id", "id").NoAutoTime().Update(new(odm_model.Lead)); err != nil {
+			return err
+		}
+		return updateLead(tx, doer, id, input)
+	})
+}
+
+func updateLead(ctx context.Context, doer *user_model.User, id int64, input LeadInput) error {
 	if err := EnsureBusinessWritable(ctx, "lead", id); err != nil {
 		return err
 	}
@@ -515,6 +512,12 @@ func UpdateLead(ctx context.Context, doer *user_model.User, id int64, input Lead
 		return err
 	}
 	input.CreatedBy = lead.CreatedBy
+	input.Status = strings.TrimSpace(input.Status)
+	if input.Status == "" {
+		input.Status = lead.Status
+	} else if !odm_model.IsValidLeadStatus(input.Status) {
+		return fmt.Errorf("线索状态不正确")
+	}
 	// Requirement links are maintained through the link actions, not the form.
 	input.RequirementID = 0
 	// The legacy product version is kept as stored; the form no longer edits it.
@@ -561,17 +564,22 @@ func UpdateLead(ctx context.Context, doer *user_model.User, id int64, input Lead
 			return fmt.Errorf("无权选择该产品仓库")
 		}
 	}
-	if err := ensureLeadProductUnique(ctx, input.CustomerID, input.ProductID, lead.ID); err != nil {
-		if lead.ProductID == 0 || input.CustomerID != lead.CustomerID {
+	if input.ProductID > 0 && (input.ProductID != lead.ProductID || input.CustomerID != lead.CustomerID ||
+		(!odm_model.IsLeadEffectiveStatus(lead.Status) && odm_model.IsLeadEffectiveStatus(input.Status))) {
+		// Serialize new bindings and reactivation across leads for the same
+		// customer; the existing uniqueness check ignores this lead.
+		if _, err := odm_model.GetCustomerByIDForUpdate(ctx, input.CustomerID); err != nil {
 			return err
 		}
-		// An existing duplicate stays as it is until confirmed; only a new
-		// binding or a customer change is blocked.
+		if err := ensureLeadProductUnique(ctx, input.CustomerID, input.ProductID, lead.ID); err != nil {
+			return err
+		}
 	}
 	lead.Name = input.Name
 	lead.CustomerID = input.CustomerID
 	lead.ProjectID = input.ProjectID
 	lead.ProductID = input.ProductID
+	lead.Status = input.Status
 	lead.SalesExpectation = input.SalesExpectation
 	lead.TargetQuantity = input.TargetQuantity
 	lead.ProductCategory = input.ProductCategory
@@ -590,7 +598,7 @@ func UpdateLead(ctx context.Context, doer *user_model.User, id int64, input Lead
 	lead.OwnerID = input.OwnerID
 	input.LeadBriefInput.applyTo(lead)
 	cols := []string{
-		"name", "customer_id", "project_id", "product_id",
+		"name", "customer_id", "project_id", "product_id", "status",
 		"sales_expectation", "target_quantity", "product_category", "first_order_quantity", "annual_quantity",
 		"target_retail_price_fen", "factory_price_fen", "payment_terms", "delivery_requirement",
 		"moq_requirement", "cooperation_mode", "business_stage", "conversion_rate",
@@ -603,58 +611,45 @@ func UpdateLead(ctx context.Context, doer *user_model.User, id int64, input Lead
 	return nil
 }
 
-func AddLeadFollowup(ctx context.Context, doer *user_model.User, leadID int64, content, nextStep, statusAfter string, conversionRate int) error {
+// CanAddLeadFollowup is the write policy for the shared notes of a lead.
+// A broad read scope or an administrator role does not create team membership.
+func CanAddLeadFollowup(ctx context.Context, doer *user_model.User, lead *odm_model.Lead) (bool, error) {
+	if doer == nil || doer.ID <= 0 || lead == nil || lead.ProjectID <= 0 {
+		return false, nil
+	}
+	readable, err := CanReadLead(ctx, doer, lead)
+	if err != nil || !readable {
+		return false, err
+	}
+	owner, err := db.GetEngine(ctx).ID(lead.ProjectID).Where("owner_id = ?", doer.ID).Exist(new(odm_model.Project))
+	if err != nil || owner {
+		return owner, err
+	}
+	return projectTeamCanRead(ctx, doer, lead.ProjectID)
+}
+
+// AppendLeadFollowup stores only the note, author and time.
+func AppendLeadFollowup(ctx context.Context, doer *user_model.User, leadID int64, content string) error {
 	content = strings.TrimSpace(content)
 	if content == "" {
-		return fmt.Errorf("进展内容不能为空")
+		return fmt.Errorf("请填写跟进内容")
 	}
-	if doer == nil || doer.ID <= 0 {
-		return fmt.Errorf("当前用户无效")
+	lead, err := GetReadableLead(ctx, doer, leadID)
+	if err != nil {
+		return err
 	}
-	if !odm_model.IsValidLeadStatus(statusAfter) {
-		return fmt.Errorf("线索状态不正确")
+	allowed, err := CanAddLeadFollowup(ctx, doer, lead)
+	if err != nil {
+		return err
 	}
-	return db.WithTx(ctx, func(ctx context.Context) error {
-		lead, err := GetReadableLead(ctx, doer, leadID)
-		if err != nil {
-			return err
-		}
-		if conversionRate < -1 || conversionRate > 100 {
-			return fmt.Errorf("转化概率须在 0 至 100 之间，留空表示不修改")
-		}
-		if lead.ProductID > 0 && !odm_model.IsLeadEffectiveStatus(lead.Status) && odm_model.IsLeadEffectiveStatus(statusAfter) {
-			if err := ensureLeadProductUnique(ctx, lead.CustomerID, lead.ProductID, lead.ID); err != nil {
-				return err
-			}
-		}
-		record := &odm_model.LeadFollowup{
-			LeadID:         leadID,
-			Content:        content,
-			NextStep:       strings.TrimSpace(nextStep),
-			ConversionRate: conversionRate,
-			StatusBefore:   lead.Status,
-			StatusAfter:    statusAfter,
-			CreatedBy:      doer.ID,
-		}
-		if _, err := db.GetEngine(ctx).Insert(record); err != nil {
-			return fmt.Errorf("保存线索进展失败：%w", err)
-		}
-		leadUpdate := &odm_model.Lead{Status: statusAfter, UpdatedAt: time.Now()}
-		cols := []string{"status", "updated_at"}
-		if conversionRate >= 0 {
-			leadUpdate.ConversionRate = conversionRate
-			cols = append(cols, "conversion_rate")
-		}
-		affected, err := db.GetEngine(ctx).ID(leadID).Where("status = ?", lead.Status).
-			Cols(cols...).Update(leadUpdate)
-		if err != nil {
-			return fmt.Errorf("更新线索状态失败：%w", err)
-		}
-		if affected != 1 {
-			return fmt.Errorf("线索状态已被其他进展更新，请刷新页面后重试")
-		}
-		return nil
-	})
+	if !allowed {
+		return fmt.Errorf("只有所属机会点的负责人和团队成员可以添加跟进记录")
+	}
+	record := &odm_model.LeadFollowup{LeadID: lead.ID, Content: content, CreatedBy: doer.ID, ConversionRate: -1}
+	if _, err := db.GetEngine(ctx).Insert(record); err != nil {
+		return fmt.Errorf("保存线索跟进记录失败：%w", err)
+	}
+	return nil
 }
 
 func DeleteLead(ctx context.Context, doer *user_model.User, id int64) error {

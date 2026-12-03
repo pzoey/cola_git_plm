@@ -73,20 +73,6 @@ func leadInquiryVersions(ctx context.Context, doer *user_model.User, lead *odm_m
 	if lead.ProductID > 0 {
 		return ListReadableProductVersions(ctx, doer, lead.ProductID)
 	}
-	if lead.ProductVersionID > 0 {
-		ok, err := CanReadProductVersionData(ctx, doer, lead.ProductVersionID)
-		if err != nil {
-			return nil, err
-		}
-		if !ok {
-			return []*odm_model.ProductVersion{}, nil
-		}
-		version, err := odm_model.GetProductVersionByID(ctx, lead.ProductVersionID)
-		if err != nil {
-			return []*odm_model.ProductVersion{}, nil
-		}
-		return []*odm_model.ProductVersion{version}, nil
-	}
 	return []*odm_model.ProductVersion{}, nil
 }
 
@@ -101,10 +87,10 @@ func ListLeadInquiryBOM(ctx context.Context, doer *user_model.User, lead *odm_mo
 	}
 	options := &InquiryBOMOptions{Rows: []*InquiryBOMRow{}}
 	if len(versions) == 0 {
-		if lead.ProductID <= 0 && lead.ProductVersionID <= 0 {
+		if lead.ProductID <= 0 {
 			options.EmptyText = "该线索尚未绑定产品仓库，暂无可询价的 BOM 明细。"
 		} else {
-			options.EmptyText = "产品仓库中暂无你有权查看的配置版本。"
+			options.EmptyText = "产品仓库中暂无你有权查看的产品方案。"
 		}
 		return options, nil
 	}
@@ -187,7 +173,7 @@ func resolveRequirementInquiryBOMs(ctx context.Context, doer *user_model.User, l
 	if lead == nil {
 		return nil, fmt.Errorf("选择 BOM 明细前必须确定所属线索")
 	}
-	if lead.ProductID <= 0 && lead.ProductVersionID <= 0 {
+	if lead.ProductID <= 0 {
 		return nil, fmt.Errorf("所属线索尚未绑定产品仓库，不能选择 BOM 明细")
 	}
 	sort.Slice(clean, func(i, j int) bool { return clean[i] < clean[j] })
@@ -204,7 +190,7 @@ func resolveRequirementInquiryBOMs(ctx context.Context, doer *user_model.User, l
 			if err != nil {
 				return nil, fmt.Errorf("BOM 明细 %d 所在的配置版本无效：%w", id, err)
 			}
-			if (lead.ProductID > 0 && version.ProductID != lead.ProductID) || (lead.ProductID <= 0 && version.ID != lead.ProductVersionID) {
+			if version.ProductID != lead.ProductID {
 				return nil, fmt.Errorf("BOM 明细 %d 不属于所属线索绑定的产品仓库", id)
 			}
 			if err := EnsureCanReadProductVersionData(ctx, doer, version.ID); err != nil {

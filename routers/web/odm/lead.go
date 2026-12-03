@@ -68,6 +68,7 @@ func readLeadFields(ctx *context.Context) odm_service.LeadInput {
 		MOQRequirement:      ctx.FormTrim("moq_requirement"),
 		CooperationMode:     ctx.FormTrim("cooperation_mode"),
 		BusinessStage:       ctx.FormTrim("business_stage"),
+		Status:              ctx.FormTrim("status"),
 		ConversionRate:      ctx.FormInt("conversion_rate"),
 		ExpectedAmount:      ctx.FormTrim("expected_amount"),
 		ExpectedCloseAt:     ctx.FormTrim("expected_close_at"),
@@ -131,9 +132,6 @@ func renderLeadFields(ctx *context.Context, item *odm_model.Lead, input odm_serv
 	if item != nil {
 		view := odm_service.DecorateLeads(ctx, ctx.Doer, []*odm_model.Lead{item})[0]
 		ctx.Data["LeadProductName"] = view.ProductName
-		if view.VersionCode != "" || view.VersionName != "" {
-			ctx.Data["LeadVersionLabel"] = strings.TrimSpace(view.VersionCode + " " + view.VersionName)
-		}
 	}
 	ctx.Data["Title"] = "新建线索"
 	if item != nil {
@@ -246,7 +244,7 @@ func normalizeLeadTab(tab string) string {
 	}
 }
 
-// LeadDetail shows one lead: the「产品方案」of its product repository, its
+// LeadDetail shows one lead: the「方案清单」of its product repository, its
 // requirements and their action items, each in its own tab with server-side
 // pagination; the right column holds the summary and common actions.
 func LeadDetail(ctx *context.Context) {
@@ -316,6 +314,12 @@ func LeadDetail(ctx *context.Context) {
 	case leadTabProfile:
 		activeTotal = 0
 	case leadTabFollowups:
+		canAdd, err := odm_service.CanAddLeadFollowup(ctx, ctx.Doer, view.Lead)
+		if err != nil {
+			ctx.ServerErrorAuto(err)
+			return
+		}
+		ctx.Data["CanAddLeadFollowup"] = canAdd
 		followups, total, err := odm_model.ListLeadFollowups(ctx, id, page, pageSize)
 		if err != nil {
 			ctx.ServerErrorAuto(err)
@@ -391,6 +395,7 @@ func LeadEdit(ctx *context.Context) {
 		MOQRequirement:      view.MOQRequirement,
 		CooperationMode:     view.CooperationMode,
 		BusinessStage:       view.Lead.BusinessStage,
+		Status:              view.Status,
 		ConversionRate:      view.ConversionRate,
 		ExpectedAmount:      strings.ReplaceAll(view.ExpectedAmountText, ",", ""),
 		OwnerID:             view.OwnerID,
@@ -438,21 +443,11 @@ func LeadFollowupCreate(ctx *context.Context) {
 		ctx.NotFound()
 		return
 	}
-	conversionRate := -1
-	if raw := ctx.FormTrim("conversion_rate"); raw != "" {
-		parsed, convErr := strconv.Atoi(raw)
-		if convErr != nil {
-			ctx.Flash.Error("转化概率格式不正确")
-			ctx.Redirect(leadPath(id))
-			return
-		}
-		conversionRate = parsed
-	}
-	err := odm_service.AddLeadFollowup(ctx, ctx.Doer, id, ctx.FormTrim("content"), ctx.FormTrim("next_step"), ctx.FormTrim("status_after"), conversionRate)
+	err := odm_service.AppendLeadFollowup(ctx, ctx.Doer, id, ctx.FormTrim("content"))
 	if err != nil {
 		ctx.Flash.Error(err.Error())
 	} else {
-		ctx.Flash.Success("线索进展已记录")
+		ctx.Flash.Success("跟进记录已添加")
 	}
 	ctx.Redirect(leadPath(id) + "?tab=followups")
 }

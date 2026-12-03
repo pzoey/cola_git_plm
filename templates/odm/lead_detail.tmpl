@@ -27,74 +27,61 @@
 		<div class="odm-layout">
 			<div class="odm-layout-main">
 				<div class="ui top attached tabular menu stackable odm-tab-menu">
-					<a class="{{if eq .ActiveTab "product"}}active {{end}}item" href="{{.Link}}?tab=product">{{svg "octicon-package"}} 产品方案{{if .ProductPlan.Total}}（{{.ProductPlan.Total}}）{{end}}</a>
+					<a class="{{if eq .ActiveTab "product"}}active {{end}}item" href="{{.Link}}?tab=product">{{svg "octicon-package"}} 方案清单{{if .ProductPlan.Total}}（{{.ProductPlan.Total}}）{{end}}</a>
 					<a class="{{if eq .ActiveTab "requirements"}}active {{end}}item" href="{{.Link}}?tab=requirements">{{svg "octicon-inbox"}} 工作事项{{if .RequirementTotal}}（{{.RequirementTotal}}）{{end}}</a>
 					<a class="{{if eq .ActiveTab "tasks"}}active {{end}}item" href="{{.Link}}?tab=tasks">{{svg "octicon-checklist"}} 工作任务{{if .TaskTotal}}（{{.TaskTotal}}）{{end}}</a>
 					<a class="{{if eq .ActiveTab "profile"}}active {{end}}item" href="{{.Link}}?tab=profile">{{svg "octicon-note"}} 线索资料</a>
-					<a class="{{if eq .ActiveTab "followups"}}active {{end}}item" href="{{.Link}}?tab=followups">{{svg "octicon-comment"}} 进展记录{{if .FollowupTotal}}（{{.FollowupTotal}}）{{end}}</a>
+					<a class="{{if eq .ActiveTab "followups"}}active {{end}}item" href="{{.Link}}?tab=followups">{{svg "octicon-comment"}} 跟进记录{{if .FollowupTotal}}（{{.FollowupTotal}}）{{end}}</a>
 					<a class="{{if eq .ActiveTab "orders"}}active {{end}}item" href="{{.Link}}?tab=orders">{{svg "octicon-credit-card"}} 订单{{if .OrderTotal}}（{{.OrderTotal}}）{{end}}</a>
 				</div>
 
 				{{if eq .ActiveTab "product"}}
 				<div class="ui bottom attached segment" id="lead-product">
 					<div class="odm-panel-header">
-						<div><h3 class="odm-panel-title">产品方案</h3><div class="odm-project-panel-hint">线索绑定的产品仓库中，你有权查看的配置版本、正式发布及已发布价格档</div></div>
-						{{if and .ProductPlan.Bound .ProductPlan.CanRead}}<div>{{if and .ProductPlan.CanCreateConfig ($.MenuNav.HasPerm "odm:product:add")}}<a class="ui button" href="{{AppSubUrl}}/odm/products/new?mode=upgrade&amp;product_id={{.ProductPlan.ProductID}}">{{svg "octicon-git-branch"}} 创建配置</a>{{end}}<a class="ui primary button" href="{{AppSubUrl}}/odm/work-items/new?lead_id={{.Lead.ID}}&inquiry=1">{{svg "octicon-checklist"}} 发起物料询价</a><a class="ui button" href="{{AppSubUrl}}/odm/products/{{.ProductPlan.ProductID}}">{{svg "octicon-repo"}} 打开产品仓库</a></div>{{end}}
+						<div>
+							<h2 class="odm-panel-title">方案清单</h2>
+							<div class="odm-project-panel-hint">各分支是同一产品的不同方案。跟进另一款产品请新建线索。</div>
+						</div>
+						{{if and .ProductPlan.Bound .ProductPlan.CanRead}}
+						<div>
+							{{if and .ProductPlan.CanCreateConfig ($.MenuNav.HasPerm "odm:product:add")}}<a class="ui button" href="{{AppSubUrl}}/odm/products/new?mode=upgrade&amp;product_id={{.ProductPlan.ProductID}}">{{svg "octicon-git-branch"}} 新建方案</a>{{end}}
+							{{if $.MenuNav.HasPerm "odm:requirement:add"}}<a class="ui button" href="{{AppSubUrl}}/odm/work-items/new?lead_id={{.Lead.ID}}&amp;inquiry=1">{{svg "octicon-checklist"}} 发起物料询价</a>{{end}}
+							<a class="ui button" href="{{AppSubUrl}}/odm/products/{{.ProductPlan.ProductID}}">{{svg "octicon-repo"}} 打开产品</a>
+						</div>
+						{{end}}
 					</div>
 					{{if not .ProductPlan.Bound}}
-						<div class="odm-empty"><div class="odm-empty-title">该线索跟进的是全新产品，尚未建仓</div><div class="odm-empty-desc">可以先登记工作事项推进打样、询价等工作；产品仓库建立后，在“编辑线索”中绑定（绑定后不可更换）。</div></div>
+						<div class="odm-empty">
+							<div class="odm-empty-title">尚未绑定产品仓库</div>
+							<div class="odm-empty-desc">新产品通过工作事项推进。建仓后在「编辑线索」绑定产品仓库；绑定后不可更换。</div>
+							{{if $.MenuNav.HasPerm "odm:requirement:add"}}<a class="ui button tw-mt-3" href="{{AppSubUrl}}/odm/work-items/new?lead_id={{.Lead.ID}}">{{svg "octicon-plus"}} 登记工作事项</a>{{end}}
+						</div>
 					{{else if not .ProductPlan.CanRead}}
-						<div class="odm-empty"><div class="odm-empty-title">{{.ProductPlan.ProductName}}</div><div class="odm-empty-desc">请联系产品负责人申请产品仓库的查看权限。</div></div>
+						<div class="odm-empty"><div class="odm-empty-title">{{.ProductPlan.ProductName}}</div><div class="odm-empty-desc">请联系产品负责人申请查看权限。</div></div>
 					{{else}}
 						<div class="tw-mb-3"><strong>{{.ProductPlan.ProductName}}</strong> <code>{{.ProductPlan.ProductCode}}</code>{{if .ProductPlan.StatusLabel}} <span class="ui mini label">{{.ProductPlan.StatusLabel}}</span>{{end}}</div>
 						{{if .ProductPlan.Versions}}
-							<div class="odm-table-wrap">
-								<table class="ui very basic table">
-									<thead><tr><th>分支</th><th>配置版本</th><th>版本名称</th><th>状态</th><th>更新时间</th></tr></thead>
-									<tbody>
-										{{range $version := .ProductPlan.Versions}}
-											<tr>
-												<td><code>{{$version.BranchName}}</code></td>
-												<td><a href="{{AppSubUrl}}/odm/products/{{$.ProductPlan.ProductID}}?version_id={{$version.ID}}">{{$version.VersionCode}}</a></td>
-												<td>{{if $version.VersionName}}{{$version.VersionName}}{{else}}—{{end}}</td>
-												<td><span class="ui mini label">{{$version.VersionStatus}}</span></td>
-												<td>{{DateUtils.AbsoluteShort $version.UpdatedAt}}</td>
-											</tr>
-										{{end}}
-									</tbody>
-								</table>
-							</div>
-						{{else}}
-							<div class="odm-empty"><div class="odm-empty-title">暂无可查看的分支或配置版本</div><div class="odm-empty-desc">产品仓库还没有版本，或你不在任何版本团队中。</div></div>
-						{{end}}
-						{{template "odm/components/list_pagination" (dict "Pager" .ListPager "Label" "产品方案分页")}}
-						<h4 class="ui dividing header tw-mt-4">正式版本与已发布价格档</h4>
-						{{if .ProductPlan.Releases}}
-							{{range $release := .ProductPlan.Releases}}
-								<div class="tw-mb-4">
-									<div><strong>{{if $release.VersionCode}}{{$release.VersionCode}}{{else}}—{{end}}{{if $release.VersionName}} · {{$release.VersionName}}{{end}}</strong> · {{$release.ReleaseVersion}} · <code>{{$release.GitTag}}</code>{{if not $release.ReleasedAt.IsZero}} · {{DateUtils.AbsoluteShort $release.ReleasedAt}}{{end}}</div>
-									<div class="text grey tw-text-sm tw-mt-1">单件成本：<strong>{{if $release.UnitCost}}{{$release.UnitCost}}{{else}}—{{end}}</strong>（发布时固化，CNY）</div>
-									{{if $release.PriceTiers}}
-										<div class="odm-table-wrap tw-mt-2">
-											<table class="ui very basic compact table">
-												<thead><tr><th>MOQ</th><th>目标毛利率</th><th>单件成本</th><th>售价</th></tr></thead>
-												<tbody>
-													{{range $tier := $release.PriceTiers}}
-														<tr><td>{{$tier.MOQ}}</td><td>{{$tier.TargetMarginPercent}}%</td><td>{{$tier.UnitCost}}</td><td><strong>{{$tier.SalePrice}}</strong></td></tr>
-													{{end}}
-												</tbody>
-											</table>
-										</div>
-									{{else}}
-										<div class="text grey tw-text-sm tw-mt-1">该正式版本没有已发布价格档。</div>
+						<div class="odm-table-wrap">
+							<table class="ui very basic compact table">
+								<thead><tr><th>方案名称</th><th>方案编号</th><th>分支</th><th>更新时间</th><th>发布记录</th></tr></thead>
+								<tbody>
+									{{range $plan := .ProductPlan.Versions}}
+									<tr>
+										<td><a href="{{AppSubUrl}}/odm/products/{{$.ProductPlan.ProductID}}?version_id={{$plan.ID}}">{{or $plan.VersionName $plan.VersionCode $plan.BranchName}}</a></td>
+										<td>{{or $plan.VersionCode "—"}}</td>
+										<td><code>{{$plan.BranchName}}</code></td>
+										<td>{{DateUtils.AbsoluteShort $plan.UpdatedAt}}</td>
+										<td><a href="{{AppSubUrl}}/odm/products/{{$.ProductPlan.ProductID}}?version_id={{$plan.ID}}&amp;tab=releases">正式版本</a></td>
+									</tr>
 									{{end}}
-								</div>
-							{{end}}
+								</tbody>
+							</table>
+						</div>
 						{{else}}
-							<div class="odm-empty"><div class="odm-empty-title">暂无已正式发布的版本</div><div class="odm-empty-desc">只展示你有权查看的配置版本上、已经正式发布的记录及其固化价格档。</div></div>
+						<div class="odm-empty"><div class="odm-empty-title">暂无可查看的方案</div><div class="odm-empty-desc">方案建在本产品仓库下；列表只显示你有权查看的方案。</div></div>
 						{{end}}
+						{{template "odm/components/list_pagination" (dict "Pager" .ListPager "Label" "方案清单分页")}}
 					{{end}}
-					{{if .ProductPlan.LegacyVersion}}<div class="text grey tw-text-xs tw-mt-3">历史产品版本：{{.ProductPlan.LegacyVersion}}（旧字段，仅保留查看）</div>{{end}}
 				</div>
 				{{end}}
 
@@ -250,58 +237,30 @@
 
 				{{if eq .ActiveTab "followups"}}
 				<div class="ui bottom attached segment" id="lead-followups">
-				<section class="odm-requirement-panel">
-					<div class="odm-panel-header">
-						<div>
-							<h2 class="odm-panel-title">进展记录</h2>
-							<div class="text grey tw-text-xs tw-mt-1">线索状态只能通过进展记录变更</div>
+					<section class="odm-requirement-panel">
+						<div class="odm-panel-header">
+							<div><h2 class="odm-panel-title">跟进记录</h2><div class="odm-project-panel-hint">供所属机会点团队同步消息，不改变线索的状态、阶段或转化概率。</div></div>
 						</div>
-					</div>
-					{{if $.MenuNav.HasPerm "odm:lead:followup-add"}}<form class="ui form odm-form odm-requirement-followup-form" method="post" action="{{AppSubUrl}}/odm/leads/{{.Lead.ID}}/followups">
-						{{.CsrfTokenHtml}}
-						{{template "odm/components/form_alerts" (dict "Error" .ErrorMsg "Hint" "线索状态只能通过进展记录变更。提交失败时，错误会显示在本页顶部，并回到此表单所在页签。")}}
-						<div class="required field">
-							<label>进展内容</label>
-							<textarea name="content" rows="4" required placeholder="记录本次推进情况、客户反馈或下一步安排"></textarea>
-						</div>
-						<div class="two fields">
-							<div class="field">
-								<label>下一步计划</label>
-								<textarea name="next_step" rows="2"></textarea>
-							</div>
-							<div class="field">
-								<label>转化概率（%）</label>
-								<input type="number" name="conversion_rate" min="0" max="100" step="1" placeholder="留空表示不修改，当前 {{.Lead.ConversionRate}}%">
-								<div class="text grey tw-text-xs tw-mt-1">填写 0 表示 0%。只有在这里或编辑线索时修改，才会回写到线索。</div>
-							</div>
-						</div>
-						<div class="two fields">
+						{{if .CanAddLeadFollowup}}
+						<form class="ui form odm-form odm-requirement-followup-form" method="post" action="{{AppSubUrl}}/odm/leads/{{.Lead.ID}}/followups">
+							{{.CsrfTokenHtml}}
 							<div class="required field">
-								<label>变更后状态</label>
-								<select name="status_after" required>
-									<option value="open" {{if eq .Lead.Status "open"}}selected{{end}}>待跟进</option>
-									<option value="in_progress" {{if eq .Lead.Status "in_progress"}}selected{{end}}>推进中</option>
-									<option value="won" {{if eq .Lead.Status "won"}}selected{{end}}>已成交</option>
-									<option value="lost" {{if eq .Lead.Status "lost"}}selected{{end}}>未成交</option>
-									<option value="cancelled" {{if eq .Lead.Status "cancelled"}}selected{{end}}>已取消</option>
-								</select>
+								<label for="odm-lead-followup-content">跟进内容</label>
+								<textarea id="odm-lead-followup-content" name="content" rows="4" required placeholder="记录客户反馈、沟通情况或想同步给团队的消息"></textarea>
 							</div>
-						</div>
-						<button class="ui primary button" type="submit">记录进展</button>
-					</form>{{end}}
-					<div class="tw-mt-4">
-						{{range .Followups}}
-							{{$author := printf "用户 #%d" .CreatedBy}}{{if .CreatedByName}}{{$author = .CreatedByName}}{{end}}
-							{{$before := .StatusBefore}}{{if .StatusBeforeLabel}}{{$before = .StatusBeforeLabel}}{{end}}
-							{{$after := .StatusAfter}}{{if .StatusAfterLabel}}{{$after = .StatusAfterLabel}}{{end}}
-							{{$conv := ""}}{{if ge .ConversionRate 0}}{{$conv = printf "%d%%" .ConversionRate}}{{end}}
-							{{template "odm/components/followup_item" (dict "Time" (DateUtils.AbsoluteShort .CreatedAt) "Author" $author "StatusText" (printf "状态：%s → %s" $before $after) "Content" .Content "NextStep" .NextStep "ConversionText" $conv)}}
-						{{else}}
-							<div class="odm-empty"><div class="odm-empty-title">暂无进展记录</div><div class="odm-empty-desc">首次跟进后，线索状态将随进展记录一起更新。</div></div>
+							<button class="ui primary button" type="submit">添加记录</button>
+						</form>
 						{{end}}
-						{{template "odm/components/list_pagination" (dict "Pager" .ListPager "Label" "进展记录分页")}}
-					</div>
-				</section>
+						<div class="tw-mt-4">
+							{{range .Followups}}
+								{{$author := printf "用户 #%d" .CreatedBy}}{{if .CreatedByName}}{{$author = .CreatedByName}}{{end}}
+								{{template "odm/components/followup_item" (dict "Time" (DateUtils.AbsoluteShort .CreatedAt) "Author" $author "Content" .Content)}}
+							{{else}}
+								<div class="odm-empty"><div class="odm-empty-title">暂无跟进记录</div></div>
+							{{end}}
+							{{template "odm/components/list_pagination" (dict "Pager" .ListPager "Label" "跟进记录分页")}}
+						</div>
+					</section>
 				</div>
 				{{end}}
 
@@ -357,7 +316,7 @@
 				<section class="ui segment odm-panel odm-requirement-panel">
 					<div class="odm-panel-header"><h2 class="odm-panel-title">线索概览</h2></div>
 					{{$planTotal := "—"}}{{if .ProductPlan.CanRead}}{{$planTotal = printf "%d" .ProductPlan.Total}}{{end}}
-					{{template "odm/components/side_row" (dict "Label" "分支 / 配置版本" "Value" $planTotal)}}
+					{{template "odm/components/side_row" (dict "Label" "方案数" "Value" $planTotal)}}
 					<div class="odm-detail-side-row odm-requirement-side-row">
 						<div class="odm-detail-side-label odm-requirement-side-label">工作事项</div>
 						<div class="odm-detail-side-value odm-requirement-side-value"><a href="{{.Link}}?tab=requirements">{{.RequirementTotal}}</a></div>
@@ -371,7 +330,7 @@
 				<section class="ui segment odm-panel odm-requirement-panel">
 					<div class="odm-panel-header"><h2 class="odm-panel-title">常用操作</h2></div>
 					<div class="odm-lead-side-actions">
-						<a class="ui fluid button" href="{{.Link}}?tab=followups">{{svg "octicon-comment"}} 记录进展</a>
+						<a class="ui fluid button" href="{{.Link}}?tab=followups">{{svg "octicon-comment"}} 查看跟进记录</a>
 						{{if .Lead.ProjectID}}<a class="ui fluid basic button tw-mt-2" href="{{AppSubUrl}}/odm/projects/{{.Lead.ProjectID}}?tab=leads">{{svg "octicon-arrow-left"}} 返回机会点</a>{{end}}
 					</div>
 				</section>
@@ -398,12 +357,6 @@
 							{{else}}<span class="ui mini label">未建仓</span><div class="text grey tw-text-xs tw-mt-1">全新产品，建仓后在“编辑线索”中绑定</div>{{end}}
 						</div>
 					</div>
-					{{if .Lead.ProductVersionID}}
-					<div class="odm-requirement-side-row">
-						<div class="odm-requirement-side-label">历史产品版本</div>
-						<div class="odm-requirement-side-value">{{if .Lead.VersionName}}{{.Lead.VersionName}}{{else if .Lead.VersionCode}}{{.Lead.VersionCode}}{{else}}#{{.Lead.ProductVersionID}}{{end}}<div class="text grey tw-text-xs tw-mt-1">旧字段，仅保留查看</div></div>
-					</div>
-					{{end}}
 					{{$owner := printf "用户 #%d" .Lead.OwnerID}}{{if .Lead.OwnerName}}{{$owner = .Lead.OwnerName}}{{end}}
 					{{template "odm/components/side_row" (dict "Label" "负责人" "Value" $owner)}}
 					{{template "odm/components/side_row" (dict "Label" "创建时间" "Value" (DateUtils.AbsoluteShort .Lead.CreatedAt))}}
