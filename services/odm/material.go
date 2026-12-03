@@ -65,7 +65,16 @@ func listMaterialsWithScope(ctx context.Context, opts odm_model.MaterialListOpti
 		return nil, 0, err
 	}
 
+	var unitLabels map[string]string
+	if len(materials) > 0 {
+		choices, err := loadDictionaryChoices(ctx, []string{quantityUnitDictionary})
+		if err != nil {
+			return nil, 0, err
+		}
+		unitLabels = quantityUnitLabels(choices[quantityUnitDictionary])
+	}
 	for _, material := range materials {
+		material.UnitLabel = unitLabels[quantityUnitKey(material.Unit)]
 		category, err := odm_model.GetCategoryByID(ctx, material.CategoryID)
 		if err != nil {
 			return nil, 0, err
@@ -210,6 +219,9 @@ func createMaterialRecord(ctx context.Context, input MaterialInput, draftKey *st
 	if err := input.Validate(true); err != nil {
 		return nil, err
 	}
+	if err := input.validateMeasurementDictionaries(ctx, nil); err != nil {
+		return nil, err
+	}
 
 	exists, err := db.GetEngine(ctx).
 		Where("material_code = ?", input.MaterialCode).
@@ -289,6 +301,9 @@ func UpdateMaterial(ctx context.Context, id int64, input MaterialInput) error {
 	input.normalize()
 
 	if err := input.Validate(false); err != nil {
+		return err
+	}
+	if err := input.validateMeasurementDictionaries(ctx, material); err != nil {
 		return err
 	}
 

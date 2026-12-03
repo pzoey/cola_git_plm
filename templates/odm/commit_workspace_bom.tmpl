@@ -44,7 +44,7 @@
 						<td><code>{{$line.MaterialCode}}</code></td>
 						<td>{{$line.MaterialName}}</td>
 						<td class="right aligned odm-workspace-bom-quantity">{{$line.Quantity}}</td>
-						<td>{{$line.Unit}}</td>
+						<td>{{or (index $.MaterialMeasurements.UnitLabels $line.Unit) $line.Unit}}</td>
 						<td>{{if $line.Remark}}{{$line.Remark}}{{else}}<span class="text grey">—</span>{{end}}</td>
 						<td>
 							{{if eq $line.PendingOperation "create"}}
@@ -68,6 +68,7 @@
 										data-material-name="{{$line.MaterialName}}"
 										data-quantity="{{$line.Quantity}}"
 										data-unit="{{$line.Unit}}"
+										data-unit-label="{{or (index $.MaterialMeasurements.UnitLabels $line.Unit) $line.Unit}}"
 										data-remark="{{$line.Remark}}">
 										{{svg "octicon-pencil"}} 修改
 									</button>
@@ -137,7 +138,7 @@
 				</div>
 				<div class="required field">
 					<label for="bom-unit">计量单位</label>
-					<input type="text" name="unit" id="bom-unit" required>
+					<select name="unit" id="bom-unit" required><option value="">请选择</option>{{range .MaterialMeasurements.Units}}<option value="{{.Value}}">{{.Label}}</option>{{end}}</select>
 				</div>
 			</div>
 
@@ -188,13 +189,13 @@
 						data-name="{{$material.MaterialName}}"
 						data-category="{{$material.CategoryName}}"
 						data-spec="{{$material.Specification}}"
-						data-unit="{{$material.Unit}}">
+						data-unit="{{index $.MaterialMeasurements.UnitCodes $material.Unit}}">
 						<td>{{template "odm/material_thumb" dict "CoverID" $material.CoverID "Name" $material.MaterialName}}</td>
 						<td><code>{{$material.MaterialCode}}</code></td>
 						<td>{{$material.MaterialName}}</td>
 						<td>{{$material.CategoryName}}</td>
 						<td>{{$material.Specification}}</td>
-						<td>{{$material.Unit}}</td>
+						<td>{{or (index $.MaterialMeasurements.UnitLabels $material.Unit) $material.Unit}}</td>
 						<td class="right aligned">
 							<button type="button" class="ui mini primary button"
 								data-action="bom-select-material">选择</button>

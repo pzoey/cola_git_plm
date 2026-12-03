@@ -55,6 +55,9 @@ func StageWorkspaceMaterial(ctx context.Context, doer *user_model.User, productI
 		return err
 	}
 	err = withWorkspaceEdit(ctx, doer, productID, versionID, expected, func(tx context.Context, w *odm_model.CommitWorkspace) error {
+		if err := input.validateMeasurementDictionaries(tx, nil); err != nil {
+			return err
+		}
 		if err := validateMaterialReferences(tx, input, 0, 0); err != nil {
 			return err
 		}

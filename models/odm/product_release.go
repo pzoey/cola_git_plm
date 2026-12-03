@@ -75,6 +75,7 @@ type ReleaseCostLine struct {
 	Quantity     string `json:"quantity"`
 	Unit         string `json:"unit"`
 	UnitPrice    string `json:"unit_price"`
+	PriceUnit    string `json:"price_unit,omitempty"`
 	LineCost     string `json:"line_cost"`
 	InquiryID    int64  `json:"inquiry_id"`
 	InquiryCode  string `json:"inquiry_code"`

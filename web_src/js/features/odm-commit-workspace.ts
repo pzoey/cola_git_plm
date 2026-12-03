@@ -14,7 +14,7 @@ export function initODMCommitWorkspace(): void {
   const materialID = document.getElementById('bom-material-id') as HTMLInputElement | null;
   const materialDisplay = document.getElementById('bom-material-display') as HTMLInputElement | null;
   const quantity = document.getElementById('bom-quantity') as HTMLInputElement | null;
-  const unit = document.getElementById('bom-unit') as HTMLInputElement | null;
+  const unit = document.getElementById('bom-unit') as HTMLSelectElement | null;
   const remark = document.getElementById('bom-remark') as HTMLTextAreaElement | null;
   const search = document.getElementById('bom-material-search') as HTMLInputElement | null;
 
@@ -39,6 +39,7 @@ export function initODMCommitWorkspace(): void {
   const updateURL = bomWorkspace.getAttribute('data-update-url')!;
 
   const openEditor = (operation: 'create' | 'update', button?: HTMLButtonElement) => {
+    unit.querySelector('[data-legacy-unit]')?.remove();
     form.reset();
 
     if (operation === 'create') {
@@ -64,7 +65,14 @@ export function initODMCommitWorkspace(): void {
         `${button.getAttribute('data-material-code')} - ${button.getAttribute('data-material-name')}`;
 
       quantity.value = button.getAttribute('data-quantity')!;
-      unit.value = button.getAttribute('data-unit')!;
+      const savedUnit = button.getAttribute('data-unit') ?? '';
+      if (savedUnit && !Array.from(unit.options).some((option) => option.value === savedUnit)) {
+        const label = button.getAttribute('data-unit-label') || savedUnit;
+        const option = new Option(`${label}（当前值）`, savedUnit);
+        option.setAttribute('data-legacy-unit', '');
+        unit.add(option);
+      }
+      unit.value = savedUnit;
       remark.value = button.getAttribute('data-remark')!;
     }
 

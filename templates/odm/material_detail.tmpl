@@ -35,7 +35,7 @@
 			<div class="odm-detail-meta" aria-label="询价概况">
 				<strong>询价概况</strong>
 				· 当前询价状态：<span class="ui basic label">{{.Material.InquiryStatusLabel}}</span>{{if ne .Material.Status "enabled"}} · <span class="ui basic label">已停用</span>{{end}}
-				· 当前有效单价：{{with .MaterialEffectiveInquiry}}{{with $.MaterialEffectiveQuote}}<strong>{{.Price}} {{.Currency}}</strong>（{{.SupplierName}}）{{end}} 来源询价单 <a href="{{AppSubUrl}}/odm/inquiries/{{.ID}}">{{.InquiryCode}}</a>{{else}}<span class="text grey">暂无已完成的有效单价</span>{{end}}
+				· 当前有效单价：{{with .MaterialEffectiveInquiry}}{{with $.MaterialEffectiveQuote}}<strong>{{.Price}} {{.Currency}}{{if .PriceUnit}} / {{or (index $.QuantityUnitLabels .PriceUnit) .PriceUnit}}{{else}}（计价单位未登记）{{end}}</strong>（{{.SupplierName}}）{{end}} 来源询价单 <a href="{{AppSubUrl}}/odm/inquiries/{{.ID}}">{{.InquiryCode}}</a>{{else}}<span class="text grey">暂无已完成的有效单价</span>{{end}}
 				· 进行中的询价单：{{with .MaterialOpenInquiry}}<a href="{{AppSubUrl}}/odm/inquiries/{{.ID}}">{{.InquiryCode}}</a>{{else}}<span class="text grey">无</span>{{end}}
 			</div>
 		</div>
@@ -161,7 +161,7 @@
 					<div class="odm-detail-side-row"><div class="odm-detail-side-label">物料分类负责人</div><div class="odm-detail-side-value">{{if and .MaterialCategoryOwner .MaterialCategoryOwner.Configured}}<strong>{{.MaterialCategoryOwner.DisplayName}}</strong>{{else}}<span class="text grey">待配置</span>{{end}}</div></div><div class="odm-detail-side-row"><div class="odm-detail-side-label">型号</div><div class="odm-detail-side-value">{{.Material.Model}}</div></div><div class="odm-detail-side-row"><div class="odm-detail-side-label">制造商</div><div class="odm-detail-side-value">{{.Material.Manufacturer}}</div></div>
  {{if $.MenuNav.HasPerm "odm:material:inquiry-status"}}<form class="ui form" method="post" action="{{AppSubUrl}}/odm/materials/{{.Material.ID}}/inquiry-status">{{.CsrfTokenHtml}}<label>物料询价状态</label><select name="inquiry_status"><option value="pending" {{if eq .Material.InquiryStatus "pending"}}selected{{end}}>未询价</option><option value="processing" {{if eq .Material.InquiryStatus "processing"}}selected{{end}}>询价中</option><option value="completed" {{if eq .Material.InquiryStatus "completed"}}selected{{end}}>已完成</option></select><button class="ui tiny button" type="submit">保存状态</button></form>{{end}}
 {{template "odm/components/side_row" (dict "Label" "规格" "Value" .Material.Specification "Empty" "未填写")}}
-					{{template "odm/components/side_row" (dict "Label" "单位" "Value" .Material.Unit "Empty" "未填写")}}
+					{{template "odm/components/side_row" (dict "Label" "单位" "Value" (or (index .QuantityUnitLabels .Material.Unit) .Material.Unit) "Empty" "未填写")}}
 					{{template "odm/components/side_row" (dict "Label" "供应商" "Value" .Material.SupplierName "Empty" "未填写")}}
 					{{template "odm/components/side_row" (dict "Label" "供应商物料编码" "Value" .Material.SupplierMaterialCode "Empty" "未填写")}}
 					{{template "odm/components/side_row" (dict "Label" "品牌" "Value" .Material.Brand "Empty" "未填写")}}
@@ -177,7 +177,7 @@
 					</div>
 					<div class="odm-detail-side-row">
 						<div class="odm-detail-side-label">最小采购量</div>
-						<div class="odm-detail-side-value">{{if gt .Material.MinPurchaseQty 0.0}}<strong>{{.Material.MinPurchaseQty}}{{if .Material.Unit}} {{.Material.Unit}}{{end}}</strong>{{else}}<span class="text grey">未填写</span>{{end}}</div>
+						<div class="odm-detail-side-value">{{if gt .Material.MinPurchaseQty 0.0}}<strong>{{.Material.MinPurchaseQty}}{{if .Material.Unit}} {{or (index .QuantityUnitLabels .Material.Unit) .Material.Unit}}{{end}}</strong>{{else}}<span class="text grey">未填写</span>{{end}}</div>
 					</div>
 					{{end}}
 					{{if and .MaterialExtView (gt .MaterialExtView.SchemaVersion 0)}}

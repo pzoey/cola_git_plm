@@ -15,7 +15,7 @@ import (
 )
 
 // releaseCostFormula describes how the frozen amounts were calculated.
-const releaseCostFormula = "单件成本 = Σ(正式 BOM 用量 × 物料有效单价，取自已完成询价单选定报价)；售价 = 单件成本 ÷ (1 − 目标毛利率)；CNY，显示与存储保留 6 位小数"
+const releaseCostFormula = "单件成本 = Σ(换算到报价计价单位的正式 BOM 用量 × 物料有效单价，取自已完成询价单选定报价)；售价 = 单件成本 ÷ (1 − 目标毛利率)；CNY，显示与存储保留 6 位小数"
 
 // buildReleaseCost is the formal release cost gate (T11). It refuses when the
 // BOM is empty, any BOM material lacks a usable effective unit price (and lists
@@ -69,6 +69,7 @@ func buildReleaseCost(ctx context.Context, versionID int64) (string, string, []*
 			Quantity:     line.Quantity,
 			Unit:         line.Unit,
 			UnitPrice:    line.UnitPrice,
+			PriceUnit:    line.PriceUnit,
 			LineCost:     line.LineCost,
 			InquiryID:    line.InquiryID,
 			InquiryCode:  line.InquiryCode,

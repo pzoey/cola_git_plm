@@ -189,8 +189,10 @@ func createBOMLineChange(
 		return fmt.Errorf("停用物料不能用于新增BOM")
 	}
 
-	// 新增时使用物料主数据中的计量单位。
-	input.Unit = material.Unit
+	input.Unit, err = validateBOMUnit(ctx, input.Unit, "")
+	if err != nil {
+		return err
+	}
 
 	lines, err := ListBOMLines(ctx, productVersionID, workspace.WorkspaceUUID)
 	if err != nil {
@@ -252,6 +254,11 @@ func updateBOMLineChange(
 	}
 
 	if err := normalizeBOMLineInput(&input); err != nil {
+		return err
+	}
+
+	input.Unit, err = validateBOMUnit(ctx, input.Unit, formal.Unit)
+	if err != nil {
 		return err
 	}
 

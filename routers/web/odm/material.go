@@ -84,6 +84,15 @@ func loadMaterialEditData(
 		}
 	}
 
+	var unit, currency string
+	if material != nil {
+		unit, currency = material.Unit, material.Currency
+	}
+	measurement, err := odm_service.MaterialMeasurementOptions(ctx, unit, currency)
+	if err != nil {
+		return err
+	}
+	ctx.Data["MaterialMeasurements"] = measurement
 	ctx.Data["Categories"] = categories
 	ctx.Data["Suppliers"] = suppliers
 

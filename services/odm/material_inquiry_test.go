@@ -26,8 +26,13 @@ import (
 
 func materialInputForTest(t *testing.T, code string) MaterialInput {
 	t.Helper()
+	installLock := setting.InstallLock
+	setting.InstallLock = true
+	err := InitializeDictionaries(t.Context())
+	setting.InstallLock = installLock
+	require.NoError(t, err)
 	cat := &odm_model.Category{Name: "询价物料分类", CategoryType: odm_model.CategoryTypeMaterial, Status: "enabled"}
-	_, err := db.GetEngine(t.Context()).Insert(cat)
+	_, err = db.GetEngine(t.Context()).Insert(cat)
 	require.NoError(t, err)
 	return MaterialInput{MaterialCode: code, MaterialName: "测试物料", CategoryID: cat.ID, Unit: "个", Model: "M1", Manufacturer: "制造商", Status: "enabled"}
 }
@@ -57,7 +62,7 @@ func TestMaterialInquiryHistoryAndAtomicBatch(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, inq.Quotes, 2)
 	require.Len(t, inq.Attachments, 1)
-	quote := MaterialQuoteInput{Price: "12.123456", Currency: "CNY", QuoteDate: "2026-11-24", ValidUntil: "2026-12-31"}
+	quote := MaterialQuoteInput{Price: "12.123456", Currency: "CNY", PriceUnit: "piece", QuoteDate: time.Now().Format("2006-01-02"), ValidUntil: time.Now().AddDate(0, 0, 30).Format("2006-01-02")}
 	require.NoError(t, RecordMaterialQuote(ctx, doer, inq.ID, s1.ID, quote, requirementTestFiles(t, "quote.pdf")))
 	quote.Price = "11.000001"
 	require.NoError(t, RecordMaterialQuote(ctx, doer, inq.ID, s1.ID, quote, nil))
@@ -80,6 +85,7 @@ func TestMaterialInquiryHistoryAndAtomicBatch(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, inq.Latest, 1, "only suppliers that quoted are compared")
 	require.Equal(t, "11.000001", inq.Latest[0].Price)
+	require.Equal(t, "piece", inq.Latest[0].PriceUnit)
 	require.ErrorContains(t, SetInquiryEffectiveQuote(ctx, doer, inq.ID, history[0].Quotes[1].ID), "最新的一次报价")
 	require.NoError(t, SetInquiryEffectiveQuote(ctx, doer, inq.ID, inq.Latest[0].ID))
 	require.NoError(t, ChangeInquiryStatus(ctx, doer, inq.ID, "completed"))
@@ -87,6 +93,12 @@ func TestMaterialInquiryHistoryAndAtomicBatch(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "completed", m.InquiryStatus, "the material follows its inquiry")
 	require.NoError(t, ChangeInquiryStatus(ctx, doer, inq.ID, "processing"))
+	quote.PriceUnit = "kilogram"
+	require.NoError(t, RecordMaterialQuote(ctx, doer, inq.ID, s1.ID, quote, nil))
+	inq, err = GetMaterialInquiry(ctx, doer, inq.ID)
+	require.NoError(t, err)
+	require.Zero(t, inq.EffectiveQuoteID)
+	require.Equal(t, "kilogram", inq.Latest[0].PriceUnit)
 	history, err = ListMaterialInquiries(ctx, doer, m.ID)
 	require.NoError(t, err)
 	require.NoError(t, SetMaterialInquiryStatus(ctx, doer, m.ID, "completed"))

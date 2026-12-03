@@ -193,6 +193,15 @@ func ProductDetail(ctx *context.Context) {
 		ctx.Data["CanManageProductTeam"] = odm_service.EnsureUserCanManageProductTeam(ctx, ctx.Doer, currentVersion.ID) == nil
 	}
 
+	if currentVersion != nil && (activeTab == "bom" || activeTab == "cost" || activeTab == "releases") {
+		measurement, err := odm_service.MaterialMeasurementOptions(ctx, "", "")
+		if err != nil {
+			ctx.ServerErrorAuto(err)
+			return
+		}
+		ctx.Data["QuantityUnitLabels"] = measurement.UnitLabels
+	}
+
 	if activeTab == "bom" && currentVersion != nil {
 		workspace, _, err := odm_service.GetCommitWorkspaceChanges(
 			ctx,

@@ -71,6 +71,12 @@ func FrontMaterialDetail(ctx *context.Context) {
 		ctx.ServerErrorAuto(err)
 		return
 	}
+	measurement, err := odm_service.MaterialMeasurementOptions(ctx, "", "")
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+	ctx.Data["QuantityUnitLabels"] = measurement.UnitLabels
 	ctx.Data["Title"] = material.MaterialName
 	ctx.Data["Material"] = material
 	ctx.Data["Participations"], ctx.Data["ParticipationPager"] = paginateList(ctx, "material_detail", "participation_page", participations)

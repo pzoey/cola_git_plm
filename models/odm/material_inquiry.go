@@ -69,6 +69,7 @@ type MaterialInquirySupplier struct {
 	SupplierName string                `xorm:"VARCHAR(255) NOT NULL"`
 	Price        string                `xorm:"DECIMAL(18,6)"`
 	Currency     string                `xorm:"VARCHAR(10)"`
+	PriceUnit    string                `xorm:"VARCHAR(30) NOT NULL DEFAULT ''"`
 	QuoteDate    string                `xorm:"VARCHAR(10)"`
 	ValidUntil   string                `xorm:"VARCHAR(10)"`
 	Remark       string                `xorm:"TEXT"`

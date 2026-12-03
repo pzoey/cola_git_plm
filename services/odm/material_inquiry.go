@@ -167,7 +167,7 @@ func sortInquiryInputs(inputs []MaterialInquiryInput) {
 	sort.Slice(inputs, func(i, j int) bool { return inputs[i].MaterialID < inputs[j].MaterialID })
 }
 
-type MaterialQuoteInput struct{ Price, Currency, QuoteDate, ValidUntil, Remark string }
+type MaterialQuoteInput struct{ Price, Currency, PriceUnit, QuoteDate, ValidUntil, Remark string }
 
 var inquiryPricePattern = regexp.MustCompile(`^(0|[1-9][0-9]{0,11})(\.[0-9]{1,6})?$`)
 var inquiryCurrencyPattern = regexp.MustCompile(`^[A-Z]{3,10}$`)
@@ -195,6 +195,18 @@ func RecordMaterialQuote(ctx context.Context, doer *user_model.User, inquiryID, 
 		if inquiry.Status != "processing" {
 			return fmt.Errorf("已完成询价不能录入报价，请先重新开启")
 		}
+		choices, err := loadDictionaryChoices(tx, []string{currencyDictionary, quantityUnitDictionary})
+		if err != nil {
+			return err
+		}
+		input.Currency, err = activeDictionaryCode(choices[currencyDictionary], input.Currency, "", "报价币种", 10)
+		if err != nil {
+			return err
+		}
+		input.PriceUnit, err = activeDictionaryCode(choices[quantityUnitDictionary], strings.TrimSpace(input.PriceUnit), "", "报价计价单位", 30)
+		if err != nil {
+			return err
+		}
 		prior := new(odm_model.MaterialInquirySupplier)
 		ok, err := db.GetEngine(tx).Where("inquiry_id = ? AND supplier_id = ?", inquiryID, supplierID).Desc("revision").Get(prior)
 		if err != nil {
@@ -203,14 +215,14 @@ func RecordMaterialQuote(ctx context.Context, doer *user_model.User, inquiryID, 
 		if !ok {
 			return fmt.Errorf("供应商不属于本询价单")
 		}
-		quote := &odm_model.MaterialInquirySupplier{InquiryID: inquiryID, SupplierID: supplierID, SupplierName: prior.SupplierName, Revision: prior.Revision + 1, Price: input.Price, Currency: input.Currency, QuoteDate: input.QuoteDate, ValidUntil: input.ValidUntil, Remark: input.Remark, CreatedBy: doer.ID}
+		quote := &odm_model.MaterialInquirySupplier{InquiryID: inquiryID, SupplierID: supplierID, SupplierName: prior.SupplierName, Revision: prior.Revision + 1, Price: input.Price, Currency: input.Currency, PriceUnit: input.PriceUnit, QuoteDate: input.QuoteDate, ValidUntil: input.ValidUntil, Remark: input.Remark, CreatedBy: doer.ID}
 		if _, err = db.GetEngine(tx).Insert(quote); err != nil {
 			return err
 		}
 		// A new revision of the supplier whose quote was chosen supersedes
 		// it: the effective unit price has to be chosen again.
 		if inquiry.Effective != nil && inquiry.Effective.SupplierID == supplierID {
-			if _, err = db.GetEngine(tx).Table("odm_material_inquiry").ID(inquiryID).Update(map[string]any{"effective_quote_id": 0}); err != nil {
+			if _, err = db.GetEngine(tx).ID(inquiryID).Cols("effective_quote_id").Update(&odm_model.MaterialInquiry{}); err != nil {
 				return err
 			}
 		}
@@ -306,6 +318,9 @@ func ChangeInquiryStatus(ctx context.Context, doer *user_model.User, id int64, s
 		if status == odm_model.MaterialInquiryCompleted && item.Effective == nil {
 			return fmt.Errorf("请先选定有效单价，再完成询价单")
 		}
+		if status == odm_model.MaterialInquiryCompleted && strings.TrimSpace(item.Effective.PriceUnit) == "" {
+			return fmt.Errorf("有效报价未登记计价单位，请录入报价修订并重新选定")
+		}
 		if status == odm_model.MaterialInquiryProcessing && item.Status != odm_model.MaterialInquiryProcessing {
 			if err = ensureNoOtherProcessingInquiry(tx, item.MaterialID, item.ID); err != nil {
 				return err
@@ -345,6 +360,9 @@ func compareInquiryQuotes(quotes []*odm_model.MaterialInquirySupplier, effective
 		if latest[i].Currency != latest[j].Currency {
 			return latest[i].Currency < latest[j].Currency
 		}
+		if latest[i].PriceUnit != latest[j].PriceUnit {
+			return latest[i].PriceUnit < latest[j].PriceUnit
+		}
 		if a != b {
 			return a < b
 		}
@@ -383,6 +401,9 @@ func SetInquiryEffectiveQuote(ctx context.Context, doer *user_model.User, inquir
 		}
 		if chosen == nil {
 			return fmt.Errorf("只能选择各供应商最新的一次报价作为有效单价")
+		}
+		if strings.TrimSpace(chosen.PriceUnit) == "" {
+			return fmt.Errorf("这次报价未登记计价单位，请录入一条带计价单位的报价修订")
 		}
 		if chosen.Currency != effectiveQuoteCurrency {
 			return fmt.Errorf("有效单价须为 %s 报价", effectiveQuoteCurrency)

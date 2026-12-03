@@ -7,7 +7,7 @@
 		</div>
 	</h3>
 	<div class="ui info message">
-		成本统一按 CNY 计算：正式 BOM 用量 × 物料有效单价。有效单价取自该物料最近一张已完成询价单选定的报价，不读取物料主数据的采购价。人工、加工等费用请作为 BOM 物料维护。售价由系统按「单件成本 ÷ (1 − 目标毛利率)」计算，不能手工录入。
+		成本统一按 CNY 计算：正式 BOM 用量换算到报价计价单位后 × 物料有效单价。有效单价取自该物料最近一张已完成询价单选定的报价，不读取物料主数据的采购价。人工、加工等费用请作为 BOM 物料维护。售价由系统按「单件成本 ÷ (1 − 目标毛利率)」计算，不能手工录入。
 	</div>
 
 	{{if $cost.Frozen}}
@@ -56,8 +56,8 @@
 					<td><code>{{.MaterialCode}}</code></td>
 					<td><a href="{{AppSubUrl}}/odm/materials/{{.MaterialID}}">{{if .MaterialName}}{{.MaterialName}}{{else}}#{{.MaterialID}}{{end}}</a></td>
 					<td>{{.Quantity}}</td>
-					<td>{{.Unit}}</td>
-					<td>{{if .UnitPrice}}{{.UnitPrice}}{{else}}—{{end}}</td>
+					<td>{{or (index $.QuantityUnitLabels .Unit) .Unit}}</td>
+					<td>{{if .UnitPrice}}{{.UnitPrice}}{{if .PriceUnit}} / {{or (index $.QuantityUnitLabels .PriceUnit) .PriceUnit}}{{end}}{{else}}—{{end}}</td>
 					<td>
 						{{if .InquiryID}}
 							<a href="{{AppSubUrl}}/odm/inquiries/{{.InquiryID}}?from=product&amp;product_id={{$.Product.ID}}&amp;version_id={{$.CurrentVersionID}}&amp;tab=cost">{{.InquiryCode}}</a>

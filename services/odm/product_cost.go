@@ -39,6 +39,7 @@ type BOMCostLine struct {
 	QuoteDate    string
 	ValidUntil   string
 	UnitPrice    string
+	PriceUnit    string
 	LineCost     string
 
 	// A processing inquiry of the material, when there is one.
@@ -193,6 +194,7 @@ func calculateVersionCost(ctx context.Context, versionID int64) (*ProductVersion
 		default:
 			line.InquiryID, line.InquiryCode, line.QuoteID = inquiry.ID, inquiry.InquiryCode, quote.ID
 			line.SupplierName, line.QuoteDate, line.ValidUntil = quote.SupplierName, quote.QuoteDate, quote.ValidUntil
+			line.PriceUnit = quote.PriceUnit
 			price, pok := new(big.Rat).SetString(strings.TrimSpace(quote.Price))
 			switch {
 			case quote.Currency != effectiveQuoteCurrency:
@@ -204,9 +206,17 @@ func calculateVersionCost(ctx context.Context, versionID int64) (*ProductVersion
 				line.Problem = "有效单价已过有效期（" + quote.ValidUntil + "）"
 			default:
 				line.UnitPrice = formatCostRat(price)
-				lineCost := new(big.Rat).Mul(quantity, price)
-				line.LineCost = formatCostRat(lineCost)
-				total.Add(total, lineCost)
+				pricedQuantity, compatible := quantityInPriceUnit(quantity, b.Unit, quote.PriceUnit)
+				switch {
+				case strings.TrimSpace(quote.PriceUnit) == "":
+					line.Problem = "历史有效报价缺少计价单位，请录入带计价单位的报价修订"
+				case !compatible:
+					line.Problem = fmt.Sprintf("BOM 单位 %s 与报价计价单位 %s 无法换算", b.Unit, quote.PriceUnit)
+				default:
+					lineCost := new(big.Rat).Mul(pricedQuantity, price)
+					line.LineCost = formatCostRat(lineCost)
+					total.Add(total, lineCost)
+				}
 			}
 		}
 		if line.Problem != "" {

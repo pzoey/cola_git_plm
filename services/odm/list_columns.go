@@ -272,7 +272,13 @@ func init() {
 		&ListColumn{Key: "thumb", Label: "图片", Default: true},
 		&ListColumn{Key: "category", Field: "category_id", Label: "分类", Default: true, Text: func(r any) string { return r.(*odm_model.Material).CategoryName }},
 		&ListColumn{Key: "spec", Field: "specification", Label: "规格", Default: true, Text: func(r any) string { return strings.TrimSpace(r.(*odm_model.Material).Specification) }},
-		&ListColumn{Key: "unit", Field: "unit", Label: "单位", Default: true, Text: func(r any) string { return strings.TrimSpace(r.(*odm_model.Material).Unit) }},
+		&ListColumn{Key: "unit", FilterType: odm_model.ColumnFieldEnum, Filter: materialUnitFilter, FilterOptions: materialUnitFilterOptions, Label: "单位", Default: true, Text: func(r any) string {
+			material := r.(*odm_model.Material)
+			if material.UnitLabel != "" {
+				return material.UnitLabel
+			}
+			return strings.TrimSpace(material.Unit)
+		}},
 		&ListColumn{Key: "inquiry", Field: "inquiry_status", Label: "询价状态", Default: true, Text: func(r any) string { return r.(*odm_model.Material).InquiryStatusLabel() }},
 		&ListColumn{Key: "brand", Field: "brand", Label: "品牌", Text: func(r any) string { return strings.TrimSpace(r.(*odm_model.Material).Brand) }},
 		&ListColumn{Key: "model", Field: "model", Label: "型号", Text: func(r any) string { return strings.TrimSpace(r.(*odm_model.Material).Model) }},

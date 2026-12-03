@@ -251,6 +251,13 @@ func MaterialInquiryDetail(ctx *context.Context) {
 		ctx.ServerErrorAuto(err)
 		return
 	}
+	measurement, err := odm_service.MaterialMeasurementOptions(ctx, "", "")
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+	ctx.Data["MaterialMeasurements"] = measurement
+	ctx.Data["QuantityUnitLabels"] = measurement.UnitLabels
 	ctx.Data["Suppliers"] = suppliers
 	ctx.Data["Title"] = inquiry.Subject
 	ctx.Data["Inquiry"] = inquiry
@@ -284,7 +291,7 @@ func MaterialQuoteCreate(ctx *context.Context) {
 		return
 	}
 	id := ctx.PathParamInt64("inquiryID")
-	err := odm_service.RecordMaterialQuote(ctx, ctx.Doer, id, ctx.PathParamInt64("supplierID"), odm_service.MaterialQuoteInput{Price: ctx.FormTrim("price"), Currency: ctx.FormTrim("currency"), QuoteDate: ctx.FormTrim("quote_date"), ValidUntil: ctx.FormTrim("valid_until"), Remark: ctx.FormString("remark")}, files)
+	err := odm_service.RecordMaterialQuote(ctx, ctx.Doer, id, ctx.PathParamInt64("supplierID"), odm_service.MaterialQuoteInput{Price: ctx.FormTrim("price"), Currency: ctx.FormTrim("currency"), PriceUnit: ctx.FormTrim("price_unit"), QuoteDate: ctx.FormTrim("quote_date"), ValidUntil: ctx.FormTrim("valid_until"), Remark: ctx.FormString("remark")}, files)
 	if err != nil {
 		ctx.Flash.Error(err.Error())
 	}

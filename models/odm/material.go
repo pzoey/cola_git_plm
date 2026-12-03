@@ -51,6 +51,7 @@ type Material struct {
 	UpdatedAt time.Time `xorm:"updated"`
 
 	CategoryName string `xorm:"-"`
+	UnitLabel    string `xorm:"-" json:"-"`
 	SupplierName string `xorm:"-"`
 	// CoverID is the resolved cover image (attachment ID) shown in lists and
 	// pickers; 0 when the material has no usable image.

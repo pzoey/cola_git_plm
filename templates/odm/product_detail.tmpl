@@ -527,7 +527,7 @@
                             <td><code>{{.MaterialCode}}</code></td>
                             <td>{{.MaterialName}}</td>
                             <td>{{.Quantity}}</td>
-                            <td>{{.Unit}}</td>
+                            <td>{{or (index $.QuantityUnitLabels .Unit) .Unit}}</td>
                             <td>{{.Remark}}</td>
                             <td>
                                 {{if eq .PendingOperation "create"}}
@@ -657,8 +657,8 @@
                                                         {{range .CostLines}}
                                                             <tr>
                                                                 <td>{{.MaterialName}} <code>{{.MaterialCode}}</code></td>
-                                                                <td>{{.Quantity}} {{.Unit}}</td>
-                                                                <td>{{.UnitPrice}}</td>
+                                                                <td>{{.Quantity}} {{or (index $.QuantityUnitLabels .Unit) .Unit}}</td>
+                                                                <td>{{.UnitPrice}}{{if .PriceUnit}} / {{or (index $.QuantityUnitLabels .PriceUnit) .PriceUnit}}{{end}}</td>
                                                                 <td>{{.LineCost}}</td>
                                                                 <td>{{if .InquiryID}}<a href="{{AppSubUrl}}/odm/inquiries/{{.InquiryID}}?from=product&amp;product_id={{$.Product.ID}}&amp;version_id={{$.CurrentVersionID}}&amp;tab=releases">{{.InquiryCode}}</a> <span class="text grey tw-text-sm">{{.SupplierName}}{{if .QuoteDate}} · {{.QuoteDate}}{{end}}</span>{{end}}</td>
                                                             </tr>

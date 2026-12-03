@@ -230,6 +230,12 @@ func CommitWorkspace(ctx *context.Context) {
 		return
 	}
 
+	measurement, err := odm_service.MaterialMeasurementOptions(ctx, "", "")
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+	ctx.Data["MaterialMeasurements"] = measurement
 	ctx.Data["BOMLines"] = bomLines
 	ctx.Data["BOMRows"], ctx.Data["BOMPager"] = paginateList(ctx, "commit_workspace", "bom_page", bomLines)
 	ctx.Data["BOMMaterials"] = materials

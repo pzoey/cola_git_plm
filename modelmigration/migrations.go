@@ -536,6 +536,7 @@ func prepareMigrationTasks() []*migration {
 		newMigration(456, "Add ODM packing tasks", v30.AddODMPackingTasks),
 		newMigration(457, "Allow repacking returned ODM products", v30.AllowODMPackingProductReuse),
 		newMigration(458, "Add ODM dictionaries and customer profile fields", v30.AddODMDictionaries),
+		newMigration(459, "Add ODM material quote price unit", v30.AddODMMaterialQuoteUnit),
 	}
 	return preparedMigrations
 }
