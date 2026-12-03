@@ -50,7 +50,7 @@
 		return new Promise((resolve, reject) => {
 			const success = (result) => {
 				const code = typeof result === 'string' ? result : result?.text;
-				if (typeof code === 'string' && code.trim()) resolve(code);
+				if (typeof code === 'string' && code.length > 0) resolve(code);
 				else reject(new Error('没有读到编码，请重新扫码。'));
 			};
 			const fail = (error) => {

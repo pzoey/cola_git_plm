@@ -166,6 +166,14 @@ func PackingManagementWrite(ctx *context.Context) {
 	case "load":
 		err = odm_service.AddPackingChild(ctx, taskID, id, ctx.Doer.ID, code)
 	case "return":
+		if productID := ctx.FormInt64("product_id"); productID > 0 {
+			var product *odm_service.PackingRow
+			product, err = odm_service.PackingDetail(ctx, productID)
+			if err != nil {
+				break
+			}
+			code = product.Code
+		}
 		err = odm_service.ReturnPackingProduct(ctx, taskID, id, ctx.Doer.ID, code)
 	default:
 		ctx.HTTPError(http.StatusBadRequest)

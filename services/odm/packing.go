@@ -216,12 +216,24 @@ func DeletePackingTask(ctx context.Context, id int64) error {
 	})
 }
 
-func packingCode(input string) (code, hash string, err error) {
-	code = strings.TrimSpace(input)
-	if code == "" || !utf8.ValidString(code) || utf8.RuneCountInString(code) > 512 || strings.ContainsFunc(code, unicode.IsControl) {
-		return "", "", packingError("请扫描有效编码，最多 512 个字符")
+func packingCode(input string, product bool) (code, hash string, err error) {
+	code = input
+	if !product {
+		code = strings.TrimSpace(code)
+		if strings.ContainsFunc(code, unicode.IsControl) {
+			return "", "", packingError("容器编码不能包含控制字符")
+		}
 	}
-	// The scan payload is case sensitive on every database collation.
+	if code == "" {
+		return "", "", packingError("没有读到编码，请重新扫码")
+	}
+	if !utf8.ValidString(code) {
+		return "", "", packingError("扫码内容不是有效的 UTF-8 文本")
+	}
+	if utf8.RuneCountInString(code) > 512 {
+		return "", "", packingError("扫码内容超过 512 个字符")
+	}
+	// Product QR codes use the exact payload, including whitespace and separators.
 	return code, fmt.Sprintf("%x", sha256.Sum256([]byte(code))), nil
 }
 
@@ -247,18 +259,25 @@ func packingUnitByID(ctx context.Context, id int64) (*odm_model.PackingUnit, err
 }
 
 func LookupPackingUnit(ctx context.Context, input string) (*odm_model.PackingUnit, error) {
-	_, hash, err := packingCode(input)
-	if err != nil {
-		return nil, err
+	_, hash, codeErr := packingCode(input, true)
+	if codeErr == nil {
+		unit, err := packingUnitByHash(ctx, hash)
+		if unit != nil || err != nil {
+			return unit, err
+		}
 	}
-	unit, err := packingUnitByHash(ctx, hash)
-	if err != nil {
-		return nil, err
+	if strings.TrimSpace(input) != input {
+		if _, hash, err := packingCode(input, false); err == nil {
+			unit, err := packingUnitByHash(ctx, hash)
+			if err != nil || (unit != nil && unit.Kind != PackingProduct) {
+				return unit, err
+			}
+		}
 	}
-	if unit == nil {
-		return nil, &PackingError{Message: "查无此编码", NotFound: true}
+	if codeErr != nil {
+		return nil, codeErr
 	}
-	return unit, nil
+	return nil, &PackingError{Message: "查无此编码", NotFound: true}
 }
 
 // OpenPackingContainer retrieves or registers a container within the selected task.
@@ -266,7 +285,7 @@ func OpenPackingContainer(ctx context.Context, kind, input string, taskID int64)
 	if packingChildKind(kind) == "" {
 		return nil, packingError("请选择容器类型")
 	}
-	code, hash, err := packingCode(input)
+	code, hash, err := packingCode(input, false)
 	if err != nil {
 		return nil, err
 	}
@@ -308,10 +327,6 @@ func packingChildCount(ctx context.Context, parentID int64, activeOnly bool) (in
 }
 
 func AddPackingChild(ctx context.Context, taskID, parentID, actorID int64, input string) error {
-	code, hash, err := packingCode(input)
-	if err != nil {
-		return err
-	}
 	return packingWrite(ctx, func(ctx context.Context) error {
 		parent, err := packingUnitByID(ctx, parentID)
 		if err != nil {
@@ -323,6 +338,10 @@ func AddPackingChild(ctx context.Context, taskID, parentID, actorID int64, input
 		kind := packingChildKind(parent.Kind)
 		if kind == "" {
 			return packingError("产品码不能作为容器")
+		}
+		code, hash, err := packingCode(input, kind == PackingProduct)
+		if err != nil {
+			return err
 		}
 		child, err := packingUnitByHash(ctx, hash)
 		if err != nil {

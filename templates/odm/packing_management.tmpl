@@ -183,7 +183,7 @@
 						{{template "odm/packing_management/write_context" .Root}}
 						<input type="hidden" name="unit_id" value="{{$unit.ParentID}}">
 						<input type="hidden" name="task_id" value="{{$unit.TaskID}}">
-						<input type="hidden" name="code" value="{{$unit.Code}}">
+						<input type="hidden" name="product_id" value="{{$unit.ID}}">
 						<button type="submit" name="action" value="return" class="ui red basic button">标记退货</button>
 					</form>
 				{{end}}
