@@ -41,6 +41,11 @@ type DingTalkTaskNoticeInput struct {
 // business error: the caller must invoke this after the business transaction
 // has committed.
 func EnqueueDingTalkTaskNotice(ctx context.Context, input DingTalkTaskNoticeInput) error {
+	if enabled, err := setting.DingTalkTaskNotificationsEnabled(); err != nil {
+		return fmt.Errorf("读取 ColaFlow 钉钉通知配置失败：%w", err)
+	} else if !enabled {
+		return nil
+	}
 	eventType := strings.TrimSpace(input.EventType)
 	if eventType != odm_model.DingTalkNoticeEventReleased &&
 		eventType != odm_model.DingTalkNoticeEventReassigned &&
@@ -218,6 +223,11 @@ func compactNoticeReason(detail string) string {
 // DispatchDueDingTalkNotices sends pending notices and failed notices whose
 // automatic retry time has come. It is used by the cron task.
 func DispatchDueDingTalkNotices(ctx context.Context, limit int) (int, error) {
+	if enabled, err := setting.DingTalkTaskNotificationsEnabled(); err != nil {
+		return 0, fmt.Errorf("读取 ColaFlow 钉钉通知配置失败：%w", err)
+	} else if !enabled {
+		return 0, nil
+	}
 	if limit <= 0 {
 		limit = 50
 	}
@@ -249,6 +259,11 @@ func ListDingTalkNoticeReviews(ctx context.Context, page, pageSize int) ([]*odm_
 // RetryDingTalkNotice is the manual retry from the DingTalk integration page.
 // Failed and skipped records may be retried; a successful send is not sent again.
 func RetryDingTalkNotice(ctx context.Context, doer *user_model.User, noticeID int64) (*odm_model.DingTalkNotice, error) {
+	if enabled, err := setting.DingTalkTaskNotificationsEnabled(); err != nil {
+		return nil, fmt.Errorf("读取 ColaFlow 钉钉通知配置失败：%w", err)
+	} else if !enabled {
+		return nil, fmt.Errorf("钉钉工作通知开关已关闭，请先开启后再重试")
+	}
 	if doer == nil || doer.ID <= 0 {
 		return nil, fmt.Errorf("当前用户无效")
 	}
