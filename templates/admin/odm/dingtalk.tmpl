@@ -26,7 +26,7 @@
 		<h2 class="ui small header">钉钉工作通知</h2>
 		<p>此开关独立控制 ColaFlow 工作任务事件是否发送到钉钉，不影响钉钉登录、通讯录同步及系统站内通知。默认关闭。</p>
 		<form method="post" action="{{AppSubUrl}}/-/admin/odm/dingtalk/task-notifications" class="ui form">
-			{{.CsrfTokenHtml}}
+			{{$.CsrfTokenHtml}}
 			<div class="field">
 				<div class="ui checkbox">
 					<input type="checkbox" name="enabled" value="true" {{if .DingTalkTaskNoticeEnabled}}checked{{end}}>
