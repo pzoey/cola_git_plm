@@ -72,66 +72,6 @@ func TaskNew(ctx *context.Context) {
 		return
 	}
 	ctx.Redirect(fmt.Sprintf("%s/odm/work-items/%d?tab=tasks", setting.AppSubURL, requirementID))
-	return
-/*
-	if err := loadTaskFormOptions(ctx); err != nil {
-		ctx.ServerErrorAuto(err)
-		return
-	}
-
-	for _, field := range []struct{ key, form string }{{"FormDescription", "description"}, {"FormWorkGoal", "work_goal"}, {"FormAcceptanceCriteria", "acceptance_criteria"}, {"FormResultText", "result_text"}, {"FormStartedAt", "started_at"}} {
-		if ctx.Data[field.key] == nil {
-			ctx.Data[field.key] = ctx.FormTrim(field.form)
-		}
-	}
-	if ctx.Data["FormTitle"] == nil {
-		ctx.Data["FormTitle"] = ""
-	}
-	if ctx.Data["FormDueAt"] == nil {
-		ctx.Data["FormDueAt"] = ""
-	}
-	if ctx.Data["FormLeadID"] == nil {
-		ctx.Data["FormLeadID"] = ctx.FormInt64("lead_id")
-	}
-	if ctx.Data["FormProjectID"] == nil {
-		ctx.Data["FormProjectID"] = ctx.FormInt64("project_id")
-	}
-	if ctx.Data["FormProductID"] == nil {
-		ctx.Data["FormProductID"] = ctx.FormInt64("product_id")
-	}
-	if ctx.Data["FormVersionID"] == nil {
-		ctx.Data["FormVersionID"] = ctx.FormInt64("product_version_id")
-	}
-	if leadID, _ := ctx.Data["FormLeadID"].(int64); leadID > 0 && ctx.Data["FormProductID"] == int64(0) {
-		if lead, err := odm_service.GetReadableLead(ctx, ctx.Doer, leadID); err == nil {
-			if ctx.Data["FormProjectID"] == int64(0) {
-				ctx.Data["FormProjectID"] = lead.ProjectID
-			}
-			if lead.ProductVersionID > 0 {
-				if version, err := odm_model.GetProductVersionByID(ctx, lead.ProductVersionID); err == nil {
-					ctx.Data["FormVersionID"] = version.ID
-					if ctx.Data["FormProductID"] == int64(0) {
-						ctx.Data["FormProductID"] = version.ProductID
-					}
-				}
-			}
-			ctx.Data["FormLockedLead"] = true
-		}
-	}
-	if ctx.Data["DefaultAssignee"] == nil {
-		ctx.Data["DefaultAssignee"] = ctx.Doer.Name
-	}
-	if ctx.Data["FormLockedProject"] == nil {
-		ctx.Data["FormLockedProject"] = ctx.FormInt64("project_id") > 0 && ctx.FormInt64("lead_id") == 0
-	}
-	if !loadTaskNewRequirementAndCategory(ctx) {
-		return
-	}
-
-	ctx.Data["Title"] = "创建任务"
-	ctx.Data["ApprovalSubmitToken"] = odm_service.NewApprovalTraceID()
-	ctx.HTML(http.StatusOK, tplTaskNew)
-*/
 }
 
 // requirementTaskTypes returns only enabled task categories explicitly
@@ -305,11 +245,8 @@ func TaskCreate(ctx *context.Context) {
 		}
 	}
 	if !typeAllowed {
-		setTaskSaveError(ctx, fmt.Errorf("当前工作事项不允许使用所选任务分类，请刷新页面后重试"))
-		ctx.Data["FormRequirementID"] = requirementID
-		ctx.Data["FormLockedRequirement"] = true
-		ctx.Data["FormTaskTypeID"] = taskTypeID
-		TaskNew(ctx)
+		ctx.Flash.Error("当前工作事项不允许使用所选任务分类，请刷新页面后重试")
+		ctx.Redirect(fmt.Sprintf("%s/odm/work-items/%d?tab=tasks", setting.AppSubURL, requirementID))
 		return
 	}
 	task, err := createManualProjectTask(ctx, title, taskType, dueAt, leadID, projectID, productID, versionID, assigneeName)
