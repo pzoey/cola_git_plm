@@ -42,9 +42,8 @@ const ColumnOptionSourcePrefix = "source:"
 
 // BusinessObjectColumn is the persisted field definition of one business
 // object column. Like odm_business_object it is written by the startup sync
-// from the source registry (services/odm.RegisterObjectColumns); there is no
-// maintenance page. column_key is the column name of the object's table, or
-// the field key when the value is not a plain column.
+// from the source registry or generated from a published category Schema.
+// Common columns have no Schema definition ID.
 type BusinessObjectColumn struct {
 	ID int64 `xorm:"pk autoincr"`
 
@@ -66,6 +65,12 @@ type BusinessObjectColumn struct {
 	// it off for columns the source no longer declares instead of deleting.
 	Enabled bool `xorm:"NOT NULL DEFAULT true INDEX"`
 
+	SchemaDefinitionID int64  `xorm:"NOT NULL DEFAULT 0 INDEX"`
+	SchemaCategoryID   int64  `xorm:"NOT NULL DEFAULT 0"`
+	SchemaVersion      int    `xorm:"NOT NULL DEFAULT 0"`
+	SchemaFieldKey     string `xorm:"VARCHAR(64)"`
+	SchemaUnit         string `xorm:"TEXT"`
+
 	CreatedAt time.Time `xorm:"created"`
 	UpdatedAt time.Time `xorm:"updated"`
 }
@@ -78,11 +83,10 @@ func init() {
 	db.RegisterModel(new(BusinessObjectColumn))
 }
 
-// ListEnabledBusinessObjectColumns returns every enabled column ordered by
-// object and sort order; the runtime cache is built from it.
+// ListEnabledBusinessObjectColumns loads the common columns used by the registry cache.
 func ListEnabledBusinessObjectColumns(ctx context.Context) ([]*BusinessObjectColumn, error) {
 	items := make([]*BusinessObjectColumn, 0, 256)
-	err := db.GetEngine(ctx).Where("enabled = ?", true).
+	err := db.GetEngine(ctx).Where("enabled = ? AND schema_definition_id = 0", true).
 		Asc("business_object_code").Asc("sort_order").Asc("id").Find(&items)
 	return items, err
 }

@@ -5,6 +5,7 @@ package odm
 
 import (
 	"context"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -38,6 +39,8 @@ type ListColumn struct {
 	Filter        func(f *ListFilter) builder.Cond
 	FilterType    string
 	FilterOptions func(ctx context.Context) []SchemaOption
+	// SortExpression is an SQL expression built from trusted column metadata.
+	SortExpression string
 	// Scale multiplies number filter input before comparing, e.g. 100 for an
 	// amount entered in yuan and stored in fen.
 	Scale float64
@@ -79,10 +82,9 @@ func ListObjectCode(code string) string { return listObjectCodes[code] }
 
 // AllowedListColumns returns the columns of a list the caller may see,
 // whether or not the personal preference shows them.
-func AllowedListColumns(code string, hasPerm func(string) bool) []*ListColumn {
-	defs := listColumnRegistry[code]
-	allowed := make([]*ListColumn, 0, len(defs))
-	for _, col := range defs {
+func AllowedListColumns(code string, hasPerm func(string) bool, extra ...*ListColumn) []*ListColumn {
+	allowed := make([]*ListColumn, 0, len(listColumnRegistry[code])+len(extra))
+	for _, col := range slices.Concat(listColumnRegistry[code], extra) {
 		if col.Perm != "" && (hasPerm == nil || !hasPerm(col.Perm)) {
 			continue
 		}
@@ -105,8 +107,8 @@ func ListColumnSettingKey(code string) string {
 
 // ResolveListColumns applies column permissions and the user's preference
 // (an ordered, comma separated key list) to the list's column definitions.
-func ResolveListColumns(ctx context.Context, doer *user_model.User, code string, hasPerm func(string) bool) *ListColumns {
-	allowed := AllowedListColumns(code, hasPerm)
+func ResolveListColumns(ctx context.Context, doer *user_model.User, code string, hasPerm func(string) bool, extra ...*ListColumn) *ListColumns {
+	allowed := AllowedListColumns(code, hasPerm, extra...)
 
 	var pref []string
 	if doer != nil {
@@ -159,9 +161,9 @@ func ResolveListColumns(ctx context.Context, doer *user_model.User, code string,
 
 // SaveListColumnPreference stores the visible keys in order. Unknown keys are
 // dropped; an empty list or reset removes the preference.
-func SaveListColumnPreference(ctx context.Context, doer *user_model.User, code string, keys []string) error {
+func SaveListColumnPreference(ctx context.Context, doer *user_model.User, code string, keys []string, extra ...*ListColumn) error {
 	known := map[string]bool{}
-	for _, col := range listColumnRegistry[code] {
+	for _, col := range slices.Concat(listColumnRegistry[code], extra) {
 		if !col.Fixed {
 			known[col.Key] = true
 		}

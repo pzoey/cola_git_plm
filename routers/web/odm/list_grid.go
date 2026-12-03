@@ -23,7 +23,7 @@ func listGrid(ctx *context.Context, code, path string, defaults map[string][]str
 		Code:     code,
 		Action:   setting.AppSubURL + path,
 		Query:    ctx.Req.URL.Query(),
-		Columns:  odm_service.AllowedListColumns(code, func(perm string) bool { return hasPerm(ctx, perm) }),
+		Columns:  odm_service.AllowedListColumns(code, func(perm string) bool { return hasPerm(ctx, perm) }, listSchemaColumns(ctx, code)...),
 		Defaults: defaults,
 		Loc:      setting.DefaultUILocation,
 	})

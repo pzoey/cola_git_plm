@@ -143,7 +143,7 @@ func SyncBusinessObjectColumns(ctx context.Context) error {
 	err := db.WithTx(ctx, func(ctx context.Context) error {
 		engine := db.GetEngine(ctx)
 		existing := make([]*odm_model.BusinessObjectColumn, 0, 256)
-		if err := engine.Find(&existing); err != nil {
+		if err := engine.Where("schema_definition_id = 0").Find(&existing); err != nil {
 			return fmt.Errorf("读取业务对象字段失败: %w", err)
 		}
 		byKey := make(map[string]*odm_model.BusinessObjectColumn, len(existing))

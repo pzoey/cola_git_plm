@@ -140,6 +140,7 @@ type ListGrid struct {
 	filters      map[string]*ListFilter
 	conds        []builder.Cond
 	sortCol      string
+	sortExpr     string
 	sortDesc     bool
 	query        url.Values
 	defaultsUsed map[string]bool
@@ -183,7 +184,7 @@ func (g *ListGrid) Spec() odm_model.ListSpec {
 	if g == nil {
 		return odm_model.ListSpec{}
 	}
-	spec := odm_model.ListSpec{SortCol: g.sortCol, SortDesc: g.sortDesc}
+	spec := odm_model.ListSpec{SortCol: g.sortCol, SortExpr: g.sortExpr, SortDesc: g.sortDesc}
 	if len(g.conds) > 0 {
 		spec.Filter = builder.And(g.conds...)
 	}
@@ -260,7 +261,7 @@ func BuildListGrid(ctx context.Context, opts ListGridOptions) *ListGrid {
 		}
 		fieldType := col.FilterType
 		filterable := col.Filter != nil && fieldType != ""
-		sortable := false
+		sortable := col.SortExpression != ""
 		sqlCol := ""
 		nullable := false
 		if def != nil {
@@ -294,7 +295,7 @@ func BuildListGrid(ctx context.Context, opts ListGridOptions) *ListGrid {
 				if sortDesc {
 					head.SortDir = "desc"
 				}
-				g.sortCol, g.sortDesc = sqlCol, sortDesc
+				g.sortCol, g.sortExpr, g.sortDesc = sqlCol, col.SortExpression, sortDesc
 				head.SortClearURL = g.urlWith(func(q url.Values) { q.Del(ListSortParam) })
 				text := "升序"
 				if sortDesc {

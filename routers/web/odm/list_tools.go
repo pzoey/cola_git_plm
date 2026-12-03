@@ -61,7 +61,7 @@ func (b *listBatch) Show() bool {
 
 // publishListTools publishes the column set and the batch bar of a list page.
 func publishListTools(ctx *context.Context, code, basePath string, actions ...*listBatchAction) *listBatch {
-	ctx.Data["ListColumns"] = odm_service.ResolveListColumns(ctx, ctx.Doer, code, func(perm string) bool { return hasPerm(ctx, perm) })
+	ctx.Data["ListColumns"] = odm_service.ResolveListColumns(ctx, ctx.Doer, code, func(perm string) bool { return hasPerm(ctx, perm) }, listSchemaColumns(ctx, code)...)
 	return publishListBatch(ctx, code, basePath, actions...)
 }
 
@@ -132,7 +132,10 @@ func ListColumnsSave(ctx *context.Context) {
 			return
 		}
 	}
-	if err := odm_service.SaveListColumnPreference(ctx, ctx.Doer, code, keys); err != nil {
+	if code == "material" && !prepareMaterialListColumns(ctx) {
+		return
+	}
+	if err := odm_service.SaveListColumnPreference(ctx, ctx.Doer, code, keys, listSchemaColumns(ctx, code)...); err != nil {
 		ctx.Flash.Error("列设置保存失败，请稍后重试")
 	} else {
 		ctx.Flash.Success("列设置已保存")

@@ -17,6 +17,7 @@ import (
 type ListSpec struct {
 	Filter   builder.Cond
 	SortCol  string
+	SortExpr string // SQL generated from trusted field metadata
 	SortDesc bool
 }
 
@@ -33,6 +34,9 @@ func (s ListSpec) Where(sess db.Engine) *xorm.Session {
 // Order applies the column sort, or the list's default descending order when
 // no column is sorted. The last default column (the id) breaks ties.
 func (s ListSpec) Order(sess db.Engine, defaultDesc ...string) *xorm.Session {
+	if s.SortExpr != "" {
+		return sess.OrderBy(s.sortExpression()).Desc(defaultDesc[len(defaultDesc)-1])
+	}
 	if s.SortCol == "" {
 		return sess.Desc(defaultDesc...)
 	}
@@ -47,6 +51,9 @@ func (s ListSpec) Order(sess db.Engine, defaultDesc ...string) *xorm.Session {
 // list, e.g. "customer_id ASC, brand_name ASC". tie breaks ties of a sorted
 // column.
 func (s ListSpec) OrderBy(sess db.Engine, defaultOrder, tie string) *xorm.Session {
+	if s.SortExpr != "" {
+		return sess.OrderBy(s.sortExpression()).Asc(tie)
+	}
 	if s.SortCol == "" {
 		return sess.OrderBy(defaultOrder)
 	}
@@ -54,4 +61,11 @@ func (s ListSpec) OrderBy(sess db.Engine, defaultOrder, tie string) *xorm.Sessio
 		return sess.Desc(s.SortCol).Asc(tie)
 	}
 	return sess.Asc(s.SortCol, tie)
+}
+
+func (s ListSpec) sortExpression() string {
+	if s.SortDesc {
+		return s.SortExpr + " DESC"
+	}
+	return s.SortExpr + " ASC"
 }

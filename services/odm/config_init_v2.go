@@ -186,7 +186,7 @@ func applyMeiyuanV2Category(ctx context.Context, doer *user_model.User, file *me
 	case existingSchema == nil:
 		// Inserted published and enabled, but not activated here: the
 		// active version is only switched after the pair check below.
-		if err := odm_model.InsertSchemaDefinition(ctx, &odm_model.SchemaDefinition{
+		if err := insertPublishedSchemaDefinition(ctx, &odm_model.SchemaDefinition{
 			ObjectType: odm_model.SchemaObjectRequirement, CategoryID: category.ID, Version: version,
 			Status: odm_model.SchemaStatusPublished, Enabled: true, SchemaJSON: canonical, ContentHash: hash,
 			Source: odm_model.SchemaSourceInit, Note: file.Schema.Note, CreatedBy: doer.ID, UpdatedBy: doer.ID,

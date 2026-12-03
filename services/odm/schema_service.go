@@ -427,6 +427,9 @@ func PublishSchemaVersion(ctx context.Context, doer *user_model.User, objectType
 		if err := odm_model.MarkSchemaPublished(ctx, item.ID, doer.ID, time.Now()); err != nil {
 			return err
 		}
+		if err := insertSchemaObjectColumns(ctx, item, nil); err != nil {
+			return err
+		}
 		if activate || category.ActiveVersion == 0 {
 			return setCategoryActiveVersion(ctx, objectType, categoryID, version)
 		}

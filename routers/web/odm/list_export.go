@@ -237,7 +237,7 @@ func exportList(ctx *context.Context, code, listPath, title string, load listLoa
 		rows = all
 	}
 
-	cols := odm_service.ResolveListColumns(ctx, ctx.Doer, code, func(perm string) bool { return hasPerm(ctx, perm) })
+	cols := odm_service.ResolveListColumns(ctx, ctx.Doer, code, func(perm string) bool { return hasPerm(ctx, perm) }, listSchemaColumns(ctx, code)...)
 	data, err := odm_service.BuildListWorkbook(title, cols.ExportColumns(), rows)
 	if err != nil {
 		ctx.ServerErrorAuto(err)
@@ -264,6 +264,9 @@ func CustomerExport(ctx *context.Context) {
 }
 
 func MaterialExport(ctx *context.Context) {
+	if !prepareMaterialListColumns(ctx) {
+		return
+	}
 	exportList(ctx, "material", "/odm/materials", "物料", materialRows)
 }
 

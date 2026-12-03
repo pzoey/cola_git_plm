@@ -227,7 +227,7 @@ func insertStandardSchemaVersion(ctx context.Context, file *StandardSchemaFile, 
 		}
 		return standardSchemaExists, nil
 	}
-	if err := odm_model.InsertSchemaDefinition(ctx, &odm_model.SchemaDefinition{
+	if err := insertPublishedSchemaDefinition(ctx, &odm_model.SchemaDefinition{
 		ObjectType: file.ObjectType, CategoryID: category.ID, Version: file.Version,
 		Status: odm_model.SchemaStatusPublished, Enabled: true, SchemaJSON: canonical, ContentHash: hash,
 		Source: odm_model.SchemaSourceInit, Note: file.Note, CreatedBy: operatorID, UpdatedBy: operatorID,

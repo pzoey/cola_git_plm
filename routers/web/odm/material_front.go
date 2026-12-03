@@ -21,6 +21,9 @@ const (
 
 // FrontMaterialList is the signed-in material library list.
 func FrontMaterialList(ctx *context.Context) {
+	if !prepareMaterialListColumns(ctx) {
+		return
+	}
 	page := listPageNum(ctx, "page")
 	pageSize := resolveListPageSize(ctx, "material")
 	keyword := ctx.FormTrim("q")

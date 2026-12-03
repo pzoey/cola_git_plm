@@ -531,6 +531,7 @@ func prepareMigrationTasks() []*migration {
 		newMigration(451, "Add ODM business object column definitions", v30.AddODMBusinessObjectColumn),
 		newMigration(452, "Drop ODM attribute library tables", v30.DropODMAttributeTables),
 		newMigration(453, "Add ODM product release extension snapshot", v30.AddODMProductReleaseExtSnapshot),
+		newMigration(454, "Add ODM published schema field references", v30.AddODMSchemaColumnReferences),
 	}
 	return preparedMigrations
 }
