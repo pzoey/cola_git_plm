@@ -35,6 +35,12 @@ func ODMDingTalk(ctx *context.Context) {
 	}
 	ctx.Data["Title"] = "钉钉集成"
 	ctx.Data["PageIsAdminDingTalk"] = true
+	noticeEnabled, configErr := setting.DingTalkTaskNotificationsEnabled()
+	if configErr != nil {
+		ctx.ServerErrorAuto(configErr)
+		return
+	}
+	ctx.Data["DingTalkTaskNoticeEnabled"] = noticeEnabled
 	ctx.Data["DingTalkNotices"] = notices
 	ctx.Data["DingTalkNoticeTotal"] = total
 	ctx.Data["DingTalkNoticePage"] = page
@@ -58,4 +64,17 @@ func ODMDingTalkNoticeRetry(ctx *context.Context) {
 		ctx.Flash.Warning(fmt.Sprintf("通知 #%d 已重试，仍未成功，请查看失败原因", noticeID))
 	}
 	ctx.RedirectToCurrentSite(ctx.FormString("redirect_to"), setting.AppSubURL+"/-/admin/odm/dingtalk")
+}
+
+// ODMDingTalkTaskNoticeSettings saves the independent ColaFlow task-notice switch.
+func ODMDingTalkTaskNoticeSettings(ctx *context.Context) {
+	enabled := ctx.FormBool("enabled")
+	if err := setting.SetDingTalkTaskNotificationsEnabled(enabled); err != nil {
+		ctx.Flash.Error("保存钉钉工作通知配置失败：" + err.Error())
+	} else if enabled {
+		ctx.Flash.Success("钉钉工作通知已开启。")
+	} else {
+		ctx.Flash.Success("钉钉工作通知已关闭，站内通知不受影响。")
+	}
+	ctx.Redirect(setting.AppSubURL + "/-/admin/odm/dingtalk")
 }
