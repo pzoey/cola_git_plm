@@ -93,6 +93,7 @@ func dingTalkAEAD() (cipher.AEAD, error) {
 	if setting.SecretKey == "" {
 		return nil, errors.New("系统 SECRET_KEY 未配置")
 	}
+	// Keep the v1 derivation label so previously saved Client Secrets still decrypt.
 	key := sha256.Sum256([]byte("colagitplm-dingtalk-v1\x00" + setting.SecretKey))
 	block, err := aes.NewCipher(key[:])
 	if err != nil {

@@ -224,7 +224,7 @@ func TestRequirementContentDatabaseAssertions(t *testing.T) {
 	ctx := t.Context()
 	item, err := SaveRequirementContent(ctx, user, 0, input, requirementTestFiles(t, "checks.txt"), nil)
 	require.NoError(t, err)
-	sql, err := os.ReadFile(filepath.Join(setting.GetGiteaTestSourceRoot(), "docs", "cola_plm_doc", "演示闭环跟进与测试包", "sql", "09_requirement_content_checks.sql"))
+	sql, err := os.ReadFile(filepath.Join(setting.GetGiteaTestSourceRoot(), "docs", "colaflow", "演示闭环跟进与测试包", "sql", "09_requirement_content_checks.sql"))
 	require.NoError(t, err)
 	// The fixture query hook expects SELECT as the first token.
 	query := string(sql)

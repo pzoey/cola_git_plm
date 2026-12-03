@@ -56,7 +56,7 @@ func EnqueueDingTalkTaskNotice(ctx context.Context, input DingTalkTaskNoticeInpu
 		Status:          odm_model.DingTalkNoticePending,
 	}
 	if message := strings.TrimSpace(input.Message); message != "" {
-		notice.Content = "【ColaGitPLM】" + message + "。" + dingTalkTaskLink(input.TaskID)
+		notice.Content = "【ColaFlow】" + message + "。" + dingTalkTaskLink(input.TaskID)
 	}
 	if err := db.Insert(ctx, notice); err != nil {
 		return fmt.Errorf("登记钉钉任务通知失败：%w", err)
@@ -78,7 +78,7 @@ func dingTalkNoticeContent(eventType, title string, taskID int64) string {
 	case odm_model.DingTalkNoticeEventPlanChanged:
 		verb = "计划已调整"
 	}
-	content := fmt.Sprintf("【ColaGitPLM】任务%s：「%s」。", verb, title)
+	content := fmt.Sprintf("【ColaFlow】任务%s：「%s」。", verb, title)
 	if link := dingTalkTaskLink(taskID); link != "" {
 		content += link
 	}

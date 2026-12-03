@@ -307,7 +307,7 @@
     mobileNav?.classList.toggle('is-open', expanded);
   });
   root.querySelector('[data-demo-reset]')?.addEventListener('click', () => {
-    try { Object.keys(sessionStorage).filter((key) => key.startsWith('colaGitPLMDemo.')).forEach((key) => sessionStorage.removeItem(key)); } catch (_) {}
+    try { Object.keys(sessionStorage).filter((key) => key.startsWith('colaFlowDemo.')).forEach((key) => sessionStorage.removeItem(key)); } catch (_) {}
     window.location.reload();
   });
   root.querySelectorAll('[data-tab]').forEach((button) => button.addEventListener('click', () => {

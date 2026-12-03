@@ -20,7 +20,7 @@ import (
 )
 
 // Meiyuan V1 requirement configuration (PRD §26.7,
-// docs/cola_plm_doc/ColaGitPLM_Meiyuan_Requirement_Config.md).
+// docs/colaflow/ColaFlow_Meiyuan_Requirement_Config.md).
 //
 // The files under config_init/meiyuan_v1 are installed only by the admin
 // action, never at startup or in a migration. Installing only inserts rows

@@ -1,3 +1,5 @@
+> **ColaFlow** 的業務文件見[文件入口](docs/README.md)。下方是 Gitea 底座的開發與開源說明。
+
 # Gitea
 
 [![](https://github.com/go-gitea/gitea/actions/workflows/release-nightly.yml/badge.svg?branch=main)](https://github.com/go-gitea/gitea/actions/workflows/release-nightly.yml?query=branch%3Amain "Release Nightly")

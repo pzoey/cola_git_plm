@@ -17,13 +17,13 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestAPIColaPLM(t *testing.T) {
+func TestAPIColaFlow(t *testing.T) {
 	defer tests.PrepareTestEnv(t)()
 	ctx := t.Context()
 	token := getUserToken(t, "user2", auth_model.AccessTokenScopeWriteUser)
 	readToken := getUserToken(t, "user2", auth_model.AccessTokenScopeReadUser)
 	otherToken := getUserToken(t, "user4", auth_model.AccessTokenScopeWriteUser)
-	const base = "/api/v1/cola-plm"
+	const base = "/api/v1/colaflow"
 
 	account := &mail_model.Account{UserID: 2, Name: "Demo", Address: "demo@example.test", Provider: "custom", SyncKey: "test"}
 	require.NoError(t, db.Insert(ctx, account))
@@ -37,6 +37,11 @@ func TestAPIColaPLM(t *testing.T) {
 	resp := MakeRequest(t, NewRequest(t, "GET", mailURL).AddTokenAuth(readToken), http.StatusOK)
 	detail := DecodeJSON(t, resp, map[string]any{})
 	require.Equal(t, "customer@example.test", detail["sender_email"])
+
+	legacyMailURL := fmt.Sprintf("/api/v1/cola-plm/mail/%d", message.ID)
+	MakeRequest(t, NewRequest(t, "GET", legacyMailURL), http.StatusUnauthorized)
+	legacyResp := MakeRequest(t, NewRequest(t, "GET", legacyMailURL).AddTokenAuth(readToken), http.StatusOK)
+	require.Equal(t, detail, DecodeJSON(t, legacyResp, map[string]any{}))
 	MakeRequest(t, NewRequest(t, "GET", mailURL+"/attachments").AddTokenAuth(otherToken), http.StatusNotFound)
 	MakeRequest(t, NewRequest(t, "GET", mailURL).AddTokenAuth(otherToken), http.StatusNotFound)
 

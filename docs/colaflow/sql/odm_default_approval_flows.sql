@@ -1,4 +1,4 @@
--- ColaGitPLM 默认创建审批流程初始化（一级「直属上级审批」）
+-- ColaFlow 默认创建审批流程初始化（一级「直属上级审批」）
 --
 -- 目标：
 --   为已真正接入 CreateBusinessWithApproval 的 ODM 主业务对象各创建一条

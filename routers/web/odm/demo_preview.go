@@ -50,7 +50,7 @@ func DemoPreview(ctx *context.Context) {
 		return
 	}
 
-	ctx.Data["Title"] = "ColaGitPLM ODM Demo"
+	ctx.Data["Title"] = "ColaFlow ODM Demo"
 	ctx.Data["DemoPage"] = page
 	ctx.HTML(http.StatusOK, templates.TplName(tpl))
 }

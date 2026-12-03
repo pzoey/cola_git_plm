@@ -15,7 +15,7 @@ import (
 // requirement belongs to exactly one lead and a lead has many requirements;
 // the service layer keeps that single ownership. Historical requirements may
 // still have zero or several links: they are kept and listed for manual
-// confirmation (docs/cola_plm_doc/演示闭环跟进与测试包/sql/12_lead_ownership_pending.sql).
+// confirmation (docs/colaflow/演示闭环跟进与测试包/sql/12_lead_ownership_pending.sql).
 type RequirementLead struct {
 	ID            int64     `xorm:"pk autoincr"`
 	RequirementID int64     `xorm:"'work_item_id' NOT NULL INDEX UNIQUE(requirement_lead)"`

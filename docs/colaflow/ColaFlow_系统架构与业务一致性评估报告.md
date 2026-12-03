@@ -1,4 +1,4 @@
-# ColaGitPLM 系统架构与业务一致性评估报告
+# ColaFlow 系统架构与业务一致性评估报告
 
 评估日期：2026-11-19（北京时间）  
 仓库：pzoey/cola_git_plm；分支：main  
@@ -788,7 +788,7 @@ Requirement、Task唯一来源/沟通附件、Workspace任务快照、轻量审�
 | 下一阶段优先收敛什么？ | **先四项P0，再变更批次/权限/恢复，再四对象关系与审批交付。** AI和UI扩展随后，不继续横向增加对象。 |
 | 哪些可以冻结？ | **产品/仓库、版本/分支、统一工作区、BOM权威源、Task统一、可选不可变关联、独立团队和Release基线。** |
 
-ColaGitPLM已超出“只把CRM、任务和Git页面摆在一起”的概念阶段：已有真实工程资产建档、暂存、BOM记录、提交恢复及发布来源校验。但它也**尚未成为结构、权限、追溯与异常路径均闭合的可持续交付产品**。
+ColaFlow已超出“只把CRM、任务和Git页面摆在一起”的概念阶段：已有真实工程资产建档、暂存、BOM记录、提交恢复及发布来源校验。但它也**尚未成为结构、权限、追溯与异常路径均闭合的可持续交付产品**。
 
 务实的判断是：**保留底座，冻结主对象，收紧业务与技术边界，把一条完整链路做实，再复制到五类场景。** 当前最大收益来自收敛已有承诺，而不是增加新的系统概念。
 
@@ -803,8 +803,8 @@ ColaGitPLM已超出“只把CRM、任务和Git页面摆在一起”的概念阶�
 
 | 索引 | 固定版本文件 | 主要定位 |
 |---|---|---|
-| [D01][D01] | docs/cola_plm_doc/ColaGitPLM_产品需求规格书_PRD.md | ## 16.（L929） |
-| [D02][D02] | docs/cola_plm_doc/系统详细设计说明书.md | ### 0.1（L16） |
+| [D01][D01] | docs/colaflow/ColaFlow_产品需求规格书_PRD.md | ## 16.（L929） |
+| [D02][D02] | docs/colaflow/系统详细设计说明书.md | ### 0.1（L16） |
 | [C01][C01] | models/odm/product.go | func UserCanReadProduct（L85） |
 | [C02][C02] | models/odm/product_version.go | type ProductVersion struct（L14） |
 | [C03][C03] | models/odm/project.go | type Project struct（L47） |

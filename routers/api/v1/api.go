@@ -1109,26 +1109,29 @@ func Routes() *web.Router {
 			}
 		}, tokenRequiresScopes(auth_model.AccessTokenScopeCategoryAdmin))
 
-		m.Group("/cola-plm", func() {
-			m.Get("/mail/pending", colaPendingMail)
-			m.Get("/menus", colaMenus)
-			m.Get("/mail/{id}", colaMailDetail)
-			m.Get("/mail/{id}/attachments", colaMailAttachments)
-			m.Patch("/mail/{id}/status", bind(colaMailStatusInput{}), colaMailStatus)
-			m.Get("/customers", colaSearchCustomers)
-			m.Get("/customers/{id}", colaCustomerDetail)
-			m.Get("/projects", colaSearchProjects)
-			m.Get("/projects/{id}", colaProjectDetail)
-			m.Get("/requirement-types", colaRequirementTypes)
-			m.Get("/followup-types", colaFollowupTypes)
-			m.Get("/requirements", colaSearchRequirements)
-			m.Get("/customers/{id}/projects", colaCustomerProjects)
-			m.Get("/customers/{id}/requirements", colaCustomerRequirements)
-			m.Get("/requirements/{id}", colaRequirementDetail)
-			m.Post("/requirements", bind(colaRequirementInput{}), colaCreateRequirement)
-			m.Post("/requirements/{id}/followups", bind(colaFollowupInput{}), colaCreateFollowup)
-			m.Get("/people", colaBusinessPeople)
-		}, reqToken(), contextRealDoerUser, rejectPublicOnly(), tokenRequiresScopes(auth_model.AccessTokenScopeCategoryUser))
+		// Keep the original prefix for existing integrations.
+		for _, prefix := range []string{"/colaflow", "/cola-plm"} {
+			m.Group(prefix, func() {
+				m.Get("/mail/pending", colaPendingMail)
+				m.Get("/menus", colaMenus)
+				m.Get("/mail/{id}", colaMailDetail)
+				m.Get("/mail/{id}/attachments", colaMailAttachments)
+				m.Patch("/mail/{id}/status", bind(colaMailStatusInput{}), colaMailStatus)
+				m.Get("/customers", colaSearchCustomers)
+				m.Get("/customers/{id}", colaCustomerDetail)
+				m.Get("/projects", colaSearchProjects)
+				m.Get("/projects/{id}", colaProjectDetail)
+				m.Get("/requirement-types", colaRequirementTypes)
+				m.Get("/followup-types", colaFollowupTypes)
+				m.Get("/requirements", colaSearchRequirements)
+				m.Get("/customers/{id}/projects", colaCustomerProjects)
+				m.Get("/customers/{id}/requirements", colaCustomerRequirements)
+				m.Get("/requirements/{id}", colaRequirementDetail)
+				m.Post("/requirements", bind(colaRequirementInput{}), colaCreateRequirement)
+				m.Post("/requirements/{id}/followups", bind(colaFollowupInput{}), colaCreateFollowup)
+				m.Get("/people", colaBusinessPeople)
+			}, reqToken(), contextRealDoerUser, rejectPublicOnly(), tokenRequiresScopes(auth_model.AccessTokenScopeCategoryUser))
+		}
 
 		m.Get("/user", tokenRequiresScopes(auth_model.AccessTokenScopeCategoryUser), reqToken(), contextRealOrSystemUser, user.GetAuthenticatedUser)
 		m.Group("/user", func() {

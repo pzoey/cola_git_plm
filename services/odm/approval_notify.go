@@ -155,7 +155,7 @@ func notifyApprovalPending(ctx context.Context, instanceID int64) {
 	if len(assigneeIDs) == 0 {
 		return
 	}
-	content := fmt.Sprintf("【ColaGitPLM】审批待办：%s「%s」等待你在第 %d 级（%s）审批。%s",
+	content := fmt.Sprintf("【ColaFlow】审批待办：%s「%s」等待你在第 %d 级（%s）审批。%s",
 		approvalObjectDisplayName(instance.BusinessType), approvalDisplayTitle(instance), instance.CurrentStep, stepName,
 		approvalInstanceLink(instance.ID))
 	sendApprovalNotification(ctx, instance, assigneeIDs, content)
@@ -170,7 +170,7 @@ func notifyApprovalResult(ctx context.Context, instance *odm_model.ApprovalInsta
 	if instance.Status == odm_model.ApprovalInstanceStatusReturned {
 		verdict = "被退回"
 	}
-	content := fmt.Sprintf("【ColaGitPLM】审批%s：%s「%s」。%s",
+	content := fmt.Sprintf("【ColaFlow】审批%s：%s「%s」。%s",
 		verdict, approvalObjectDisplayName(instance.BusinessType), approvalDisplayTitle(instance),
 		approvalInstanceLink(instance.ID))
 	sendApprovalNotification(ctx, instance, []int64{instance.InitiatedBy}, content)

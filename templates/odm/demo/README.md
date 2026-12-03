@@ -1,8 +1,8 @@
-# ColaGitPLM ODM Demo UI 标准
+# ColaFlow ODM Demo UI 标准
 
 ## 1. 目标与边界
 
-本目录是 ColaGitPLM 新一代 ODM 前端的视觉与交互验证区。先在隔离 Demo 中确定可复用的 UI 语言和四类页面标准，再逐步迁移正式业务页面。Demo 使用模拟数据，不改正式业务接口、数据库结构或权限模型。
+本目录是 ColaFlow 新一代 ODM 前端的视觉与交互验证区。先在隔离 Demo 中确定可复用的 UI 语言和四类页面标准，再逐步迁移正式业务页面。Demo 使用模拟数据，不改正式业务接口、数据库结构或权限模型。
 
 **技术基线：**
 - 使用仓库已有 Tailwind CSS 3.4.19 和 Vite/PostCSS 构建，不新增 UI 框架或第三方组件库。

@@ -3,7 +3,7 @@
 
 package setting
 
-// ODM holds system-level organization settings for Cola Git PLM.
+// ODM holds system-level organization settings for ColaFlow.
 var ODM = struct {
 	SystemOrgID               int64
 	SystemOrgName             string

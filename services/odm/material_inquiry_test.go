@@ -345,7 +345,7 @@ func TestMaterialInquirySQLAssertions(t *testing.T) {
 	input := materialInputForTest(t, "SQL-RFQ")
 	m, err := SaveMaterialRecord(ctx, doer, 0, input, nil, requirementTestFiles(t, "sql.pdf"), nil)
 	require.NoError(t, err)
-	data, err := os.ReadFile(filepath.Join(setting.GetGiteaTestSourceRoot(), "docs/cola_plm_doc/演示闭环跟进与测试包/sql/sqlite/11_material_inquiry_checks.sql"))
+	data, err := os.ReadFile(filepath.Join(setting.GetGiteaTestSourceRoot(), "docs/colaflow/演示闭环跟进与测试包/sql/sqlite/11_material_inquiry_checks.sql"))
 	require.NoError(t, err)
 	var sqlLines []string
 	for _, line := range strings.Split(string(data), "\n") {

@@ -1,4 +1,4 @@
-> **ColaGitPLM：** 正式业务资料统一从[文档入口](docs/README.md)阅读。业务规则以PRD为准；下方保留Gitea底座的开发与开源说明。
+> **ColaFlow：** 正式业务资料统一从[文档入口](docs/README.md)阅读。业务规则以PRD为准；下方保留Gitea底座的开发与开源说明。
 
 # Gitea
 

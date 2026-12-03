@@ -1,4 +1,4 @@
-/* ColaGitPLM ODM Demo component styles. All demo-specific CSS stays in this directory. */
+/* ColaFlow ODM Demo component styles. All demo-specific CSS stays in this directory. */
   .odm-demo { @apply tw-min-h-screen tw-bg-gray-50 tw-text-gray-800; }
   .odm-demo a { @apply tw-no-underline; }
   .odm-demo-shell { @apply tw-mx-auto tw-grid tw-min-h-screen tw-max-w-screen-2xl tw-grid-cols-1 tw-bg-gray-50; }

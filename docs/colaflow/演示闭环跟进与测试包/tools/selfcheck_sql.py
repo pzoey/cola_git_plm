@@ -75,7 +75,7 @@ def selects(path,sql):
         return [row for stmt in clean.split(';') if stmt.strip() for row in conn.execute(stmt)]
 
 
-with tempfile.TemporaryDirectory(prefix='colagitplm-sql-selfcheck-') as folder:
+with tempfile.TemporaryDirectory(prefix='colaflow-sql-selfcheck-') as folder:
     path=Path(folder)/'sample.sqlite';schema(path)
     sql=b.seed_sql(P,'sqlite');execute(path,sql)
     first=counts(path)

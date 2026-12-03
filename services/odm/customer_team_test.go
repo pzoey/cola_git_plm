@@ -171,7 +171,7 @@ func TestCustomerTeamReadOnlyChecks(t *testing.T) {
 	admin := customerTestAdmin(t)
 	customer := customerTestRecord(t, "CUST005-CHECKS", admin.ID)
 	require.NoError(t, AddCustomerTeamMember(ctx, admin, customer.ID, admin.ID))
-	content, err := os.ReadFile(filepath.Join("..", "..", "docs", "cola_plm_doc", "演示闭环跟进与测试包", "sql", "08_customer_team_checks.sql"))
+	content, err := os.ReadFile(filepath.Join("..", "..", "docs", "colaflow", "演示闭环跟进与测试包", "sql", "08_customer_team_checks.sql"))
 	require.NoError(t, err)
 	// The fixture table tracker requires the statement to start with SELECT.
 	lines := make([]string, 0)

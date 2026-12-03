@@ -21,12 +21,12 @@
     },
     {
       "path": "SCRIPT_VALIDATION.md",
-      "sha256": "e21051f75dfc478f3ac33daf0cb6b1e6f885640fbb4b2cabce08cb6f9d11c62f",
+      "sha256": "6bd97f53c5dad2d431b84da105ef402251d0801eb5e8f4c5b297ab50021d60cd",
       "bytes": 2927
     },
     {
       "path": "profiles/demo.json",
-      "sha256": "7e6ab4a6a17dff2440e060439bba882d8ce4cb369802d0d86da6060533484661",
+      "sha256": "13540c177fe76e8073163233ca9d5b1ee4ccaeb2fc842d51b047090f3304278b",
       "bytes": 911
     },
     {
@@ -61,7 +61,7 @@
     },
     {
       "path": "sql/06_qa_run_registration.sql.example",
-      "sha256": "96c594123a98863b98053ab30655be5c530b8b45d91a2c8b27a490ca954fcc8e",
+      "sha256": "c65159f83f99b0fd991629acba125314398eb5c63c0754de018a5af899bf9175",
       "bytes": 910
     },
     {
@@ -76,7 +76,7 @@
     },
     {
       "path": "sql/mysql/02_seed_master_data.sql",
-      "sha256": "1979188d63cd85db1bde429bfe6de4e1d0d479dc60743752fa041744106c4957",
+      "sha256": "9ba51e7f6ec668610a9b563256b6abb1714abe2e4cf7c632df1a715d7dc6ba35",
       "bytes": 44556
     },
     {
@@ -96,7 +96,7 @@
     },
     {
       "path": "sql/sqlite/02_seed_master_data.sql",
-      "sha256": "39d7a611afb684e7b1567f0da99805f7bb1a58a46fcd1e180ea07043e9e547e8",
+      "sha256": "1019a52eef4174cc689ed3d13acbfd96a817cc03581e018764110a7632c81398",
       "bytes": 43756
     },
     {
@@ -126,7 +126,7 @@
     },
     {
       "path": "tools/selfcheck_sql.py",
-      "sha256": "5ca88018400ceba1624a7fe980f84645771b6156117d580365c8b418353b6f82",
+      "sha256": "67c2ec20bf9df9d25e7b028ffb8264c6b57e4d8c9f848c27d4ea2eece697503f",
       "bytes": 11288
     },
     {
@@ -144,11 +144,11 @@
   "documentation_revision": "2026-11-20",
   "formal_documents": [
     {
-      "path": "../ColaGitPlm_系统白皮书_产品工程方法论.md",
+      "path": "../ColaFlow_系统白皮书_产品工程方法论.md",
       "sha256": "90f957210d252745577f39e7a7507b25f8ed677e4f5af586f28e22d988357739"
     },
     {
-      "path": "../ColaGitPLM_产品需求规格书_PRD.md",
+      "path": "../ColaFlow_产品需求规格书_PRD.md",
       "sha256": "1c53ba2352abe4a87933836506f1778d3615578d4dd2767f8ac78e3b7d6c3f0e"
     },
     {
@@ -156,7 +156,7 @@
       "sha256": null
     },
     {
-      "path": "../ColaGitPLM_系统架构与业务一致性评估报告.md",
+      "path": "../ColaFlow_系统架构与业务一致性评估报告.md",
       "sha256": "d6d782a3f6278831e2de5e7b6b1f74f11ce0d97ca0af0f2248768e29e1d71d1c"
     },
     {

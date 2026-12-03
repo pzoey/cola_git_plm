@@ -24,7 +24,7 @@ func (leadProductV427) TableName() string { return "odm_lead" }
 // that version's product; a version belongs to exactly one product, so the
 // product is unambiguous. Leads whose version no longer exists keep
 // product_id = 0 and are listed for manual confirmation by
-// docs/cola_plm_doc/演示闭环跟进与测试包/sql/12_lead_ownership_pending.sql.
+// docs/colaflow/演示闭环跟进与测试包/sql/12_lead_ownership_pending.sql.
 // product_version_id itself is kept unchanged.
 func AddODMLeadProduct(ctx context.Context, x base.EngineMigration) error {
 	if _, err := x.SyncWithOptions(xorm.SyncOptions{IgnoreDropIndices: true}, new(leadProductV427)); err != nil {

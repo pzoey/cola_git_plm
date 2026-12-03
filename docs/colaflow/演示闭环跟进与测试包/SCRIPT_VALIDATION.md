@@ -22,7 +22,7 @@
 
 机器可读输出见SCRIPT_VALIDATION.json；复现命令：python3 tools/selfcheck_sql.py。
 
-**没有执行**：ColaGitPLM构建、完整安装/迁移、60条应用业务用例、HTTP权限请求、真实仓库/Commit/Tag、故障注入或MySQL实例测试。脚本验证通过不能作为应用验收通过。
+**没有执行**：ColaFlow构建、完整安装/迁移、60条应用业务用例、HTTP权限请求、真实仓库/Commit/Tag、故障注入或MySQL实例测试。脚本验证通过不能作为应用验收通过。
 
 MySQL版本要求8.0.16+、CHECK可执行、业务表InnoDB；本次只生成并静态核对，使用前在同版独立副本验证。其他SQL方言需单独适配。
 
