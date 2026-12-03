@@ -132,6 +132,7 @@ func loadRequirementTaskModal(ctx *context.Context, requirement *odm_model.Proje
 		selected = types[0].ID
 	}
 	ctx.Data["RequirementTaskTypes"] = types
+	ctx.Data["RequirementTaskDefaultTypeID"] = selected
 	ctx.Data["RequirementTaskExtSections"] = odm_service.TaskExtFormsForNew(ctx, types, selected, nil, nil)
 	ctx.Data["RequirementTaskDefaultAssignee"] = ctx.Doer.Name
 	ctx.Data["RequirementTaskApprovalSubmitToken"] = odm_service.NewApprovalTraceID()
