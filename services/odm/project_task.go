@@ -54,6 +54,10 @@ type createProjectTaskOptions struct {
 	UseSchemaVersion bool
 	SchemaVersion    int
 	SchemaDoc        *SchemaDocument
+	// SkipApproval is reserved for action items generated from an already
+	// approved work item. Manual task creation must use the public
+	// CreateProjectTaskWithExt path and always runs the project_task flow.
+	SkipApproval bool
 }
 
 func createProjectTask(
@@ -187,8 +191,19 @@ func createProjectTask(
 	}
 	task.UpdatedAt = now
 
-	// The insert runs inside the approval request: with an enabled flow the row
-	// is stored unapproved and becomes visible only after the approval passes.
+	// Tasks generated from an approved work-item template are already covered
+	// by the parent work-item approval. They are inserted as approved to avoid
+	// creating a duplicate project_task approval instance. This option is
+	// private to the template generator; manual creation cannot set it.
+	if opts.SkipApproval {
+		task.IsApproved = true
+		if _, err := db.GetEngine(ctx).Insert(task); err != nil {
+			return fmt.Errorf("创建自动生成的ODM任务失败: %w", err)
+		}
+		return nil
+	}
+
+	// Manual task creation always runs through the project_task approval flow.
 	_, err = CreateBusinessWithApproval(ctx, ApprovalCreateRequest{
 		BusinessType: "project_task",
 		Title:        task.TaskTitle,
