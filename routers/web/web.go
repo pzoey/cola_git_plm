@@ -611,7 +611,8 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 	m.Post("/odm/leads/export", reqSignIn, odm.ReqPerm("odm:lead:export"), odm.LeadExport)
 	m.Post("/odm/leads/{id}/requirements", reqSignIn, odm.ReqPerm("odm:lead:requirement-link"), odm.LeadRequirementLink)
 	m.Post("/odm/leads/{id}/requirements/{requirement_id}/unlink", reqSignIn, odm.ReqPerm("odm:lead:requirement-link"), odm.LeadRequirementUnlink)
-	m.Post("/odm/projects/{id}/advance", reqSignIn, odm.ReqPerm("odm:project:advance"), odm.ProjectAdvance)
+	// Stage switching is owned by the opportunity owner, not a role-level button grant.
+	m.Post("/odm/projects/{id}/advance", reqSignIn, odm.ProjectAdvance)
 	m.Post("/odm/projects/{id}/attachments", reqSignIn, odm.ReqPerm("odm:project:attachment-upload"), odm.ProjectAttachmentCreate)
 	m.Get("/odm/projects/{id}/attachments/{attachmentID}", reqSignIn, odm.ProjectAttachmentDownload)
 	m.Post("/odm/projects/{id}/orders", reqSignIn, odm.ReqPerm("odm:project:order-add"), odm.ProjectOrderCreate)

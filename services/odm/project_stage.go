@@ -530,6 +530,65 @@ func evaluateConditions(conditions []*odm_model.ProjectStageCondition, values ma
 	return unmet
 }
 
+// SwitchProjectStage sets the explicitly selected enabled stage without
+// reading or writing configured advance fields or conditions.
+func SwitchProjectStage(ctx context.Context, doer *user_model.User, projectID int64, expectedCode, targetCode string) error {
+	if doer == nil || doer.ID <= 0 || projectID <= 0 {
+		return fmt.Errorf("机会点或操作人员无效")
+	}
+	if err := EnsureCanReadProject(ctx, doer, projectID); err != nil {
+		return err
+	}
+	targetCode = strings.TrimSpace(targetCode)
+	if targetCode == "" {
+		return fmt.Errorf("请选择要切换到的阶段")
+	}
+	return db.WithTx(ctx, func(tx context.Context) error {
+		// Use the same opportunity lock as owner changes so that a stale
+		// request cannot retain permission after a handover.
+		project, err := lockProjectTeamOpportunity(tx, projectID)
+		if err != nil {
+			return err
+		}
+		if project.OwnerID != doer.ID {
+			return fmt.Errorf("仅机会点负责人可切换阶段")
+		}
+		if !project.IsApproved {
+			return fmt.Errorf("机会点审批通过后才可切换阶段")
+		}
+		if err := EnsureBusinessWritable(tx, "project", projectID); err != nil {
+			return err
+		}
+		if project.ProjectStage != expectedCode {
+			return fmt.Errorf("机会点阶段已更新，请重新选择")
+		}
+		target, err := odm_model.GetProjectStageConfigByCode(tx, targetCode)
+		if err != nil {
+			return err
+		}
+		if !target.Enabled {
+			return fmt.Errorf("所选阶段已停用")
+		}
+		if project.ProjectStage == target.Code {
+			return fmt.Errorf("所选阶段已是当前阶段")
+		}
+		log := &odm_model.ProjectLifecycleLog{
+			ProjectID: project.ID,
+			FromStage: project.ProjectStage,
+			ToStage:   target.Code,
+			FromState: project.ProjectState,
+			ToState:   project.ProjectState,
+			ActorID:   doer.ID,
+		}
+		project.ProjectStage = target.Code
+		project.StageUpdatedAt = time.Now()
+		if err := odm_model.UpdateProjectStageOnly(tx, project); err != nil {
+			return err
+		}
+		return odm_model.InsertProjectLifecycleLog(tx, log)
+	})
+}
+
 // AdvanceProjectInput is the server-side payload for "推进项目".
 type AdvanceProjectInput struct {
 	ProjectID int64

@@ -172,7 +172,7 @@ func ProjectDetail(ctx *context.Context) {
 	ctx.Data["Requirements"] = detail.Requirements
 	ctx.Data["ProjectAttachments"] = detail.Attachments
 	ctx.Data["StageTrack"] = detail.StageTrack
-	ctx.Data["Advance"] = detail.Advance
+	ctx.Data["CanSwitchProjectStage"] = detail.Project.OwnerID == ctx.Doer.ID && detail.Project.IsApproved
 	ctx.Data["AttachmentEnabled"] = setting.Attachment.Enabled
 	ctx.Data["StageLabels"] = odm_service.ProjectStageLabelMap(ctx)
 	ctx.Data["StateLabels"] = map[string]string{"active": "正常推进", "paused": "已暂停", "terminated": "已终止", "lost": "未成交", "completed": "已完成"}
@@ -181,30 +181,20 @@ func ProjectDetail(ctx *context.Context) {
 	ctx.HTML(http.StatusOK, tplProjectDetail)
 }
 
-// ProjectAdvance moves the project forward by one configured stage after field updates and AND checks.
+// ProjectAdvance saves the stage selected on the opportunity detail page.
+// The service checks that the current user is still the opportunity owner.
 func ProjectAdvance(ctx *context.Context) {
 	projectID := ctx.PathParamInt64("id")
 	if !requireProjectMembership(ctx, projectID) {
 		return
 	}
-	values := map[string]string{}
-	for _, field := range odm_service.ProjectStageFieldCatalog() {
-		if field.Writable {
-			values[field.Key] = ctx.FormString("field_" + field.Key)
-		}
-	}
-	err := odm_service.AdvanceProjectStage(ctx, odm_service.AdvanceProjectInput{
-		ProjectID: projectID,
-		ActorID:   ctx.Doer.ID,
-		Note:      ctx.FormTrim("note"),
-		Values:    values,
-	})
+	err := odm_service.SwitchProjectStage(ctx, ctx.Doer, projectID, ctx.FormString("expected_stage"), ctx.FormTrim("stage_code"))
 	if err != nil {
 		ctx.Flash.Error(err.Error())
 	} else {
-		ctx.Flash.Success("机会点已推进到下一阶段")
+		ctx.Flash.Success("机会点阶段已切换")
 	}
-	projectRedirect(ctx, projectID, "")
+	projectRedirect(ctx, projectID, odm_service.NormalizeProjectDetailTab(ctx.FormTrim("tab")))
 }
 
 // ProjectAttachmentCreate uploads project-level attachments through the permission gate.

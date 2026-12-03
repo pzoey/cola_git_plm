@@ -70,6 +70,8 @@
 			</div>
 		</div></section>
 
+		{{template "odm/components/project_stage_flow" .}}
+
 		<div class="odm-layout">
 			<div class="odm-layout-main">
 				<div class="ui top attached tabular menu stackable odm-tab-menu">
@@ -447,82 +449,20 @@
 				</div>
 				{{end}}
 
-				<div class="ui segment odm-panel odm-project-lifecycle-panel">
-					<div class="odm-panel-header">
-						<h3 class="odm-panel-title">机会点生命周期</h3>
-						<span class="ui label">{{.Project.StageLabel}}</span>
-					</div>
-					<div class="odm-project-stage-track tw-mb-3">
-						{{range $stage := .StageTrack}}
-							<div class="odm-project-stage-item is-{{$stage.Status}} {{if not $stage.Enabled}}is-disabled{{end}}">
-								<div class="odm-project-stage-name">
-									{{$stage.Name}}
-									{{if eq $stage.Status "current"}}<span class="ui mini primary label">当前</span>{{end}}
-									{{if eq $stage.Status "done"}}<span class="ui mini label">已完成</span>{{end}}
-									{{if not $stage.Enabled}}<span class="ui mini label">已停用</span>{{end}}
-								</div>
-								{{if $stage.Description}}<div class="text grey tw-text-xs tw-mt-1">{{$stage.Description}}</div>{{end}}
+				{{if .LifecycleLogs}}
+				<details class="ui segment odm-panel">
+					<summary class="odm-panel-title">阶段变更记录</summary>
+					<div class="ui relaxed divided list tw-mt-3">
+						{{range $log := .LifecycleLogs}}
+						<div class="item">
+							<div class="content">
+								<div class="header">{{if $log.FromStage}}{{or (index $.StageLabels $log.FromStage) $log.FromStage}}{{else}}新建{{end}} → {{or (index $.StageLabels $log.ToStage) $log.ToStage}}</div>
+								<div class="description">{{if $log.Note}}{{$log.Note}} · {{end}}{{DateUtils.AbsoluteShort $log.CreatedAt}}</div>
 							</div>
+						</div>
 						{{end}}
 					</div>
-					{{if and .Advance .Advance.CanAdvance}}
-						{{if $.MenuNav.HasPerm "odm:project:advance"}}<button class="ui primary button" type="button" data-open-advance>推进机会点</button>{{end}}
-					{{else}}
-						<div class="text grey tw-text-sm">{{if .Advance}}{{.Advance.BlockedReason}}{{else}}无法推进。{{end}}</div>
-					{{end}}
-					{{if .LifecycleLogs}}
-						<div class="ui relaxed divided list tw-mt-3">
-							{{range $log := .LifecycleLogs}}
-								<div class="item">
-									<div class="content">
-										<div class="header">{{if $log.FromStage}}{{or (index $.StageLabels $log.FromStage) $log.FromStage}}{{else}}新建{{end}} → {{or (index $.StageLabels $log.ToStage) $log.ToStage}}</div>
-										<div class="description">{{if $log.Note}}{{$log.Note}} · {{end}}{{DateUtils.AbsoluteShort $log.CreatedAt}}</div>
-									</div>
-								</div>
-							{{end}}
-						</div>
-					{{end}}
-				</div>
-
-				{{if and .Advance .Advance.CanAdvance ($.MenuNav.HasPerm "odm:project:advance")}}
-				<dialog class="odm-advance-dialog" id="odm-project-advance-dialog">
-					<form class="ui form" method="post" action="{{AppSubUrl}}/odm/projects/{{.Project.ID}}/advance">
-						{{.CsrfTokenHtml}}
-						<h3>推进机会点</h3>
-						<div class="tw-mb-3">
-							<div class="text grey tw-text-sm">当前阶段</div>
-							<div><strong>{{if .Advance.Current}}{{.Advance.Current.Name}}{{else}}{{.Project.StageLabel}}{{end}}</strong></div>
-							{{if and .Advance.Current .Advance.Current.Description}}<div class="text grey tw-text-xs tw-mt-1">{{.Advance.Current.Description}}</div>{{end}}
-						</div>
-						<div class="tw-mb-3">
-							<div class="text grey tw-text-sm">下一阶段</div>
-							<div><strong>{{.Advance.Next.Name}}</strong></div>
-							{{if .Advance.Next.Description}}<div class="text grey tw-text-xs tw-mt-1">{{.Advance.Next.Description}}</div>{{end}}
-						</div>
-						{{range $field := .Advance.Fields}}
-							<div class="{{if $field.Required}}required {{end}}field">
-								<label>{{$field.Label}}{{if $field.Required}} <span class="odm-project-new-required" aria-hidden="true">*</span>{{end}}</label>
-								{{if eq $field.ValueType "boolean"}}
-									<select name="field_{{$field.Key}}" {{if $field.Required}}required{{end}}>
-										<option value="false" {{if eq $field.CurrentText "否"}}selected{{end}}>否</option>
-										<option value="true" {{if eq $field.CurrentText "是"}}selected{{end}}>是</option>
-									</select>
-								{{else}}
-									<input type="text" name="field_{{$field.Key}}" value="{{$field.CurrentText}}" {{if $field.Required}}required{{end}} {{if eq $field.NumberUnit "yuan"}}placeholder="请按元填写"{{end}}>
-								{{end}}
-								{{if $field.HelpText}}<div class="help">{{$field.HelpText}}{{if $field.CurrentText}} 当前值：{{$field.CurrentText}}{{end}}</div>{{end}}
-							</div>
-						{{end}}
-						<div class="field">
-							<label>推进说明</label>
-							<input type="text" name="note" maxlength="500" placeholder="可选">
-						</div>
-						<div class="tw-flex tw-gap-2 tw-mt-3">
-							<button class="ui primary button" type="submit">确认推进</button>
-							<button class="ui button" type="button" data-close-advance>取消</button>
-						</div>
-					</form>
-				</dialog>
+				</details>
 				{{end}}
 
 				<div class="ui segment odm-panel">
@@ -575,14 +515,6 @@
 .odm-project-detail-page .odm-tab-menu .active.item { background: var(--color-box-body) !important; color: var(--color-primary) !important; box-shadow: inset 0 -3px var(--color-primary); font-weight: 600; }
 .odm-project-detail-page .ui.bottom.attached.segment { padding: 20px 22px; margin-top: 0; background: var(--color-box-body); border: 1px solid var(--color-secondary); border-radius: 0 0 12px 12px; box-shadow: none; }
 .odm-project-detail-page .odm-project-pagination { margin-top: 16px; }
-.odm-project-stage-track { display: flex; flex-direction: column; gap: 8px; }
-.odm-project-stage-item { padding: 8px 10px; border: 1px solid var(--color-secondary); border-radius: 6px; }
-.odm-project-stage-item.is-done { opacity: 0.78; }
-.odm-project-stage-item.is-current { border-color: var(--color-primary); background: var(--color-primary-alpha-10); }
-.odm-project-stage-item.is-upcoming { opacity: 0.7; }
-.odm-project-stage-name { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-weight: 600; }
-.odm-advance-dialog { width: min(520px, 92vw); border: 1px solid var(--color-secondary); border-radius: 8px; padding: 20px; }
-.odm-advance-dialog::backdrop { background: var(--color-overlay-backdrop); }
 .odm-project-brand-panel .odm-panel-header { display: flex; align-items: center; gap: 8px; }
 .odm-project-brand-body { display: flex; gap: 12px; align-items: flex-start; }
 .odm-project-brand-logo { width: 56px; height: 56px; object-fit: contain; border: 1px solid var(--color-secondary); border-radius: 8px; background: var(--color-box-body); padding: 4px; flex: 0 0 auto; }
@@ -592,18 +524,6 @@
 .odm-project-brand-link { font-size: .8125rem; }
 @media (max-width: 900px) { .odm-project-detail-page .odm-tab-menu .item { padding: 10px !important; } .odm-project-detail-page .ui.bottom.attached.segment { padding: 14px; } }
 </style>
-<script nonce="{{ctx.CspScriptNonce}}">
-(function () {
-	var dialog = document.getElementById('odm-project-advance-dialog');
-	if (!dialog) return;
-	document.querySelectorAll('[data-open-advance]').forEach(function (btn) {
-		btn.addEventListener('click', function () { if (dialog.showModal) { dialog.showModal(); } });
-	});
-	document.querySelectorAll('[data-close-advance]').forEach(function (btn) {
-		btn.addEventListener('click', function () { dialog.close(); });
-	});
-})();
-</script>
 
 {{if $.MenuNav.HasPerm "odm:project:owner-change"}}
 {{template "odm/components/owner_picker" (dict "ID" "odm-project-owner-modal" "Title" "调整机会点负责人" "Context" (print .Project.ProjectName " · " .Project.ProjectCode) "Label" "负责人" "Action" (print AppSubUrl "/odm/projects/" .Project.ID "/owner") "Csrf" .CsrfTokenHtml "KeepTeam" true "Submit" "保存负责人")}}

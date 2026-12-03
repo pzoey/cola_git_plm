@@ -1,0 +1,90 @@
+{{/* The opportunity's configured stages are shown separately from the detail tabs.
+The POST only updates the explicitly selected stage; browsing is local. */}}
+<section class="ui segment odm-panel odm-project-stage-flow" id="odm-project-stage-flow" aria-labelledby="odm-project-stage-heading">
+	<form method="post" action="{{AppSubUrl}}/odm/projects/{{.Project.ID}}/advance" data-stage-flow>
+		{{if .CanSwitchProjectStage}}
+			{{.CsrfTokenHtml}}
+			<input type="hidden" name="expected_stage" value="{{.Project.ProjectStage}}">
+			<input type="hidden" name="tab" value="{{.ActiveTab}}">
+		{{end}}
+		<div class="odm-project-stage-flow-head">
+			<h2 class="odm-panel-title" id="odm-project-stage-heading">机会点阶段</h2>
+			{{if .CanSwitchProjectStage}}<button type="submit" class="ui mini primary button" data-stage-switch disabled>切换阶段</button>{{end}}
+		</div>
+		{{if .StageTrack}}
+		<ol class="odm-project-stage-flow-rail" aria-label="业务阶段（按配置顺序）" data-stage-rail>
+			{{range $i, $stage := .StageTrack}}
+			<li class="odm-project-stage-flow-step">
+				{{if $i}}<span class="odm-project-stage-flow-arrow" aria-hidden="true">{{svg "octicon-arrow-right" 16}}</span>{{end}}
+				<label class="odm-project-stage-flow-option" {{if eq $stage.Status "current"}}aria-current="step"{{end}}>
+					<input class="odm-project-stage-flow-radio" type="radio" name="stage_code" value="{{$stage.Code}}"
+						data-stage-option data-stage-enabled="{{$stage.Enabled}}" {{if eq $stage.Status "current"}}checked data-stage-current{{end}}>
+					<span class="odm-project-stage-flow-card">
+						<span class="odm-project-stage-flow-name" data-stage-name>{{$stage.Name}}</span>
+						{{if eq $stage.Status "current"}}<span class="odm-project-stage-flow-status is-current">当前</span>{{else if not $stage.Enabled}}<span class="odm-project-stage-flow-status">已停用</span>{{end}}
+						<span class="odm-project-stage-flow-summary" data-stage-description>{{if $stage.Description}}{{$stage.Description}}{{else}}暂无说明{{end}}</span>
+					</span>
+				</label>
+			</li>
+			{{end}}
+		</ol>
+		<div class="odm-project-stage-flow-selection" role="status">
+			<strong data-stage-selected-title>{{.Project.StageLabel}}</strong>
+			<span data-stage-selected-description></span>
+		</div>
+		{{else}}
+		<p class="odm-form-hint">暂无机会点阶段配置。</p>
+		{{end}}
+	</form>
+</section>
+<style>
+.odm-project-stage-flow { --stage-card-min: 122px; margin-block: 12px !important; }
+.odm-project-stage-flow-head { display: flex; justify-content: space-between; align-items: center; gap: .75rem; margin-bottom: .65rem; }
+.odm-project-stage-flow-head .button { margin: 0; flex: none; }
+.odm-project-stage-flow-rail { display: flex; align-items: stretch; list-style: none; margin: 0; padding: 3px 3px 8px; overflow-x: auto; }
+.odm-project-stage-flow-step { display: flex; flex: 1 0 auto; align-items: stretch; }
+.odm-project-stage-flow-arrow { display: flex; align-items: center; justify-content: center; width: 23px; color: var(--color-text-light-2); flex: none; }
+.odm-project-stage-flow-option { position: relative; display: flex; flex: 1 0 var(--stage-card-min); min-width: var(--stage-card-min); cursor: pointer; }
+.odm-project-stage-flow-radio { position: absolute; width: 1px; height: 1px; margin: 0; opacity: 0; }
+.odm-project-stage-flow-card { width: 100%; min-height: 76px; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: start; align-items: start; gap: 5px; padding: 8px 9px; border: 1px solid var(--color-secondary); border-radius: 8px; background: var(--color-box-body); }
+.odm-project-stage-flow-name { font-size: .85rem; font-weight: 600; overflow-wrap: anywhere; }
+.odm-project-stage-flow-summary { grid-column: 1 / -1; max-width: 15ch; color: var(--color-text-light-2); font-size: .75rem; overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.odm-project-stage-flow-status { padding: 1px 4px; border-radius: 4px; font-size: .66rem; color: var(--color-text-light-2); white-space: nowrap; }
+.odm-project-stage-flow-status.is-current { color: var(--color-primary); background: var(--color-primary-alpha-10); }
+.odm-project-stage-flow-radio[data-stage-current] + .odm-project-stage-flow-card { background: var(--color-primary-alpha-10); }
+.odm-project-stage-flow-radio:checked + .odm-project-stage-flow-card { border-color: var(--color-primary); box-shadow: 0 0 0 1px var(--color-primary); }
+.odm-project-stage-flow-radio:focus-visible + .odm-project-stage-flow-card { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+.odm-project-stage-flow-selection { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: .65rem; row-gap: .2rem; padding-top: .5rem; font-size: .82rem; }
+.odm-project-stage-flow-selection span { color: var(--color-text-light-2); white-space: pre-line; overflow-wrap: anywhere; }
+</style>
+<script nonce="{{ctx.CspScriptNonce}}">
+(function () {
+	const root = document.getElementById('odm-project-stage-flow');
+	if (!root) return;
+	const form = root.querySelector('[data-stage-flow]');
+	const button = form.querySelector('[data-stage-switch]');
+	const rail = form.querySelector('[data-stage-rail]');
+	if (!rail) return;
+	const title = form.querySelector('[data-stage-selected-title]');
+	const description = form.querySelector('[data-stage-selected-description]');
+	const refresh = function () {
+		const selected = rail.querySelector('[data-stage-option]:checked');
+		if (button) button.disabled = !selected || selected.hasAttribute('data-stage-current') || selected.dataset.stageEnabled !== 'true';
+		if (!selected) return;
+		const card = selected.closest('label');
+		title.textContent = card.querySelector('[data-stage-name]').textContent;
+		description.textContent = card.querySelector('[data-stage-description]').textContent;
+	};
+	rail.addEventListener('change', refresh);
+	form.addEventListener('submit', function (event) {
+		if (!button || button.disabled) event.preventDefault();
+	});
+	refresh();
+	const current = rail.querySelector('[data-stage-current]');
+	if (current && rail.scrollWidth > rail.clientWidth) {
+		const card = current.closest('label').getBoundingClientRect();
+		const viewport = rail.getBoundingClientRect();
+		rail.scrollLeft += card.left + card.width / 2 - viewport.left - viewport.width / 2;
+	}
+})();
+</script>

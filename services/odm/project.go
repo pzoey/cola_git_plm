@@ -203,7 +203,6 @@ type ProjectDetailData struct {
 	Requirements     []*ProjectRequirementView
 	Attachments      []*ProjectAttachmentView
 	StageTrack       []*ProjectStageView
-	Advance          *ProjectAdvanceContext
 	Logs             []*ProjectLogView
 	Milestones       []*ProjectMilestoneView
 	LifecycleLogs    []*odm_model.ProjectLifecycleLog
@@ -825,10 +824,6 @@ func GetProjectDetail(ctx context.Context, doer *user_model.User, projectID int6
 	if err != nil {
 		return nil, err
 	}
-	advance, err := GetProjectAdvanceContext(ctx, summary.Project)
-	if err != nil {
-		return nil, err
-	}
 
 	return &ProjectDetailData{
 		Project:          summary,
@@ -846,7 +841,6 @@ func GetProjectDetail(ctx context.Context, doer *user_model.User, projectID int6
 		Requirements:     requirements,
 		Attachments:      attachments,
 		StageTrack:       stageTrack,
-		Advance:          advance,
 		Logs:             logViews,
 		Milestones:       milestoneViews,
 		LifecycleLogs:    lifecycleLogs,
