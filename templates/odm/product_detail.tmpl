@@ -1,125 +1,89 @@
 {{template "base/head" .}}
 {{template "odm/components/page_header" .}}
-<div role="main" aria-label="产品工程工作台" class="page-content odm-page odm-engineering-page odm-product-detail-page">
+{{template "odm/components/detail_blocks_style" .}}
+{{template "odm/detail_compact_style" .}}
+<main class="page-content odm-page odm-engineering-page odm-project-detail-page odm-compact-detail odm-product-detail-page">
 	<div class="ui container">
 		{{template "base/alert" .}}
 		<div class="ui top attached header flex-left-right odm-page-head">
 			<h1 class="odm-page-head-title">{{.Product.ProductName}}</h1>
 			<div class="odm-page-head-actions">
+				{{if and .CanWriteCode ($.MenuNav.HasPerm "odm:product:edit")}}<a class="ui small button" href="{{AppSubUrl}}/odm/products/{{.Product.ID}}/edit{{if .CurrentVersionID}}?version_id={{.CurrentVersionID}}{{end}}">编辑产品</a>{{end}}
 				<a class="odm-project-back-link" href="{{AppSubUrl}}/odm/products">{{svg "octicon-arrow-left"}} 返回产品库</a>
 			</div>
 		</div>
-		<div class="odm-layout odm-product-detail-layout">
+		<div class="ui attached segment odm-page-head-desc">
+			<div class="odm-detail-meta">
+				<span>{{.Product.ProductCode}}</span>
+				{{if .Product.CategoryName}}<span>{{.Product.CategoryName}}</span>{{end}}
+				{{if .ProductStatusLabel}}<span>{{.ProductStatusLabel}}</span>{{end}}
+				{{if .CreatorName}}<span>创建人 {{.CreatorName}}</span>{{end}}
+			</div>
+			{{if .Product.Description}}<p class="odm-page-desc tw-mt-2">{{.Product.Description}}</p>{{end}}
+			{{with .ProductExtView}}
+				{{if .Error}}<p class="text grey">部分产品字段暂时无法显示</p>{{else}}
+					<div class="odm-detail-meta">{{range .Fields}}{{if .Value}}<span>{{.Label}} {{template "odm/schema/value" .}}</span>{{end}}{{end}}</div>
+				{{end}}
+			{{end}}
+			<div class="tw-flex tw-flex-wrap tw-items-center tw-justify-between tw-gap-2 tw-mt-2">
+				<div>当前方案 <strong>{{with .CurrentVersion}}{{or .VersionName .VersionCode}}{{else}}暂无方案{{end}}</strong></div>
+				{{if and .CurrentVersion .CanWriteVersion .CanWriteCode}}
+					<a class="ui small primary button" href="{{AppSubUrl}}/odm/products/{{.Product.ID}}/workspace?version_id={{.CurrentVersionID}}{{if eq .ActiveTab "bom"}}&amp;tab=bom{{end}}">工程变更</a>
+				{{end}}
+			</div>
+		</div>
+
+		{{$base := printf "%s/odm/products/%d" AppSubUrl .Product.ID}}
+		{{$planQuery := ""}}{{if .CurrentVersionID}}{{$planQuery = printf "&version_id=%d" .CurrentVersionID}}{{end}}
+		<div class="odm-layout">
 			<div class="odm-layout-main">
-				<div class="ui segment odm-panel odm-product-version-hero">
-                    {{if .CurrentVersion}}
-                        <div class="tw-flex tw-items-start tw-justify-between tw-flex-wrap tw-gap-3">
-                            <div class="tw-flex-1 tw-min-w-[240px]">
-                                <div class="text grey tw-text-sm">
-                                    {{svg "octicon-package"}} 当前产品版本
-                                </div>
-                                <div class="tw-flex tw-items-center tw-flex-wrap tw-gap-2 tw-mt-1">
-                                    <h2 class="tw-m-0">{{if .CurrentVersion.VersionName}}{{.CurrentVersion.VersionName}}{{else}}{{.CurrentVersion.VersionCode}}{{end}}</h2>
-                                    {{if .CurrentVersion.VersionName}}
-                                        <span class="ui small blue label">{{.CurrentVersion.VersionCode}}</span>
-                                    {{end}}
-                                    <span class="ui small label">{{.CurrentVersion.VersionStatus}}</span>
-                                    {{if not .CurrentVersion.BranchExists}}
-                                        <span class="ui small red label">工程资料不可用</span>
-                                    {{end}}
-                                </div>
-                                {{if .CurrentVersion.Branch}}
-                                    {{if .CurrentVersion.Branch.CommitID}}
-                                        <div class="text grey tw-text-sm tw-mt-2">
-                                            最新 Commit：
-                                            <a href="{{AppSubUrl}}/odm/products/{{.Product.ID}}/changes/{{.CurrentVersion.Branch.CommitID}}?version_id={{.CurrentVersionID}}" title="查看提交详情">
-                                                <code>{{printf "%.10s" .CurrentVersion.Branch.CommitID}}</code>
-                                            </a>
-                                            {{if .CurrentVersion.Branch.CommitMessage}}
-                                                <span class="tw-ml-1">{{.CurrentVersion.Branch.CommitMessage}}</span>
-                                            {{end}}
-                                        </div>
-                                    {{end}}
-                                {{end}}
-                            </div>
-                            <div class="tw-flex tw-items-center tw-gap-2 tw-flex-wrap">
-                                {{if .CanWriteCode}}
-                                    <a class="ui primary button" href="{{AppSubUrl}}/odm/products/{{.Product.ID}}/workspace?version_id={{.CurrentVersionID}}&amp;tab={{if eq .ActiveTab "bom"}}bom{{else}}files{{end}}">
-                                        {{svg "octicon-git-commit"}} 工程变更
-                                    </a>
-                                    {{if .HasPendingRelease}}
-                                        <a class="ui button" href="{{AppSubUrl}}/odm/products/{{.Product.ID}}?tab=releases&amp;version_id={{.CurrentVersionID}}">
-                                            {{svg "octicon-tag"}} 发布正式版本
-                                        </a>
-                                    {{else if $.MenuNav.HasPerm "odm:product:release-create"}}
-                                        <button class="ui button show-modal" type="button" data-modal="#product-release-modal">
-                                            {{svg "octicon-tag"}} 发布正式版本
-                                        </button>
-                                    {{end}}
-                                {{end}}
-                                <a class="ui button" href="{{AppSubUrl}}/odm/products/{{.Product.ID}}/workspaces?version_id={{.CurrentVersionID}}">
-                                    {{svg "octicon-history"}} 变更历史
-                                </a>
-                                {{if and .CanWriteCode ($.MenuNav.HasPerm "odm:product:add")}}
-                                    <a class="ui button" href="{{AppSubUrl}}/odm/products/new?mode=upgrade&amp;product_id={{.Product.ID}}&amp;source_type=branch&amp;source_version_id={{.CurrentVersionID}}">
-                                        {{svg "octicon-plus"}} 创建配置
-                                    </a>
-                                {{end}}
-                            </div>
-                        </div>
-                        <div class="ui divider"></div>
-                        <div class="text grey tw-text-sm">
-                            <strong>{{.Product.ProductName}}</strong>
-                            <span class="tw-mx-1">·</span>
-                            <code>{{.Product.ProductCode}}</code>
-                            <span class="tw-mx-1">·</span>
-                            {{.Product.CategoryName}}
-                            <span class="tw-mx-1">·</span>
-                            {{.Product.ProductStatus}}
-                        </div>
-                    {{else}}
-                        <div class="ui warning message">
-                            当前产品尚未关联有效的产品版本。
-                        </div>
-                    {{end}}
-                </div>
-                <div class="ui top attached tabular menu stackable odm-tab-menu">
-                    <a class="{{if eq .ActiveTab "files"}}active {{end}}item"
-                       href="{{AppSubUrl}}/odm/products/{{.Product.ID}}?tab=files{{if .CurrentVersionID}}&amp;version_id={{.CurrentVersionID}}{{end}}">
-                        {{svg "octicon-file-directory"}} 工程资料
-                    </a>
-                    <a class="{{if eq .ActiveTab "info"}}active {{end}}item"
-                       href="{{AppSubUrl}}/odm/products/{{.Product.ID}}?tab=info{{if .CurrentVersionID}}&amp;version_id={{.CurrentVersionID}}{{end}}">
-                        {{svg "octicon-info"}} 产品信息
-                    </a>
-                    <a class="{{if eq .ActiveTab "bom"}}active {{end}}item"
-                       href="{{AppSubUrl}}/odm/products/{{.Product.ID}}?tab=bom{{if .CurrentVersionID}}&amp;version_id={{.CurrentVersionID}}{{end}}">
-                        {{svg "octicon-list-unordered"}} 物料清单
-                    </a>
-                    <a class="{{if eq .ActiveTab "cost"}}active {{end}}item"
-                       href="{{AppSubUrl}}/odm/products/{{.Product.ID}}?tab=cost{{if .CurrentVersionID}}&amp;version_id={{.CurrentVersionID}}{{end}}">
-                        {{svg "octicon-graph"}} 成本与价格档
-                    </a>
-                    <a class="{{if eq .ActiveTab "tasks"}}active {{end}}item" href="{{AppSubUrl}}/odm/products/{{.Product.ID}}?tab=tasks{{if .CurrentVersionID}}&amp;version_id={{.CurrentVersionID}}{{end}}">{{svg "octicon-checklist"}} 工作任务</a>
-                    <a class="{{if eq .ActiveTab "releases"}}active {{end}}item"
-                       href="{{AppSubUrl}}/odm/products/{{.Product.ID}}?tab=releases{{if .CurrentVersionID}}&amp;version_id={{.CurrentVersionID}}{{end}}">
-                        {{svg "octicon-tag"}} 正式发布
-                    </a>
-                    <a class="{{if eq .ActiveTab "members"}}active {{end}}item"
-                       href="{{AppSubUrl}}/odm/products/{{.Product.ID}}?tab=members{{if .CurrentVersionID}}&amp;version_id={{.CurrentVersionID}}{{end}}">
-                        {{svg "octicon-people"}} 团队成员
-                    </a>
-                </div>
-                {{if eq .ActiveTab "tasks"}}
-                    {{template "odm/product_work_tasks" (dict "Tasks" .TaskRows "Compact" false)}}
-                    {{template "odm/components/list_pagination" (dict "Pager" .ListPager "Label" "工作事项分页")}}
-                {{end}}
-                <!-- 工程资料 -->
+				<nav class="ui top attached tabular menu stackable odm-tab-menu" aria-label="产品详情">
+					<a class="{{if eq .ActiveTab "info"}}active {{end}}item" href="{{$base}}?tab=info{{$planQuery}}">方案信息</a>
+					<a class="{{if eq .ActiveTab "files"}}active {{end}}item" href="{{$base}}?tab=files{{$planQuery}}">工程资料</a>
+					<a class="{{if eq .ActiveTab "bom"}}active {{end}}item" href="{{$base}}?tab=bom{{$planQuery}}">物料清单（含成本）</a>
+					<a class="{{if eq .ActiveTab "changes"}}active {{end}}item" href="{{$base}}?tab=changes{{$planQuery}}">变更记录</a>
+					<a class="{{if eq .ActiveTab "releases"}}active {{end}}item" href="{{$base}}?tab=releases{{$planQuery}}">价格和版本</a>
+					<a class="{{if eq .ActiveTab "leads"}}active {{end}}item" href="{{$base}}?tab=leads{{$planQuery}}">线索列表</a>
+					<a class="{{if eq .ActiveTab "orders"}}active {{end}}item" href="{{$base}}?tab=orders{{$planQuery}}">订单列表</a>
+				</nav>
+
+				{{if eq .ActiveTab "info"}}
+					<section class="ui bottom attached segment">
+						{{with .CurrentVersion}}
+							<div class="odm-panel-header">
+								<h3 class="odm-panel-title">方案资料</h3>
+								<div class="tw-flex tw-flex-wrap tw-gap-2">
+									{{if and $.CanWriteVersion $.CanWriteCode ($.MenuNav.HasPerm "odm:product:version-edit")}}<a class="ui small basic button" href="{{$base}}/versions/{{.ID}}/edit">编辑方案</a>{{end}}
+									{{if and $.CanWriteVersion $.CanWriteCode ($.MenuNav.HasPerm "odm:product:add")}}<a class="ui small basic button" href="{{AppSubUrl}}/odm/products/new?mode=derive&amp;product_id={{$.Product.ID}}&amp;source_type=branch&amp;source_version_id={{.ID}}">派生产品</a>{{end}}
+								</div>
+							</div>
+							<div class="odm-detail-meta">{{if and .VersionName .VersionCode (ne .VersionName .VersionCode)}}<span>{{.VersionCode}}</span>{{end}}{{if $.CurrentPlanStatus}}<span>{{$.CurrentPlanStatus}}</span>{{end}}</div>
+							{{if .Description}}<p class="tw-mt-2">{{.Description}}</p>{{end}}
+							{{with $.VersionExtView}}
+								{{if .Error}}<p class="text grey">部分方案字段暂时无法显示</p>{{else}}
+									{{range .Fields}}<div class="odm-detail-side-row"><div class="odm-detail-side-label">{{.Label}}</div><div class="odm-detail-side-value">{{if .Value}}{{template "odm/schema/value" .}}{{else}}—{{end}}</div></div>{{end}}
+								{{end}}
+							{{end}}
+						{{else}}<p class="text grey">暂无方案</p>{{end}}
+						{{if or .SourcePlan .RelatedProducts}}
+							<h3 class="ui dividing header">来源与派生</h3>
+							{{with .SourcePlan}}<div class="odm-detail-side-row"><div class="odm-detail-side-label">来源方案</div><div class="odm-detail-side-value"><a href="{{$base}}?tab=info&amp;version_id={{.ID}}">{{or .VersionName .VersionCode}}</a></div></div>{{end}}
+							{{range $related := .RelatedProducts}}
+								<div class="odm-detail-side-row">
+									<div class="odm-detail-side-label">{{.RelationLabel}}</div>
+									<div class="odm-detail-side-value">
+										<a href="{{AppSubUrl}}/odm/products/{{.ProductID}}">{{.ProductName}}</a>
+										{{if .Branches}}<div class="tw-flex tw-flex-wrap tw-gap-2">{{range .Branches}}<a href="{{AppSubUrl}}/odm/products/{{$related.ProductID}}?tab=info&amp;version_id={{.ProductVersionID}}">{{or .VersionName .VersionCode}}</a>{{end}}</div>{{end}}
+									</div>
+								</div>
+							{{end}}
+						{{end}}
+					</section>
+				{{end}}
+
+
                 {{if eq .ActiveTab "files"}}
                     <div class="ui bottom attached segment">
-                        <div class="ui info message">
-                            这里展示当前版本的正式工程资料。更新资料或 BOM 请进入「工程变更」，历史记录请使用「变更历史」。
-                        </div>
 						{{if and .FileError (not .FileViewing)}}
 					<div class="ui warning message">
 						{{.FileError}}
@@ -222,366 +186,59 @@
 				{{end}}
                     </div>
                 {{end}}
-<!-- 产品信息 -->
-		{{if eq .ActiveTab "info"}}
-			<div class="ui bottom attached segment">
-                {{if .CurrentVersion}}
-                    <section class="ui segment odm-panel">
-                        <h3>当前版本信息</h3>
-                        <div>
-                            {{.CurrentVersion.VersionCode}}
-                            {{if .CurrentVersion.VersionName}}
-                                · {{.CurrentVersion.VersionName}}
-                            {{end}}
-                        </div>
-                        <div class="odm-pre">
-                            {{if .CurrentVersion.Description}}
-                                {{.CurrentVersion.Description}}
-                            {{else}}
-                                尚未填写版本说明
-                            {{end}}
-                        </div>
-                        <dl>
-                            {{if and .VersionExtView (gt .VersionExtView.SchemaVersion 0)}}
-                                {{if .VersionExtView.Error}}
-                                    <dd>部分字段暂时无法显示，请联系管理员</dd>
-                                {{else}}
-                                    {{range .VersionExtView.Fields}}
-                                        <dt>{{.Label}}</dt>
-                                        <dd>{{if .Value}}{{template "odm/schema/value" .}}{{else}}未填写{{end}}</dd>
-                                    {{end}}
-                                {{end}}
-                            {{end}}
-                        </dl>
-                    </section>
-                {{end}}
-				<h3>产品基本信息</h3>
-				<div class="ui two column stackable grid">
-					<div class="column">
-						<div class="odm-kv-row">
-							<div class="odm-kv-label">产品名称</div>
-							<div class="odm-kv-value"><strong>{{.Product.ProductName}}</strong></div>
+
+				{{if eq .ActiveTab "bom"}}
+					<section class="ui bottom attached segment">
+						<div class="odm-panel-header">
+							<h3 class="odm-panel-title">物料清单</h3>
+							<div class="tw-flex tw-flex-wrap tw-gap-2">
+								{{if and .CanWriteVersion .CanWriteCode ($.MenuNav.HasPerm "odm:product:material-add")}}<a class="ui small basic button" href="{{$base}}/materials/new?version_id={{.CurrentVersionID}}">添加物料</a>{{end}}
+								{{if and .CanWriteVersion .CanWriteCode ($.MenuNav.HasPerm "odm:product:inquiry-add")}}<a class="ui small basic button" href="{{$base}}/inquiries/new?version_id={{.CurrentVersionID}}">发起询价</a>{{end}}
+							</div>
 						</div>
-					</div>
-					<div class="column">
-						<div class="odm-kv-row">
-							<div class="odm-kv-label">产品编号</div>
-							<div class="odm-kv-value"><strong>{{.Product.ProductCode}}</strong></div>
+						{{if .VersionCost}}{{template "odm/product_bom_cost" .}}{{else if .CurrentVersion}}<p class="text grey">当前账号无权查看方案的物料和成本</p>{{else}}<p class="text grey">暂无方案</p>{{end}}
+					</section>
+				{{end}}
+
+				{{if eq .ActiveTab "changes"}}
+					<section class="ui bottom attached segment">
+						<div class="odm-panel-header">
+							<h3 class="odm-panel-title">变更记录</h3>
+							{{if .CanWriteVersion}}<a class="odm-more-link" href="{{$base}}/changes?version_id={{.CurrentVersionID}}">早期工程记录 {{svg "octicon-arrow-right"}}</a>{{end}}
 						</div>
-					</div>
-					<div class="column">
-						<div class="odm-kv-row">
-							<div class="odm-kv-label">产品分类</div>
-							<div class="odm-kv-value"><strong>{{.Product.CategoryName}}</strong></div>
-						</div>
-					</div>
-					<div class="column">
-						<div class="odm-kv-row">
-							<div class="odm-kv-label">产品状态</div>
-							<div class="odm-kv-value"><strong>{{.Product.ProductStatus}}</strong></div>
-						</div>
-					</div>
-					<div class="column">
-						<div class="odm-kv-row">
-							<div class="odm-kv-label">工程仓库</div>
-							<div class="odm-kv-value"><strong>{{.Repository.FullName}}</strong></div>
-						</div>
-					</div>
-					<div class="column">
-						<div class="odm-kv-row">
-							<div class="odm-kv-label">仓库默认分支</div>
-							<div class="odm-kv-value"><strong>{{.Repository.DefaultBranch}}</strong></div>
-						</div>
-					</div>
-					{{if and .ProductExtView (gt .ProductExtView.SchemaVersion 0)}}
-					{{if not .ProductExtView.Error}}
-					{{range .ProductExtView.Fields}}
-					<div class="column"><div class="odm-kv-row"><div class="odm-kv-label">{{.Label}}</div><div class="odm-kv-value">{{if .Value}}<strong>{{template "odm/schema/value" .}}</strong>{{else}}<span class="text grey">未填写</span>{{end}}</div></div></div>
-					{{end}}
-					{{end}}
-					{{end}}
-				</div>
-				{{if and .ProductExtView (gt .ProductExtView.SchemaVersion 0) .ProductExtView.Error}}<div class="ui warning message" role="alert">部分字段暂时无法显示，请联系管理员</div>{{end}}
-			</div>
-		{{end}}
-
-
-        {{if eq .ActiveTab "members"}}
-            <div class="ui bottom attached segment">
-                <h3 class="ui header">
-                    {{svg "octicon-people"}} 产品版本团队
-                    <div class="sub header">
-                        {{if .CurrentVersion.VersionName}}{{.CurrentVersion.VersionName}}{{else}}{{.CurrentVersion.VersionCode}}{{end}}
-                        {{if .CurrentVersion.VersionName}}· {{.CurrentVersion.VersionCode}}{{end}}
-                    </div>
-                </h3>
-
-                <div class="ui info message">
-                    每个产品版本拥有独立团队。
-                    团队负责人负责该版本的工程审批。
-                </div>
-
-                <div class="tw-flex tw-items-center tw-justify-between tw-flex-wrap tw-gap-2">
-                    <div>
-                        <span class="text grey">当前负责人：</span>
-                        <strong>
-                            {{range $member := .ProductTeamMembers}}
-                                {{if eq $member.TeamRole "leader"}}
-                                    {{$member.UserName}}
-                                {{end}}
-                            {{end}}
-                        </strong>
-                    </div>
-                    <span class="ui blue label">
-                        {{len .ProductTeamMembers}} 名成员
-                    </span>
-                </div>
-
-                {{if .ProductTeam}}
-                    <div class="ui segment">
-                        <div class="tw-flex tw-items-center tw-justify-between tw-flex-wrap tw-gap-2">
-                            <strong>Gitea 权限同步</strong>
-                            {{if and (eq .ProductTeam.SyncStatus "synced") (eq .ProductTeam.SyncedRevision .ProductTeam.SyncRevision)}}
-                                <span class="ui green label">已同步</span>
-                            {{else if eq .ProductTeam.SyncStatus "error"}}
-                                <span class="ui red label">同步失败</span>
-                            {{else}}
-                                <span class="ui orange label">待同步</span>
-                            {{end}}
-                        </div>
-                        <div class="text grey tw-text-sm tw-mt-2">
-                            目标修订：{{.ProductTeam.SyncRevision}} · 已同步修订：{{.ProductTeam.SyncedRevision}}
-                            {{if .ProductTeamSyncCheck}} · 业务成员：{{.ProductTeamSyncCheck.ExpectedCount}} · Gitea成员：{{.ProductTeamSyncCheck.ActualCount}}{{end}}
-                        </div>
-                        {{if .ProductTeam.LastSyncError}}
-                            <div class="ui negative message tw-mt-2">
-                                同步错误：{{.ProductTeam.LastSyncError}}
-                                <p>底层仓库权限可能仍包含已撤销成员。同步成功前，请按存在权限风险处理。</p>
-                            </div>
-                        {{end}}
-                        {{if .ProductTeamSyncCheck}}
-                            {{if .ProductTeamSyncCheck.CheckError}}
-                                <div class="ui warning message">{{.ProductTeamSyncCheck.CheckError}}</div>
-                            {{else if not .ProductTeamSyncCheck.InSync}}
-                                <div class="ui warning message">
-                                    权限成员不一致：底层缺少 {{len .ProductTeamSyncCheck.MissingMemberIDs}} 人，多余 {{len .ProductTeamSyncCheck.ExtraMemberIDs}} 人。多余成员仍可能拥有仓库权限。
-                                </div>
-                            {{else}}
-                                <div class="text green tw-text-sm">Gitea Team 成员与当前产品团队一致。</div>
-                            {{end}}
-                        {{end}}
-                        {{if and .CanManageProductTeam ($.MenuNav.HasPerm "odm:product:team-manage")}}
-                            <form method="post" action="{{AppSubUrl}}/odm/products/{{.Product.ID}}/teams/sync/retry" class="tw-mt-3">
-                                <input type="hidden" name="_csrf" value="{{.CsrfToken}}">
-                                <input type="hidden" name="version_id" value="{{.CurrentVersionID}}">
-                                <button class="ui small button" type="submit">重新同步并核对权限</button>
-                            </form>
-                        {{end}}
-                    </div>
-                {{end}}
-
-                <div class="ui divider"></div>
-
-                {{if and $.CanWriteCode ($.MenuNav.HasPerm "odm:product:team-manage")}}
-                    <form class="ui form"
-                        method="post"
-                        action="{{AppSubUrl}}/odm/products/{{.Product.ID}}/teams/members">
-                        <input type="hidden" name="_csrf" value="{{.CsrfToken}}">
-                        <input type="hidden" name="version_id" value="{{.CurrentVersionID}}">
-
-                        <div class="fields">
-                            <div class="twelve wide field">
-                                <label>添加团队成员</label>
-                                <div id="search-user-box" class="ui fluid search">
-                                    <div class="ui fluid icon input">
-                                        <input class="prompt"
-                                            name="username"
-                                            placeholder="搜索用户名或姓名"
-                                            autocomplete="off"
-                                            required>
-                                        {{svg "octicon-search"}}
-                                    </div>
-                                </div>
-                                <div class="text grey tw-text-sm tw-mt-1">输入至少 2 个字符，从系统用户中选择成员</div>
-                            </div>
-                            <div class="four wide field">
-                                <label>&nbsp;</label>
-                                <button class="ui primary button" type="submit">
-                                    {{svg "octicon-person-add"}} 添加成员
-                                </button>
-                            </div>
-                        </div>
-                    </form>
-
-                    <div class="ui divider"></div>
-                {{end}}
-
-                <div class="odm-product-table-scroll"><table class="ui very basic table">
-                    <thead>
-                        <tr>
-                            <th>成员</th>
-                            <th>角色</th>
-                            <th>加入时间</th>
-                            {{if and $.CanWriteCode ($.MenuNav.HasPerm "odm:product:team-manage")}}
-                                <th>操作</th>
-                            {{end}}
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {{range $member := .ProductTeamRows}}
-                            <tr>
-                                <td>
-                                    <strong>{{$member.UserName}}</strong>
-                                    {{if $member.FullName}}
-                                        <div class="text grey tw-text-sm">
-                                            {{$member.FullName}}
-                                        </div>
-                                    {{end}}
-                                </td>
-                                <td>
-                                    {{if eq $member.TeamRole "leader"}}
-                                        <span class="ui blue label">团队负责人</span>
-                                    {{else}}
-                                        <span class="ui label">普通成员</span>
-                                    {{end}}
-                                </td>
-                                <td>
-                                    {{DateUtils.TimeSince $member.JoinedAt}}
-                                </td>
-
-                                {{if and $.CanWriteCode ($.MenuNav.HasPerm "odm:product:team-manage")}}
-                                    <td>
-                                        {{if ne $member.TeamRole "leader"}}
-                                            <div class="tw-flex tw-gap-2 tw-flex-wrap">
-                                                <form method="post"
-                                                    action="{{AppSubUrl}}/odm/products/{{$.Product.ID}}/teams/leader">
-                                                    <input type="hidden" name="_csrf" value="{{$.CsrfToken}}">
-                                                    <input type="hidden" name="version_id" value="{{$.CurrentVersionID}}">
-                                                    <input type="hidden" name="user_id" value="{{$member.UserID}}">
-                                                    <button class="ui mini basic button"
-                                                        type="submit"
-                                                        data-odm-confirm="确定将该成员设为团队负责人？">
-                                                        设为负责人
-                                                    </button>
-                                                </form>
-
-                                                <form method="post"
-                                                    action="{{AppSubUrl}}/odm/products/{{$.Product.ID}}/teams/members/{{$member.UserID}}/remove">
-                                                    <input type="hidden" name="_csrf" value="{{$.CsrfToken}}">
-                                                    <input type="hidden" name="version_id" value="{{$.CurrentVersionID}}">
-                                                    <button class="ui mini basic red button"
-                                                        type="submit"
-                                                        data-odm-confirm="确定移除该团队成员？">
-                                                        移除
-                                                    </button>
-                                                </form>
-                                            </div>
-                                        {{else}}
-                                            <span class="text grey">当前负责人</span>
-                                        {{end}}
-                                    </td>
-                                {{end}}
-                            </tr>
-                        {{else}}
-                            <tr>
-                                <td colspan="4" class="center aligned text grey">
-                                    当前团队暂无成员
-                                </td>
-                            </tr>
-                        {{end}}
-                    </tbody>
-                </table></div>
-                {{template "odm/components/list_pagination" (dict "Pager" .ListPager "Label" "团队成员分页")}}
-            </div>
-        {{end}}
-
-
-
-		<!-- 其他业务模块 -->
-        {{if eq .ActiveTab "bom"}}
-            <div class="ui bottom attached segment odm-product-bom-panel">
-            <h3 class="ui header">
-                物料清单 BOM
-                <div class="sub header">
-                    {{if .CurrentVersion.VersionName}}{{.CurrentVersion.VersionName}} · {{end}}{{.CurrentVersion.VersionCode}}
-                </div>
-            </h3>
-            <div class="ui info message">
-                当前展示该产品版本的正式 BOM。
-                如需新增、修改或删除物料，请进入<a href="{{AppSubUrl}}/odm/products/{{.Product.ID}}/workspace?version_id={{.CurrentVersionID}}&amp;tab=bom">工程变更工作区（BOM）</a>。
-            </div>
-            <div class="odm-product-table-scroll"><table class="ui very basic table">
-                <thead>
-                    <tr>
-                        <th>物料编码</th>
-                        <th>物料名称</th>
-                        <th>用量</th>
-                        <th>单位</th>
-                        <th>备注</th>
-                        <th>变更状态</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {{range .BOMLines}}
-                        <tr{{if .BOMID}} id="odm-bom-line-{{.BOMID}}"{{end}}>
-                            <td><code>{{.MaterialCode}}</code></td>
-                            <td>{{.MaterialName}}</td>
-                            <td>{{.Quantity}}</td>
-                            <td>{{or (index $.QuantityUnitLabels .Unit) .Unit}}</td>
-                            <td>{{.Remark}}</td>
-                            <td>
-                                {{if eq .PendingOperation "create"}}
-                                    <span class="ui green label">待新增</span>
-                                {{else if eq .PendingOperation "update"}}
-                                    <span class="ui orange label">待修改</span>
-                                {{else if eq .PendingOperation "delete"}}
-                                    <span class="ui red label">待删除</span>
-                                {{else}}
-                                    <span class="ui basic label">正式数据</span>
-                                {{end}}
-                            </td>
-                        </tr>
-                    {{else}}
-                        <tr>
-                            <td colspan="6" class="center aligned text grey">当前版本暂无 BOM 数据</td>
-                        </tr>
-                    {{end}}
-                </tbody>
-            </table></div>
-            {{template "odm/components/list_pagination" (dict "Pager" .ListPager "Label" "BOM 分页")}}
-            </div>
-        {{end}}
-        {{if and (eq .ActiveTab "cost") .VersionCost}}
-            {{template "odm/product_cost" .}}
-        {{end}}
+						{{if .WorkspaceHistory}}
+							<div class="odm-table-wrap"><table class="ui very basic compact table">
+								<thead><tr><th>编号</th><th>说明</th><th>状态</th><th>创建人</th><th>时间</th></tr></thead>
+								<tbody>{{range .WorkspaceHistory}}<tr>
+									<td><a href="{{$base}}/workspaces/{{.Workspace.ID}}?version_id={{$.CurrentVersionID}}">{{.Code}}</a></td>
+									<td>{{.Description}}</td><td>{{.StatusLabel}}</td><td>{{.Author}}</td><td>{{DateUtils.AbsoluteShort .CreatedAt}}</td>
+								</tr>{{end}}</tbody>
+							</table></div>
+						{{else}}<p class="text grey">暂无可查看的变更记录</p>{{end}}
+						{{template "odm/components/list_pagination" (dict "Pager" .ListPager "Label" "变更记录分页")}}
+					</section>
+				{{end}}
                 {{if eq .ActiveTab "releases"}}
                     <div class="ui bottom attached segment">
-                        <div class="tw-flex tw-items-start tw-justify-between tw-flex-wrap tw-gap-3 tw-mb-4">
-                            <div>
-                                <h3 class="ui header tw-mb-1">
-                                    {{svg "octicon-tag"}} 正式发布历史
-                                </h3>
-                                <div class="text grey tw-text-sm">
-                                    当前产品版本：
-                                    <strong>{{if .CurrentVersion.VersionName}}{{.CurrentVersion.VersionName}}{{else}}{{.CurrentVersion.VersionCode}}{{end}}</strong>
-                                    <code class="tw-ml-1">{{.CurrentVersion.VersionCode}}</code>
-                                </div>
-                            </div>
-                            <span class="ui small basic label">{{.ProductReleaseTotal}} 条记录</span>
-                        </div>
-                        {{if and .CurrentVersion .CanWriteCode .HasPendingRelease}}
-                            <div class="ui warning message">
-                                <strong>已有发版任务进行中</strong>
-                                <p>当前产品版本正在审批。新产生的工程变更不属于本次发版，暂时不能提交。</p>
-                            </div>
-                        {{end}}
-                        <div class="tw-flex tw-flex-col tw-gap-3">
+						{{if .CurrentVersion}}
+							<div class="odm-panel-header">
+								<h3 class="odm-panel-title">价格档</h3>
+								{{if and .CanWriteVersion .CanWriteCode (not .HasPendingRelease) ($.MenuNav.HasPerm "odm:product:release-create")}}
+									<button class="ui small primary button show-modal" data-modal="#product-release-modal" type="button">发布正式版本</button>
+								{{end}}
+							</div>
+							{{if .VersionCost}}{{template "odm/product_cost" .}}{{end}}
+							<h3 class="ui dividing header">正式版本</h3>
+						{{else}}
+							<p class="text grey">暂无方案</p>
+						{{end}}
+                        {{if .CurrentVersion}}<div class="tw-flex tw-flex-col tw-gap-3">
                             {{range .ProductReleases}}
                                 <article class="ui segment tw-m-0">
                                     <div class="tw-flex tw-items-start tw-justify-between tw-flex-wrap tw-gap-3">
                                         <div class="tw-min-w-0 tw-flex-1">
                                             <div class="tw-flex tw-items-center tw-flex-wrap tw-gap-2">
-                                                <strong class="tw-break-words">{{.ReleaseVersion}}</strong>
+                                                <strong class="tw-break-words">{{if ne .ReleaseStatus "released"}}拟发布 · {{end}}{{.ReleaseVersion}}</strong>
                                                 {{if eq .ReleaseStatus "pending_approval"}}
                                                     <span class="ui yellow label">审批中</span>
                                                 {{else if eq .ReleaseStatus "released"}}
@@ -600,28 +257,18 @@
                                                 {{end}}
                                             </div>
                                         </div>
-                                        {{if and (eq .ReleaseStatus "pending_approval") $.CanWriteCode ($.MenuNav.HasPerm "odm:product:release-approve")}}
+                                        {{if and (eq .ReleaseStatus "pending_approval") $.CanWriteVersion $.CanWriteCode ($.MenuNav.HasPerm "odm:product:release-approve")}}
                                             <div class="tw-flex tw-gap-2 tw-flex-wrap">
                                                 <form method="post" action="{{AppSubUrl}}/odm/products/{{$.Product.ID}}/releases/{{.ID}}/approve">
                                                     <input type="hidden" name="_csrf" value="{{$.CsrfToken}}">
-                                                    <button class="ui mini primary button" type="submit" data-odm-confirm="确认审批通过并创建正式发布标签？">通过</button>
+                                                    <button class="ui mini primary button" type="submit" data-odm-confirm="确认发布该版本？">通过</button>
                                                 </form>
                                                 <form method="post" action="{{AppSubUrl}}/odm/products/{{$.Product.ID}}/releases/{{.ID}}/reject">
                                                     <input type="hidden" name="_csrf" value="{{$.CsrfToken}}">
-                                                    <button class="ui mini button" type="submit" data-odm-confirm="确认拒绝本次发版？">拒绝</button>
+                                                    <button class="ui mini button" type="submit" data-odm-confirm="确认拒绝本次发布？">拒绝</button>
                                                 </form>
                                             </div>
                                         {{end}}
-                                    </div>
-                                    <div class="tw-grid tw-grid-cols-1 md:tw-grid-cols-2 tw-gap-3 tw-mt-3">
-                                        <div class="tw-min-w-0">
-                                            <div class="text grey tw-text-sm tw-mb-1">发布标签</div>
-                                            <code class="tw-break-all">{{.GitTag}}</code>
-                                        </div>
-                                        <div class="tw-min-w-0">
-                                            <div class="text grey tw-text-sm tw-mb-1">Commit</div>
-                                            <code class="tw-break-all">{{.CommitSHA}}</code>
-                                        </div>
                                     </div>
                                     {{with index $.ReleaseExtViews .ID}}
                                         <div class="tw-mt-3">
@@ -641,7 +288,7 @@
                                         <div class="tw-mt-3">
                                             <div class="text grey tw-text-sm tw-mb-1">发布时固化的成本与价格档（CNY）</div>
                                             <div>单件成本：<strong>{{.UnitCost}}</strong></div>
-                                            <div class="odm-product-table-scroll"><table class="ui very basic compact table">
+                                            <div class="odm-table-wrap"><table class="ui very basic compact table">
                                                 <thead><tr><th>MOQ</th><th>目标毛利率</th><th>单件成本</th><th>售价</th></tr></thead>
                                                 <tbody>
                                                     {{range .PriceTiers}}
@@ -651,7 +298,7 @@
                                             </table></div>
                                             <details class="tw-mt-2">
                                                 <summary>BOM 成本快照（{{len .CostLines}} 条）</summary>
-                                                <div class="odm-product-table-scroll"><table class="ui very basic compact table">
+                                                <div class="odm-table-wrap"><table class="ui very basic compact table">
                                                     <thead><tr><th>物料</th><th>用量</th><th>有效单价</th><th>小计</th><th>来源询价单</th></tr></thead>
                                                     <tbody>
                                                         {{range .CostLines}}
@@ -675,158 +322,71 @@
                                 <div class="ui placeholder segment tw-m-0">
                                     <div class="text grey">
                                         {{svg "octicon-tag" 24}}
-                                        <div class="tw-mt-2">当前产品版本暂无正式发布记录</div>
+                                        <div class="tw-mt-2">暂无正式发布记录</div>
                                     </div>
                                 </div>
                             {{end}}
                         </div>
-                        {{template "odm/components/list_pagination" (dict "Pager" .ListPager "Label" "正式发布分页")}}
+                        {{template "odm/components/list_pagination" (dict "Pager" .ListPager "Label" "正式发布分页")}}{{end}}
                     </div>
                 {{end}}
-</div><!-- /left main -->
 
-			<aside class="odm-layout-side odm-product-version-side">
-                {{if .CurrentVersion}}<div class="ui segment odm-panel odm-product-side-current"><h4 class="ui header">{{svg "octicon-versions"}} 当前版本</h4><div class="odm-product-side-version">{{if .CurrentVersion.VersionName}}{{.CurrentVersion.VersionName}}{{else}}{{.CurrentVersion.VersionCode}}{{end}}</div><code>{{.CurrentVersion.VersionCode}}</code><div class="tw-mt-2"><span class="ui small label">{{.CurrentVersion.VersionStatus}}</span>{{if .HasPendingRelease}} <span class="ui small yellow label">发版审批中</span>{{end}}</div><div class="text grey tw-text-sm tw-mt-2">当前版本的业务信息与关联事项</div></div>{{end}}
-                {{if and .CurrentVersion .CanWriteCode}}
-                <div class="ui segment odm-panel odm-product-side-actions">
-                    <h4 class="ui header">{{svg "octicon-tools"}} 常用操作</h4>
-                    <div class="odm-product-side-action-list">
-                        {{if .CanWriteVersion}}
-                            {{if $.MenuNav.HasPerm "odm:product:material-add"}}<a class="ui small fluid button" href="{{AppSubUrl}}/odm/products/{{.Product.ID}}/materials/new?version_id={{.CurrentVersionID}}">{{svg "octicon-plus"}} 添加物料</a>{{end}}
-                            {{if $.MenuNav.HasPerm "odm:product:inquiry-add"}}<a class="ui small fluid button" href="{{AppSubUrl}}/odm/products/{{.Product.ID}}/inquiries/new?version_id={{.CurrentVersionID}}">{{svg "octicon-mail"}} 发起询价</a>{{end}}
-                        {{end}}
-                        {{if $.MenuNav.HasPerm "odm:product:add"}}<a class="ui small fluid button" href="{{AppSubUrl}}/odm/products/new?mode=derive&amp;product_id={{.Product.ID}}&amp;source_version_id={{.CurrentVersionID}}">{{svg "octicon-copy"}} 派生产品</a>{{end}}
-                        {{if $.MenuNav.HasPerm "odm:product:version-edit"}}<a class="ui small fluid button" href="{{AppSubUrl}}/odm/products/{{.Product.ID}}/versions/{{.CurrentVersionID}}/edit">{{svg "octicon-pencil"}} 编辑版本信息</a>{{end}}
-                        {{if $.MenuNav.HasPerm "odm:product:edit"}}<a class="ui small fluid button" href="{{AppSubUrl}}/odm/products/{{.Product.ID}}/edit?version_id={{.CurrentVersionID}}">{{svg "octicon-pencil"}} 编辑产品信息</a>{{end}}
-                    </div>
-                </div>
-                {{end}}
-                {{if ne .ActiveTab "tasks"}}
-                    {{template "odm/product_work_tasks" (dict "Tasks" .BranchTasks "Compact" true)}}
-                {{end}}
-                {{if .CurrentVersionID}}
-                <div class="ui segment odm-panel odm-product-side-history">
-                    <div class="odm-panel-header">
-                        <h4 class="ui header tw-m-0">{{svg "octicon-history"}} 变更历史</h4>
-                        <a class="odm-more-link" href="{{AppSubUrl}}/odm/products/{{.Product.ID}}/workspaces?version_id={{.CurrentVersionID}}">更多 {{svg "octicon-arrow-right"}}</a>
-                    </div>
-                    <div class="ui relaxed divided list">
-                        {{range .WorkspaceHistory}}
-                            <div class="item">
-                                <div class="tw-flex tw-items-center tw-justify-between tw-gap-2 tw-flex-wrap">
-                                    <a href="{{AppSubUrl}}/odm/products/{{$.Product.ID}}/workspaces/{{.Workspace.ID}}?version_id={{$.CurrentVersionID}}"><strong>{{.Code}}</strong></a>
-                                    <span class="ui mini basic label">{{.StatusLabel}}</span>
-                                </div>
-                                {{if .Description}}<div class="tw-text-sm tw-mt-1">{{.Description}}</div>{{end}}
-                                <div class="text grey tw-text-sm tw-mt-1">{{.Author}} · {{.CreatedAt.Format "2006-01-02 15:04"}}</div>
-                                {{if .TaskID}}<div class="text grey tw-text-sm">任务：<a href="{{AppSubUrl}}/odm/tasks/{{.TaskID}}">{{.TaskTitle}}</a></div>{{else if .TaskTitle}}<div class="text grey tw-text-sm">任务：{{.TaskTitle}}</div>{{end}}
-                            </div>
-                        {{else}}
-                            <div class="item text grey">当前版本暂无工程变更记录</div>
-                        {{end}}
-                    </div>
-                    <a class="tw-text-sm" href="{{AppSubUrl}}/odm/products/{{.Product.ID}}/changes?version_id={{.CurrentVersionID}}">查看历史提交记录</a>
-                </div>
-                {{end}}
+				{{if eq .ActiveTab "leads"}}
+					<section class="ui bottom attached segment">
+						{{if .ProductLeads}}
+							<div class="odm-table-wrap"><table class="ui very basic compact table">
+								<thead><tr><th>线索</th><th>客户</th><th>机会点</th><th>负责人</th><th>状态</th></tr></thead>
+								<tbody>{{range .ProductLeads}}<tr>
+									<td><a href="{{AppSubUrl}}/odm/leads/{{.ID}}">{{.Name}}</a>{{if .LeadCode}}<div class="text grey tw-text-sm">{{.LeadCode}}</div>{{end}}</td>
+									<td>{{or .CustomerName "—"}}</td><td>{{or .ProjectName "—"}}</td><td>{{or .OwnerName "—"}}</td><td>{{.StatusLabel}}</td>
+								</tr>{{end}}</tbody>
+							</table></div>
+						{{else}}<p class="text grey">暂无可查看的关联线索</p>{{end}}
+						{{template "odm/components/list_pagination" (dict "Pager" .ListPager "Label" "线索分页")}}
+					</section>
+				{{end}}
 
+				{{if eq .ActiveTab "orders"}}
+					<section class="ui bottom attached segment">
+						{{if .ProductOrders}}
+							<div class="odm-table-wrap"><table class="ui very basic compact table">
+								<thead><tr><th>订单</th><th>客户</th><th>机会点</th><th>状态</th><th>订单日期</th></tr></thead>
+								<tbody>{{range .ProductOrders}}<tr>
+									<td><a href="{{AppSubUrl}}/odm/projects/{{.ProjectID}}/orders/{{.ID}}">{{or .OrderName .OrderCode}}</a>{{if and .OrderName .OrderCode}}<div class="text grey tw-text-sm">{{.OrderCode}}</div>{{end}}</td>
+									<td>{{or .CustomerName "—"}}</td><td>{{or .ProjectName "—"}}</td><td>{{.StatusLabel}}</td><td>{{if .OrderedAt.IsZero}}—{{else}}{{.OrderedAt.Format "2006-01-02"}}{{end}}</td>
+								</tr>{{end}}</tbody>
+							</table></div>
+						{{else}}<p class="text grey">暂无可查看的关联订单</p>{{end}}
+						{{template "odm/components/list_pagination" (dict "Pager" .ListPager "Label" "订单分页")}}
+					</section>
+				{{end}}
+			</div>
 
-				<div class="ui segment odm-panel odm-product-side-versions">
-					<div class="odm-panel-header">
-						<h4 class="ui header tw-m-0">{{svg "octicon-versions"}} 配置版本</h4>
-						{{if and .CurrentVersion .CanWriteCode ($.MenuNav.HasPerm "odm:product:add")}}
-							<a class="odm-more-link" href="{{AppSubUrl}}/odm/products/new?mode=upgrade&amp;product_id={{.Product.ID}}&amp;source_type=branch&amp;source_version_id={{.CurrentVersionID}}">{{svg "octicon-plus"}} 创建配置</a>
-						{{end}}
-					</div>
-                    <div class="ui relaxed divided list">
-                        {{range $version := .Versions}}
-                            <div class="item{{if eq $version.ID $.CurrentVersionID}} is-current{{end}}">
-                                <div class="tw-flex tw-items-center tw-justify-between tw-gap-2 tw-flex-wrap">
-                                    {{if eq $version.ID $.CurrentVersionID}}
-                                        <strong aria-current="true">{{if $version.VersionName}}{{$version.VersionName}}{{else}}{{$version.VersionCode}}{{end}}</strong>
-                                        <span class="ui mini blue label">当前</span>
-                                    {{else}}
-                                        <a href="{{AppSubUrl}}/odm/products/{{$.Product.ID}}?tab={{$.ActiveTab}}&amp;version_id={{$version.ID}}">
-                                            <strong>{{if $version.VersionName}}{{$version.VersionName}}{{else}}{{$version.VersionCode}}{{end}}</strong>
-                                        </a>
-                                    {{end}}
-                                </div>
-                                <div class="text grey tw-text-sm tw-mt-1">
-                                    {{if $version.VersionName}}{{$version.VersionCode}} · {{end}}{{$version.VersionStatus}}
-                                </div>
-                                <div class="text grey tw-text-sm">分支 <code>{{$version.BranchName}}</code>{{if not $version.BranchExists}} <span class="ui mini red label">分支不可用</span>{{end}}</div>
-                            </div>
-                        {{else}}
-                            <div class="item text grey">暂无可访问的配置版本</div>
-                        {{end}}
-                    </div>
-                </div>
-
-				<div class="ui segment odm-panel">
-					<h4 class="ui header">{{svg "octicon-package"}} 相关产品</h4>
-                    <div class="ui relaxed divided list">
-                        {{range $item := .RelatedProducts}}
-                            <div class="item">
-                                <div class="tw-flex tw-items-center tw-justify-between tw-flex-wrap tw-gap-2">
-                                    <a href="{{AppSubUrl}}/odm/products/{{$item.ProductID}}">
-                                        <strong>{{$item.ProductName}}</strong>
-                                    </a>
-                                    <span class="ui mini label">
-                                        {{$item.RelationLabel}}
-                                    </span>
-                                </div>
-
-                                <div class="text grey tw-text-sm tw-mt-1">
-                                    <code>{{$item.ProductCode}}</code>
-                                </div>
-
-                                {{range $branch := $item.Branches}}
-                                    <div class="tw-mt-2 tw-pl-2">
-                                        <a href="{{AppSubUrl}}/odm/products/{{$item.ProductID}}?tab=files&amp;version_id={{$branch.ProductVersionID}}">
-                                            {{svg "octicon-package"}}
-                                            {{if $branch.VersionName}}{{$branch.VersionName}}{{else}}{{$branch.VersionCode}}{{end}}
-                                        </a>
-                                        <div class="text grey tw-text-sm">
-                                            {{if $branch.VersionName}}{{$branch.VersionCode}} · {{end}}{{$branch.VersionStatus}}
-                                        </div>
-                                    </div>
-                                {{else}}
-                                    <div class="text grey tw-text-sm tw-mt-2">
-                                        暂无产品版本
-                                    </div>
-                                {{end}}
-                            </div>
-                        {{else}}
-                            <div class="item text grey">
-                                暂无关联产品
-                            </div>
-                        {{end}}
-                    </div>
-                </div>
-
-				<div class="ui segment odm-panel odm-side-meta">
-					<h4 class="ui header">{{svg "octicon-info"}} 产品信息</h4>
-                    <div class="tw-mb-2">
-                        <div class="text grey tw-text-sm">产品名称</div>
-                        <strong>{{.Product.ProductName}}</strong>
-                    </div>
-                    <div class="tw-mb-2">
-                        <div class="text grey tw-text-sm">产品编号</div>
-                        <code>{{.Product.ProductCode}}</code>
-                    </div>
-                    <div class="tw-mb-2">
-                        <div class="text grey tw-text-sm">产品分类</div>
-                        {{.Product.CategoryName}}
-                    </div>
-                    <div class="tw-mb-2">
-                        <div class="text grey tw-text-sm">创建人</div>
-                        {{.CreatorName}}
-                    </div>
-                </div>
+			<aside class="odm-layout-side" aria-label="方案协作">
+				{{if .CanWriteVersion}}
+					{{template "odm/product_work_tasks" (dict "Tasks" .BranchTasks)}}
+					{{template "odm/product_detail_team" .}}
+				{{end}}
+				{{if .CurrentVersion}}
+					<section class="ui segment odm-panel">
+						<div class="odm-panel-header">
+							<h3 class="odm-panel-title">其他方案</h3>
+							{{if and .CanWriteVersion .CanWriteCode ($.MenuNav.HasPerm "odm:product:add")}}
+								<a class="odm-more-link" href="{{AppSubUrl}}/odm/products/new?mode=upgrade&amp;product_id={{.Product.ID}}&amp;source_type=branch&amp;source_version_id={{.CurrentVersionID}}">新建方案</a>
+							{{end}}
+						</div>
+						<div class="ui divided list">
+							{{range .OtherPlans}}
+								<div class="item"><a href="{{$base}}?tab={{$.ActiveTab}}&amp;version_id={{.ID}}">{{or .VersionName .VersionCode}}</a></div>
+							{{else}}<p class="text grey">暂无其他方案</p>{{end}}
+						</div>
+					</section>
+				{{end}}
 			</aside>
-		</div><!-- /odm-layout -->
+		</div>
 	</div>
-</div>
-{{if and .CurrentVersion .CanWriteCode (not .HasPendingRelease) ($.MenuNav.HasPerm "odm:product:release-create")}}
+</main>
+{{if and (eq .ActiveTab "releases") .CurrentVersion .CanWriteVersion .CanWriteCode (not .HasPendingRelease) ($.MenuNav.HasPerm "odm:product:release-create")}}
 <dialog id="product-release-modal" class="modal-dialog odm-release-dialog odm-engineering-page" aria-labelledby="odm-release-dialog-title">
     <div class="header">
         <span id="odm-release-dialog-title">{{svg "octicon-tag"}} 发布正式版本</span>
@@ -835,32 +395,31 @@
     <form class="ui form" method="post" action="{{AppSubUrl}}/odm/products/{{.Product.ID}}/releases">
         <div class="content">
             <div class="odm-release-context">
-                <div class="odm-release-context-label">本次发布对象</div>
+                <div class="odm-release-context-label">当前方案</div>
                 <div class="odm-release-product">{{.Product.ProductName}} <code>{{.Product.ProductCode}}</code></div>
-                <div class="odm-release-version">{{svg "octicon-versions"}} {{if .CurrentVersion.VersionName}}{{.CurrentVersion.VersionName}}{{else}}{{.CurrentVersion.VersionCode}}{{end}} <span class="ui small blue label">{{.CurrentVersion.VersionCode}}</span></div>
+                <div class="odm-release-version">{{svg "octicon-versions"}} {{if .CurrentVersion.VersionName}}{{.CurrentVersion.VersionName}}{{else}}{{.CurrentVersion.VersionCode}}{{end}}</div>
             </div>
             <div class="ui info message">
-                {{svg "octicon-info"}} 提交后将创建发版审批任务，审批通过后才会创建正式发布标签。
+                {{svg "octicon-info"}} 提交后将创建发版审批任务，审批通过后形成正式版本。
                 系统将在提交时检查所有用户的待提交工程资料及 BOM 变更，并校验发布条件。
             </div>
             <input type="hidden" name="_csrf" value="{{.CsrfToken}}">
             <input type="hidden" name="version_id" value="{{.CurrentVersionID}}">
             <div class="required field">
-                <label for="odm-release-tag">发版 Tag</label>
+                <label for="odm-release-tag">版本号</label>
                 <input id="odm-release-tag" type="text" name="tag_name" placeholder="例如 v1.0.0" autocomplete="off" required>
-                <div class="odm-release-help">用于标识本次正式发布，请确认名称后提交。</div>
             </div>
             <div class="odm-release-check">
                 <strong>发布前确认</strong>
-                <p>当前版本的工程资料与物料清单变更应已全部提交。若仍有待提交变更，请先前往
+                <p>当前方案的工程资料与物料清单变更应已全部提交。若仍有待提交变更，请先前往
                     <a href="{{AppSubUrl}}/odm/products/{{.Product.ID}}/workspace?version_id={{.CurrentVersionID}}">工程变更工作区</a>处理。</p>
-                <p>所有 BOM 物料须已完成询价并有有效单价，且至少设置一个 MOQ 价格档；提交时将固化 BOM、成本和价格档快照，审批期间价格档不能修改。可先在
-                    <a href="{{AppSubUrl}}/odm/products/{{.Product.ID}}?tab=cost&amp;version_id={{.CurrentVersionID}}">成本与价格档</a>查看发布前校验。</p>
+                <p>所有 BOM 物料须已完成询价并有有效单价，且至少设置一个 MOQ 价格档；提交时将固化 BOM、成本和价格档快照，审批期间价格档不能修改。可在
+                    <a href="{{AppSubUrl}}/odm/products/{{.Product.ID}}?tab=bom&amp;version_id={{.CurrentVersionID}}">物料清单</a>核对成本。</p>
             </div>
         </div>
         <div class="actions">
             <button class="ui cancel button" type="button">取消</button>
-            <button class="ui primary button" type="submit">{{svg "octicon-tag"}} 创建发版任务</button>
+            <button class="ui primary button" type="submit">{{svg "octicon-tag"}} 提交审批</button>
         </div>
     </form>
 </dialog>
@@ -868,50 +427,12 @@
 
 <style>
 .odm-product-detail-page tr[id^="odm-bom-line-"]:target>td{background:var(--color-primary-light-6)}
-.odm-product-detail-page{background:var(--color-box-header);min-height:calc(100vh - 60px);padding-bottom:32px}
-.odm-product-detail-page .odm-product-detail-layout{display:grid;grid-template-columns:minmax(0,3fr) minmax(240px,1fr);gap:18px;align-items:start}
-.odm-product-detail-page .odm-layout-main,.odm-product-detail-page .odm-layout-side{min-width:0;width:auto}
-.odm-product-detail-page .odm-panel,.odm-product-detail-page .ui.bottom.attached.segment{background:var(--color-box-body);border:1px solid var(--color-secondary);border-radius:12px;box-shadow:none}
-.odm-product-detail-page .odm-product-version-hero{padding:22px 24px;border-top:3px solid var(--color-primary)}
-.odm-product-detail-page .odm-product-version-hero h2{font-size:calc(25 * var(--odm-px));line-height:1.3;overflow-wrap:anywhere;color:var(--color-text)}
-.odm-product-detail-page .odm-product-version-hero .ui.button{margin:0}
-
-.odm-product-detail-page .odm-tab-menu{display:flex;flex-wrap:wrap;gap:3px;background:transparent;border:0;margin-top:16px}
-.odm-product-detail-page .odm-tab-menu .item{border:0!important;border-radius:8px!important;padding:12px 13px!important;color:var(--color-text-light-2)}
-.odm-product-detail-page .odm-tab-menu .active.item{background:var(--color-box-body)!important;color:var(--color-primary)!important;box-shadow:inset 0 -3px var(--color-primary);font-weight:600}
-.odm-product-detail-page .ui.bottom.attached.segment{padding:20px 22px;margin-top:0}
-.odm-product-detail-page .odm-product-table-scroll{width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
-.odm-product-detail-page .odm-product-table-scroll table{min-width:650px;margin:0}
-.odm-product-detail-page .odm-product-table-scroll th{white-space:nowrap;background:var(--color-box-header);color:var(--color-text-light-2)}
-.odm-product-detail-page .odm-product-table-scroll td{vertical-align:middle;overflow-wrap:anywhere}
-.odm-product-detail-page .ui.relaxed.divided.list .item{padding:12px 0}
-.odm-product-detail-page .ui.relaxed.divided.list .item a,.odm-product-detail-page code,.odm-product-detail-page .odm-kv-value{overflow-wrap:anywhere;word-break:break-word}
-.odm-product-detail-page .odm-file-preview{max-width:100%;overflow:auto;white-space:pre;font-size:calc(12 * var(--odm-px));line-height:1.6}
-.odm-product-detail-page .odm-layout-side .ui.header{font-size:calc(15 * var(--odm-px));color:var(--color-text)}
-.odm-product-detail-page .odm-product-side-version{font-size:calc(18 * var(--odm-px));font-weight:650;overflow-wrap:anywhere;margin:10px 0 5px}
-.odm-product-detail-page .odm-layout-side .odm-panel{padding:17px}
-.odm-product-detail-page .odm-product-side-action-list{display:flex;flex-direction:column;gap:8px}
-.odm-product-detail-page .odm-product-side-action-list .ui.button{margin:0;text-align:left}
-.odm-product-detail-page .odm-product-side-versions .item.is-current{background:var(--color-primary-alpha-10);border-radius:8px;padding-left:8px!important;padding-right:8px!important}
-.odm-product-detail-page .odm-product-side-versions .odm-panel-header,.odm-product-detail-page .odm-product-side-history .odm-panel-header{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px}
-@media(max-width:900px){.odm-product-detail-page .odm-product-detail-layout{grid-template-columns:minmax(0,1fr)}.odm-product-detail-page .odm-product-version-hero{padding:16px}.odm-product-detail-page .ui.bottom.attached.segment{padding:14px}.odm-product-detail-page .odm-tab-menu .item{padding:10px!important}}
-
-.odm-release-dialog{width:min(560px,calc(100vw - 24px));max-width:100%;border:1px solid var(--color-secondary);border-radius:12px;box-shadow:0 18px 50px var(--color-shadow);overflow:hidden}
-.odm-release-dialog .header{color:var(--color-text);font-weight:650}
-.odm-release-dialog .content{padding:18px 22px}
-.odm-release-context{background:var(--color-box-header);border:1px solid var(--color-secondary);border-radius:9px;padding:14px 16px;margin-bottom:16px}
-.odm-release-context-label{font-size:calc(12 * var(--odm-px));color:var(--color-text-light-2);margin-bottom:7px}
-.odm-release-product{font-size:calc(15 * var(--odm-px));font-weight:650;color:var(--color-text);overflow-wrap:anywhere}
-.odm-release-product code{font-size:calc(12 * var(--odm-px));font-weight:400;color:var(--color-text-light-2);margin-left:6px}
-.odm-release-version{margin-top:9px;color:var(--color-primary);display:flex;align-items:center;flex-wrap:wrap;gap:7px;overflow-wrap:anywhere}
-.odm-release-dialog .ui.info.message{font-size:calc(13 * var(--odm-px));line-height:1.6}
-.odm-release-dialog .field label{font-weight:600}
-.odm-release-help{font-size:calc(12 * var(--odm-px));color:var(--color-text-light-2);margin-top:6px}
-.odm-release-check{margin-top:16px;border-top:1px solid var(--color-secondary);padding-top:13px;color:var(--color-text-light-2);font-size:calc(13 * var(--odm-px));line-height:1.6}
-.odm-release-check strong{color:var(--color-text)}
-.odm-release-check p{margin:6px 0 0}
-.odm-release-dialog .actions{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px;padding:14px 22px;border-top:1px solid var(--color-secondary)}
-.odm-release-dialog .actions .ui.button{margin:0}
-@media(max-width:600px){.odm-release-dialog .content{padding:14px}.odm-release-dialog .actions{padding:12px 14px}.odm-release-context{padding:12px}}
+.odm-product-detail-page .odm-panel.ui.segment,.odm-product-detail-page .odm-panel-header,.odm-product-detail-page .odm-project-back-link{border-color:var(--color-secondary)}
+.odm-product-detail-page .odm-panel-title{color:var(--color-text)}
+.odm-product-detail-page .odm-layout-main,.odm-product-detail-page .odm-layout-side{min-width:0;overflow-wrap:anywhere}
+#product-release-modal{width:min(36rem,calc(100vw - 2rem))}
+#product-release-modal .odm-release-context,#product-release-modal .odm-release-check{margin-block:0.75rem}
+#product-release-modal .odm-release-context{padding:0.75rem;background:var(--color-box-header);border-radius:var(--border-radius)}
+#product-release-modal .actions{display:flex;justify-content:flex-end;gap:0.5rem}
 </style>
 {{template "base/footer" .}}

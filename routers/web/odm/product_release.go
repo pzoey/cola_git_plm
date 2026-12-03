@@ -91,7 +91,7 @@ func ProductReleaseApprove(ctx *context.Context) {
 		return
 	}
 
-	ctx.Flash.Success("发版审批通过，Git Tag 已创建")
+	ctx.Flash.Success("审批通过，正式版本已发布")
 	releaseRedirect(ctx, productID, release.ProductVersionID)
 }
 

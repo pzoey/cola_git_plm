@@ -86,185 +86,127 @@ func ProductDetail(ctx *context.Context) {
 		return
 	}
 
-	// Select product version.
-	versionID := ctx.FormInt64("version_id")
-	var currentVersion *odm_service.ProductVersionDisplay
+	currentVersion := selectCurrentProductVersion(detail.Versions, requestedVersionID, detail.Repository.DefaultBranch)
+	requestedTab := ctx.FormString("tab")
+	activeTab := productDetailTab(requestedTab)
 
-	for i := range detail.Versions {
-		if detail.Versions[i].ID == versionID && versionID > 0 {
-			currentVersion = &detail.Versions[i]
-			break
-		}
-	}
-
-	if currentVersion == nil {
-		for i := range detail.Versions {
-			if detail.Versions[i].BranchName == detail.Repository.DefaultBranch {
-				currentVersion = &detail.Versions[i]
-				break
-			}
-		}
-	}
-
-	if currentVersion == nil && len(detail.Versions) > 0 {
-		currentVersion = &detail.Versions[0]
-	}
-
-	activeTab := ctx.FormString("tab")
-
-	switch activeTab {
-	case "milestones":
-		activeTab = "tasks"
-	case "", "versions":
-		activeTab = "files"
-	case "files", "info", "bom", "cost", "tasks", "releases", "members":
-	default:
-		// 未知页签回到工程资料，避免主区空白。
-		activeTab = "files"
-	}
-
-	ctx.Data["Title"] = detail.Product.ProductName + " · 工程工作台"
+	ctx.Data["Title"] = detail.Product.ProductName
 	ctx.Data["Product"] = detail.Product
-	ctx.Data["Repository"] = detail.Repository
 	ctx.Data["CreatorName"] = detail.CreatorName
+	ctx.Data["ProductStatusLabel"] = odm_service.ProductStatusLabel(detail.Product.ProductStatus)
 	ctx.Data["ProductExtView"] = odm_service.ProductExtForDisplay(ctx, detail.Product)
-	ctx.Data["Versions"] = detail.Versions
 	ctx.Data["RelatedProducts"] = detail.RelatedProducts
-
-	// 当前 Branch 的统一业务待办。
-	branchTasks := make([]*odm_model.ProjectTask, 0)
-
-	if currentVersion != nil {
-		branchTasks, err = odm_service.ProductWorkbenchTasks(
-			ctx, ctx.Doer,
-			currentVersion.ID,
-		)
-		if err != nil {
-			ctx.ServerErrorAuto(err)
-			return
-		}
-	}
-
-	ctx.Data["BranchTasks"] = branchTasks
-	var detailPager *ListPager
-	if activeTab == "tasks" {
-		ctx.Data["TaskRows"], detailPager = paginateList(ctx, "product_detail", "page", branchTasks)
-	}
-	if currentVersion != nil {
-		history, err := odm_service.ProductWorkspaceHistory(ctx, ctx.Doer, currentVersion.ID)
-		if err != nil {
-			ctx.ServerErrorAuto(err)
-			return
-		}
-		if len(history) > 5 {
-			history = history[:5]
-		}
-		ctx.Data["WorkspaceHistory"] = history
-		ctx.Data["CanWriteVersion"] = odm_service.EnsureUserCanWriteProductVersion(ctx, ctx.Doer, productID, currentVersion.ID) == nil
-	}
-
-	if currentVersion != nil {
-		ctx.Data["VersionExtView"] = odm_service.VersionExtForDisplay(ctx, detail.Product, &currentVersion.ProductVersion)
-	}
 	ctx.Data["CurrentVersion"] = currentVersion
 	ctx.Data["CurrentVersionID"] = int64(0)
-	if currentVersion != nil {
-		ctx.Data["CurrentVersionID"] = currentVersion.ID
-	}
-
 	ctx.Data["ActiveTab"] = activeTab
+	ctx.Data["TeamOpen"] = requestedTab == "members"
 	ctx.Data["CanWriteCode"] = permission.CanWrite(unit_model.TypeCode)
 
-	// 当前产品分支团队。
-	if activeTab == "members" && currentVersion != nil {
-		team, err := odm_service.GetProductTeamDisplay(
-			ctx,
-			currentVersion.ID,
-		)
+	var detailPager *ListPager
+	page, pageSize := listPageNum(ctx, "page"), resolveListPageSize(ctx, "product_detail")
+	switch activeTab {
+	case "leads":
+		items, total, err := odm_service.ListLeadsForUser(ctx, ctx.Doer, odm_model.LeadListOptions{
+			ProductID: productID, Page: page, PageSize: pageSize,
+		})
 		if err != nil {
 			ctx.ServerErrorAuto(err)
 			return
 		}
-
-		ctx.Data["ProductTeam"] = team.Team
-		ctx.Data["ProductTeamMembers"] = team.Members
-		ctx.Data["ProductTeamRows"], detailPager = paginateList(ctx, "product_detail", "page", team.Members)
-		ctx.Data["ProductTeamSyncCheck"] = team.SyncCheck
-		ctx.Data["CanManageProductTeam"] = odm_service.EnsureUserCanManageProductTeam(ctx, ctx.Doer, currentVersion.ID) == nil
+		ctx.Data["ProductLeads"] = odm_service.DecorateLeads(ctx, ctx.Doer, items)
+		detailPager = publishListPager(ctx, "product_detail", total, page, pageSize)
+	case "orders":
+		items, total, err := odm_service.ListProductOrderItems(ctx, ctx.Doer, productID, page, pageSize)
+		if err != nil {
+			ctx.ServerErrorAuto(err)
+			return
+		}
+		ctx.Data["ProductOrders"] = items
+		detailPager = publishListPager(ctx, "product_detail", total, page, pageSize)
 	}
 
-	if currentVersion != nil && (activeTab == "bom" || activeTab == "cost" || activeTab == "releases") {
-		measurement, err := odm_service.MaterialMeasurementOptions(ctx, "", "")
+	if currentVersion != nil {
+		ctx.Data["CurrentVersionID"] = currentVersion.ID
+		ctx.Data["CurrentPlanStatus"] = odm_service.ProductStatusLabel(currentVersion.VersionStatus)
+		otherPlans := make([]odm_service.ProductVersionDisplay, 0, len(detail.Versions)-1)
+		for _, plan := range detail.Versions {
+			if plan.ID != currentVersion.ID {
+				otherPlans = append(otherPlans, plan)
+			}
+		}
+		ctx.Data["OtherPlans"] = otherPlans
+
+		canUsePlanTeam, err := odm_service.CanUserReadProductVersion(ctx, ctx.Doer, currentVersion.ID)
 		if err != nil {
 			ctx.ServerErrorAuto(err)
 			return
 		}
-		ctx.Data["QuantityUnitLabels"] = measurement.UnitLabels
-	}
-
-	if activeTab == "bom" && currentVersion != nil {
-		workspace, _, err := odm_service.GetCommitWorkspaceChanges(
-			ctx,
-			ctx.Doer,
-			productID,
-			currentVersion.ID,
-		)
-		if err != nil {
-			ctx.ServerErrorAuto(err)
-			return
-		}
-
-		bomLines, err := odm_service.ListBOMLines(
-			ctx,
-			currentVersion.ID,
-			workspace.WorkspaceUUID,
-		)
-		if err != nil {
-			ctx.ServerErrorAuto(err)
-			return
-		}
-		ctx.Data["BOMLines"], detailPager = paginateList(ctx, "product_detail", "page", bomLines)
-	}
-
-	// 成本与价格档（T10）：只读正式 BOM 与询价单有效单价，售价由系统计算。
-	if activeTab == "cost" && currentVersion != nil {
-		cost, err := odm_service.GetProductVersionCost(ctx, ctx.Doer, productID, currentVersion.ID)
-		if err != nil {
-			if odm_service.IsErrProductNotExist(err) {
-				ctx.NotFound()
+		ctx.Data["CanWriteVersion"] = canUsePlanTeam
+		if canUsePlanTeam {
+			tasks, err := odm_service.ProductWorkbenchTasks(ctx, ctx.Doer, currentVersion.ID)
+			if err != nil {
+				ctx.ServerErrorAuto(err)
 				return
 			}
-			ctx.ServerErrorAuto(err)
-			return
+			ctx.Data["BranchTasks"] = tasks
+			team, err := odm_service.GetProductTeamDisplay(ctx, currentVersion.ID)
+			if err != nil {
+				ctx.ServerErrorAuto(err)
+				return
+			}
+			ctx.Data["ProductTeam"] = team.Team
+			ctx.Data["ProductTeamMembers"] = team.Members
+			ctx.Data["ProductTeamSyncCheck"] = team.SyncCheck
+			ctx.Data["CanManageProductTeam"] = odm_service.EnsureUserCanManageProductTeam(ctx, ctx.Doer, currentVersion.ID) == nil
 		}
-		ctx.Data["VersionCost"] = cost
-	}
-
-	// 正式发版记录。发版审批状态影响页头按钮和侧栏标签，所有页签都需要计算；
-	// 成本快照只在正式发布页签展示时填充。
-	ctx.Data["HasPendingRelease"] = false
-	if currentVersion != nil {
-		releases, err := odm_service.ListProductReleases(
-			ctx,
-			currentVersion.ID,
-		)
-		if err != nil {
-			ctx.ServerErrorAuto(err)
-			return
-		}
-
-		hasPendingRelease := false
-
-		for _, release := range releases {
-			if release.ReleaseStatus ==
-				odm_model.ProductReleasePendingApproval {
-				hasPendingRelease = true
-				break
+		if activeTab == "info" {
+			ctx.Data["VersionExtView"] = odm_service.VersionExtForDisplay(ctx, detail.Product, &currentVersion.ProductVersion)
+			for i := range detail.Versions {
+				if detail.Versions[i].ID == currentVersion.SourceVersionID {
+					ctx.Data["SourcePlan"] = &detail.Versions[i]
+					break
+				}
 			}
 		}
-		ctx.Data["HasPendingRelease"] = hasPendingRelease
-
+		if activeTab == "changes" && canUsePlanTeam {
+			history, err := odm_service.ProductWorkspaceHistory(ctx, ctx.Doer, currentVersion.ID)
+			if err != nil {
+				ctx.ServerErrorAuto(err)
+				return
+			}
+			ctx.Data["WorkspaceHistory"], detailPager = paginateList(ctx, "product_detail", "page", history)
+		}
+		if activeTab == "bom" || activeTab == "releases" {
+			measurement, err := odm_service.MaterialMeasurementOptions(ctx, "", "")
+			if err != nil {
+				ctx.ServerErrorAuto(err)
+				return
+			}
+			ctx.Data["QuantityUnitLabels"] = measurement.UnitLabels
+			if canUsePlanTeam {
+				cost, err := odm_service.GetProductVersionCost(ctx, ctx.Doer, productID, currentVersion.ID)
+				if err != nil {
+					ctx.ServerErrorAuto(err)
+					return
+				}
+				ctx.Data["VersionCost"] = cost
+				if activeTab == "bom" {
+					ctx.Data["BOMCostRows"], detailPager = paginateList(ctx, "product_detail", "page", cost.Lines)
+				}
+			}
+		}
 		if activeTab == "releases" {
+			releases, err := odm_service.ListProductReleases(ctx, currentVersion.ID)
+			if err != nil {
+				ctx.ServerErrorAuto(err)
+				return
+			}
+			for _, release := range releases {
+				if release.ReleaseStatus == odm_model.ProductReleasePendingApproval {
+					ctx.Data["HasPendingRelease"] = true
+					break
+				}
+			}
 			pageReleases, pager := paginateList(ctx, "product_detail", "page", releases)
 			detailPager = pager
 			if err := odm_service.FillReleaseCostSnapshots(ctx, pageReleases); err != nil {
@@ -273,20 +215,31 @@ func ProductDetail(ctx *context.Context) {
 			}
 			ctx.Data["ProductReleases"] = pageReleases
 			ctx.Data["ReleaseExtViews"] = odm_service.ReleaseExtForDisplay(ctx, pageReleases)
-			ctx.Data["ProductReleaseTotal"] = len(releases)
 		}
 	}
-
 	if activeTab == "files" {
 		if currentVersion == nil || !currentVersion.BranchExists {
-			ctx.Data["FileError"] = "当前产品尚无可用的研发分支"
+			ctx.Data["FileError"] = "当前方案暂无可查看的工程资料"
 		} else {
 			loadProductFiles(ctx, detail, currentVersion)
 		}
 	}
-
 	ctx.Data["ListPager"] = detailPager
 	ctx.HTML(http.StatusOK, templates.TplName("odm/product_detail"))
+}
+
+// productDetailTab preserves links from earlier versions of the workbench.
+func productDetailTab(tab string) string {
+	switch tab {
+	case "cost", "prices":
+		return "releases"
+	case "versions":
+		return "files"
+	case "files", "bom", "changes", "releases", "leads", "orders":
+		return tab
+	default:
+		return "info"
+	}
 }
 
 // loadProductFiles loads the current branch directory or file.
@@ -306,7 +259,7 @@ func loadProductFiles(
 
 	commit, err := gitRepo.GetBranchCommit(ctx, version.BranchName)
 	if err != nil {
-		ctx.Data["FileError"] = "无法读取当前研发分支"
+		ctx.Data["FileError"] = "无法读取当前方案的工程资料"
 		return
 	}
 

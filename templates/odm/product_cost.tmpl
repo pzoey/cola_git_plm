@@ -1,142 +1,57 @@
 {{$cost := .VersionCost}}
-<div class="ui bottom attached segment odm-product-cost-panel">
-	<h3 class="ui header">
-		成本与价格档
-		<div class="sub header">
-			{{if .CurrentVersion.VersionName}}{{.CurrentVersion.VersionName}} · {{end}}{{.CurrentVersion.VersionCode}}
-		</div>
-	</h3>
-	<div class="ui info message">
-		成本统一按 CNY 计算：正式 BOM 用量换算到报价计价单位后 × 物料有效单价。有效单价取自该物料最近一张已完成询价单选定的报价，不读取物料主数据的采购价。人工、加工等费用请作为 BOM 物料维护。售价由系统按「单件成本 ÷ (1 − 目标毛利率)」计算，不能手工录入。
-	</div>
+{{if $cost.Frozen}}<p class="text grey">发布审批中，价格档已锁定。</p>{{end}}
+{{if not $cost.Complete}}<p class="text grey">请先到「<a href="{{AppSubUrl}}/odm/products/{{.Product.ID}}?tab=bom&amp;version_id={{.CurrentVersionID}}">物料清单</a>」核对成本，再计算售价。</p>{{end}}
 
-	{{if $cost.Frozen}}
-		<div class="ui warning message">当前版本正式发布审批中，价格档暂不能修改。</div>
-	{{end}}
-
-	<h4 class="ui dividing header">发布前校验</h4>
-	<div class="ui list">
-		<div class="item">{{if $cost.Complete}}<span class="ui small green label">通过</span>{{else}}<span class="ui small red label">未通过</span>{{end}} 所有 BOM 物料都有可用的有效单价{{if not $cost.Lines}}（正式 BOM 为空）{{else if $cost.Blocking}}（{{len $cost.Blocking}} 条阻塞，见下方）{{end}}</div>
-		<div class="item">{{if $cost.Tiers}}<span class="ui small green label">通过</span>{{else}}<span class="ui small red label">未通过</span>{{end}} 至少设置一个 MOQ 价格档</div>
-		<div class="item text grey">另需：无未提交的工程资料和 BOM 变更、无进行中的发版任务（发起发布时校验）。发布时固化 BOM、成本和价格档快照；之后成本或价格变化不影响已发布版本，需要重新发布。</div>
-	</div>
-
-	<h4 class="ui dividing header">BOM 成本</h4>
-	{{if $cost.Complete}}
-		<div class="ui positive message">单件成本：<strong>{{$cost.TotalCost}}</strong> CNY（{{len $cost.Lines}} 条 BOM 明细）</div>
-	{{else if $cost.Lines}}
-		<div class="ui warning message">
-			<strong>成本不完整</strong>
-			<p>以下 {{len $cost.Blocking}} 条 BOM 明细没有可用的有效单价，暂不计算单件成本和售价：</p>
-			<ul class="list">
-				{{range $cost.Blocking}}
-					<li><a href="{{AppSubUrl}}/odm/materials/{{.MaterialID}}">{{if .MaterialName}}{{.MaterialName}}{{else}}物料 #{{.MaterialID}}{{end}}</a>{{if .MaterialCode}} <code>{{.MaterialCode}}</code>{{end}}：{{.Problem}}{{if .OpenInquiryID}}（<a href="{{AppSubUrl}}/odm/inquiries/{{.OpenInquiryID}}?from=product&amp;product_id={{$.Product.ID}}&amp;version_id={{$.CurrentVersionID}}&amp;tab=cost">{{.OpenInquiryCode}}</a>）{{end}}</li>
+<div class="odm-table-wrap"><table class="ui very basic table">
+	<thead>
+		<tr>
+			<th>MOQ</th>
+			<th>目标毛利率</th>
+			<th>单件成本（CNY）</th>
+			<th>系统计算售价（CNY）</th>
+			{{if and $.CanWriteVersion (not $cost.Frozen) ($.MenuNav.HasPerm "odm:product:price-tier")}}<th></th>{{end}}
+		</tr>
+	</thead>
+	<tbody>
+		{{range $cost.Tiers}}
+			<tr>
+				<td>{{.MOQ}}</td>
+				<td>{{.TargetMarginPercent}}%</td>
+				<td>{{if .UnitCost}}{{.UnitCost}}{{else}}—{{end}}</td>
+				<td>{{if .SalePrice}}<strong>{{.SalePrice}}</strong>{{else}}<span class="text grey">成本不完整，暂不计算</span>{{end}}</td>
+				{{if and $.CanWriteVersion (not $cost.Frozen) ($.MenuNav.HasPerm "odm:product:price-tier")}}
+					<td class="right aligned">
+						<form method="post" action="{{AppSubUrl}}/odm/products/{{$.Product.ID}}/versions/{{$.CurrentVersionID}}/price-tiers/{{.ID}}/delete">
+							<input type="hidden" name="_csrf" value="{{$.CsrfToken}}">
+							<button class="ui mini basic red button" type="submit" data-odm-confirm="确认删除 MOQ {{.MOQ}} 的价格档？">删除</button>
+						</form>
+					</td>
 				{{end}}
-			</ul>
-		</div>
-	{{else}}
-		<div class="ui message">当前版本暂无正式 BOM，无法计算成本。</div>
-	{{end}}
-	<div class="odm-product-table-scroll"><table class="ui very basic table">
-		<thead>
-			<tr>
-				<th>物料编码</th>
-				<th>物料名称</th>
-				<th>用量</th>
-				<th>单位</th>
-				<th>有效单价（CNY）</th>
-				<th>来源询价单</th>
-				<th>小计（CNY）</th>
-				<th>状态</th>
 			</tr>
-		</thead>
-		<tbody>
-			{{range $cost.Lines}}
-				<tr>
-					<td><code>{{.MaterialCode}}</code></td>
-					<td><a href="{{AppSubUrl}}/odm/materials/{{.MaterialID}}">{{if .MaterialName}}{{.MaterialName}}{{else}}#{{.MaterialID}}{{end}}</a></td>
-					<td>{{.Quantity}}</td>
-					<td>{{or (index $.QuantityUnitLabels .Unit) .Unit}}</td>
-					<td>{{if .UnitPrice}}{{.UnitPrice}}{{if .PriceUnit}} / {{or (index $.QuantityUnitLabels .PriceUnit) .PriceUnit}}{{end}}{{else}}—{{end}}</td>
-					<td>
-						{{if .InquiryID}}
-							<a href="{{AppSubUrl}}/odm/inquiries/{{.InquiryID}}?from=product&amp;product_id={{$.Product.ID}}&amp;version_id={{$.CurrentVersionID}}&amp;tab=cost">{{.InquiryCode}}</a>
-							<div class="text grey tw-text-sm">{{.SupplierName}}{{if .QuoteDate}} · {{.QuoteDate}}{{end}}{{if .ValidUntil}} · 有效期至 {{.ValidUntil}}{{end}}</div>
-						{{else}}—{{end}}
-						{{if .OpenInquiryID}}
-							<div class="text grey tw-text-sm">进行中：<a href="{{AppSubUrl}}/odm/inquiries/{{.OpenInquiryID}}?from=product&amp;product_id={{$.Product.ID}}&amp;version_id={{$.CurrentVersionID}}&amp;tab=cost">{{.OpenInquiryCode}}</a></div>
-						{{end}}
-					</td>
-					<td>{{if .LineCost}}{{.LineCost}}{{else}}—{{end}}</td>
-					<td>
-						{{if .Problem}}
-							<span class="ui small orange label">{{.Problem}}</span>
-						{{else}}
-							<span class="ui small green label">有效</span>
-						{{end}}
-					</td>
-				</tr>
-			{{else}}
-				<tr>
-					<td colspan="8" class="center aligned text grey">当前版本暂无 BOM 数据</td>
-				</tr>
-			{{end}}
-		</tbody>
-	</table></div>
-
-	<h4 class="ui dividing header">MOQ 价格档</h4>
-	<div class="odm-product-table-scroll"><table class="ui very basic table">
-		<thead>
+		{{else}}
 			<tr>
-				<th>MOQ</th>
-				<th>目标毛利率</th>
-				<th>单件成本（CNY）</th>
-				<th>系统计算售价（CNY）</th>
-				{{if and $.CanWriteVersion (not $cost.Frozen) ($.MenuNav.HasPerm "odm:product:price-tier")}}<th></th>{{end}}
+				<td colspan="5" class="center aligned text grey">尚未设置价格档</td>
 			</tr>
-		</thead>
-		<tbody>
-			{{range $cost.Tiers}}
-				<tr>
-					<td>{{.MOQ}}</td>
-					<td>{{.TargetMarginPercent}}%</td>
-					<td>{{if .UnitCost}}{{.UnitCost}}{{else}}—{{end}}</td>
-					<td>{{if .SalePrice}}<strong>{{.SalePrice}}</strong>{{else}}<span class="text grey">成本不完整，暂不计算</span>{{end}}</td>
-					{{if and $.CanWriteVersion (not $cost.Frozen) ($.MenuNav.HasPerm "odm:product:price-tier")}}
-						<td class="right aligned">
-							<form method="post" action="{{AppSubUrl}}/odm/products/{{$.Product.ID}}/versions/{{$.CurrentVersionID}}/price-tiers/{{.ID}}/delete">
-								<input type="hidden" name="_csrf" value="{{$.CsrfToken}}">
-								<button class="ui mini basic red button" type="submit" data-odm-confirm="确认删除 MOQ {{.MOQ}} 的价格档？">删除</button>
-							</form>
-						</td>
-					{{end}}
-				</tr>
-			{{else}}
-				<tr>
-					<td colspan="5" class="center aligned text grey">尚未设置价格档</td>
-				</tr>
-			{{end}}
-		</tbody>
-	</table></div>
+		{{end}}
+	</tbody>
+</table></div>
 
-	{{if and .CanWriteVersion (not $cost.Frozen) ($.MenuNav.HasPerm "odm:product:price-tier")}}
-		<form class="ui form tw-mt-3" method="post" action="{{AppSubUrl}}/odm/products/{{.Product.ID}}/versions/{{.CurrentVersionID}}/price-tiers">
-			<input type="hidden" name="_csrf" value="{{.CsrfToken}}">
-			<div class="three fields">
-				<div class="required field">
-					<label for="odm-price-tier-moq">MOQ</label>
-					<input id="odm-price-tier-moq" type="number" name="moq" min="1" step="1" required>
-				</div>
-				<div class="required field">
-					<label for="odm-price-tier-margin">目标毛利率（%）</label>
-					<input id="odm-price-tier-margin" type="text" name="target_margin_percent" inputmode="decimal" pattern="\d{1,2}(\.\d{1,4})?" placeholder="例如 25 或 25.5" required>
-				</div>
-				<div class="field">
-					<label>&nbsp;</label>
-					<button class="ui primary button" type="submit">添加价格档</button>
-				</div>
+{{if and .CanWriteVersion (not $cost.Frozen) ($.MenuNav.HasPerm "odm:product:price-tier")}}
+	<form class="ui form tw-mt-3" method="post" action="{{AppSubUrl}}/odm/products/{{.Product.ID}}/versions/{{.CurrentVersionID}}/price-tiers">
+		<input type="hidden" name="_csrf" value="{{.CsrfToken}}">
+		<div class="three fields">
+			<div class="required field">
+				<label for="odm-price-tier-moq">MOQ</label>
+				<input id="odm-price-tier-moq" type="number" name="moq" min="1" step="1" required>
 			</div>
-			<div class="text grey tw-text-sm">同一版本内 MOQ 不能重复；目标毛利率须小于 100%，它不是成本加成率。调整某档请先删除再添加。</div>
-		</form>
-	{{end}}
-</div>
+			<div class="required field">
+				<label for="odm-price-tier-margin">目标毛利率（%）</label>
+				<input id="odm-price-tier-margin" type="text" name="target_margin_percent" inputmode="decimal" pattern="\d{1,2}(\.\d{1,4})?" placeholder="例如 25 或 25.5" required>
+			</div>
+			<div class="field">
+				<label>&nbsp;</label>
+				<button class="ui primary button" type="submit">添加价格档</button>
+			</div>
+		</div>
+	</form>
+{{end}}

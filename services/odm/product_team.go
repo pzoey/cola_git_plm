@@ -106,19 +106,17 @@ func GetProductTeamDisplay(
 	}
 
 	for _, member := range members {
+		display := ProductTeamMemberDisplay{UserID: member.UserID, TeamRole: member.TeamRole, JoinedAt: member.JoinedAt}
 		user, err := user_model.GetUserByID(ctx, member.UserID)
-		if err != nil {
+		switch {
+		case user_model.IsErrUserNotExist(err):
+			display.UserName = fmt.Sprintf("用户 #%d（已删除）", member.UserID)
+		case err != nil:
 			return nil, fmt.Errorf("读取团队成员信息失败: %w", err)
+		default:
+			display.UserName, display.FullName, display.Email = user.Name, user.FullName, user.Email
 		}
-
-		result.Members = append(result.Members, ProductTeamMemberDisplay{
-			UserID:   user.ID,
-			UserName: user.Name,
-			FullName: user.FullName,
-			Email:    user.Email,
-			TeamRole: member.TeamRole,
-			JoinedAt: member.JoinedAt,
-		})
+		result.Members = append(result.Members, display)
 	}
 
 	result.SyncCheck = GetProductTeamSyncCheck(ctx, team)

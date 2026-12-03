@@ -48,7 +48,7 @@ func ListProductReleases(
 	versionID int64,
 ) ([]*odm_model.ProductRelease, error) {
 	if versionID <= 0 {
-		return nil, fmt.Errorf("产品版本ID无效")
+		return nil, fmt.Errorf("方案 ID 无效")
 	}
 
 	items := make([]*odm_model.ProductRelease, 0)
@@ -79,7 +79,7 @@ func createProductRelease(
 	if !releaseTagPattern.MatchString(tagName) ||
 		strings.Contains(tagName, "..") ||
 		strings.HasSuffix(tagName, ".") {
-		return nil, fmt.Errorf("Git Tag 格式不正确")
+		return nil, fmt.Errorf("版本号格式不正确")
 	}
 
 	version := new(odm_model.ProductVersion)
@@ -90,7 +90,7 @@ func createProductRelease(
 		return nil, err
 	}
 	if !has {
-		return nil, fmt.Errorf("产品版本不存在")
+		return nil, fmt.Errorf("产品方案不存在")
 	}
 
 	allowed, accessErr := odm_model.UserCanReadProductVersion(ctx, userID, versionID)
@@ -98,7 +98,7 @@ func createProductRelease(
 		return nil, accessErr
 	}
 	if !allowed {
-		return nil, fmt.Errorf("没有该产品版本的工程权限")
+		return nil, fmt.Errorf("没有该方案的工程权限")
 	}
 
 	if version.ActiveReleaseID > 0 {
@@ -186,17 +186,17 @@ func createProductRelease(
 	}
 
 	if repo.ID <= 0 {
-		return nil, fmt.Errorf("产品工程仓库不存在")
+		return nil, fmt.Errorf("产品工程资料库不存在")
 	}
 
 	gitRepo, err := git_module.OpenRepository(ctx, repo)
 	if err != nil {
-		return nil, fmt.Errorf("打开Git仓库失败: %w", err)
+		return nil, fmt.Errorf("读取产品工程资料失败: %w", err)
 	}
 	defer gitRepo.Close()
 
 	if gitRepo.IsTagExist(ctx, tagName) {
-		return nil, fmt.Errorf("Git Tag 已存在: %s", tagName)
+		return nil, fmt.Errorf("版本号已存在: %s", tagName)
 	}
 
 	branch, err := git_model.GetBranchExisting(
@@ -209,7 +209,7 @@ func createProductRelease(
 	}
 
 	if branch.ID != version.BranchID || branch.CommitID == "" {
-		return nil, fmt.Errorf("产品版本与Git分支状态不一致")
+		return nil, fmt.Errorf("方案与工程资料状态不一致")
 	}
 
 	release := &odm_model.ProductRelease{
@@ -241,7 +241,7 @@ func createProductRelease(
 			return err
 		}
 		if !has || current.ProductID != productID {
-			return fmt.Errorf("产品版本不存在")
+			return fmt.Errorf("产品方案不存在")
 		}
 
 		if current.ActiveReleaseID != 0 {
@@ -269,7 +269,7 @@ func createProductRelease(
 			return err
 		}
 		if affected == 0 {
-			return fmt.Errorf("产品版本已被其他发版任务锁定")
+			return fmt.Errorf("方案已被其他发布任务锁定")
 		}
 
 		return nil
@@ -302,7 +302,7 @@ func approveProductRelease(
 		return accessErr
 	}
 	if !allowed {
-		return fmt.Errorf("没有该产品版本的审批权限")
+		return fmt.Errorf("没有该方案的审批权限")
 	}
 
 	if release.ReleaseStatus != odm_model.ProductReleasePendingApproval &&
@@ -318,7 +318,7 @@ func approveProductRelease(
 		return err
 	}
 	if !has {
-		return fmt.Errorf("产品版本不存在")
+		return fmt.Errorf("产品方案不存在")
 	}
 
 	if release.ReleaseStatus == odm_model.ProductReleaseReleased {
@@ -326,7 +326,7 @@ func approveProductRelease(
 	}
 
 	if version.ActiveReleaseID != release.ID {
-		return fmt.Errorf("发版任务与产品版本锁定状态不一致")
+		return fmt.Errorf("发版任务与方案锁定状态不一致")
 	}
 
 	repo, err := repo_model.GetRepositoryByID(ctx, release.RepoID)
@@ -348,7 +348,7 @@ func approveProductRelease(
 		}
 
 		if tag.Type != "tag" || tag.Object.String() != release.CommitSHA {
-			return fmt.Errorf("已有Git Tag与本次发版Commit不一致")
+			return fmt.Errorf("已有版本的工程资料与本次发布不一致")
 		}
 	} else {
 		message := fmt.Sprintf(
@@ -364,16 +364,16 @@ func approveProductRelease(
 			message,
 			release.CommitSHA,
 		); err != nil {
-			return fmt.Errorf("创建Git Tag失败: %w", err)
+			return fmt.Errorf("生成正式版本失败: %w", err)
 		}
 
 		tag, err := gitRepo.GetTag(ctx, release.GitTag)
 		if err != nil {
-			return fmt.Errorf("Git Tag创建后验证失败: %w", err)
+			return fmt.Errorf("验证正式版本失败: %w", err)
 		}
 
 		if tag.Type != "tag" || tag.Object.String() != release.CommitSHA {
-			return fmt.Errorf("Git Tag目标Commit验证失败")
+			return fmt.Errorf("正式版本的工程资料验证失败")
 		}
 	}
 
@@ -432,7 +432,7 @@ func approveProductRelease(
 			return err
 		}
 		if affected == 0 {
-			return fmt.Errorf("发版完成，但产品版本锁定状态更新失败")
+			return fmt.Errorf("发版完成，但方案锁定状态更新失败")
 		}
 
 		return SyncProductCurrentRelease(txCtx, version.ProductID, releaseID)
@@ -456,7 +456,7 @@ func rejectProductRelease(
 		return accessErr
 	}
 	if !allowed {
-		return fmt.Errorf("没有该产品版本的审批权限")
+		return fmt.Errorf("没有该方案的审批权限")
 	}
 
 	if release.ReleaseStatus != odm_model.ProductReleasePendingApproval {
@@ -495,7 +495,7 @@ func rejectProductRelease(
 			return err
 		}
 		if affected == 0 {
-			return fmt.Errorf("发版已拒绝，但版本锁定状态更新失败")
+			return fmt.Errorf("发版已拒绝，但方案锁定状态更新失败")
 		}
 
 		return nil
@@ -516,7 +516,7 @@ func HasActiveProductRelease(
 		return false, err
 	}
 	if !has {
-		return false, fmt.Errorf("产品版本不存在")
+		return false, fmt.Errorf("产品方案不存在")
 	}
 
 	return version.ActiveReleaseID > 0, nil
@@ -531,7 +531,7 @@ func CreateProductRelease(ctx context.Context, productID, versionID int64, tagNa
 	var release *odm_model.ProductRelease
 	err := odm_model.WithProductVersionCoordination(ctx, versionID, func(txCtx context.Context, version *odm_model.ProductVersion) error {
 		if version.ProductID != productID || version.ActiveWorkspaceID != 0 {
-			return fmt.Errorf("当前版本有审批、提交或恢复活动批次，不能发版")
+			return fmt.Errorf("当前方案有审批、提交或恢复活动批次，不能发版")
 		}
 		var err error
 		release, err = createProductRelease(txCtx, productID, versionID, tagName, userID)
@@ -550,7 +550,7 @@ func ApproveProductRelease(ctx context.Context, releaseID, approverID int64) err
 	}
 	return odm_model.WithProductVersionCoordination(ctx, release.ProductVersionID, func(txCtx context.Context, version *odm_model.ProductVersion) error {
 		if version.ActiveWorkspaceID != 0 {
-			return fmt.Errorf("当前版本存在工程活动批次，拒绝发布")
+			return fmt.Errorf("当前方案存在工程活动批次，拒绝发布")
 		}
 		return approveProductRelease(txCtx, releaseID, approverID)
 	})
@@ -566,7 +566,7 @@ func RejectProductRelease(ctx context.Context, releaseID, actorID int64) error {
 	}
 	return odm_model.WithProductVersionCoordination(ctx, release.ProductVersionID, func(txCtx context.Context, version *odm_model.ProductVersion) error {
 		if version.ActiveWorkspaceID != 0 {
-			return fmt.Errorf("当前版本存在工程活动批次，拒绝操作")
+			return fmt.Errorf("当前方案存在工程活动批次，拒绝操作")
 		}
 		// Tag may have succeeded before an earlier DB failure. Do not unlock that
 		// candidate as rejected; use its existing approval retry/recovery path.
@@ -581,7 +581,7 @@ func RejectProductRelease(ctx context.Context, releaseID, actorID int64) error {
 		exists := gitRepo.IsTagExist(txCtx, release.GitTag)
 		_ = gitRepo.Close()
 		if exists {
-			return fmt.Errorf("发布Tag已经存在，请恢复发布结果，不能拒绝并解除版本锁定")
+			return fmt.Errorf("正式版本已生成，请恢复发布结果，不能拒绝并解除版本锁定")
 		}
 		return rejectProductRelease(txCtx, releaseID, actorID)
 	})

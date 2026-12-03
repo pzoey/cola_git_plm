@@ -13,6 +13,8 @@ import (
 
 	odm_model "gitea.dev/models/odm"
 	user_model "gitea.dev/models/user"
+
+	"xorm.io/builder"
 )
 
 var projectStageLabels = map[string]string{
@@ -971,6 +973,19 @@ func ListVisibleOrderItems(ctx context.Context, doer *user_model.User, keyword, 
 	return items, total, nil
 }
 
+// ListProductOrderItems uses order-line relationships and the regular order
+// visibility rules. A mixed-product order appears once.
+func ListProductOrderItems(ctx context.Context, doer *user_model.User, productID int64, page, pageSize int) ([]*OrderListItem, int64, error) {
+	spec := odm_model.ListSpec{Filter: builder.Expr(`id IN (
+		SELECT order_line.order_id FROM odm_project_order_line order_line
+		LEFT JOIN odm_lead source_lead ON source_lead.id = order_line.lead_id
+		LEFT JOIN odm_product_release published_release ON published_release.id = order_line.release_id
+		LEFT JOIN odm_product_version source_plan ON source_plan.id = published_release.product_version_id
+		WHERE source_lead.product_id = ? OR source_plan.product_id = ?
+	)`, productID, productID)}
+	return ListVisibleOrderItems(ctx, doer, "", "", spec, page, pageSize)
+}
+
 // ListLeadOrderItems lists orders that have a line for the lead. The caller
 // must already be allowed to read the lead.
 func ListLeadOrderItems(ctx context.Context, leadID int64) ([]*OrderListItem, int64, error) {
@@ -1020,7 +1035,7 @@ func listProjectProductViewsPaged(ctx context.Context, doer *user_model.User, pr
 		view.ProductName = product.ProductName
 		view.ProductCode = product.ProductCode
 		view.ProductStatus = product.ProductStatus
-		view.StatusLabel = productStatusLabel(product.ProductStatus)
+		view.StatusLabel = ProductStatusLabel(product.ProductStatus)
 		if versions, err := odm_model.ListProductVersions(ctx, productID); err == nil && len(versions) > 0 {
 			current := versions[0]
 			for _, version := range versions {
@@ -1109,7 +1124,8 @@ func deriveOrderPaymentStatus(order *odm_model.ProjectOrder, received int64) str
 	return "部分回款"
 }
 
-func productStatusLabel(status string) string {
+// ProductStatusLabel returns the display label for a product or plan status.
+func ProductStatusLabel(status string) string {
 	switch status {
 	case "development":
 		return "开发中"

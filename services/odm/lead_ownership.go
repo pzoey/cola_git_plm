@@ -365,7 +365,7 @@ func GetLeadProductPlan(ctx context.Context, doer *user_model.User, lead *odm_mo
 	plan.CanRead = true
 	plan.ProductName = product.ProductName
 	plan.ProductCode = product.ProductCode
-	plan.StatusLabel = productStatusLabel(product.ProductStatus)
+	plan.StatusLabel = ProductStatusLabel(product.ProductStatus)
 	canCreate, err := CanUserCreateProductConfig(ctx, doer, lead.ProductID)
 	if err != nil {
 		return nil, err

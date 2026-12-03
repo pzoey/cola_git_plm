@@ -1,0 +1,29 @@
+{{$cost := .VersionCost}}
+<div class="odm-detail-meta">
+	{{if $cost.Complete}}<span>单件成本 <strong>{{$cost.TotalCost}} CNY</strong></span>
+	{{else if $cost.Lines}}<span>成本未齐 · {{len $cost.Blocking}} 项待处理</span>
+	{{else}}<span>暂无已生效的物料清单</span>{{end}}
+</div>
+{{if .BOMCostRows}}
+	<div class="odm-table-wrap"><table class="ui very basic compact table">
+		<thead><tr><th>物料</th><th>用量</th><th>有效单价（CNY）</th><th>小计（CNY）</th><th>询价与状态</th></tr></thead>
+		<tbody>{{range .BOMCostRows}}
+			<tr id="odm-bom-line-{{.BOMID}}">
+				<td>
+					<a href="{{AppSubUrl}}/odm/materials/{{.MaterialID}}">{{if .MaterialName}}{{.MaterialName}}{{else}}物料 #{{.MaterialID}}{{end}}</a>
+					{{if .MaterialCode}}<div class="text grey tw-text-sm">{{.MaterialCode}}</div>{{end}}
+					{{if .Remark}}<div class="text grey tw-text-sm">{{.Remark}}</div>{{end}}
+				</td>
+				<td>{{.Quantity}} {{or (index $.QuantityUnitLabels .Unit) .Unit}}</td>
+				<td>{{if .UnitPrice}}{{.UnitPrice}}{{if .PriceUnit}} / {{or (index $.QuantityUnitLabels .PriceUnit) .PriceUnit}}{{end}}{{else}}—{{end}}</td>
+				<td>{{or .LineCost "—"}}</td>
+				<td>
+					{{if .Problem}}<div class="text grey">{{.Problem}}</div>{{end}}
+					{{if .InquiryID}}<a href="{{AppSubUrl}}/odm/inquiries/{{.InquiryID}}?from=product&amp;product_id={{$.Product.ID}}&amp;version_id={{$.CurrentVersionID}}&amp;tab=bom">{{.InquiryCode}}</a>{{if .SupplierName}} · {{.SupplierName}}{{end}}{{end}}
+					{{if .OpenInquiryID}}<div><a href="{{AppSubUrl}}/odm/inquiries/{{.OpenInquiryID}}?from=product&amp;product_id={{$.Product.ID}}&amp;version_id={{$.CurrentVersionID}}&amp;tab=bom">{{.OpenInquiryCode}}</a> · 询价中</div>{{end}}
+				</td>
+			</tr>
+		{{end}}</tbody>
+	</table></div>
+{{end}}
+{{template "odm/components/list_pagination" (dict "Pager" .ListPager "Label" "物料清单分页")}}

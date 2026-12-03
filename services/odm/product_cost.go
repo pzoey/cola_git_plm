@@ -29,6 +29,7 @@ type BOMCostLine struct {
 	MaterialCode string
 	MaterialName string
 	Quantity     string
+	Remark       string
 	Unit         string
 
 	// The completed inquiry whose effective quote supplies the unit price.
@@ -169,7 +170,7 @@ func calculateVersionCost(ctx context.Context, versionID int64) (*ProductVersion
 	}
 	total := new(big.Rat)
 	for _, b := range boms {
-		line := &BOMCostLine{BOMID: b.ID, MaterialID: b.MaterialID, Quantity: b.Quantity, Unit: b.Unit}
+		line := &BOMCostLine{BOMID: b.ID, MaterialID: b.MaterialID, Quantity: b.Quantity, Unit: b.Unit, Remark: b.Remark}
 		if m := materialByID[b.MaterialID]; m != nil {
 			line.MaterialCode, line.MaterialName = m.MaterialCode, m.MaterialName
 		}

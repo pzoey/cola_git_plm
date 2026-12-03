@@ -180,6 +180,7 @@ type LeadListOptions struct {
 	Keyword       string
 	Status        string
 	CustomerID    int64
+	ProductID     int64
 	RequirementID int64
 	ProjectID     int64
 	OwnerID       int64
@@ -212,6 +213,10 @@ func applyLeadListFilters(countQuery, listQuery db.Engine, opts LeadListOptions)
 	if opts.CustomerID > 0 {
 		countQuery = countQuery.Where("customer_id = ?", opts.CustomerID)
 		listQuery = listQuery.Where("customer_id = ?", opts.CustomerID)
+	}
+	if opts.ProductID > 0 {
+		countQuery = countQuery.Where("product_id = ?", opts.ProductID)
+		listQuery = listQuery.Where("product_id = ?", opts.ProductID)
 	}
 	if opts.RequirementID > 0 {
 		condition := "id IN (SELECT lead_id FROM odm_work_item_lead WHERE work_item_id = ?)"
