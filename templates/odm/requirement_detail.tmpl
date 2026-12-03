@@ -171,7 +171,7 @@
 				{{if eq .ActiveTab "tasks"}}
 				<div class="ui bottom attached segment" id="odm-requirement-tasks">
 					<div class="odm-panel-header"><h2 class="odm-panel-title" id="odm-requirement-tasks-title">工作任务</h2>{{if and .CanAddRequirementTask ($.MenuNav.HasPerm "odm:task:add")}}<a class="ui primary button" href="{{AppSubUrl}}/odm/tasks/new?requirement_id={{.Requirement.ID}}">{{svg "octicon-plus"}} 添加工作任务</a>{{end}}</div>
-					<p class="text grey tw-text-sm">新添加的工作任务为「计划中」，不会进入处理人的待办；可调整处理人和时间，确认后「正式下达」，任务转为「待处理」并进入处理人的待办。</p>
+					<p class="text grey tw-text-sm">手工添加的工作任务先提交「工作任务」审批；审批通过后保持「计划中」，不会进入处理人的待办。确认负责人、时间及启动条件后，再「正式下达」进入处理人的待办。模板自动生成的任务不重复发起工作任务审批。</p>
 					{{if .RequirementTasks}}
 						<div class="odm-table-wrap">
 							<table class="ui very basic table">
