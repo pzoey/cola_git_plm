@@ -326,7 +326,7 @@ func OpenPackingContainer(ctx context.Context, kind, input string, taskID int64)
 				return packingError("该编码不属于当前装箱任务")
 			}
 			if container.Kind != kind {
-				return packingError("请扫描" + PackingKindLabel(kind) + "码，此编码属于" + PackingKindLabel(container.Kind))
+				return packingError(fmt.Sprintf("请扫描%s码，此编码属于%s（记录 #%d）", PackingKindLabel(kind), PackingKindLabel(container.Kind), container.ID))
 			}
 			return nil
 		}
