@@ -163,3 +163,35 @@ func TestPackingConcurrentFinalSlot(t *testing.T) {
 	require.NoError(t, err)
 	require.EqualValues(t, 1, view.Loaded)
 }
+
+func TestPackingProductCodeScannerPadding(t *testing.T) {
+	require.NoError(t, unittest.PrepareTestDatabase())
+	ctx := t.Context()
+	require.NoError(t, InitializePackingSettings(ctx))
+	task := &odm_model.PackingTask{
+		OrderNumber: "PO-PADDING", ProductName: "Sample", Batch: "B1", Quantity: 8,
+		ValidFrom: "2026-12-03", ValidTo: "2028-12-03", InnerCapacity: 8, OuterCapacity: 1, PalletCapacity: 1,
+	}
+	require.NoError(t, SavePackingTask(ctx, task))
+	first, err := OpenPackingContainer(ctx, PackingInner, "PADDED-INNER-A", task.ID)
+	require.NoError(t, err)
+	second, err := OpenPackingContainer(ctx, PackingInner, "PADDED-INNER-B", task.ID)
+	require.NoError(t, err)
+
+	raw := "\ufeff PRODUCT-01\x1dLOT-A\r\n"
+	plain := "PRODUCT-01\x1dLOT-A"
+	require.NoError(t, AddPackingChild(ctx, task.ID, first.ID, 1, raw))
+	require.ErrorContains(t, AddPackingChild(ctx, task.ID, first.ID, 1, plain), "已装入")
+	require.ErrorContains(t, AddPackingChild(ctx, task.ID, second.ID, 1, "\t"+plain), "已装入")
+	require.NoError(t, AddPackingChild(ctx, task.ID, second.ID, 1, "PRODUCT-01LOT-A"))
+	row, err := LookupPackingUnit(ctx, task.ID, plain)
+	require.NoError(t, err)
+	require.Equal(t, raw, row.Code)
+	require.NoError(t, ReturnPackingProduct(ctx, task.ID, first.ID, 1, 0, plain))
+	require.NoError(t, AddPackingChild(ctx, task.ID, second.ID, 1, plain))
+	require.ErrorContains(t, AddPackingChild(ctx, task.ID, first.ID, 1, raw), "已装入")
+	row, err = LookupPackingUnit(ctx, task.ID, raw)
+	require.NoError(t, err)
+	require.Equal(t, second.ID, row.ParentID)
+	require.False(t, row.Returned)
+}

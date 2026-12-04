@@ -1,0 +1,20 @@
+// Copyright 2026 The Gitea Authors. All rights reserved.
+// SPDX-License-Identifier: MIT
+
+package util
+
+import (
+	"crypto/sha256"
+	"fmt"
+	"strings"
+)
+
+// PackingProductCodeKey ignores scanner padding at the boundaries only.
+// Keep the original payload for traceability, including case and internal separators.
+func PackingProductCodeKey(code string) (normalized, hash string) {
+	normalized = strings.Trim(code, " \t\r\n\ufeff")
+	if normalized != "" {
+		hash = fmt.Sprintf("%x", sha256.Sum256([]byte(normalized)))
+	}
+	return normalized, hash
+}
