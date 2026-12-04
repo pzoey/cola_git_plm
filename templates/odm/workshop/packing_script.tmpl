@@ -80,7 +80,7 @@
 
 	function render(data, mode) {
 		const {unit, children, page, pages} = data;
-		current = {id: unit.ID, mode, page};
+		current = {id: unit.ID, kind: unit.Kind, mode, page};
 		home.hidden = true;
 		detail.hidden = false;
 		const childKind = childKinds[unit.Kind];
@@ -191,6 +191,13 @@
 		try {
 			const code = await scan();
 			if (!code || sequence !== loadSequence) return;
+			if (params.action === 'load' && current?.kind === 'inner') {
+				// The decoded GS byte is required; [GS] is only a display label.
+				if ([...code].length < 22 || !code.includes('\x1d')) {
+					showFeedback('无效产品码：原码须至少 22 位，并包含 GS 分隔符。请重新扫码。', true);
+					return;
+				}
+			}
 			const data = await request('/scan', {...params, code});
 			if (sequence !== loadSequence) return;
 			const next = {id: data.unit.ID, mode, page: data.page};
