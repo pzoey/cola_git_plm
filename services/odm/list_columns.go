@@ -231,8 +231,8 @@ func init() {
 			return ""
 		}},
 		&ListColumn{Key: "address", Field: "address", Label: "地址", Text: func(r any) string { return strings.TrimSpace(r.(*odm_model.Customer).Address) }},
-		&ListColumn{Key: "customer_type", Field: "customer_type", Label: "客户类型", Text: func(r any) string { return strings.TrimSpace(r.(*odm_model.Customer).CustomerType) }},
-		&ListColumn{Key: "cooperation_status", Field: "cooperation_status", Label: "合作状态", Text: func(r any) string { return strings.TrimSpace(r.(*odm_model.Customer).CooperationStatus) }},
+		&ListColumn{Key: "customer_type", Field: "customer_type", Label: "客户类型", IncludeLegacyOptionLabels: true, Text: func(r any) string { return r.(*odm_model.Customer).DictionaryLabels["customer_type"] }},
+		&ListColumn{Key: "cooperation_status", Field: "cooperation_status", Label: "合作状态", IncludeLegacyOptionLabels: true, Text: func(r any) string { return r.(*odm_model.Customer).DictionaryLabels["cooperation_status"] }},
 		&ListColumn{Key: "market", Field: "market", Label: "所属市场", IncludeLegacyOptionLabels: true, Text: func(r any) string { return r.(*odm_model.Customer).DictionaryLabels["market"] }},
 		&ListColumn{Key: "customer_group", Field: "customer_group", Label: "客户群组", Text: func(r any) string { return r.(*odm_model.Customer).DictionaryLabels["customer_group"] }},
 		&ListColumn{Key: "customer_grade", Field: "customer_grade", Label: "客户级别", Text: func(r any) string { return r.(*odm_model.Customer).DictionaryLabels["customer_grade"] }},
@@ -240,7 +240,7 @@ func init() {
 		&ListColumn{Key: "customer_nature", Field: "customer_nature", Label: "客户性质", Text: func(r any) string { return r.(*odm_model.Customer).DictionaryLabels["customer_nature"] }},
 		&ListColumn{Key: "industry", Field: "industry", Label: "行业", Text: func(r any) string { return r.(*odm_model.Customer).DictionaryLabels["industry"] }},
 		&ListColumn{Key: "website", Field: "website", Label: "公司网址", Text: func(r any) string { return r.(*odm_model.Customer).Website }},
-		&ListColumn{Key: "scale", Field: "scale", Label: "规模", Text: func(r any) string { return strings.TrimSpace(r.(*odm_model.Customer).Scale) }},
+		&ListColumn{Key: "scale", Field: "scale", Label: "规模", IncludeLegacyOptionLabels: true, Text: func(r any) string { return r.(*odm_model.Customer).DictionaryLabels["scale"] }},
 		&ListColumn{Key: "status", Field: "status", Label: "状态", Default: true, Text: func(r any) string { return enabledStatusText(r.(*odm_model.Customer).Status) }},
 		&ListColumn{Key: "updated", Field: "updated_at", Label: "最近更新", Text: func(r any) string { return dateTimeText(r.(*odm_model.Customer).UpdatedAt) }},
 	)

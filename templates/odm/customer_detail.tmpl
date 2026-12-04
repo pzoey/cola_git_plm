@@ -238,10 +238,10 @@
 					<div class="odm-panel-header"><h2 class="odm-panel-title" id="odm-customer-basic">基本信息</h2></div>
 					{{template "odm/components/side_row" (dict "Label" "客户编码" "Value" .Customer.CustomerCode)}}
 					{{template "odm/components/side_row" (dict "Label" "国家 / 地区" "Value" (index .Customer.DictionaryLabels "country"))}}
-					{{template "odm/components/side_row" (dict "Label" "客户类型" "Value" .Customer.CustomerType)}}
-					{{template "odm/components/side_row" (dict "Label" "合作状态" "Value" .Customer.CooperationStatus)}}
+					{{template "odm/components/side_row" (dict "Label" "客户类型" "Value" (index .Customer.DictionaryLabels "customer_type"))}}
+					{{template "odm/components/side_row" (dict "Label" "合作状态" "Value" (index .Customer.DictionaryLabels "cooperation_status"))}}
 					{{template "odm/components/side_row" (dict "Label" "所属市场" "Value" (index .Customer.DictionaryLabels "market"))}}
-					{{template "odm/components/side_row" (dict "Label" "规模" "Value" .Customer.Scale)}}
+					{{template "odm/components/side_row" (dict "Label" "规模" "Value" (index .Customer.DictionaryLabels "scale"))}}
 					{{template "odm/components/side_row" (dict "Label" "客户群组" "Value" (index .Customer.DictionaryLabels "customer_group"))}}
 					{{template "odm/components/side_row" (dict "Label" "客户级别" "Value" (index .Customer.DictionaryLabels "customer_grade"))}}
 					{{template "odm/components/side_row" (dict "Label" "客户来源" "Value" (index .Customer.DictionaryLabels "customer_source"))}}

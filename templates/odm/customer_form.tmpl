@@ -62,12 +62,12 @@
 
 				<div class="two fields">
 					<div class="field">
-						<label for="odm-customer-type">客户类型</label>
-						<input id="odm-customer-type" type="text" name="customer_type" value="{{.CustomerForm.CustomerType}}" maxlength="100" placeholder="可选">
+						<label for="odm-customer-customer_type">客户类型</label>
+						{{template "odm/customer_dictionary_select" (dict "Key" "customer_type" "Value" .CustomerForm.CustomerType "Options" (index .CustomerDictionaryOptions "customer_type"))}}
 					</div>
 					<div class="field">
-						<label for="odm-customer-coop">合作状态</label>
-						<input id="odm-customer-coop" type="text" name="cooperation_status" value="{{.CustomerForm.CooperationStatus}}" maxlength="100" placeholder="可选">
+						<label for="odm-customer-cooperation_status">合作状态</label>
+						{{template "odm/customer_dictionary_select" (dict "Key" "cooperation_status" "Value" .CustomerForm.CooperationStatus "Options" (index .CustomerDictionaryOptions "cooperation_status"))}}
 					</div>
 				</div>
 				<div class="two fields">
@@ -77,7 +77,7 @@
 					</div>
 					<div class="field">
 						<label for="odm-customer-scale">规模</label>
-						<input id="odm-customer-scale" type="text" name="scale" value="{{.CustomerForm.Scale}}" maxlength="100" placeholder="可选">
+						{{template "odm/customer_dictionary_select" (dict "Key" "scale" "Value" .CustomerForm.Scale "Options" (index .CustomerDictionaryOptions "scale"))}}
 					</div>
 				</div>
 				<div class="three fields">

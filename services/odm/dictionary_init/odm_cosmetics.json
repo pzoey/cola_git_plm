@@ -595,5 +595,66 @@
         "label": "其他"
       }
     ]
+  },
+  {
+    "code": "customer_type",
+    "name": "客户类型",
+    "description": "客户的业务类型，与客户性质和客户群组分开维护。",
+    "items": [
+      {
+        "code": "default_business",
+        "label": "默认业务类型"
+      },
+      {
+        "code": "other",
+        "label": "其他"
+      }
+    ]
+  },
+  {
+    "code": "customer_cooperation_status",
+    "name": "合作状态",
+    "description": "客户合作现状，仅作分类记录，不触发业务流程。",
+    "items": [
+      {
+        "code": "not_started",
+        "label": "未合作"
+      },
+      {
+        "code": "negotiating",
+        "label": "洽谈中"
+      },
+      {
+        "code": "cooperating",
+        "label": "合作中"
+      },
+      {
+        "code": "paused",
+        "label": "暂停合作"
+      },
+      {
+        "code": "ended",
+        "label": "已结束"
+      }
+    ]
+  },
+  {
+    "code": "customer_scale",
+    "name": "规模",
+    "description": "客户规模分档，不自动计算、不自动评级。",
+    "items": [
+      {
+        "code": "large",
+        "label": "大型"
+      },
+      {
+        "code": "medium",
+        "label": "中型"
+      },
+      {
+        "code": "small",
+        "label": "小型"
+      }
+    ]
   }
 ]

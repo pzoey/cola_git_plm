@@ -21,6 +21,9 @@ type customerDictionaryField struct {
 }
 
 var customerDictionaryFields = []customerDictionaryField{
+	{"customer_type", "客户类型", "customer_type", func(c *odm_model.Customer) string { return c.CustomerType }, func(i *CustomerInput) *string { return &i.CustomerType }},
+	{"cooperation_status", "合作状态", "customer_cooperation_status", func(c *odm_model.Customer) string { return c.CooperationStatus }, func(i *CustomerInput) *string { return &i.CooperationStatus }},
+	{"scale", "规模", "customer_scale", func(c *odm_model.Customer) string { return c.Scale }, func(i *CustomerInput) *string { return &i.Scale }},
 	{"country", "国家 / 地区", "country_region", func(c *odm_model.Customer) string { return c.Country }, func(i *CustomerInput) *string { return &i.Country }},
 	{"market", "所属市场", "market_region", func(c *odm_model.Customer) string { return c.Market }, func(i *CustomerInput) *string { return &i.Market }},
 	{"customer_group", "客户群组", "customer_group", func(c *odm_model.Customer) string { return c.CustomerGroup }, func(i *CustomerInput) *string { return &i.CustomerGroup }},
