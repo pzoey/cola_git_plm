@@ -11,18 +11,16 @@ import (
 	odm_service "gitea.dev/services/odm"
 )
 
-// StaffSearch answers the person picker of the owner change dialog
-// (odm/components/owner_picker). It lists only individual accounts that are
-// active, allowed to sign in and still employed, with name and department.
-// Every owner change route checks the chosen person again.
+// StaffSearch answers the legacy and paged ODM pickers. The selectable people
+// are still revalidated by whichever business action consumes their IDs.
 func StaffSearch(ctx *context.Context) {
-	items, err := odm_service.SearchActiveStaff(ctx, ctx.FormTrim("q"), 0)
+	result, err := odm_service.SearchActiveStaffPage(ctx, ctx.FormTrim("q"), 0, listPageNum(ctx, "page"))
 	if err != nil {
 		ctx.JSON(http.StatusBadRequest, map[string]any{"errorMessage": err.Error()})
 		return
 	}
 	ctx.Resp.Header().Set("Cache-Control", "no-store")
-	ctx.JSON(http.StatusOK, map[string]any{"items": items})
+	ctx.JSON(http.StatusOK, result)
 }
 
 // formOwnerID reads the person picked in the owner change dialog. A missing or

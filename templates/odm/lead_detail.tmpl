@@ -20,6 +20,7 @@
 				<span class="odm-project-status is-state">{{.Lead.StatusLabel}}</span>
 				<span class="odm-detail-code"><span class="odm-project-code-label">线索编号</span><code>{{.Lead.LeadCode}}</code></span>
 				{{if .Lead.CustomerName}}<span>客户 <a href="{{AppSubUrl}}/odm/customers/{{.Lead.CustomerID}}">{{.Lead.CustomerName}}</a></span>{{end}}
+				{{if .Lead.ProjectID}}<span>所属机会点 <a href="{{AppSubUrl}}/odm/projects/{{.Lead.ProjectID}}">{{if .Lead.ProjectName}}{{.Lead.ProjectName}}{{else}}机会点 #{{.Lead.ProjectID}}{{end}}</a></span>{{end}}
 				{{if .Lead.OwnerName}}<span>负责人 {{.Lead.OwnerName}}</span>{{end}}
 			</div>
 		</div>

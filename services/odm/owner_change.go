@@ -21,9 +21,8 @@ const (
 	projectTeamRoleMember = "member"
 )
 
-// ownerSearchLimit caps one answer of the person picker of the owner change
-// dialog. The picker narrows by typing, so a longer list is not useful.
-const ownerSearchLimit = 20
+// staffSearchPageSize is shared by the paged modal and the legacy search.
+const staffSearchPageSize = 20
 
 // StaffSearchItem is one person offered by the owner change dialog. It only
 // carries what the picker shows; mail addresses and account details stay out.
@@ -34,15 +33,31 @@ type StaffSearchItem struct {
 	DepartmentName string `json:"department_name"`
 }
 
-// SearchActiveStaff lists the people the owner change dialog may offer: an
-// individual account that is active, allowed to sign in and still employed.
-// An empty keyword returns the first page so the dialog is never blank.
+type StaffSearchPage struct {
+	Items    []*StaffSearchItem `json:"items"`
+	Page     int                `json:"page"`
+	PageSize int                `json:"page_size"`
+	Total    int64              `json:"total"`
+}
+
+// SearchActiveStaff keeps the simple first-page search for existing callers.
 func SearchActiveStaff(ctx context.Context, keyword string, departmentID int64) ([]*StaffSearchItem, error) {
+	result, err := SearchActiveStaffPage(ctx, keyword, departmentID, 1)
+	if err != nil {
+		return nil, err
+	}
+	return result.Items, nil
+}
+
+// SearchActiveStaffPage offers only employed, active, sign-in enabled people.
+// Keep internal account details and contact information out of picker results.
+func SearchActiveStaffPage(ctx context.Context, keyword string, departmentID int64, pageNumber int) (*StaffSearchPage, error) {
 	page, err := ListOrganizationPeople(ctx, OrganizationPeopleOptions{
 		CandidatesOnly: true,
 		Keyword:        strings.TrimSpace(keyword),
 		DepartmentID:   departmentID,
-		Limit:          ownerSearchLimit,
+		Page:           pageNumber,
+		Limit:          staffSearchPageSize,
 	})
 	if err != nil {
 		return nil, err
@@ -51,7 +66,7 @@ func SearchActiveStaff(ctx context.Context, keyword string, departmentID int64) 
 	for _, person := range page.Items {
 		items = append(items, &StaffSearchItem{ID: person.ID, Name: person.Name, FullName: person.FullName, DepartmentName: person.DepartmentName})
 	}
-	return items, nil
+	return &StaffSearchPage{Items: items, Page: page.Page, PageSize: page.Limit, Total: page.Total}, nil
 }
 
 // RequireActiveStaff checks that a new owner or assignee is an individual

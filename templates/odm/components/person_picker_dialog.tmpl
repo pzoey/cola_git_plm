@@ -1,0 +1,249 @@
+{{/*
+Reusable staff picker inside the form that will submit its hidden inputs.
+ID and FieldName are required. Label, Hint, Selected and Max are optional.
+Multi-select is the default; set Single to select a single value instead.
+Selected accepts staff with ID, FullName and Name.
+*/}}
+{{$id := .ID}}
+{{$label := or .Label "人员"}}
+<div class="field odm-person-picker" id="{{$id}}" data-person-search="{{AppSubUrl}}/odm/people/search" data-field-name="{{.FieldName}}" data-max="{{or .Max 100}}" {{if .Single}}data-single{{end}}>
+	<label for="{{$id}}-open">{{$label}}</label>
+	<button id="{{$id}}-open" class="ui basic button" type="button" data-person-open aria-haspopup="dialog" aria-controls="{{$id}}-dialog">选择{{$label}}</button>
+	{{if .Hint}}<div class="odm-form-hint">{{.Hint}}</div>{{end}}
+	<div class="ui labels odm-person-chips" data-person-committed aria-label="已确认人员">
+		{{range .Selected}}
+			{{$name := or .FullName .Name}}
+			<span class="ui label" data-person-id="{{.ID}}" data-person-name="{{$name}}">
+				<input type="hidden" name="{{$.FieldName}}" value="{{.ID}}">
+				{{$name}}
+				<button type="button" class="ui mini basic button" data-person-remove aria-label="移除 {{$name}}">移除</button>
+			</span>
+		{{end}}
+	</div>
+
+	<dialog id="{{$id}}-dialog" class="odm-person-dialog" aria-labelledby="{{$id}}-title" data-person-dialog>
+		<div class="odm-person-dialog-header">
+			<h2 id="{{$id}}-title">选择{{$label}}</h2>
+			<button type="button" class="ui basic icon button" data-person-close aria-label="关闭">×</button>
+		</div>
+		<div class="odm-person-dialog-content">
+			<div class="field">
+				<label for="{{$id}}-query">搜索人员</label>
+				<div class="ui action input">
+					<input id="{{$id}}-query" type="search" maxlength="150" autocomplete="off" placeholder="输入姓名、用户名或邮箱" data-person-query autofocus>
+					<button class="ui button" type="button" data-person-submit-search>搜索</button>
+				</div>
+			</div>
+			<div class="odm-person-results">
+				<table class="ui very basic compact table" aria-label="可选择人员">
+					<thead><tr><th scope="col">选择</th><th scope="col">姓名 / 账号</th><th scope="col">部门</th></tr></thead>
+					<tbody data-person-results></tbody>
+				</table>
+			</div>
+			<div class="odm-person-pagination">
+				<button class="ui mini button" type="button" data-person-prev disabled>上一页</button>
+				<span data-person-page aria-live="polite"></span>
+				<button class="ui mini button" type="button" data-person-next disabled>下一页</button>
+			</div>
+			<p class="odm-form-hint" data-person-status role="status"></p>
+			<div class="odm-form-hint" data-person-count aria-live="polite"></div>
+			<div class="ui labels odm-person-chips" data-person-draft aria-label="本次选择的人员"></div>
+		</div>
+		<div class="odm-person-dialog-actions">
+			<button type="button" class="ui button" data-person-close>取消</button>
+			<button type="button" class="ui primary button" data-person-apply>确认选择</button>
+		</div>
+	</dialog>
+</div>
+
+<style>
+.odm-person-dialog{width:min(720px,calc(100vw - 26px));max-height:calc(100vh - 32px);padding:0;border:1px solid var(--color-secondary);border-radius:12px;background:var(--color-body);color:var(--color-text)}
+.odm-person-dialog::backdrop{background:rgba(0,0,0,.48)}
+.odm-person-dialog-header,.odm-person-dialog-actions{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 18px}
+.odm-person-dialog-header h2{font-size:18px;margin:0}
+.odm-person-dialog-content{padding:0 18px;max-height:calc(100vh - 160px);overflow:auto}
+.odm-person-dialog-actions{justify-content:flex-end;border-top:1px solid var(--color-secondary)}
+.odm-person-results{max-height:min(330px,42vh);overflow:auto}
+.odm-person-pagination{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px;margin:8px 0}
+.odm-person-chips{margin:8px 0}
+.odm-person-chips .ui.label{display:inline-flex;align-items:center;gap:4px;margin-bottom:4px}
+</style>
+
+<script nonce="{{ctx.CspScriptNonce}}">
+(() => {
+	const root = document.getElementById('{{$id}}');
+	if (!root) return;
+	const dialog = root.querySelector('[data-person-dialog]');
+	const open = root.querySelector('[data-person-open]');
+	const query = root.querySelector('[data-person-query]');
+	const results = root.querySelector('[data-person-results]');
+	const status = root.querySelector('[data-person-status]');
+	const pageLabel = root.querySelector('[data-person-page]');
+	const prev = root.querySelector('[data-person-prev]');
+	const next = root.querySelector('[data-person-next]');
+	const selected = root.querySelector('[data-person-committed]');
+	const draftView = root.querySelector('[data-person-draft]');
+	const countView = root.querySelector('[data-person-count]');
+	const single = root.hasAttribute('data-single');
+	const max = single ? 1 : Number(root.dataset.max) || 100;
+	let chosen = new Map(Array.from(selected.querySelectorAll('[data-person-id]'), (node) => [node.dataset.personId, node.dataset.personName]));
+	let draft = new Map();
+	let currentPage = 1;
+	let pages = 1;
+	let busy = false;
+	let timer;
+	let request;
+
+	const renderLabels = (target, values, submit) => {
+		target.replaceChildren();
+		for (const [id, name] of values) {
+			const chip = document.createElement('span');
+			chip.className = 'ui label';
+			chip.dataset.personId = id;
+			chip.textContent = name;
+			if (submit) {
+				const input = document.createElement('input');
+				input.type = 'hidden';
+				input.name = root.dataset.fieldName;
+				input.value = id;
+				chip.append(input);
+			}
+			const remove = document.createElement('button');
+			remove.type = 'button';
+			remove.className = 'ui mini basic button';
+			remove.dataset.personRemove = '';
+			remove.setAttribute('aria-label', '移除 ' + name);
+			remove.textContent = '移除';
+			chip.append(remove);
+			target.append(chip);
+		}
+	};
+	const refreshDraft = () => {
+		renderLabels(draftView, draft, false);
+		countView.textContent = '已选择 ' + draft.size + ' 人';
+		for (const box of results.querySelectorAll('[data-person-result]')) {
+			box.checked = draft.has(box.value);
+		}
+	};
+	const refreshPager = () => {
+		prev.disabled = busy || currentPage <= 1;
+		next.disabled = busy || currentPage >= pages;
+	};
+	const loadPage = async (page) => {
+		clearTimeout(timer);
+		request?.abort();
+		const active = new AbortController();
+		request = active;
+		busy = true;
+		refreshPager();
+		results.replaceChildren();
+		pageLabel.textContent = '';
+		status.textContent = '正在加载人员…';
+		const url = new URL(root.dataset.personSearch, window.location.origin);
+		url.searchParams.set('q', query.value.trim());
+		url.searchParams.set('page', String(page));
+		try {
+			const response = await fetch(url, {signal: active.signal, credentials: 'same-origin'});
+			if (!response.ok || response.redirected) throw new Error('staff search');
+			const data = await response.json();
+			if (active.signal.aborted) return;
+			pages = Math.max(1, Math.ceil(data.total / data.page_size));
+			if (page > pages) return loadPage(pages);
+			currentPage = data.page;
+			pageLabel.textContent = '第 ' + currentPage + ' / ' + pages + ' 页 · 共 ' + data.total + ' 人';
+			for (const person of data.items) {
+				const id = String(person.id);
+				const name = person.full_name || person.name;
+				const row = document.createElement('tr');
+				const control = row.insertCell();
+				const box = document.createElement('input');
+				box.type = 'checkbox';
+				box.dataset.personResult = '';
+				box.dataset.personName = name;
+				box.value = id;
+				box.checked = draft.has(id);
+				box.setAttribute('aria-label', '选择 ' + name);
+				control.append(box);
+				row.insertCell().textContent = name === person.name ? name : name + ' · ' + person.name;
+				row.insertCell().textContent = person.department_name || '—';
+				results.append(row);
+			}
+			status.textContent = data.total ? '只列出在职、可登录的人员。' : '没找到人员，请换个关键词。';
+		} catch {
+			if (!active.signal.aborted) status.textContent = '人员加载失败，请重新搜索。';
+		} finally {
+			if (request === active) {
+				busy = false;
+				refreshPager();
+			}
+		}
+	};
+	open.addEventListener('click', () => {
+		draft = new Map(chosen);
+		query.value = '';
+		refreshDraft();
+		dialog.showModal();
+		void loadPage(1);
+	});
+	root.querySelectorAll('[data-person-close]').forEach((button) => button.addEventListener('click', () => dialog.close()));
+	dialog.addEventListener('close', () => {
+		clearTimeout(timer);
+		request?.abort();
+		open.focus();
+	});
+	query.addEventListener('input', () => {
+		clearTimeout(timer);
+		request?.abort();
+		request = undefined;
+		busy = true;
+		refreshPager();
+		results.replaceChildren();
+		pageLabel.textContent = '';
+		status.textContent = '正在准备搜索…';
+		timer = setTimeout(() => loadPage(1), 220);
+	});
+	query.addEventListener('keydown', (event) => {
+		if (event.key === 'Enter' && !event.isComposing) {
+			event.preventDefault();
+			void loadPage(1);
+		}
+	});
+	root.querySelector('[data-person-submit-search]').addEventListener('click', () => loadPage(1));
+	prev.addEventListener('click', () => loadPage(currentPage - 1));
+	next.addEventListener('click', () => loadPage(currentPage + 1));
+	results.addEventListener('change', (event) => {
+		const box = event.target.closest('[data-person-result]');
+		if (!box) return;
+		if (!box.checked) {
+			draft.delete(box.value);
+		} else {
+			if (single) draft.clear();
+			if (draft.size >= max && !draft.has(box.value)) {
+				box.checked = false;
+				status.textContent = '最多选择 ' + max + ' 人。';
+				return;
+			}
+			draft.set(box.value, box.dataset.personName);
+		}
+		refreshDraft();
+	});
+	draftView.addEventListener('click', (event) => {
+		const button = event.target.closest('[data-person-remove]');
+		if (!button) return;
+		draft.delete(button.closest('[data-person-id]').dataset.personId);
+		refreshDraft();
+	});
+	selected.addEventListener('click', (event) => {
+		const button = event.target.closest('[data-person-remove]');
+		if (!button) return;
+		chosen.delete(button.closest('[data-person-id]').dataset.personId);
+		renderLabels(selected, chosen, true);
+		open.focus();
+	});
+	root.querySelector('[data-person-apply]').addEventListener('click', () => {
+		chosen = new Map(draft);
+		renderLabels(selected, chosen, true);
+		dialog.close();
+	});
+})();
+</script>

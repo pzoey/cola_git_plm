@@ -40,8 +40,6 @@
 											<td class="odm-project-secondary">
 												{{if $item.CustomerName}}<a href="{{AppSubUrl}}/odm/customers/{{$item.CustomerID}}">{{$item.CustomerName}}</a>{{else}}客户 #{{$item.CustomerID}}{{end}}
 											</td>
-										{{else if eq $c.Key "requirement"}}
-											<td>{{if $item.Requirements}}{{with index $item.Requirements 0}}<a href="{{AppSubUrl}}/odm/work-items/{{.ID}}">{{.Title}}</a>{{end}}{{if gt $item.RequirementCount 1}} <span class="text grey">等 {{$item.RequirementCount}} 条</span>{{end}}{{else}}<span class="odm-project-unset">未关联</span>{{end}}</td>
 										{{else if eq $c.Key "project"}}
 											<td>{{if $item.ProjectID}}<a href="{{AppSubUrl}}/odm/projects/{{$item.ProjectID}}">{{if $item.ProjectName}}{{$item.ProjectName}}{{else}}机会点 #{{$item.ProjectID}}{{end}}</a>{{else}}<span class="odm-project-unset">未归属</span>{{end}}</td>
 										{{else if eq $c.Key "category"}}

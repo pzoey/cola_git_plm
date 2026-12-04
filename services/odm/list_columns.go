@@ -207,27 +207,6 @@ func enabledStatusText(status string) string {
 	return status
 }
 
-// leadRequirementFilter matches leads linked to a work item whose title
-// contains the text; empty means a lead without any linked work item.
-func leadRequirementFilter(f *ListFilter) builder.Cond {
-	linked := builder.Select("lead_id").From("odm_work_item_lead")
-	conds := make([]builder.Cond, 0, 2)
-	if len(f.Values) > 0 {
-		titled := builder.Select("id").From("odm_work_item").Where(builder.Expr("LOWER(title) LIKE ?", "%"+strings.ToLower(f.Values[0])+"%"))
-		conds = append(conds, builder.In("id", builder.Select("lead_id").From("odm_work_item_lead").Where(builder.In("work_item_id", titled))))
-	}
-	if f.Empty {
-		conds = append(conds, builder.NotIn("id", linked))
-	}
-	if len(conds) > 0 {
-		return builder.Or(conds...)
-	}
-	if f.NotEmpty {
-		return builder.In("id", linked)
-	}
-	return nil
-}
-
 func init() {
 	RegisterListColumns("customer", "customer",
 		&ListColumn{Key: "name", Field: "customer_name", Label: "客户名称 / 编码", Fixed: true, ExportAlso: "code", Text: func(r any) string { return r.(*odm_model.Customer).CustomerName }},
@@ -295,13 +274,6 @@ func init() {
 		&ListColumn{Key: "name", Field: "name", Label: "线索名称 / 编号", Fixed: true, ExportAlso: "code", Text: func(r any) string { return r.(*LeadView).Name }},
 		&ListColumn{Key: "code", Field: "lead_code", Label: "线索编号", Text: func(r any) string { return r.(*LeadView).LeadCode }},
 		&ListColumn{Key: "customer", FilterType: odm_model.ColumnFieldText, Filter: RelatedTextFilter("customer_id", "odm_customer", "customer_name"), Label: "客户", Default: true, Text: func(r any) string { return r.(*LeadView).CustomerName }},
-		&ListColumn{Key: "requirement", FilterType: odm_model.ColumnFieldText, Filter: leadRequirementFilter, Label: "关联工作事项", Default: true, Text: func(r any) string {
-			v := r.(*LeadView)
-			if len(v.Requirements) == 0 {
-				return ""
-			}
-			return v.Requirements[0].Title
-		}},
 		&ListColumn{Key: "project", FilterType: odm_model.ColumnFieldText, Filter: RelatedTextFilter("project_id", "odm_project", "project_name"), Label: "机会点", Default: true, Text: func(r any) string { return r.(*LeadView).ProjectName }},
 		&ListColumn{Key: "category", Field: "product_category", Label: "产品品类", Default: true, Text: func(r any) string { return r.(*LeadView).ProductCategory }},
 		&ListColumn{Key: "product", FilterType: odm_model.ColumnFieldText, Filter: RelatedTextFilter("product_id", "odm_product", "product_name"), Label: "产品仓库", Default: true, Text: func(r any) string { return r.(*LeadView).ProductName }},

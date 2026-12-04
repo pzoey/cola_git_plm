@@ -18,9 +18,6 @@ import (
 type LeadInput struct {
 	Name       string
 	CustomerID int64
-	// RequirementID is ignored on create. Updates also ignore it; links are
-	// maintained through the dedicated actions after the lead exists.
-	RequirementID int64
 	ProjectID     int64
 	// ProductID is ignored on create; the warehouse is bound later. On update
 	// it remains the one product the lead follows, and once set it cannot be
@@ -254,15 +251,6 @@ func validateLeadAssociations(ctx context.Context, input *LeadInput) error {
 			return fmt.Errorf("所选品牌不属于该机会点的客户")
 		}
 	}
-	if input.RequirementID > 0 {
-		requirement, err := odm_model.GetProjectRequirementByID(ctx, input.RequirementID)
-		if err != nil {
-			return fmt.Errorf("关联工作事项无效：%w", err)
-		}
-		if requirement.CustomerID != input.CustomerID {
-			return fmt.Errorf("关联工作事项必须属于同一客户")
-		}
-	}
 	if input.ProductID > 0 {
 		if _, err := odm_model.GetProductByID(ctx, input.ProductID); err != nil {
 			return fmt.Errorf("产品仓库无效：%w", err)
@@ -324,7 +312,7 @@ func normalizeLeadInput(input *LeadInput) (int64, *time.Time, error) {
 	if input.OwnerID <= 0 || input.CreatedBy <= 0 {
 		return 0, nil, fmt.Errorf("线索负责人不正确")
 	}
-	if input.RequirementID < 0 || input.ProjectID < 0 || input.ProductVersionID < 0 || input.ProductID < 0 {
+	if input.ProjectID < 0 || input.ProductVersionID < 0 || input.ProductID < 0 {
 		return 0, nil, fmt.Errorf("关联对象参数无效")
 	}
 	amountFen, err := ParseYuanToFen(input.ExpectedAmount)
@@ -362,7 +350,6 @@ func applyCreateLeadDefaults(ctx context.Context, input *LeadInput) error {
 	}
 	input.CustomerID = project.CustomerID
 	input.BrandID = project.BrandID
-	input.RequirementID = 0
 	input.ProductID = 0
 	input.ProductVersionID = 0
 	input.BusinessStage = ""
@@ -413,11 +400,6 @@ func CreateLead(ctx context.Context, doer *user_model.User, input LeadInput) (*o
 			return nil, fmt.Errorf("无权选择该产品仓库")
 		}
 	}
-	if input.RequirementID > 0 {
-		if err := ensureRequirementLinkable(ctx, doer, input.RequirementID); err != nil {
-			return nil, err
-		}
-	}
 	item := new(odm_model.Lead)
 	result, err := CreateBusinessWithApproval(ctx, ApprovalCreateRequest{
 		BusinessType: "lead",
@@ -457,22 +439,6 @@ func CreateLead(ctx context.Context, doer *user_model.User, input LeadInput) (*o
 			}
 			if _, err := db.GetEngine(ctx).Insert(lead); err != nil {
 				return 0, "", fmt.Errorf("创建线索失败：%w", err)
-			}
-			if input.RequirementID > 0 {
-				// Only a requirement without a lead may be assigned (§24.7).
-				if err := odm_model.LockRequirementForOwnership(ctx, input.RequirementID); err != nil {
-					return 0, "", err
-				}
-				linked, err := odm_model.ListLeadIDsByRequirement(ctx, input.RequirementID)
-				if err != nil {
-					return 0, "", err
-				}
-				if len(linked) > 0 {
-					return 0, "", fmt.Errorf("所选工作事项已归属其他线索，每条需求只归属一条线索")
-				}
-				if _, err := odm_model.InsertRequirementLead(ctx, input.RequirementID, lead.ID, doer.ID); err != nil {
-					return 0, "", err
-				}
 			}
 			*item = *lead
 			return lead.ID, lead.Name, nil
@@ -518,8 +484,6 @@ func updateLead(ctx context.Context, doer *user_model.User, id int64, input Lead
 	} else if !odm_model.IsValidLeadStatus(input.Status) {
 		return fmt.Errorf("线索状态不正确")
 	}
-	// Requirement links are maintained through the link actions, not the form.
-	input.RequirementID = 0
 	// The legacy product version is kept as stored; the form no longer edits it.
 	input.ProductVersionID = 0
 	// The product binding is fixed once set (PRD §24.1): an empty or equal

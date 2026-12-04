@@ -53,7 +53,6 @@ func readLeadFields(ctx *context.Context) odm_service.LeadInput {
 	return odm_service.LeadInput{
 		Name:                ctx.FormTrim("name"),
 		CustomerID:          ctx.FormInt64("customer_id"),
-		RequirementID:       ctx.FormInt64("requirement_id"),
 		ProjectID:           ctx.FormInt64("project_id"),
 		ProductID:           ctx.FormInt64("product_id"),
 		SalesExpectation:    ctx.FormTrim("sales_expectation"),
@@ -117,12 +116,6 @@ func renderLeadFields(ctx *context.Context, item *odm_model.Lead, input odm_serv
 		ctx.ServerErrorAuto(err)
 		return
 	}
-	// §24.7: only requirements without a lead may be assigned to a lead.
-	requirements, _, err := odm_service.ListProjectRequirementsForUser(ctx, ctx.Doer, odm_model.RequirementListOptions{Page: 1, PageSize: 1000, WithoutLead: true})
-	if err != nil {
-		ctx.ServerErrorAuto(err)
-		return
-	}
 	products, _, err := odm_service.ListProducts(ctx, ctx.Doer, "", 1, 1000, "alphabetically")
 	if err != nil {
 		ctx.ServerErrorAuto(err)
@@ -145,7 +138,6 @@ func renderLeadFields(ctx *context.Context, item *odm_model.Lead, input odm_serv
 	ctx.Data["PageIsODMLeads"] = true
 	ctx.Data["Customers"] = customers
 	ctx.Data["Projects"] = projects
-	ctx.Data["Requirements"] = requirements
 	ctx.Data["Form"] = input
 	ctx.Data["FormOwnerName"] = ownerName
 	ctx.Data["FormExpectedAmount"] = input.ExpectedAmount
