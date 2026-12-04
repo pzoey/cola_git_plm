@@ -85,6 +85,7 @@ func (Project) TableName() string { return "odm_project" }
 
 // ProjectOrder is an order associated with a sales project.
 type ProjectOrder struct {
+	LeadID             int64     `xorm:"NOT NULL DEFAULT 0 INDEX"`
 	CustomerID         int64     `xorm:"NOT NULL DEFAULT 0 INDEX"`
 	CustomerName       string    `xorm:"VARCHAR(255) NOT NULL DEFAULT ''"`
 	CustomerPO         string    `xorm:"VARCHAR(100) NOT NULL DEFAULT ''"`
@@ -608,14 +609,14 @@ func ListProjectOrdersWithSpec(ctx context.Context, projectScope builder.Cond, k
 	return orders, total, nil
 }
 
-// ListProjectOrdersByLeadID returns orders that have at least one line for the lead.
+// ListProjectOrdersByLeadID uses the order header; historical orders may only have line references.
 func ListProjectOrdersByLeadID(ctx context.Context, leadID int64) ([]*ProjectOrder, error) {
 	orders := make([]*ProjectOrder, 0)
 	if leadID <= 0 {
 		return orders, nil
 	}
 	err := db.GetEngine(ctx).Table("odm_project_order").
-		Where("id IN (SELECT DISTINCT order_id FROM odm_project_order_line WHERE lead_id = ?)", leadID).
+		Where("lead_id = ? OR (lead_id = 0 AND id IN (SELECT order_id FROM odm_project_order_line WHERE lead_id = ?))", leadID, leadID).
 		Desc("ordered_at").Desc("id").
 		Find(&orders)
 	if err != nil {
@@ -629,7 +630,7 @@ func CountProjectOrdersByLeadID(ctx context.Context, leadID int64) (int64, error
 		return 0, nil
 	}
 	total, err := db.GetEngine(ctx).Table("odm_project_order").
-		Where("id IN (SELECT DISTINCT order_id FROM odm_project_order_line WHERE lead_id = ?)", leadID).
+		Where("lead_id = ? OR (lead_id = 0 AND id IN (SELECT order_id FROM odm_project_order_line WHERE lead_id = ?))", leadID, leadID).
 		Count(new(ProjectOrder))
 	if err != nil {
 		return 0, fmt.Errorf("统计线索订单失败: %w", err)

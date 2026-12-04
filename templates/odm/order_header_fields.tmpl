@@ -1,6 +1,6 @@
 <div class="three fields">
  <div class="field"><label>订单名称</label><input name="order_name" maxlength="255" value="{{.OrderForm.OrderName}}"></div>
- <div class="required field"><label>下单日期</label><input type="date" name="ordered_at" required value="{{.OrderForm.OrderedAt.Format "2006-01-02"}}"></div>
+ <div class="required field"><label>下单日期</label><input type="date" name="ordered_at" required value="{{if not .OrderForm.OrderedAt.IsZero}}{{.OrderForm.OrderedAt.Format "2006-01-02"}}{{end}}"></div>
  <div class="field"><label>订单状态</label><select name="order_status">
   <option value="draft" {{if eq .OrderForm.OrderStatus "draft"}}selected{{end}}>草稿</option>
   <option value="confirmed" {{if eq .OrderForm.OrderStatus "confirmed"}}selected{{end}}>已确认</option>
@@ -15,7 +15,7 @@
 <div class="three fields">
  <div class="field"><label>收款条件</label><input name="payment_terms" maxlength="255" value="{{.OrderForm.PaymentTerms}}" placeholder="如100%离港后30天内付款"></div>
  <div class="field"><label>运输方式 / 贸易条款</label><input name="shipping_method" maxlength="100" value="{{.OrderForm.ShippingMethod}}" placeholder="如FOB 珠海"></div>
- <div class="field"><label>发票种类</label><input name="invoice_type" maxlength="100" value="{{.OrderForm.InvoiceType}}" placeholder="如增值税0%"></div>
+ <div class="field"><label>税务 / 发票种类</label><input name="invoice_type" maxlength="100" value="{{.OrderForm.InvoiceType}}" placeholder="如增值税0%"></div>
 </div>
 <div class="four fields">
  <div class="required field"><label>币种</label><input name="currency" required maxlength="3" pattern="[A-Za-z]{3}" value="{{.OrderForm.Currency}}" placeholder="CNY / USD"></div>

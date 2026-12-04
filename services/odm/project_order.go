@@ -148,6 +148,13 @@ func UpdateProjectOrder(ctx context.Context, projectID, orderID, actorID, revisi
 		if err != nil { return err }
 		lines, err := odm_model.ListProjectOrderLines(tx, order.ID)
 		if err != nil { return err }
+		if order.LeadID > 0 && order.Currency != effectiveQuoteCurrency {
+			for _, line := range lines {
+				if line.ItemType == "goods" {
+					return fmt.Errorf("商品行使用人民币发布价，不能更改订单币种")
+				}
+			}
+		}
 		if (activity || (len(lines) == 0 && (order.Quantity != 0 || order.AmountFen != 0))) && (previousCurrency != order.Currency || previousRate != order.ExchangeRateMicros) {
 			return fmt.Errorf("已有履约记录或历史汇总的订单不能更改币种和汇率")
 		}
@@ -177,17 +184,22 @@ func UpdateProjectOrder(ctx context.Context, projectID, orderID, actorID, revisi
 }
 
 type OrderLineInput struct {
-	CustomerPO, ItemType, ProductCode, ProductName, Specification, Unit string
+	ItemType string
 	Quantity int64
-	UnitPrice, OriginalPrice, Remark string
-	// GoodsSource is "leadID:releasePriceTierID" for a goods line (T12).
+	Remark, ExpectedDelivery string
+	// GoodsSource is "leadID:releasePriceTierID" for both goods and gifts.
 	GoodsSource string
-	ReplaceLegacy bool
 }
 
 func SaveProjectOrderLine(ctx context.Context, projectID, orderID, lineID, actorID, revision int64, input OrderLineInput, remove bool) error {
 	return mutateProjectOrder(ctx, projectID, orderID, actorID, revision, func(tx context.Context, order *odm_model.ProjectOrder) error {
 		if order.OrderStatus == odm_model.ProjectOrderStatusCancelled || order.OrderStatus == odm_model.ProjectOrderStatusDelivered { return fmt.Errorf("已取消或已交付订单不能修改明细") }
+		if order.LeadID <= 0 { return fmt.Errorf("没有来源线索的历史订单不能录入明细") }
+		doer, err := user_model.GetUserByID(tx, actorID)
+		if err != nil { return err }
+		lead, err := GetReadableLead(tx, doer, order.LeadID)
+		if err != nil { return err }
+		if lead.ProjectID != projectID { return fmt.Errorf("订单来源线索不属于当前机会点") }
 		activity, err := orderHasActivity(tx, order.ID)
 		if err != nil { return err }
 		if activity { return fmt.Errorf("订单已有实际交付或收款，明细已锁定") }
@@ -201,7 +213,6 @@ func SaveProjectOrderLine(ctx context.Context, projectID, orderID, lineID, actor
 		} else {
 			if remove { return fmt.Errorf("明细不存在") }
 			if len(lines) >= 500 { return fmt.Errorf("单个订单最多500条明细") }
-			if len(lines) == 0 && (order.Quantity > 0 || order.AmountFen > 0) && !input.ReplaceLegacy { return fmt.Errorf("请确认将历史手填汇总切换为明细自动汇总") }
 			line.OrderID = order.ID
 			for _, item := range lines { line.LineNo = max(line.LineNo, item.LineNo) }
 			line.LineNo++
@@ -211,37 +222,19 @@ func SaveProjectOrderLine(ctx context.Context, projectID, orderID, lineID, actor
 		var allocated int64
 		for _, plan := range plans { if plan.OrderLineID == line.ID { allocated += plan.Quantity } }
 		if remove {
+			if len(lines) <= 1 { return fmt.Errorf("订单至少保留一条明细") }
 			if allocated > 0 { return fmt.Errorf("请先移除该明细的发货计划") }
 			if _, err = db.GetEngine(tx).ID(line.ID).Delete(new(odm_model.ProjectOrderLine)); err != nil { return err }
 			return refreshOrderTotals(tx, order)
 		}
-		if input.Quantity <= 0 || input.Quantity > 1000000000 || input.Quantity < allocated { return fmt.Errorf("明细数量必须大于零、不超过10亿且不少于已计划数量") }
-		if input.ItemType != "goods" && input.ItemType != "gift" && input.ItemType != "sample" { return fmt.Errorf("商品类型无效") }
-		fields := []struct { dst *string; value string; limit int }{
-			{&line.CustomerPO, input.CustomerPO, 100}, {&line.ProductCode, input.ProductCode, 100},
-			{&line.ProductName, input.ProductName, 255}, {&line.Specification, input.Specification, 255},
-			{&line.Unit, input.Unit, 20}, {&line.Remark, input.Remark, 5000},
+		if input.Quantity < allocated {
+			return fmt.Errorf("明细数量不得少于已计划数量")
 		}
-		for _, f := range fields { value, e := orderText(f.value, f.limit); if e != nil { return e }; *f.dst = value }
-		if line.Unit == "" { line.Unit = "件" }
-		if line.Unit != "件" { return fmt.Errorf("本期订单统一以件计量") }
-		line.Quantity, line.ItemType = input.Quantity, input.ItemType
-		doer, err := user_model.GetUserByID(tx, actorID)
-		if err != nil { return err }
-		if err = bindOrderLineSource(tx, doer, order, line, input); err != nil { return err }
-		if line.ItemType != "goods" {
-			line.UnitPriceUnits, err = orderDecimal(input.UnitPrice, 4)
-			if err != nil { return fmt.Errorf("销售单价：%w", err) }
-			if strings.TrimSpace(input.OriginalPrice) == "" { line.OriginalPriceUnits = line.UnitPriceUnits } else {
-				line.OriginalPriceUnits, err = orderDecimal(input.OriginalPrice, 4)
-				if err != nil { return fmt.Errorf("原销售单价：%w", err) }
-			}
+		if err = applyOrderLine(tx, doer, order, line, input); err != nil {
+			return err
 		}
-		if line.ProductName == "" { return fmt.Errorf("请填写品名") }
-		line.AmountFen, err = orderMultiply(line.UnitPriceUnits, line.Quantity, 100)
-		if err != nil { return err }
 		if lineID == 0 { _, err = db.GetEngine(tx).Insert(line) } else {
-			_, err = db.GetEngine(tx).ID(line.ID).Cols("customer_po", "item_type", "product_code", "product_name", "specification", "unit", "quantity", "unit_price_units", "original_price_units", "amount_fen", "remark", "lead_id", "release_id", "release_price_tier_id", "deal_snapshot").Update(line)
+			_, err = db.GetEngine(tx).ID(line.ID).Cols("customer_po", "item_type", "product_code", "product_name", "specification", "unit", "quantity", "unit_price_units", "original_price_units", "amount_fen", "expected_delivery_at", "remark", "lead_id", "release_id", "release_price_tier_id", "deal_snapshot").Update(line)
 		}
 		if err != nil { return err }
 		return refreshOrderTotals(tx, order)
@@ -366,7 +359,7 @@ func GetProjectOrderDetail(ctx context.Context, doer *user_model.User, projectID
 	view.ReceivedAmountText, view.OutstandingAmountText = FormatFen(received), FormatFen(max(int64(0), order.AmountFen-received))
 	view.HasActivity = len(view.Deliveries) > 0 || len(view.Payments) > 0
 	view.CanManage = order.OrderStatus != odm_model.ProjectOrderStatusCancelled && order.OrderStatus != odm_model.ProjectOrderStatusDelivered && project.IsApproved
-	view.CanEditLines = view.CanManage && !view.HasActivity
+	view.CanEditLines = view.CanManage && !view.HasActivity && order.LeadID > 0
 	for _, d := range view.Deliveries { view.ShippedQuantity += d.Quantity }
 	lineViews := make(map[int64]*OrderLineView, len(lines))
 	for _, line := range lines {
@@ -396,7 +389,18 @@ func GetProjectOrderDetail(ctx context.Context, doer *user_model.User, projectID
 		for _, plan := range plans { if d.ShipmentPlanID == plan.ID { d.PlanCode = plan.PlanCode; break } }
 	}
 	view.RemainingQuantity = max(int64(0), order.Quantity-view.ShippedQuantity)
-	view.PriceSources, err = ListOrderPriceSources(ctx, doer, projectID)
-	if err != nil { return nil, err }
+	if view.CanEditLines {
+		lead, leadErr := odm_model.GetLeadByID(ctx, order.LeadID)
+		if leadErr != nil || lead.ProjectID != projectID {
+			view.CanEditLines = false
+		} else {
+			view.CanEditLines, err = CanReadLead(ctx, doer, lead)
+			if err != nil { return nil, err }
+			if view.CanEditLines {
+				view.PriceSources, err = ListLeadOrderPriceSources(ctx, doer, order.LeadID)
+				if err != nil { return nil, err }
+			}
+		}
+	}
 	return view, nil
 }

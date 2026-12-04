@@ -302,18 +302,12 @@
 
 				{{if eq .ActiveTab "orders"}}
 				<div class="ui bottom attached segment" id="project-orders">
-				 <div class="odm-panel-header"><div><h3 class="odm-panel-title">订单清单</h3><div class="odm-project-panel-hint">进入订单查看业务信息、订单明细、分批发货计划及实际交付。金额汇总以人民币计。</div></div></div>
+				 <div class="odm-panel-header"><div><h3 class="odm-panel-title">订单清单</h3><div class="odm-project-panel-hint">进入订单查看业务信息、订单明细、分批发货计划及实际交付。金额汇总以人民币计。录单请前往对应线索的「订单」页签。</div></div></div>
 				 {{if .Orders}}<div class="odm-table-wrap"><table class="ui very basic table"><thead><tr><th>订单编号 / 名称</th><th>客户单号</th><th>币种</th><th>总数量（件）</th><th>金额（CNY）</th><th>状态</th><th>交付 / 回款</th></tr></thead><tbody>
 				 {{range .Orders}}<tr><td><a href="{{AppSubUrl}}/odm/projects/{{$.Project.ID}}/orders/{{.ID}}"><code>{{.OrderCode}}</code><div>{{.OrderName}}</div></a></td><td>{{.CustomerPO}}</td><td>{{.Currency}}</td><td>{{.Quantity}}</td><td>{{.AmountText}}</td><td>{{.StatusLabel}}</td><td>{{.DeliveryStatusLabel}} / {{.PaymentStatusLabel}}</td></tr>{{end}}
 				 </tbody></table></div>
 				 {{else}}<div class="text grey tw-mb-3">还没有关联订单。</div>{{end}}
 				 {{template "odm/components/list_pagination" (dict "Pager" .ListPager "Label" "订单清单分页")}}
-				 {{if and .Project.IsApproved ($.MenuNav.HasPerm "odm:project:order-add")}}<details class="odm-project-maintenance odm-project-create-maintenance"><summary>新增订单</summary>
-				 <form class="ui form" method="post" action="{{AppSubUrl}}/odm/projects/{{.Project.ID}}/orders">{{.CsrfTokenHtml}}
-				  <div class="field"><label>订单编号</label><input name="order_code" maxlength="64" placeholder="留空自动生成"></div>
-				  {{template "odm/order_header_fields" .}}
-				  <p class="text grey">客户沿用当前机会点。保存后进入订单详情添加明细，数量与金额自动汇总。</p><button class="ui primary button" type="submit">添加订单</button>
-				 </form></details>{{end}}
 				</div>
 				{{end}}
 

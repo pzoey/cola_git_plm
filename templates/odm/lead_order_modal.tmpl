@@ -1,0 +1,77 @@
+<dialog class="odm-order-entry-dialog" data-lead-order-dialog {{if .LeadOrderError}}data-reopen{{end}} aria-labelledby="lead-order-entry-title">
+	<div class="odm-panel-header">
+		<div><h2 id="lead-order-entry-title" class="odm-panel-title">录入订单</h2><div class="text grey">线索：{{.Lead.Name}} · 客户：{{.Lead.CustomerName}}</div></div>
+		<button type="button" class="ui basic icon button" data-close-lead-order aria-label="关闭">×</button>
+	</div>
+	<form class="ui form" method="post" action="{{AppSubUrl}}/odm/leads/{{.Lead.ID}}/orders">
+		{{.CsrfTokenHtml}}
+		{{if .LeadOrderError}}<div class="ui error message" role="alert">{{.LeadOrderError}}</div>{{end}}
+		<h3>单头</h3>
+		<div class="field"><label>订单编号</label><input name="order_code" value="{{.OrderForm.OrderCode}}" maxlength="64" placeholder="留空自动生成"></div>
+		{{template "odm/order_header_fields" .}}
+		<h3>单身</h3>
+		<p class="text grey">商品按正式版本的发布价计价（目前为人民币），赠品为零价。订单数量和金额自动汇总。</p>
+		<div data-order-rows>
+			{{range .OrderEntryLines}}
+				<fieldset class="odm-order-entry-row" data-order-row>
+					<legend>明细</legend>
+					{{template "odm/lead_order_line_fields" (dict "Sources" $.LeadOrderSources "SourceValue" .GoodsSource "Type" .ItemType "Quantity" .Quantity "ExpectedDelivery" .ExpectedDelivery "Remark" .Remark "RemarkField" "line_remark")}}
+					<button type="button" class="ui basic button" data-remove-order-row>移除本行</button>
+				</fieldset>
+			{{end}}
+		</div>
+		<template data-order-row-template>
+			<fieldset class="odm-order-entry-row" data-order-row>
+				<legend>明细</legend>
+				{{template "odm/lead_order_line_fields" (dict "Sources" .LeadOrderSources "SourceValue" "" "Type" "goods" "Quantity" 1 "ExpectedDelivery" "" "Remark" "" "RemarkField" "line_remark")}}
+				<button type="button" class="ui basic button" data-remove-order-row>移除本行</button>
+			</fieldset>
+		</template>
+		<button type="button" class="ui basic button" data-add-order-row>添加一行</button>
+		<div class="odm-order-entry-actions">
+			<button type="button" class="ui button" data-close-lead-order>取消</button>
+			<button type="submit" class="ui primary button">保存订单</button>
+		</div>
+	</form>
+</dialog>
+<style>
+.odm-order-entry-dialog{width:min(900px,calc(100vw - 28px));max-height:calc(100vh - 36px);padding:20px 24px;border:1px solid var(--color-secondary);border-radius:12px;background:var(--color-body);color:var(--color-text);overflow:auto}
+.odm-order-entry-dialog::backdrop{background:rgba(0,0,0,.48)}
+.odm-order-entry-row{min-width:0;margin:0 0 12px;padding:12px 14px;border:1px solid var(--color-secondary);border-radius:8px}
+.odm-order-entry-actions{display:flex;justify-content:flex-end;gap:6px;margin-top:16px}
+</style>
+<script nonce="{{ctx.CspScriptNonce}}">
+(() => {
+	const dialog = document.querySelector('[data-lead-order-dialog]');
+	const open = document.querySelector('[data-open-lead-order]');
+	if (!dialog || !open) return;
+	const rows = dialog.querySelector('[data-order-rows]');
+	const rowTemplate = dialog.querySelector('[data-order-row-template]');
+	const add = dialog.querySelector('[data-add-order-row]');
+	const sync = () => {
+		const all = rows.querySelectorAll('[data-order-row]');
+		all.forEach((row, index) => {
+			row.querySelector('legend').textContent = '第 ' + (index + 1) + ' 行';
+			row.querySelector('[data-remove-order-row]').disabled = all.length <= 1;
+		});
+		add.disabled = all.length >= 500;
+	};
+	open.addEventListener('click', () => dialog.showModal());
+	dialog.querySelectorAll('[data-close-lead-order]').forEach((button) => button.addEventListener('click', () => dialog.close()));
+	add.addEventListener('click', () => {
+		rows.append(rowTemplate.content.cloneNode(true));
+		sync();
+		rows.lastElementChild.querySelector('select').focus();
+	});
+	rows.addEventListener('click', (event) => {
+		const button = event.target.closest('[data-remove-order-row]');
+		if (button && rows.childElementCount > 1) {
+			button.closest('[data-order-row]').remove();
+			sync();
+			add.focus();
+		}
+	});
+	sync();
+	if (dialog.hasAttribute('data-reopen')) dialog.showModal();
+})();
+</script>

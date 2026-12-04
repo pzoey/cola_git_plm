@@ -615,7 +615,7 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 	m.Post("/odm/projects/{id}/advance", reqSignIn, odm.ProjectAdvance)
 	m.Post("/odm/projects/{id}/attachments", reqSignIn, odm.ReqPerm("odm:project:attachment-upload"), odm.ProjectAttachmentCreate)
 	m.Get("/odm/projects/{id}/attachments/{attachmentID}", reqSignIn, odm.ProjectAttachmentDownload)
-	m.Post("/odm/projects/{id}/orders", reqSignIn, odm.ReqPerm("odm:project:order-add"), odm.ProjectOrderCreate)
+	m.Post("/odm/leads/{id}/orders", reqSignIn, odm.ReqPerm("odm:project:order-add"), odm.LeadOrderCreate)
 	m.Get("/odm/projects/{id}/orders/{order_id}", reqSignIn, odm.ProjectOrderDetail)
 	m.Get("/odm/projects/{id}/orders/{order_id}/print", reqSignIn, odm.ReqPerm("odm:project:order-print"), odm.PrintDocument("project_order"))
 	m.Post("/odm/projects/{id}/orders/{order_id}/edit", reqSignIn, odm.ReqPerm("odm:project:order-edit"), odm.ProjectOrderUpdate)

@@ -248,6 +248,10 @@ func normalizeLeadTab(tab string) string {
 // requirements and their action items, each in its own tab with server-side
 // pagination; the right column holds the summary and common actions.
 func LeadDetail(ctx *context.Context) {
+	renderLeadDetail(ctx, http.StatusOK, normalizeLeadTab(ctx.FormTrim("tab")))
+}
+
+func renderLeadDetail(ctx *context.Context, status int, tab string) {
 	id := ctx.PathParamInt64("id")
 	view, err := odm_service.GetLeadView(ctx, ctx.Doer, id)
 	if err != nil {
@@ -256,7 +260,6 @@ func LeadDetail(ctx *context.Context) {
 	}
 	assignListReturnURL(ctx, "/odm/leads", listReturnCookieLeads)
 	ctx.Data["LeadBusinessStageLabel"] = leadStageLabel(ctx, view.Lead.BusinessStage)
-	tab := normalizeLeadTab(ctx.FormTrim("tab"))
 	page := listPageNum(ctx, "page")
 	pageSize := resolveListPageSize(ctx, "lead_detail")
 
@@ -336,6 +339,10 @@ func LeadDetail(ctx *context.Context) {
 		ctx.Data["Followups"] = followups
 		activeTotal = total
 	case leadTabOrders:
+		if err := prepareLeadOrderEntry(ctx, view.Lead); err != nil {
+			ctx.ServerErrorAuto(err)
+			return
+		}
 		orders, total, err := odm_service.ListLeadOrderItems(ctx, id)
 		if err != nil {
 			ctx.ServerErrorAuto(err)
@@ -368,7 +375,7 @@ func LeadDetail(ctx *context.Context) {
 	assignDetailAgenda(ctx, odm_service.TodoItemsFromTasks(agendaTasks, time.Now()),
 		append(odm_service.CalendarEventsFromTasks(agendaTasks), odm_service.CalendarEventsFromLeads([]*odm_model.Lead{view.Lead})...),
 		leadPath(id)+"?tab="+tab+"&")
-	ctx.HTML(http.StatusOK, tplLeadDetail)
+	ctx.HTML(status, tplLeadDetail)
 }
 
 func LeadEdit(ctx *context.Context) {

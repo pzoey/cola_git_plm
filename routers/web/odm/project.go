@@ -155,7 +155,6 @@ func ProjectDetail(ctx *context.Context) {
 	ctx.Data["Project"] = detail.Project
 	ctx.Data["ActiveTab"] = tab
 	ctx.Data["Orders"] = detail.Orders
-	ctx.Data["OrderForm"] = newOrderForm()
 	ctx.Data["Products"] = detail.Products
 	ctx.Data["ProjectTasks"] = detail.Tasks
 	ctx.Data["ProjectTaskTotal"] = detail.TaskTotal
@@ -220,32 +219,6 @@ func ProjectAttachmentCreate(ctx *context.Context) {
 		ctx.Flash.Success("机会点附件已上传")
 	}
 	projectRedirect(ctx, projectID, "attachments")
-}
-
-// ProjectOrderCreate adds an order to a project.
-func ProjectOrderCreate(ctx *context.Context) {
-	projectID := ctx.PathParamInt64("id")
-	if !requireProjectMembership(ctx, projectID) {
-		return
-	}
-	err := odm_service.CreateProjectOrder(ctx, odm_service.CreateOrderInput{
-		OrderCommercialInput: orderCommercialForm(ctx),
-		ProjectID:            projectID,
-		OrderCode:            ctx.FormTrim("order_code"),
-		OrderName:            ctx.FormTrim("order_name"),
-		Quantity:             ctx.FormInt64("quantity"),
-		Amount:               ctx.FormTrim("amount"),
-		OrderStatus:          ctx.FormTrim("order_status"),
-		OrderedAt:            ctx.FormTrim("ordered_at"),
-		Remark:               ctx.FormTrim("remark"),
-		CreatedBy:            ctx.Doer.ID,
-	})
-	if err != nil {
-		ctx.Flash.Error(err.Error())
-	} else {
-		ctx.Flash.Success("订单已添加")
-	}
-	projectRedirect(ctx, projectID, "orders")
 }
 
 func ProjectOrderDeliveryCreate(ctx *context.Context) {

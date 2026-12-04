@@ -48,6 +48,7 @@ type OrderPriceSource struct {
 	LeadCode, LeadName                        string
 	ProductCode, ProductName                  string
 	ReleaseVersion, GitTag                    string
+	BranchName                                string
 	MOQ                                       int64
 	TargetMarginPercent, UnitCost, SalePrice  string
 	Currency                                  string
@@ -107,24 +108,17 @@ func decimalToUnits(value string, places int) (int64, error) {
 	return quot.Int64(), nil
 }
 
-// bindOrderLineSource applies T12 source rules. Goods lines must reference a
-// readable lead of this opportunity, a released formal version of that lead's
-// product, and one frozen price tier; the unit price is taken from the
-// snapshot and cannot be entered by hand. Gift and sample lines do not need a
-// price tier and keep the unit price from the form.
+// bindOrderLineSource uses the priced formal release of the order's own lead.
+// Gifts retain the selected product and release, but never carry a charge.
 func bindOrderLineSource(ctx context.Context, doer *user_model.User, order *odm_model.ProjectOrder, line *odm_model.ProjectOrderLine, input OrderLineInput) error {
 	leadID, tierID, err := parseGoodsSource(input.GoodsSource)
 	if err != nil {
 		return err
 	}
-	if line.ItemType != "goods" {
-		line.LeadID, line.ReleaseID, line.ReleasePriceTierID, line.DealSnapshot = 0, 0, 0, ""
-		return nil
+	if order.LeadID <= 0 || leadID != order.LeadID || tierID <= 0 {
+		return fmt.Errorf("请选择本线索产品的正式发布价格档")
 	}
-	if leadID <= 0 || tierID <= 0 {
-		return fmt.Errorf("商品行必须选择本机会点线索下已正式发布的价格档")
-	}
-	if order.Currency != effectiveQuoteCurrency {
+	if line.ItemType == "goods" && order.Currency != effectiveQuoteCurrency {
 		return fmt.Errorf("商品行单价取自正式发布价格档（%s）。销售币种换算规则尚未确认，目前只允许人民币订单引用价格档", effectiveQuoteCurrency)
 	}
 	lead, err := GetReadableLead(ctx, doer, leadID)
@@ -148,10 +142,10 @@ func bindOrderLineSource(ctx context.Context, doer *user_model.User, order *odm_
 	if err != nil {
 		return err
 	}
-	if release.ReleaseStatus != odm_model.ProductReleaseReleased {
+	if release.ReleaseStatus != odm_model.ProductReleaseReleased || strings.TrimSpace(release.GitTag) == "" {
 		return fmt.Errorf("只能引用已正式发布的版本，不能引用审批中或已拒绝的发布")
 	}
-	if release.CostSnapshot == "" || strings.TrimSpace(tier.SalePrice) == "" {
+	if strings.TrimSpace(tier.SalePrice) == "" {
 		return fmt.Errorf("该正式发布没有价格档快照，不能作为订单依据")
 	}
 	if tier.Currency != "" && tier.Currency != effectiveQuoteCurrency {
@@ -161,7 +155,7 @@ func bindOrderLineSource(ctx context.Context, doer *user_model.User, order *odm_
 	if err != nil {
 		return err
 	}
-	if version.ProductID != lead.ProductID {
+	if version.ProductID != lead.ProductID || version.BranchID <= 0 || strings.TrimSpace(version.BranchName) == "" {
 		return fmt.Errorf("所选价格档不属于该线索绑定的产品仓库")
 	}
 	product, err := odm_model.GetProductByID(ctx, version.ProductID)
@@ -169,17 +163,17 @@ func bindOrderLineSource(ctx context.Context, doer *user_model.User, order *odm_
 		return err
 	}
 	units, err := decimalToUnits(tier.SalePrice, 4)
-	if err != nil {
-		return fmt.Errorf("发布售价无法写入订单单价：%w", err)
+	if err != nil || units <= 0 {
+		return fmt.Errorf("该正式发布价格档没有有效售价")
 	}
+	salePrice := tier.SalePrice
 	line.UnitPriceUnits, line.OriginalPriceUnits = units, units
+	if line.ItemType == "gift" {
+		line.UnitPriceUnits, line.OriginalPriceUnits = 0, 0
+		salePrice = "0"
+	}
 	line.LeadID, line.ReleaseID, line.ReleasePriceTierID = lead.ID, release.ID, tier.ID
-	if line.ProductCode == "" {
-		line.ProductCode = product.ProductCode
-	}
-	if line.ProductName == "" {
-		line.ProductName = product.ProductName
-	}
+	line.ProductCode, line.ProductName = product.ProductCode, product.ProductName
 	snapshot := &OrderLineDealSnapshot{
 		Currency:            effectiveQuoteCurrency,
 		CapturedAt:          time.Now().Format(time.RFC3339),
@@ -199,7 +193,7 @@ func bindOrderLineSource(ctx context.Context, doer *user_model.User, order *odm_
 		MOQ:                 tier.MOQ,
 		TargetMarginPercent: tier.TargetMarginPercent,
 		UnitCost:            tier.UnitCost,
-		SalePrice:           tier.SalePrice,
+		SalePrice:           salePrice,
 	}
 	data, err := json.Marshal(snapshot)
 	if err != nil {
@@ -234,80 +228,59 @@ func orderLineSourceLabel(deal *OrderLineDealSnapshot, line *odm_model.ProjectOr
 	return ""
 }
 
-// ListOrderPriceSources lists formal release price tiers that the caller may
-// attach to a goods line of this opportunity: a readable lead of the
-// opportunity, bound to a product, with at least one released version that
-// has a frozen price-tier snapshot. Product-team membership is not required
-// (AR places the order from the lead); finer permission is left to T14.
-func ListOrderPriceSources(ctx context.Context, doer *user_model.User, projectID int64) ([]*OrderPriceSource, error) {
-	items := make([]*OrderPriceSource, 0)
-	if projectID <= 0 {
-		return items, nil
+// ListLeadOrderPriceSources returns priced formal releases of the lead's own product.
+func ListLeadOrderPriceSources(ctx context.Context, doer *user_model.User, leadID int64) ([]*OrderPriceSource, error) {
+	if leadID <= 0 {
+		return nil, nil
 	}
-	leads := make([]*odm_model.Lead, 0)
-	if err := db.GetEngine(ctx).Where("project_id = ?", projectID).Asc("id").Find(&leads); err != nil {
+	lead, err := GetReadableLead(ctx, doer, leadID)
+	if err != nil {
 		return nil, err
 	}
-	for _, lead := range leads {
-		ok, err := CanReadLead(ctx, doer, lead)
-		if err != nil {
-			return nil, err
-		}
-		if !ok || lead.ProductID <= 0 {
+	if lead.ProductID <= 0 {
+		return nil, nil
+	}
+	product, err := odm_model.GetProductByID(ctx, lead.ProductID)
+	if err != nil {
+		return nil, err
+	}
+	versions, err := odm_model.ListProductVersions(ctx, product.ID)
+	if err != nil {
+		return nil, err
+	}
+	var items []*OrderPriceSource
+	for _, version := range versions {
+		if version.BranchID <= 0 || strings.TrimSpace(version.BranchName) == "" {
 			continue
 		}
-		product, err := odm_model.GetProductByID(ctx, lead.ProductID)
+		releases, err := ListProductReleases(ctx, version.ID)
 		if err != nil {
 			return nil, err
 		}
-		versions, err := odm_model.ListProductVersions(ctx, lead.ProductID)
-		if err != nil {
-			return nil, err
-		}
-		for _, version := range versions {
-			releases, err := ListProductReleases(ctx, version.ID)
-			if err != nil {
+		for _, release := range releases {
+			if release.ReleaseStatus != odm_model.ProductReleaseReleased || strings.TrimSpace(release.GitTag) == "" {
+				continue
+			}
+			var tiers []*odm_model.ProductReleasePriceTier
+			if err := db.GetEngine(ctx).Where("release_id = ?", release.ID).Asc("moq", "id").Find(&tiers); err != nil {
 				return nil, err
 			}
-			released := make([]*odm_model.ProductRelease, 0)
-			for _, release := range releases {
-				if release.ReleaseStatus == odm_model.ProductReleaseReleased && release.CostSnapshot != "" {
-					released = append(released, release)
+			for _, tier := range tiers {
+				units, err := decimalToUnits(tier.SalePrice, 4)
+				if err != nil || units <= 0 || (tier.Currency != "" && tier.Currency != effectiveQuoteCurrency) {
+					continue
 				}
-			}
-			if err = FillReleaseCostSnapshots(ctx, released); err != nil {
-				return nil, err
-			}
-			for _, release := range released {
-				for _, tier := range release.PriceTiers {
-					if strings.TrimSpace(tier.SalePrice) == "" {
-						continue
-					}
-					src := &OrderPriceSource{
-						LeadID:              lead.ID,
-						ProductID:           product.ID,
-						ReleaseID:           release.ID,
-						PriceTierID:         tier.ID,
-						LeadCode:            lead.LeadCode,
-						LeadName:            lead.Name,
-						ProductCode:         product.ProductCode,
-						ProductName:         product.ProductName,
-						ReleaseVersion:      release.ReleaseVersion,
-						GitTag:              release.GitTag,
-						MOQ:                 tier.MOQ,
-						TargetMarginPercent: tier.TargetMarginPercent,
-						UnitCost:            tier.UnitCost,
-						SalePrice:           tier.SalePrice,
-						Currency:            tier.Currency,
-					}
-					if src.Currency == "" {
-						src.Currency = effectiveQuoteCurrency
-					}
-					src.Value = goodsSourceValue(lead.ID, tier.ID)
-					src.Label = fmt.Sprintf("%s %s · %s %s · %s · MOQ %d · 售价 %s %s",
-						lead.LeadCode, lead.Name, product.ProductCode, product.ProductName, release.GitTag, tier.MOQ, tier.SalePrice, src.Currency)
-					items = append(items, src)
+				src := &OrderPriceSource{
+					LeadID: lead.ID, ProductID: product.ID, ReleaseID: release.ID, PriceTierID: tier.ID,
+					LeadCode: lead.LeadCode, LeadName: lead.Name, ProductCode: product.ProductCode, ProductName: product.ProductName,
+					BranchName: version.BranchName, ReleaseVersion: release.ReleaseVersion, GitTag: release.GitTag,
+					MOQ: tier.MOQ, TargetMarginPercent: tier.TargetMarginPercent, UnitCost: tier.UnitCost,
+					SalePrice: tier.SalePrice, Currency: effectiveQuoteCurrency,
 				}
+				src.Value = goodsSourceValue(lead.ID, tier.ID)
+				src.Label = fmt.Sprintf("%s · 方案 %s · 版本 %s · MOQ %d · %s %s",
+					product.ProductName, version.BranchName, release.GitTag, tier.MOQ, tier.SalePrice, src.Currency)
+				items = append(items, src)
 			}
 		}
 	}

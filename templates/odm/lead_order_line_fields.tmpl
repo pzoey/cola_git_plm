@@ -1,0 +1,12 @@
+<div class="required field"><label>产品（方案 / 正式版本 / 价格档）</label>
+	<select name="goods_source" required>
+		<option value="">请选择本线索产品的正式版本</option>
+		{{range .Sources}}<option value="{{.Value}}" {{if eq .Value $.SourceValue}}selected{{end}}>{{.Label}}</option>{{end}}
+	</select>
+</div>
+<div class="three fields">
+	<div class="required field"><label>类型</label><select name="item_type" required><option value="goods" {{if eq .Type "goods"}}selected{{end}}>商品</option><option value="gift" {{if eq .Type "gift"}}selected{{end}}>赠品（零价）</option></select></div>
+	<div class="required field"><label>数量（件）</label><input name="quantity" type="number" min="1" max="1000000000" step="1" required value="{{if .Quantity}}{{.Quantity}}{{end}}"></div>
+	<div class="required field"><label>期望交期</label><input name="expected_delivery" type="date" required value="{{.ExpectedDelivery}}"></div>
+</div>
+<div class="field"><label>备注</label><textarea name="{{.RemarkField}}" rows="2" maxlength="5000">{{.Remark}}</textarea></div>

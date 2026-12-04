@@ -269,9 +269,22 @@
 					<div class="odm-panel-header">
 						<div>
 							<h2 class="odm-panel-title">本线索订单</h2>
-							<div class="text grey tw-text-xs tw-mt-1">按订单明细中的线索编号汇总，只读查看。新建订单仍在所属机会点办理。</div>
+							<div class="text grey tw-text-xs tw-mt-1">仅显示在本线索下录入的订单。</div>
 						</div>
+						{{if and .CanEnterLeadOrder .LeadOrderSources}}
+							<button class="ui primary button" type="button" data-open-lead-order>{{svg "octicon-plus"}} 新建订单</button>
+						{{end}}
 					</div>
+					{{if and .CanEnterLeadOrder .LeadOrderSources}}
+						{{template "odm/lead_order_modal" .}}
+					{{else if and .CanEnterLeadOrder (not .LeadOrderSources)}}
+						<div class="ui info message">暂无可下单的正式版本。请先在本线索产品的方案分支正式发布带价格的版本。</div>
+					{{else if not .Lead.ProductID}}
+						<div class="ui info message">绑定产品仓库后才能录单。</div>
+					{{end}}
+					{{if and .LeadOrderError (not (and .CanEnterLeadOrder .LeadOrderSources))}}
+						<div class="ui error message" role="alert">{{.LeadOrderError}}</div>
+					{{end}}
 					{{if .LeadOrders}}
 						<div class="odm-table-wrap">
 							<table class="ui very basic table">
@@ -305,9 +318,9 @@
 					{{else}}
 						<div class="odm-empty">
 							<div class="odm-empty-title">该线索还没有关联订单</div>
-							<div class="odm-empty-desc">现有订单若在明细中填写了本线索，将出现在这里。本页不提供从线索新建订单。</div>
 						</div>
 					{{end}}
+					{{template "odm/components/list_pagination" (dict "Pager" .ListPager "Label" "订单分页")}}
 				</div>
 				{{end}}
 			</div>
@@ -368,14 +381,6 @@
 				<section class="ui segment odm-panel odm-requirement-panel">
 					{{template "odm/components/calendar" (dict "Title" "日程" "View" .DetailCalendar "NavBase" .CalendarNavBase "Empty" "本月暂无任务截止日期或预计成交时间")}}
 				</section>
-				{{if $.MenuNav.HasPerm "odm:lead:delete"}}<section class="ui segment odm-panel odm-requirement-panel">
-					<div class="odm-panel-header"><h2 class="odm-panel-title">删除线索</h2></div>
-					<p class="text grey tw-text-sm">若线索已有归属工作事项或工作任务，则不能删除。</p>
-					<form method="post" action="{{AppSubUrl}}/odm/leads/{{.Lead.ID}}/delete" data-odm-confirm="确认删除该线索？进展记录将一并删除。">
-						{{.CsrfTokenHtml}}
-						<button class="ui basic red button" type="submit">删除线索</button>
-					</form>
-				</section>{{end}}
 			</aside>
 		</div>
 	</div>

@@ -23,13 +23,12 @@ type ProjectOrderLine struct {
 	Specification string `xorm:"VARCHAR(255) NOT NULL DEFAULT ''"`
 	Unit string `xorm:"VARCHAR(20) NOT NULL DEFAULT '件'"`
 	Quantity int64 `xorm:"NOT NULL DEFAULT 0"`
+	ExpectedDeliveryAt time.Time `xorm:"DATETIME"`
 	UnitPriceUnits int64 `xorm:"NOT NULL DEFAULT 0"`
 	OriginalPriceUnits int64 `xorm:"NOT NULL DEFAULT 0"`
 	AmountFen int64 `xorm:"NOT NULL DEFAULT 0"`
 	Remark string `xorm:"TEXT"`
-	// T12: a goods line references a lead, a formal release and one of its
-	// frozen price tiers, and keeps a commercial snapshot. Gift and sample
-	// lines leave these at 0 / empty. Historical lines are not backfilled.
+	// Both product types reference a priced formal release. Gifts have zero unit price.
 	LeadID             int64  `xorm:"NOT NULL DEFAULT 0 INDEX"`
 	ReleaseID          int64  `xorm:"NOT NULL DEFAULT 0 INDEX"`
 	ReleasePriceTierID int64  `xorm:"NOT NULL DEFAULT 0 INDEX"`
