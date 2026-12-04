@@ -168,72 +168,44 @@ func TestPackingConcurrentFinalSlot(t *testing.T) {
 	require.EqualValues(t, 1, view.Loaded)
 }
 
-func TestPackingProductCodeScannerPadding(t *testing.T) {
+func TestPackingOriginalCodeIdentity(t *testing.T) {
 	require.NoError(t, unittest.PrepareTestDatabase())
 	ctx := t.Context()
 	require.NoError(t, InitializePackingSettings(ctx))
 	task := &odm_model.PackingTask{
-		OrderNumber: "PO-PADDING", ProductName: "Sample", Batch: "B1", Quantity: 8,
+		OrderNumber: "PO-RAW-CODE", ProductName: "Sample", Batch: "B1", Quantity: 8,
 		ValidFrom: "2026-12-03", ValidTo: "2028-12-03", InnerCapacity: 8, OuterCapacity: 1, PalletCapacity: 1,
 	}
 	require.NoError(t, SavePackingTask(ctx, task))
-	first, err := OpenPackingContainer(ctx, PackingInner, "PADDED-INNER-A", task.ID)
+	first, err := OpenPackingContainer(ctx, PackingInner, "BOX-1", task.ID)
 	require.NoError(t, err)
-	second, err := OpenPackingContainer(ctx, PackingInner, "PADDED-INNER-B", task.ID)
+	second, err := OpenPackingContainer(ctx, PackingInner, "BOX-2", task.ID)
 	require.NoError(t, err)
 
-	raw := "\ufeff PRODUCT-01\x1dLOT-A\r\n"
-	plain := "PRODUCT-01\x1dLOT-A"
-	require.NoError(t, AddPackingChild(ctx, task.ID, first.ID, 1, raw))
-	require.ErrorContains(t, AddPackingChild(ctx, task.ID, first.ID, 1, plain), "已装入")
-	require.ErrorContains(t, AddPackingChild(ctx, task.ID, second.ID, 1, "\t"+plain), "已装入")
-	require.NoError(t, AddPackingChild(ctx, task.ID, second.ID, 1, "PRODUCT-01LOT-A"))
-	row, err := LookupPackingUnit(ctx, task.ID, plain)
-	require.NoError(t, err)
-	require.Equal(t, raw, row.Code)
-	require.NoError(t, ReturnPackingProduct(ctx, task.ID, first.ID, 1, 0, plain))
-	require.NoError(t, AddPackingChild(ctx, task.ID, second.ID, 1, plain))
-	require.ErrorContains(t, AddPackingChild(ctx, task.ID, first.ID, 1, raw), "已装入")
-	row, err = LookupPackingUnit(ctx, task.ID, raw)
+	raw := "PRODUCT-01\x1dLOT-A"
+	for _, code := range []string{raw, raw + " ", "product-01\x1dLOT-A", "PRODUCT-01LOT-A"} {
+		require.NoError(t, AddPackingChild(ctx, task.ID, first.ID, 1, code))
+	}
+	require.ErrorContains(t, AddPackingChild(ctx, task.ID, second.ID, 1, raw), "已装入")
+	require.NoError(t, ReturnPackingProduct(ctx, task.ID, first.ID, 1, 0, raw))
+	require.NoError(t, AddPackingChild(ctx, task.ID, second.ID, 1, raw))
+	row, err := LookupPackingUnit(ctx, task.ID, raw)
 	require.NoError(t, err)
 	require.Equal(t, second.ID, row.ParentID)
-	require.False(t, row.Returned)
-}
 
-func TestPackingContainerIdentity(t *testing.T) {
-	require.NoError(t, unittest.PrepareTestDatabase())
-	ctx := t.Context()
-	require.NoError(t, InitializePackingSettings(ctx))
-	task := &odm_model.PackingTask{
-		OrderNumber: "PO-DUP-BOX", ProductName: "Sample", Batch: "B1", Quantity: 2,
-		ValidFrom: "2026-12-03", ValidTo: "2028-12-03", InnerCapacity: 1, OuterCapacity: 1, PalletCapacity: 1,
-	}
-	require.NoError(t, SavePackingTask(ctx, task))
-	rawInner := "\ufeff001\u200b46\r\n"
-	inner, err := OpenPackingContainer(ctx, PackingInner, rawInner, task.ID)
+	// Changing the stored original code must immediately change lookup identity,
+	// even when legacy hashes have not been updated.
+	_, err = db.GetEngine(ctx).ID(first.ID).Cols("code", "canonical_hash", "code_hash").
+		Update(&odm_model.PackingUnit{Code: "BOX-NEW", CanonicalHash: "old-value", CodeHash: "old-value"})
 	require.NoError(t, err)
-	require.NoError(t, AddPackingChild(ctx, task.ID, inner.ID, 1, "PRODUCT-A"))
-	same, err := OpenPackingContainer(ctx, PackingInner, "00146", task.ID)
+	_, err = LookupPackingUnit(ctx, task.ID, "BOX-1")
+	require.ErrorContains(t, err, "查无此编码")
+	corrected, err := LookupPackingUnit(ctx, task.ID, "BOX-NEW")
 	require.NoError(t, err)
-	require.Equal(t, inner.ID, same.ID)
-	require.Equal(t, rawInner, same.Code)
-	structured := "OUTER\x1d批次01"
-	outer, err := OpenPackingContainer(ctx, PackingOuter, structured, task.ID)
+	require.Equal(t, first.ID, corrected.ID)
+	pallet, err := OpenPackingContainer(ctx, PackingPallet, "BOX-1", task.ID)
 	require.NoError(t, err)
-	row, err := PackingDetail(ctx, outer.ID)
-	require.NoError(t, err)
-	require.Equal(t, structured, row.OuterCode)
-	require.ErrorContains(t, AddPackingChild(ctx, task.ID, same.ID, 1, "PRODUCT-B"), "已装满")
-	_, err = OpenPackingContainer(ctx, PackingOuter, "00146", task.ID)
-	require.ErrorContains(t, err, "内箱")
-
-	// A production database may contain pre-migration rows with distinct raw hashes.
-	legacyCopy := *inner
-	legacyCopy.ID = 0
-	legacyCopy.CodeHash = "legacy-hash"
-	_, err = db.GetEngine(ctx).Insert(&legacyCopy)
-	require.NoError(t, err)
-	_, err = OpenPackingContainer(ctx, PackingInner, "00146", task.ID)
-	require.ErrorContains(t, err, "多条装箱记录")
-	require.ErrorContains(t, AddPackingChild(ctx, task.ID, legacyCopy.ID, 1, "PRODUCT-B"), "多条装箱记录")
+	require.NotEqual(t, first.ID, pallet.ID)
+	_, err = OpenPackingContainer(ctx, PackingPallet, "BOX-NEW", task.ID)
+	require.ErrorContains(t, err, "此编码属于内箱")
 }

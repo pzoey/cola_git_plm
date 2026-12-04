@@ -12,7 +12,6 @@ import (
 
 	"gitea.dev/models/db"
 	odm_model "gitea.dev/models/odm"
-	"gitea.dev/modules/util"
 )
 
 const (
@@ -61,6 +60,9 @@ func packingChildKind(kind string) string {
 // InitializePackingSettings runs after model initialization both on upgrades and
 // fresh installations, where Gitea can skip the migration bodies.
 func InitializePackingSettings(ctx context.Context) error {
+	if err := ensurePackingCodeIndex(ctx); err != nil {
+		return err
+	}
 	engine := db.GetEngine(ctx)
 	settings := odm_model.PackingSettings{ID: 1}
 	found, err := engine.ID(1).Get(&settings)
@@ -215,40 +217,42 @@ func DeletePackingTask(ctx context.Context, id int64) error {
 	})
 }
 
-// The scanner-decoded text is the business payload, not its identity key.
-// Preserve it byte-for-byte regardless of the type of unit.
-func packingCode(input string) (raw, identityHash string, err error) {
+// Keep the scanner-decoded text exactly as received. No trimming or normalization.
+func packingCode(input string) (string, error) {
 	if !utf8.ValidString(input) {
-		return "", "", packingError("扫码内容不是有效的 UTF-8 文本")
+		return "", packingError("扫码内容不是有效的 UTF-8 文本")
 	}
-	normalized, hash := util.PackingCodeKey(input)
-	if normalized == "" {
-		return "", "", packingError("没有读到编码，请重新扫码")
+	if input == "" {
+		return "", packingError("没有读到编码，请重新扫码")
 	}
 	if utf8.RuneCountInString(input) > 512 {
-		return "", "", packingError("扫码内容超过 512 个字符")
+		return "", packingError("扫码内容超过 512 个字符")
 	}
-	return input, hash, nil
+	return input, nil
 }
 
-// Reject legacy conflicts instead of picking the empty duplicate of a full box.
-func packingUnitByHash(ctx context.Context, hash string) (*odm_model.PackingUnit, error) {
+// The indexed SQL comparison finds candidates. Compare the original text
+// byte-for-byte because a database collation can ignore case, spaces or separators.
+func packingUnitByCode(ctx context.Context, code string) (*odm_model.PackingUnit, error) {
 	var units []odm_model.PackingUnit
-	err := db.GetEngine(ctx).Where("canonical_hash = ? AND returned = ?", hash, false).Limit(2).Find(&units)
-	if err != nil || len(units) == 0 {
+	if err := db.GetEngine(ctx).Where("code = ? AND returned = ?", code, false).Find(&units); err != nil {
 		return nil, err
 	}
-	if len(units) > 1 {
-		return nil, packingError("该编码有多条装箱记录，请在电脑端核对后再操作")
+	var match *odm_model.PackingUnit
+	for i := range units {
+		if units[i].Code != code {
+			continue
+		}
+		if match != nil {
+			return nil, packingError("该编码有多条装箱记录，请在电脑端核对后再操作")
+		}
+		match = &units[i]
 	}
-	return &units[0], nil
+	return match, nil
 }
 
 func ensureUniquePackingUnit(ctx context.Context, unit *odm_model.PackingUnit) error {
-	if unit.CanonicalHash == "" {
-		return packingError("该记录尚未完成编码索引，请联系管理员")
-	}
-	resolved, err := packingUnitByHash(ctx, unit.CanonicalHash)
+	resolved, err := packingUnitByCode(ctx, unit.Code)
 	if err != nil {
 		return err
 	}
@@ -271,29 +275,31 @@ func packingUnitByID(ctx context.Context, id int64) (*odm_model.PackingUnit, err
 }
 
 func LookupPackingUnit(ctx context.Context, taskID int64, input string) (*odm_model.PackingUnit, error) {
-	_, hash, err := packingCode(input)
+	code, err := packingCode(input)
 	if err != nil {
 		return nil, err
 	}
-	unit, err := packingUnitByHash(ctx, hash)
+	unit, err := packingUnitByCode(ctx, code)
 	if err != nil {
 		return nil, err
 	}
 	if unit != nil && (taskID == 0 || taskID == unit.TaskID) {
 		return unit, nil
 	}
-	query := db.GetEngine(ctx).Where("canonical_hash = ?", hash)
+	query := db.GetEngine(ctx).Where("code = ?", code)
 	if taskID > 0 {
 		query.And("task_id = ?", taskID)
 	}
-	history := new(odm_model.PackingReturn)
-	found, err := query.Desc("id").Get(history)
-	if err != nil {
+	var historyRows []odm_model.PackingReturn
+	if err := query.Desc("id").Find(&historyRows); err != nil {
 		return nil, err
 	}
-	if found {
+	for _, history := range historyRows {
+		if history.Code != code {
+			continue
+		}
 		return &odm_model.PackingUnit{
-			ID: history.ID, Code: history.Code, CanonicalHash: hash, Kind: PackingProduct,
+			ID: history.ID, Code: history.Code, Kind: PackingProduct,
 			TaskID: history.TaskID, ParentID: history.ParentID, CreatedAt: history.CreatedAt,
 			PackedAt: history.PackedAt, PackedBy: history.PackedBy, Returned: true,
 			ReturnedAt: history.ReturnedAt, ReturnedBy: history.ReturnedBy,
@@ -307,7 +313,7 @@ func OpenPackingContainer(ctx context.Context, kind, input string, taskID int64)
 	if packingChildKind(kind) == "" {
 		return nil, packingError("请选择容器类型")
 	}
-	code, hash, err := packingCode(input)
+	code, err := packingCode(input)
 	if err != nil {
 		return nil, err
 	}
@@ -317,7 +323,7 @@ func OpenPackingContainer(ctx context.Context, kind, input string, taskID int64)
 		if err != nil {
 			return err
 		}
-		container, err = packingUnitByHash(ctx, hash)
+		container, err = packingUnitByCode(ctx, code)
 		if err != nil {
 			return err
 		}
@@ -331,7 +337,7 @@ func OpenPackingContainer(ctx context.Context, kind, input string, taskID int64)
 			return nil
 		}
 		container = &odm_model.PackingUnit{
-			Code: code, CodeHash: hash, CanonicalHash: hash, Kind: kind, Capacity: packingTaskCapacity(task, kind),
+			Code: code, Kind: kind, Capacity: packingTaskCapacity(task, kind),
 			TaskID: task.ID, CreatedAt: time.Now(),
 		}
 		_, err = db.GetEngine(ctx).Insert(container)
@@ -364,11 +370,11 @@ func AddPackingChild(ctx context.Context, taskID, parentID, actorID int64, input
 		if kind == "" {
 			return packingError("产品码不能作为容器")
 		}
-		code, hash, err := packingCode(input)
+		code, err := packingCode(input)
 		if err != nil {
 			return err
 		}
-		child, err := packingUnitByHash(ctx, hash)
+		child, err := packingUnitByCode(ctx, code)
 		if err != nil {
 			return err
 		}
@@ -393,7 +399,7 @@ func AddPackingChild(ctx context.Context, taskID, parentID, actorID int64, input
 		now := time.Now()
 		if child == nil {
 			_, err = engine.Insert(&odm_model.PackingUnit{
-				Code: code, CodeHash: hash, CanonicalHash: hash, Kind: kind,
+				Code: code, Kind: kind,
 				ParentID: parentID, TaskID: parent.TaskID, CreatedAt: now, PackedAt: now, PackedBy: actorID,
 			})
 		} else {
@@ -427,11 +433,11 @@ func ReturnPackingProduct(ctx context.Context, taskID, innerID, actorID, product
 			if err := ensureUniquePackingUnit(ctx, inner); err != nil {
 				return err
 			}
-			_, hash, codeErr := packingCode(input)
+			code, codeErr := packingCode(input)
 			if codeErr != nil {
 				return codeErr
 			}
-			unit, err = packingUnitByHash(ctx, hash)
+			unit, err = packingUnitByCode(ctx, code)
 		}
 		if err != nil {
 			return err
@@ -441,7 +447,7 @@ func ReturnPackingProduct(ctx context.Context, taskID, innerID, actorID, product
 		}
 		engine := db.GetEngine(ctx)
 		if _, err := engine.Insert(&odm_model.PackingReturn{
-			ID: unit.ID, Code: unit.Code, CanonicalHash: unit.CanonicalHash, TaskID: unit.TaskID, ParentID: unit.ParentID,
+			ID: unit.ID, Code: unit.Code, TaskID: unit.TaskID, ParentID: unit.ParentID,
 			CreatedAt: unit.CreatedAt, PackedAt: unit.PackedAt, PackedBy: unit.PackedBy,
 			ReturnedAt: time.Now(), ReturnedBy: actorID,
 		}); err != nil {

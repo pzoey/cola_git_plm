@@ -10,6 +10,7 @@ import (
 
 	"gitea.dev/models/db"
 	odm_model "gitea.dev/models/odm"
+	"gitea.dev/modules/setting"
 	"gitea.dev/modules/util"
 )
 
@@ -205,8 +206,17 @@ func listPackingRows(ctx context.Context, orderNumber, keyword string, page, siz
 	}
 	if keyword = strings.TrimSpace(keyword); keyword != "" {
 		pattern := "%" + strings.NewReplacer("!", "!!", "%", "!%", "_", "!_").Replace(keyword) + "%"
-		where += ` AND (LOWER(u.code) LIKE LOWER(?) ESCAPE '!' OR LOWER(p.code) LIKE LOWER(?) ESCAPE '!'
-			OR LOWER(g.code) LIKE LOWER(?) ESCAPE '!' OR LOWER(gp.code) LIKE LOWER(?) ESCAPE '!')`
+		if setting.Database.Type.IsMySQL() {
+			// MySQL stores packing codes as bytes for exact uniqueness, but the
+			// management search still uses case-insensitive text matching.
+			where += ` AND (LOWER(CONVERT(u.code USING utf8mb4)) LIKE LOWER(?) ESCAPE '!'
+				OR LOWER(CONVERT(p.code USING utf8mb4)) LIKE LOWER(?) ESCAPE '!'
+				OR LOWER(CONVERT(g.code USING utf8mb4)) LIKE LOWER(?) ESCAPE '!'
+				OR LOWER(CONVERT(gp.code USING utf8mb4)) LIKE LOWER(?) ESCAPE '!')`
+		} else {
+			where += ` AND (LOWER(u.code) LIKE LOWER(?) ESCAPE '!' OR LOWER(p.code) LIKE LOWER(?) ESCAPE '!'
+				OR LOWER(g.code) LIKE LOWER(?) ESCAPE '!' OR LOWER(gp.code) LIKE LOWER(?) ESCAPE '!')`
+		}
 		args = append(args, pattern, pattern, pattern, pattern)
 	}
 

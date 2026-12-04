@@ -49,14 +49,14 @@ func (PackingTask) TableName() string { return "odm_packing_task" }
 // Returned products are kept in a separate audit table.
 type PackingUnit struct {
 	ID       int64  `xorm:"pk autoincr"`
-	Code     string `xorm:"VARCHAR(512) NOT NULL"` // original scanner-decoded payload; never store a normalized key here
-	CodeHash string `xorm:"CHAR(64) NOT NULL unique(code_return)"`
+	Code     string `xorm:"VARCHAR(512) NOT NULL INDEX(raw_code)"` // original scanner-decoded payload; never store a normalized key here
+	CodeHash string `xorm:"CHAR(64) NOT NULL"`
 
-	// CanonicalHash is the normalized code identity across all kinds and tasks.
-	CanonicalHash string `xorm:"CHAR(64) NOT NULL DEFAULT '' INDEX"`
+	// CanonicalHash is retained for existing installations; scan identity uses Code.
+	CanonicalHash string `xorm:"CHAR(64) NOT NULL DEFAULT ''"`
 
 	// ReturnKey is zero for current records and the row ID for returned records.
-	ReturnKey   int64  `xorm:"NOT NULL DEFAULT 0 unique(code_return)"`
+	ReturnKey   int64  `xorm:"NOT NULL DEFAULT 0"`
 	Kind        string `xorm:"VARCHAR(16) NOT NULL"`
 	ParentID    int64  `xorm:"NOT NULL DEFAULT 0 INDEX"`
 	Capacity    int    `xorm:"NOT NULL DEFAULT 0"`
@@ -78,8 +78,8 @@ func (PackingUnit) TableName() string { return "odm_packing_unit" }
 // PackingReturn preserves the original unit ID and the product return trail.
 type PackingReturn struct {
 	ID            int64     `xorm:"pk"`
-	Code          string    `xorm:"VARCHAR(512) NOT NULL"`
-	CanonicalHash string    `xorm:"CHAR(64) NOT NULL INDEX"`
+	Code          string    `xorm:"VARCHAR(512) NOT NULL INDEX(raw_code)"`
+	CanonicalHash string    `xorm:"CHAR(64) NOT NULL"`
 	TaskID        int64     `xorm:"NOT NULL INDEX"`
 	ParentID      int64     `xorm:"NOT NULL INDEX"`
 	CreatedAt     time.Time
