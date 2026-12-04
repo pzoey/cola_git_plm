@@ -133,7 +133,6 @@ func init() {
 		menuButton{"album-edit", "上传和维护相册"},
 		menuButton{"album-delete", "删除相册图片或视频"},
 		menuButton{"inquiry-add", "发起询价"},
-		menuButton{"inquiry-status", "变更物料询价状态"},
 		menuButton{"inquiry-quote", "维护询价供应商与报价"},
 		menuButton{"inquiry-close", "完成或重新开启询价"},
 		menuButton{"export", "导出物料"},

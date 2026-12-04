@@ -289,16 +289,6 @@ func ListMaterialInquiries(ctx context.Context, doer *user_model.User, id int64)
 	}
 	return items, nil
 }
-func SetMaterialInquiryStatus(ctx context.Context, doer *user_model.User, id int64, status string) error {
-	if !odm_model.ValidMaterialInquiryStatus(status) {
-		return fmt.Errorf("询价状态无效")
-	}
-	if _, err := EnsureMaterialAccess(ctx, doer, id); err != nil {
-		return err
-	}
-	_, err := db.GetEngine(ctx).ID(id).Cols("inquiry_status").Update(&odm_model.Material{InquiryStatus: status})
-	return err
-}
 func ChangeInquiryStatus(ctx context.Context, doer *user_model.User, id int64, status string) error {
 	if status != "processing" && status != "completed" {
 		return fmt.Errorf("询价单状态无效")

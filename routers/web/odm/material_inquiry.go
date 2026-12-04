@@ -160,15 +160,6 @@ func MaterialFileDownload(ctx *context.Context) {
 	}
 	httplib.ServeUserContentByFile(ctx.Req, ctx.Resp, file, httplib.ServeHeaderOptions{Filename: a.Name, ContentDisposition: disposition, ContentType: a.MIME})
 }
-func MaterialInquiryStatus(ctx *context.Context) {
-	id := ctx.PathParamInt64("id")
-	if err := odm_service.SetMaterialInquiryStatus(ctx, ctx.Doer, id, ctx.FormTrim("inquiry_status")); err != nil {
-		ctx.HTTPError(http.StatusBadRequest, err.Error())
-		return
-	}
-	ctx.Redirect(materialURL(id))
-}
-
 func parseMaterialIDs(values []string) ([]int64, error) {
 	ids := make([]int64, 0, len(values))
 	for _, value := range values {
