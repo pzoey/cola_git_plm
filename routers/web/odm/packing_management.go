@@ -16,7 +16,10 @@ import (
 	odm_service "gitea.dev/services/odm"
 )
 
-const packingPath = "/odm/packing"
+const (
+	packingPath      = "/odm/packing"
+	packingExportMax = 20_000
+)
 
 type packingGridRow struct {
 	odm_service.PackingRow
@@ -99,7 +102,7 @@ func PackingManagement(ctx *context.Context) {
 	if keyword != "" {
 		exportQuery.Set("q", keyword)
 	}
-	ctx.Data["ListBatch"] = &listBatch{ExportAllURL: path + "/export?" + exportQuery.Encode(), ExportMax: listExportMax}
+	ctx.Data["ListBatch"] = &listBatch{ExportAllURL: path + "/export?" + exportQuery.Encode(), ExportMax: packingExportMax}
 	ctx.Data["Title"] = "装箱管理"
 	ctx.Data["PackingPath"] = path
 	ctx.Data["PackingHasFilter"] = orderNumber != "" || keyword != ""
@@ -121,13 +124,13 @@ func PackingManagement(ctx *context.Context) {
 }
 
 func PackingExport(ctx *context.Context) {
-	items, total, err := odm_service.ListPackingExportRows(ctx, ctx.FormTrim("order"), ctx.FormTrim("q"), listExportMax)
+	items, total, err := odm_service.ListPackingExportRows(ctx, ctx.FormTrim("order"), ctx.FormTrim("q"), packingExportMax)
 	if err != nil {
 		ctx.ServerErrorAuto(err)
 		return
 	}
-	if total > listExportMax {
-		ctx.Flash.Error(fmt.Sprintf("筛选结果超过 %d 条，请缩小筛选范围后再导出。", listExportMax))
+	if total > packingExportMax {
+		ctx.Flash.Error(fmt.Sprintf("筛选结果共 %d 条，超过单次导出上限 %d 条，请缩小筛选范围后再导出。", total, packingExportMax))
 		query := ctx.Req.URL.Query()
 		ctx.Redirect(setting.AppSubURL + packingPath + "?" + query.Encode())
 		return

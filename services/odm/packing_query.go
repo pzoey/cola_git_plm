@@ -215,6 +215,9 @@ func listPackingRows(ctx context.Context, orderNumber, keyword string, page, siz
 	if _, err := engine.SQL("SELECT COUNT(1) AS total"+packingRowTables+where, args...).Get(&count); err != nil {
 		return nil, 0, err
 	}
+	if forExport && count.Total > int64(size) {
+		return nil, count.Total, nil
+	}
 	page = max(1, min(page, int((count.Total+int64(size)-1)/int64(size))))
 	args = append(args, size, (page-1)*size)
 	var rows []PackingRow
