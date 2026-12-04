@@ -9,7 +9,7 @@
 			<h1 class="odm-page-head-title">{{.Project.ProjectName}}</h1>
 			<div class="odm-page-head-actions odm-project-detail-actions">
 				{{if $.MenuNav.HasPerm "odm:project:edit"}}<a class="ui button" href="{{AppSubUrl}}/odm/projects/{{.Project.ID}}/edit">编辑机会点资料</a>{{end}}
-				{{if $.MenuNav.HasPerm "odm:project:owner-change"}}<button type="button" class="ui button show-modal" data-modal="#odm-project-owner-modal">调整负责人</button>{{end}}
+				{{if $.MenuNav.HasPerm "odm:project:owner-change"}}<button type="button" class="ui button" data-person-open-for="odm-project-owner-modal">调整负责人</button>{{end}}
 				{{if $.MenuNav.HasPerm "odm:lead:add"}}<a class="ui primary button" href="{{AppSubUrl}}/odm/leads/new?project_id={{.Project.ID}}">{{svg "octicon-plus"}} 新建线索</a>{{end}}
 				<a class="odm-project-back-link" href="{{.ListReturnURL}}">{{svg "octicon-arrow-left"}} 机会点列表</a>
 			</div>

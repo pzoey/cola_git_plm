@@ -11,7 +11,7 @@
 			<div class="odm-page-head-actions">
 				{{if $.MenuNav.HasPerm "odm:requirement:add"}}<a class="ui primary button" href="{{AppSubUrl}}/odm/work-items/new?lead_id={{.Lead.ID}}">{{svg "octicon-plus"}} 登记工作事项</a>{{end}}
 				{{if $.MenuNav.HasPerm "odm:lead:edit"}}<a class="ui button" href="{{AppSubUrl}}/odm/leads/{{.Lead.ID}}/edit">{{svg "octicon-pencil"}} 编辑线索</a>{{end}}
-				{{if $.MenuNav.HasPerm "odm:lead:owner-change"}}<button type="button" class="ui button show-modal" data-modal="#odm-lead-owner-modal">{{svg "octicon-person"}} 调整负责人</button>{{end}}
+				{{if $.MenuNav.HasPerm "odm:lead:owner-change"}}<button type="button" class="ui button" data-person-open-for="odm-lead-owner-modal">{{svg "octicon-person"}} 调整负责人</button>{{end}}
 				<a class="odm-project-back-link" href="{{.ListReturnURL}}">{{svg "octicon-arrow-left"}} 返回线索</a>
 			</div>
 		</div>

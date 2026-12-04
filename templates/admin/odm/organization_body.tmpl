@@ -85,7 +85,7 @@ Token、数字员工、钉钉开通等仍只限站点管理员。 */}}
 					<input type="search" data-picker-search aria-label="搜索负责人" placeholder="输入姓名、用户名或邮箱">
 					<button type="button" class="ui small button" data-picker-find>搜索人员</button>
 				</div>
-				<select name="leader_user_id" id="odm-org-leader"></select>
+				<select name="leader_user_id" id="odm-org-leader" data-person-picker-select></select>
 			</div>
 			<label class="field">状态<select name="status"><option value="active">启用</option><option value="disabled">停用</option></select></label>
 			<label class="field">部门说明<textarea name="description" rows="3" maxlength="4000"></textarea></label>
@@ -122,7 +122,7 @@ Token、数字员工、钉钉开通等仍只限站点管理员。 */}}
 					<input type="search" data-picker-search aria-label="搜索已有用户" placeholder="输入姓名、用户名或邮箱">
 					<button type="button" class="ui small button" data-picker-find>搜索人员</button>
 				</div>
-				<select name="user_id" id="odm-org-existing"></select>
+				<select name="user_id" id="odm-org-existing" data-person-picker-select></select>
 			</div>
 			<label class="field">主部门<select name="department_id"></select></label>
 			<div data-relations-fields>
@@ -132,7 +132,7 @@ Token、数字员工、钉钉开通等仍只限站点管理员。 */}}
 						<input type="search" data-picker-search aria-label="搜索直属上级" placeholder="输入姓名、用户名或邮箱">
 						<button type="button" class="ui small button" data-picker-find>搜索人员</button>
 					</div>
-					<select name="supervisor_user_id" id="odm-org-supervisor"></select>
+					<select name="supervisor_user_id" id="odm-org-supervisor" data-person-picker-select></select>
 				</div>
 				<label class="field">在职状态<select name="employment_status"><option value="active">在职</option><option value="resigned">离职</option></select></label>
 				<div class="two fields">

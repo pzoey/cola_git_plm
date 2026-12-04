@@ -42,16 +42,7 @@
 				{{end}}
 			</div>
 		{{end}}
-		<div class="required field" style="overflow:visible">
-			<label>处理人</label>
-			<div id="search-user-box" class="ui fluid search">
-				<div class="ui fluid icon input">
-					<input class="prompt" name="assignee_name" value="{{.RequirementTaskDefaultAssignee}}" placeholder="搜索用户名或姓名" autocomplete="off" required>
-					{{svg "octicon-search"}}
-				</div>
-			</div>
-			<div class="text grey tw-text-sm">输入至少 2 个字符，从系统用户中选择处理人。</div>
-		</div>
+		{{template "odm/components/person_picker_dialog" (dict "ID" "odm-work-item-task-assignee" "Label" "处理人" "FieldName" "assignee_name" "ByName" true "Single" true "Required" true "SelectedName" .RequirementTaskDefaultAssignee)}}
 		<div class="field">
 			<label>任务说明</label>
 			<textarea name="description" rows="3" placeholder="补充任务背景和要求（选填）"></textarea>

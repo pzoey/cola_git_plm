@@ -52,9 +52,7 @@
  <div class="odm-form-static">{{if .ProjectOwnerName}}{{.ProjectOwnerName}}{{else}}未设置{{end}}</div><div class="odm-project-new-help">负责人请在机会点详情页用「调整负责人」按钮变更，可选择原负责人是否保留在团队中。</div>
  </div>
  {{else}}
- <div class="field"><label>机会点负责人 *</label>
- <input name="owner_name" value="{{.Form.OwnerName}}" required><div class="odm-project-new-help">填写系统用户名，默认当前用户。</div>
- </div>
+ {{template "odm/components/person_picker_dialog" (dict "ID" "odm-new-project-owner" "Label" "机会点负责人" "FieldName" "owner_name" "ByName" true "Single" true "Required" true "SelectedName" .Form.OwnerName)}}
  {{template "odm/components/project_team_picker" (dict "ID" "odm-new-project-team" "Selected" .ProjectTeamSelected "Hint" "机会点负责人自动加入。团队人员随本机会点审批，审批通过后生效。")}}
  {{end}}
  <div class="field"><label>机会点类型</label><select name="project_type_id">
@@ -136,10 +134,12 @@
 						<label for="odm-new-project-background">合作背景</label>
 						<textarea id="odm-new-project-background" name="cooperation_background" rows="3">{{.Form.CooperationBackground}}</textarea>
 					</div>
+					{{if .IsEdit}}
 					<div class="field odm-project-new-wide">
 						<label for="odm-new-project-close-reason">结项原因</label>
 						<textarea id="odm-new-project-close-reason" name="close_reason" rows="2" placeholder="成单、丢单或暂缓时补充原因，状态仍使用现有阶段与执行状态">{{.Form.CloseReason}}</textarea>
 					</div>
+					{{end}}
 				</div>
 			</section>
 

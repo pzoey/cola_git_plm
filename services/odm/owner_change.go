@@ -31,6 +31,7 @@ type StaffSearchItem struct {
 	Name           string `json:"name"`
 	FullName       string `json:"full_name"`
 	DepartmentName string `json:"department_name"`
+	Roles          []string `json:"roles"`
 }
 
 type StaffSearchPage struct {
@@ -52,8 +53,21 @@ func SearchActiveStaff(ctx context.Context, keyword string, departmentID int64) 
 // SearchActiveStaffPage offers only employed, active, sign-in enabled people.
 // Keep internal account details and contact information out of picker results.
 func SearchActiveStaffPage(ctx context.Context, keyword string, departmentID int64, pageNumber int) (*StaffSearchPage, error) {
+	return searchActiveStaffPage(ctx, keyword, departmentID, pageNumber, nil)
+}
+
+// StaffPickerDetails enriches a page of already scoped choices with directory labels.
+func StaffPickerDetails(ctx context.Context, userIDs []int64) (*StaffSearchPage, error) {
+	if len(userIDs) == 0 || len(userIDs) > staffSearchPageSize {
+		return nil, fmt.Errorf("请选择1至%d位人员", staffSearchPageSize)
+	}
+	return searchActiveStaffPage(ctx, "", 0, 1, userIDs)
+}
+
+func searchActiveStaffPage(ctx context.Context, keyword string, departmentID int64, pageNumber int, userIDs []int64) (*StaffSearchPage, error) {
 	page, err := ListOrganizationPeople(ctx, OrganizationPeopleOptions{
 		CandidatesOnly: true,
+		UserIDs:        userIDs,
 		Keyword:        strings.TrimSpace(keyword),
 		DepartmentID:   departmentID,
 		Page:           pageNumber,
@@ -62,9 +76,23 @@ func SearchActiveStaffPage(ctx context.Context, keyword string, departmentID int
 	if err != nil {
 		return nil, err
 	}
+	ids := make([]int64, 0, len(page.Items))
+	for _, person := range page.Items {
+		ids = append(ids, person.ID)
+	}
+	rolesByUser, err := odm_model.ListRolesByUserIDs(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
 	items := make([]*StaffSearchItem, 0, len(page.Items))
 	for _, person := range page.Items {
-		items = append(items, &StaffSearchItem{ID: person.ID, Name: person.Name, FullName: person.FullName, DepartmentName: person.DepartmentName})
+		item := &StaffSearchItem{ID: person.ID, Name: person.Name, FullName: person.FullName, DepartmentName: person.DepartmentName}
+		for _, role := range rolesByUser[person.ID] {
+			if role.Enabled {
+				item.Roles = append(item.Roles, role.Name)
+			}
+		}
+		items = append(items, item)
 	}
 	return &StaffSearchPage{Items: items, Page: page.Page, PageSize: page.Limit, Total: page.Total}, nil
 }

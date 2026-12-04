@@ -6,27 +6,29 @@ Selected accepts staff with ID, FullName and Name.
 */}}
 {{$id := .ID}}
 {{$label := or .Label "人员"}}
-<div class="field odm-person-picker" id="{{$id}}" data-person-search="{{AppSubUrl}}/odm/people/search" data-field-name="{{.FieldName}}" data-max="{{or .Max 100}}" {{if .Single}}data-single{{end}}>
-	<label for="{{$id}}-open">{{$label}}</label>
-	<button id="{{$id}}-open" class="ui basic button" type="button" data-person-open aria-haspopup="dialog" aria-controls="{{$id}}-dialog">选择{{$label}}</button>
+<div class="field odm-person-picker" id="{{$id}}-picker" {{if .ByName}}data-by-name{{end}} {{if .Joined}}data-joined{{end}} {{if .Required}}data-required{{end}} {{if .Bridge}}data-bridge{{end}} data-form="{{.Form}}" data-person-search="{{AppSubUrl}}/odm/people/search" data-field-name="{{.FieldName}}" data-max="{{or .Max 100}}" {{if .Single}}data-single{{end}}>
+	{{if not (or .External .Bridge)}}<label for="{{$id}}-open">{{$label}}</label>
+	<button id="{{$id}}-open" class="ui basic button" type="button" data-person-open aria-haspopup="dialog" aria-controls="{{$id}}-dialog">选择{{$label}}</button>{{end}}
 	{{if .Hint}}<div class="odm-form-hint">{{.Hint}}</div>{{end}}
-	<div class="ui labels odm-person-chips" data-person-committed aria-label="已确认人员">
+	<div class="ui labels odm-person-chips" {{if .Bridge}}hidden{{end}} data-person-committed aria-label="已确认人员">
 		{{range .Selected}}
 			{{$name := or .FullName .Name}}
-			<span class="ui label" data-person-id="{{.ID}}" data-person-name="{{$name}}">
-				<input type="hidden" name="{{$.FieldName}}" value="{{.ID}}">
+			<span class="ui label" data-person-id="{{if $.ByName}}{{.Name}}{{else}}{{.ID}}{{end}}" data-person-name="{{$name}}">
+				<input type="hidden" name="{{$.FieldName}}" value="{{if $.ByName}}{{.Name}}{{else}}{{.ID}}{{end}}">
 				{{$name}}
 				<button type="button" class="ui mini basic button" data-person-remove aria-label="移除 {{$name}}">移除</button>
 			</span>
 		{{end}}
+		{{if .SelectedName}}<span data-person-initial-name="{{.SelectedName}}"><input type="hidden" name="{{.FieldName}}" value="{{.SelectedName}}"></span>{{end}}
 	</div>
 
 	<dialog id="{{$id}}-dialog" class="odm-person-dialog" aria-labelledby="{{$id}}-title" data-person-dialog>
 		<div class="odm-person-dialog-header">
-			<h2 id="{{$id}}-title">选择{{$label}}</h2>
+			<h2 id="{{$id}}-title">{{or .Title (print "选择" $label)}}</h2>
 			<button type="button" class="ui basic icon button" data-person-close aria-label="关闭">×</button>
 		</div>
 		<div class="odm-person-dialog-content">
+			{{if .Context}}<p class="odm-form-hint">{{.Context}}</p>{{end}}
 			<div class="field">
 				<label for="{{$id}}-query">搜索人员</label>
 				<div class="ui action input">
@@ -36,7 +38,7 @@ Selected accepts staff with ID, FullName and Name.
 			</div>
 			<div class="odm-person-results">
 				<table class="ui very basic compact table" aria-label="可选择人员">
-					<thead><tr><th scope="col">选择</th><th scope="col">姓名 / 账号</th><th scope="col">部门</th></tr></thead>
+					<thead><tr><th scope="col">选择</th><th scope="col">姓名 / 账号</th><th scope="col">部门</th><th scope="col">角色</th></tr></thead>
 					<tbody data-person-results></tbody>
 				</table>
 			</div>
@@ -48,10 +50,11 @@ Selected accepts staff with ID, FullName and Name.
 			<p class="odm-form-hint" data-person-status role="status"></p>
 			<div class="odm-form-hint" data-person-count aria-live="polite"></div>
 			<div class="ui labels odm-person-chips" data-person-draft aria-label="本次选择的人员"></div>
+			{{if .KeepTeam}}<div class="field"><label><input type="checkbox" name="keep_in_team" value="1" checked form="{{.Form}}"> 原负责人保留为团队人员</label></div>{{end}}
 		</div>
 		<div class="odm-person-dialog-actions">
 			<button type="button" class="ui button" data-person-close>取消</button>
-			<button type="button" class="ui primary button" data-person-apply>确认选择</button>
+			<button {{if .Action}}type="submit" form="{{.Form}}" formaction="{{.Action}}"{{else}}type="button"{{end}} class="ui primary button" data-person-apply>{{or .Submit "确认选择"}}</button>
 		</div>
 	</dialog>
 </div>
@@ -66,15 +69,26 @@ Selected accepts staff with ID, FullName and Name.
 .odm-person-results{max-height:min(330px,42vh);overflow:auto}
 .odm-person-pagination{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px;margin:8px 0}
 .odm-person-chips{margin:8px 0}
+.odm-person-source{position:absolute!important;opacity:0!important;width:1px!important;height:1px!important;pointer-events:none!important}
 .odm-person-chips .ui.label{display:inline-flex;align-items:center;gap:4px;margin-bottom:4px}
 </style>
 
 <script nonce="{{ctx.CspScriptNonce}}">
 (() => {
-	const root = document.getElementById('{{$id}}');
+	const root = document.getElementById('{{$id}}-picker');
 	if (!root) return;
 	const dialog = root.querySelector('[data-person-dialog]');
 	const open = root.querySelector('[data-person-open]');
+	const apply = root.querySelector('[data-person-apply]');
+	const byName = root.hasAttribute('data-by-name');
+	const joined = root.hasAttribute('data-joined');
+	const required = root.hasAttribute('data-required');
+	const bridge = root.hasAttribute('data-bridge');
+	if (bridge) {
+		if (document.querySelector('[data-person-bridge-bound]')) return;
+		root.setAttribute('data-person-bridge-bound', '');
+	}
+	const form = root.dataset.form ? document.getElementById(root.dataset.form) : root.closest('form');
 	const query = root.querySelector('[data-person-query]');
 	const results = root.querySelector('[data-person-results]');
 	const status = root.querySelector('[data-person-status]');
@@ -87,7 +101,13 @@ Selected accepts staff with ID, FullName and Name.
 	const single = root.hasAttribute('data-single');
 	const max = single ? 1 : Number(root.dataset.max) || 100;
 	let chosen = new Map(Array.from(selected.querySelectorAll('[data-person-id]'), (node) => [node.dataset.personId, node.dataset.personName]));
+	const initialName = selected.querySelector('[data-person-initial-name]')?.dataset.personInitialName || '';
+	for (const name of initialName.split(/[，,;；\s]+/).filter(Boolean)) chosen.set(name, name);
 	let draft = new Map();
+	let focusBack = open;
+	let localSelect;
+	let remoteKey;
+	const localButtons = new WeakMap();
 	let currentPage = 1;
 	let pages = 1;
 	let busy = false;
@@ -101,11 +121,12 @@ Selected accepts staff with ID, FullName and Name.
 			chip.className = 'ui label';
 			chip.dataset.personId = id;
 			chip.textContent = name;
-			if (submit) {
+			if (submit && !joined) {
 				const input = document.createElement('input');
 				input.type = 'hidden';
 				input.name = root.dataset.fieldName;
 				input.value = id;
+				if (root.dataset.form) input.setAttribute("form", root.dataset.form);
 				chip.append(input);
 			}
 			const remove = document.createElement('button');
@@ -116,6 +137,14 @@ Selected accepts staff with ID, FullName and Name.
 			remove.textContent = '移除';
 			chip.append(remove);
 			target.append(chip);
+		}
+		if (submit && joined) {
+			const input = document.createElement("input");
+			input.type = "hidden";
+			input.name = root.dataset.fieldName;
+			input.value = Array.from(values.keys()).join(",");
+			if (root.dataset.form) input.setAttribute("form", root.dataset.form);
+			target.append(input);
 		}
 	};
 	const refreshDraft = () => {
@@ -128,6 +157,51 @@ Selected accepts staff with ID, FullName and Name.
 	const refreshPager = () => {
 		prev.disabled = busy || currentPage <= 1;
 		next.disabled = busy || currentPage >= pages;
+	};
+	const localOptions = () => Array.from(localSelect?.options || []).filter(option => option.value && option.value !== '0' && !option.disabled && !option.hidden);
+	const updateLocalButton = (select) => {
+		const button = localButtons.get(select);
+		if (!button) return;
+		const options = Array.from(select.selectedOptions).filter(option => option.value && option.value !== "0");
+		const label = options.length ? '已选：' + options.map(option => option.textContent.trim()).join('、') : button.dataset.placeholder;
+		if (button.textContent !== label) button.textContent = label;
+		if (button.disabled !== select.disabled) button.disabled = select.disabled;
+	};
+	const enrichLocalPage = async (items, signal) => {
+		if (!items.length) return items;
+		try {
+			const url = new URL(root.dataset.personSearch, window.location.origin);
+			url.searchParams.set('ids', items.map(item => item.id).join(','));
+			const response = await fetch(url, {signal, credentials: 'same-origin'});
+			if (!response.ok || response.redirected) return items;
+			const data = await response.json();
+			const live = new Map(data.items.map(person => [String(person.id), person]));
+			return items.map(item => live.get(item.id) ? {...item, ...live.get(item.id)} : item);
+		} catch {
+			return items;
+		}
+	};
+	const waitForDirectory = async (button, signal) => {
+		for (let attempt = 0; button.disabled && !signal.aborted && attempt < 120; attempt++) {
+			await new Promise(resolve => setTimeout(resolve, 50));
+		}
+	};
+	const directoryScope = (select) => select.closest('[data-person-picker], [data-digital-picker]') ||
+		(select.hasAttribute('data-person-digital') && select.closest('form')?.querySelector('[data-digital-picker]'));
+	const loadScopedOptions = async (keyword, active) => {
+		const scope = directoryScope(localSelect);
+		const input = scope?.querySelector('[data-picker-search], [data-digital-user-search]');
+		const button = scope?.querySelector('[data-picker-find], [data-digital-user-find]');
+		if (!input || !button) return localOptions().filter(option => option.textContent.toLowerCase().includes(keyword.toLowerCase()));
+		if (remoteKey !== keyword) {
+			await waitForDirectory(button, active.signal);
+			if (active.signal.aborted) return [];
+			input.value = keyword;
+			button.click();
+			await waitForDirectory(button, active.signal);
+			if (!active.signal.aborted) remoteKey = keyword;
+		}
+		return localOptions();
 	};
 	const loadPage = async (page) => {
 		clearTimeout(timer);
@@ -143,16 +217,24 @@ Selected accepts staff with ID, FullName and Name.
 		url.searchParams.set('q', query.value.trim());
 		url.searchParams.set('page', String(page));
 		try {
-			const response = await fetch(url, {signal: active.signal, credentials: 'same-origin'});
-			if (!response.ok || response.redirected) throw new Error('staff search');
-			const data = await response.json();
+			let data;
+			if (localSelect) {
+				const options = await loadScopedOptions(query.value.trim(), active);
+				if (active.signal.aborted) return;
+				const items = options.slice((page - 1) * 20, page * 20).map(o => ({id: o.value, name: o.textContent.trim()}));
+				data = {items: await enrichLocalPage(items, active.signal), total: options.length, page_size: 20, page};
+			} else {
+				const response = await fetch(url, {signal: active.signal, credentials: 'same-origin'});
+				if (!response.ok || response.redirected) throw new Error('staff search');
+				data = await response.json();
+			}
 			if (active.signal.aborted) return;
 			pages = Math.max(1, Math.ceil(data.total / data.page_size));
 			if (page > pages) return loadPage(pages);
 			currentPage = data.page;
 			pageLabel.textContent = '第 ' + currentPage + ' / ' + pages + ' 页 · 共 ' + data.total + ' 人';
 			for (const person of data.items) {
-				const id = String(person.id);
+				const id = byName ? person.name : String(person.id);
 				const name = person.full_name || person.name;
 				const row = document.createElement('tr');
 				const control = row.insertCell();
@@ -166,9 +248,10 @@ Selected accepts staff with ID, FullName and Name.
 				control.append(box);
 				row.insertCell().textContent = name === person.name ? name : name + ' · ' + person.name;
 				row.insertCell().textContent = person.department_name || '—';
+				row.insertCell().textContent = person.roles?.join('、') || '—';
 				results.append(row);
 			}
-			status.textContent = data.total ? '只列出在职、可登录的人员。' : '没找到人员，请换个关键词。';
+			status.textContent = data.total ? (localSelect ? '仅显示当前业务允许选择的人员。' : '只列出在职、可登录的人员。') : '没找到人员，请换个关键词。';
 		} catch {
 			if (!active.signal.aborted) status.textContent = '人员加载失败，请重新搜索。';
 		} finally {
@@ -178,18 +261,62 @@ Selected accepts staff with ID, FullName and Name.
 			}
 		}
 	};
-	open.addEventListener('click', () => {
-		draft = new Map(chosen);
+	const show = (opener, source) => {
+		if (dialog.open) return;
+		focusBack = opener;
+		localSelect = source;
+		remoteKey = undefined;
+		draft = source ? new Map(Array.from(source.selectedOptions).filter(o => o.value && o.value !== '0').map(o => [o.value, o.textContent.trim()])) : new Map(chosen);
 		query.value = '';
 		refreshDraft();
 		dialog.showModal();
 		void loadPage(1);
+	};
+	open?.addEventListener('click', () => show(open));
+	document.addEventListener('click', (event) => {
+		const opener = event.target.closest('[data-person-open-for]');
+		if (opener?.dataset.personOpenFor === '{{$id}}' && !event.defaultPrevented) show(opener);
 	});
+	if (bridge) {
+		const enhance = () => {
+			for (const select of document.querySelectorAll('select[data-person-picker-select]')) {
+				if (localButtons.has(select)) { updateLocalButton(select); continue; }
+				const button = document.createElement('button');
+				button.type = 'button';
+				button.className = 'ui basic button';
+				const label = select.getAttribute('aria-label') || select.labels?.[0]?.textContent.trim() || select.parentElement.querySelector('label')?.textContent.trim() || '人员';
+				button.dataset.placeholder = '选择' + label;
+				button.setAttribute('aria-haspopup', 'dialog');
+				select.classList.add('odm-person-source');
+				select.tabIndex = -1;
+				const remote = directoryScope(select);
+				remote?.querySelector('[data-picker-search], [data-digital-user-search]')?.setAttribute('hidden', '');
+				remote?.querySelector('[data-picker-find], [data-digital-user-find]')?.setAttribute('hidden', '');
+				localButtons.set(select, button);
+				select.after(button);
+				updateLocalButton(select);
+				button.addEventListener('click', () => show(button, select));
+				select.addEventListener('change', () => updateLocalButton(select));
+				select.addEventListener('invalid', (event) => { event.preventDefault(); show(button, select); });
+			}
+		};
+		enhance();
+		new MutationObserver(enhance).observe(document.body, {childList: true, subtree: true, attributes: true, attributeFilter: ['disabled']});
+	}
+	if (required && form) {
+		form.addEventListener('submit', (event) => {
+			if (!chosen.size) {
+				event.preventDefault();
+				show(open || document.activeElement);
+			}
+		});
+	}
+	renderLabels(selected, chosen, true);
 	root.querySelectorAll('[data-person-close]').forEach((button) => button.addEventListener('click', () => dialog.close()));
 	dialog.addEventListener('close', () => {
 		clearTimeout(timer);
 		request?.abort();
-		open.focus();
+		focusBack?.focus();
 	});
 	query.addEventListener('input', () => {
 		clearTimeout(timer);
@@ -217,7 +344,7 @@ Selected accepts staff with ID, FullName and Name.
 		if (!box.checked) {
 			draft.delete(box.value);
 		} else {
-			if (single) draft.clear();
+			if (single || (localSelect && !localSelect.multiple)) draft.clear();
 			if (draft.size >= max && !draft.has(box.value)) {
 				box.checked = false;
 				status.textContent = '最多选择 ' + max + ' 人。';
@@ -238,12 +365,31 @@ Selected accepts staff with ID, FullName and Name.
 		if (!button) return;
 		chosen.delete(button.closest('[data-person-id]').dataset.personId);
 		renderLabels(selected, chosen, true);
-		open.focus();
+		focusBack?.focus();
 	});
-	root.querySelector('[data-person-apply]').addEventListener('click', () => {
-		chosen = new Map(draft);
-		renderLabels(selected, chosen, true);
+	apply.addEventListener('click', (event) => {
+		if ((required || localSelect?.required) && !draft.size) {
+			event.preventDefault();
+			status.textContent = '请先选择人员。';
+			return;
+		}
+		if (localSelect) {
+			for (const option of localSelect.options) option.selected = draft.has(option.value);
+			if (!draft.size) {
+				const empty = Array.from(localSelect.options).find(option => !option.value || option.value === '0');
+				if (empty) empty.selected = true;
+			}
+			localSelect.dispatchEvent(new Event('change', {bubbles: true}));
+			updateLocalButton(localSelect);
+		} else {
+			chosen = new Map(draft);
+			renderLabels(selected, chosen, true);
+		}
 		dialog.close();
+		if (apply.type === 'submit') {
+			event.preventDefault();
+			apply.form?.requestSubmit(apply);
+		}
 	});
 })();
 </script>

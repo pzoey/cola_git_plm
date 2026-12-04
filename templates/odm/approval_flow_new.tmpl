@@ -76,8 +76,7 @@
 						<label>指定用户 / 角色</label>
 						<div class="two fields">
 							<div class="field">
-								<input type="text" name="approver_users_{{$suffix}}" maxlength="500"
-									value="{{index $.Form $userKey}}" placeholder="用户名，逗号分隔">
+								{{template "odm/components/person_picker_dialog" (dict "ID" (print "odm-approval-people-" $suffix) "Label" "指定审批人" "FieldName" (print "approver_users_" $suffix) "ByName" true "Joined" true "SelectedName" (index $.Form $userKey) "Max" 100)}}
 							</div>
 							<div class="field">
 								<select name="approver_role_{{$suffix}}" class="ui dropdown">

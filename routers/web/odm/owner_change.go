@@ -6,6 +6,7 @@ package odm
 import (
 	"net/http"
 	"strconv"
+	"strings"
 
 	"gitea.dev/services/context"
 	odm_service "gitea.dev/services/odm"
@@ -14,7 +15,27 @@ import (
 // StaffSearch answers the legacy and paged ODM pickers. The selectable people
 // are still revalidated by whichever business action consumes their IDs.
 func StaffSearch(ctx *context.Context) {
-	result, err := odm_service.SearchActiveStaffPage(ctx, ctx.FormTrim("q"), 0, listPageNum(ctx, "page"))
+	var result *odm_service.StaffSearchPage
+	var err error
+	if raw := ctx.FormTrim("ids"); raw != "" {
+		parts := strings.Split(raw, ",")
+		if len(parts) > 20 {
+			ctx.JSON(http.StatusBadRequest, map[string]string{"errorMessage": "每次最多读取20位人员"})
+			return
+		}
+		ids := make([]int64, 0, len(parts))
+		for _, part := range parts {
+			id, parseErr := strconv.ParseInt(strings.TrimSpace(part), 10, 64)
+			if parseErr != nil || id <= 0 {
+				ctx.JSON(http.StatusBadRequest, map[string]string{"errorMessage": "人员编号无效"})
+				return
+			}
+			ids = append(ids, id)
+		}
+		result, err = odm_service.StaffPickerDetails(ctx, ids)
+	} else {
+		result, err = odm_service.SearchActiveStaffPage(ctx, ctx.FormTrim("q"), 0, listPageNum(ctx, "page"))
+	}
 	if err != nil {
 		ctx.JSON(http.StatusBadRequest, map[string]any{"errorMessage": err.Error()})
 		return

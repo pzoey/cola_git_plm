@@ -26,7 +26,7 @@ const (
 )
 
 func CustomerNew(ctx *context.Context) {
-	if !loadCustomerFormChoices(ctx) || !loadCustomerUsers(ctx, 0) {
+	if !loadCustomerFormChoices(ctx) {
 		return
 	}
 	ctx.Data["CustomerForm"] = odm_service.CustomerInput{Status: "enabled"}
@@ -51,9 +51,10 @@ func CustomerEdit(ctx *context.Context) {
 	ctx.Data["PageIsODMCustomers"] = true
 	ctx.Data["Customer"] = customer
 	ctx.Data["CustomerForm"] = customer
-	if !loadCustomerFormChoices(ctx) || !loadCustomerUsers(ctx, customer.OwnerID) {
+	if !loadCustomerFormChoices(ctx) {
 		return
 	}
+	loadCustomerFormOwner(ctx, customer.OwnerID)
 	ctx.HTML(http.StatusOK, tplCustomerForm)
 }
 
@@ -437,9 +438,10 @@ func renderCustomerInputError(ctx *context.Context, original *odm_model.Customer
 	if original == nil {
 		ctx.Data["ApprovalSubmitToken"] = input.SubmitToken
 	}
-	if !loadCustomerFormChoices(ctx) || !loadCustomerUsers(ctx, input.OwnerID) {
+	if !loadCustomerFormChoices(ctx) {
 		return
 	}
+	loadCustomerFormOwner(ctx, input.OwnerID)
 	ctx.HTML(http.StatusOK, tplCustomerForm)
 }
 
@@ -453,8 +455,7 @@ func loadCustomerFormChoices(ctx *context.Context) bool {
 	return true
 }
 
-// Reuse the system user search and standard searchable dropdown. Inactive,
-// prohibited and non-person accounts are not assignable; services revalidate.
+// Load existing customer-team candidates; the picker retains this business scope.
 func loadCustomerUsers(ctx *context.Context, selectedOwnerID int64) bool {
 	users, _, err := user_model.SearchUsers(ctx, user_model.SearchUserOptions{
 		ListOptions:     db.ListOptions{Page: 0},
@@ -468,18 +469,22 @@ func loadCustomerUsers(ctx *context.Context, selectedOwnerID int64) bool {
 		return false
 	}
 	ctx.Data["CustomerUsers"] = users
-	available := selectedOwnerID == 0
-	for _, user := range users {
-		available = available || user.ID == selectedOwnerID
-	}
-	ctx.Data["CustomerOwnerUnavailable"] = !available
-	// The edit form shows the owner read-only; the owner change dialog changes it.
-	if selectedOwnerID > 0 {
-		if owner, err := user_model.GetUserByID(ctx, selectedOwnerID); err == nil {
-			ctx.Data["CustomerOwnerName"] = owner.GetDisplayName()
-		} else {
-			ctx.Data["CustomerOwnerName"] = "#" + strconv.FormatInt(selectedOwnerID, 10)
-		}
-	}
+	loadCustomerFormOwner(ctx, selectedOwnerID)
 	return true
 }
+
+func loadCustomerFormOwner(ctx *context.Context, id int64) {
+	if id <= 0 {
+		return
+	}
+	owner, err := user_model.GetUserByID(ctx, id)
+	if err != nil {
+		label := "#" + strconv.FormatInt(id, 10)
+		ctx.Data["CustomerOwnerName"] = label
+		ctx.Data["CustomerOwnerSelected"] = []*user_model.User{{ID: id, Name: label}}
+		return
+	}
+	ctx.Data["CustomerOwnerName"] = owner.GetDisplayName()
+	ctx.Data["CustomerOwnerSelected"] = []*user_model.User{owner}
+}
+

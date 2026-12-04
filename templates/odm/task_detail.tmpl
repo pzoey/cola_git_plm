@@ -22,7 +22,7 @@
 				{{end}}
 				{{if .CanMutate}}
 					{{if $.MenuNav.HasPerm "odm:task:edit"}}<a class="ui button" href="{{AppSubUrl}}/odm/tasks/{{.Task.ID}}/edit">{{if .IsTaskPlanned}}调整计划{{else}}编辑任务{{end}}</a>{{end}}
-					{{if $.MenuNav.HasPerm "odm:task:assign"}}<button type="button" class="ui button show-modal" data-modal="#odm-task-assign-modal">{{if .IsTaskPlanned}}调整处理人{{else}}指派任务{{end}}</button>{{end}}
+					{{if $.MenuNav.HasPerm "odm:task:assign"}}<button type="button" class="ui button" data-person-open-for="odm-task-assign-modal">{{if .IsTaskPlanned}}调整处理人{{else}}指派任务{{end}}</button>{{end}}
 					{{if and .CanComplete ($.MenuNav.HasPerm "odm:task:complete")}}
 					{{if .TaskCompletion}}
 					<a class="ui primary button" href="#odm-task-complete">完成任务</a>

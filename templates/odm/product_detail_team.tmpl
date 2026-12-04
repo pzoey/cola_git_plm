@@ -14,9 +14,8 @@
 				<form class="ui small form tw-mt-2" method="post" action="{{$base}}/members">
 					<input type="hidden" name="_csrf" value="{{.CsrfToken}}">
 					<input type="hidden" name="version_id" value="{{.CurrentVersionID}}">
-					<div id="search-user-box" class="ui fluid search">
-						<div class="ui action input"><input class="prompt" name="username" aria-label="搜索团队成员" placeholder="用户名或姓名" autocomplete="off" required><button class="ui basic button" type="submit">添加</button></div>
-					</div>
+					{{template "odm/components/person_picker_dialog" (dict "ID" "odm-product-team-person" "Label" "产品团队成员" "FieldName" "username" "ByName" true "Single" true "Required" true)}}
+					<button class="ui basic button" type="submit">添加</button>
 				</form>
 				<div class="ui divided list">
 					{{range .ProductTeamMembers}}

@@ -357,6 +357,7 @@ type OrganizationPerson struct {
 }
 
 type OrganizationPeopleOptions struct {
+	UserIDs []int64
 	PersonnelOnly bool
 	DepartmentID int64
 	Descendants bool
@@ -426,6 +427,9 @@ func ListOrganizationPeople(ctx context.Context, opts OrganizationPeopleOptions)
 	var cond builder.Cond = builder.In("u.type", user_model.AdminListedUserTypes)
 	if opts.CandidatesOnly || opts.PersonnelOnly {
 		cond = builder.Eq{"u.type": user_model.UserTypeIndividual}
+	}
+	if len(opts.UserIDs) > 0 {
+		cond = cond.And(builder.In("u.id", opts.UserIDs))
 	}
 	if opts.DepartmentID > 0 {
 		ids, err := DepartmentIDs(ctx, opts.DepartmentID, opts.Descendants)

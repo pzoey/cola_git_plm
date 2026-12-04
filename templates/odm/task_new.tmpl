@@ -19,16 +19,7 @@
 			<div class="odm-task-create-intro"><strong>填写任务信息</strong><span>标有 * 的字段为必填项；提交后先进入工作任务审批；审批通过后为「计划中」，可继续调整处理人和时间，确认后在任务详情或工作事项详情中正式下达。</span></div>
 			<form class="ui form odm-task-create-form" method="post" action="{{AppSubUrl}}/odm/tasks">
 				{{template "odm/task_form_fields" .}}
-				<div class="required field odm-task-create-assignee" style="overflow:visible;">
-					<label>处理人</label>
-					<div id="search-user-box" class="ui fluid search">
-						<div class="ui fluid icon input">
-							<input class="prompt" name="assignee_name" value="{{.DefaultAssignee}}" placeholder="搜索用户名或姓名" autocomplete="off" required>
-							{{svg "octicon-search"}}
-						</div>
-					</div>
-					<div class="text grey tw-text-sm tw-mt-1">输入至少 2 个字符，从系统用户中选择处理人。</div>
-				</div>
+				{{template "odm/components/person_picker_dialog" (dict "ID" "odm-task-new-assignee" "Label" "处理人" "FieldName" "assignee_name" "ByName" true "Single" true "Required" true "SelectedName" .DefaultAssignee)}}
 				<div class="tw-flex tw-justify-end tw-gap-2 odm-task-create-actions">
 					<a class="ui button" href="{{if .FormLockedRequirement}}{{AppSubUrl}}/odm/work-items/{{.FormRequirementID}}?tab=tasks{{else}}{{AppSubUrl}}/odm/tasks{{end}}">取消</a>
 					<button class="ui primary button" type="submit">提交审批</button>

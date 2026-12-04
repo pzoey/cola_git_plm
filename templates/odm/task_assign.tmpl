@@ -32,16 +32,7 @@
       </div>
       <form class="ui form odm-task-assign-form" method="post" action="{{AppSubUrl}}/odm/tasks/{{.Task.ID}}/assign">
         {{.CsrfTokenHtml}}
-        <div class="required field">
-          <label for="task-assignee-name">拟指派的处理人</label>
-          <div id="search-user-box" class="ui fluid search">
-            <div class="ui fluid icon input">
-              <input id="task-assignee-name" class="prompt" type="text" name="assignee_name" value="{{.DefaultAssignee}}" placeholder="搜索用户名或姓名" autocomplete="off" required>
-              {{svg "octicon-search"}}
-            </div>
-          </div>
-          <div class="odm-task-assign-help">输入至少 2 个字符，从系统用户搜索结果中选择。提交时将按用户名校验；当前默认值不代表已完成新指派。</div>
-        </div>
+        {{template "odm/components/person_picker_dialog" (dict "ID" "odm-task-page-assignee" "Label" "拟指派的处理人" "FieldName" "assignee_name" "ByName" true "Single" true "Required" true "SelectedName" .DefaultAssignee)}}
         <div class="odm-task-assign-actions">
           <a class="ui button" href="{{AppSubUrl}}/odm/tasks/{{.Task.ID}}">取消</a>
           <button class="ui primary button" type="submit">保存指派</button>

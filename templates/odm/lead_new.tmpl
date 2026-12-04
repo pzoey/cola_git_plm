@@ -206,10 +206,7 @@
 						<div class="odm-project-new-help">负责人请在线索详情页用「调整负责人」按钮变更。</div>
 					</div>
 					{{else}}
-					<div class="required field">
-						<label for="odm-lead-owner">负责人</label>
-						<input id="odm-lead-owner" type="text" name="owner_name" value="{{.FormOwnerName}}" required>
-						<div class="odm-project-new-help">填写系统用户名，默认由当前用户担任负责人。</div>
+					{{template "odm/components/person_picker_dialog" (dict "ID" "odm-lead-owner" "Label" "线索负责人" "FieldName" "owner_name" "ByName" true "Single" true "Required" true "SelectedName" .FormOwnerName)}}
 					</div>
 					{{end}}
 				</div>

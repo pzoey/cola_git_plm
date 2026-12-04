@@ -542,7 +542,6 @@ func CreateProject(ctx context.Context, input CreateProjectInput) (*odm_model.Pr
 	}
 	input.CustomerPainPoints = strings.TrimSpace(input.CustomerPainPoints)
 	input.CooperationBackground = strings.TrimSpace(input.CooperationBackground)
-	input.CloseReason = strings.TrimSpace(input.CloseReason)
 	input.ProductCategories = odm_model.NormalizeProductCategories(input.ProductCategories)
 	// Create always starts as「待跟进」. Posted status and the free-text
 	//「机会类型」are ignored so they cannot clash with the configured type.
@@ -658,7 +657,6 @@ func CreateProject(ctx context.Context, input CreateProjectInput) (*odm_model.Pr
 				ExpectedGrossMarginBp:   marginBp,
 				TargetLaunchAt:          targetLaunchAt,
 				CooperationBackground:   input.CooperationBackground,
-				CloseReason:             input.CloseReason,
 				IsApproved:              !pending,
 				CreatedBy:               input.CreatedBy,
 			}

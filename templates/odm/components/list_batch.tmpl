@@ -10,7 +10,7 @@
 	<span class="odm-list-batch-count" data-odm-batch-count role="status">未勾选记录</span>
 	{{range .Actions}}
 		{{if .Picker}}
-			<button type="button" class="ui tiny basic button show-modal" data-modal="#{{.DialogID}}" data-odm-batch-requires="odm-batch-form">{{.Label}}</button>
+			<button type="button" class="ui tiny basic button" data-person-open-for="{{.DialogID}}" data-odm-batch-requires="odm-batch-form">{{.Label}}</button>
 		{{else}}
 			<button type="submit" class="ui tiny basic {{if .Danger}}red {{end}}button" formaction="{{.Action}}"{{if .Name}} name="{{.Name}}" value="{{.Value}}"{{end}}{{if .Confirm}} data-odm-confirm="{{.Confirm}}"{{end}}>{{.Label}}</button>
 		{{end}}

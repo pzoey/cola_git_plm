@@ -52,15 +52,7 @@
 					<div class="odm-form-hint">负责人请在客户详情页用「调整负责人」按钮变更。</div>
 				</div>
 				{{else}}
-				<div class="field">
-					<label for="odm-customer-owner">客户负责人</label>
-					<select id="odm-customer-owner" name="owner_id" class="ui search dropdown">
-						<option value="0" {{if eq .CustomerForm.OwnerID 0}}selected{{end}}>暂未分配</option>
-						{{if .CustomerOwnerUnavailable}}<option value="{{.CustomerForm.OwnerID}}" selected>原选择人员不可用，请重新分配（#{{.CustomerForm.OwnerID}}）</option>{{end}}
-						{{range .CustomerUsers}}<option value="{{.ID}}" {{if eq $.CustomerForm.OwnerID .ID}}selected{{end}}>{{if .FullName}}{{.FullName}} · {{end}}{{.Name}}</option>{{end}}
-					</select>
-					<div class="odm-form-hint">选择有效的系统人员，负责该客户的业务跟进。</div>
-				</div>
+				{{template "odm/components/person_picker_dialog" (dict "ID" "odm-customer-owner" "Label" "客户负责人" "FieldName" "owner_id" "Single" true "Selected" .CustomerOwnerSelected "Hint" "可暂不分配，或选择在职、可登录的人员。")}}
 				{{end}}
 
 				<div class="field">

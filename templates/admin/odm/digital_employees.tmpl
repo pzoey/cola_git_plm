@@ -41,7 +41,7 @@
 				<button type="button" class="ui small button" data-digital-user-find>搜索用户</button>
 			</div>
 		</div>
-		<label class="field">关联用户<select name="user_id" required></select></label>
+		<div class="field"><label>关联用户</label><select name="user_id" data-person-picker-select data-person-digital required></select></div>
 		<label class="field"><input type="checkbox" name="enabled"> 启用数字员工</label>
 		<label class="field">数字员工名称<input name="name" maxlength="255"></label>
 		<label class="field">简介<textarea name="summary" rows="2" maxlength="2000"></textarea></label>
@@ -55,3 +55,4 @@
 		</div>
 	</form>
 </dialog>
+{{template "odm/components/person_picker_selects" (dict "ID" "odm-digital-scoped-person")}}

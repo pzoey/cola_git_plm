@@ -57,7 +57,7 @@
 						<div class="odm-panel-header">
 							<h2 class="odm-panel-title" id="odm-customer-team-title">客户人员</h2>
 							{{if or (and .CanManageCustomerTeam ($.MenuNav.HasPerm "odm:customer:team-manage")) ($.MenuNav.HasPerm "odm:customer:owner-change")}}<div class="tw-flex tw-flex-wrap tw-items-center tw-gap-2">
-								{{if $.MenuNav.HasPerm "odm:customer:owner-change"}}<button type="button" class="ui tiny button show-modal" data-modal="#odm-customer-owner-modal">调整负责人</button>{{end}}
+								{{if $.MenuNav.HasPerm "odm:customer:owner-change"}}<button type="button" class="ui tiny button" data-person-open-for="odm-customer-owner-modal">调整负责人</button>{{end}}
 								{{if and .CanManageCustomerTeam ($.MenuNav.HasPerm "odm:customer:team-manage")}}<button type="button" class="ui tiny primary button show-modal" data-modal="#odm-customer-member-modal">{{svg "octicon-person-add"}} 添加成员</button>{{end}}
 							</div>{{end}}
 						</div>
@@ -281,7 +281,7 @@
 			{{if .CustomerMemberCandidates}}
 				<div class="required field">
 					<label>团队成员</label>
-					<select name="user_id" class="ui fluid search dropdown" required>
+					<select name="user_id" data-person-picker-select required>
 						<option value="">请选择系统人员</option>
 						{{range .CustomerMemberCandidates}}<option value="{{.ID}}">{{if .FullName}}{{.FullName}} · {{end}}{{.Name}}</option>{{end}}
 					</select>
@@ -341,4 +341,5 @@
 {{end}}
 {{end}}
 {{end}}
+{{template "odm/components/person_picker_selects" (dict "ID" "odm-customer-scoped-person")}}
 {{template "base/footer" .}}

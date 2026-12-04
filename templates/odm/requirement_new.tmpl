@@ -216,11 +216,8 @@
 						</select>
 						{{if and .IsEdit .Form.SourceMailMessageID}}<input type="hidden" name="source_type" value="{{.Form.SourceType}}"><div class="odm-project-new-help">该工作事项来自邮件转换，来源与原始邮件追溯保持不变。</div>{{end}}
 					</div>
-					<div class="field">
-						<label for="odm-requirement-owner">需求负责人</label>
-						<input id="odm-requirement-owner" type="text" name="owner_name" value="{{.FormOwnerName}}" required>
-						<div class="odm-project-new-help">填写系统用户名，默认由登记人担任负责人。{{if .OwnerUnavailable}}原负责人已不可用，请重新指定。{{end}}</div>
-					</div>
+					{{template "odm/components/person_picker_dialog" (dict "ID" "odm-requirement-owner" "Label" "工作事项负责人" "FieldName" "owner_name" "ByName" true "Single" true "Required" true "SelectedName" .FormOwnerName)}}
+					{{if .OwnerUnavailable}}<p class="odm-form-hint">原负责人已不可用，请重新指定。</p>{{end}}
 				</div>
 			</section>
 
@@ -336,7 +333,7 @@
 								<div class="odm-project-new-help">{{.TaskTypeName}}{{if .SuggestedRole}} · 建议角色：{{.SuggestedRole}}{{end}}</div>
 								{{end}}
 							</td>
-							<td><select name="process.assignee_id.{{.Key}}" aria-label="行动项负责人">
+							<td><select data-person-picker-select name="process.assignee_id.{{.Key}}" aria-label="行动项负责人">
 								<option value="">选择团队人员</option>
 								{{$selectedID := .AssigneeID}}
 								{{range $.ProcessTeamPeople}}{{if .Available}}<option value="{{.ID}}" {{if eq .ID $selectedID}}selected{{end}}>{{.Name}}</option>{{end}}{{end}}
@@ -370,7 +367,7 @@
 									{{range .TaskTypes}}<option value="{{.ID}}">{{.Name}}</option>{{end}}
 								</select>
 							</td>
-							<td><select name="process.assignee_id.__KEY__" aria-label="行动项负责人">
+							<td><select data-person-picker-select name="process.assignee_id.__KEY__" aria-label="行动项负责人">
 								<option value="">选择团队人员</option>
 								{{range $.ProcessTeamPeople}}{{if .Available}}<option value="{{.ID}}">{{.Name}}</option>{{end}}{{end}}
 							</select></td>
@@ -718,6 +715,7 @@
 {{end}}
 
 
+{{template "odm/components/person_picker_selects" (dict "ID" "odm-requirement-scoped-person")}}
 {{template "base/footer" .}}
 
 
