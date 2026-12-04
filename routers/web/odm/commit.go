@@ -193,6 +193,12 @@ func CommitWorkspace(ctx *context.Context) {
 
 	ctx.Data["HasActiveRelease"] = hasActiveRelease
 
+	workspaceTab := ctx.FormString("tab")
+	if workspaceTab != "bom" {
+		workspaceTab = "files"
+	}
+	ctx.Data["WorkspaceTab"] = workspaceTab
+
 	// BOM 正式数据及待提交变更
 	bomLines, err := odm_service.ListBOMLines(ctx, versionID, workspace.WorkspaceUUID)
 	if err != nil {
@@ -235,6 +241,23 @@ func CommitWorkspace(ctx *context.Context) {
 		ctx.ServerErrorAuto(err)
 		return
 	}
+	if workspaceTab == "bom" {
+		cost, err := odm_service.GetWorkspaceBOMCost(ctx, bomLines)
+		if err != nil {
+			ctx.ServerErrorAuto(err)
+			return
+		}
+		ctx.Data["WorkspaceBOMCost"] = cost
+		nav, _ := ctx.Data["MenuNav"].(*odm_service.Navigation)
+		if nav != nil && nav.HasPerm("odm:product:bom-edit") && nav.HasPerm("odm:product:material-add") {
+			categories, _, err := odm_service.ListCategories(ctx, odm_model.CategoryListOptions{Status: "enabled", Page: 1, PageSize: 1000})
+			if err != nil {
+				ctx.ServerErrorAuto(err)
+				return
+			}
+			ctx.Data["BOMMaterialCategories"] = categories
+		}
+	}
 	ctx.Data["MaterialMeasurements"] = measurement
 	ctx.Data["BOMLines"] = bomLines
 	ctx.Data["BOMRows"], ctx.Data["BOMPager"] = paginateList(ctx, "commit_workspace", "bom_page", bomLines)
@@ -261,12 +284,6 @@ func CommitWorkspace(ctx *context.Context) {
 	ctx.Data["FileChangeCount"] = len(changes)
 	ctx.Data["BOMChangeCount"] = len(bomPreview.Changes)
 	ctx.Data["ChangeCount"] = len(workspaceItems)
-
-	workspaceTab := ctx.FormString("tab")
-	if workspaceTab != "bom" {
-		workspaceTab = "files"
-	}
-	ctx.Data["WorkspaceTab"] = workspaceTab
 
 	// 读取当前产品版本 Branch 的仓库根目录文件。
 	gitRepo, closer, err := git.RepositoryFromContextOrOpen(
@@ -942,6 +959,10 @@ func buildWorkspaceChangeItems(
 			input.Quantity,
 			input.Unit,
 		)
+
+		if input.EstimatedUnitPrice != "" {
+			description += "；预估单价：" + input.EstimatedUnitPrice + " CNY / " + input.Unit
+		}
 
 		if input.Remark != "" {
 			description += "；备注：" + input.Remark

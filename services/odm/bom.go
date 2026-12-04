@@ -14,6 +14,7 @@ import (
 )
 
 type BOMLineInput struct {
+	EstimatedUnitPrice string `json:"estimated_unit_price,omitempty"`
 	MaterialID int64  `json:"material_id"`
 	Quantity   string `json:"quantity"`
 	Unit       string `json:"unit"`
@@ -21,6 +22,8 @@ type BOMLineInput struct {
 }
 
 type BOMLineView struct {
+	EstimatedUnitPrice string `json:"estimated_unit_price,omitempty"`
+	Cost *BOMCostLine `json:"-"`
 	BOMID            int64  `json:"bom_id"`
 	MaterialID       int64  `json:"material_id"`
 	MaterialCode     string `json:"material_code"`
@@ -69,6 +72,7 @@ func ListBOMLines(
 			BOMID:      item.ID,
 			MaterialID: item.MaterialID,
 			Quantity:   item.Quantity,
+			EstimatedUnitPrice: item.EstimatedUnitPrice,
 			Unit:       item.Unit,
 			Remark:     item.Remark,
 		}
@@ -89,6 +93,7 @@ func ListBOMLines(
 				BOMID:            tempID,
 				MaterialID:       input.MaterialID,
 				Quantity:         input.Quantity,
+					EstimatedUnitPrice: input.EstimatedUnitPrice,
 				Unit:             input.Unit,
 				Remark:           input.Remark,
 				PendingOperation: record.Operation,
@@ -108,6 +113,7 @@ func ListBOMLines(
 			}
 
 			line.Quantity = input.Quantity
+			line.EstimatedUnitPrice = input.EstimatedUnitPrice
 			line.Unit = input.Unit
 			line.Remark = input.Remark
 			line.PendingOperation = record.Operation
@@ -180,6 +186,10 @@ func createBOMLineChange(
 		return err
 	}
 
+	// Serialize staging with material deletion before attaching the existing material.
+	if err := lockInquiryMaterial(ctx, input.MaterialID); err != nil {
+		return err
+	}
 	material, err := odm_model.GetMaterialByID(ctx, input.MaterialID)
 	if err != nil {
 		return err
@@ -264,7 +274,7 @@ func updateBOMLineChange(
 
 	currentQty, currentOK := new(big.Rat).SetString(formal.Quantity)
 	newQty, newOK := new(big.Rat).SetString(input.Quantity)
-	if currentOK && newOK && currentQty.Cmp(newQty) == 0 && formal.Unit == input.Unit && formal.Remark == input.Remark {
+	if currentOK && newOK && currentQty.Cmp(newQty) == 0 && formal.Unit == input.Unit && formal.Remark == input.Remark && formal.EstimatedUnitPrice == input.EstimatedUnitPrice {
 		return errWorkspaceUnchanged
 	}
 
@@ -274,6 +284,7 @@ func updateBOMLineChange(
 	before, err := json.Marshal(BOMLineInput{
 		MaterialID: formal.MaterialID,
 		Quantity:   formal.Quantity,
+		EstimatedUnitPrice: formal.EstimatedUnitPrice,
 		Unit:       formal.Unit,
 		Remark:     formal.Remark,
 	})
@@ -333,6 +344,7 @@ func deleteBOMLineChange(
 	before, err := json.Marshal(BOMLineInput{
 		MaterialID: formal.MaterialID,
 		Quantity:   formal.Quantity,
+		EstimatedUnitPrice: formal.EstimatedUnitPrice,
 		Unit:       formal.Unit,
 		Remark:     formal.Remark,
 	})
@@ -469,6 +481,9 @@ func normalizeBOMLineInput(input *BOMLineInput) error {
 	input.Quantity = strings.TrimSpace(input.Quantity)
 	input.Unit = strings.TrimSpace(input.Unit)
 	input.Remark = strings.TrimSpace(input.Remark)
+	if err := normalizeBOMEstimatedPrice(input); err != nil {
+		return err
+	}
 
 	if input.MaterialID <= 0 {
 		return fmt.Errorf("请选择物料")
@@ -601,7 +616,8 @@ func ValidatePendingBOMChanges(
 			if before.MaterialID != current.MaterialID ||
 				strings.TrimSpace(before.Quantity) != strings.TrimSpace(current.Quantity) ||
 				strings.TrimSpace(before.Unit) != strings.TrimSpace(current.Unit) ||
-				strings.TrimSpace(before.Remark) != strings.TrimSpace(current.Remark) {
+				strings.TrimSpace(before.Remark) != strings.TrimSpace(current.Remark) ||
+				strings.TrimSpace(before.EstimatedUnitPrice) != strings.TrimSpace(current.EstimatedUnitPrice) {
 
 				return fmt.Errorf(
 					"BOM记录%d冲突：正式BOM已被其他操作修改，请重新检查变更",
@@ -788,6 +804,7 @@ func ApplyCommittedBOMChanges(
 					ProductVersionID: productVersionID,
 					MaterialID:       input.MaterialID,
 					Quantity:         input.Quantity,
+					EstimatedUnitPrice: input.EstimatedUnitPrice,
 					Unit:             input.Unit,
 					Remark:           input.Remark,
 				})
@@ -843,7 +860,8 @@ func ApplyCommittedBOMChanges(
 				if before.MaterialID != current.MaterialID ||
 					strings.TrimSpace(before.Quantity) != strings.TrimSpace(current.Quantity) ||
 					strings.TrimSpace(before.Unit) != strings.TrimSpace(current.Unit) ||
-					strings.TrimSpace(before.Remark) != strings.TrimSpace(current.Remark) {
+					strings.TrimSpace(before.Remark) != strings.TrimSpace(current.Remark) ||
+				strings.TrimSpace(before.EstimatedUnitPrice) != strings.TrimSpace(current.EstimatedUnitPrice) {
 					return fmt.Errorf(
 						"正式BOM已发生变化，记录ID=%d，拒绝应用",
 						record.ID,
@@ -857,9 +875,10 @@ func ApplyCommittedBOMChanges(
 							record.BOMID,
 							productVersionID,
 						).
-						Cols("quantity", "unit", "remark").
+						Cols("quantity", "unit", "remark", "estimated_unit_price").
 						Update(&odm_model.BOM{
 							Quantity: input.Quantity,
+							EstimatedUnitPrice: input.EstimatedUnitPrice,
 							Unit:     input.Unit,
 							Remark:   input.Remark,
 						})
@@ -939,6 +958,7 @@ func ApplyCommittedBOMChanges(
 
 // BOMChangeHistoryItem is a committed BOM change for the engineering history pages.
 type BOMChangeHistoryItem struct {
+	BeforeEstimatedUnitPrice, AfterEstimatedUnitPrice string
 	Operation      string
 	OperationLabel string
 	MaterialCode   string
@@ -992,6 +1012,7 @@ func buildBOMChangeHistoryItem(ctx context.Context, record *odm_model.BOMUpdateR
 	_ = json.Unmarshal([]byte(record.AfterData), &after)
 	item.BeforeQuantity = strings.TrimSpace(before.Quantity)
 	item.AfterQuantity = strings.TrimSpace(after.Quantity)
+	item.BeforeEstimatedUnitPrice, item.AfterEstimatedUnitPrice = before.EstimatedUnitPrice, after.EstimatedUnitPrice
 	item.BeforeUnit = strings.TrimSpace(before.Unit)
 	item.AfterUnit = strings.TrimSpace(after.Unit)
 	item.BeforeRemark = strings.TrimSpace(before.Remark)

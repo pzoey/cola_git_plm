@@ -74,6 +74,7 @@
 								<th scope="col">物料名称</th>
 								<th scope="col">数量</th>
 								<th scope="col">单位</th>
+								<th scope="col">预估单价（CNY）</th>
 								<th scope="col">备注</th>
 							</tr>
 						</thead>
@@ -108,6 +109,12 @@
 									{{else}}
 										{{or $item.AfterUnit "—"}}
 									{{end}}
+								</td>
+								<td>
+									{{if and (eq $item.Operation "update") (ne $item.BeforeEstimatedUnitPrice $item.AfterEstimatedUnitPrice)}}
+										{{or $item.BeforeEstimatedUnitPrice "—"}} → {{or $item.AfterEstimatedUnitPrice "—"}}
+									{{else if eq $item.Operation "delete"}}{{or $item.BeforeEstimatedUnitPrice "—"}}
+									{{else}}{{or $item.AfterEstimatedUnitPrice "—"}}{{end}}
 								</td>
 								<td>
 									{{if eq $item.Operation "update"}}

@@ -10,7 +10,6 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
-	"time"
 
 	"gitea.dev/models/db"
 	odm_model "gitea.dev/models/odm"
@@ -42,6 +41,10 @@ type BOMCostLine struct {
 	UnitPrice    string
 	PriceUnit    string
 	LineCost     string
+	EstimatedUnitPrice string
+	ActualUnitPrice, ActualPriceUnit, ActualCurrency string
+	ActualProblem string
+	PriceSource string // actual, estimate, or empty when no price is usable
 
 	// A processing inquiry of the material, when there is one.
 	OpenInquiryID   int64
@@ -66,6 +69,7 @@ type ProductVersionCost struct {
 	// TotalCost is the unit product cost in CNY; empty when incomplete.
 	TotalCost string
 	Complete  bool
+	HasEstimates bool
 	Tiers     []*PriceTierView
 	// Frozen is true while a formal release of the version awaits approval.
 	Frozen bool
@@ -121,8 +125,8 @@ func materialEffectivePrices(ctx context.Context, materialIDs []int64) (map[int6
 }
 
 // GetProductVersionCost calculates the version's BOM cost from the formal BOM
-// and each material's effective unit price (CNY, from its completed
-// inquiry; never the material's purchase_price), and each MOQ tier's sale
+// and each material's effective quote, falling back to its BOM estimate
+// when a usable actual quote is unavailable (never material.purchase_price), and each MOQ tier's sale
 // price = cost / (1 - target margin).
 func GetProductVersionCost(ctx context.Context, doer *user_model.User, productID, versionID int64) (*ProductVersionCost, error) {
 	if err := EnsureUserCanWriteProductVersion(ctx, doer, productID, versionID); err != nil {
@@ -147,88 +151,26 @@ func calculateVersionCost(ctx context.Context, versionID int64) (*ProductVersion
 	for _, b := range boms {
 		materialIDs = append(materialIDs, b.MaterialID)
 	}
-	materials := make([]*odm_model.Material, 0)
-	if len(materialIDs) > 0 {
-		if err = db.GetEngine(ctx).In("id", materialIDs).Find(&materials); err != nil {
-			return nil, err
-		}
-	}
-	materialByID := make(map[int64]*odm_model.Material, len(materials))
-	for _, m := range materials {
-		materialByID[m.ID] = m
-	}
-	completed, quotes, open, err := materialEffectivePrices(ctx, materialIDs)
+	materials, err := odm_model.GetMaterialsByIDs(ctx, materialIDs)
 	if err != nil {
 		return nil, err
 	}
-
-	today := time.Now().Format("2006-01-02")
-	result := &ProductVersionCost{
-		Lines:    make([]*BOMCostLine, 0, len(boms)),
-		Blocking: make([]*BOMCostLine, 0),
-		Frozen:   version.ActiveReleaseID > 0,
-	}
-	total := new(big.Rat)
+	lines := make([]*BOMCostLine, 0, len(boms))
 	for _, b := range boms {
-		line := &BOMCostLine{BOMID: b.ID, MaterialID: b.MaterialID, Quantity: b.Quantity, Unit: b.Unit, Remark: b.Remark}
-		if m := materialByID[b.MaterialID]; m != nil {
-			line.MaterialCode, line.MaterialName = m.MaterialCode, m.MaterialName
+		line := &BOMCostLine{
+			BOMID: b.ID, MaterialID: b.MaterialID, Quantity: b.Quantity, Unit: b.Unit,
+			Remark: b.Remark, EstimatedUnitPrice: b.EstimatedUnitPrice,
 		}
-		if o := open[b.MaterialID]; o != nil {
-			line.OpenInquiryID, line.OpenInquiryCode = o.ID, o.InquiryCode
+		if material := materials[b.MaterialID]; material != nil {
+			line.MaterialCode, line.MaterialName = material.MaterialCode, material.MaterialName
 		}
-		quantity, qok := new(big.Rat).SetString(strings.TrimSpace(b.Quantity))
-		inquiry := completed[b.MaterialID]
-		var quote *odm_model.MaterialInquirySupplier
-		if inquiry != nil {
-			quote = quotes[inquiry.EffectiveQuoteID]
-		}
-		switch {
-		case !qok || quantity.Sign() <= 0:
-			line.Problem = "BOM 用量无效"
-		case inquiry == nil || quote == nil:
-			if line.OpenInquiryID > 0 {
-				line.Problem = "询价中，尚无已完成询价的有效单价"
-			} else {
-				line.Problem = "未询价，没有有效单价"
-			}
-		default:
-			line.InquiryID, line.InquiryCode, line.QuoteID = inquiry.ID, inquiry.InquiryCode, quote.ID
-			line.SupplierName, line.QuoteDate, line.ValidUntil = quote.SupplierName, quote.QuoteDate, quote.ValidUntil
-			line.PriceUnit = quote.PriceUnit
-			price, pok := new(big.Rat).SetString(strings.TrimSpace(quote.Price))
-			switch {
-			case quote.Currency != effectiveQuoteCurrency:
-				line.Problem = "有效单价不是 " + effectiveQuoteCurrency
-			case !pok || price.Sign() <= 0:
-				line.Problem = "有效单价无效"
-			case quote.ValidUntil != "" && quote.ValidUntil < today:
-				line.UnitPrice = formatCostRat(price)
-				line.Problem = "有效单价已过有效期（" + quote.ValidUntil + "）"
-			default:
-				line.UnitPrice = formatCostRat(price)
-				pricedQuantity, compatible := quantityInPriceUnit(quantity, b.Unit, quote.PriceUnit)
-				switch {
-				case strings.TrimSpace(quote.PriceUnit) == "":
-					line.Problem = "历史有效报价缺少计价单位，请录入带计价单位的报价修订"
-				case !compatible:
-					line.Problem = fmt.Sprintf("BOM 单位 %s 与报价计价单位 %s 无法换算", b.Unit, quote.PriceUnit)
-				default:
-					lineCost := new(big.Rat).Mul(pricedQuantity, price)
-					line.LineCost = formatCostRat(lineCost)
-					total.Add(total, lineCost)
-				}
-			}
-		}
-		if line.Problem != "" {
-			result.Blocking = append(result.Blocking, line)
-		}
-		result.Lines = append(result.Lines, line)
+		lines = append(lines, line)
 	}
-	result.Complete = len(boms) > 0 && len(result.Blocking) == 0
-	if result.Complete {
-		result.TotalCost = formatCostRat(total)
+	result, total, err := priceBOMCostLines(ctx, lines)
+	if err != nil {
+		return nil, err
 	}
+	result.Frozen = version.ActiveReleaseID > 0
 
 	tiers, err := odm_model.ListProductPriceTiers(ctx, versionID)
 	if err != nil {

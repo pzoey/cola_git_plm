@@ -2,6 +2,7 @@ package odm
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"math"
 	"net/url"
@@ -371,6 +372,21 @@ func RemoveMaterial(ctx context.Context, id int64) error {
 		if material.SourceDraftUUID != nil && *material.SourceDraftUUID != "" {
 			return fmt.Errorf("物料已有工程变更建档凭证，请停用物料")
 		}
+		// A newly registered material may already be referenced by a staged BOM
+		// addition even before it appears in formal BOM. Check pending first so
+		// there is no gap while a workspace commit moves the reference to formal.
+		pending := make([]*odm_model.BOMUpdateRecord, 0)
+		if err := db.GetEngine(txCtx).Where("operation = ?", odm_model.BOMOperationCreate).
+			In("update_status", odm_model.BOMUpdatePending, odm_model.BOMUpdateCommitting).Find(&pending); err != nil {
+			return err
+		}
+		for _, record := range pending {
+			var input BOMLineInput
+			if json.Unmarshal([]byte(record.AfterData), &input) == nil && input.MaterialID == id {
+				return fmt.Errorf("物料已被待提交的 BOM 明细引用，不能删除")
+			}
+		}
+
 		// 已被 BOM 引用的物料禁止物理删除。
 		hasBOMTable, err := db.GetEngine(txCtx).IsTableExist("odm_bom")
 		if err != nil {

@@ -30,12 +30,18 @@ func buildReleaseCost(ctx context.Context, versionID int64) (string, string, []*
 	if len(cost.Lines) == 0 {
 		return "", "", nil, fmt.Errorf("当前版本正式 BOM 为空，无法计算成本，不能发布")
 	}
-	if len(cost.Blocking) > 0 {
-		names := make([]string, 0, len(cost.Blocking))
-		for _, line := range cost.Blocking {
-			names = append(names, fmt.Sprintf("%s（%s）", costLineMaterialLabel(line), line.Problem))
+	names := make([]string, 0)
+	for _, line := range cost.Lines {
+		reason := line.Problem
+		if line.PriceSource == "estimate" {
+			reason = "当前使用预估价：" + line.ActualProblem
 		}
-		return "", "", nil, fmt.Errorf("以下物料没有可用的有效单价，不能发布：%s", strings.Join(names, "；"))
+		if reason != "" {
+			names = append(names, fmt.Sprintf("%s（%s）", costLineMaterialLabel(line), reason))
+		}
+	}
+	if len(names) > 0 {
+		return "", "", nil, fmt.Errorf("以下物料缺少可用的实际询价，不能正式发布：%s", strings.Join(names, "；"))
 	}
 	if len(cost.Tiers) == 0 {
 		return "", "", nil, fmt.Errorf("请先在「成本与价格档」中设置至少一个 MOQ 价格档，再发布")

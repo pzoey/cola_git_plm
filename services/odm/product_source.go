@@ -147,6 +147,7 @@ func CopyReleasedBOM(
 			ProductVersionID: targetVersionID,
 			MaterialID:       line.MaterialID,
 			Quantity:         line.Quantity,
+			EstimatedUnitPrice: line.EstimatedUnitPrice,
 			Unit:             line.Unit,
 			Remark:           line.Remark,
 		})

@@ -15,6 +15,14 @@ export function initODMCommitWorkspace(): void {
   const materialDisplay = document.getElementById('bom-material-display') as HTMLInputElement | null;
   const quantity = document.getElementById('bom-quantity') as HTMLInputElement | null;
   const unit = document.getElementById('bom-unit') as HTMLSelectElement | null;
+  const estimatedPrice = document.querySelector<HTMLInputElement>('#bom-estimated-unit-price');
+  const materialMode = document.querySelector<HTMLInputElement>('#bom-material-mode');
+  const existingMaterial = document.getElementById('bom-existing-material');
+  const newMaterial = document.querySelector<HTMLFieldSetElement>('#bom-new-material');
+  const newCategory = document.querySelector<HTMLSelectElement>('#bom-new-material-category');
+  const schemaFields = document.getElementById('bom-new-material-schema');
+  const switchMode = editor?.querySelector<HTMLButtonElement>('[data-action="bom-switch-material-mode"]');
+  const pickButton = editor?.querySelector<HTMLButtonElement>('[data-action="bom-pick-material"]');
   const remark = document.getElementById('bom-remark') as HTMLTextAreaElement | null;
   const search = document.getElementById('bom-material-search') as HTMLInputElement | null;
 
@@ -31,16 +39,68 @@ export function initODMCommitWorkspace(): void {
 
   // 当前为工程资料 Tab 时，不需要初始化 BOM 交互。
   if (!bomWorkspace || !editor || !picker || !form || !title ||
-      !materialID || !materialDisplay || !quantity || !unit || !remark || !search) {
+      !materialID || !materialDisplay || !quantity || !unit || !remark || !search || !estimatedPrice || !materialMode || !existingMaterial) {
     return;
   }
 
   const createURL = bomWorkspace.getAttribute('data-create-url')!;
   const updateURL = bomWorkspace.getAttribute('data-update-url')!;
 
+  let schemaRequest = 0;
+  const loadCategoryFields = async () => {
+    if (!newCategory || !schemaFields) return;
+    const request = ++schemaRequest;
+    const categoryID = newCategory.value;
+    newCategory.setCustomValidity('');
+    schemaFields.replaceChildren();
+    if (!categoryID) return;
+    newCategory.setCustomValidity('正在加载分类字段，请稍候');
+    schemaFields.textContent = '正在加载分类字段…';
+    try {
+      const url = new URL(bomWorkspace.dataset.materialFieldsUrl!, window.location.href);
+      url.searchParams.set('version_id', String(new FormData(form).get('version_id') ?? ''));
+      url.searchParams.set('category_id', categoryID);
+      const response = await fetch(url);
+      if (!response.ok || response.redirected) throw new Error('material schema unavailable');
+      const doc = new DOMParser().parseFromString(await response.text(), 'text/html');
+      if (request !== schemaRequest) return;
+      const fields = doc.querySelector('.odm-schema-form');
+      schemaFields.replaceChildren(...(fields ? [fields] : []));
+      newCategory.setCustomValidity('');
+    } catch {
+      if (request !== schemaRequest) return;
+      schemaFields.textContent = '分类字段加载失败，请重新选择分类后再试。';
+      newCategory.setCustomValidity('请重新选择分类以加载字段');
+    }
+  };
+  newCategory?.addEventListener('change', loadCategoryFields);
+
+  const setMaterialMode = (mode: 'existing' | 'new') => {
+    materialMode.value = mode;
+    const create = mode === 'new';
+    existingMaterial.hidden = create;
+    materialDisplay.disabled = create;
+    if (newMaterial) {
+      newMaterial.hidden = !create;
+      newMaterial.disabled = !create;
+    }
+    if (switchMode) switchMode.textContent = create ? '从物料库选择' : '新建物料';
+    if (create) {
+      materialID.value = '';
+      materialDisplay.value = '';
+    }
+  };
+
   const openEditor = (operation: 'create' | 'update', button?: HTMLButtonElement) => {
     unit.querySelector('[data-legacy-unit]')?.remove();
     form.reset();
+    schemaRequest++;
+    schemaFields?.replaceChildren();
+    newCategory?.setCustomValidity('');
+    setMaterialMode('existing');
+    estimatedPrice.value = '';
+    if (switchMode) switchMode.hidden = operation !== 'create';
+    if (pickButton) pickButton.hidden = operation !== 'create';
 
     if (operation === 'create') {
       title.textContent = '新增 BOM 物料';
@@ -74,6 +134,7 @@ export function initODMCommitWorkspace(): void {
       }
       unit.value = savedUnit;
       remark.value = button.getAttribute('data-remark')!;
+      estimatedPrice.value = button.getAttribute('data-estimated-unit-price') ?? '';
     }
 
     showModal(editor);
@@ -121,6 +182,12 @@ export function initODMCommitWorkspace(): void {
     if (!button) return;
 
     switch (button.getAttribute('data-action')) {
+      case 'bom-switch-material-mode':
+        if (form.action !== new URL(createURL, window.location.href).href) return;
+        setMaterialMode(materialMode.value === 'new' ? 'existing' : 'new');
+        if (materialMode.value === 'new' && newCategory?.value && newCategory.validationMessage) void loadCategoryFields();
+        break;
+
       case 'bom-pick-material':
         search.value = '';
         filterMaterials();
@@ -128,15 +195,17 @@ export function initODMCommitWorkspace(): void {
         break;
 
       case 'bom-save':
-        if (!materialID.value) {
-          materialDisplay.focus();
-          return;
-        }
-
         if (form.reportValidity()) {
           form.requestSubmit();
         }
         break;
+    }
+  });
+
+  form.addEventListener('submit', (event) => {
+    if (materialMode.value === 'existing' && !materialID.value) {
+      event.preventDefault();
+      showModal(picker);
     }
   });
 

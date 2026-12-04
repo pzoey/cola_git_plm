@@ -1,12 +1,12 @@
 {{$cost := .VersionCost}}
 <div class="odm-detail-meta">
-	{{if $cost.Complete}}<span>单件成本 <strong>{{$cost.TotalCost}} CNY</strong></span>
+	{{if $cost.Complete}}<span>{{if $cost.HasEstimates}}预估单件成本{{else}}实际单件成本{{end}} <strong>{{$cost.TotalCost}} CNY</strong></span>
 	{{else if $cost.Lines}}<span>成本未齐 · {{len $cost.Blocking}} 项待处理</span>
 	{{else}}<span>暂无已生效的物料清单</span>{{end}}
 </div>
 {{if .BOMCostRows}}
 	<div class="odm-table-wrap"><table class="ui very basic compact table">
-		<thead><tr><th>物料</th><th>用量</th><th>有效单价（CNY）</th><th>小计（CNY）</th><th>询价与状态</th></tr></thead>
+		<thead><tr><th>物料</th><th>用量</th><th>预估单价（CNY）</th><th>实际报价</th><th>计价来源</th><th>小计（CNY）</th><th>询价与状态</th></tr></thead>
 		<tbody>{{range .BOMCostRows}}
 			<tr id="odm-bom-line-{{.BOMID}}">
 				<td>
@@ -15,10 +15,12 @@
 					{{if .Remark}}<div class="text grey tw-text-sm">{{.Remark}}</div>{{end}}
 				</td>
 				<td>{{.Quantity}} {{or (index $.QuantityUnitLabels .Unit) .Unit}}</td>
-				<td>{{if .UnitPrice}}{{.UnitPrice}}{{if .PriceUnit}} / {{or (index $.QuantityUnitLabels .PriceUnit) .PriceUnit}}{{end}}{{else}}—{{end}}</td>
+				<td>{{if .EstimatedUnitPrice}}{{.EstimatedUnitPrice}} / {{or (index $.QuantityUnitLabels .Unit) .Unit}}{{else}}—{{end}}</td>
+				<td>{{if .ActualUnitPrice}}{{.ActualUnitPrice}} {{.ActualCurrency}}{{if .ActualPriceUnit}} / {{or (index $.QuantityUnitLabels .ActualPriceUnit) .ActualPriceUnit}}{{end}}{{else}}—{{end}}</td>
+				<td>{{if eq .PriceSource "actual"}}<span class="ui mini basic label">实际询价</span>{{else if eq .PriceSource "estimate"}}<span class="ui mini orange basic label">预估价</span>{{else}}—{{end}}</td>
 				<td>{{or .LineCost "—"}}</td>
 				<td>
-					{{if .Problem}}<div class="text grey">{{.Problem}}</div>{{end}}
+					{{if .Problem}}<div class="text grey">{{.Problem}}</div>{{else if .ActualProblem}}<div class="text grey">{{.ActualProblem}}</div>{{end}}
 					{{if .InquiryID}}<a href="{{AppSubUrl}}/odm/inquiries/{{.InquiryID}}?from=product&amp;product_id={{$.Product.ID}}&amp;version_id={{$.CurrentVersionID}}&amp;tab=bom">{{.InquiryCode}}</a>{{if .SupplierName}} · {{.SupplierName}}{{end}}{{end}}
 					{{if .OpenInquiryID}}<div><a href="{{AppSubUrl}}/odm/inquiries/{{.OpenInquiryID}}?from=product&amp;product_id={{$.Product.ID}}&amp;version_id={{$.CurrentVersionID}}&amp;tab=bom">{{.OpenInquiryCode}}</a> · 询价中</div>{{end}}
 				</td>

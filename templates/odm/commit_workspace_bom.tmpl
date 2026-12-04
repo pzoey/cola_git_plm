@@ -3,7 +3,8 @@
 
 <div id="odm-bom-workspace"
 	data-create-url="{{AppSubUrl}}/odm/products/{{.Product.ID}}/bom/create"
-	data-update-url="{{AppSubUrl}}/odm/products/{{.Product.ID}}/bom/{bom_id}/update">
+	data-update-url="{{AppSubUrl}}/odm/products/{{.Product.ID}}/bom/{bom_id}/update"
+	data-material-fields-url="{{AppSubUrl}}/odm/products/{{.Product.ID}}/bom/material-fields">
 
 	<div class="odm-panel-header">
 		<div>
@@ -24,6 +25,12 @@
 		</button>{{end}}
 	</div>
 
+	{{with .WorkspaceBOMCost}}
+		<p class="odm-workspace-bom-note">
+			{{if .Complete}}工作区{{if .HasEstimates}}预估{{else}}实际{{end}}单件成本：<strong>{{.TotalCost}} CNY</strong>
+			{{else if .Blocking}}成本未齐：仍有 {{len .Blocking}} 项缺少可用单价{{end}}
+		</p>
+	{{end}}
 	{{if .BOMLines}}
 		<div class="odm-workspace-bom-scroll" role="region" aria-label="BOM 物料清单" tabindex="0">
 			<table class="ui celled unstackable compact table odm-workspace-bom-table">
@@ -33,6 +40,9 @@
 						<th scope="col">物料名称</th>
 						<th scope="col" class="right aligned">用量</th>
 						<th scope="col">单位</th>
+						<th scope="col">预估单价</th>
+						<th scope="col">实际报价</th>
+						<th scope="col">计入成本（CNY）</th>
 						<th scope="col">备注</th>
 						<th scope="col">状态</th>
 						<th scope="col" class="right aligned">操作</th>
@@ -45,6 +55,9 @@
 						<td>{{$line.MaterialName}}</td>
 						<td class="right aligned odm-workspace-bom-quantity">{{$line.Quantity}}</td>
 						<td>{{or (index $.MaterialMeasurements.UnitLabels $line.Unit) $line.Unit}}</td>
+						<td>{{if $line.EstimatedUnitPrice}}{{$line.EstimatedUnitPrice}} CNY / {{or (index $.MaterialMeasurements.UnitLabels $line.Unit) $line.Unit}}{{else}}—{{end}}</td>
+						<td>{{with $line.Cost}}{{if .ActualUnitPrice}}{{.ActualUnitPrice}} {{.ActualCurrency}}{{if .ActualPriceUnit}} / {{or (index $.MaterialMeasurements.UnitLabels .ActualPriceUnit) .ActualPriceUnit}}{{end}}{{else}}—{{end}}{{if .ActualProblem}}<div class="text grey tw-text-xs">{{.ActualProblem}}</div>{{end}}{{else}}—{{end}}</td>
+						<td>{{with $line.Cost}}{{if .LineCost}}{{.LineCost}} <span class="ui mini basic label">{{if eq .PriceSource "estimate"}}预估{{else}}实际{{end}}</span>{{else}}—{{end}}{{else}}—{{end}}</td>
 						<td>{{if $line.Remark}}{{$line.Remark}}{{else}}<span class="text grey">—</span>{{end}}</td>
 						<td>
 							{{if eq $line.PendingOperation "create"}}
@@ -69,7 +82,8 @@
 										data-quantity="{{$line.Quantity}}"
 										data-unit="{{$line.Unit}}"
 										data-unit-label="{{or (index $.MaterialMeasurements.UnitLabels $line.Unit) $line.Unit}}"
-										data-remark="{{$line.Remark}}">
+										data-remark="{{$line.Remark}}"
+										data-estimated-unit-price="{{$line.EstimatedUnitPrice}}">
 										{{svg "octicon-pencil"}} 修改
 									</button>
 									<form method="post"
@@ -118,8 +132,9 @@
 			<input type="hidden" name="workspace_id" value="{{.Workspace.ID}}">
 			<input type="hidden" name="workspace_revision" value="{{.Workspace.WorkspaceRevision}}">
 			<input type="hidden" name="material_id" id="bom-material-id">
+			<input type="hidden" name="material_mode" id="bom-material-mode" value="existing">
 
-			<div class="required field">
+			<div class="required field" id="bom-existing-material">
 				<label for="bom-material-display">物料</label>
 				<div class="ui action input">
 					<input type="text" id="bom-material-display"
@@ -129,6 +144,22 @@
 					</button>
 				</div>
 			</div>
+
+			{{if .BOMMaterialCategories}}
+			<p><button class="ui basic button" type="button" data-action="bom-switch-material-mode">新建物料</button></p>
+			<fieldset id="bom-new-material" hidden disabled>
+				<p class="odm-workspace-bom-note">保存后物料直接入库，状态为「未询价」，不走审核。BOM 明细仍先暂存。物料的基础单位使用本次 BOM 计量单位。</p>
+				<div class="two fields">
+					<div class="required field"><label for="bom-new-material-code">物料编码</label><input id="bom-new-material-code" name="new_material_code" maxlength="100" required></div>
+					<div class="required field"><label for="bom-new-material-name">物料名称</label><input id="bom-new-material-name" name="new_material_name" maxlength="255" required></div>
+				</div>
+				<div class="two fields">
+					<div class="required field"><label for="bom-new-material-category">物料分类</label><select id="bom-new-material-category" name="new_material_category" required><option value="">请选择</option>{{range .BOMMaterialCategories}}<option value="{{.ID}}">{{.Name}}</option>{{end}}</select></div>
+					<div class="field"><label for="bom-new-material-specification">规格</label><input id="bom-new-material-specification" name="new_material_specification" maxlength="500"></div>
+				</div>
+				<div id="bom-new-material-schema" aria-live="polite"></div>
+			</fieldset>
+			{{end}}
 
 			<div class="two fields">
 				<div class="required field">
@@ -142,6 +173,10 @@
 				</div>
 			</div>
 
+			<div class="field">
+				<label for="bom-estimated-unit-price">预估单价（CNY / 本行计量单位）</label>
+				<input id="bom-estimated-unit-price" name="estimated_unit_price" type="number" min="0.000001" step="0.000001" placeholder="没有有效询价时用于成本测算">
+			</div>
 			<div class="field">
 				<label for="bom-remark">备注</label>
 				<textarea name="remark" id="bom-remark" rows="2"></textarea>
@@ -242,7 +277,9 @@
 .odm-workspace-bom-empty > svg { margin-bottom: 6px; color: var(--color-text-light); }
 /* The shared modal helper moves dialogs to the body on open. */
 .modal-dialog.odm-workspace-bom-dialog { border-radius: 10px; }
-#bom-editor-modal { width: min(520px, 90vw); }
+#bom-editor-modal { width: min(650px, 90vw); }
+#bom-new-material { border: 0; padding: 0; margin: 0 0 14px; min-width: 0; }
+#bom-editor-modal [hidden] { display: none !important; }
 #bom-material-picker { width: min(800px, 90vw); }
 #bom-editor-modal .odm-workspace-bom-note, #bom-material-picker .odm-workspace-bom-search { margin: 0 0 12px; }
 #bom-material-picker .odm-workspace-bom-table { min-width: 620px; }

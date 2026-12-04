@@ -22,6 +22,7 @@ type BOM struct {
 	Quantity string `xorm:"DECIMAL(18,6) NOT NULL"`
 	Unit     string `xorm:"VARCHAR(30) NOT NULL"`
 	Remark   string `xorm:"TEXT"`
+	EstimatedUnitPrice string `xorm:"VARCHAR(24) NOT NULL DEFAULT ''"`
 
 	CreatedAt time.Time `xorm:"created"`
 	UpdatedAt time.Time `xorm:"updated"`

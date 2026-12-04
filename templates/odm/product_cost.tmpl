@@ -1,4 +1,5 @@
 {{$cost := .VersionCost}}
+{{if $cost.HasEstimates}}<div class="ui info message">BOM 含预估价，以下成本与售价仅供测算。正式发布仍须使用有效的实际询价。</div>{{end}}
 {{if $cost.Frozen}}<p class="text grey">发布审批中，价格档已锁定。</p>{{end}}
 {{if not $cost.Complete}}<p class="text grey">请先到「<a href="{{AppSubUrl}}/odm/products/{{.Product.ID}}?tab=bom&amp;version_id={{.CurrentVersionID}}">物料清单</a>」核对成本，再计算售价。</p>{{end}}
 

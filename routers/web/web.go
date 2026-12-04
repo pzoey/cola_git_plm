@@ -947,6 +947,7 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 	)
 
 	// BOM management
+	m.Get("/odm/products/{id}/bom/material-fields", reqSignIn, odm.ReqPerm("odm:product:bom-edit"), odm.ReqPerm("odm:product:material-add"), odm.BOMMaterialFields)
 	m.Post("/odm/products/{id}/bom/create",
 		reqSignIn,
 		odm.ReqPerm("odm:product:bom-edit"),
