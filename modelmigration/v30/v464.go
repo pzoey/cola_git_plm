@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"gitea.dev/modelmigration/base"
-	"gitea.dev/modules/util"
 
 	"xorm.io/xorm"
 )
@@ -28,36 +27,12 @@ type packingReturnV464 struct {
 
 func (packingReturnV464) TableName() string { return "odm_packing_return" }
 
-type packingUniqueCodeV464 struct {
-	CanonicalHash string `xorm:"CHAR(64) NOT NULL DEFAULT '' UNIQUE(packing_identity)"`
-}
-
-func (packingUniqueCodeV464) TableName() string { return "odm_packing_unit" }
-
 func NormalizeODMPackingCodes(ctx context.Context, x base.EngineMigration) error {
 	if _, err := x.SyncWithOptions(xorm.SyncOptions{IgnoreDropIndices: true}, new(packingReturnV464)); err != nil {
 		return err
 	}
-	var lastID int64
-	for {
-		var rows []packingProductCodeV463
-		if err := x.Context(ctx).Cols("id", "code", "canonical_hash").Where("id > ?", lastID).
-			Asc("id").Limit(1000).Find(&rows); err != nil {
-			return err
-		}
-		if len(rows) == 0 {
-			break
-		}
-		for _, row := range rows {
-			if _, hash := util.PackingCodeKey(row.Code); row.CanonicalHash != hash {
-				if _, err := x.Context(ctx).Exec("UPDATE odm_packing_unit SET canonical_hash = ? WHERE id = ?", hash, row.ID); err != nil {
-					return err
-				}
-			}
-			lastID = row.ID
-		}
-	}
-
+	// Raw-code identity does not need the old hash backfill or hash index.
+	// Only archive returned products; preserve every live record and code.
 	session := x.NewSession()
 	defer session.Close()
 	session.Context(ctx)
@@ -78,18 +53,5 @@ func NormalizeODMPackingCodes(ctx context.Context, x base.EngineMigration) error
 			AND id IN (SELECT id FROM odm_packing_return)`); err != nil {
 		return err
 	}
-	if err := session.Commit(); err != nil {
-		return err
-	}
-
-	// Existing live conflicts require physical reconciliation. Never choose
-	// between two boxes at startup. The scanner blocks such codes until fixed.
-	var duplicate struct{ CanonicalHash string }
-	found, err := x.Context(ctx).SQL(`SELECT canonical_hash FROM odm_packing_unit
-		GROUP BY canonical_hash HAVING COUNT(*) > 1`).Get(&duplicate)
-	if err != nil || found {
-		return err
-	}
-	_, err = x.SyncWithOptions(xorm.SyncOptions{IgnoreDropIndices: true}, new(packingUniqueCodeV464))
-	return err
+	return session.Commit()
 }
