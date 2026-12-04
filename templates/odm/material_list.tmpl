@@ -10,7 +10,7 @@
 			<h1 class="odm-page-head-title" id="odm-material-list-title">物料库</h1>
 		</div>
 		<div class="ui attached segment odm-page-head-desc">
-			<p class="odm-page-desc">查找物料资料，进入详情查看物料参与的产品及版本。</p>
+			<p class="odm-page-desc">查找物料及库存合计，进入详情查看库存明细和参与产品。</p>
 		</div>
 
 		<section class="odm-project-table-card" aria-labelledby="odm-material-results-title">
@@ -35,6 +35,7 @@
 											<td>
 												<a class="odm-project-name" href="{{AppSubUrl}}/odm/materials/{{$item.ID}}" title="{{$item.MaterialName}}">{{$item.MaterialName}}</a>
 												<code class="odm-project-code">{{$item.MaterialCode}}</code>
+												<div class="text grey tw-text-xs">库存：{{or $item.StockSummary "—"}}</div>
 											</td>
 										{{else if eq $c.Key "thumb"}}
 											<td class="odm-material-thumb-col">{{template "odm/material_thumb" dict "CoverID" $item.CoverID "Name" $item.MaterialName}}</td>

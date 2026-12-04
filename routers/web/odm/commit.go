@@ -261,6 +261,12 @@ func CommitWorkspace(ctx *context.Context) {
 	ctx.Data["MaterialMeasurements"] = measurement
 	ctx.Data["BOMLines"] = bomLines
 	ctx.Data["BOMRows"], ctx.Data["BOMPager"] = paginateList(ctx, "commit_workspace", "bom_page", bomLines)
+	if workspaceTab == "bom" {
+		if err := odm_service.AttachMaterialStockSummaries(ctx, ctx.Doer, materials); err != nil {
+			ctx.ServerErrorAuto(err)
+			return
+		}
+	}
 	ctx.Data["BOMMaterials"] = materials
 
 	drafts, err := odm_service.WorkspaceMaterialDrafts(workspace)

@@ -50,6 +50,7 @@ type Material struct {
 	CreatedAt time.Time `xorm:"created"`
 	UpdatedAt time.Time `xorm:"updated"`
 
+	StockSummary string `xorm:"-" json:"-"`
 	CategoryName string `xorm:"-"`
 	UnitLabel    string `xorm:"-" json:"-"`
 	SupplierName string `xorm:"-"`

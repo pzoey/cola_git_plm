@@ -32,6 +32,7 @@
 		<div class="ui attached segment odm-page-head-desc">
 			<div class="odm-detail-code"><code>{{.Material.MaterialCode}}</code></div>
 			<div class="odm-detail-meta">{{if .Material.CategoryName}}{{.Material.CategoryName}}{{else}}未分类{{end}} · 物料分类负责人：{{if and .MaterialCategoryOwner .MaterialCategoryOwner.Configured}}{{.MaterialCategoryOwner.DisplayName}}{{else}}待配置{{end}}</div>
+			<div class="odm-detail-meta" aria-label="库存概况">库存合计：<strong>{{or .Material.StockSummary "—"}}</strong></div>
 			<div class="odm-detail-meta" aria-label="询价概况">
 				<strong>询价概况</strong>
 				· 当前询价状态：<span class="ui basic label">{{.Material.InquiryStatusLabel}}</span>{{if ne .Material.Status "enabled"}} · <span class="ui basic label">已停用</span>{{end}}
@@ -42,6 +43,13 @@
 
 		<div class="odm-layout">
 			<div class="odm-layout-main">
+				<div class="ui top attached tabular menu">
+					<a class="{{if not .StockTab}}active {{end}}item" href="{{AppSubUrl}}/odm/materials/{{.Material.ID}}">概览</a>
+					<a class="{{if .StockTab}}active {{end}}item" href="{{AppSubUrl}}/odm/materials/{{.Material.ID}}?tab=stock">库存</a>
+				</div>
+				{{if .StockTab}}
+					{{template "odm/material_stock" .}}
+				{{else}}
 				<div class="ui segment odm-panel" id="album">
 					<div class="odm-panel-header">
 						<h3 class="odm-panel-title">相册</h3>
@@ -151,6 +159,7 @@
 					</div>
 					{{template "odm/components/list_pagination" (dict "Pager" .ParticipationPager "Label" "参与产品分页")}}
 				</div>
+				{{end}}
 			</div>
 
 			<aside class="odm-layout-side">

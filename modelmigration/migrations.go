@@ -539,6 +539,7 @@ func prepareMigrationTasks() []*migration {
 		newMigration(459, "Add ODM material quote price unit", v30.AddODMMaterialQuoteUnit),
 		newMigration(460, "Add ODM order lead and requested line delivery date", v30.AddODMOrderLeadAndExpectedDelivery),
 		newMigration(461, "Add ODM BOM estimated unit price", v30.AddODMBOMEstimatedUnitPrice),
+		newMigration(462, "Add ODM material stock balances", v30.AddODMMaterialStock),
 	}
 	return preparedMigrations
 }

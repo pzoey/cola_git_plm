@@ -263,7 +263,7 @@
 				{{if .InquiryBOM.Rows}}
 				<div class="odm-requirement-process-table-wrap">
 				<table class="ui very basic compact table">
-					<thead><tr><th>询价</th><th>配置版本</th><th>图片</th><th>物料</th><th>用量</th><th>物料询价状态</th></tr></thead>
+					<thead><tr><th>询价</th><th>配置版本</th><th>图片</th><th>物料</th><th>库存合计</th><th>用量</th><th>物料询价状态</th></tr></thead>
 					<tbody>
 					{{range .InquiryBOM.Rows}}
 						<tr>
@@ -271,6 +271,7 @@
 							<td>{{.VersionLabel}}</td>
 							<td>{{template "odm/material_thumb" dict "CoverID" .CoverID "Name" .MaterialName}}</td>
 							<td>{{if .MaterialName}}{{.MaterialName}}{{else}}物料 #{{.MaterialID}}{{end}}{{if .MaterialCode}}<div class="odm-project-new-help">{{.MaterialCode}}</div>{{end}}</td>
+							<td>{{or .StockSummary "—"}}</td>
 							<td>{{.Quantity}} {{.Unit}}</td>
 							<td>{{if .InquiryStatusLabel}}{{.InquiryStatusLabel}}{{else}}—{{end}}{{if .InquiryID}}<div class="odm-project-new-help">将关联已有询价单 <a href="{{AppSubUrl}}/odm/inquiries/{{.InquiryID}}">{{.InquiryCode}}</a></div>{{end}}</td>
 						</tr>

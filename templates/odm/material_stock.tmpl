@@ -1,0 +1,26 @@
+<section class="ui bottom attached segment odm-panel" aria-labelledby="material-stock-title">
+	<div class="odm-panel-header"><h2 class="odm-panel-title" id="material-stock-title">库存明细</h2></div>
+	<p class="text grey">按仓、库位、批次和存储单位展示现存量。不同单位分别汇总；不代表可用量。</p>
+	{{if .StockRows}}
+	<div class="odm-table-wrap">
+		<table class="ui very basic compact table">
+			<thead><tr><th scope="col">仓库</th><th scope="col">库位</th><th scope="col">批次号</th><th scope="col" class="right aligned">数量</th><th scope="col">存储单位</th><th scope="col">更新时间</th></tr></thead>
+			<tbody>
+			{{range .StockRows}}
+				<tr>
+					<td>{{if and .WarehouseName (ne .WarehouseName .WarehouseCode)}}{{.WarehouseName}} <span class="text grey">({{.WarehouseCode}})</span>{{else}}{{or .WarehouseCode "—"}}{{end}}</td>
+					<td>{{if and .LocationName (ne .LocationName .LocationCode)}}{{.LocationName}} {{if .LocationCode}}<span class="text grey">({{.LocationCode}})</span>{{end}}{{else}}{{or .LocationCode "—"}}{{end}}</td>
+					<td>{{or .LotNo "—"}}</td>
+					<td class="right aligned">{{.Quantity}}</td>
+					<td>{{or (index $.QuantityUnitLabels .StorageUnit) .StorageUnit}}</td>
+					<td>{{if not .UpdatedAt.IsZero}}{{DateUtils.AbsoluteShort .UpdatedAt}}{{else}}—{{end}}</td>
+				</tr>
+			{{end}}
+			</tbody>
+		</table>
+	</div>
+	{{template "odm/components/list_pagination" (dict "Pager" .StockPager "Label" "库存明细分页")}}
+	{{else}}
+		<div class="odm-empty"><div class="odm-empty-title">暂无库存记录</div><div class="odm-empty-desc">通过 SQL 导入库存后，明细会显示在这里。</div></div>
+	{{end}}
+</section>

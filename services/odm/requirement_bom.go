@@ -39,6 +39,7 @@ const requirementBOMMaxLines = 500
 
 // InquiryBOMRow is one BOM line offered on the requirement create page.
 type InquiryBOMRow struct {
+	StockSummary string
 	BOMID              int64
 	VersionID          int64
 	VersionLabel       string
@@ -122,6 +123,10 @@ func ListLeadInquiryBOM(ctx context.Context, doer *user_model.User, lead *odm_mo
 	if err := ResolveMaterialCovers(ctx, coverMaterials); err != nil {
 		return nil, err
 	}
+	stockSummaries, err := ListMaterialStockSummaries(ctx, doer, materialIDs)
+	if err != nil {
+		return nil, err
+	}
 	openInquiries, err := odm_model.FindProcessingMaterialInquiries(ctx, materialIDs)
 	if err != nil {
 		return nil, err
@@ -130,6 +135,7 @@ func ListLeadInquiryBOM(ctx context.Context, doer *user_model.User, lead *odm_mo
 		for _, line := range group.lines {
 			row := &InquiryBOMRow{
 				BOMID: line.ID, VersionID: group.version.ID, VersionLabel: productVersionLabel(group.version),
+				StockSummary: stockSummaries[line.MaterialID],
 				MaterialID: line.MaterialID, Quantity: line.Quantity, Unit: line.Unit,
 			}
 			if material := materials[line.MaterialID]; material != nil {

@@ -406,6 +406,14 @@ func RemoveMaterial(ctx context.Context, id int64) error {
 			}
 		}
 
+		stocked, err := db.GetEngine(txCtx).Where("material_id = ?", id).Exist(new(odm_model.MaterialStock))
+		if err != nil {
+			return err
+		}
+		if stocked {
+			return fmt.Errorf("物料有库存记录，不能删除，请停用物料")
+		}
+
 		for _, table := range []string{"odm_material_inquiry", "odm_material_attachment"} {
 			exists, err := db.GetEngine(txCtx).IsTableExist(table)
 			if err != nil {

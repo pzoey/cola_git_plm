@@ -42,6 +42,10 @@ func FrontMaterialList(ctx *context.Context) {
 		return
 	}
 
+	if err := odm_service.AttachMaterialStockSummaries(ctx, ctx.Doer, materials); err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
 	ctx.Data["Title"] = "物料库"
 	ctx.Data["Materials"] = materials
 	ctx.Data["Keyword"] = keyword
@@ -66,6 +70,27 @@ func FrontMaterialDetail(ctx *context.Context) {
 		return
 	}
 	assignListReturnURL(ctx, "/odm/materials", listReturnCookieMaterials)
+	if err := odm_service.AttachMaterialStockSummaries(ctx, ctx.Doer, []*odm_model.Material{material}); err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+	stockTab := ctx.FormTrim("tab") == "stock"
+	ctx.Data["StockTab"] = stockTab
+	if stockTab {
+		count, err := odm_service.CountMaterialStock(ctx, id)
+		if err != nil {
+			ctx.ServerErrorAuto(err)
+			return
+		}
+		size := resolveListPageSize(ctx, "material_detail")
+		pager := newListPager(ctx, "material_detail", "stock_page", count, listPageNum(ctx, "stock_page"), size)
+		rows, err := odm_service.ListMaterialStockPage(ctx, id, pager.Current, size)
+		if err != nil {
+			ctx.ServerErrorAuto(err)
+			return
+		}
+		ctx.Data["StockRows"], ctx.Data["StockPager"] = rows, pager
+	}
 	participations, err := odm_service.ListMaterialProductParticipations(ctx, ctx.Doer, material.ID)
 	if err != nil {
 		ctx.ServerErrorAuto(err)

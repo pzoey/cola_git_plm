@@ -211,6 +211,7 @@
 						<th scope="col">物料编码</th>
 						<th scope="col">物料名称</th>
 						<th scope="col">分类</th>
+						<th scope="col">库存合计</th>
 						<th scope="col">规格</th>
 						<th scope="col">单位</th>
 						<th scope="col" class="right aligned">操作</th>
@@ -229,6 +230,7 @@
 						<td><code>{{$material.MaterialCode}}</code></td>
 						<td>{{$material.MaterialName}}</td>
 						<td>{{$material.CategoryName}}</td>
+						<td>{{or $material.StockSummary "—"}}</td>
 						<td>{{$material.Specification}}</td>
 						<td>{{or (index $.MaterialMeasurements.UnitLabels $material.Unit) $material.Unit}}</td>
 						<td class="right aligned">
@@ -238,7 +240,7 @@
 					</tr>
 					{{end}}
 					<tr class="odm-workspace-bom-no-match">
-						<td colspan="7" class="center aligned text grey">没有匹配的物料，请更换搜索词。</td>
+						<td colspan="8" class="center aligned text grey">没有匹配的物料，请更换搜索词。</td>
 					</tr>
 				</tbody>
 			</table>
