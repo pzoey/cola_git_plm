@@ -46,13 +46,13 @@ type PackingTask struct {
 func (PackingTask) TableName() string { return "odm_packing_task" }
 
 // PackingUnit represents a pallet, outer box, inner box, or scanned product.
-// A returned product retains its parent and original code for traceability.
+// Returned products are kept in a separate audit table.
 type PackingUnit struct {
 	ID       int64  `xorm:"pk autoincr"`
 	Code     string `xorm:"VARCHAR(512) NOT NULL"`
 	CodeHash string `xorm:"CHAR(64) NOT NULL unique(code_return)"`
 
-	// CanonicalHash is only populated when the product payload contains scanner padding.
+	// CanonicalHash is the normalized code identity across all kinds and tasks.
 	CanonicalHash string `xorm:"CHAR(64) NOT NULL DEFAULT '' INDEX"`
 
 	// ReturnKey is zero for current records and the row ID for returned records.
@@ -75,7 +75,24 @@ type PackingUnit struct {
 
 func (PackingUnit) TableName() string { return "odm_packing_unit" }
 
+// PackingReturn preserves the original unit ID and the product return trail.
+type PackingReturn struct {
+	ID            int64     `xorm:"pk"`
+	Code          string    `xorm:"VARCHAR(512) NOT NULL"`
+	CanonicalHash string    `xorm:"CHAR(64) NOT NULL INDEX"`
+	TaskID        int64     `xorm:"NOT NULL INDEX"`
+	ParentID      int64     `xorm:"NOT NULL INDEX"`
+	CreatedAt     time.Time
+	PackedAt      time.Time
+	PackedBy      int64     `xorm:"NOT NULL DEFAULT 0"`
+	ReturnedAt    time.Time
+	ReturnedBy    int64     `xorm:"NOT NULL DEFAULT 0"`
+}
+
+func (PackingReturn) TableName() string { return "odm_packing_return" }
+
 func init() {
+	db.RegisterModel(new(PackingReturn))
 	db.RegisterModel(new(PackingSettings))
 	db.RegisterModel(new(PackingOrder))
 	db.RegisterModel(new(PackingTask))

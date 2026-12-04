@@ -1,20 +1,22 @@
--- Read-only check after migration 463. Stops neither scanning nor shipments.
--- Do not delete or mark a row returned before checking the physical cartons.
-SELECT COALESCE(NULLIF(canonical_hash, ''), code_hash) AS product_identity,
-       COUNT(*) AS active_records
+-- Read-only audit after migration 464. Check all types and all task IDs.
+SELECT canonical_hash, COUNT(*) AS record_count
 FROM odm_packing_unit
-WHERE kind = 'product' AND returned = FALSE AND parent_id > 0
-GROUP BY COALESCE(NULLIF(canonical_hash, ''), code_hash)
-HAVING COUNT(*) > 1
-ORDER BY active_records DESC, product_identity;
+GROUP BY canonical_hash
+HAVING COUNT(*) > 1;
 
--- Set the identity above to see the affected rows and cartons.
-SET @packing_product_identity = '';
-SELECT p.id AS product_record_id, p.task_id, p.parent_id AS inner_id,
-       b.code AS inner_code, p.packed_at, p.packed_by,
-       HEX(p.code) AS raw_scan_hex
-FROM odm_packing_unit p
-LEFT JOIN odm_packing_unit b ON b.id = p.parent_id
-WHERE p.kind = 'product' AND p.returned = FALSE AND p.parent_id > 0
-  AND COALESCE(NULLIF(p.canonical_hash, ''), p.code_hash) = @packing_product_identity
-ORDER BY p.packed_at, p.id;
+SELECT u.id, u.code, HEX(u.code) AS raw_scan_hex, u.code_hash, u.canonical_hash,
+       u.kind, u.task_id, u.parent_id, u.capacity,
+       (SELECT COUNT(*) FROM odm_packing_unit c WHERE c.parent_id = u.id) AS direct_children,
+       (SELECT COUNT(*) FROM odm_packing_return r WHERE r.parent_id = u.id) AS returned_children
+FROM odm_packing_unit u
+JOIN (
+    SELECT canonical_hash FROM odm_packing_unit GROUP BY canonical_hash HAVING COUNT(*) > 1
+) d ON d.canonical_hash = u.canonical_hash
+ORDER BY u.canonical_hash, u.id;
+
+-- If migration 464 found a conflict, it left all active rows intact and did
+-- not create the global unique index. When the operator has reconciled the
+-- physical cartons and the audit above returns no rows, run the statement
+-- below once (skip if SHOW INDEX already lists this key). If a collision
+-- remains, MySQL will reject the index without deleting any rows.
+-- ALTER TABLE odm_packing_unit ADD UNIQUE KEY UQE_odm_packing_unit_packing_identity (canonical_hash);

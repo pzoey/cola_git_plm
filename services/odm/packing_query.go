@@ -66,10 +66,17 @@ const packingRowFields = `
 	COALESCE(t.valid_from, o.valid_from, '') AS valid_from,
 	COALESCE(t.valid_to, o.valid_to, '') AS valid_to,
 	(SELECT COUNT(1) FROM odm_packing_unit c WHERE c.parent_id = u.id AND c.returned = FALSE) AS loaded,
-	(SELECT COUNT(1) FROM odm_packing_unit c WHERE c.parent_id = u.id) AS history
+	(SELECT COUNT(1) FROM odm_packing_unit c WHERE c.parent_id = u.id) +
+	(SELECT COUNT(1) FROM odm_packing_return r WHERE r.parent_id = u.id) AS history
 `
 const packingRowTables = `
-	FROM odm_packing_unit u
+	FROM (
+		SELECT id, task_id, code, kind, capacity, parent_id, created_at, packed_at, returned, returned_at
+		FROM odm_packing_unit
+		UNION ALL
+		SELECT id, task_id, code, 'product', 0, parent_id, created_at, packed_at, TRUE, returned_at
+		FROM odm_packing_return
+	) u
 	LEFT JOIN odm_packing_task t ON t.id = u.task_id
 	LEFT JOIN odm_packing_unit p ON p.id = u.parent_id
 	LEFT JOIN odm_packing_unit g ON g.id = p.parent_id

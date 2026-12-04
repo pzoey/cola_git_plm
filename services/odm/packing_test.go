@@ -6,6 +6,7 @@ package odm
 import (
 	"testing"
 
+	"gitea.dev/models/db"
 	odm_model "gitea.dev/models/odm"
 	"gitea.dev/models/unittest"
 
@@ -72,6 +73,9 @@ func TestPackingTraceability(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, product.Returned)
 	require.EqualValues(t, 2, product.ReturnedBy)
+	inMain, err := db.GetEngine(ctx).ID(product.ID).Exist(new(odm_model.PackingUnit))
+	require.NoError(t, err)
+	require.False(t, inMain)
 
 	row, err := PackingDetail(ctx, product.ID)
 	require.NoError(t, err)
@@ -194,4 +198,34 @@ func TestPackingProductCodeScannerPadding(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, second.ID, row.ParentID)
 	require.False(t, row.Returned)
+}
+
+func TestPackingContainerIdentity(t *testing.T) {
+	require.NoError(t, unittest.PrepareTestDatabase())
+	ctx := t.Context()
+	require.NoError(t, InitializePackingSettings(ctx))
+	task := &odm_model.PackingTask{
+		OrderNumber: "PO-DUP-BOX", ProductName: "Sample", Batch: "B1", Quantity: 2,
+		ValidFrom: "2026-12-03", ValidTo: "2028-12-03", InnerCapacity: 1, OuterCapacity: 1, PalletCapacity: 1,
+	}
+	require.NoError(t, SavePackingTask(ctx, task))
+	inner, err := OpenPackingContainer(ctx, PackingInner, "00146", task.ID)
+	require.NoError(t, err)
+	require.NoError(t, AddPackingChild(ctx, task.ID, inner.ID, 1, "PRODUCT-A"))
+	same, err := OpenPackingContainer(ctx, PackingInner, "\ufeff001\u200b46\r\n", task.ID)
+	require.NoError(t, err)
+	require.Equal(t, inner.ID, same.ID)
+	require.ErrorContains(t, AddPackingChild(ctx, task.ID, same.ID, 1, "PRODUCT-B"), "已装满")
+	_, err = OpenPackingContainer(ctx, PackingOuter, "00146", task.ID)
+	require.ErrorContains(t, err, "内箱")
+
+	// A production database may contain pre-migration rows with distinct raw hashes.
+	legacyCopy := *inner
+	legacyCopy.ID = 0
+	legacyCopy.CodeHash = "legacy-hash"
+	_, err = db.GetEngine(ctx).Insert(&legacyCopy)
+	require.NoError(t, err)
+	_, err = OpenPackingContainer(ctx, PackingInner, "00146", task.ID)
+	require.ErrorContains(t, err, "多条装箱记录")
+	require.ErrorContains(t, AddPackingChild(ctx, task.ID, legacyCopy.ID, 1, "PRODUCT-B"), "多条装箱记录")
 }
