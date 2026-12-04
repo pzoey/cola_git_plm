@@ -49,7 +49,7 @@ func (PackingTask) TableName() string { return "odm_packing_task" }
 // Returned products are kept in a separate audit table.
 type PackingUnit struct {
 	ID       int64  `xorm:"pk autoincr"`
-	Code     string `xorm:"VARCHAR(512) NOT NULL"`
+	Code     string `xorm:"VARCHAR(512) NOT NULL"` // original scanner-decoded payload; never store a normalized key here
 	CodeHash string `xorm:"CHAR(64) NOT NULL unique(code_return)"`
 
 	// CanonicalHash is the normalized code identity across all kinds and tasks.

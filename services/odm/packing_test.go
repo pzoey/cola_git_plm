@@ -209,12 +209,20 @@ func TestPackingContainerIdentity(t *testing.T) {
 		ValidFrom: "2026-12-03", ValidTo: "2028-12-03", InnerCapacity: 1, OuterCapacity: 1, PalletCapacity: 1,
 	}
 	require.NoError(t, SavePackingTask(ctx, task))
-	inner, err := OpenPackingContainer(ctx, PackingInner, "00146", task.ID)
+	rawInner := "\ufeff001\u200b46\r\n"
+	inner, err := OpenPackingContainer(ctx, PackingInner, rawInner, task.ID)
 	require.NoError(t, err)
 	require.NoError(t, AddPackingChild(ctx, task.ID, inner.ID, 1, "PRODUCT-A"))
-	same, err := OpenPackingContainer(ctx, PackingInner, "\ufeff001\u200b46\r\n", task.ID)
+	same, err := OpenPackingContainer(ctx, PackingInner, "00146", task.ID)
 	require.NoError(t, err)
 	require.Equal(t, inner.ID, same.ID)
+	require.Equal(t, rawInner, same.Code)
+	structured := "OUTER\x1d批次01"
+	outer, err := OpenPackingContainer(ctx, PackingOuter, structured, task.ID)
+	require.NoError(t, err)
+	row, err := PackingDetail(ctx, outer.ID)
+	require.NoError(t, err)
+	require.Equal(t, structured, row.OuterCode)
 	require.ErrorContains(t, AddPackingChild(ctx, task.ID, same.ID, 1, "PRODUCT-B"), "已装满")
 	_, err = OpenPackingContainer(ctx, PackingOuter, "00146", task.ID)
 	require.ErrorContains(t, err, "内箱")

@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"strings"
 	"time"
-	"unicode"
 	"unicode/utf8"
 
 	"gitea.dev/models/db"
@@ -216,24 +215,20 @@ func DeletePackingTask(ctx context.Context, id int64) error {
 	})
 }
 
-func packingCode(input string, product bool) (code, hash string, err error) {
+// The scanner-decoded text is the business payload, not its identity key.
+// Preserve it byte-for-byte regardless of the type of unit.
+func packingCode(input string) (raw, identityHash string, err error) {
 	if !utf8.ValidString(input) {
 		return "", "", packingError("扫码内容不是有效的 UTF-8 文本")
 	}
-	code, hash = util.PackingCodeKey(input)
-	if code == "" {
+	normalized, hash := util.PackingCodeKey(input)
+	if normalized == "" {
 		return "", "", packingError("没有读到编码，请重新扫码")
 	}
-	if !product && strings.ContainsFunc(code, unicode.IsControl) {
-		return "", "", packingError("容器编码不能包含控制字符")
-	}
-	if product {
-		code = input // Preserve the original product scan for tracing.
-	}
-	if utf8.RuneCountInString(code) > 512 {
+	if utf8.RuneCountInString(input) > 512 {
 		return "", "", packingError("扫码内容超过 512 个字符")
 	}
-	return code, hash, nil
+	return input, hash, nil
 }
 
 // Reject legacy conflicts instead of picking the empty duplicate of a full box.
@@ -276,7 +271,7 @@ func packingUnitByID(ctx context.Context, id int64) (*odm_model.PackingUnit, err
 }
 
 func LookupPackingUnit(ctx context.Context, taskID int64, input string) (*odm_model.PackingUnit, error) {
-	_, hash, err := packingCode(input, true)
+	_, hash, err := packingCode(input)
 	if err != nil {
 		return nil, err
 	}
@@ -312,7 +307,7 @@ func OpenPackingContainer(ctx context.Context, kind, input string, taskID int64)
 	if packingChildKind(kind) == "" {
 		return nil, packingError("请选择容器类型")
 	}
-	code, hash, err := packingCode(input, false)
+	code, hash, err := packingCode(input)
 	if err != nil {
 		return nil, err
 	}
@@ -369,7 +364,7 @@ func AddPackingChild(ctx context.Context, taskID, parentID, actorID int64, input
 		if kind == "" {
 			return packingError("产品码不能作为容器")
 		}
-		code, hash, err := packingCode(input, kind == PackingProduct)
+		code, hash, err := packingCode(input)
 		if err != nil {
 			return err
 		}
@@ -432,7 +427,7 @@ func ReturnPackingProduct(ctx context.Context, taskID, innerID, actorID, product
 			if err := ensureUniquePackingUnit(ctx, inner); err != nil {
 				return err
 			}
-			_, hash, codeErr := packingCode(input, true)
+			_, hash, codeErr := packingCode(input)
 			if codeErr != nil {
 				return codeErr
 			}
