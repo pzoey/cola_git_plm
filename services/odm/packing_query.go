@@ -10,6 +10,7 @@ import (
 
 	"gitea.dev/models/db"
 	odm_model "gitea.dev/models/odm"
+	"gitea.dev/modules/util"
 )
 
 type PackingRow struct {
@@ -35,6 +36,17 @@ type PackingRow struct {
 	ReturnedAt  time.Time
 	Loaded      int64
 	History     int64
+}
+
+// WithDisplayCodes makes a copy for text-only views such as XLSX exports.
+func (row PackingRow) WithDisplayCodes() PackingRow {
+	row.Code = util.PackingCodeDisplay(row.Code)
+	row.ParentCode = util.PackingCodeDisplay(row.ParentCode)
+	row.PalletCode = util.PackingCodeDisplay(row.PalletCode)
+	row.OuterCode = util.PackingCodeDisplay(row.OuterCode)
+	row.InnerCode = util.PackingCodeDisplay(row.InnerCode)
+	row.ProductCode = util.PackingCodeDisplay(row.ProductCode)
+	return row
 }
 
 func (row PackingRow) KindLabel() string { return PackingKindLabel(row.Kind) }

@@ -88,7 +88,7 @@
 		const full = !consumable && unit.Loaded >= unit.Capacity;
 		byID('title').textContent = mode === 'lookup' ? '查询' + labels[unit.Kind] :
 			mode === 'return' ? '内箱退货' : {inner: '扫码装货', outer: '扫码装箱', pallet: '扫码装板'}[unit.Kind];
-		byID('code').textContent = unit.Code;
+		byID('code').textContent = unit.DisplayCode ?? unit.Code;
 		byID('amounts').hidden = consumable;
 		byID('capacity').textContent = unit.Capacity;
 		byID('loaded').textContent = unit.Loaded;
@@ -100,7 +100,7 @@
 			: '登记 ' + timeText(unit.CreatedAt);
 		const parent = byID('parent');
 		parent.hidden = mode !== 'lookup' || !unit.ParentID;
-		parent.textContent = '上级 · ' + unit.ParentCode;
+		parent.textContent = '上级 · ' + (unit.DisplayParentCode ?? unit.ParentCode);
 		parent.onclick = () => navigate(unit.ParentID, 'lookup');
 		byID('items').hidden = consumable;
 		byID('list-title').textContent = childKind ? labels[childKind] + '清单' : '';
@@ -110,7 +110,7 @@
 			const item = document.createElement('li');
 			item.className = 'packing-line';
 			const code = mode === 'lookup' ? document.createElement('button') : document.createElement('strong');
-			code.textContent = row.Code;
+			code.textContent = row.DisplayCode ?? row.Code;
 			if (mode === 'lookup') {
 				code.className = 'packing-link';
 				code.type = 'button';

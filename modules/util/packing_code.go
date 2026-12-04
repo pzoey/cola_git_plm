@@ -31,3 +31,9 @@ func PackingCodeKey(code string) (normalized, hash string) {
 	}, code), unicode.IsSpace)
 	return normalized, fmt.Sprintf("%x", sha256.Sum256([]byte(normalized)))
 }
+
+// PackingCodeDisplay renders GS (ASCII 29) visibly on clients that replace
+// control characters with question marks. It is never used for persistence or matching.
+func PackingCodeDisplay(code string) string {
+	return strings.ReplaceAll(code, "\x1d", "[GS]")
+}

@@ -134,7 +134,7 @@ func PackingExport(ctx *context.Context) {
 	}
 	rows := make([]any, 0, len(items))
 	for _, row := range items {
-		rows = append(rows, row)
+		rows = append(rows, row.WithDisplayCodes())
 	}
 	data, err := odm_service.BuildListWorkbook("装箱记录", packingColumns, rows)
 	if err != nil {

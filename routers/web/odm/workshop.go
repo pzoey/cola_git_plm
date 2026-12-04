@@ -245,7 +245,20 @@ func workshopDetail(ctx *context.Context, taskID, id int64, mode string) {
 		workshopAPIError(ctx, err)
 		return
 	}
-	ctx.JSON(http.StatusOK, map[string]any{"unit": row, "children": children, "page": page, "pages": pages})
+	type workshopPackingView struct {
+		odm_service.PackingRow
+		DisplayCode       string
+		DisplayParentCode string
+	}
+	asView := func(row odm_service.PackingRow) workshopPackingView {
+		display := row.WithDisplayCodes()
+		return workshopPackingView{PackingRow: row, DisplayCode: display.Code, DisplayParentCode: display.ParentCode}
+	}
+	childViews := make([]workshopPackingView, 0, len(children))
+	for _, child := range children {
+		childViews = append(childViews, asView(child))
+	}
+	ctx.JSON(http.StatusOK, map[string]any{"unit": asView(*row), "children": childViews, "page": page, "pages": pages})
 }
 
 // ProductionAssistantNotFound answers an unknown「美源车间」path inside the
