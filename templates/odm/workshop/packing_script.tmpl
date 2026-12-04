@@ -191,12 +191,17 @@
 		try {
 			const code = await scan();
 			if (!code || sequence !== loadSequence) return;
-			if (params.action === 'load' && current?.kind === 'inner') {
-				// The decoded GS byte is required; [GS] is only a display label.
-				if ([...code].length < 22 || !code.includes('\x1d')) {
-					showFeedback('无效产品码：原码须至少 22 位，并包含 GS 分隔符。请重新扫码。', true);
-					return;
-				}
+			const expectedKind = params.action === 'open' ? params.kind :
+				params.action === 'load' ? childKinds[current?.kind] : undefined;
+			const length = [...code].length;
+			if ((expectedKind === 'inner' || expectedKind === 'outer') && length !== 20) {
+				showFeedback('无效' + labels[expectedKind] + '码：原码必须正好 20 位，当前 ' + length + ' 位。请重新扫码。', true);
+				return;
+			}
+			// The decoded GS byte is required; [GS] is only a display label.
+			if (expectedKind === 'product' && (length < 22 || !code.includes('\x1d'))) {
+				showFeedback('无效产品码：原码须至少 22 位，并包含 GS 分隔符。请重新扫码。', true);
+				return;
 			}
 			const data = await request('/scan', {...params, code});
 			if (sequence !== loadSequence) return;
