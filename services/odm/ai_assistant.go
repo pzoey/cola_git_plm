@@ -76,19 +76,22 @@ func aiLeadAccess(ctx context.Context, doer *user_model.User, leadID int64, cfg 
 	return lead, nil
 }
 
-func AIAssistantStatus(ctx context.Context, doer *user_model.User, leadID int64) (visible, followup bool, err error) {
+func AIAssistantStatus(ctx context.Context, doer *user_model.User, leadID int64) (visible, followup bool, reason string, err error) {
 	cfg, enabled, err := odm_model.GetAIAssistantSettings(ctx)
 	if err != nil || doer == nil || !enabled || !cfg.AllowsAccount(doer.ID) {
-		return false, false, err
+		return false, false, "", err
 	}
 	if leadID <= 0 {
-		return true, false, nil
+		return true, false, "此页暂无可用的 AI 操作。试用版仅支持在线索详情拟写跟进记录。", nil
+	}
+	if !cfg.Lead.Followup {
+		return true, false, "AI 助手已开通，但后台尚未启用线索的「新增跟进记录」动作。", nil
 	}
 	_, err = aiLeadAccess(ctx, doer, leadID, cfg, enabled)
 	if errors.Is(err, ErrAIAssistantForbidden) {
-		return true, false, nil
+		return true, false, "当前账号不能添加这条线索的跟进记录。可添加人员：线索负责人、所属机会点负责人及该团队成员。", nil
 	}
-	return true, err == nil, err
+	return true, err == nil, "", err
 }
 
 func validAIText(s string) bool {

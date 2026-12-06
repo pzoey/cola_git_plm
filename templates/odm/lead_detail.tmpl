@@ -240,7 +240,7 @@
 				<div class="ui bottom attached segment" id="lead-followups">
 					<section class="odm-requirement-panel">
 						<div class="odm-panel-header">
-							<div><h2 class="odm-panel-title">跟进记录</h2><div class="odm-project-panel-hint">供所属机会点团队同步消息，不改变线索的状态、阶段或转化概率。</div></div>
+							<div><h2 class="odm-panel-title">跟进记录</h2><div class="odm-project-panel-hint">供线索负责人和所属机会点团队同步消息，不改变线索的状态、阶段或转化概率。</div></div>
 						</div>
 						{{if .CanAddLeadFollowup}}
 						<form class="ui form odm-form odm-requirement-followup-form" method="post" action="{{AppSubUrl}}/odm/leads/{{.Lead.ID}}/followups">
@@ -250,6 +250,7 @@
 								<textarea id="odm-lead-followup-content" name="content" rows="4" required placeholder="记录客户反馈、沟通情况或想同步给团队的消息"></textarea>
 							</div>
 							<button class="ui primary button" type="submit">添加记录</button>
+							<button class="ui button" type="button" id="colaflow-ai-followup-shortcut" hidden>AI 拟写跟进</button>
 						</form>
 						{{end}}
 						<div class="tw-mt-4">

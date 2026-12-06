@@ -576,14 +576,21 @@ func updateLead(ctx context.Context, doer *user_model.User, id int64, input Lead
 }
 
 // CanAddLeadFollowup is the write policy for the shared notes of a lead.
-// A broad read scope or an administrator role does not create team membership.
+// The lead owner can add notes even if not listed on the opportunity team.
+// Broad read access alone does not grant permission to add notes.
 func CanAddLeadFollowup(ctx context.Context, doer *user_model.User, lead *odm_model.Lead) (bool, error) {
-	if doer == nil || doer.ID <= 0 || lead == nil || lead.ProjectID <= 0 {
+	if doer == nil || doer.ID <= 0 || lead == nil {
 		return false, nil
 	}
 	readable, err := CanReadLead(ctx, doer, lead)
 	if err != nil || !readable {
 		return false, err
+	}
+	if lead.OwnerID == doer.ID {
+		return true, nil
+	}
+	if lead.ProjectID <= 0 {
+		return false, nil
 	}
 	owner, err := db.GetEngine(ctx).ID(lead.ProjectID).Where("owner_id = ?", doer.ID).Exist(new(odm_model.Project))
 	if err != nil || owner {
@@ -607,7 +614,7 @@ func AppendLeadFollowup(ctx context.Context, doer *user_model.User, leadID int64
 		return err
 	}
 	if !allowed {
-		return fmt.Errorf("只有所属机会点的负责人和团队成员可以添加跟进记录")
+		return fmt.Errorf("只有线索负责人、所属机会点负责人及该团队成员可以添加跟进记录")
 	}
 	record := &odm_model.LeadFollowup{LeadID: lead.ID, Content: content, CreatedBy: doer.ID, ConversionRate: -1}
 	if _, err := db.GetEngine(ctx).Insert(record); err != nil {

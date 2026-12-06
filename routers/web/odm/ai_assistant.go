@@ -16,12 +16,12 @@ import (
 
 func AIAssistantStatus(ctx *context.Context) {
 	ctx.Resp.Header().Set("Cache-Control", "no-store")
-	visible, followup, err := odm_service.AIAssistantStatus(ctx, ctx.Doer, ctx.FormInt64("lead_id"))
+	visible, followup, reason, err := odm_service.AIAssistantStatus(ctx, ctx.Doer, ctx.FormInt64("lead_id"))
 	if err != nil {
 		assistantError(ctx, err)
 		return
 	}
-	ctx.JSON(http.StatusOK, map[string]bool{"visible": visible, "followup": followup})
+	ctx.JSON(http.StatusOK, map[string]any{"visible": visible, "followup": followup, "reason": reason})
 }
 
 func AIAssistantLeadPreview(ctx *context.Context) {

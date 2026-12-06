@@ -1,5 +1,5 @@
 <style>
-	.colaflow-ai-launch[hidden], .colaflow-ai-dialog [hidden] { display:none !important; }
+	.colaflow-ai-launch[hidden], #colaflow-ai-followup-shortcut[hidden], .colaflow-ai-dialog [hidden] { display:none !important; }
 	.colaflow-ai-launch { position:fixed; right:1rem; bottom:1rem; z-index:90; }
 	.colaflow-ai-dialog { width:min(28rem, calc(100% - 2rem)); max-height:90vh; border:1px solid var(--color-secondary); border-radius:12px; padding:1rem; color:var(--color-text); background:var(--color-body); }
 	.colaflow-ai-dialog::backdrop { background:rgba(0,0,0,.35); }
@@ -38,6 +38,8 @@
 <script nonce="{{ctx.CspScriptNonce}}" type="module">
 	const launch = document.getElementById('colaflow-ai-launch');
 	const dialog = document.getElementById('colaflow-ai-dialog');
+	const shortcut = document.getElementById('colaflow-ai-followup-shortcut');
+	let opener = launch;
 	const find = (name) => dialog.querySelector('[data-ai-' + name + ']');
 	const input = document.getElementById('colaflow-ai-message');
 	const form = dialog.querySelector('form');
@@ -77,9 +79,16 @@
 		launch.hidden = status.visible !== true;
 		find('unavailable').hidden = status.followup === true;
 		find('followup').hidden = status.followup !== true;
+		if (status.reason) find('unavailable').textContent = status.reason;
+		if (shortcut) shortcut.hidden = status.followup !== true;
 	}).catch(() => {});
 
-	launch.addEventListener('click', () => dialog.showModal());
+	function openFrom(button) {
+		opener = button;
+		dialog.showModal();
+	}
+	launch.addEventListener('click', () => openFrom(launch));
+	shortcut?.addEventListener('click', () => openFrom(shortcut));
 	find('close').addEventListener('click', () => dialog.close());
 	dialog.addEventListener('close', () => {
 		generation++;
@@ -88,7 +97,7 @@
 		input.value = '';
 		find('status').textContent = '';
 		find('view').hidden = true;
-		launch.focus();
+		opener.focus();
 	});
 	input.addEventListener('input', clearDraft);
 	find('cancel').addEventListener('click', () => {
