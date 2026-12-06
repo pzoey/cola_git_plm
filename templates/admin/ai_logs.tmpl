@@ -4,7 +4,7 @@
  <form class="ui form" method="get">
   <div class="fields">
    <div class="field"><label>业务场景</label><input name="scenario" value="{{.Scenario}}" placeholder="如 project_initial_review"></div>
-   <div class="field"><label>状态</label><select name="status"><option value="">全部</option><option value="pending" {{if eq .Status "pending"}}selected{{end}}>进行中</option><option value="success" {{if eq .Status "success"}}selected{{end}}>成功</option><option value="failed" {{if eq .Status "failed"}}selected{{end}}>失败</option></select></div>
+   <div class="field"><label>状态</label><select name="status"><option value="">全部</option><option value="pending" {{if eq .Status "pending"}}selected{{end}}>进行中</option><option value="success" {{if eq .Status "success"}}selected{{end}}>成功</option><option value="draft" {{if eq .Status "draft"}}selected{{end}}>已生成预览</option><option value="confirmed" {{if eq .Status "confirmed"}}selected{{end}}>已确认保存</option><option value="failed" {{if eq .Status "failed"}}selected{{end}}>失败</option></select></div>
    <div class="field"><label>筛选</label><button class="ui button" type="submit">查询</button></div>
   </div>
  </form>

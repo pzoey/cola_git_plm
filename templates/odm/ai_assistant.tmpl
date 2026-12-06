@@ -1,0 +1,152 @@
+<style>
+	.colaflow-ai-launch[hidden], .colaflow-ai-dialog [hidden] { display:none !important; }
+	.colaflow-ai-launch { position:fixed; right:1rem; bottom:1rem; z-index:90; }
+	.colaflow-ai-dialog { width:min(28rem, calc(100% - 2rem)); max-height:90vh; border:1px solid var(--color-secondary); border-radius:12px; padding:1rem; color:var(--color-text); background:var(--color-body); }
+	.colaflow-ai-dialog::backdrop { background:rgba(0,0,0,.35); }
+	.colaflow-ai-dialog header { display:flex; justify-content:space-between; align-items:center; gap:1rem; }
+	.colaflow-ai-dialog h2 { margin:0; }
+	.colaflow-ai-dialog .field { margin:.75rem 0; }
+	.colaflow-ai-dialog .ai-preview-content { white-space:pre-wrap; overflow-wrap:anywhere; max-height:12rem; overflow:auto; }
+</style>
+<button type="button" class="ui primary button colaflow-ai-launch" id="colaflow-ai-launch" data-ai-base="{{AppSubUrl}}/odm" hidden>AI 助手</button>
+<dialog class="colaflow-ai-dialog" aria-labelledby="colaflow-ai-title" id="colaflow-ai-dialog">
+	<header>
+		<h2 id="colaflow-ai-title">AI 助手</h2>
+		<button type="button" class="ui button" data-ai-close>关闭</button>
+	</header>
+	<p data-ai-unavailable>此页暂无可用的 AI 操作。试用版仅支持在线索详情添加跟进记录。</p>
+	<div data-ai-followup hidden>
+		<p>仅为当前线索拟写跟进。输入将发送给后台配置的 AI 服务，请勿粘贴敏感信息。</p>
+		<form class="ui form">
+			<div class="field">
+				<label for="colaflow-ai-message">跟进要点</label>
+				<textarea id="colaflow-ai-message" rows="3" required placeholder="例如：记录一下，客户确认先做两个色号。"></textarea>
+			</div>
+			<button type="submit" class="ui primary button" data-ai-generate>生成草稿</button>
+		</form>
+		<section data-ai-preview hidden>
+			<h3>预览：新增跟进记录</h3>
+			<p>线索：<strong data-ai-lead-name></strong></p>
+			<p class="ai-preview-content" data-ai-content></p>
+			<button type="button" class="ui primary button" data-ai-confirm>确认保存</button>
+			<button type="button" class="ui button" data-ai-cancel>丢弃草稿</button>
+		</section>
+		<p role="status" aria-live="polite" data-ai-status></p>
+		<a data-ai-view hidden>查看跟进记录</a>
+	</div>
+</dialog>
+<script nonce="{{ctx.CspScriptNonce}}" type="module">
+	const launch = document.getElementById('colaflow-ai-launch');
+	const dialog = document.getElementById('colaflow-ai-dialog');
+	const find = (name) => dialog.querySelector('[data-ai-' + name + ']');
+	const input = document.getElementById('colaflow-ai-message');
+	const form = dialog.querySelector('form');
+	const leadID = document.querySelector('[data-ai-lead-id]')?.dataset.aiLeadId;
+	const base = launch.dataset.aiBase;
+	const leadURL = leadID ? base + '/leads/' + encodeURIComponent(leadID) : '';
+	let token = '';
+	let generation = 0;
+	let busy = false;
+
+	async function request(path, data) {
+		const options = data === undefined ? {} : {
+			method: 'POST',
+			headers: {'Content-Type': 'application/json'},
+			body: JSON.stringify(data),
+		};
+		const response = await fetch(path, {...options, cache: 'no-store', credentials: 'same-origin'});
+		const result = await response.json().catch(() => ({}));
+		if (!response.ok || response.redirected) throw new Error(result.error || '操作未完成，请稍后重试');
+		return result;
+	}
+
+	function clearDraft() {
+		token = '';
+		find('preview').hidden = true;
+		find('content').textContent = '';
+		find('lead-name').textContent = '';
+	}
+
+	function setBusy(value) {
+		busy = value;
+		input.disabled = value;
+		for (const name of ['generate', 'confirm', 'cancel']) find(name).disabled = value;
+	}
+
+	request(base + '/ai-assistant/status' + (leadID ? '?lead_id=' + encodeURIComponent(leadID) : '')).then((status) => {
+		launch.hidden = status.visible !== true;
+		find('unavailable').hidden = status.followup === true;
+		find('followup').hidden = status.followup !== true;
+	}).catch(() => {});
+
+	launch.addEventListener('click', () => dialog.showModal());
+	find('close').addEventListener('click', () => dialog.close());
+	dialog.addEventListener('close', () => {
+		generation++;
+		clearDraft();
+		setBusy(false);
+		input.value = '';
+		find('status').textContent = '';
+		find('view').hidden = true;
+		launch.focus();
+	});
+	input.addEventListener('input', clearDraft);
+	find('cancel').addEventListener('click', () => {
+		clearDraft();
+		find('status').textContent = '草稿已丢弃，未保存。';
+		input.focus();
+	});
+
+	form.addEventListener('submit', async (event) => {
+		event.preventDefault();
+		if (busy || !leadURL || find('followup').hidden) return;
+		const message = input.value.trim();
+		if (!message || [...message].length > 2000) {
+			find('status').textContent = '请输入 1 到 2000 个字符的跟进要点';
+			return;
+		}
+		clearDraft();
+		find('view').hidden = true;
+		setBusy(true);
+		const current = ++generation;
+		find('status').textContent = '正在拟写…';
+		try {
+			const draft = await request(leadURL + '/ai-assistant/preview', {message});
+			if (!dialog.open || current !== generation) return;
+			if (!draft.token || !draft.content) throw new Error('没有生成跟进草稿');
+			token = draft.token;
+			find('content').textContent = draft.content;
+			find('lead-name').textContent = draft.lead_name;
+			find('preview').hidden = false;
+			find('status').textContent = '请核对正文。确认前不会写入跟进记录。';
+		} catch (error) {
+			if (current === generation) find('status').textContent = error.message;
+		} finally {
+			if (current === generation) setBusy(false);
+		}
+	});
+
+	find('confirm').addEventListener('click', async () => {
+		if (busy || !token || !leadURL) return;
+		setBusy(true);
+		const current = generation;
+		const draftToken = token;
+		clearDraft();
+		find('status').textContent = '正在保存…';
+		try {
+			const result = await request(leadURL + '/ai-assistant/confirm', {token: draftToken});
+			if (!dialog.open || current !== generation) return;
+			if (!result.saved) throw new Error('未收到保存确认');
+			input.value = '';
+			find('status').textContent = '跟进记录已保存。';
+		} catch (error) {
+			if (current === generation) find('status').textContent = error.message + '。如无法确认是否保存，请先查看跟进记录。';
+		} finally {
+			if (current === generation) {
+				find('view').href = leadURL + '?tab=followups';
+				find('view').hidden = false;
+				setBusy(false);
+			}
+		}
+	});
+</script>

@@ -600,6 +600,9 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 	m.Get("/odm/leads/new", reqSignIn, odm.ReqPerm("odm:lead:add"), odm.LeadNew)
 	m.Post("/odm/leads", reqSignIn, odm.ReqPerm("odm:lead:add"), odm.LeadCreate)
 	m.Get("/odm/leads/{id}", reqSignIn, odm.LeadDetail)
+	m.Get("/odm/ai-assistant/status", reqSignIn, odm.AIAssistantStatus)
+	m.Post("/odm/leads/{id}/ai-assistant/preview", reqSignIn, odm.AIAssistantLeadPreview)
+	m.Post("/odm/leads/{id}/ai-assistant/confirm", reqSignIn, odm.AIAssistantLeadConfirm)
 	m.Get("/odm/leads/{id}/edit", reqSignIn, odm.ReqPerm("odm:lead:edit"), odm.LeadEdit)
 	m.Post("/odm/leads/{id}/edit", reqSignIn, odm.ReqPerm("odm:lead:edit"), odm.LeadUpdate)
 	m.Post("/odm/leads/{id}/followups", reqSignIn, odm.LeadFollowupCreate)
@@ -1359,6 +1362,7 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 			m.Get("/settings", admin.ConfigSettings)
 			m.Get("/ai", admin.AIServiceSettings)
 			m.Post("/ai", admin.SaveAIServiceSettings)
+			m.Post("/ai/assistant", admin.SaveAIAssistantSettings)
 		})
 
 		m.Group("/monitor", func() {

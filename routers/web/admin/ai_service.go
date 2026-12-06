@@ -13,6 +13,7 @@ func AIServiceSettings(ctx *context.Context){
  ctx.Data["Title"]="AI 服务设置";ctx.Data["PageIsAdminAIService"]=true
  cfg.APIKey="" // Never expose decrypted credentials to the template.
  ctx.Data["AIService"]=cfg
+ if err:=loadAIAssistantSettings(ctx);err!=nil{ctx.ServerErrorAuto(err);return}
  ctx.HTML(http.StatusOK,templates.TplName("admin/ai_service_settings"))
 }
 func SaveAIServiceSettings(ctx *context.Context){

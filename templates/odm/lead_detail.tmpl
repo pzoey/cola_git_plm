@@ -2,7 +2,7 @@
 {{template "odm/components/form_style" .}}
 {{template "odm/components/page_header" .}}
 
-<div role="main" aria-label="线索详情" class="page-content odm-page odm-project-detail-page odm-compact-detail odm-lead-detail-page">
+<div role="main" aria-label="线索详情" data-ai-lead-id="{{.Lead.ID}}" class="page-content odm-page odm-project-detail-page odm-compact-detail odm-lead-detail-page">
 	<div class="ui container">
 		{{template "base/alert" .}}
 

@@ -9,5 +9,25 @@
   <div class="field"><div class="ui checkbox"><input type="checkbox" name="enabled" {{if .AIService.Enabled}}checked{{end}}><label>启用 AI 服务</label></div></div>
   <button class="ui primary button" type="submit">保存设置</button>
  </form>
+ <div class="ui divider"></div>
+ <h2>AI 助手试用设置</h2>
+ <form class="ui form" method="post" action="{{AppSubUrl}}/-/admin/config/ai/assistant">{{.CsrfTokenHtml}}
+  <div class="field">
+   <label for="ai-assistant-accounts">已开通试用的用户 ID</label>
+   <input id="ai-assistant-accounts" name="account_ids" value="{{.AIAssistantAccounts}}" maxlength="8192" placeholder="如：2, 15">
+   <small>填写站点管理中用户的数字 ID，用逗号或空格分隔；留空不开放。仍须启用上方 AI 服务。</small>
+  </div>
+  <h3>业务对象：线索</h3>
+  <div class="grouped fields">
+   <label>允许的动作</label>
+   <div class="field"><label><input type="checkbox" name="lead_followup" {{if .AIAssistant.Lead.Followup}}checked{{end}}> 新增跟进记录（必须预览并确认）</label></div>
+  </div>
+  <div class="grouped fields">
+   <label>允许发给模型的页面字段（默认不勾选）</label>
+   <div class="field"><label><input type="checkbox" name="lead_share_name" {{if .AIAssistant.Lead.ShareName}}checked{{end}}> 线索名称</label></div>
+   <div class="field"><label><input type="checkbox" name="lead_share_status" {{if .AIAssistant.Lead.ShareStatus}}checked{{end}}> 线索状态</label></div>
+  </div>
+  <button class="ui primary button" type="submit">保存助手设置</button>
+ </form>
 </div>
 {{template "admin/layout_footer" .}}
