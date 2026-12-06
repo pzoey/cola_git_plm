@@ -17,7 +17,11 @@
  <h3>SQL 查询依据 / 查询方法</h3><pre class="odm-pre">{{.AILog.QueryManifest}}</pre>
  <h3>输入数据快照</h3><pre class="odm-pre">{{.AILog.InputSnapshot}}</pre>
  <h3>请求内容（不含密钥）</h3><pre class="odm-pre">{{.AILog.RequestPayload}}</pre>
- <h3>AI 评审结果</h3><pre class="odm-pre">{{.AILog.ResultText}}</pre>
+ {{with .AIUsage}}
+ <h3>网关返回的用量</h3>
+ <p>输入：{{if .Prompt}}{{.Prompt}}{{else}}未返回{{end}} · 输出：{{if .Completion}}{{.Completion}}{{else}}未返回{{end}} · 总计：{{if .Total}}{{.Total}}{{else}}未返回{{end}}</p>
+ {{else}}<p>网关未提供可读取的 token 用量。</p>{{end}}
+ <h3>AI 结果</h3><pre class="odm-pre">{{.AILog.ResultText}}</pre>
  <h3>原始响应</h3><pre class="odm-pre">{{.AILog.ResponsePayload}}</pre>
  {{if .AILog.ErrorMessage}}<h3>错误信息</h3><pre class="odm-pre">{{.AILog.ErrorMessage}}</pre>{{end}}
 </div>

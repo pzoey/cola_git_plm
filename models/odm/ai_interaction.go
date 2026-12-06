@@ -45,12 +45,19 @@ func UpdateAIInteraction(ctx context.Context,item *AIInteraction) error {
  _,err:=db.GetEngine(ctx).ID(item.ID).AllCols().Update(item);return err
 }
 
-func ListAIInteractions(ctx context.Context, scenario,status string,page,pageSize int)([]*AIInteraction,int64,error){
+func ListAIInteractions(ctx context.Context, scenario, status string, page, pageSize int) ([]*AIInteraction, int64, error) {
+	return ListAIInteractionsByInitiator(ctx, scenario, status, 0, page, pageSize)
+}
+
+func ListAIInteractionsByInitiator(ctx context.Context, scenario, status string, initiatorID int64, page, pageSize int) ([]*AIInteraction, int64, error) {
  if page<1{page=1};if pageSize<1||pageSize>100{pageSize=30}
  query:=func()*xorm.Session{
   q:=db.GetEngine(ctx).Table("odm_ai_interaction")
   if scenario!=""{q=q.Where("scenario = ?",scenario)}
   if status!=""{q=q.Where("status = ?",status)}
+  if initiatorID > 0 {
+   q = q.Where("initiator_id = ?", initiatorID)
+  }
   return q
  }
  total,err:=query().Count(new(AIInteraction));if err!=nil{return nil,0,err}

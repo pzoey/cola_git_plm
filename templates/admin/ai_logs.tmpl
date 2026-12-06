@@ -5,12 +5,13 @@
   <div class="fields">
    <div class="field"><label>业务场景</label><input name="scenario" value="{{.Scenario}}" placeholder="如 project_initial_review"></div>
    <div class="field"><label>状态</label><select name="status"><option value="">全部</option><option value="pending" {{if eq .Status "pending"}}selected{{end}}>进行中</option><option value="success" {{if eq .Status "success"}}selected{{end}}>成功</option><option value="draft" {{if eq .Status "draft"}}selected{{end}}>已生成预览</option><option value="confirmed" {{if eq .Status "confirmed"}}selected{{end}}>已确认保存</option><option value="failed" {{if eq .Status "failed"}}selected{{end}}>失败</option></select></div>
+   <div class="field"><label>发起人 ID</label><input type="number" min="1" name="initiator_id" value="{{.InitiatorID}}"></div>
    <div class="field"><label>筛选</label><button class="ui button" type="submit">查询</button></div>
   </div>
  </form>
  <table class="ui celled table"><thead><tr><th>ID</th><th>时间</th><th>事项</th><th>业务对象</th><th>发起人ID</th><th>模型</th><th>状态</th><th>耗时</th></tr></thead><tbody>
  {{range .AILogs}}<tr><td><a href="{{AppSubUrl}}/-/admin/monitor/ai_logs/{{.ID}}">{{.ID}}</a></td><td>{{.CreatedAt.Format "2006-01-02 15:04:05"}}</td><td>{{.Scenario}}</td><td>{{.BusinessType}} #{{.BusinessID}}</td><td>{{.InitiatorID}}</td><td>{{.ModelName}}</td><td>{{.Status}}</td><td>{{.DurationMS}} ms</td></tr>{{else}}<tr><td colspan="8">暂无记录</td></tr>{{end}}
  </tbody></table>
- <div class="tw-flex tw-gap-3"><span>共 {{.Total}} 条</span>{{if gt .PageNumber 1}}<a href="?page={{.PrevPage}}">上一页</a>{{end}}{{if .HasNext}}<a href="?page={{.NextPage}}">下一页</a>{{end}}</div>
+ <div class="tw-flex tw-gap-3"><span>共 {{.Total}} 条</span>{{if gt .PageNumber 1}}<a href="?page={{.PrevPage}}&amp;scenario={{.Scenario}}&amp;status={{.Status}}&amp;initiator_id={{.InitiatorID}}">上一页</a>{{end}}{{if .HasNext}}<a href="?page={{.NextPage}}&amp;scenario={{.Scenario}}&amp;status={{.Status}}&amp;initiator_id={{.InitiatorID}}">下一页</a>{{end}}</div>
 </div>
 {{template "admin/layout_footer" .}}

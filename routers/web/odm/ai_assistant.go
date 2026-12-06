@@ -70,8 +70,10 @@ func assistantError(ctx *context.Context, err error) {
 	switch {
 	case errors.Is(err, odm_service.ErrAIAssistantForbidden):
 		status, message = http.StatusForbidden, err.Error()
-	case errors.Is(err, odm_service.ErrAIAssistantInput), errors.Is(err, odm_service.ErrAIAssistantNoDraft):
+	case errors.Is(err, odm_service.ErrAIAssistantInput):
 		status, message = http.StatusUnprocessableEntity, err.Error()
+	case errors.Is(err, odm_service.ErrAIAssistantNoDraft):
+		status, message = http.StatusUnprocessableEntity, "未生成有效草稿。可补充跟进要点；详细原因见站点管理的 AI 日志。"
 	case errors.Is(err, odm_service.ErrAIAssistantDraftExpired):
 		status, message = http.StatusConflict, err.Error()
 	case errors.Is(err, odm_service.ErrAIAssistantBusy):
