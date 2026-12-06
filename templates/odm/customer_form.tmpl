@@ -24,7 +24,7 @@
 		{{template "odm/components/form_alerts" (dict "Error" .ErrorMsg)}}
 
 		<section class="odm-customer-form-card">
-			<form class="ui form" method="post" action="{{if .Customer}}{{AppSubUrl}}/odm/customers/{{.Customer.ID}}/edit{{else}}{{AppSubUrl}}/odm/customers/new{{end}}">
+			<form data-ai-form-title="客户" class="ui form" method="post" action="{{if .Customer}}{{AppSubUrl}}/odm/customers/{{.Customer.ID}}/edit{{else}}{{AppSubUrl}}/odm/customers/new{{end}}">
 				{{.CsrfTokenHtml}}
 				{{if not .Customer}}<input type="hidden" name="submit_token" value="{{.ApprovalSubmitToken}}">{{end}}
 

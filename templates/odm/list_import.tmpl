@@ -17,7 +17,7 @@
 				<li>上传后直接导入有效行；有问题的行不导入，并在下方列出原因。导入只新增记录，编码已存在的行不会覆盖原资料。</li>
 				{{range .Import.Notes}}<li>{{.}}</li>{{end}}
 			</ol>
-			<form class="ui form odm-form" method="post" action="{{.ImportActionURL}}" enctype="multipart/form-data">
+			<form class="ui form odm-form" method="post" action="{{.ImportActionURL}}" enctype="multipart/form-data" data-ai-import-title="{{.Import.Title}}">
 				{{.CsrfTokenHtml}}
 				<div class="required field">
 					<label for="odm-import-file">Excel 文件（.xlsx）</label>

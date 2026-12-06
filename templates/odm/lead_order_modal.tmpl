@@ -3,7 +3,7 @@
 		<div><h2 id="lead-order-entry-title" class="odm-panel-title">录入订单</h2><div class="text grey">线索：{{.Lead.Name}} · 客户：{{.Lead.CustomerName}}</div></div>
 		<button type="button" class="ui basic icon button" data-close-lead-order aria-label="关闭">×</button>
 	</div>
-	<form class="ui form" method="post" action="{{AppSubUrl}}/odm/leads/{{.Lead.ID}}/orders">
+	<form data-ai-form-title="订单单头" class="ui form" method="post" action="{{AppSubUrl}}/odm/leads/{{.Lead.ID}}/orders">
 		{{.CsrfTokenHtml}}
 		{{if .LeadOrderError}}<div class="ui error message" role="alert">{{.LeadOrderError}}</div>{{end}}
 		<h3>单头</h3>

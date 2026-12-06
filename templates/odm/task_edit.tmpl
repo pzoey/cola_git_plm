@@ -19,7 +19,7 @@
         <strong>编辑任务信息</strong>
         <span>标有 * 的字段为必填项；保存后返回当前任务详情。</span>
       </div>
-      <form class="ui form odm-task-edit-form" method="post" action="{{AppSubUrl}}/odm/tasks/{{.Task.ID}}">
+      <form data-ai-form-title="工作任务" class="ui form odm-task-edit-form" method="post" action="{{AppSubUrl}}/odm/tasks/{{.Task.ID}}">
         {{template "odm/task_form_fields" .}}
         <div class="odm-task-edit-note">已归属的机会点为只读信息。可调整关联线索、产品和产品版本；从线索带入的产品版本可按需要修改。</div>
         <div class="odm-task-edit-actions">

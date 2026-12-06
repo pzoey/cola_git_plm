@@ -17,7 +17,7 @@
 
 		<div class="ui segment odm-panel odm-task-create-panel">
 			<div class="odm-task-create-intro"><strong>填写任务信息</strong><span>标有 * 的字段为必填项；提交后先进入工作任务审批；审批通过后为「计划中」，可继续调整处理人和时间，确认后在任务详情或工作事项详情中正式下达。</span></div>
-			<form class="ui form odm-task-create-form" method="post" action="{{AppSubUrl}}/odm/tasks">
+			<form data-ai-form-title="工作任务" class="ui form odm-task-create-form" method="post" action="{{AppSubUrl}}/odm/tasks">
 				{{template "odm/task_form_fields" .}}
 				{{template "odm/components/person_picker_dialog" (dict "ID" "odm-task-new-assignee" "Label" "处理人" "FieldName" "assignee_name" "ByName" true "Single" true "Required" true "SelectedName" .DefaultAssignee)}}
 				<div class="tw-flex tw-justify-end tw-gap-2 odm-task-create-actions">

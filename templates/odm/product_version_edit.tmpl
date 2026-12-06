@@ -12,7 +12,7 @@
 		<div class="ui attached segment odm-page-head-desc">
 			<p class="odm-page-desc">{{.Product.ProductName}} · {{.Version.VersionCode}}</p>
 		</div>
-		<form class="ui form odm-project-new-form" method="post" action="{{AppSubUrl}}/odm/products/{{.Product.ID}}/versions/{{.Version.ID}}/edit">
+		<form data-ai-form-title="产品版本" class="ui form odm-project-new-form" method="post" action="{{AppSubUrl}}/odm/products/{{.Product.ID}}/versions/{{.Version.ID}}/edit">
 			{{.CsrfTokenHtml}}
 			<section class="odm-project-new-card">
 				<div class="field"><label>版本编码</label><input value="{{.Version.VersionCode}}" readonly></div>

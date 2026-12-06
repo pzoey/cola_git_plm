@@ -56,11 +56,22 @@ func SaveAIAssistantSettings(ctx context.Context, cfg AIAssistantSettings) error
 // ClaimAILeadDraft is called in the same transaction as the business write.
 // Record a status change only; the signed preview is not logged here.
 func ClaimAILeadDraft(ctx context.Context, id, leadID, authorID int64, scenario string) (bool, error) {
+	return ClaimAIDraft(ctx, id, "lead", leadID, authorID, scenario, "confirmed")
+}
+
+func ClaimAIDraft(ctx context.Context, id int64, businessType string, businessID, authorID int64, scenario, newStatus string) (bool, error) {
 	result, err := db.GetEngine(ctx).Exec("UPDATE odm_ai_interaction SET status = ? WHERE id = ? AND business_type = ? AND business_id = ? AND initiator_id = ? AND scenario = ? AND status = ?",
-		"confirmed", id, "lead", leadID, authorID, scenario, "draft")
+		newStatus, id, businessType, businessID, authorID, scenario, "draft")
 	if err != nil {
 		return false, err
 	}
 	n, err := result.RowsAffected()
 	return n == 1, err
+}
+
+// FinishAIImportAudit records the real importer outcome separately from the model's draft.
+func FinishAIImportAudit(ctx context.Context, id, actor int64, status, summary string) error {
+	_, err := db.GetEngine(ctx).Exec("UPDATE odm_ai_interaction SET status = ?, query_manifest = ? WHERE id = ? AND initiator_id = ? AND scenario = ? AND status = ?",
+		status, summary, id, actor, "assistant_batch_import", "import_started")
+	return err
 }

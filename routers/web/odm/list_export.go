@@ -5,12 +5,14 @@ package odm
 
 import (
 	"bytes"
+	stdcontext "context"
 	"errors"
 	"fmt"
 	"net/http"
 	"time"
 
 	odm_model "gitea.dev/models/odm"
+	"gitea.dev/modules/log"
 	"gitea.dev/modules/setting"
 	"gitea.dev/modules/templates"
 	"gitea.dev/services/context"
@@ -375,6 +377,22 @@ func runListImport(spec func(*context.Context) *listImport) func(*context.Contex
 	return func(ctx *context.Context) {
 		s := spec(ctx)
 		ctx.Req.Body = http.MaxBytesReader(ctx.Resp, ctx.Req.Body, odm_service.ImportMaxBytes+(1<<20))
+		// AI uses the same authorized route and importer as a template upload.
+		if err := ctx.Req.ParseForm(); err != nil {
+			ctx.Flash.Error("导入请求无法读取", true)
+			renderListImport(ctx, s, nil)
+			return
+		}
+		if token := ctx.Req.PostForm.Get("ai_import_token"); token != "" {
+			data, auditID, err := odm_service.ConfirmAIImport(ctx, ctx.Doer.ID, s.ListPath, token, s.Title, s.Fields)
+			if err != nil {
+				ctx.Flash.Error(err.Error(), true)
+				renderListImport(ctx, s, nil)
+				return
+			}
+			finishListImport(ctx, s, data, auditID)
+			return
+		}
 		file, header, err := ctx.Req.FormFile("file")
 		if err != nil {
 			ctx.Flash.Error("请选择不超过 5 MB 的 .xlsx 文件", true)
@@ -393,24 +411,41 @@ func runListImport(spec func(*context.Context) *listImport) func(*context.Contex
 			renderListImport(ctx, s, nil)
 			return
 		}
-		result, err := s.Run(ctx, bytes.NewReader(buf.Bytes()))
-		if err != nil {
-			ctx.Flash.Error(err.Error(), true)
-			renderListImport(ctx, s, nil)
-			return
-		}
-		renderListImport(ctx, s, result)
+		finishListImport(ctx, s, buf.Bytes(), 0)
 	}
+}
+
+func finishListImport(ctx *context.Context, s *listImport, data []byte, auditID int64) {
+	result, err := s.Run(ctx, bytes.NewReader(data))
+	if auditID > 0 {
+		status, summary := "confirmed", ""
+		if err != nil { status, summary = "failed", "导入服务未返回结果，请核对业务记录" }
+		if result != nil { summary = fmt.Sprintf("导入 %d/%d 条，待审批 %d 条，未导入 %d 条", result.Created, result.Total, result.Pending, len(result.Errors)) }
+		auditCtx, cancel := stdcontext.WithTimeout(stdcontext.WithoutCancel(ctx), 5*time.Second)
+		defer cancel()
+		if auditErr := odm_model.FinishAIImportAudit(auditCtx, auditID, ctx.Doer.ID, status, summary); auditErr != nil {
+			log.Warn("Could not finish AI import audit %d: %v", auditID, auditErr)
+		}
+	}
+	if err != nil {
+		ctx.Flash.Error(err.Error(), true)
+		renderListImport(ctx, s, nil)
+		return
+	}
+	renderListImport(ctx, s, result)
 }
 
 var (
 	CustomerImportPage     = showListImport(customerImport)
 	CustomerImportTemplate = listImportTemplate(customerImport)
 	CustomerImportRun      = runListImport(customerImport)
+	CustomerAIImportPreview = aiListImportPreview(customerImport)
 	SupplierImportPage     = showListImport(supplierImport)
 	SupplierImportTemplate = listImportTemplate(supplierImport)
 	SupplierImportRun      = runListImport(supplierImport)
+	SupplierAIImportPreview = aiListImportPreview(supplierImport)
 	MaterialImportPage     = showListImport(materialImport)
 	MaterialImportTemplate = listImportTemplate(materialImport)
 	MaterialImportRun      = runListImport(materialImport)
+	MaterialAIImportPreview = aiListImportPreview(materialImport)
 )

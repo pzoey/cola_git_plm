@@ -1,0 +1,194 @@
+function initFormAssistant(dialog, base) {
+	const panel = dialog.querySelector('[data-ai-form-panel]');
+	const select = (key) => panel.querySelector('[data-form-' + key + ']');
+	const source = select('input');
+	const preview = select('preview');
+	const status = select('message');
+	const grid = select('grid');
+	const confirm = select('confirm');
+	let target, mode, staged, serial = 0, inFlight = false;
+
+	const visible = (el) => el.isConnected && el.getClientRects().length > 0 &&
+		getComputedStyle(el).visibility === 'visible' && !el.closest('[hidden], [aria-hidden="true"]');
+	const dropdown = (el) => el.type === 'select-one' ? el.closest('.ui.dropdown:not(select)') : null;
+	const visibleControl = (el) => visible(el) || Boolean(dropdown(el) && visible(dropdown(el)));
+	const label = (el) => (el.labels?.[0]?.textContent || el.getAttribute('aria-label') ||
+		el.closest('.field')?.querySelector('label')?.textContent || '').trim();
+	const risky = /^(?:_csrf|id|code_id|submit_token|redirect_to|status|project_status|product_status|order_status|business_stage|conversion_rate|close_reason|payment_status|nature|source_type|category|goods_source|item_type|action|return_to)$|(?:^|[_.])(?:owner|assignee|reviewer|permission|role|member|team|approval|relation|parent|repo|secret|password|token)(?:[_.]|$)|(?:^|_)ids?(?:$|[_.])/i;
+
+	function formFields(form) {
+		const map = new Map();
+		const duplicates = new Set();
+		for (const el of form.elements) {
+			if (!el.matches('input, textarea, select') || !el.name || risky.test(el.name) ||
+				el.name.startsWith('process.') || el.name.endsWith('[]') || el.disabled || el.readOnly ||
+				el.multiple || !visibleControl(el) || !['text','number','date','datetime-local','url','email','tel','textarea','select-one'].includes(el.type)) continue;
+			const name = el.name;
+			if (form.dataset.aiFormTitle === '订单单头' && ['quantity','expected_delivery','product','item_type','goods_source'].includes(name)) continue;
+			// Use names only as stable keys, never as selectors or executable input.
+			if (el.matches('[data-odm-autosubmit], [data-person-picker-select], [data-requirement-category]')) continue;
+			if (name.length > 100 || !/^[A-Za-z0-9_.-]+$/.test(name)) continue;
+			if (map.has(name)) { duplicates.add(name); continue; }
+			const title = label(el);
+			if (!title || title.length > 70) continue;
+			const field = {key:name, label:title, kind:el.type === 'select-one' ? 'select' : el.type, required:el.required};
+			if (field.kind === 'select') {
+				const choices = [...el.options].filter((o) => o.value && !o.disabled && !o.closest('optgroup[disabled]'));
+				if (!choices.length || choices.length > 80) continue;
+				field.options = choices.map((o) => ({value:o.value, label:o.text.trim().slice(0, 70)}));
+			}
+			map.set(name, {field, el, old:el.value});
+		}
+		for (const key of duplicates) map.delete(key);
+		return map;
+	}
+
+	function resetPreview() {
+		staged = null;
+		preview.hidden = true;
+		grid.replaceChildren();
+		confirm.hidden = true;
+	}
+	function resetSource() {
+		serial++;
+		inFlight = false;
+		select('generate').disabled = false;
+		source.reset();
+		resetPreview();
+		status.textContent = '';
+	}
+	function addCell(row, tag, value) {
+		const cell = document.createElement(tag);
+		cell.textContent = value;
+		row.append(cell);
+	}
+	function showPreview(reply, snapshot) {
+		const head = grid.createTHead().insertRow();
+		const body = grid.createTBody();
+		if (mode === 'single') {
+			for (const h of ['字段', '目前值', '拟填写']) addCell(head, 'th', h);
+			for (const [key, value] of Object.entries(reply.rows[0])) {
+				if (!value || !snapshot.has(key)) continue;
+				const {field, old} = snapshot.get(key);
+				const display = (v) => field.options?.find((o) => o.value === v)?.label || v;
+				const row = body.insertRow();
+				addCell(row,'td',field.label);addCell(row,'td',display(old));addCell(row,'td',display(value));
+			}
+		} else {
+			const cols = Object.keys(Object.assign({}, ...reply.rows));
+			addCell(head,'th','行');
+			for (const col of cols) addCell(head,'th',reply.labels?.[col] || col);
+			reply.rows.forEach((values,index) => {
+				const row = body.insertRow();
+				addCell(row,'td',String(index+1));
+				for (const col of cols) addCell(row,'td',values[col] || '');
+			});
+		}
+		staged = {reply,snapshot};
+		preview.hidden = false;
+		confirm.hidden = mode === 'batch' ? !reply.token : !body.rows.length;
+		status.textContent = [reply.reply, ...(reply.issues || []),
+			mode === 'batch' ? '确认后走原有导入，重复编码不会覆盖。' : '只填写下列字段，不会提交表单。'
+		].filter(Boolean).join('\n');
+	}
+	source.addEventListener('submit', async (event) => {
+		event.preventDefault();
+		if (inFlight || !target || !visible(target)) return;
+		resetPreview();
+		const data = new FormData(source);
+		if (!String(data.get('text') || '').trim() && !data.get('document')?.size) {
+			status.textContent = '请粘贴文字或选择文件。';
+			return;
+		}
+		if (!data.get('document')?.size) data.delete('document');
+		const snapshot = mode === 'single' ? formFields(target) : null;
+		let endpoint = target.action.replace(/\/$/, '') + '/ai-preview';
+		if (mode === 'single') {
+			if (!snapshot.size) {status.textContent = '没有可预填的字段，请先确定表单分类。';return;}
+			data.set('fields',JSON.stringify([...snapshot.values()].map((entry) => entry.field)));
+			data.set('title',target.dataset.aiFormTitle);
+			endpoint = base + '/ai-assistant/form-preview';
+		}
+		const run = ++serial;
+		inFlight = true;
+		select('generate').disabled = true;
+		status.textContent = '正在整理资料…';
+		try {
+			const response = await fetch(endpoint,{method:'POST',body:data,credentials:'same-origin',cache:'no-store'});
+			const reply = await response.json().catch(() => ({}));
+			if (!dialog.open || serial !== run) return;
+			if (!response.ok || response.redirected) throw new Error(reply.error || '整理失败，请检查账号权限和 AI 日志。');
+			if (!reply.rows?.length) {status.textContent=reply.reply || '没有可录入的数据。';return;}
+			showPreview(reply,snapshot);
+		} catch (error) {
+			if (serial === run) status.textContent = error.message;
+		} finally {
+			if (serial === run) {inFlight=false;select('generate').disabled=false;}
+		}
+	});
+	confirm.addEventListener('click', () => {
+		if (!staged || !visible(target)) return;
+		if (mode === 'batch') {
+			const token = staged.reply.token;
+			if (!token) return;
+			confirm.disabled = true;
+			const form = document.createElement('form');
+			form.method = 'post';
+			form.action = target.action;
+			const input = document.createElement('input');
+			input.type='hidden';input.name='ai_import_token';input.value=token;
+			form.append(input);document.body.append(form);form.requestSubmit();
+			return;
+		}
+		const current = formFields(target);
+		const fill = [];
+		for (const [key,value] of Object.entries(staged.reply.rows[0])) {
+			if (!value) continue;
+			const item = current.get(key);
+			const before = staged.snapshot.get(key);
+			if (!item || !before || item.el !== before.el || item.old !== before.old ||
+				JSON.stringify(item.field) !== JSON.stringify(before.field)) {
+				resetPreview();status.textContent='表单字段或原值已变化，请重新整理。';return;
+			}
+			const detached = item.el.cloneNode(true);
+			detached.value=value;
+			if (detached.value !== value || !detached.checkValidity() ||
+				(detached.maxLength >= 0 && value.length > detached.maxLength)) {
+				status.textContent='「'+item.field.label+'」的格式或长度不符合表单要求，请补充说明后重试。';
+				return;
+			}
+			fill.push([item.el,value]);
+		}
+		for (const [el,value] of fill) {
+			const wrapper = dropdown(el);
+			if (wrapper && window.jQuery?.fn?.dropdown) {
+				window.jQuery(wrapper).dropdown('set selected', value);
+			} else {
+				el.value=value;
+				el.dispatchEvent(new Event('input',{bubbles:true}));
+				el.dispatchEvent(new Event('change',{bubbles:true}));
+			}
+		}
+		dialog.close();
+		fill[0]?.[0].focus();
+	});
+	select('discard').addEventListener('click', () => {resetPreview();status.textContent='已丢弃预览，未写入。';});
+	source.addEventListener('input', () => { serial++;inFlight=false;select('generate').disabled=false;resetPreview();status.textContent=''; });
+	dialog.addEventListener('close', resetSource);
+
+	return () => {
+		const available = [...document.querySelectorAll('form[data-ai-form-title], form[data-ai-import-title]')].filter(visible);
+		target = available.find((el) => el.closest('.modal.active, [role="dialog"][open]')) || available[0];
+		if (!target) {panel.hidden=true;return false;}
+		mode = target.dataset.aiImportTitle ? 'batch' : 'single';
+		resetSource();
+		panel.hidden=false;
+		select('target').textContent = mode === 'batch' ? '批量导入：'+target.dataset.aiImportTitle : '预填表单：'+target.dataset.aiFormTitle;
+		select('intro').textContent = mode === 'batch'
+			? '按现有导入模板整理，单次最多 30 条；预览后确认，才调用正式导入。'
+			: '先选好分类和关联对象，再预填普通字段及已展开的扩展字段。你仍需在原表单核对和提交。';
+		confirm.textContent = mode === 'batch' ? '确认导入' : '一键填入表单';
+		confirm.disabled = false;
+		return true;
+	};
+}

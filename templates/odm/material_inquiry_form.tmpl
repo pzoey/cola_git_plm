@@ -7,7 +7,7 @@
    <a class="odm-project-back-link" href="{{.ReturnURL}}">{{svg "octicon-arrow-left"}} 返回</a>
   </div>
  </div>
- <section class="ui segment odm-panel"><form class="ui form" method="post" enctype="multipart/form-data" action="{{.FormAction}}">{{.CsrfTokenHtml}}
+ <section class="ui segment odm-panel"><form data-ai-form-title="物料询价" class="ui form" method="post" enctype="multipart/form-data" action="{{.FormAction}}">{{.CsrfTokenHtml}}
  {{if .ProductID}}<input type="hidden" name="version_id" value="{{.CurrentVersionID}}">{{end}}
  <div class="two fields"><div class="required field"><label>询价主题</label><input name="subject" maxlength="255" required value="{{.Subject}}"></div><div class="field"><label>期望报价日期</label><input type="date" name="expected_quote_date"></div></div>
  <div class="field"><label>询价说明</label><textarea name="description" rows="3"></textarea></div><div class="field"><label>询价附件</label><input type="file" name="attachments" multiple></div><div class="field"><label>询价备注</label><textarea name="remark" rows="2"></textarea></div>

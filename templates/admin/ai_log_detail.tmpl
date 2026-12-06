@@ -14,7 +14,7 @@
  <h3>角色设定</h3><pre class="odm-pre">{{.AILog.RoleDefinition}}</pre>
  <h3>系统提示词</h3><pre class="odm-pre">{{.AILog.SystemPrompt}}</pre>
  <h3>用户提示词</h3><pre class="odm-pre">{{.AILog.UserPrompt}}</pre>
- <h3>SQL 查询依据 / 查询方法</h3><pre class="odm-pre">{{.AILog.QueryManifest}}</pre>
+ <h3>{{if eq .AILog.Scenario "assistant_batch_import"}}导入结果摘要{{else}}SQL 查询依据 / 查询方法{{end}}</h3><pre class="odm-pre">{{.AILog.QueryManifest}}</pre>
  <h3>输入数据快照</h3><pre class="odm-pre">{{.AILog.InputSnapshot}}</pre>
  <h3>请求内容（不含密钥）</h3><pre class="odm-pre">{{.AILog.RequestPayload}}</pre>
  {{with .AIUsage}}

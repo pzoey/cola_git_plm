@@ -18,7 +18,7 @@
   <div class="field"><label for="material-category">物料分类</label><select id="material-category" name="category_id" data-odm-autosubmit="request" required><option value="">请选择分类</option>{{range .Categories}}<option value="{{.ID}}" {{if eq $.SelectedCategoryID .ID}}selected{{end}}>{{.Name}}</option>{{end}}</select>{{if .SelectedCategoryID}}<div class="help">物料分类负责人：{{if and .MaterialCategoryOwner .MaterialCategoryOwner.Configured}}{{.MaterialCategoryOwner.DisplayName}}{{else}}待配置{{end}}。未配置负责人时仍可继续维护物料。</div>{{end}}</div>
   <noscript><button class="ui button" type="submit">加载分类字段</button></noscript>
  </form><div class="ui divider"></div>
- <form class="ui form" method="post" enctype="multipart/form-data" action="{{.FormAction}}">
+ <form data-ai-form-title="物料" class="ui form" method="post" enctype="multipart/form-data" action="{{.FormAction}}">
   {{.CsrfTokenHtml}}<input type="hidden" name="category_id" value="{{.SelectedCategoryID}}">
   {{if .Workspace}}{{template "odm/workspace_expectation" .}}<input type="hidden" name="version_id" value="{{.CurrentVersionID}}">{{end}}
   <div class="two fields"><div class="required field"><label>物料编码</label><input name="material_code" maxlength="100" value="{{if .Material}}{{.Material.MaterialCode}}{{end}}" required {{if .Material}}readonly{{end}}></div><div class="required field"><label>物料名称</label><input name="material_name" maxlength="255" value="{{if .Material}}{{.Material.MaterialName}}{{end}}" required></div></div>

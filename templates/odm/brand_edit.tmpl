@@ -27,7 +27,7 @@
 		<section class="odm-brand-edit-card">
 			<h2>品牌资料</h2>
 			<p class="odm-brand-edit-help">同一客户下品牌名称不可重复，不同客户允许同名。</p>
-			<form class="ui form" method="post" action="{{if .Brand}}{{AppSubUrl}}/odm/brands/{{.Brand.ID}}/edit{{else}}{{AppSubUrl}}/odm/brands{{end}}">
+			<form data-ai-form-title="品牌" class="ui form" method="post" action="{{if .Brand}}{{AppSubUrl}}/odm/brands/{{.Brand.ID}}/edit{{else}}{{AppSubUrl}}/odm/brands{{end}}">
 				{{.CsrfTokenHtml}}
 				{{if not .Brand}}<input type="hidden" name="submit_token" value="{{.ApprovalSubmitToken}}">{{end}}
 				<div class="field">

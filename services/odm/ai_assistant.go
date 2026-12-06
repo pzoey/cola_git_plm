@@ -83,7 +83,7 @@ func AIAssistantStatus(ctx context.Context, doer *user_model.User, leadID int64)
 		return false, false, "", err
 	}
 	if leadID <= 0 {
-		return true, false, "此页暂无可用的 AI 操作。试用版仅支持在线索详情拟写跟进记录。", nil
+		return true, false, "此页没有可用的 AI 录入入口。请打开已接入的业务表单、线索跟进或导入页面。", nil
 	}
 	if !cfg.Lead.Followup {
 		return true, false, "AI 助手已开通，但后台尚未启用线索的「新增跟进记录」动作。", nil

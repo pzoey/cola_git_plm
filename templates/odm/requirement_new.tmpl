@@ -23,7 +23,7 @@
 			<p class="odm-page-desc">工作事项由 AR 或获授权人员整理登记。每条新工作事项必须归属一条线索，客户和机会点从线索取得。分类决定需要填写的内容与任务计划。</p>
 		</div>
 
-		<form class="ui form odm-project-new-form odm-requirement-new-form" {{if and (not .IsEdit) .ErrorMsg}}data-requirement-posted="1" {{end}}method="post" enctype="multipart/form-data" action="{{AppSubUrl}}/odm/work-items{{if .IsEdit}}/{{.Requirement.ID}}/edit{{end}}">
+		<form data-ai-form-title="工作事项" class="ui form odm-project-new-form odm-requirement-new-form" {{if and (not .IsEdit) .ErrorMsg}}data-requirement-posted="1" {{end}}method="post" enctype="multipart/form-data" action="{{AppSubUrl}}/odm/work-items{{if .IsEdit}}/{{.Requirement.ID}}/edit{{end}}">
 			{{.CsrfTokenHtml}}
 			{{if and (not .IsEdit) .ApprovalSubmitToken}}<input type="hidden" name="submit_token" value="{{.ApprovalSubmitToken}}">{{end}}
 			{{if and (not .IsEdit) .LeadLocked .Form.LeadID}}<input type="hidden" name="lead_id" value="{{.Form.LeadID}}"><input type="hidden" name="lead_locked" value="1">{{end}}

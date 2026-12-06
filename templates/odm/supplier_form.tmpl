@@ -22,7 +22,7 @@
 		</div>
 
 		<section class="odm-supplier-form-card">
-			<form class="ui form" method="post" action="{{if .Supplier}}{{AppSubUrl}}/odm/suppliers/{{.Supplier.ID}}/edit{{else}}{{AppSubUrl}}/odm/suppliers/new{{end}}">
+			<form data-ai-form-title="供应商" class="ui form" method="post" action="{{if .Supplier}}{{AppSubUrl}}/odm/suppliers/{{.Supplier.ID}}/edit{{else}}{{AppSubUrl}}/odm/suppliers/new{{end}}">
 				{{.CsrfTokenHtml}}
 				{{if not .Supplier}}<input type="hidden" name="submit_token" value="{{.ApprovalSubmitToken}}">{{end}}
 

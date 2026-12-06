@@ -15,7 +15,7 @@
 
 		{{template "base/alert" .}}
 
-		<form class="ui form odm-project-new-form ignore-dirty" method="post" action="{{AppSubUrl}}/odm/projects{{if .IsEdit}}/{{.Project.ID}}/edit{{end}}">
+		<form data-ai-form-title="机会点" class="ui form odm-project-new-form ignore-dirty" method="post" action="{{AppSubUrl}}/odm/projects{{if .IsEdit}}/{{.Project.ID}}/edit{{end}}">
 			{{.CsrfTokenHtml}}
 			{{if and (not .IsEdit) .ApprovalSubmitToken}}<input type="hidden" name="submit_token" value="{{.ApprovalSubmitToken}}">{{end}}
 

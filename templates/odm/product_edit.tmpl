@@ -35,7 +35,7 @@
  <div class="field"><label>选择分类并加载字段</label><select name="category_id">{{range .Categories}}<option value="{{.ID}}" {{if eq $.Product.CategoryID .ID}}selected{{end}}>{{.Name}}</option>{{end}}</select></div>
  <button class="ui button" type="submit">加载分类字段</button><p class="odm-edit-hint">切换分类会重新加载表单，请先加载分类，再填写其他资料。</p>
  </form>
-      <form class="ui form" method="post" action="{{AppSubUrl}}/odm/products/{{.Product.ID}}/edit">
+      <form data-ai-form-title="产品" class="ui form" method="post" action="{{AppSubUrl}}/odm/products/{{.Product.ID}}/edit">
         {{.CsrfTokenHtml}}
         {{if .CurrentVersionID}}<input type="hidden" name="version_id" value="{{.CurrentVersionID}}">{{end}}
         <section class="odm-edit-card">
