@@ -51,6 +51,8 @@
 	let generation = 0;
 	let busy = false;
 	let followupEnabled = false;
+	let permittedForms = [];
+	let permittedImports = [];
 	let unavailableReason = '';
 	{{template "odm/ai_form_script" .}}
 	const openFormAssistant = initFormAssistant(dialog, base);
@@ -83,16 +85,18 @@
 	request(base + '/ai-assistant/status' + (leadID ? '?lead_id=' + encodeURIComponent(leadID) : '')).then((status) => {
 		launch.hidden = status.visible !== true;
 		followupEnabled = status.followup === true;
+		permittedForms = status.forms || [];
+		permittedImports = status.imports || [];
 		unavailableReason = status.reason || '';
 		if (shortcut) shortcut.hidden = status.followup !== true;
 	}).catch(() => {});
 
 	function openFrom(button) {
 		opener = button;
-		const openedForm = button !== shortcut && openFormAssistant();
+		const openedForm = button !== shortcut && openFormAssistant(permittedForms, permittedImports);
 		if (!openedForm) dialog.querySelector('[data-ai-form-panel]').hidden = true;
 		find('unavailable').hidden = openedForm || followupEnabled;
-		find('unavailable').textContent = unavailableReason || '此页没有可用的 AI 录入入口。';
+		find('unavailable').textContent = !openedForm && document.querySelector('form[data-ai-form-title], form[data-ai-import-title]') ? '此业务对象未启用 AI 录入，或表单尚未打开。请在 AI 服务设置中查看开放范围。' : unavailableReason || '此页没有可用的 AI 录入入口。';
 		find('followup').hidden = openedForm || !followupEnabled;
 		dialog.showModal();
 	}

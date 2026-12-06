@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 
+	odm_model "gitea.dev/models/odm"
 	"gitea.dev/modules/log"
 	"gitea.dev/services/context"
 	odm_service "gitea.dev/services/odm"
@@ -21,7 +22,15 @@ func AIAssistantStatus(ctx *context.Context) {
 		assistantError(ctx, err)
 		return
 	}
-	ctx.JSON(http.StatusOK, map[string]any{"visible": visible, "followup": followup, "reason": reason})
+	response := map[string]any{"visible": visible, "followup": followup, "reason": reason}
+	if visible {
+		cfg, enabled, err := odm_model.GetAIAssistantSettings(ctx)
+		if err != nil { assistantError(ctx, err); return }
+		if enabled && cfg.AllowsAccount(ctx.Doer.ID) {
+			response["forms"], response["imports"] = cfg.FormPrefill, cfg.BatchImport
+		}
+	}
+	ctx.JSON(http.StatusOK, response)
 }
 
 func AIAssistantLeadPreview(ctx *context.Context) {

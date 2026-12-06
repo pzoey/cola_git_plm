@@ -20,11 +20,52 @@ const aiAssistantKey = "odm.ai.assistant"
 type AIAssistantSettings struct {
 	Revision string
 	AccountIDs []int64
+	FormPrefill []string
+	BatchImport []string
 	Lead struct {
 		Followup bool
 		ShareName bool
 		ShareStatus bool
 	}
+}
+
+type AIAssistantActionOption struct {
+	Key string
+	Label string
+}
+
+// AIFormOptions are the business objects that opt into the shared form adapter.
+// Field definitions themselves still come from the rendered business form.
+func AIFormOptions() []AIAssistantActionOption {
+	return []AIAssistantActionOption{
+		{"客户","客户"}, {"供应商","供应商"}, {"物料","物料"}, {"品牌","品牌"},
+		{"机会点","机会点"}, {"线索","线索"}, {"工作事项","工作事项"}, {"工作任务","工作任务"},
+		{"产品","产品"}, {"产品版本","产品版本"}, {"物料询价","物料询价"}, {"订单单头","订单单头"},
+	}
+}
+
+func AIBatchOptions() []AIAssistantActionOption {
+	return []AIAssistantActionOption{
+		{"/odm/customers","客户"}, {"/odm/suppliers","供应商"}, {"/odm/materials","物料"},
+	}
+}
+
+func (cfg AIAssistantSettings) AllowsForm(title string) bool {
+	return slices.Contains(cfg.FormPrefill, title)
+}
+
+func (cfg AIAssistantSettings) AllowsImport(path string) bool {
+	return slices.Contains(cfg.BatchImport, path)
+}
+
+func SelectAIAssistantActions(options []AIAssistantActionOption, requested []string) []string {
+	var selected []string
+	for _, option := range options {
+		if slices.Contains(requested, option.Key) {
+			selected = append(selected, option.Key)
+		}
+	}
+	return selected
 }
 
 func (cfg AIAssistantSettings) AllowsAccount(id int64) bool {

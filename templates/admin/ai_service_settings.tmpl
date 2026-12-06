@@ -27,6 +27,16 @@
    <div class="field"><label><input type="checkbox" name="lead_share_name" {{if .AIAssistant.Lead.ShareName}}checked{{end}}> 线索名称</label></div>
    <div class="field"><label><input type="checkbox" name="lead_share_status" {{if .AIAssistant.Lead.ShareStatus}}checked{{end}}> 线索状态</label></div>
   </div>
+  <h3>业务对象：表单预填</h3>
+  <p>默认不开放。勾选后，试用账号可预览并一键填写该对象的业务表单，不自动提交。</p>
+  <div class="grouped fields">
+   {{range .AIFormOptions}}<div class="field"><label><input type="checkbox" name="form_prefill" value="{{.Key}}" {{if .Enabled}}checked{{end}}> {{.Label}}</label></div>{{end}}
+  </div>
+  <h3>业务对象：批量导入</h3>
+  <p>默认不开放。勾选后仍需原导入权限和用户确认；使用现有导入模板和接口。</p>
+  <div class="grouped fields">
+   {{range .AIBatchOptions}}<div class="field"><label><input type="checkbox" name="batch_import" value="{{.Key}}" {{if .Enabled}}checked{{end}}> {{.Label}}</label></div>{{end}}
+  </div>
   <button class="ui primary button" type="submit">保存助手设置</button>
  </form>
 </div>

@@ -80,14 +80,14 @@ function initFormAssistant(dialog, base) {
 			for (const col of cols) addCell(head,'th',reply.labels?.[col] || col);
 			reply.rows.forEach((values,index) => {
 				const row = body.insertRow();
-				addCell(row,'td',String(index+1));
+				addCell(row,'td',String(reply.source_rows?.[index] ?? (index+1)));
 				for (const col of cols) addCell(row,'td',values[col] || '');
 			});
 		}
 		staged = {reply,snapshot};
 		preview.hidden = false;
 		confirm.hidden = mode === 'batch' ? !reply.token : !body.rows.length;
-		status.textContent = [reply.reply, ...(reply.issues || []),
+		status.textContent = [reply.reply, reply.source_header?.length ? '第一非空行作为表头，不导入：' + reply.source_header.join(' ｜ ') : '', ...(reply.issues || []),
 			mode === 'batch' ? '确认后走原有导入，重复编码不会覆盖。' : '只填写下列字段，不会提交表单。'
 		].filter(Boolean).join('\n');
 	}
@@ -176,8 +176,9 @@ function initFormAssistant(dialog, base) {
 	source.addEventListener('input', () => { serial++;inFlight=false;select('generate').disabled=false;resetPreview();status.textContent=''; });
 	dialog.addEventListener('close', resetSource);
 
-	return () => {
-		const available = [...document.querySelectorAll('form[data-ai-form-title], form[data-ai-import-title]')].filter(visible);
+	return (forms, imports) => {
+		const available = [...document.querySelectorAll('form[data-ai-form-title], form[data-ai-import-title]')]
+			.filter((form) => visible(form) && (forms.includes(form.dataset.aiFormTitle) || imports.includes(form.dataset.aiImportPath)));
 		target = available.find((el) => el.closest('.modal.active, [role="dialog"][open]')) || available[0];
 		if (!target) {panel.hidden=true;return false;}
 		mode = target.dataset.aiImportTitle ? 'batch' : 'single';

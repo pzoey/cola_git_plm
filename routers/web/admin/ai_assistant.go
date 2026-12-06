@@ -21,6 +21,19 @@ func loadAIAssistantSettings(ctx *context.Context) error {
 	for _, id := range cfg.AccountIDs {
 		ids = append(ids, strconv.FormatInt(id, 10))
 	}
+	type option struct {
+		odm_model.AIAssistantActionOption
+		Enabled bool
+	}
+	options := func(all []odm_model.AIAssistantActionOption, allowed func(string) bool) []option {
+		out := make([]option, 0, len(all))
+		for _, action := range all {
+			out = append(out, option{AIAssistantActionOption:action, Enabled:allowed(action.Key)})
+		}
+		return out
+	}
+	ctx.Data["AIFormOptions"] = options(odm_model.AIFormOptions(), cfg.AllowsForm)
+	ctx.Data["AIBatchOptions"] = options(odm_model.AIBatchOptions(), cfg.AllowsImport)
 	ctx.Data["AIAssistant"] = cfg
 	ctx.Data["AIAssistantAccounts"] = strings.Join(ids, ", ")
 	return nil
@@ -48,6 +61,8 @@ func SaveAIAssistantSettings(ctx *context.Context) {
 			cfg.AccountIDs = append(cfg.AccountIDs, id)
 		}
 	}
+	cfg.FormPrefill = odm_model.SelectAIAssistantActions(odm_model.AIFormOptions(), ctx.FormStrings("form_prefill"))
+	cfg.BatchImport = odm_model.SelectAIAssistantActions(odm_model.AIBatchOptions(), ctx.FormStrings("batch_import"))
 	cfg.Lead.Followup = ctx.FormTrim("lead_followup") == "on"
 	cfg.Lead.ShareName = ctx.FormTrim("lead_share_name") == "on"
 	cfg.Lead.ShareStatus = ctx.FormTrim("lead_share_status") == "on"
