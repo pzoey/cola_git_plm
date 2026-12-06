@@ -74,6 +74,7 @@ func deleteUser(ctx context.Context, u *user_model.User, purge bool) (err error)
 
 	if err = db.DeleteBeans(ctx,
 		&odm_model.DigitalEmployee{UserID: u.ID},
+		&odm_model.AIBusinessTopic{UserID: u.ID},
 		&auth_model.AccessToken{UID: u.ID},
 		&repo_model.Collaboration{UserID: u.ID},
 		&access_model.Access{UserID: u.ID},

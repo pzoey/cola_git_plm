@@ -1,18 +1,4 @@
-<section class="ai-dock-pane" data-ai-form-panel hidden>
-	<p class="ai-dock-meta"><strong data-form-target></strong><span class="ai-dock-purpose" data-form-intro></span></p>
-	<div class="ai-dock-chat" data-form-chat hidden></div>
-	<form class="ui form" data-form-input>
-		<div data-form-fallback>
-			<label for="ai-form-source">文字资料</label>
-			<textarea id="ai-form-source" name="text" rows="4" placeholder="粘贴要整理的资料"></textarea>
-			<button class="ui small primary button" type="submit" data-form-generate>整理数据</button>
-		</div>
-		<div class="ai-dock-files">
-			<label for="ai-form-file">附资料</label>
-			<input id="ai-form-file" name="document" type="file" accept=".txt,.csv,.tsv,.md,.json,.docx,.xlsx" aria-label="选资料文件，不超过 5 MB">
-			<button type="button" class="ui small basic button" data-form-file-only hidden>整理文件</button>
-		</div>
-	</form>
+<section class="ai-dock-result" data-ai-form-panel hidden>
 	<p role="status" aria-live="polite" class="ai-dock-status ai-preview-content" data-form-message></p>
 	<section class="ai-dock-card" data-form-preview hidden>
 		<h4>待确认 · 录入预览</h4>

@@ -6,17 +6,19 @@
   <div class="field"><label>TokenHub API Base URL</label><input name="base_url" value="{{.AIService.BaseURL}}" placeholder="https://api.example.com/v1"></div>
   <div class="field"><label>API Key {{if .AIService.APIKeySet}}（已配置，留空不修改）{{else}}（尚未配置）{{end}}</label><input type="password" name="api_key" autocomplete="new-password" placeholder="输入新的 API Key"></div>
   <div class="field"><label>默认模型</label><input name="model" value="{{.AIService.Model}}" placeholder="模型名称"></div>
+  <div class="field"><label>截图识别模型（可选）</label><input name="vision_model" value="{{.AIService.VisionModel}}" placeholder="如 hy-vision-2.0-instruct"><small>仅在发送截图时使用。默认模型继续负责业务意图与表单。</small></div>
   <div class="field"><div class="ui checkbox"><input type="checkbox" name="enabled" {{if .AIService.Enabled}}checked{{end}}><label>启用 AI 服务</label></div></div>
   <button class="ui primary button" type="submit">保存设置</button>
  </form>
  <div class="ui divider"></div>
- <h2>AI 助手试用设置</h2>
+ <h2>业务 AI 助手 · 开放范围</h2>
  <form class="ui form" method="post" action="{{AppSubUrl}}/-/admin/config/ai/assistant">{{.CsrfTokenHtml}}
   <div class="field">
    <label for="ai-assistant-accounts">已开通试用的用户 ID</label>
    <input id="ai-assistant-accounts" name="account_ids" value="{{.AIAssistantAccounts}}" maxlength="8192" placeholder="如：2, 15">
    <small>填写站点管理中用户的数字 ID，用逗号或空格分隔；留空不开放。仍须启用上方 AI 服务。</small>
   </div>
+  <p>这些开关控制统一业务助手可以识别的动作，不会生成独立助手。</p>
   <h3>业务对象：线索</h3>
   <div class="grouped fields">
    <label>允许的动作</label>

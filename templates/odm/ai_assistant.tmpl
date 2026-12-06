@@ -1,5 +1,5 @@
 <style>
-	.colaflow-ai-launch[hidden], #colaflow-ai-followup-shortcut[hidden], .colaflow-ai-dialog [hidden] { display:none !important; }
+	.colaflow-ai-launch[hidden], .colaflow-ai-dialog [hidden] { display:none !important; }
 	.colaflow-ai-launch { position:fixed; right:1rem; bottom:1rem; z-index:1101; }
 	.colaflow-ai-dialog { box-sizing:border-box; width:min(42rem, 100%); height:100%; height:100dvh; max-width:100%; max-height:100%; margin:0 0 0 auto; padding:0; inset:0 0 0 auto; overflow:hidden; border:0; border-left:1px solid var(--color-secondary); box-shadow:-10px 0 36px #0003; color:var(--color-text); background:var(--color-body); color-scheme:inherit; }
 	.colaflow-ai-dialog[open] { display:flex; flex-direction:column; }
@@ -10,7 +10,7 @@
 	.colaflow-ai-dialog .ai-dock-pane { flex:1; min-height:0; display:flex; flex-direction:column; gap:.65rem; padding:.85rem 1rem 1rem; overflow:hidden; }
 	.colaflow-ai-dialog .ai-dock-meta { display:flex; align-items:baseline; flex-wrap:wrap; gap:.4rem .75rem; margin:0; }
 	.colaflow-ai-dialog .ai-dock-purpose { color:var(--color-text-light); font-size:.9rem; }
-	.colaflow-ai-dialog .ai-dock-chat { order:2; flex:1; min-height:9rem; min-width:0; display:flex; }
+	.colaflow-ai-dialog .ai-dock-chat { flex:1; min-height:9rem; min-width:0; display:flex; }
 	.colaflow-ai-dialog .ai-dock-chat deep-chat { flex:1; min-width:0; }
 	.colaflow-ai-dialog .ai-dock-card { flex:none; max-height:39dvh; overflow:auto; padding:.85rem; background:var(--color-box-body, var(--color-body)); border:1px solid var(--color-secondary); border-radius:.65rem; }
 	.colaflow-ai-dialog .ai-dock-actions { display:flex; gap:.5rem; flex-wrap:wrap; }
@@ -18,7 +18,6 @@
 	.colaflow-ai-dialog .ai-preview-content { white-space:pre-wrap; overflow-wrap:anywhere; max-height:9rem; overflow:auto; }
 	.colaflow-ai-dialog .ai-dock-status { flex:none; margin:0; color:var(--color-text-light); font-size:.9rem; }
 	.colaflow-ai-dialog .ai-dock-status:empty { display:none; }
-	.colaflow-ai-dialog [data-form-input]:has([data-form-fallback][hidden]) { order:3; }
 	.colaflow-ai-dialog .ai-dock-files { display:flex; align-items:center; gap:.55rem; flex-wrap:wrap; }
 	.colaflow-ai-dialog .ai-dock-files input { flex:1; min-width:0; }
 	.colaflow-ai-dialog [data-ai-unavailable] { padding:1rem; }
@@ -30,24 +29,34 @@
 		.colaflow-ai-dialog { width:100%; border-left:0; }
 		.colaflow-ai-dialog .ai-dock-pane, .colaflow-ai-dialog .ai-dock-header { padding-inline:.75rem; }
 	}
+	.colaflow-ai-dialog .ai-dock-transcript { flex:1; min-height:0; overflow:auto; overflow-wrap:anywhere; white-space:pre-wrap; }
+	.colaflow-ai-dialog .ai-dock-result { flex:none; max-height:39dvh; overflow:auto; }
+	.colaflow-ai-dialog .ai-dock-topics { display:flex; gap:.5rem; align-items:center; margin:0; }
+	.colaflow-ai-dialog .ai-dock-topics select { flex:1; min-width:0; }
+	.colaflow-ai-dialog .ai-composer { flex:none; padding:.65rem; background:var(--color-box-body, var(--color-body)); border:1px solid var(--color-secondary); border-radius:.8rem; }
+	.colaflow-ai-dialog.ai-dragging .ai-composer { outline:2px solid var(--color-primary); }
+	.colaflow-ai-dialog .ai-composer .field { margin:0 0 .5rem; }
+	.colaflow-ai-dialog .ai-composer .field textarea { min-height:3.25rem; max-height:8rem; resize:vertical; }
+	.colaflow-ai-dialog .ai-resource-tray { display:flex; flex-wrap:wrap; gap:.4rem; max-height:7rem; overflow:auto; margin-bottom:.45rem; }
+	.colaflow-ai-dialog .ai-resource-chip { padding:.25rem .4rem; max-width:100%; display:flex; align-items:center; gap:.35rem; border:1px solid var(--color-secondary); border-radius:.5rem; }
+	.colaflow-ai-dialog .ai-resource-chip span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+	.colaflow-ai-dialog .ai-resource-chip img { width:2rem; height:2rem; object-fit:cover; border-radius:.25rem; }
 </style>
-<button type="button" class="ui primary button colaflow-ai-launch" id="colaflow-ai-launch" data-ai-base="{{AppSubUrl}}/odm" hidden>AI 助手</button>
+<button type="button" class="ui primary button colaflow-ai-launch" id="colaflow-ai-launch" data-ai-base="{{AppSubUrl}}/odm" hidden>业务 AI 助手</button>
 <dialog class="colaflow-ai-dialog" aria-labelledby="colaflow-ai-title" id="colaflow-ai-dialog">
 	<header class="ai-dock-header">
-		<h2 id="colaflow-ai-title">AI 助手</h2>
-		<button type="button" class="ui small basic icon button" aria-label="关闭 AI 助手" data-ai-close>{{svg "octicon-x" 16}}</button>
+		<h2 id="colaflow-ai-title">业务 AI 助手</h2>
+		<button type="button" class="ui small basic icon button" aria-label="关闭业务 AI 助手" data-ai-close>{{svg "octicon-x" 16}}</button>
 	</header>
-	<p data-ai-unavailable>此页没有可用的 AI 录入入口。</p>
-	<div class="ai-dock-pane" data-ai-followup hidden>
-		<p class="ai-dock-meta"><strong>线索跟进</strong><span class="ai-dock-purpose">访谈、邮件和沟通要点 → 跟进草稿</span></p>
-		<div class="ai-dock-chat" data-ai-chat hidden></div>
-		<form class="ui form" data-ai-chat-fallback>
-			<div class="field">
-				<label for="colaflow-ai-message">跟进要点</label>
-				<textarea id="colaflow-ai-message" rows="3" required placeholder="例如：记录一下，客户确认先做两个色号。"></textarea>
-			</div>
-			<button type="submit" class="ui primary button" data-ai-generate>生成草稿</button>
-		</form>
+	<div class="ai-dock-pane">
+		<div class="ui form ai-dock-topics">
+			<select data-ai-topics aria-label="切换话题"></select>
+			<button type="button" class="ui small basic button" data-ai-new>＋ 新话题</button>
+			<button type="button" class="ui small basic button" data-ai-scope>能做什么</button>
+			<button type="button" class="ui small basic button" data-ai-delete>删除话题</button>
+		</div>
+		<div class="ai-dock-chat" data-ai-chat-wrap hidden></div>
+		<div class="ai-dock-transcript" data-ai-transcript aria-live="polite"></div>
 		<section class="ai-dock-card" data-ai-preview hidden>
 			<h3>待确认 · 新增跟进</h3>
 			<p>线索：<strong data-ai-lead-name></strong></p>
@@ -57,185 +66,383 @@
 				<button type="button" class="ui small basic button" data-ai-cancel>丢弃草稿</button>
 			</div>
 		</section>
-		<p class="ai-dock-status ai-preview-content" role="status" aria-live="polite" data-ai-status></p>
-		<a data-ai-view hidden>查看跟进记录</a>
+		{{template "odm/ai_form_panel" .}}
+		<p class="ai-dock-status" role="status" aria-live="polite" data-ai-status></p>
+		<form class="ui form ai-composer" data-ai-composer>
+			<div class="ai-resource-tray" data-ai-tray hidden></div>
+			<div class="field">
+				<textarea data-ai-message rows="2" maxlength="2000" aria-label="业务消息" placeholder="说说你要办什么；可拖文件或直接粘贴截图"></textarea>
+			</div>
+			<div class="ai-dock-actions">
+				<input type="file" data-ai-files multiple hidden accept=".txt,.csv,.tsv,.md,.json,.docx,.xlsx,image/png,image/jpeg,image/webp">
+				<button type="button" class="ui small basic button" data-ai-attach>添加资料</button>
+				<button type="submit" class="ui small primary button" data-ai-send>发送</button>
+			</div>
+		</form>
 	</div>
-	{{template "odm/ai_form_panel" .}}
 </dialog>
 <script nonce="{{ctx.CspScriptNonce}}" type="module">
 	const launch = document.getElementById('colaflow-ai-launch');
 	const dialog = document.getElementById('colaflow-ai-dialog');
 	const shortcut = document.getElementById('colaflow-ai-followup-shortcut');
-	let opener = launch;
 	const find = (name) => dialog.querySelector('[data-ai-' + name + ']');
-	const input = document.getElementById('colaflow-ai-message');
-	const form = dialog.querySelector('form');
+	const input = find('message');
+	const status = find('status');
+	const picker = find('files');
 	const leadID = document.querySelector('[data-ai-lead-id]')?.dataset.aiLeadId;
 	const base = launch.dataset.aiBase;
 	const leadURL = leadID ? base + '/leads/' + encodeURIComponent(leadID) : '';
-	let token = '';
-	let generation = 0;
-	let busy = false;
-	let chatContext = [];
-	let followupEnabled = false;
-	let permittedForms = [];
-	let permittedImports = [];
-	let unavailableReason = '';
+	const intro = '告诉我你要办什么。拖入文件或粘贴截图后，可以先核对附件，再一起发送。业务数据会先做成预览，不会自动入库。';
+	let actions = [], topics = [], topic, pending = [], busy = false, chatHost, leadToken = '', opener = launch;
 	{{template "odm/ai_form_script" .}}
-	const openFormAssistant = initFormAssistant(dialog, base);
+	const forms = initFormAssistant(dialog, base);
 
 	async function request(path, data) {
+		const multipart = data instanceof FormData;
 		const options = data === undefined ? {} : {
 			method: 'POST',
-			headers: {'Content-Type': 'application/json'},
-			body: JSON.stringify(data),
+			headers: multipart ? {} : {'Content-Type':'application/json'},
+			body: multipart ? data : JSON.stringify(data),
 		};
-		const response = await fetch(path, {...options, cache: 'no-store', credentials: 'same-origin'});
+		const response = await fetch(path, {...options, cache:'no-store', credentials:'same-origin'});
 		const result = await response.json().catch(() => ({}));
-		if (!response.ok || response.redirected) throw new Error(result.error || '操作未完成，请稍后重试');
+		if (!response.ok || response.redirected) throw new Error(result.error || '操作未完成，请稍后重试。');
 		return result;
 	}
-
-	function capabilityQuestion(text) {
-		return /^(?:这里|你|这个助手|这个AI|AI助手)?(?:都|还)?(?:有(?:哪些|什么)|能做(?:什么|哪些事)|会做(?:什么|哪些事)|怎么用|有什么功能)(?:功能|用处)?[？?。！!]*$/i.test(text.trim());
+	function ready(action) {
+		return action.kind === 'followup' ? Boolean(leadURL && action.ready) : forms.ready(action);
 	}
-
-	function clearDraft() {
-		token = '';
+	function capabilityList() {
+		return actions.length ? '已配置的业务：\n' + actions.map((a) => '• '+a.title+(ready(a) ? '（本页可用）' : '')).join('\n')
+			: '后台还没有为此助手启用业务动作。';
+	}
+	function add(role, text) {
+		if (!text) return;
+		topic.messages.push({role,text});
+		if (topic.messages.length > 40) topic.messages.splice(0,2);
+		document.dispatchEvent(new CustomEvent('colaflow:ai-transcript-message',{detail:{host:chatHost,message:{role,text}}}));
+		const p = document.createElement('p');
+		p.textContent = (role === 'user' ? '你：' : '助手：') + text;
+		find('transcript').append(p);
+		find('transcript').scrollTop = find('transcript').scrollHeight;
+	}
+	function mountTopic() {
+		const wrap = find('chat-wrap'), fallback = find('transcript');
+		fallback.hidden = false;
+		fallback.replaceChildren();
+		const p = document.createElement('p');
+		p.textContent = intro;
+		fallback.append(p);
+		for (const item of topic.messages) {
+			const m = document.createElement('p');
+			m.textContent = (item.role === 'user' ? '你：' : '助手：') + item.text;
+			fallback.append(m);
+		}
+		chatHost = document.createElement('div');
+		chatHost.style.cssText = 'flex:1;min-width:0;display:flex';
+		wrap.replaceChildren(chatHost);
+		wrap.hidden = false;
+		chatHost.hidden = true;
+		document.dispatchEvent(new CustomEvent('colaflow:open-ai-chat',{detail:{
+			host:chatHost, fallback, intro, history:topic.messages,
+			unavailable:(host) => { if (host === chatHost) wrap.hidden = true; },
+		}}));
+	}
+	function selectTopic() {
+		const selection = find('topics');
+		selection.replaceChildren(...topics.map((item,index) => new Option(item.title || '话题 '+(index+1), String(index))));
+		selection.value = String(topics.indexOf(topic));
+	}
+	function clearPreview() {
+		leadToken = '';
 		find('preview').hidden = true;
 		find('content').textContent = '';
 		find('lead-name').textContent = '';
+		forms.clear();
 	}
-
 	function setBusy(value) {
 		busy = value;
-		const chat = find('chat').querySelector('deep-chat');
-		if (typeof chat?.disableSubmitButton === 'function') chat.disableSubmitButton(value);
-		input.disabled = value;
-		for (const name of ['generate', 'confirm', 'cancel']) find(name).disabled = value;
+		for (const key of ['send','attach','new','topics','scope','delete','confirm','cancel','close','message']) find(key).disabled = value;
+		dialog.setAttribute('aria-busy',String(value));
+		renderPending();
 	}
-
-	request(base + '/ai-assistant/status' + (leadID ? '?lead_id=' + encodeURIComponent(leadID) : '')).then((status) => {
-		launch.hidden = status.visible !== true;
-		followupEnabled = status.followup === true;
-		permittedForms = status.forms || [];
-		permittedImports = status.imports || [];
-		unavailableReason = status.reason || '';
-		if (shortcut) shortcut.hidden = status.followup !== true;
-	}).catch(() => {});
-
-	function openFrom(button) {
-		opener = button;
-		const openedForm = button !== shortcut && openFormAssistant(permittedForms, permittedImports);
-		if (!openedForm) dialog.querySelector('[data-ai-form-panel]').hidden = true;
-		find('unavailable').hidden = openedForm || followupEnabled;
-		find('unavailable').textContent = !openedForm && document.querySelector('form[data-ai-form-title], form[data-ai-import-title]') ? '此业务对象未启用 AI 录入，或表单尚未打开。请在 AI 服务设置中查看开放范围。' : unavailableReason || '此页没有可用的 AI 录入入口。';
-		find('followup').hidden = openedForm || !followupEnabled;
-		dialog.showModal();
-		if (!find('followup').hidden) {
-			document.dispatchEvent(new CustomEvent('colaflow:open-ai-chat', {detail:{
-				host: find('chat'), fallback: form,
-				intro: '贴一段客户反馈或直接说沟通结果，我可以整理成跟进草稿。确认前不会写入；请不要发密钥或无关敏感资料。',
-				placeholder: '输入跟进要点，或继续补充…',
-				send: (message) => generateFollowup(message, true),
-			}}));
+	function renderPending() {
+		const tray = find('tray');
+		tray.replaceChildren();
+		tray.hidden = !pending.length;
+		for (const item of pending) {
+			const chip = document.createElement('div');
+			chip.className = 'ai-resource-chip';
+			if (item.url) {
+				const image = document.createElement('img');
+				image.src = item.url;
+				image.alt = '待发送截图';
+				chip.append(image);
+			}
+			const label = document.createElement('span');
+			label.textContent = item.file.name;
+			const remove = document.createElement('button');
+			remove.type = 'button';
+			remove.className = 'ui mini basic button';
+			remove.textContent = '移除';
+			remove.disabled = busy;
+			remove.addEventListener('click', () => {
+				if (item.url) URL.revokeObjectURL(item.url);
+				pending = pending.filter((x) => x !== item);
+				renderPending();
+			});
+			chip.append(label,remove);
+			tray.append(chip);
 		}
+	}
+	function clearPending() {
+		for (const item of pending) if (item.url) URL.revokeObjectURL(item.url);
+		pending = [];
+		renderPending();
+	}
+	function stage(files) {
+		if (busy) return;
+		const problems = [];
+		for (const file of files) {
+			if (pending.length >= 4 || file.size > 5*1024*1024 ||
+				pending.reduce((sum,item) => sum+item.file.size,0)+file.size > 15*1024*1024) {
+				problems.push(file.name+'：最多 4 个，每个 5 MB，合计 15 MB。');
+				continue;
+			}
+			const image = ['image/png','image/jpeg','image/webp'].includes(file.type);
+			if (!image && !/\.(txt|csv|tsv|md|json|docx|xlsx)$/i.test(file.name)) {
+				problems.push(file.name+'：不支持的格式。');
+				continue;
+			}
+			pending.push({file,url:image ? URL.createObjectURL(file) : ''});
+		}
+		renderPending();
+		status.textContent = problems.join(' ');
+	}
+	function changeTopic(next) {
+		if (busy) return;
+		clearPreview();
+		clearPending();
+		input.value = '';
+		status.textContent = '';
+		topic = next;
+		selectTopic();
+		mountTopic();
+	}
+	function newTopic() {
+		if (topics.length >= 12) {
+			status.textContent = '最多保留 12 个话题。请先删除不用的话题。';
+			return;
+		}
+		const next = {id:0,revision:0,action:'',title:'',anchor:'',needsSheet:false,messages:[],sources:[],structured:[]};
+		topics.push(next);
+		changeTopic(next);
+		input.focus();
 	}
 	launch.addEventListener('click', () => openFrom(launch));
 	shortcut?.addEventListener('click', () => openFrom(shortcut));
 	find('close').addEventListener('click', () => dialog.close());
+	find('new').addEventListener('click', newTopic);
+	find('topics').addEventListener('change', (event) => changeTopic(topics[Number(event.target.value)]));
+	find('scope').addEventListener('click', () => add('ai',capabilityList()));
+	const topicURL = base+'/ai-assistant/business-chat/topics';
+	async function saveTopic() {
+		if (!topic?.messages.length) return;
+		const state = {action:topic.action,title:topic.title,anchor:topic.anchor,
+			needs_sheet:topic.needsSheet || !!topic.structured.length,
+			messages:topic.messages,sources:topic.sources.filter((item) => !topic.structured.includes(item.file)).map((item) => item.text)};
+		const saved = await request(topicURL,{id:topic.id,revision:topic.revision,state});
+		topic.id = saved.id;
+		topic.revision = saved.revision;
+	}
+	find('delete').addEventListener('click', async () => {
+		if (busy || !window.confirm('删除这个话题？已确认写入的业务记录和站点审计日志不会撤销。')) return;
+		setBusy(true);
+		try {
+			if (topic.id) await request(topicURL+'/'+topic.id+'/delete',{});
+			topics = topics.filter((item) => item !== topic);
+		} catch(error) {
+			status.textContent = error.message;
+			return;
+		} finally { setBusy(false); }
+		if (topics.length) changeTopic(topics[0]);
+		else newTopic();
+	});
+	find('attach').addEventListener('click', () => picker.click());
+	picker.addEventListener('change', () => {stage(picker.files);picker.value='';input.focus();});
+	function openFrom(button) {
+		opener = button;
+		dialog.showModal();
+		if (!topic) {
+			if (topics.length) changeTopic(topics[0]);
+			else newTopic();
+		}
+		input.focus();
+	}
+	dialog.addEventListener('cancel', (event) => { if (busy) event.preventDefault(); });
 	dialog.addEventListener('close', () => {
-		generation++;
-		clearDraft();
-		setBusy(false);
-		input.value = '';
-		find('status').textContent = '';
-		find('view').hidden = true;
+		clearPreview();
 		opener.focus();
 	});
-	input.addEventListener('input', clearDraft);
-	find('cancel').addEventListener('click', () => {
-		clearDraft();
-		chatContext = [];
-		find('status').textContent = '草稿已丢弃，未保存。';
-		if (!form.hidden) input.focus();
-	});
-
-	form.addEventListener('submit', async (event) => {
+	dialog.addEventListener('paste', (event) => {
+		if (!event.clipboardData?.files.length) return;
 		event.preventDefault();
-		try { await generateFollowup(input.value, false); } catch (error) { find('status').textContent = error.message; }
+		stage(event.clipboardData.files);
 	});
-
-	async function generateFollowup(latest, asChat) {
-		if (busy || !leadURL || find('followup').hidden) throw new Error('请稍候，或重新打开当前线索的 AI 助手。');
-		const clean = latest.trim();
-		if (capabilityQuestion(clean)) {
-			const info = '在这条线索，我可以把你提供的客户反馈、电话或微信沟通要点整理成跟进草稿，你确认后才保存。试试「客户确认先打两个色号的样」。';
-			if (!asChat) find('status').textContent = info;
-			return info;
+	dialog.addEventListener('dragover', (event) => {
+		if (!event.dataTransfer?.types.includes('Files')) return;
+		event.preventDefault();
+		event.dataTransfer.dropEffect = busy ? 'none' : 'copy';
+		dialog.classList.toggle('ai-dragging', !busy);
+	});
+	dialog.addEventListener('dragleave', (event) => {
+		if (!event.relatedTarget || !dialog.contains(event.relatedTarget)) dialog.classList.remove('ai-dragging');
+	});
+	dialog.addEventListener('drop', (event) => {
+		if (!event.dataTransfer?.types.includes('Files')) return;
+		event.preventDefault();
+		dialog.classList.remove('ai-dragging');
+		stage(event.dataTransfer.files);
+		input.focus();
+	});
+	input.addEventListener('keydown', (event) => {
+		if (event.key === 'Enter' && !event.shiftKey && !event.isComposing && event.keyCode !== 229) {
+			event.preventDefault();
+			find('composer').requestSubmit();
 		}
-		const turns = asChat ? [...chatContext, clean] : [clean];
-		const message = turns.join('\n');
-		if (!clean || [...message].length > 2000 || turns.length > 6) {
-			chatContext = [];
-			throw new Error('这次补充的内容太多，请把跟进要点合并成一条，最多 2000 字。');
-		}
-		clearDraft();
-		find('view').hidden = true;
-		setBusy(true);
-		const current = ++generation;
-		find('status').textContent = '正在拟写…';
+	});
+	request(base+'/ai-assistant/status'+(leadID?'?lead_id='+encodeURIComponent(leadID):'')).then(async (result) => {
+		actions = result.actions || [];
+		if (result.visible !== true) return;
 		try {
-			const draft = await request(leadURL + '/ai-assistant/preview', {message});
-			if (!dialog.open || current !== generation) return '已关闭本次生成。';
-			if (draft.reply) {
-				if (asChat) chatContext = turns;
-				find('status').textContent = asChat ? '' : draft.reply;
-				if (!asChat) {
-					setBusy(false);
-					input.focus();
-					input.setSelectionRange(input.value.length, input.value.length);
-				}
-				return draft.reply;
-			}
-			if (!draft.token || !draft.content) throw new Error('没有生成跟进草稿');
-			if (asChat) chatContext = turns;
-			token = draft.token;
-			find('content').textContent = draft.content;
-			find('lead-name').textContent = draft.lead_name;
-			find('preview').hidden = false;
-			find('status').textContent = asChat ? '' : '请核对正文。确认前不会写入跟进记录。';
-			return '草稿准备好了。可以确认保存，也可以继续告诉我怎么改。';
-		} finally {
-			if (current === generation) {
-				if (find('status').textContent === '正在拟写…') find('status').textContent = '';
-				setBusy(false);
-			}
+			const saved = await request(topicURL);
+			topics = saved.map(({id,revision,state}) => ({id,revision,action:state.action,title:state.title,anchor:state.anchor,
+				needsSheet:state.needs_sheet,messages:state.messages || [],sources:(state.sources || []).map((text) => ({text})),structured:[]}));
+		} catch(error) {
+			status.textContent = '会话载入失败：'+error.message;
 		}
+		launch.hidden = result.visible !== true;
+		if (shortcut) shortcut.hidden = result.followup !== true;
+	}).catch(() => {});
+
+	function contextHint() {
+		return topic.messages.slice(-2).map((m) => (m.role === 'user' ? '用户：' : '助手：')+m.text.slice(0,580)).join('\n');
 	}
-
-	find('confirm').addEventListener('click', async () => {
-		if (busy || !token || !leadURL) return;
-		setBusy(true);
-		const current = generation;
-		const draftToken = token;
-		chatContext = [];
-		clearDraft();
-		find('status').textContent = '正在保存…';
-		try {
-			const result = await request(leadURL + '/ai-assistant/confirm', {token: draftToken});
-			if (!dialog.open || current !== generation) return;
-			if (!result.saved) throw new Error('未收到保存确认');
+	async function generateDraft(action) {
+		if (!ready(action)) {
+			if (action.kind === 'followup') return '请到有权限的线索详情页再发起这项业务。此助手不会自行选择线索。';
+			return '请先打开对应的'+(action.kind === 'import'?'导入页面':'业务表单')+'，再让助手处理。没有修改任何业务数据。';
+		}
+		const target = action.kind === 'followup' ? leadURL : forms.anchor(action);
+		if (!target) return '请先打开要处理的业务表单。';
+		if (topic.anchor && topic.anchor !== target) return '这个话题已关联另一个业务页面。请回到原页面，或点击「新话题」处理当前记录。';
+		if (topic.needsSheet) return '原始表格未归档。请重新添加之前的表格，再继续本话题。';
+		if (action.kind === 'import' && topic.structured.length > 1) {
+			return '为了按原始行逐条核对，一次批量导入只能用一张结构化表。请点击「新话题」，分文件处理或先合并表格。';
+		}
+		const original = action.kind === 'import' ? topic.structured[0] : null;
+		const material = topic.sources.filter((item) => !original || item.file !== original).map((item) => item.text).join('\n');
+		if (!material && !original) return '请补充要办理的内容或上传业务资料。';
+		topic.anchor = target;
+		if (action.kind !== 'followup') return forms.generateForm(action, material, original);
+		if ([...material].length > 2000) return '跟进资料超过 2000 字。请用「新话题」只发送需要记录的要点。';
+		const draft = await request(leadURL+'/ai-assistant/preview',{message:material});
+		if (draft.reply) return draft.reply;
+		if (!draft.token || !draft.content) throw new Error('没有生成有效的跟进草稿。');
+		leadToken = draft.token;
+		find('lead-name').textContent = draft.lead_name;
+		find('content').textContent = draft.content;
+		find('preview').hidden = false;
+		return '跟进草稿准备好了。核对后可以确认保存。';
+	}
+	find('composer').addEventListener('submit', async (event) => {
+		event.preventDefault();
+		const message = input.value.trim();
+		if (busy || (!message && !pending.length)) return;
+		// The active action owns this topic. Users intentionally start a new topic
+		// instead of carrying source data and drafts into a different business action.
+		if (!pending.length && /^(?:这里都有什么|你能做什么|有什么功能|能做什么)[？?。]*$/.test(message)) {
+			add('user',message);
+			add('ai',capabilityList());
 			input.value = '';
-			find('status').textContent = '跟进记录已保存。';
-		} catch (error) {
-			if (current === generation) find('status').textContent = error.message + '。如无法确认是否保存，请先查看跟进记录。';
-		} finally {
-			if (current === generation) {
-				find('view').href = leadURL + '?tab=followups';
-				find('view').hidden = false;
-				setBusy(false);
+			return;
+		}
+		if (topic.action && /^(?:换个话题|换一个话题|另开话题|新话题|换件事|另一个事)(?:[：:，,。\s]|$)/.test(message)) {
+			status.textContent = '请点击「新话题」，这样当前业务的资料和草稿不会带过去。';
+			return;
+		}
+		clearPreview();
+		setBusy(true);
+		const files = pending.map((item) => item.file);
+		const names = files.map((f) => f.name);
+		const turn = new FormData();
+		turn.set('message',message);
+		turn.set('prior',topic.action ? '' : contextHint());
+		turn.set('current',topic.action);
+		for (const action of actions.filter(ready)) turn.append('ready',action.id);
+		for (const f of files) turn.append('resources',f);
+		status.textContent = files.length ? '正在读取资料…' : topic.action ? '正在处理…' : '正在识别业务意图…';
+		try {
+			const {decision,documents} = await request(base+'/ai-assistant/business-chat/route'+(leadID?'?lead_id='+encodeURIComponent(leadID):''),turn);
+			if (!decision || documents?.length !== files.length) throw new Error('未收到完整的资料处理结果，请重试。');
+			const newSources = [];
+			if (message) newSources.push({text:message});
+			for (const [i, file] of files.entries()) {
+				if (documents[i]) newSources.push({file,text:documents[i]});
 			}
+			if (decision.image_text) newSources.push({text:decision.image_text});
+			const total = [...topic.sources,...newSources].reduce((n,x) => n + new TextEncoder().encode(x.text).length + 1,0);
+			if (total > 24000 || topic.sources.length + newSources.length > 64) throw new Error('本话题的累计资料已超过 24 KB。请缩小资料或单独开启话题。');
+			add('user',[message,...names.map((name) => '附件：'+name)].filter(Boolean).join('\n'));
+			topic.sources.push(...newSources);
+			const tables = files.filter((f,i) => documents[i] && /\.(xlsx|csv|tsv)$/i.test(f.name));
+			topic.structured.push(...tables);
+			if (tables.length) topic.needsSheet = false;
+			input.value = '';
+			clearPending();
+			if (decision.question) {
+				add('ai',decision.question);
+				return;
+			}
+			const action = actions.find((a) => a.id === decision.action);
+			if (!action || (topic.action && topic.action !== action.id)) throw new Error('未识别到可用的业务，请使用新话题重试。');
+			if (!topic.action) {
+				topic.action = action.id;
+				topic.title = action.title;
+				selectTopic();
+			}
+			status.textContent = '正在准备业务预览…';
+			add('ai',await generateDraft(action));
+		} catch(error) {
+			add('ai',error instanceof Error ? error.message : '处理失败，请重试。');
+		} finally {
+			status.textContent = '';
+			try { await saveTopic(); } catch(error) {status.textContent = '话题未保存：'+error.message;}
+			setBusy(false);
+			input.focus();
+		}
+	});
+	find('cancel').addEventListener('click', () => {
+		clearPreview();
+		add('ai','已丢弃草稿，未保存。');
+	});
+	find('confirm').addEventListener('click', async () => {
+		if (busy || !leadToken || !leadURL) return;
+		const token = leadToken;
+		setBusy(true);
+		clearPreview();
+		try {
+			const result = await request(leadURL+'/ai-assistant/confirm',{token});
+			if (!result.saved) throw new Error('未收到保存确认。');
+			topic.sources = [];
+			topic.structured = [];
+			topic.needsSheet = false;
+			add('ai','跟进记录已保存。');
+		} catch(error) {
+			add('ai',error.message+'。如无法确认是否已保存，请先查看跟进记录。');
+		} finally {
+			try { await saveTopic(); } catch(error) {status.textContent = '话题未保存：'+error.message;}
+			setBusy(false);
 		}
 	});
 </script>

@@ -1,13 +1,11 @@
 function initFormAssistant(dialog, base) {
 	const panel = dialog.querySelector('[data-ai-form-panel]');
 	const select = (key) => panel.querySelector('[data-form-' + key + ']');
-	const source = select('input');
 	const preview = select('preview');
 	const status = select('message');
 	const grid = select('grid');
 	const confirm = select('confirm');
 	let target, mode, staged, serial = 0, inFlight = false;
-	let sourceTurns = [];
 
 	const visible = (el) => el.isConnected && el.getClientRects().length > 0 &&
 		getComputedStyle(el).visibility === 'visible' && !el.closest('[hidden], [aria-hidden="true"]');
@@ -53,11 +51,8 @@ function initFormAssistant(dialog, base) {
 	function resetSource() {
 		serial++;
 		inFlight = false;
-		select('generate').disabled = false;
-		source.reset();
 		resetPreview();
 		status.textContent = '';
-		sourceTurns = [];
 	}
 	function addCell(row, tag, value) {
 		const cell = document.createElement(tag);
@@ -93,24 +88,25 @@ function initFormAssistant(dialog, base) {
 			mode === 'batch' ? '确认后走原有导入，重复编码不会覆盖。' : '只填写下列字段，不会提交表单。'
 		].filter(Boolean).join('\n');
 	}
-	async function generateForm(message, asChat) {
-		if (inFlight || !target || !visible(target)) throw new Error('请稍候，或重新打开要录入的表单。');
-		const clean = message.trim();
-		if (capabilityQuestion(clean)) {
-			return mode === 'batch'
-				? '这里可以把文字或资料清洗成原导入模板的格式。你先看预览，再决定是否批量导入。'
-				: '这里可以把文字或资料整理成当前表单的字段。确认后只填表，不自动提交。';
-		}
+	function matchingTarget(action) {
+		const found = [...document.querySelectorAll('form[data-ai-form-title], form[data-ai-import-title]')]
+			.filter((form) => visible(form) && (action.kind === 'import'
+				? form.dataset.aiImportPath === action.key : form.dataset.aiFormTitle === action.key));
+		return found.find((el) => el.closest('.modal.active, dialog[open], [role="dialog"][open]')) || found[0];
+	}
+	async function generateForm(action, text, documentFile) {
+		const next = matchingTarget(action);
+		if (inFlight || !next) throw new Error('请先打开对应的业务表单或导入页。');
 		resetPreview();
-		const data = new FormData(source);
-		const turns = asChat ? [...sourceTurns, clean].filter(Boolean) : [clean];
-		const merged = turns.join('\n');
-		if (new TextEncoder().encode(merged).length > 24000 || turns.length > 8) {
-			throw new Error('资料过多。请缩短本轮内容；必要时关闭侧栏后重新打开，再分批整理。');
-		}
-		if (!merged && !data.get('document')?.size) throw new Error('请粘贴文字或选择文件。');
-		data.set('text', merged);
-		if (!data.get('document')?.size) data.delete('document');
+		target = next;
+		mode = action.kind === 'import' ? 'batch' : 'single';
+		panel.hidden = false;
+		confirm.textContent = mode === 'batch' ? '确认导入' : '一键填入表单';
+		confirm.disabled = false;
+		const data = new FormData();
+		if (new TextEncoder().encode(text).length > 24000) throw new Error('资料过多，请拆分为几个话题处理。');
+		data.set('text', text);
+		if (documentFile) data.set('document', documentFile);
 		const snapshot = mode === 'single' ? formFields(target) : null;
 		let endpoint = target.action.replace(/\/$/, '') + '/ai-preview';
 		if (mode === 'single') {
@@ -121,44 +117,25 @@ function initFormAssistant(dialog, base) {
 		}
 		const run = ++serial;
 		inFlight = true;
-		select('generate').disabled = true;
-		select('file-only').disabled = true;
-		status.textContent = asChat ? '' : '正在整理资料…';
+		status.textContent = '正在整理资料…';
 		try {
 			const response = await fetch(endpoint,{method:'POST',body:data,credentials:'same-origin',cache:'no-store'});
 			const reply = await response.json().catch(() => ({}));
-			if (!dialog.open || serial !== run) return '已关闭本次整理。';
+			if (serial !== run || !dialog.open) return '';
 			if (!response.ok || response.redirected) throw new Error(reply.error || '整理失败，请检查账号权限和 AI 日志。');
-			if (!reply.rows?.length) {
-				if (asChat) sourceTurns = turns;
-				return reply.reply || '没有找到可录入的数据。';
-			}
-			if (asChat) sourceTurns = turns;
+			if (!reply.rows?.length) return reply.reply || '没有找到可录入的数据。';
 			showPreview(reply,snapshot);
 			return reply.issues?.length
 				? '已整理出草稿，还有缺项。你可以继续补充，再核对预览。'
 				: '已整理好，请核对录入预览。';
 		} finally {
-			if (serial === run) {inFlight=false;select('generate').disabled=false;select('file-only').disabled=false;}
+			if (serial === run) {
+				inFlight = false;
+				if (status.textContent === '正在整理资料…') status.textContent = '';
+			}
 		}
 	}
 
-	source.addEventListener('submit', async (event) => {
-		event.preventDefault();
-		try {
-			const result = await generateForm(String(new FormData(source).get('text') || ''), false);
-			if (preview.hidden) status.textContent = result;
-		} catch (error) {status.textContent = error.message;}
-	});
-
-	select('file-only').addEventListener('click', () => {
-		if (!source.elements.namedItem('document')?.files?.length) {
-			status.textContent = '请先选择一个资料文件。';
-			return;
-		}
-		const chat = select('chat').querySelector('deep-chat');
-		if (typeof chat?.submitUserMessage === 'function') chat.submitUserMessage({text:'请整理这份文件'});
-	});
 	confirm.addEventListener('click', () => {
 		if (!staged || !visible(target)) return;
 		if (mode === 'batch') {
@@ -206,31 +183,8 @@ function initFormAssistant(dialog, base) {
 		fill[0]?.[0].focus();
 	});
 	select('discard').addEventListener('click', () => {resetPreview();status.textContent='已丢弃预览，未写入。';});
-	source.addEventListener('input', (event) => { if (event.target.name === 'document') sourceTurns = []; serial++;inFlight=false;select('generate').disabled=false;select('file-only').disabled=false;resetPreview();status.textContent=''; });
-	dialog.addEventListener('close', resetSource);
-
-	return (forms, imports) => {
-		const available = [...document.querySelectorAll('form[data-ai-form-title], form[data-ai-import-title]')]
-			.filter((form) => visible(form) && (forms.includes(form.dataset.aiFormTitle) || imports.includes(form.dataset.aiImportPath)));
-		target = available.find((el) => el.closest('.modal.active, [role="dialog"][open]')) || available[0];
-		if (!target) {panel.hidden=true;return false;}
-		mode = target.dataset.aiImportTitle ? 'batch' : 'single';
-		resetSource();
-		panel.hidden=false;
-		select('target').textContent = mode === 'batch' ? '批量导入：'+target.dataset.aiImportTitle : '预填表单：'+target.dataset.aiFormTitle;
-		select('intro').textContent = mode === 'batch'
-			? '按现有导入模板整理，单次最多 30 条；预览后确认，才调用正式导入。'
-			: '先选好分类和关联对象，再预填普通字段及已展开的扩展字段。你仍需在原表单核对和提交。';
-		confirm.textContent = mode === 'batch' ? '确认导入' : '一键填入表单';
-		confirm.disabled = false;
-		select('file-only').disabled = false;
-		document.dispatchEvent(new CustomEvent('colaflow:open-ai-chat', {detail:{
-			host:select('chat'), fallback:select('fallback'),
-			intro:'把资料发给我，我会按当前表单或导入模板整理。可附 Word、Excel 或文本文件（≤ 5 MB）。确认前不会写入。请勿发送密钥。',
-			placeholder:'输入要整理的内容，或补充一条说明…',
-			send:(message) => generateForm(message,true),
-			ready:() => {select('file-only').hidden=false;},
-		}}));
-		return true;
-	};
+	return {generateForm, ready: (action) => Boolean(matchingTarget(action)), anchor: (action) => {
+		const form = matchingTarget(action);
+		return form ? location.pathname+' '+new URL(form.action).pathname : '';
+	}, clear: () => {resetSource(); panel.hidden = true;}};
 }

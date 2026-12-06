@@ -273,52 +273,9 @@ func buildAILeadPayload(model string, page map[string]string, input string) ([]b
 }
 
 func requestAILeadDraft(ctx context.Context, service *odm_model.AIServiceSettings, body []byte, audit *odm_model.AIInteraction) (content, reply string, err error) {
-	base, err := url.Parse(strings.TrimSpace(service.BaseURL))
-	apiKey, model := strings.TrimSpace(service.APIKey), strings.TrimSpace(service.Model)
-	switch {
-	case apiKey == "":
-		return "", "", errors.New("TokenHub API Key 未配置")
-	case model == "":
-		return "", "", errors.New("TokenHub 默认模型未配置")
-	case err != nil || base.Hostname() == "" || base.User != nil || base.RawQuery != "" || base.Fragment != "":
-		return "", "", errors.New("TokenHub API Base URL 无效")
-	}
-	if base.Scheme != "https" && !(base.Scheme == "http" && (base.Hostname() == "127.0.0.1" || base.Hostname() == "localhost" || base.Hostname() == "::1")) {
-		return "", "", errors.New("TokenHub 地址必须使用 HTTPS")
-	}
-	base.Path = strings.TrimRight(base.Path, "/") + "/chat/completions"
-	base.RawPath = ""
-
-	select {
-	case aiAssistantCalls <- struct{}{}:
-		defer func() { <-aiAssistantCalls }()
-	default:
-		return "", "", ErrAIAssistantBusy
-	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, base.String(), bytes.NewReader(body))
+	raw, err := requestAIAssistantCompletion(ctx, service, body, audit)
 	if err != nil {
-		return "", "", errors.New("TokenHub 地址无效")
-	}
-	req.Header.Set("Authorization", "Bearer "+apiKey)
-	req.Header.Set("Content-Type", "application/json")
-	client := &http.Client{Timeout: 35*time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-	resp, err := client.Do(req)
-	if err != nil {
-		return "", "", errors.New("TokenHub 请求失败或超时")
-	}
-	defer resp.Body.Close()
-	const maxAIResponse = 1 << 20
-	raw, readErr := io.ReadAll(io.LimitReader(resp.Body, maxAIResponse+1))
-	if len(raw) > maxAIResponse {
-		audit.ResponsePayload = redactAILeadLog(string(raw[:maxAIResponse]), apiKey)
-		return "", "", fmt.Errorf("TokenHub HTTP %d：响应超过 1 MiB，已截断", resp.StatusCode)
-	}
-	audit.ResponsePayload = redactAILeadLog(string(raw), apiKey)
-	if readErr != nil {
-		return "", "", fmt.Errorf("TokenHub HTTP %d：响应读取中断", resp.StatusCode)
-	}
-	if resp.StatusCode != http.StatusOK {
-		return "", "", fmt.Errorf("TokenHub 返回 HTTP %d", resp.StatusCode)
+		return "", "", err
 	}
 	var out struct {
 		Choices []struct {
@@ -368,4 +325,56 @@ func requestAILeadDraft(ctx context.Context, service *odm_model.AIServiceSetting
 		return "", "", fmt.Errorf("%w（跟进正文为空或超过上限）", ErrAIAssistantNoDraft)
 	}
 	return content, "", nil
+}
+
+// requestAIAssistantCompletion is shared by follow-ups and the business intent router.
+func requestAIAssistantCompletion(ctx context.Context, service *odm_model.AIServiceSettings, body []byte, audit *odm_model.AIInteraction) ([]byte, error) {
+	base, err := url.Parse(strings.TrimSpace(service.BaseURL))
+	apiKey, model := strings.TrimSpace(service.APIKey), strings.TrimSpace(service.Model)
+	switch {
+	case apiKey == "":
+		return nil, errors.New("TokenHub API Key 未配置")
+	case model == "":
+		return nil, errors.New("TokenHub 默认模型未配置")
+	case err != nil || base.Hostname() == "" || base.User != nil || base.RawQuery != "" || base.Fragment != "":
+		return nil, errors.New("TokenHub API Base URL 无效")
+	}
+	if base.Scheme != "https" && !(base.Scheme == "http" && (base.Hostname() == "127.0.0.1" || base.Hostname() == "localhost" || base.Hostname() == "::1")) {
+		return nil, errors.New("TokenHub 地址必须使用 HTTPS")
+	}
+	base.Path = strings.TrimRight(base.Path, "/") + "/chat/completions"
+	base.RawPath = ""
+
+	select {
+	case aiAssistantCalls <- struct{}{}:
+		defer func() { <-aiAssistantCalls }()
+	default:
+		return nil, ErrAIAssistantBusy
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, base.String(), bytes.NewReader(body))
+	if err != nil {
+		return nil, errors.New("TokenHub 地址无效")
+	}
+	req.Header.Set("Authorization", "Bearer "+apiKey)
+	req.Header.Set("Content-Type", "application/json")
+	client := &http.Client{Timeout: 35*time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	resp, err := client.Do(req)
+	if err != nil {
+		return nil, errors.New("TokenHub 请求失败或超时")
+	}
+	defer resp.Body.Close()
+	const maxAIResponse = 1 << 20
+	raw, readErr := io.ReadAll(io.LimitReader(resp.Body, maxAIResponse+1))
+	if len(raw) > maxAIResponse {
+		audit.ResponsePayload = redactAILeadLog(string(raw[:maxAIResponse]), apiKey)
+		return nil, fmt.Errorf("TokenHub HTTP %d：响应超过 1 MiB，已截断", resp.StatusCode)
+	}
+	audit.ResponsePayload = redactAILeadLog(string(raw), apiKey)
+	if readErr != nil {
+		return nil, fmt.Errorf("TokenHub HTTP %d：响应读取中断", resp.StatusCode)
+	}
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("TokenHub 返回 HTTP %d", resp.StatusCode)
+	}
+	return raw, nil
 }

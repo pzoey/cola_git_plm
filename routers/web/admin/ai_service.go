@@ -21,7 +21,7 @@ func SaveAIServiceSettings(ctx *context.Context){
  apiKey:=ctx.FormString("api_key")
  model:=ctx.FormTrim("model")
  enabled:=ctx.FormTrim("enabled")=="on"
- if err:=odm_model.SaveAIServiceSettings(ctx,baseURL,apiKey,model,enabled);err!=nil{ctx.ServerErrorAuto(err);return}
+ if err:=odm_model.SaveAIServiceSettings(ctx,baseURL,apiKey,model,enabled,ctx.FormTrim("vision_model"));err!=nil{ctx.ServerErrorAuto(err);return}
  ctx.Flash.Success("AI 服务设置已保存")
  ctx.Redirect(setting.AppSubURL+"/-/admin/config/ai")
 }

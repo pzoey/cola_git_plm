@@ -176,6 +176,10 @@ func Contexter() func(next http.Handler) http.Handler {
 			// When removing this, we need to avoid regressions in the handler functions because Golang's http framework is quite fragile
 			// and developers sometimes need to manually parse the form before accessing some values.
 			if ctx.Req.Method == http.MethodPost && strings.Contains(ctx.Req.Header.Get("Content-Type"), "multipart/form-data") {
+				// Limit this resource upload before the legacy global multipart parse.
+				if req.URL.Path == setting.AppSubURL+"/odm/ai-assistant/business-chat/route" || req.URL.Path == "/odm/ai-assistant/business-chat/route" {
+					ctx.Req.Body = http.MaxBytesReader(ctx.Resp, ctx.Req.Body, 16<<20)
+				}
 				if !ctx.ParseMultipartForm() {
 					return
 				}
