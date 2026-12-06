@@ -31,7 +31,7 @@
 			<button type="button" class="ui primary button" data-ai-confirm>确认保存</button>
 			<button type="button" class="ui button" data-ai-cancel>丢弃草稿</button>
 		</section>
-		<p role="status" aria-live="polite" data-ai-status></p>
+		<p class="ai-preview-content" role="status" aria-live="polite" data-ai-status></p>
 		<a data-ai-view hidden>查看跟进记录</a>
 	</div>
 </dialog>
@@ -122,6 +122,13 @@
 		try {
 			const draft = await request(leadURL + '/ai-assistant/preview', {message});
 			if (!dialog.open || current !== generation) return;
+			if (draft.reply) {
+				find('status').textContent = draft.reply;
+				setBusy(false);
+				input.focus();
+				input.setSelectionRange(input.value.length, input.value.length);
+				return;
+			}
 			if (!draft.token || !draft.content) throw new Error('没有生成跟进草稿');
 			token = draft.token;
 			find('content').textContent = draft.content;
