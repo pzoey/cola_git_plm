@@ -63,6 +63,8 @@ func SaveAIAssistantSettings(ctx *context.Context) {
 	}
 	cfg.FormPrefill = odm_model.SelectAIAssistantActions(odm_model.AIFormOptions(), ctx.FormStrings("form_prefill"))
 	cfg.BatchImport = odm_model.SelectAIAssistantActions(odm_model.AIBatchOptions(), ctx.FormStrings("batch_import"))
+	cfg.MCPEnabled = ctx.FormTrim("mcp_enabled") == "on"
+	cfg.OpportunityTools = ctx.FormTrim("opportunity_tools") == "on"
 	cfg.Lead.Followup = ctx.FormTrim("lead_followup") == "on"
 	cfg.Lead.ShareName = ctx.FormTrim("lead_share_name") == "on"
 	cfg.Lead.ShareStatus = ctx.FormTrim("lead_share_status") == "on"

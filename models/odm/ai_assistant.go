@@ -19,6 +19,8 @@ const aiAssistantKey = "odm.ai.assistant"
 // Object policies are maintained once per object, not once per page.
 type AIAssistantSettings struct {
 	Revision string
+	MCPEnabled bool
+	OpportunityTools bool
 	AccountIDs []int64
 	FormPrefill []string
 	BatchImport []string

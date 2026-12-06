@@ -19,6 +19,10 @@
    <small>填写站点管理中用户的数字 ID，用逗号或空格分隔；留空不开放。仍须启用上方 AI 服务。</small>
   </div>
   <p>这些开关控制统一业务助手可以识别的动作，不会生成独立助手。</p>
+  <div class="field"><label><input type="checkbox" name="mcp_enabled" {{if .AIAssistant.MCPEnabled}}checked{{end}}> 开放原生 MCP 接口（仅已开通账号，可单独关闭，不影响网页助手）</label>
+   <small>工具入口：<code>{{AppSubUrl}}/api/v1/colaflow/mcp</code>。需要 Bearer Token；写入仍需本人在网页核对确认。</small></div>
+  <div class="field"><label><input type="checkbox" name="opportunity_tools" {{if .AIAssistant.OpportunityTools}}checked{{end}}> 开放机会点后端工具（查询、准备新建草稿）</label>
+   <small>网页助手不必打开机会点页面；仍遵守查询权限、新建权限及原审批流程。</small></div>
   <h3>业务对象：线索</h3>
   <div class="grouped fields">
    <label>允许的动作</label>

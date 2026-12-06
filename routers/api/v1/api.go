@@ -1109,6 +1109,8 @@ func Routes() *web.Router {
 			}
 		}, tokenRequiresScopes(auth_model.AccessTokenScopeCategoryAdmin))
 
+		m.Any("/colaflow/mcp", rejectPublicOnly(), colaMCP)
+
 		// Keep the original prefix for existing integrations.
 		for _, prefix := range []string{"/colaflow", "/cola-plm"} {
 			m.Group(prefix, func() {

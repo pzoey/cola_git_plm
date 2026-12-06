@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"path/filepath"
@@ -14,6 +15,8 @@ import (
 
 	odm_model "gitea.dev/models/odm"
 	"gitea.dev/modules/log"
+	"gitea.dev/modules/setting"
+	"gitea.dev/modules/templates"
 	"gitea.dev/services/context"
 	odm_service "gitea.dev/services/odm"
 )
@@ -30,7 +33,9 @@ func AIAssistantStatus(ctx *context.Context) {
 		cfg, enabled, err := odm_model.GetAIAssistantSettings(ctx)
 		if err != nil { assistantError(ctx, err); return }
 		if enabled && cfg.AllowsAccount(ctx.Doer.ID) {
-			response["actions"] = odm_service.AIBusinessActions(cfg, followup, nil)
+			actions, e := odm_service.AIBusinessCatalog(ctx,ctx.Doer,cfg,followup,nil)
+			if e != nil { assistantError(ctx,e); return }
+			response["actions"] = actions
 		}
 	}
 	ctx.JSON(http.StatusOK, response)
@@ -304,4 +309,53 @@ func AIBusinessTopicDelete(ctx *context.Context) {
 		return
 	}
 	ctx.JSON(http.StatusOK,map[string]bool{"deleted":true})
+}
+
+func AIBusinessToolPreview(ctx *context.Context) {
+	ctx.Resp.Header().Set("Cache-Control","no-store")
+	var input struct {
+		Tool string `json:"tool"`
+		Message string `json:"message"`
+	}
+	dec:=json.NewDecoder(http.MaxBytesReader(ctx.Resp,ctx.Req.Body,64<<10))
+	dec.DisallowUnknownFields()
+	if dec.Decode(&input)!=nil || dec.Decode(new(any))!=io.EOF {
+		ctx.JSON(http.StatusBadRequest,map[string]string{"error":"业务工具请求格式无效"})
+		return
+	}
+	result, err := odm_service.PreviewBusinessToolWithAI(ctx,ctx.Doer,input.Tool,input.Message)
+	if err!=nil {assistantError(ctx,err);return}
+	ctx.JSON(http.StatusOK,result)
+}
+
+func AIBusinessReviewPage(ctx *context.Context) {
+	ctx.Resp.Header().Set("Cache-Control","no-store")
+	ctx.Resp.Header().Set("Referrer-Policy","no-referrer")
+	ctx.Data["Title"]="确认机会点草稿"
+	ctx.HTML(http.StatusOK,templates.TplName("odm/business_tool_review"))
+}
+
+func AIBusinessReviewPreview(ctx *context.Context) {
+	ctx.Resp.Header().Set("Cache-Control","no-store")
+	var input struct {Token string `json:"token"`}
+	if !readAssistantJSON(ctx,&input) {return}
+	result,err:=odm_service.ReviewOpportunityToolDraft(ctx,ctx.Doer,input.Token)
+	if err!=nil {assistantError(ctx,err);return}
+	ctx.JSON(http.StatusOK,result)
+}
+
+func AIBusinessReviewConfirm(ctx *context.Context) {
+	ctx.Resp.Header().Set("Cache-Control","no-store")
+	// The MCP credential can mint a draft, but cannot confirm it. Only the
+	// signed-in web session can authorize the business write.
+	if ctx.Data["AuthedMethod"] != "session" || ctx.Req.Header.Get("Authorization") != "" {
+		ctx.JSON(http.StatusForbidden,map[string]string{"error":"请登录 ColaFlow 网页，亲自核对并确认草稿。"})
+		return
+	}
+	var input struct {Token string `json:"token"`}
+	if !readAssistantJSON(ctx,&input) {return}
+	row,err:=odm_service.ConfirmOpportunityToolDraft(ctx,ctx.Doer,input.Token)
+	if err!=nil {assistantError(ctx,err);return}
+	ctx.JSON(http.StatusOK,map[string]any{"id":row.ID,"approved":row.IsApproved,
+		"url":fmt.Sprintf("%s/odm/projects/%d",setting.AppSubURL,row.ID)})
 }

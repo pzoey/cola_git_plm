@@ -32,6 +32,11 @@ async function mountChat({host, fallback, intro, history}: ChatMount) {
   };
   // Keep a shared composer outside the shadow root so drag/paste previews
   // and validation work before Deep Chat adds a message.
+  // This instance only renders messages. A configured local handler suppresses
+  // Deep Chat's default developer onboarding without calling a remote endpoint.
+  chat.connect = {handler: (_body, signals) => {
+    void signals.onResponse({error: '请使用下方的发送按钮。'});
+  }};
   chat.inputAreaStyle = {display: 'none'};
   chat.textInput = {disabled: true};
   chat.history = history.map(({role, text}) => ({role, text: noMarkup(text)}));

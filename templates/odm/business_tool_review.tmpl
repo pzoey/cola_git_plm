@@ -1,0 +1,51 @@
+{{template "base/head" .}}
+<div class="page-content">
+	<div class="ui container" id="colaflow-business-review" data-base="{{AppSubUrl}}/odm/ai-assistant/business-review">
+		<h2 class="ui header">确认机会点草稿</h2>
+		<p role="status" aria-live="polite" data-review-status>正在读取草稿…</p>
+		<dl data-review-fields></dl>
+		<button type="button" class="ui primary button" data-review-confirm hidden>确认创建</button>
+		<a class="ui button" data-review-link hidden>查看机会点</a>
+	</div>
+</div>
+<script type="module" nonce="{{ctx.CspScriptNonce}}">
+	const page = document.getElementById('colaflow-business-review');
+	const token = location.hash.slice(1);
+	if (token) history.replaceState(null,'',location.pathname+location.search);
+	const status = page.querySelector('[data-review-status]');
+	const fields = page.querySelector('[data-review-fields]');
+	const confirm = page.querySelector('[data-review-confirm]');
+	const link = page.querySelector('[data-review-link]');
+	async function call(action) {
+		const response = await fetch(page.dataset.base+'/'+action,{method:'POST',cache:'no-store',credentials:'same-origin',
+			headers:{'Content-Type':'application/json'},body:JSON.stringify({token})});
+		const result = await response.json().catch(() => ({}));
+		if (!response.ok || response.redirected) throw new Error(result.error || '无法处理这份草稿。');
+		return result;
+	}
+	if (!token) {
+		status.textContent = '请重新打开 MCP 返回的完整复核链接。';
+	} else {
+		call('preview').then((result) => {
+			for (const [key,value] of Object.entries(result.fields || {})) {
+				const dt = document.createElement('dt'), dd = document.createElement('dd');
+				dt.textContent=key;dd.textContent=value;fields.append(dt,dd);
+			}
+			status.textContent=result.message;
+			confirm.hidden=false;
+		}).catch((error) => {status.textContent=error.message;});
+	}
+	confirm.addEventListener('click', async () => {
+		confirm.disabled=true;
+		try {
+			const result=await call('confirm');
+			confirm.hidden=true;
+			status.textContent=result.approved?'机会点已创建。':'机会点已提交审批。';
+			link.href=result.url;
+			link.hidden=false;
+		} catch(error) {
+			status.textContent=error.message;
+		} finally {confirm.disabled=false;}
+	});
+</script>
+{{template "base/footer" .}}
