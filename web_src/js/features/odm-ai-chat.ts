@@ -2,7 +2,10 @@ import type {DeepChat} from 'deep-chat';
 
 type ChatMount = {
   host: HTMLElement;
-  fallback: HTMLFormElement;
+  fallback: HTMLElement;
+  intro: string;
+  placeholder: string;
+  ready?: () => void;
   send: (message: string) => Promise<string>;
 };
 
@@ -14,27 +17,30 @@ function noMarkup(text: string) {
   return text.replaceAll('\\', '\\\\').replaceAll('[', '\\[').replaceAll('<', '&lt;');
 }
 
-async function mountChat({host, fallback, send}: ChatMount) {
+async function mountChat({host, fallback, intro, placeholder, ready, send}: ChatMount) {
   await import('deep-chat');
   const chat = document.createElement('deep-chat') as DeepChat;
   chat.chatStyle = {
     width: '100%',
-    height: 'min(22rem, 46dvh)',
+    height: '100%',
+    boxSizing: 'border-box',
+    colorScheme: 'inherit',
     backgroundColor: 'var(--color-body)',
     color: 'var(--color-text)',
-    border: '1px solid var(--color-secondary)',
-    borderRadius: '8px',
+    border: '0',
+    borderRadius: '0',
   };
   chat.inputAreaStyle = {backgroundColor: 'var(--color-body)'};
   chat.textInput = {
     characterLimit: 2000,
-    placeholder: {text: '描述这次发生了什么，或直接补充上一轮', style: {color: 'var(--color-text-light)'}},
+    placeholder: {text: placeholder, style: {color: 'var(--color-text-light)'}},
     styles: {
       text: {color: 'var(--color-text)'},
-      container: {backgroundColor: 'var(--color-box-body, var(--color-body))', borderColor: 'var(--color-secondary)'},
+      container: {backgroundColor: 'var(--color-box-body, var(--color-body))', borderColor: 'var(--color-secondary)', borderRadius: '12px', width: '96%', boxShadow: 'none'},
     },
   };
-  chat.introMessage = {text: '我可以为当前线索拟写跟进记录。你可以直接告诉我这次沟通的结果。'};
+  chat.introMessage = {text: intro};
+  chat.auxiliaryStyle = '* { scrollbar-width: thin; scrollbar-color: var(--color-secondary-dark-2, var(--color-secondary)) transparent; } ::-webkit-scrollbar { width: 7px; } ::-webkit-scrollbar-thumb { background: var(--color-secondary-dark-2, var(--color-secondary)); border-radius: 12px; } ::-webkit-scrollbar-track { background: transparent; }';
   chat.messageStyles = {
     default: {
       shared: {bubble: {color: 'var(--color-text)', overflowWrap: 'anywhere'}},
@@ -58,6 +64,7 @@ async function mountChat({host, fallback, send}: ChatMount) {
   host.append(chat);
   host.hidden = false;
   fallback.hidden = true;
+  ready?.();
   return chat;
 }
 

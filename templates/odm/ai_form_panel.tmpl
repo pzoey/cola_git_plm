@@ -1,26 +1,27 @@
-<section data-ai-form-panel hidden>
-	<h3 data-form-target></h3>
-	<p data-form-intro></p>
-	<p>文字和文件提取内容将发给已配置的 AI 服务，并保存在管理员 AI 日志。请不要提交密钥或无关敏感资料。</p>
+<section class="ai-dock-pane" data-ai-form-panel hidden>
+	<p class="ai-dock-meta"><strong data-form-target></strong><span class="ai-dock-purpose" data-form-intro></span></p>
+	<div class="ai-dock-chat" data-form-chat hidden></div>
 	<form class="ui form" data-form-input>
-		<div class="field">
+		<div data-form-fallback>
 			<label for="ai-form-source">文字资料</label>
-			<textarea id="ai-form-source" name="text" rows="5" placeholder="粘贴要整理的资料，或说明如何映射文件里的内容"></textarea>
+			<textarea id="ai-form-source" name="text" rows="4" placeholder="粘贴要整理的资料"></textarea>
+			<button class="ui small primary button" type="submit" data-form-generate>整理数据</button>
 		</div>
-		<div class="field">
-			<label for="ai-form-file">资料文件（可选，≤ 5 MB）</label>
-			<input id="ai-form-file" name="document" type="file" accept=".txt,.csv,.tsv,.md,.json,.docx,.xlsx">
-			<small>支持 Word .docx、Excel .xlsx 的首个工作表及 UTF-8 文本。其他文档可粘贴文字。</small>
+		<div class="ai-dock-files">
+			<label for="ai-form-file">附资料</label>
+			<input id="ai-form-file" name="document" type="file" accept=".txt,.csv,.tsv,.md,.json,.docx,.xlsx" aria-label="选资料文件，不超过 5 MB">
+			<button type="button" class="ui small basic button" data-form-file-only hidden>整理文件</button>
 		</div>
-		<button class="ui primary button" type="submit" data-form-generate>整理数据</button>
 	</form>
-	<p role="status" aria-live="polite" class="ai-preview-content" data-form-message></p>
-	<section data-form-preview hidden>
-		<h4>预览整理结果</h4>
-		<div class="odm-table-wrap" style="max-height:24rem;overflow:auto">
+	<p role="status" aria-live="polite" class="ai-dock-status ai-preview-content" data-form-message></p>
+	<section class="ai-dock-card" data-form-preview hidden>
+		<h4>待确认 · 录入预览</h4>
+		<div class="odm-table-wrap" style="max-height:25dvh;overflow:auto">
 			<table class="ui compact celled table" data-form-grid></table>
 		</div>
-		<button type="button" class="ui primary button" data-form-confirm></button>
-		<button type="button" class="ui button" data-form-discard>丢弃预览</button>
+		<div class="ai-dock-actions">
+			<button type="button" class="ui small primary button" data-form-confirm></button>
+			<button type="button" class="ui small basic button" data-form-discard>丢弃预览</button>
+		</div>
 	</section>
 </section>

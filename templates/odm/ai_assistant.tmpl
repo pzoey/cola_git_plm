@@ -1,24 +1,46 @@
 <style>
 	.colaflow-ai-launch[hidden], #colaflow-ai-followup-shortcut[hidden], .colaflow-ai-dialog [hidden] { display:none !important; }
 	.colaflow-ai-launch { position:fixed; right:1rem; bottom:1rem; z-index:1101; }
-	.colaflow-ai-dialog { width:min(48rem, calc(100% - 1.5rem)); height:min(46rem, calc(100dvh - 1.5rem)); max-height:calc(100dvh - 1.5rem); overflow:auto; margin:0; inset:.75rem .75rem auto auto; border:1px solid var(--color-secondary); border-radius:12px; padding:1rem; color:var(--color-text); background:var(--color-body); }
-	.colaflow-ai-dialog::backdrop { background:rgba(0,0,0,.35); }
-	.colaflow-ai-dialog header { display:flex; justify-content:space-between; align-items:center; gap:1rem; }
-	.colaflow-ai-dialog h2 { margin:0; }
-	.colaflow-ai-dialog [data-ai-chat] { min-width:0; margin:.5rem 0 1rem; }
-	.colaflow-ai-dialog .field { margin:.75rem 0; }
-	.colaflow-ai-dialog .ai-preview-content { white-space:pre-wrap; overflow-wrap:anywhere; max-height:12rem; overflow:auto; }
+	.colaflow-ai-dialog { box-sizing:border-box; width:min(42rem, 100%); height:100%; height:100dvh; max-width:100%; max-height:100%; margin:0 0 0 auto; padding:0; inset:0 0 0 auto; overflow:hidden; border:0; border-left:1px solid var(--color-secondary); box-shadow:-10px 0 36px #0003; color:var(--color-text); background:var(--color-body); color-scheme:inherit; }
+	.colaflow-ai-dialog[open] { display:flex; flex-direction:column; }
+	.colaflow-ai-dialog::backdrop { background:#0005; }
+	.colaflow-ai-dialog .ai-dock-header { display:flex; align-items:center; justify-content:space-between; gap:1rem; padding:.9rem 1.15rem; border-bottom:1px solid var(--color-secondary); }
+	.colaflow-ai-dialog h2 { margin:0; font-size:1.2rem; }
+	.colaflow-ai-dialog h3, .colaflow-ai-dialog h4 { margin:0; }
+	.colaflow-ai-dialog .ai-dock-pane { flex:1; min-height:0; display:flex; flex-direction:column; gap:.65rem; padding:.85rem 1rem 1rem; overflow:hidden; }
+	.colaflow-ai-dialog .ai-dock-meta { display:flex; align-items:baseline; flex-wrap:wrap; gap:.4rem .75rem; margin:0; }
+	.colaflow-ai-dialog .ai-dock-purpose { color:var(--color-text-light); font-size:.9rem; }
+	.colaflow-ai-dialog .ai-dock-chat { order:2; flex:1; min-height:9rem; min-width:0; display:flex; }
+	.colaflow-ai-dialog .ai-dock-chat deep-chat { flex:1; min-width:0; }
+	.colaflow-ai-dialog .ai-dock-card { flex:none; max-height:39dvh; overflow:auto; padding:.85rem; background:var(--color-box-body, var(--color-body)); border:1px solid var(--color-secondary); border-radius:.65rem; }
+	.colaflow-ai-dialog .ai-dock-actions { display:flex; gap:.5rem; flex-wrap:wrap; }
+	.colaflow-ai-dialog .ai-dock-card p { margin:.45rem 0; }
+	.colaflow-ai-dialog .ai-preview-content { white-space:pre-wrap; overflow-wrap:anywhere; max-height:9rem; overflow:auto; }
+	.colaflow-ai-dialog .ai-dock-status { flex:none; margin:0; color:var(--color-text-light); font-size:.9rem; }
+	.colaflow-ai-dialog .ai-dock-status:empty { display:none; }
+	.colaflow-ai-dialog [data-form-input]:has([data-form-fallback][hidden]) { order:3; }
+	.colaflow-ai-dialog .ai-dock-files { display:flex; align-items:center; gap:.55rem; flex-wrap:wrap; }
+	.colaflow-ai-dialog .ai-dock-files input { flex:1; min-width:0; }
+	.colaflow-ai-dialog [data-ai-unavailable] { padding:1rem; }
+	@media (max-height: 480px) {
+		.colaflow-ai-dialog .ai-dock-chat { min-height:5rem; }
+		.colaflow-ai-dialog .ai-dock-card { max-height:30dvh; }
+	}
+	@media (max-width: 640px) {
+		.colaflow-ai-dialog { width:100%; border-left:0; }
+		.colaflow-ai-dialog .ai-dock-pane, .colaflow-ai-dialog .ai-dock-header { padding-inline:.75rem; }
+	}
 </style>
 <button type="button" class="ui primary button colaflow-ai-launch" id="colaflow-ai-launch" data-ai-base="{{AppSubUrl}}/odm" hidden>AI 助手</button>
 <dialog class="colaflow-ai-dialog" aria-labelledby="colaflow-ai-title" id="colaflow-ai-dialog">
-	<header>
+	<header class="ai-dock-header">
 		<h2 id="colaflow-ai-title">AI 助手</h2>
-		<button type="button" class="ui button" data-ai-close>关闭</button>
+		<button type="button" class="ui small basic icon button" aria-label="关闭 AI 助手" data-ai-close>{{svg "octicon-x" 16}}</button>
 	</header>
 	<p data-ai-unavailable>此页没有可用的 AI 录入入口。</p>
-	<div data-ai-followup hidden>
-		<p>仅为当前线索拟写跟进。输入将发送给后台配置的 AI 服务，请勿粘贴敏感信息。</p>
-		<div data-ai-chat hidden></div>
+	<div class="ai-dock-pane" data-ai-followup hidden>
+		<p class="ai-dock-meta"><strong>线索跟进</strong><span class="ai-dock-purpose">访谈、邮件和沟通要点 → 跟进草稿</span></p>
+		<div class="ai-dock-chat" data-ai-chat hidden></div>
 		<form class="ui form" data-ai-chat-fallback>
 			<div class="field">
 				<label for="colaflow-ai-message">跟进要点</label>
@@ -26,14 +48,16 @@
 			</div>
 			<button type="submit" class="ui primary button" data-ai-generate>生成草稿</button>
 		</form>
-		<section data-ai-preview hidden>
-			<h3>预览：新增跟进记录</h3>
+		<section class="ai-dock-card" data-ai-preview hidden>
+			<h3>待确认 · 新增跟进</h3>
 			<p>线索：<strong data-ai-lead-name></strong></p>
 			<p class="ai-preview-content" data-ai-content></p>
-			<button type="button" class="ui primary button" data-ai-confirm>确认保存</button>
-			<button type="button" class="ui button" data-ai-cancel>丢弃草稿</button>
+			<div class="ai-dock-actions">
+				<button type="button" class="ui small primary button" data-ai-confirm>确认保存</button>
+				<button type="button" class="ui small basic button" data-ai-cancel>丢弃草稿</button>
+			</div>
 		</section>
-		<p class="ai-preview-content" role="status" aria-live="polite" data-ai-status></p>
+		<p class="ai-dock-status ai-preview-content" role="status" aria-live="polite" data-ai-status></p>
 		<a data-ai-view hidden>查看跟进记录</a>
 	</div>
 	{{template "odm/ai_form_panel" .}}
@@ -72,6 +96,10 @@
 		return result;
 	}
 
+	function capabilityQuestion(text) {
+		return /^(?:这里|你|这个助手|这个AI|AI助手)?(?:都|还)?(?:有(?:哪些|什么)|能做(?:什么|哪些事)|会做(?:什么|哪些事)|怎么用|有什么功能)(?:功能|用处)?[？?。！!]*$/i.test(text.trim());
+	}
+
 	function clearDraft() {
 		token = '';
 		find('preview').hidden = true;
@@ -106,7 +134,10 @@
 		dialog.showModal();
 		if (!find('followup').hidden) {
 			document.dispatchEvent(new CustomEvent('colaflow:open-ai-chat', {detail:{
-				host: find('chat'), fallback: form, send: (message) => generateFollowup(message, true),
+				host: find('chat'), fallback: form,
+				intro: '贴一段客户反馈或直接说沟通结果，我可以整理成跟进草稿。确认前不会写入；请不要发密钥或无关敏感资料。',
+				placeholder: '输入跟进要点，或继续补充…',
+				send: (message) => generateFollowup(message, true),
 			}}));
 		}
 	}
@@ -138,6 +169,11 @@
 	async function generateFollowup(latest, asChat) {
 		if (busy || !leadURL || find('followup').hidden) throw new Error('请稍候，或重新打开当前线索的 AI 助手。');
 		const clean = latest.trim();
+		if (capabilityQuestion(clean)) {
+			const info = '在这条线索，我可以把你提供的客户反馈、电话或微信沟通要点整理成跟进草稿，你确认后才保存。试试「客户确认先打两个色号的样」。';
+			if (!asChat) find('status').textContent = info;
+			return info;
+		}
 		const turns = asChat ? [...chatContext, clean] : [clean];
 		const message = turns.join('\n');
 		if (!clean || [...message].length > 2000 || turns.length > 6) {
@@ -168,8 +204,8 @@
 			find('content').textContent = draft.content;
 			find('lead-name').textContent = draft.lead_name;
 			find('preview').hidden = false;
-			find('status').textContent = '请核对正文。确认前不会写入跟进记录。';
-			return '草稿已生成。请在下方核对后确认保存，或继续告诉我要改什么。';
+			find('status').textContent = asChat ? '' : '请核对正文。确认前不会写入跟进记录。';
+			return '草稿准备好了。可以确认保存，也可以继续告诉我怎么改。';
 		} finally {
 			if (current === generation) {
 				if (find('status').textContent === '正在拟写…') find('status').textContent = '';
