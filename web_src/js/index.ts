@@ -80,6 +80,7 @@ import {initODMCommitWorkspace} from './features/odm-commit-workspace.ts';
 import {initODMSearchCustomerBox} from './features/odm-search-customer.ts';
 import {initODMWorkbench} from './features/odm-workbench.ts';
 import {initODMListColumns} from './features/odm-list-columns.ts';
+import {initODMAIChat} from './features/odm-ai-chat.ts';
 
 
 const initStartTime = performance.now();
@@ -188,6 +189,7 @@ const initPerformanceTracer = callInitFunctions([
   initODMSearchCustomerBox,
   initODMWorkbench,
   initODMListColumns,
+  initODMAIChat,
 
   initDevtest,
 ]);

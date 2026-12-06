@@ -39,6 +39,7 @@
     "compare-versions": "6.1.1",
     "cropperjs": "1.7.0",
     "dayjs": "1.11.23",
+    "deep-chat": "2.5.1",
     "easymde": "2.21.0",
     "esbuild": "0.28.2",
     "idiomorph": "0.8.0",

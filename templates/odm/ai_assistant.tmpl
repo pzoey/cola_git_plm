@@ -5,6 +5,7 @@
 	.colaflow-ai-dialog::backdrop { background:rgba(0,0,0,.35); }
 	.colaflow-ai-dialog header { display:flex; justify-content:space-between; align-items:center; gap:1rem; }
 	.colaflow-ai-dialog h2 { margin:0; }
+	.colaflow-ai-dialog [data-ai-chat] { min-width:0; margin:.5rem 0 1rem; }
 	.colaflow-ai-dialog .field { margin:.75rem 0; }
 	.colaflow-ai-dialog .ai-preview-content { white-space:pre-wrap; overflow-wrap:anywhere; max-height:12rem; overflow:auto; }
 </style>
@@ -17,7 +18,8 @@
 	<p data-ai-unavailable>此页没有可用的 AI 录入入口。</p>
 	<div data-ai-followup hidden>
 		<p>仅为当前线索拟写跟进。输入将发送给后台配置的 AI 服务，请勿粘贴敏感信息。</p>
-		<form class="ui form">
+		<div data-ai-chat hidden></div>
+		<form class="ui form" data-ai-chat-fallback>
 			<div class="field">
 				<label for="colaflow-ai-message">跟进要点</label>
 				<textarea id="colaflow-ai-message" rows="3" required placeholder="例如：记录一下，客户确认先做两个色号。"></textarea>
@@ -50,6 +52,7 @@
 	let token = '';
 	let generation = 0;
 	let busy = false;
+	let chatContext = [];
 	let followupEnabled = false;
 	let permittedForms = [];
 	let permittedImports = [];
@@ -78,6 +81,8 @@
 
 	function setBusy(value) {
 		busy = value;
+		const chat = find('chat').querySelector('deep-chat');
+		if (typeof chat?.disableSubmitButton === 'function') chat.disableSubmitButton(value);
 		input.disabled = value;
 		for (const name of ['generate', 'confirm', 'cancel']) find(name).disabled = value;
 	}
@@ -99,6 +104,11 @@
 		find('unavailable').textContent = !openedForm && document.querySelector('form[data-ai-form-title], form[data-ai-import-title]') ? '此业务对象未启用 AI 录入，或表单尚未打开。请在 AI 服务设置中查看开放范围。' : unavailableReason || '此页没有可用的 AI 录入入口。';
 		find('followup').hidden = openedForm || !followupEnabled;
 		dialog.showModal();
+		if (!find('followup').hidden) {
+			document.dispatchEvent(new CustomEvent('colaflow:open-ai-chat', {detail:{
+				host: find('chat'), fallback: form, send: (message) => generateFollowup(message, true),
+			}}));
+		}
 	}
 	launch.addEventListener('click', () => openFrom(launch));
 	shortcut?.addEventListener('click', () => openFrom(shortcut));
@@ -115,17 +125,24 @@
 	input.addEventListener('input', clearDraft);
 	find('cancel').addEventListener('click', () => {
 		clearDraft();
+		chatContext = [];
 		find('status').textContent = '草稿已丢弃，未保存。';
-		input.focus();
+		if (!form.hidden) input.focus();
 	});
 
 	form.addEventListener('submit', async (event) => {
 		event.preventDefault();
-		if (busy || !leadURL || find('followup').hidden) return;
-		const message = input.value.trim();
-		if (!message || [...message].length > 2000) {
-			find('status').textContent = '请输入 1 到 2000 个字符的跟进要点';
-			return;
+		try { await generateFollowup(input.value, false); } catch (error) { find('status').textContent = error.message; }
+	});
+
+	async function generateFollowup(latest, asChat) {
+		if (busy || !leadURL || find('followup').hidden) throw new Error('请稍候，或重新打开当前线索的 AI 助手。');
+		const clean = latest.trim();
+		const turns = asChat ? [...chatContext, clean] : [clean];
+		const message = turns.join('\n');
+		if (!clean || [...message].length > 2000 || turns.length > 6) {
+			chatContext = [];
+			throw new Error('这次补充的内容太多，请把跟进要点合并成一条，最多 2000 字。');
 		}
 		clearDraft();
 		find('view').hidden = true;
@@ -134,32 +151,39 @@
 		find('status').textContent = '正在拟写…';
 		try {
 			const draft = await request(leadURL + '/ai-assistant/preview', {message});
-			if (!dialog.open || current !== generation) return;
+			if (!dialog.open || current !== generation) return '已关闭本次生成。';
 			if (draft.reply) {
-				find('status').textContent = draft.reply;
-				setBusy(false);
-				input.focus();
-				input.setSelectionRange(input.value.length, input.value.length);
-				return;
+				if (asChat) chatContext = turns;
+				find('status').textContent = asChat ? '' : draft.reply;
+				if (!asChat) {
+					setBusy(false);
+					input.focus();
+					input.setSelectionRange(input.value.length, input.value.length);
+				}
+				return draft.reply;
 			}
 			if (!draft.token || !draft.content) throw new Error('没有生成跟进草稿');
+			if (asChat) chatContext = turns;
 			token = draft.token;
 			find('content').textContent = draft.content;
 			find('lead-name').textContent = draft.lead_name;
 			find('preview').hidden = false;
 			find('status').textContent = '请核对正文。确认前不会写入跟进记录。';
-		} catch (error) {
-			if (current === generation) find('status').textContent = error.message;
+			return '草稿已生成。请在下方核对后确认保存，或继续告诉我要改什么。';
 		} finally {
-			if (current === generation) setBusy(false);
+			if (current === generation) {
+				if (find('status').textContent === '正在拟写…') find('status').textContent = '';
+				setBusy(false);
+			}
 		}
-	});
+	}
 
 	find('confirm').addEventListener('click', async () => {
 		if (busy || !token || !leadURL) return;
 		setBusy(true);
 		const current = generation;
 		const draftToken = token;
+		chatContext = [];
 		clearDraft();
 		find('status').textContent = '正在保存…';
 		try {
