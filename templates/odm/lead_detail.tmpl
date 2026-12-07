@@ -346,13 +346,6 @@
 					{{template "odm/components/side_row" (dict "Label" "预计金额" "Value" (printf "%s（%d%%）" .Lead.ExpectedAmountText .Lead.ConversionRate))}}
 				</section>
 				<section class="ui segment odm-panel odm-requirement-panel">
-					<div class="odm-panel-header"><h2 class="odm-panel-title">常用操作</h2></div>
-					<div class="odm-lead-side-actions">
-						<a class="ui fluid button" href="{{.Link}}?tab=followups">{{svg "octicon-comment"}} 查看跟进记录</a>
-						{{if .Lead.ProjectID}}<a class="ui fluid basic button tw-mt-2" href="{{AppSubUrl}}/odm/projects/{{.Lead.ProjectID}}?tab=leads">{{svg "octicon-arrow-left"}} 返回机会点</a>{{end}}
-					</div>
-				</section>
-				<section class="ui segment odm-panel odm-requirement-panel">
 					<div class="odm-panel-header"><h2 class="odm-panel-title">关联信息</h2></div>
 					<div class="odm-requirement-side-row">
 						<div class="odm-requirement-side-label">客户</div>

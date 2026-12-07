@@ -438,13 +438,6 @@
 					{{template "odm/components/side_row" (dict "Label" "最近更新" "Value" (DateUtils.AbsoluteShort .Requirement.UpdatedAt))}}
 				</section>
 
-				<section class="ui segment odm-panel odm-requirement-panel" aria-labelledby="odm-requirement-actions-title">
-					<div class="odm-panel-header"><h2 class="odm-panel-title" id="odm-requirement-actions-title">常用操作</h2></div>
-					<div class="odm-lead-side-actions">
-						<a class="ui fluid button" href="{{.Link}}?tab=followups">{{svg "octicon-comment"}} 记录跟进</a>
-						{{if .PrimaryLead}}<a class="ui fluid basic button tw-mt-2" href="{{AppSubUrl}}/odm/leads/{{.PrimaryLead.ID}}?tab=requirements">{{svg "octicon-arrow-left"}} 返回线索</a>{{end}}
-					</div>
-				</section>
 
 				<section class="ui segment odm-panel odm-requirement-panel">
 					{{template "odm/components/todo_list" (dict "Title" "任务待办" "Desc" "本工作事项的工作任务。" "MoreHref" (print "/odm/work-items/" .Requirement.ID "?tab=tasks") "MoreLabel" "查看工作任务" "Items" .DetailTodos "EmptyTitle" "暂无工作任务" "EmptyDesc" "本工作事项的工作任务会显示在这里。")}}
