@@ -1,13 +1,13 @@
 {{/* 列表批量操作条。行勾选框写 name="ids" form="odm-batch-form"，按钮用 formaction 提交到各自的批量路由；
 只处理当前页勾选的记录。按钮由处理器按按钮权限过滤后发布为 ListBatch，没有任何可用操作时不显示勾选列。
 需要选人的操作（调整负责人、指派处理人）先弹出 odm/components/owner_picker 选人，不再在操作条里输入账号。
-导出所选、导出全部筛选结果和编辑已移到工具栏右侧图标（odm/components/list_toolbar），仍提交本表单；
-只有导出或编辑而没有批量操作时，表单隐藏，只承载勾选。 */}}
-{{with .ListBatch}}
-<form id="odm-batch-form" class="odm-list-batch ignore-dirty" method="post" data-odm-batch aria-label="批量操作"{{if not .Actions}} hidden{{end}}>
+它与筛选共用左侧槽位，仅在选中行时显示。右侧的导出所选仍提交本表单。 */}}
+{{with .ListBatch}}{{if .Show}}
+<form id="odm-batch-form" class="odm-list-batch ignore-dirty" method="post" data-odm-batch aria-label="所选记录操作" hidden>
 	{{$.CsrfTokenHtml}}
 	<input type="hidden" name="redirect_to" value="{{$.CurrentURL}}">
 	<span class="odm-list-batch-count" data-odm-batch-count role="status">未勾选记录</span>
+	{{with $.ListToolbar}}{{if .EditURL}}<button type="button" class="ui tiny basic button" data-odm-edit-one="odm-batch-form" data-odm-edit-url="{{.EditURL}}" data-odm-edit-title="编辑{{.Noun}}" title="编辑（勾选一条{{.Noun}}）" aria-label="编辑{{.Noun}}" disabled>编辑</button>{{end}}{{end}}
 	{{range .Actions}}
 		{{if .Picker}}
 			<button type="button" class="ui tiny basic button" data-person-open-for="{{.DialogID}}" data-odm-batch-requires="odm-batch-form">{{.Label}}</button>
@@ -15,10 +15,11 @@
 			<button type="submit" class="ui tiny basic {{if .Danger}}red {{end}}button" formaction="{{.Action}}"{{if .Name}} name="{{.Name}}" value="{{.Value}}"{{end}}{{if .Confirm}} data-odm-confirm="{{.Confirm}}"{{end}}>{{.Label}}</button>
 		{{end}}
 	{{end}}
+	<button type="button" class="ui tiny basic button" data-odm-batch-clear>取消勾选</button>
 </form>
 {{range .Actions}}
 	{{if .Picker}}
 		{{template "odm/components/owner_picker" (dict "ID" .DialogID "Title" (print "批量" .Label) "Context" "将处理当前页已勾选的记录。" "Label" .PickerLabel "Action" .Action "Form" "odm-batch-form" "KeepTeam" .KeepTeam "Submit" (print "确认" .Label))}}
 	{{end}}
 {{end}}
-{{end}}
+{{end}}{{end}}

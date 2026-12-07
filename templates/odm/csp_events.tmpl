@@ -8,7 +8,8 @@ data attributes instead and this script binds them by delegation:
   the server renders the form again for the new choice, e.g. a category's Schema fields
 - data-odm-remove-parent on a button: remove its parent element on click
 - data-odm-batch on a list batch form: row checkboxes name="ids" form="<id>",
-  data-odm-select-all="<id>" ticks the page, data-odm-batch-count shows the count
+  data-odm-select-all="<id>" ticks the page, data-odm-batch-count shows the count;
+  data-odm-batch-filters="<id>" shares the toolbar slot, data-odm-batch-clear resets selection
 - data-odm-columns on the column settings form: data-odm-col-move="top|up|down|bottom"
   reorders rows immediately; hidden pos_* fields are updated to match
 - data-odm-batch-requires="<form id>" on a button: refuse the click until a row is ticked
@@ -127,6 +128,13 @@ data attributes instead and this script binds them by delegation:
 		const ticked = boxes.filter(function (el) { return el.checked; }).length;
 		const count = form.querySelector('[data-odm-batch-count]');
 		if (count) count.textContent = ticked ? '已勾选 ' + ticked + ' 条' : '未勾选记录';
+		form.hidden = ticked === 0;
+		const left = form.closest('.odm-grid-toolbar-left');
+		const filters = left && left.querySelector('[data-odm-batch-filters]');
+		if (filters && filters.getAttribute('data-odm-batch-filters') === formId) filters.hidden = ticked > 0;
+		document.querySelectorAll('[data-odm-edit-one="' + formId + '"]').forEach(function (button) {
+			button.disabled = ticked !== 1;
+		});
 		document.querySelectorAll('[data-odm-select-all="' + formId + '"]').forEach(function (all) {
 			all.checked = boxes.length > 0 && ticked === boxes.length;
 			all.indeterminate = ticked > 0 && ticked < boxes.length;
@@ -148,6 +156,24 @@ data attributes instead and this script binds them by delegation:
 			}
 		}
 	});
+	document.addEventListener('click', function (event) {
+		const target = event.target instanceof Element ? event.target : null;
+		const clear = target && target.closest('[data-odm-batch-clear]');
+		const form = clear && clear.closest('form[data-odm-batch]');
+		if (!form) return;
+		Array.from(form.elements).forEach(function (el) {
+			if (el.name === 'ids') el.checked = false;
+		});
+		syncBatch(form.id);
+		const search = form.closest('.odm-grid-toolbar-left')?.querySelector('[data-odm-batch-filters] input[type=search]');
+		const selectAll = document.querySelector('[data-odm-select-all="' + form.id + '"]');
+		(search || selectAll)?.focus();
+	});
+	const syncAllBatchForms = function () {
+		document.querySelectorAll('form[data-odm-batch]').forEach(function (form) { syncBatch(form.id); });
+	};
+	syncAllBatchForms();
+	window.addEventListener('pageshow', syncAllBatchForms);
 	(function bindListColumns() {
 		if (window.odmListColumnsBound) return;
 		window.odmListColumnsBound = true;
@@ -312,15 +338,6 @@ data attributes instead and this script binds them by delegation:
 			if (!form) return [];
 			return Array.from(form.elements).filter(function (el) { return el.name === 'ids' && el.checked; }).map(function (el) { return el.value; });
 		};
-		const sync = function () {
-			document.querySelectorAll('[data-odm-edit-one]').forEach(function (button) {
-				button.disabled = tickedIds(button.getAttribute('data-odm-edit-one')).length !== 1;
-			});
-		};
-		document.addEventListener('change', function (event) {
-			if (event.target instanceof HTMLInputElement && event.target.type === 'checkbox') sync();
-		});
-		sync();
 		const closeDialog = function (dialog, reload) {
 			window.odmEditFrameOpen = false;
 			const frame = dialog.querySelector('iframe[data-odm-edit-frame]');
@@ -339,7 +356,8 @@ data attributes instead and this script binds them by delegation:
 				const ids = tickedIds(opener.getAttribute('data-odm-edit-one'));
 				if (opener.disabled || ids.length !== 1) return;
 				const url = opener.getAttribute('data-odm-edit-url').replace('{id}', encodeURIComponent(ids[0]));
-				const dialog = document.querySelector('dialog[data-odm-edit-dialog]');
+				const dialog = opener.closest('.odm-grid-toolbar')?.nextElementSibling;
+				if (dialog && !dialog.matches('dialog[data-odm-edit-dialog]')) return;
 				const frame = dialog && dialog.querySelector('iframe[data-odm-edit-frame]');
 				if (!dialog || !frame || typeof dialog.showModal !== 'function') {
 					window.location.href = url;

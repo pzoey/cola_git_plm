@@ -2,7 +2,10 @@
 内联在组件里，免前端重建；只用主题变量，字号写 calc(N * var(--odm-px))。 */}}
 <style>
 .odm-grid-toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 14px;border-bottom:1px solid var(--color-secondary)}
-.odm-grid-toolbar-left{display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0;flex:1}
+.odm-grid-toolbar-left{min-width:0;flex:1;min-height:calc(32 * var(--odm-px))}
+.odm-grid-toolbar-filters,.odm-grid-toolbar-left .odm-list-batch{display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-height:calc(32 * var(--odm-px))}
+.odm-grid-toolbar-left .odm-list-batch{padding:0;border:0;background:transparent}
+.odm-grid-toolbar-filters[hidden],.odm-grid-toolbar-left .odm-list-batch[hidden]{display:none !important}
 .odm-grid-toolbar-right{display:flex;flex-wrap:nowrap;align-items:center;gap:2px;margin-left:auto}
 .odm-grid-search{display:flex;align-items:center;gap:6px;width:280px;max-width:100%;height:calc(32 * var(--odm-px));padding:0 8px;border:1px solid var(--color-input-border);border-radius:4px;background:var(--color-input-background);color:var(--color-text-light-2)}
 .odm-grid-search:focus-within{border-color:var(--color-primary)}

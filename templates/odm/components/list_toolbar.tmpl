@@ -1,36 +1,38 @@
-{{/* 独立列表统一工具栏（docs 05「列表工具栏与列头筛选」）。左侧：关键字输入框（文本类字段检索）+ 已生效的筛选/排序 chip，chip 末尾 ⊗ 取消；
-右侧：纯图标按钮，名称写在 title / aria-label，悬停显示。新建、编辑、导入、导出按按钮权限由处理器发布（ListToolbar / ListBatch），刷新与列设置不登记权限。
+{{/* 独立列表统一工具栏（docs 05「列表工具栏与列头筛选」）。左侧同一槽位互斥显示关键字筛选或所选记录操作；
+右侧：纯图标按钮，名称写在 title / aria-label，悬停显示。新建、导入、导出按按钮权限由处理器发布（ListToolbar / ListBatch），刷新与列设置不登记权限。
 编辑 = 勾选恰好一条时可用，在弹窗里打开该条的现有编辑页（同一保存路由），保存成功后关闭弹窗并刷新列表。
 数据：.ListGrid（odm_service.ListGrid）、.ListToolbar、.ListBatch、.ListColumns。 */}}
 {{template "odm/components/list_grid_style"}}
 {{$select := and .ListToolbar .ListToolbar.SearchSelect}}
 <div class="odm-grid-toolbar">
 	<div class="odm-grid-toolbar-left">
-		{{with .ListGrid}}
-			<form method="get" action="{{.Action}}" class="odm-grid-search{{if $select}} odm-grid-search-with-select{{end}} ignore-dirty" role="search">
-				{{range .KeywordKeep}}{{if or (not $select) (ne .Name $select.Name)}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}{{end}}
-				{{svg "octicon-search" 14}}
-				<input type="search" name="q" value="{{.Keyword}}" placeholder="{{if $.ListToolbar}}{{$.ListToolbar.Placeholder}}{{else}}支持文本类字段的检索{{end}}" aria-label="{{if $.ListToolbar}}{{$.ListToolbar.Placeholder}}{{else}}关键字检索{{end}}">
-				{{with $select}}
-					<select name="{{.Name}}" aria-label="{{.Label}}" data-odm-autosubmit>
-						<option value="">{{.AllLabel}}</option>
-						{{range .Options}}<option value="{{.Value}}"{{if eq .Value $select.Value}} selected{{end}}>{{.Label}}</option>{{end}}
-					</select>
+		<div class="odm-grid-toolbar-filters" data-odm-batch-filters="odm-batch-form">
+			{{with .ListGrid}}
+				<form method="get" action="{{.Action}}" class="odm-grid-search{{if $select}} odm-grid-search-with-select{{end}} ignore-dirty" role="search">
+					{{range .KeywordKeep}}{{if or (not $select) (ne .Name $select.Name)}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}{{end}}
+					{{svg "octicon-search" 14}}
+					<input type="search" name="q" value="{{.Keyword}}" placeholder="{{if $.ListToolbar}}{{$.ListToolbar.Placeholder}}{{else}}支持文本类字段的检索{{end}}" aria-label="{{if $.ListToolbar}}{{$.ListToolbar.Placeholder}}{{else}}关键字检索{{end}}">
+					{{with $select}}
+						<select name="{{.Name}}" aria-label="{{.Label}}" data-odm-autosubmit>
+							<option value="">{{.AllLabel}}</option>
+							{{range .Options}}<option value="{{.Value}}"{{if eq .Value $select.Value}} selected{{end}}>{{.Label}}</option>{{end}}
+						</select>
+					{{end}}
+				</form>
+				{{range .Chips}}
+					<span class="odm-grid-chip" title="{{.Label}}：{{.Text}}">
+						<span class="odm-grid-chip-text">{{.Label}}：{{.Text}}</span>
+						<a href="{{.RemoveURL}}" title="取消{{if .Sort}}排序{{else}}筛选{{end}}" aria-label="取消{{.Label}}{{if .Sort}}排序{{else}}筛选{{end}}">{{svg "octicon-x-circle-fill" 12}}</a>
+					</span>
 				{{end}}
-			</form>
-			{{range .Chips}}
-				<span class="odm-grid-chip" title="{{.Label}}：{{.Text}}">
-					<span class="odm-grid-chip-text">{{.Label}}：{{.Text}}</span>
-					<a href="{{.RemoveURL}}" title="取消{{if .Sort}}排序{{else}}筛选{{end}}" aria-label="取消{{.Label}}{{if .Sort}}排序{{else}}筛选{{end}}">{{svg "octicon-x-circle-fill" 12}}</a>
-				</span>
+				{{if .Chips}}<a class="odm-grid-chip-clear" href="{{.ClearAllURL}}">全部清除</a>{{end}}
 			{{end}}
-			{{if .Chips}}<a class="odm-grid-chip-clear" href="{{.ClearAllURL}}">全部清除</a>{{end}}
-		{{end}}
+		</div>
+		{{template "odm/components/list_batch" .}}
 	</div>
 	<div class="odm-grid-toolbar-right">
 		{{with .ListToolbar}}
 			{{if .NewURL}}<a class="odm-grid-icon" href="{{.NewURL}}" title="新建{{.Noun}}" aria-label="新建{{.Noun}}">{{svg "octicon-plus" 16}}</a>{{end}}
-			{{if .EditURL}}<button type="button" class="odm-grid-icon" data-odm-edit-one="odm-batch-form" data-odm-edit-url="{{.EditURL}}" data-odm-edit-title="编辑{{.Noun}}" title="编辑（勾选一条{{.Noun}}）" aria-label="编辑{{.Noun}}" disabled>{{svg "octicon-pencil" 16}}</button>{{end}}
 			{{if .ImportURL}}<a class="odm-grid-icon" href="{{.ImportURL}}" title="导入" aria-label="导入">{{svg "octicon-upload" 16}}</a>{{end}}
 			{{range .ModalActions}}<button type="button" class="odm-grid-icon show-modal" data-modal="{{.Target}}" title="{{.Label}}" aria-label="{{.Label}}">{{svg .Icon 16}}</button>{{end}}
 		{{end}}
