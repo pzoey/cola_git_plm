@@ -49,7 +49,7 @@
 	flex-wrap:wrap;
 	align-items:center;
 	justify-content:flex-end;
-	gap:8px;
+	gap:calc(6 * var(--odm-px));
 	margin-left:auto;
 }
 .odm-page-head .odm-page-head-actions .ui.button,
@@ -91,6 +91,28 @@
 	border-top:none;
 	background:var(--color-box-body);
 	color:var(--color-text);
+}
+/* Simple header groups use equal text-button columns on large screens.
+   Unusually complex groups and narrow windows keep their wrapping flex layout. */
+@media (min-width:1024px){
+	.odm-page-head .odm-page-head-actions:not(:has(>:not(a,button,form)),:has(>:nth-child(7)),:has(.icon.button,.fluid.button,.labeled.button)){
+		display:grid;
+		grid-auto-flow:column;
+		grid-auto-columns:minmax(var(--odm-button-head-width),1fr);
+		align-items:stretch;
+		max-width:74%;
+	}
+	.odm-page-head .odm-page-head-actions:not(:has(>:not(a,button,form)),:has(>:nth-child(7)),:has(.icon.button,.fluid.button,.labeled.button))>form{
+		display:flex;
+		min-width:0;
+	}
+	.odm-page-head .odm-page-head-actions:not(:has(>:not(a,button,form)),:has(>:nth-child(7)),:has(.icon.button,.fluid.button,.labeled.button))>form>.ui.button{
+		width:100%;
+	}
+	.odm-page-head .odm-page-head-actions:not(:has(>:not(a,button,form)),:has(>:nth-child(7)),:has(.icon.button,.fluid.button,.labeled.button)) :is(.ui.button,.odm-project-back-link){
+		white-space:normal;
+		overflow-wrap:anywhere;
+	}
 }
 @media (max-width:767.98px){
 	.odm-page-head.ui.top.attached.header{align-items:flex-start}

@@ -1,4 +1,4 @@
-{{/* 界面大小（大/中/小）。大 = 现有样式，不设 data-odm-size；中/小只缩放字号与列表行距。
+{{/* 界面大小（大/中/小）。大 = 现有样式，不设 data-odm-size；中/小统一缩放字号、列表行距和业务按钮。
 ODM 样式里的字号与列表行距写成 calc(N * var(--odm-px))；--odm-px 默认 1px，即原像素值。base/head 每页引入。 */}}
 <style>
 :root{--odm-px:1px}
@@ -11,3 +11,5 @@ html.odm-in-frame .odm-shell-main{margin-left:0 !important;width:100% !important
 </style>
 {{/* 列表「编辑」弹窗里的编辑页（odm/components/list_toolbar）隐藏顶部导航、侧边菜单和页脚。 */}}
 <script nonce="{{ctx.CspScriptNonce}}">try{if(window.self!==window.top&&window.parent.odmEditFrameOpen)document.documentElement.classList.add('odm-in-frame')}catch(e){}</script>
+
+{{template "odm/components/button_style"}}

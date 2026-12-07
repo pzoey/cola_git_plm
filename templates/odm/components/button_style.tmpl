@@ -1,0 +1,69 @@
+{{/* 统一 ColaFlow 业务按钮尺寸。颜色、危险操作与权限仍由原按钮决定。 */}}
+<style>
+:root{
+	--odm-button-height:max(24px,calc(32 * var(--odm-px)));
+	--odm-button-small-height:max(24px,calc(30 * var(--odm-px)));
+	--odm-button-tiny-height:max(24px,calc(28 * var(--odm-px)));
+	--odm-button-mini-height:max(24px,calc(26 * var(--odm-px)));
+	--odm-button-icon-size:var(--odm-button-small-height);
+	--odm-button-text-size:calc(13 * var(--odm-px));
+	--odm-button-width:calc(52 * var(--odm-px));
+	--odm-button-head-width:calc(76 * var(--odm-px));
+	--odm-button-padding:calc(9 * var(--odm-px));
+	--odm-button-gap:calc(5 * var(--odm-px));
+	--odm-button-radius:calc(6 * var(--odm-px));
+}
+
+/* Override local/Fomantic size declarations only; keep colors, layout and roles. */
+:is(.odm-app,.odm-admin-app,.odm-page,.odm-mail) :is(.ui.button,.ui.buttons>.button,.odm-project-back-link,.odm-project-primary-button,.odm-project-secondary-button):not(:where(.labeled,.odm-grid-icon,.odm-list-columns>summary)){
+	--odm-control-height:var(--odm-button-height);
+	--odm-control-text:var(--odm-button-text-size);
+	--odm-control-padding:var(--odm-button-padding);
+	--odm-control-width:var(--odm-button-width);
+	box-sizing:border-box;
+	min-height:var(--odm-control-height)!important;
+	height:auto!important;
+	padding:2px var(--odm-control-padding)!important;
+	gap:var(--odm-button-gap)!important;
+	font-size:var(--odm-control-text)!important;
+	line-height:1.25!important;
+}
+:is(.odm-app,.odm-admin-app,.odm-page,.odm-mail) :is(.ui.button,.odm-project-back-link,.odm-project-primary-button,.odm-project-secondary-button):not(:where(.labeled,.odm-grid-icon,.odm-list-columns>summary,.ui.buttons>.button,.ui.input>.button)){
+	border-radius:var(--odm-button-radius);
+}
+:is(.odm-app,.odm-admin-app,.odm-page,.odm-mail) :is(.ui.button,.ui.buttons>.button,.odm-project-back-link,.odm-project-primary-button,.odm-project-secondary-button):not(:where(.labeled,.icon,.fluid,.odm-grid-icon,.odm-list-columns>summary,.page.buttons>.button)){
+	min-width:var(--odm-control-width)!important;
+}
+:is(.odm-app,.odm-admin-app,.odm-page,.odm-mail) :is(.ui.small.button,.ui.compact.button,.ui:is(.small,.compact).buttons>.button){
+	--odm-control-height:var(--odm-button-small-height);
+	--odm-control-text:max(11px,calc(12 * var(--odm-px)));
+	--odm-control-padding:calc(8 * var(--odm-px));
+	--odm-control-width:calc(48 * var(--odm-px));
+}
+:is(.odm-app,.odm-admin-app,.odm-page,.odm-mail) :is(.ui.tiny.button,.ui.tiny.buttons>.button){
+	--odm-control-height:var(--odm-button-tiny-height);
+	--odm-control-text:max(11px,calc(12 * var(--odm-px)));
+	--odm-control-padding:calc(7 * var(--odm-px));
+	--odm-control-width:calc(44 * var(--odm-px));
+}
+:is(.odm-app,.odm-admin-app,.odm-page,.odm-mail) :is(.ui.mini.button,.ui.mini.buttons>.button){
+	--odm-control-height:var(--odm-button-mini-height);
+	--odm-control-text:max(11px,calc(11 * var(--odm-px)));
+	--odm-control-padding:calc(6 * var(--odm-px));
+	--odm-control-width:calc(40 * var(--odm-px));
+}
+:is(.odm-app,.odm-admin-app,.odm-page,.odm-mail) :is(.ui.icon.button,.ui.icon.buttons>.button):not(:where(.labeled,.fluid,.odm-grid-icon,.odm-list-columns>summary)){
+	min-width:var(--odm-control-height)!important;
+	width:var(--odm-control-height)!important;
+	padding:0!important;
+}
+:is(.odm-app,.odm-admin-app,.odm-page,.odm-mail) .odm-page-head .odm-page-head-actions :is(.ui.button,.odm-project-back-link,.odm-project-primary-button,.odm-project-secondary-button):not(:where(.icon,.fluid,.labeled,.odm-grid-icon)){
+	--odm-control-height:var(--odm-button-height);
+	--odm-control-text:max(11px,calc(12 * var(--odm-px)));
+	--odm-control-padding:calc(8 * var(--odm-px));
+	--odm-control-width:var(--odm-button-head-width);
+}
+:is(.odm-app,.odm-admin-app,.odm-page,.odm-mail) :is(.ui.button,.odm-project-back-link,.odm-project-primary-button,.odm-project-secondary-button)>svg{
+	flex:none;
+}
+</style>
