@@ -1365,6 +1365,8 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 			m.Post("/test_mail", admin.SendTestMail)
 			m.Post("/test_cache", admin.TestCache)
 			m.Get("/settings", admin.ConfigSettings)
+			m.Get("/automation-tasks", admin.AutomationTasks)
+			m.Post("/automation-tasks", admin.SaveAutomationTask)
 			m.Get("/ai", admin.AIServiceSettings)
 			m.Post("/ai", admin.SaveAIServiceSettings)
 			m.Post("/ai/assistant", admin.SaveAIAssistantSettings)

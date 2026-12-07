@@ -52,12 +52,11 @@ func SaveAIAssistantSettings(ctx *context.Context) {
 	}
 	cfg.MCPEnabled = ctx.FormTrim("mcp_enabled") == "on"
 	cfg.MCPBusinessReads = ctx.FormTrim("mcp_business_reads") == "on"
-	cfg.ProjectReviewAutomation = ctx.FormTrim("project_review_automation") == "on"
 	cfg.OpportunityTools = ctx.FormTrim("opportunity_tools") == "on"
 	if err := odm_model.SaveAIAssistantSettings(ctx, cfg); err != nil {
 		ctx.ServerErrorAuto(err)
 		return
 	}
-	ctx.Flash.Success("自动化与 MCP 设置已保存")
+	ctx.Flash.Success("MCP 设置已保存")
 	ctx.Redirect(target)
 }

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	mail_model "gitea.dev/models/mail"
+	odm_model "gitea.dev/models/odm"
 	"gitea.dev/modules/httplib"
 	"gitea.dev/modules/setting"
 	"gitea.dev/modules/storage"
@@ -46,6 +47,10 @@ func mailFailure(ctx *context.Context, err error) {
 func MailAccounts(ctx *context.Context) {
 	mailData(ctx, "邮箱设置")
 	ctx.Data["PageIsSettingsMailAccounts"] = true
+	tasks, err := odm_model.GetAutomationTasks(ctx)
+	if err != nil { ctx.ServerErrorAuto(err); return }
+	ctx.Data["MailAutomationSiteEnabled"] = !tasks.MailWorkItemsSince.IsZero()
+	ctx.Data["MailAutomationAIEnabled"] = tasks.AIEnabled
 	accounts, err := mail_service.Accounts(ctx, ctx.Doer.ID)
 	if err != nil {
 		ctx.HTTPError(http.StatusInternalServerError, "读取邮箱设置失败")

@@ -22,7 +22,10 @@ func enqueueProjectReview(ctx context.Context, id int64, traceID string) error {
 	if !BusinessEventExecutorEnabled(projectReviewExecutorKey) {return nil}
 	cfg, enabled, err := odm_model.GetAIAssistantSettings(ctx)
 	if err!=nil {return err}
-	if !enabled || !cfg.ProjectReviewAutomation {return nil}
+	if !enabled {return nil}
+	tasks,err:=odm_model.GetAutomationTasks(ctx)
+	if err!=nil{return err}
+	if !tasks.ProjectReview {return nil}
 	project,err:=odm_model.GetProjectByID(ctx,id)
 	if err!=nil {return err}
 	if !project.IsApproved || !cfg.AllowsAccount(project.CreatedBy) {return nil}
@@ -41,7 +44,9 @@ func (projectReviewExecutor) Handle(ctx context.Context, event *BusinessEventMes
 	if !BusinessEventExecutorEnabled(projectReviewExecutorKey) {return "已停用执行器，跳过。",nil}
 	cfg,enabled,err:=odm_model.GetAIAssistantSettings(ctx)
 	if err!=nil {return "",err}
-	if !enabled || !cfg.ProjectReviewAutomation || !cfg.AllowsAccount(event.OperatorID) {
+	tasks,err:=odm_model.GetAutomationTasks(ctx)
+	if err!=nil{return "",err}
+	if !enabled || !tasks.ProjectReview || !cfg.AllowsAccount(event.OperatorID) {
 		return "自动评审已关闭或账号不在开放名单，跳过。",nil
 	}
 	value,_:=event.Payload["project_id"].(string)

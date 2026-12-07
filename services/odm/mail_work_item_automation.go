@@ -74,12 +74,16 @@ func RunMailRequirementAutomation(ctx context.Context) error {
 	// A crashed worker remains visible as a failed run, not a silent retry or a second write.
 	if _,err:=db.GetEngine(ctx).Where("status = ? AND started_at < ?","running",now.Add(-15*time.Minute)).
 		Cols("status","reason","finished_at").Update(&mail_model.RequirementRun{Status:"failed",Reason:"后台执行中断；请打开原邮件核对后手工处理。",FinishedAt:now});err!=nil{return err}
+	tasks,err:=odm_model.GetAutomationTasks(ctx)
+	if err!=nil{return err}
+	if tasks.MailWorkItemsSince.IsZero() || !tasks.AIEnabled{return nil}
 	messages:=make([]struct{ID int64},0,6)
-	err:=db.GetEngine(ctx).Table("odm_mail_message").Alias("m").
+	err=db.GetEngine(ctx).Table("odm_mail_message").Alias("m").
 		Join("INNER",[]string{"odm_mail_account","a"},"m.account_id = a.id AND m.user_id = a.user_id").
 		Join("LEFT",[]string{"odm_mail_requirement_run","r"},"m.id = r.message_id").
 		Where("a.auto_requirement_since IS NOT NULL AND a.imap_enabled = ? AND m.direction = ? AND m.status = ?",true,"in","received").
 		And("m.created_at >= a.auto_requirement_since AND m.received_at >= a.auto_requirement_since AND r.id IS NULL").
+		And("m.created_at > ? AND m.received_at > ?",tasks.MailWorkItemsSince,tasks.MailWorkItemsSince).
 		Select("m.id AS id").Asc("m.id").Limit(6).Find(&messages)
 	if err!=nil{return err}
 	for _,candidate:=range messages {
@@ -97,7 +101,7 @@ func RunMailRequirementAutomation(ctx context.Context) error {
 			return err
 		}
 		task,cancel:=context.WithTimeout(ctx,90*time.Second)
-		if err:=processMailRequirement(task,&message,run);err!=nil {
+		if err:=processMailRequirement(task,&message,run,tasks.MailWorkItemsSince);err!=nil {
 			run.Status,run.Reason="failed","本次处理失败；请检查 AI 配置、工作事项分类或审批设置后人工核对。"
 			log.Warn("mail work-item automation mail=%d stage=%s failed",id,run.Stage)
 		}
@@ -117,7 +121,18 @@ func mailRunDecision(run *mail_model.RequirementRun,status,reason string) error 
 	return nil
 }
 
-func processMailRequirement(ctx context.Context,msg *mail_model.Message,run *mail_model.RequirementRun) error {
+func validateMailIntakeSite(ctx context.Context, enabledSince time.Time) (bool,error) {
+	settings,err:=odm_model.GetAutomationTasks(ctx)
+	if err!=nil{return false,err}
+	return settings.AIEnabled && !settings.MailWorkItemsSince.IsZero() && settings.MailWorkItemsSince.Equal(enabledSince),nil
+}
+
+func processMailRequirement(ctx context.Context,msg *mail_model.Message,run *mail_model.RequirementRun,enabledSince time.Time) error {
+	active,err:=validateMailIntakeSite(ctx,enabledSince)
+	if err!=nil{return err}
+	if !active || !msg.ReceivedAt.After(enabledSince) || !msg.CreatedAt.After(enabledSince) {
+		return mailRunDecision(run,"skipped","站点自动化已暂停或邮件早于本次开启。")
+	}
 	account,err:=mail_service.Account(ctx,msg.UserID,msg.AccountID)
 	if err!=nil{return err}
 	if account.AutoRequirementSince==nil || !account.IMAPEnabled ||
@@ -179,6 +194,9 @@ func processMailRequirement(ctx context.Context,msg *mail_model.Message,run *mai
 	categories,schemas,err:=mailIntakeCategories(ctx,lead)
 	if err!=nil{return err}
 	if len(categories)==0 {return mailRunDecision(run,"review","当前线索阶段没有可用的工作事项分类。")}
+	active,err=validateMailIntakeSite(ctx,enabledSince)
+	if err!=nil{return err}
+	if !active{return mailRunDecision(run,"skipped","站点自动化已暂停，未请求 AI。")}
 	d,err:=classifyMailRequirement(ctx,msg,body,customer.CustomerName,lead,categories,known,run)
 	if err!=nil{return err}
 	switch d.Outcome {
@@ -209,6 +227,9 @@ func processMailRequirement(ctx context.Context,msg *mail_model.Message,run *mai
 	}
 	run.CategoryID=d.CategoryID
 	run.Stage="create"
+	active,err=validateMailIntakeSite(ctx,enabledSince)
+	if err!=nil{return err}
+	if !active{return mailRunDecision(run,"skipped","站点自动化在处理期间已暂停，未创建。")}
 	rechecked,err:=mail_service.Account(ctx,msg.UserID,msg.AccountID)
 	if err!=nil{return err}
 	if rechecked.AutoRequirementSince==nil || !rechecked.AutoRequirementSince.Equal(*account.AutoRequirementSince) {
