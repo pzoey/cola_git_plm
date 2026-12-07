@@ -229,10 +229,10 @@ const (
 
 func normalizeLeadTab(tab string) string {
 	switch tab {
-	case leadTabRequirements, leadTabTasks, leadTabProfile, leadTabFollowups, leadTabOrders:
+	case leadTabProduct, leadTabRequirements, leadTabTasks, leadTabProfile, leadTabFollowups, leadTabOrders:
 		return tab
 	default:
-		return leadTabProduct
+		return leadTabProfile
 	}
 }
 

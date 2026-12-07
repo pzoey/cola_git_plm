@@ -121,16 +121,14 @@ func ProjectDetail(ctx *context.Context) {
 		}
 	}
 
-	if tab == odm_service.ProjectDetailTabTeam {
-		canManage := detail.Project.OwnerID == ctx.Doer.ID && detail.Project.IsApproved
-		people, err := odm_service.ListProjectTeamPeople(ctx, detail.Project.Project, canManage)
-		if err != nil {
-			ctx.ServerErrorAuto(err)
-			return
-		}
-		ctx.Data["TeamPeople"] = people
-		ctx.Data["CanManageTeam"] = canManage
+	canManage := detail.Project.OwnerID == ctx.Doer.ID && detail.Project.IsApproved
+	people, err := odm_service.ListProjectTeamPeople(ctx, detail.Project.Project, canManage && tab == odm_service.ProjectDetailTabTeam)
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
 	}
+	ctx.Data["TeamPeople"] = people
+	ctx.Data["CanManageTeam"] = canManage
 
 	activeTotal := detail.LeadTotal
 	switch tab {
@@ -146,7 +144,7 @@ func ProjectDetail(ctx *context.Context) {
 		activeTotal = detail.AttachmentTotal
 	case odm_service.ProjectDetailTabLogs:
 		activeTotal = detail.LogTotal
-	case odm_service.ProjectDetailTabTeam:
+	case odm_service.ProjectDetailTabProfile, odm_service.ProjectDetailTabTeam:
 		activeTotal = 0
 	}
 

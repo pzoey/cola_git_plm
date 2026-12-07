@@ -1,10 +1,12 @@
 {{template "base/head" .}}
 {{template "odm/components/page_header" .}}
+{{template "odm/components/detail_shell_style" .}}
 {{template "odm/components/detail_blocks_style" .}}
 {{template "odm/detail_compact_style" .}}
-<main class="page-content odm-page odm-engineering-page odm-project-detail-page odm-compact-detail odm-product-detail-page">
+<main class="page-content odm-page odm-standard-detail odm-engineering-page odm-project-detail-page odm-compact-detail odm-product-detail-page">
 	<div class="ui container">
 		{{template "base/alert" .}}
+		<div class="odm-detail-top">
 		<div class="ui top attached header flex-left-right odm-page-head">
 			<h1 class="odm-page-head-title">{{.Product.ProductName}}</h1>
 			<div class="odm-page-head-actions">
@@ -34,10 +36,11 @@
 		</div>
 
 		{{$base := printf "%s/odm/products/%d" AppSubUrl .Product.ID}}
-		<div class="odm-layout">
+		</div>
+		<div class="odm-layout odm-detail-grid">
 			<div class="odm-layout-main">
 				<nav class="ui top attached tabular menu stackable odm-tab-menu" aria-label="产品详情">
-					<a class="{{if eq .ActiveTab "info"}}active {{end}}item" href="{{$base}}?tab=info{{if .CurrentVersionID}}&amp;version_id={{.CurrentVersionID}}{{end}}">方案信息</a>
+					<a class="{{if eq .ActiveTab "info"}}active {{end}}item" href="{{$base}}?tab=info{{if .CurrentVersionID}}&amp;version_id={{.CurrentVersionID}}{{end}}">详细资料</a>
 					<a class="{{if eq .ActiveTab "files"}}active {{end}}item" href="{{$base}}?tab=files{{if .CurrentVersionID}}&amp;version_id={{.CurrentVersionID}}{{end}}">工程资料</a>
 					<a class="{{if eq .ActiveTab "bom"}}active {{end}}item" href="{{$base}}?tab=bom{{if .CurrentVersionID}}&amp;version_id={{.CurrentVersionID}}{{end}}">物料清单</a>
 					<a class="{{if eq .ActiveTab "changes"}}active {{end}}item" href="{{$base}}?tab=changes{{if .CurrentVersionID}}&amp;version_id={{.CurrentVersionID}}{{end}}">变更记录</a>

@@ -1,12 +1,14 @@
 {{template "base/head" .}}
 {{template "odm/components/form_style" .}}
 {{template "odm/components/page_header" .}}
+{{template "odm/components/detail_shell_style" .}}
 {{template "odm/components/detail_blocks_style" .}}
 
-<div role="main" aria-label="物料详情" class="page-content odm-page odm-engineering-page odm-material-detail-page odm-compact-detail">
+<div role="main" aria-label="物料详情" class="page-content odm-page odm-standard-detail odm-engineering-page odm-material-detail-page odm-compact-detail">
 	<div class="ui container">
 		{{template "base/alert" .}}
 
+		<div class="odm-detail-top">
 		<div class="ui top attached header flex-left-right odm-page-head">
 			<h1 class="odm-page-head-title">{{.Material.MaterialName}}</h1>
 			<div class="odm-page-head-actions">
@@ -41,16 +43,65 @@
 			</div>
 		</div>
 
-		<div class="odm-layout">
-			<div class="odm-layout-main">
-				<div class="ui top attached tabular menu">
-					<a class="{{if not .StockTab}}active {{end}}item" href="{{AppSubUrl}}/odm/materials/{{.Material.ID}}">概览</a>
-					<a class="{{if .StockTab}}active {{end}}item" href="{{AppSubUrl}}/odm/materials/{{.Material.ID}}?tab=stock">库存</a>
-				</div>
-				{{if .StockTab}}
+		</div>
+		<div class="odm-layout odm-detail-grid">
+<div class="odm-layout-main" data-odm-detail-tabs>
+<nav class="ui top attached tabular menu stackable odm-tab-menu" data-odm-detail-tablist aria-label="物料详情">
+	<a class="item" href="{{if .StockTab}}{{AppSubUrl}}/odm/materials/{{.Material.ID}}{{end}}#material-profile">详细资料</a>
+	<a class="{{if .StockTab}}active {{end}}item" {{if .StockTab}}aria-current="page"{{end}} href="{{AppSubUrl}}/odm/materials/{{.Material.ID}}?tab=stock">库存</a>
+	<a class="item" href="{{if .StockTab}}{{AppSubUrl}}/odm/materials/{{.Material.ID}}{{end}}#album">相册</a>
+	<a class="item" href="{{if .StockTab}}{{AppSubUrl}}/odm/materials/{{.Material.ID}}{{end}}#material-attachments">资料附件</a>
+	<a class="item" href="{{if .StockTab}}{{AppSubUrl}}/odm/materials/{{.Material.ID}}{{end}}#material-inquiry-history">询价历史</a>
+	<a class="item" href="{{if .StockTab}}{{AppSubUrl}}/odm/materials/{{.Material.ID}}{{end}}#material-products">参与产品</a>
+</nav>
+{{if .StockTab}}
 					{{template "odm/material_stock" .}}
-				{{else}}
-				<div class="ui segment odm-panel" id="album">
+{{else}}
+<div id="material-profile" class="ui bottom attached segment odm-detail-pane" data-odm-detail-panel>
+					<div class="odm-panel-header">
+						<h3 class="odm-panel-title">物料信息</h3><span>{{.Material.InquiryStatusLabel}}</span>
+					</div>
+					<div class="odm-detail-side-row"><div class="odm-detail-side-label">物料分类负责人</div><div class="odm-detail-side-value">{{if and .MaterialCategoryOwner .MaterialCategoryOwner.Configured}}<strong>{{.MaterialCategoryOwner.DisplayName}}</strong>{{else}}<span class="text grey">待配置</span>{{end}}</div></div><div class="odm-detail-side-row"><div class="odm-detail-side-label">型号</div><div class="odm-detail-side-value">{{.Material.Model}}</div></div><div class="odm-detail-side-row"><div class="odm-detail-side-label">制造商</div><div class="odm-detail-side-value">{{.Material.Manufacturer}}</div></div>
+{{template "odm/components/side_row" (dict "Label" "规格" "Value" .Material.Specification "Empty" "未填写")}}
+					{{template "odm/components/side_row" (dict "Label" "单位" "Value" (or (index .QuantityUnitLabels .Material.Unit) .Material.Unit) "Empty" "未填写")}}
+					{{template "odm/components/side_row" (dict "Label" "供应商" "Value" .Material.SupplierName "Empty" "未填写")}}
+					{{template "odm/components/side_row" (dict "Label" "供应商物料编码" "Value" .Material.SupplierMaterialCode "Empty" "未填写")}}
+					{{template "odm/components/side_row" (dict "Label" "品牌" "Value" .Material.Brand "Empty" "未填写")}}
+					{{if $.MenuNav.HasPerm "odm:material:purchase-price"}}
+					<div class="odm-detail-side-row">
+						<div class="odm-detail-side-label">采购价格</div>
+						<div class="odm-detail-side-value">{{if gt .Material.PurchasePrice 0.0}}<strong>{{.Material.Currency}} {{.Material.PurchasePrice}}</strong>{{else}}<span class="text grey">未填写</span>{{end}}</div>
+					</div>
+					{{template "odm/components/side_row" (dict "Label" "储存条件" "Value" .Material.StorageCondition "Empty" "未填写")}}
+					<div class="odm-detail-side-row">
+						<div class="odm-detail-side-label">保质期</div>
+						<div class="odm-detail-side-value">{{if gt .Material.ShelfLifeDays 0}}<strong>{{.Material.ShelfLifeDays}} 天</strong>{{else}}<span class="text grey">未填写</span>{{end}}</div>
+					</div>
+					<div class="odm-detail-side-row">
+						<div class="odm-detail-side-label">最小采购量</div>
+						<div class="odm-detail-side-value">{{if gt .Material.MinPurchaseQty 0.0}}<strong>{{.Material.MinPurchaseQty}}{{if .Material.Unit}} {{or (index .QuantityUnitLabels .Material.Unit) .Material.Unit}}{{end}}</strong>{{else}}<span class="text grey">未填写</span>{{end}}</div>
+					</div>
+					{{end}}
+					{{if and .MaterialExtView (gt .MaterialExtView.SchemaVersion 0)}}
+						{{if .MaterialExtView.Error}}
+							<div class="ui warning message" role="alert">部分字段暂时无法显示，请联系管理员</div>
+						{{else}}
+							{{range .MaterialExtView.Fields}}
+								<div class="odm-detail-side-row">
+									<div class="odm-detail-side-label">{{.Label}}</div>
+									<div class="odm-detail-side-value">{{if .Value}}<strong>{{template "odm/schema/value" .}}</strong>{{else}}<span class="text grey">未填写</span>{{end}}</div>
+								</div>
+							{{end}}
+						{{end}}
+					{{end}}
+					{{if .Material.Remark}}
+						<div class="odm-detail-side-row">
+							<div class="odm-detail-side-label">备注</div>
+							<div class="odm-detail-side-value odm-pre">{{.Material.Remark}}</div>
+						</div>
+					{{end}}
+</div>
+				<div class="ui segment odm-panel" id="album" data-odm-detail-panel>
 					<div class="odm-panel-header">
 						<h3 class="odm-panel-title">相册</h3>
 						<span class="text grey">{{len .AlbumMedia}} / {{.AlbumMaxItems}}</span>
@@ -98,7 +149,7 @@
 					<div class="text grey">暂无图片或视频。</div>
 					{{end}}
 				</div>
-				<div class="ui segment odm-panel">
+				<div class="ui segment odm-panel" id="material-attachments" data-odm-detail-panel>
 					<div class="odm-panel-header"><h3 class="odm-panel-title">资料附件</h3></div>
 					{{range .MaterialFiles}}
 					<div><a href="{{AppSubUrl}}/odm/material-files/{{.ID}}">{{.Name}}</a> <span class="text grey">· {{.Size}} 字节</span></div>
@@ -106,9 +157,8 @@
 					<div class="text grey">暂无资料附件。可在「维护物料」中上传或移除。</div>
 					{{end}}
 				</div>
- {{template "odm/material_inquiry_history" .}}
-
-				<div class="ui segment odm-panel">
+<div id="material-inquiry-history" data-odm-detail-panel> {{template "odm/material_inquiry_history" .}}</div>
+				<div class="ui segment odm-panel" id="material-products" data-odm-detail-panel>
 					<div class="odm-panel-header">
 						<h3 class="odm-panel-title">参与产品</h3>
 					</div>
@@ -159,57 +209,19 @@
 					</div>
 					{{template "odm/components/list_pagination" (dict "Pager" .ParticipationPager "Label" "参与产品分页")}}
 				</div>
-				{{end}}
-			</div>
-
-			<aside class="odm-layout-side">
-				<div class="ui segment odm-panel">
-					<div class="odm-panel-header">
-						<h3 class="odm-panel-title">物料信息</h3><span>{{.Material.InquiryStatusLabel}}</span>
-					</div>
-					<div class="odm-detail-side-row"><div class="odm-detail-side-label">物料分类负责人</div><div class="odm-detail-side-value">{{if and .MaterialCategoryOwner .MaterialCategoryOwner.Configured}}<strong>{{.MaterialCategoryOwner.DisplayName}}</strong>{{else}}<span class="text grey">待配置</span>{{end}}</div></div><div class="odm-detail-side-row"><div class="odm-detail-side-label">型号</div><div class="odm-detail-side-value">{{.Material.Model}}</div></div><div class="odm-detail-side-row"><div class="odm-detail-side-label">制造商</div><div class="odm-detail-side-value">{{.Material.Manufacturer}}</div></div>
-{{template "odm/components/side_row" (dict "Label" "规格" "Value" .Material.Specification "Empty" "未填写")}}
-					{{template "odm/components/side_row" (dict "Label" "单位" "Value" (or (index .QuantityUnitLabels .Material.Unit) .Material.Unit) "Empty" "未填写")}}
-					{{template "odm/components/side_row" (dict "Label" "供应商" "Value" .Material.SupplierName "Empty" "未填写")}}
-					{{template "odm/components/side_row" (dict "Label" "供应商物料编码" "Value" .Material.SupplierMaterialCode "Empty" "未填写")}}
-					{{template "odm/components/side_row" (dict "Label" "品牌" "Value" .Material.Brand "Empty" "未填写")}}
-					{{if $.MenuNav.HasPerm "odm:material:purchase-price"}}
-					<div class="odm-detail-side-row">
-						<div class="odm-detail-side-label">采购价格</div>
-						<div class="odm-detail-side-value">{{if gt .Material.PurchasePrice 0.0}}<strong>{{.Material.Currency}} {{.Material.PurchasePrice}}</strong>{{else}}<span class="text grey">未填写</span>{{end}}</div>
-					</div>
-					{{template "odm/components/side_row" (dict "Label" "储存条件" "Value" .Material.StorageCondition "Empty" "未填写")}}
-					<div class="odm-detail-side-row">
-						<div class="odm-detail-side-label">保质期</div>
-						<div class="odm-detail-side-value">{{if gt .Material.ShelfLifeDays 0}}<strong>{{.Material.ShelfLifeDays}} 天</strong>{{else}}<span class="text grey">未填写</span>{{end}}</div>
-					</div>
-					<div class="odm-detail-side-row">
-						<div class="odm-detail-side-label">最小采购量</div>
-						<div class="odm-detail-side-value">{{if gt .Material.MinPurchaseQty 0.0}}<strong>{{.Material.MinPurchaseQty}}{{if .Material.Unit}} {{or (index .QuantityUnitLabels .Material.Unit) .Material.Unit}}{{end}}</strong>{{else}}<span class="text grey">未填写</span>{{end}}</div>
-					</div>
-					{{end}}
-					{{if and .MaterialExtView (gt .MaterialExtView.SchemaVersion 0)}}
-						{{if .MaterialExtView.Error}}
-							<div class="ui warning message" role="alert">部分字段暂时无法显示，请联系管理员</div>
-						{{else}}
-							{{range .MaterialExtView.Fields}}
-								<div class="odm-detail-side-row">
-									<div class="odm-detail-side-label">{{.Label}}</div>
-									<div class="odm-detail-side-value">{{if .Value}}<strong>{{template "odm/schema/value" .}}</strong>{{else}}<span class="text grey">未填写</span>{{end}}</div>
-								</div>
-							{{end}}
-						{{end}}
-					{{end}}
-					{{if .Material.Remark}}
-						<div class="odm-detail-side-row">
-							<div class="odm-detail-side-label">备注</div>
-							<div class="odm-detail-side-value odm-pre">{{.Material.Remark}}</div>
-						</div>
-					{{end}}
-				</div>
-			</aside>
-		</div>
-	</div>
+{{end}}
+</div>
+<aside class="odm-layout-side" aria-label="物料协作">
+	<section class="ui segment odm-panel">
+		<h3 class="odm-panel-title">物料协作</h3>
+		{{template "odm/components/side_row" (dict "Label" "分类" "Value" .Material.CategoryName "Empty" "未分类")}}
+		{{template "odm/components/side_row" (dict "Label" "分类负责人" "Value" (and .MaterialCategoryOwner .MaterialCategoryOwner.DisplayName))}}
+		<p class="tw-mt-2"><a href="{{AppSubUrl}}/odm/materials/{{.Material.ID}}?tab=stock">库存明细</a></p>
+		{{with .MaterialOpenInquiry}}<p><a href="{{AppSubUrl}}/odm/inquiries/{{.ID}}">进行中的询价：{{.InquiryCode}}</a></p>{{end}}
+	</section>
+</aside>
+</div>
+</div>
 </div>
 
 {{template "odm/material_media_preview" .}}
@@ -277,4 +289,5 @@
 	});
 })();
 </script>
+{{template "odm/components/detail_local_tabs" .}}
 {{template "base/footer" .}}

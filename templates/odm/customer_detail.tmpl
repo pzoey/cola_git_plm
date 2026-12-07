@@ -1,5 +1,6 @@
 {{template "base/head" .}}
 {{template "odm/components/page_header" .}}
+{{template "odm/components/detail_shell_style" .}}
 {{template "odm/components/form_style" .}}
 
 <style>
@@ -10,9 +11,10 @@
 {{template "odm/detail_compact_style" .}}
 {{template "odm/components/detail_blocks_style" .}}
 
-<div role="main" class="page-content odm-page odm-project-detail-page odm-compact-detail odm-customer-detail" aria-labelledby="odm-customer-title">
+<div role="main" class="page-content odm-page odm-standard-detail odm-project-detail-page odm-compact-detail odm-customer-detail" aria-labelledby="odm-customer-title">
 	<div class="ui container">
 		{{template "base/alert" .}}
+		<div class="odm-detail-top">
 		<div class="ui top attached header flex-left-right odm-page-head">
 			<h1 class="odm-page-head-title" id="odm-customer-title">{{.Customer.CustomerName}}</h1>
 			<div class="odm-page-head-actions">
@@ -41,10 +43,13 @@
 			</div>
 		</div>
 
-		<div class="odm-layout">
+		</div>
+		<div class="odm-layout odm-detail-grid">
 			<div class="odm-layout-main">
 				<nav class="ui top attached tabular menu stackable odm-tab-menu" aria-label="客户详情导航">
-					<a class="{{if eq .ActiveTab "profile"}}active {{end}}item" {{if eq .ActiveTab "profile"}}aria-current="page"{{end}} href="{{.CustomerDetailURL}}?tab=profile">{{svg "octicon-people"}} 客户资料</a>
+					<a class="{{if eq .ActiveTab "profile"}}active {{end}}item" {{if eq .ActiveTab "profile"}}aria-current="page"{{end}} href="{{.CustomerDetailURL}}?tab=profile">{{svg "octicon-people"}} 详细资料</a>
+					<a class="{{if eq .ActiveTab "contacts"}}active {{end}}item" {{if eq .ActiveTab "contacts"}}aria-current="page"{{end}} href="{{.CustomerDetailURL}}?tab=contacts">{{svg "octicon-person"}} 联系人</a>
+					<a class="{{if eq .ActiveTab "team"}}active {{end}}item" {{if eq .ActiveTab "team"}}aria-current="page"{{end}} href="{{.CustomerDetailURL}}?tab=team">{{svg "octicon-people"}} 团队成员</a>
 					<a class="{{if eq .ActiveTab "brands"}}active {{end}}item" {{if eq .ActiveTab "brands"}}aria-current="page"{{end}} href="{{.CustomerDetailURL}}?tab=brands">{{svg "octicon-tag"}} 品牌{{if .BrandPager.Total}}（{{.BrandPager.Total}}）{{end}}</a>
 					<a class="{{if eq .ActiveTab "projects"}}active {{end}}item" {{if eq .ActiveTab "projects"}}aria-current="page"{{end}} href="{{.CustomerDetailURL}}?tab=projects">{{svg "octicon-project"}} 机会点{{if .ProjectPager.Total}}（{{.ProjectPager.Total}}）{{end}}</a>
 					<a class="{{if eq .ActiveTab "leads"}}active {{end}}item" {{if eq .ActiveTab "leads"}}aria-current="page"{{end}} href="{{.CustomerDetailURL}}?tab=leads">{{svg "octicon-pulse"}} 线索{{if .LeadPager.Total}}（{{.LeadPager.Total}}）{{end}}</a>
@@ -52,7 +57,65 @@
 				</nav>
 
 				{{if eq .ActiveTab "profile"}}
-				<div class="ui bottom attached segment">
+				<div class="ui bottom attached segment odm-detail-pane">
+				<section aria-labelledby="odm-customer-basic">
+					<div class="odm-panel-header"><h2 class="odm-panel-title" id="odm-customer-basic">基本信息</h2></div>
+					{{template "odm/components/side_row" (dict "Label" "客户编码" "Value" .Customer.CustomerCode)}}
+					{{template "odm/components/side_row" (dict "Label" "国家 / 地区" "Value" (index .Customer.DictionaryLabels "country"))}}
+					{{template "odm/components/side_row" (dict "Label" "客户类型" "Value" (index .Customer.DictionaryLabels "customer_type"))}}
+					{{template "odm/components/side_row" (dict "Label" "合作状态" "Value" (index .Customer.DictionaryLabels "cooperation_status"))}}
+					{{template "odm/components/side_row" (dict "Label" "所属市场" "Value" (index .Customer.DictionaryLabels "market"))}}
+					{{template "odm/components/side_row" (dict "Label" "规模" "Value" (index .Customer.DictionaryLabels "scale"))}}
+					{{template "odm/components/side_row" (dict "Label" "客户群组" "Value" (index .Customer.DictionaryLabels "customer_group"))}}
+					{{template "odm/components/side_row" (dict "Label" "客户级别" "Value" (index .Customer.DictionaryLabels "customer_grade"))}}
+					{{template "odm/components/side_row" (dict "Label" "客户来源" "Value" (index .Customer.DictionaryLabels "customer_source"))}}
+					{{template "odm/components/side_row" (dict "Label" "客户性质" "Value" (index .Customer.DictionaryLabels "customer_nature"))}}
+					{{template "odm/components/side_row" (dict "Label" "行业" "Value" (index .Customer.DictionaryLabels "industry"))}}
+					{{template "odm/components/side_row" (dict "Label" "公司网址" "Value" .Customer.Website)}}
+				</section>
+					<section class="tw-mt-4" aria-labelledby="odm-customer-remark">
+						<div class="odm-panel-header"><h2 class="odm-panel-title" id="odm-customer-remark">客户备注</h2></div>
+						{{if .Customer.Remark}}<div class="odm-pre">{{.Customer.Remark}}</div>{{else}}<div class="text grey">未填写备注</div>{{end}}
+					</section>
+				</div>
+				{{else if eq .ActiveTab "contacts"}}
+				<div class="ui bottom attached segment odm-detail-pane">
+					<section aria-labelledby="odm-customer-contacts-title">
+						<div class="odm-panel-header">
+							<h2 class="odm-panel-title" id="odm-customer-contacts-title">客户联系人</h2>
+							{{if $.MenuNav.HasPerm "odm:customer:contact-manage"}}<div class="tw-flex tw-flex-wrap tw-items-center tw-gap-2"><button type="button" class="ui tiny primary button show-modal" data-modal="#odm-customer-contact-add-modal">{{svg "octicon-plus"}} 新增联系人</button></div>{{end}}
+						</div>
+						{{if .CustomerContacts}}
+							<div class="odm-table-wrap" role="region" tabindex="0" aria-label="客户联系人表格，可横向滚动">
+								<table class="ui very basic compact unstackable table">
+									<thead><tr><th scope="col">姓名 / 职务</th><th scope="col">邮箱</th><th scope="col">电话</th><th scope="col">备注</th>{{if $.MenuNav.HasPerm "odm:customer:contact-manage"}}<th scope="col" class="right aligned">操作</th>{{end}}</tr></thead>
+									<tbody>
+										{{range $contact := .ContactRows}}
+											<tr>
+												<td><strong>{{$contact.Name}}</strong>{{if $contact.IsPrimary}} <span class="ui mini green label">主联系人</span>{{end}}{{if $contact.Title}}<div class="text grey">{{$contact.Title}}</div>{{end}}</td>
+												<td><a href="mailto:{{$contact.Email}}">{{$contact.Email}}</a></td>
+												<td>{{if $contact.Phone}}{{$contact.Phone}}{{else}}<span class="text grey">—</span>{{end}}</td>
+												<td class="text grey tw-break-words">{{if $contact.Remark}}{{$contact.Remark}}{{else}}<span class="text grey">—</span>{{end}}</td>
+												{{if $.MenuNav.HasPerm "odm:customer:contact-manage"}}<td class="right aligned">
+													<div class="tw-flex tw-flex-wrap tw-items-center tw-gap-2 tw-justify-end">
+														{{if not $contact.IsPrimary}}<form class="ignore-dirty" method="post" action="{{AppSubUrl}}/odm/customers/{{$.Customer.ID}}/contacts/{{$contact.ID}}/primary">{{$.CsrfTokenHtml}}<button type="submit" class="ui tiny basic button">设为主联系人</button></form>{{end}}
+														<button type="button" class="ui tiny basic button show-modal" data-modal="#odm-customer-contact-edit-{{$contact.ID}}">编辑</button>
+														<form class="ignore-dirty" method="post" action="{{AppSubUrl}}/odm/customers/{{$.Customer.ID}}/contacts/{{$contact.ID}}/delete" data-odm-confirm="确定删除联系人「{{$contact.Name}}」吗？{{if $contact.IsPrimary}}删除后将由排序最靠前的联系人自动成为主联系人。{{end}}">{{$.CsrfTokenHtml}}<button type="submit" class="ui tiny basic red button" aria-label="删除联系人{{$contact.Name}}">删除</button></form>
+													</div>
+												</td>{{end}}
+											</tr>
+										{{end}}
+									</tbody>
+								</table>
+							</div>
+						{{else}}
+							<div class="odm-empty"><div class="odm-empty-title">暂无联系人</div><div class="odm-empty-desc">{{if $.MenuNav.HasPerm "odm:customer:contact-manage"}}点击「新增联系人」记录客户方的联系人与邮箱，第一位联系人会自动成为主联系人。{{else}}客户方联系人将在此展示。{{end}}</div></div>
+						{{end}}
+						{{template "odm/components/list_pagination" (dict "Pager" .ContactPager "Label" "联系人分页")}}
+					</section>
+				</div>
+				{{else if eq .ActiveTab "team"}}
+				<div class="ui bottom attached segment odm-detail-pane">
 					<section aria-labelledby="odm-customer-team-title">
 						<div class="odm-panel-header">
 							<h2 class="odm-panel-title" id="odm-customer-team-title">客户人员</h2>
@@ -88,43 +151,6 @@
 						{{else}}<div class="odm-empty"><div class="odm-empty-title">暂无团队成员</div><div class="odm-empty-desc">{{if and $.CanManageCustomerTeam ($.MenuNav.HasPerm "odm:customer:team-manage")}}点击「添加成员」选择参与客户协作的人员。{{else}}客户团队成员将在此展示。{{end}}</div></div>{{end}}
 						{{template "odm/components/list_pagination" (dict "Pager" .TeamPager "Label" "客户人员分页")}}
 						{{if and $.CanManageCustomerTeam ($.MenuNav.HasPerm "odm:customer:team-manage")}}<p class="text grey tw-mt-2">负责人单独分配。移除团队成员不会调整客户负责人或其已有关联业务。</p>{{end}}
-					</section>
-					<section class="tw-mt-4" aria-labelledby="odm-customer-contacts-title">
-						<div class="odm-panel-header">
-							<h2 class="odm-panel-title" id="odm-customer-contacts-title">客户联系人</h2>
-							{{if $.MenuNav.HasPerm "odm:customer:contact-manage"}}<div class="tw-flex tw-flex-wrap tw-items-center tw-gap-2"><button type="button" class="ui tiny primary button show-modal" data-modal="#odm-customer-contact-add-modal">{{svg "octicon-plus"}} 新增联系人</button></div>{{end}}
-						</div>
-						{{if .CustomerContacts}}
-							<div class="odm-table-wrap" role="region" tabindex="0" aria-label="客户联系人表格，可横向滚动">
-								<table class="ui very basic compact unstackable table">
-									<thead><tr><th scope="col">姓名 / 职务</th><th scope="col">邮箱</th><th scope="col">电话</th><th scope="col">备注</th>{{if $.MenuNav.HasPerm "odm:customer:contact-manage"}}<th scope="col" class="right aligned">操作</th>{{end}}</tr></thead>
-									<tbody>
-										{{range $contact := .ContactRows}}
-											<tr>
-												<td><strong>{{$contact.Name}}</strong>{{if $contact.IsPrimary}} <span class="ui mini green label">主联系人</span>{{end}}{{if $contact.Title}}<div class="text grey">{{$contact.Title}}</div>{{end}}</td>
-												<td><a href="mailto:{{$contact.Email}}">{{$contact.Email}}</a></td>
-												<td>{{if $contact.Phone}}{{$contact.Phone}}{{else}}<span class="text grey">—</span>{{end}}</td>
-												<td class="text grey tw-break-words">{{if $contact.Remark}}{{$contact.Remark}}{{else}}<span class="text grey">—</span>{{end}}</td>
-												{{if $.MenuNav.HasPerm "odm:customer:contact-manage"}}<td class="right aligned">
-													<div class="tw-flex tw-flex-wrap tw-items-center tw-gap-2 tw-justify-end">
-														{{if not $contact.IsPrimary}}<form class="ignore-dirty" method="post" action="{{AppSubUrl}}/odm/customers/{{$.Customer.ID}}/contacts/{{$contact.ID}}/primary">{{$.CsrfTokenHtml}}<button type="submit" class="ui tiny basic button">设为主联系人</button></form>{{end}}
-														<button type="button" class="ui tiny basic button show-modal" data-modal="#odm-customer-contact-edit-{{$contact.ID}}">编辑</button>
-														<form class="ignore-dirty" method="post" action="{{AppSubUrl}}/odm/customers/{{$.Customer.ID}}/contacts/{{$contact.ID}}/delete" data-odm-confirm="确定删除联系人「{{$contact.Name}}」吗？{{if $contact.IsPrimary}}删除后将由排序最靠前的联系人自动成为主联系人。{{end}}">{{$.CsrfTokenHtml}}<button type="submit" class="ui tiny basic red button" aria-label="删除联系人{{$contact.Name}}">删除</button></form>
-													</div>
-												</td>{{end}}
-											</tr>
-										{{end}}
-									</tbody>
-								</table>
-							</div>
-						{{else}}
-							<div class="odm-empty"><div class="odm-empty-title">暂无联系人</div><div class="odm-empty-desc">{{if $.MenuNav.HasPerm "odm:customer:contact-manage"}}点击「新增联系人」记录客户方的联系人与邮箱，第一位联系人会自动成为主联系人。{{else}}客户方联系人将在此展示。{{end}}</div></div>
-						{{end}}
-						{{template "odm/components/list_pagination" (dict "Pager" .ContactPager "Label" "联系人分页")}}
-					</section>
-					<section class="tw-mt-4" aria-labelledby="odm-customer-remark">
-						<div class="odm-panel-header"><h2 class="odm-panel-title" id="odm-customer-remark">客户备注</h2></div>
-						{{if .Customer.Remark}}<div class="odm-pre">{{.Customer.Remark}}</div>{{else}}<div class="text grey">未填写备注</div>{{end}}
 					</section>
 				</div>
 				{{else if eq .ActiveTab "brands"}}
@@ -233,21 +259,12 @@
 				{{end}}
 			</div>
 
-			<aside class="odm-layout-side" aria-label="客户基本信息和联系方式">
-				<section class="ui segment odm-panel" aria-labelledby="odm-customer-basic">
-					<div class="odm-panel-header"><h2 class="odm-panel-title" id="odm-customer-basic">基本信息</h2></div>
-					{{template "odm/components/side_row" (dict "Label" "客户编码" "Value" .Customer.CustomerCode)}}
-					{{template "odm/components/side_row" (dict "Label" "国家 / 地区" "Value" (index .Customer.DictionaryLabels "country"))}}
-					{{template "odm/components/side_row" (dict "Label" "客户类型" "Value" (index .Customer.DictionaryLabels "customer_type"))}}
-					{{template "odm/components/side_row" (dict "Label" "合作状态" "Value" (index .Customer.DictionaryLabels "cooperation_status"))}}
-					{{template "odm/components/side_row" (dict "Label" "所属市场" "Value" (index .Customer.DictionaryLabels "market"))}}
-					{{template "odm/components/side_row" (dict "Label" "规模" "Value" (index .Customer.DictionaryLabels "scale"))}}
-					{{template "odm/components/side_row" (dict "Label" "客户群组" "Value" (index .Customer.DictionaryLabels "customer_group"))}}
-					{{template "odm/components/side_row" (dict "Label" "客户级别" "Value" (index .Customer.DictionaryLabels "customer_grade"))}}
-					{{template "odm/components/side_row" (dict "Label" "客户来源" "Value" (index .Customer.DictionaryLabels "customer_source"))}}
-					{{template "odm/components/side_row" (dict "Label" "客户性质" "Value" (index .Customer.DictionaryLabels "customer_nature"))}}
-					{{template "odm/components/side_row" (dict "Label" "行业" "Value" (index .Customer.DictionaryLabels "industry"))}}
-					{{template "odm/components/side_row" (dict "Label" "公司网址" "Value" .Customer.Website)}}
+			<aside class="odm-layout-side" aria-label="客户协作">
+				<section class="ui segment odm-panel">
+					<h3 class="odm-panel-title">团队成员</h3>
+					{{with .CustomerTeam.Owner}}<p>负责人：{{or .FullName .Name "未设置"}}</p>{{else}}<p class="text grey">暂无负责人</p>{{end}}
+					<p>团队成员 {{len .CustomerTeam.Members}} 人</p>
+					<a class="ui small basic fluid button" href="{{.CustomerDetailURL}}?tab=team">查看团队</a>
 				</section>
 				<section class="ui segment odm-panel" aria-labelledby="odm-customer-contact">
 					<div class="odm-panel-header"><h2 class="odm-panel-title" id="odm-customer-contact">联系信息</h2></div>
@@ -269,7 +286,7 @@
 	</div>
 </div>
 
-{{if eq .ActiveTab "profile"}}
+{{if eq .ActiveTab "team"}}
 {{if .CanManageCustomerTeam}}
 {{if $.MenuNav.HasPerm "odm:customer:team-manage"}}
 <dialog id="odm-customer-member-modal" class="modal-dialog odm-customer-dialog" aria-labelledby="odm-customer-member-modal-title">
@@ -296,7 +313,8 @@
 {{if $.MenuNav.HasPerm "odm:customer:owner-change"}}
 {{template "odm/components/owner_picker" (dict "ID" "odm-customer-owner-modal" "Title" "调整客户负责人" "Context" (print .Customer.CustomerName " · " .Customer.CustomerCode) "Label" "负责人" "Action" (print AppSubUrl "/odm/customers/" .Customer.ID "/owner") "Csrf" .CsrfTokenHtml "KeepTeam" true "Submit" "保存负责人")}}
 {{end}}
-{{if $.MenuNav.HasPerm "odm:customer:contact-manage"}}
+{{end}}
+{{if and (eq .ActiveTab "contacts") ($.MenuNav.HasPerm "odm:customer:contact-manage")}}
 <dialog id="odm-customer-contact-add-modal" class="modal-dialog odm-customer-dialog" aria-labelledby="odm-customer-contact-add-title">
 	<div class="header"><span id="odm-customer-contact-add-title">新增客户联系人</span><button type="button" class="close-modal" aria-label="关闭"></button></div>
 	<form class="ui form" method="post" action="{{AppSubUrl}}/odm/customers/{{.Customer.ID}}/contacts">
@@ -338,7 +356,6 @@
 		<div class="actions"><button type="button" class="ui cancel button">取消</button><button type="submit" class="ui primary button">保存修改</button></div>
 	</form>
 </dialog>
-{{end}}
 {{end}}
 {{end}}
 {{template "odm/components/person_picker_selects" (dict "ID" "odm-customer-scoped-person")}}

@@ -1,11 +1,13 @@
 {{template "base/head" .}}
 {{template "odm/components/form_style" .}}
 {{template "odm/components/page_header" .}}
+{{template "odm/components/detail_shell_style" .}}
 {{template "odm/components/detail_blocks_style" .}}
-<main aria-label="工作任务详情" class="page-content odm-page odm-engineering-page odm-task-detail odm-compact-detail">
+<main aria-label="工作任务详情" class="page-content odm-page odm-standard-detail odm-engineering-page odm-task-detail odm-compact-detail">
 	<div class="ui container">
 		{{template "base/alert" .}}
 		{{if .ErrorMsg}}<div class="ui negative message" role="alert">{{.ErrorMsg}}</div>{{end}}
+		<div class="odm-detail-top">
 		<div class="ui top attached header flex-left-right odm-page-head">
 			<h1 class="odm-page-head-title">{{.Task.TaskTitle}}</h1>
 			<div class="odm-page-head-actions" aria-label="任务操作">
@@ -46,10 +48,11 @@
 			<div class="odm-detail-meta"><span>{{if .TaskCategoryName}}{{.TaskCategoryName}}{{else}}{{.TaskView.TypeLabel}}{{end}}</span>{{if .TaskRequirement}}<span>所属工作事项：<a href="{{AppSubUrl}}/odm/work-items/{{.TaskRequirement.ID}}?tab=tasks#odm-requirement-tasks">{{.TaskRequirement.Title}}</a></span>{{end}}{{if not .Task.IsApproved}}<span>创建审批中</span>{{end}}<span>处理人：{{.Task.AssigneeName}}</span><span>计划完成：{{if .Task.DueAt.IsZero}}未设置{{else}}{{.Task.DueAt.Format "2006-01-02"}}{{end}}</span></div>
 		</div>
 
-		<div class="odm-layout">
+		</div>
+		<div class="odm-layout odm-detail-grid">
 			<section class="odm-layout-main" aria-label="任务内容">
 				<div class="ui top attached tabular menu stackable odm-tab-menu">
-					<a class="{{if eq .ActiveTab "info"}}active {{end}}item" {{if eq .ActiveTab "info"}}aria-current="page"{{end}} href="{{AppSubUrl}}/odm/tasks/{{.Task.ID}}?tab=info">{{svg "octicon-note"}} 任务详情</a>
+					<a class="{{if eq .ActiveTab "info"}}active {{end}}item" {{if eq .ActiveTab "info"}}aria-current="page"{{end}} href="{{AppSubUrl}}/odm/tasks/{{.Task.ID}}?tab=info">{{svg "octicon-note"}} 详细资料</a>
 					<a class="{{if eq .ActiveTab "workspaces"}}active {{end}}item" {{if eq .ActiveTab "workspaces"}}aria-current="page"{{end}} href="{{AppSubUrl}}/odm/tasks/{{.Task.ID}}?tab=workspaces">{{svg "octicon-git-branch"}} 工程变更{{if .WorkspaceHistory}}（{{len .WorkspaceHistory}}）{{end}}</a>
 					<a class="{{if eq .ActiveTab "records"}}active {{end}}item" {{if eq .ActiveTab "records"}}aria-current="page"{{end}} href="{{AppSubUrl}}/odm/tasks/{{.Task.ID}}?tab=records">{{svg "octicon-history"}} 处理记录</a>
 				</div>

@@ -1,9 +1,11 @@
 {{template "base/head" .}}
 {{template "odm/components/page_header" .}}
+{{template "odm/components/detail_shell_style" .}}
 {{$productPath := printf "%s/odm/products/%d" AppSubUrl .Workspace.ProductID}}
-<div role="main" aria-label="工程变更记录详情" class="page-content odm-page odm-engineering-page odm-workspace-detail-page">
+<div role="main" aria-label="工程变更记录详情" class="page-content odm-page odm-standard-detail odm-engineering-page odm-workspace-detail-page">
 	<div class="ui container">
 		{{template "base/alert" .}}
+<div class="odm-detail-top">
 		<div class="ui top attached header flex-left-right odm-page-head">
 			<h1 class="odm-page-head-title">{{if .Change}}{{.Change.Code}}{{else}}{{.WorkspaceCode}}{{end}}</h1>
 			<div class="odm-page-head-actions">
@@ -18,8 +20,16 @@
 				{{.Product.ProductName}} · {{if .CurrentVersion.VersionName}}{{.CurrentVersion.VersionName}} · {{end}}{{.CurrentVersion.VersionCode}}
 			</p>
 		</div>
-
-		<div class="ui segment odm-panel">
+</div>
+<div class="odm-layout odm-detail-grid">
+<div class="odm-layout-main" data-odm-detail-tabs>
+<nav class="ui top attached tabular menu stackable odm-tab-menu" data-odm-detail-tablist aria-label="详情导航">
+<a class="item" href="#workspace-profile">详细资料</a>
+<a class="item" href="#workspace-files">工程资料</a>
+<a class="item" href="#workspace-bom">BOM 变更</a>
+<a class="item" href="#workspace-material">物料建档</a>
+</nav>
+		<div class="ui segment odm-panel" data-odm-detail-panel id="workspace-profile">
 			<div class="odm-kv-row"><span class="odm-kv-label">变更说明</span><span>{{if .Change}}{{.Change.Description}}{{else}}工程变更记录{{end}}</span></div>
 			<div class="odm-kv-row"><span class="odm-kv-label">发起人</span><span>{{if .Change}}{{.Change.Author}}{{else}}用户 #{{.Workspace.OwnerUserID}}{{end}}</span></div>
 			<div class="odm-kv-row"><span class="odm-kv-label">创建时间</span><span>{{.Workspace.CreatedAt.Format "2006-01-02 15:04"}}</span></div>
@@ -42,8 +52,7 @@
 			</span></div>
 			{{if .Workspace.CommitMessage}}<div class="odm-pre tw-mt-2">{{.Workspace.CommitMessage}}</div>{{end}}
 		</div>
-
-		<div class="ui segment odm-panel">
+		<div class="ui segment odm-panel" data-odm-detail-panel id="workspace-files">
 			<div class="odm-panel-header"><h3 class="odm-panel-title">工程资料</h3></div>
 			{{if .FileChanges}}
 				<div class="odm-table-wrap"><table class="ui very basic table">
@@ -63,8 +72,7 @@
 			{{end}}
 			{{template "odm/components/list_pagination" (dict "Pager" .FilePager "Label" "工程资料分页")}}
 		</div>
-
-		<div class="ui segment odm-panel">
+		<div class="ui segment odm-panel" data-odm-detail-panel id="workspace-bom">
 			<div class="odm-panel-header"><h3 class="odm-panel-title">BOM 变更</h3></div>
 			{{if .BOMChanges}}
 				<div class="odm-table-wrap"><table class="ui very basic table">
@@ -85,8 +93,7 @@
 			{{end}}
 			{{template "odm/components/list_pagination" (dict "Pager" .BOMPager "Label" "BOM 变更分页")}}
 		</div>
-
-		<div class="ui segment odm-panel">
+		<div class="ui segment odm-panel" data-odm-detail-panel id="workspace-material">
 			<div class="odm-panel-header"><h3 class="odm-panel-title">物料建档</h3></div>
 			{{if .MaterialDrafts}}
 				<div class="odm-table-wrap"><table class="ui very basic table">
@@ -108,6 +115,16 @@
 			{{end}}
 			{{template "odm/components/list_pagination" (dict "Pager" .DraftPager "Label" "物料建档分页")}}
 		</div>
+</div>
+<aside class="odm-layout-side" aria-label="相关业务">
+<section class="ui segment odm-panel">
+	<h3 class="odm-panel-title">关联业务</h3>
+	<p><a href="{{$productPath}}?tab=info&amp;version_id={{.Workspace.ProductVersionID}}">{{.Product.ProductName}}</a></p>
+	{{if .Workspace.TaskID}}<p><a href="{{AppSubUrl}}/odm/tasks/{{.Workspace.TaskID}}">关联工作任务 #{{.Workspace.TaskID}}</a></p>{{end}}
+</section>
+</aside>
+</div>
 	</div>
 </div>
+{{template "odm/components/detail_local_tabs" .}}
 {{template "base/footer" .}}

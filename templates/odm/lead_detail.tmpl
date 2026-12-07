@@ -1,11 +1,13 @@
 {{template "base/head" .}}
 {{template "odm/components/form_style" .}}
 {{template "odm/components/page_header" .}}
+{{template "odm/components/detail_shell_style" .}}
 
-<div role="main" aria-label="线索详情" data-ai-lead-id="{{.Lead.ID}}" class="page-content odm-page odm-project-detail-page odm-compact-detail odm-lead-detail-page">
+<div role="main" aria-label="线索详情" data-ai-lead-id="{{.Lead.ID}}" class="page-content odm-page odm-standard-detail odm-project-detail-page odm-compact-detail odm-lead-detail-page">
 	<div class="ui container">
 		{{template "base/alert" .}}
 
+		<div class="odm-detail-top">
 		<div class="ui top attached header flex-left-right odm-page-head">
 			<h1 class="odm-page-head-title">{{.Lead.Name}}</h1>
 			<div class="odm-page-head-actions">
@@ -25,13 +27,14 @@
 			</div>
 		</div>
 
-		<div class="odm-layout">
+		</div>
+		<div class="odm-layout odm-detail-grid">
 			<div class="odm-layout-main">
 				<div class="ui top attached tabular menu stackable odm-tab-menu">
+					<a class="{{if eq .ActiveTab "profile"}}active {{end}}item" href="{{.Link}}?tab=profile">{{svg "octicon-note"}} 详细资料</a>
 					<a class="{{if eq .ActiveTab "product"}}active {{end}}item" href="{{.Link}}?tab=product">{{svg "octicon-package"}} 方案清单{{if .ProductPlan.Total}}（{{.ProductPlan.Total}}）{{end}}</a>
 					<a class="{{if eq .ActiveTab "requirements"}}active {{end}}item" href="{{.Link}}?tab=requirements">{{svg "octicon-inbox"}} 工作事项{{if .RequirementTotal}}（{{.RequirementTotal}}）{{end}}</a>
 					<a class="{{if eq .ActiveTab "tasks"}}active {{end}}item" href="{{.Link}}?tab=tasks">{{svg "octicon-checklist"}} 工作任务{{if .TaskTotal}}（{{.TaskTotal}}）{{end}}</a>
-					<a class="{{if eq .ActiveTab "profile"}}active {{end}}item" href="{{.Link}}?tab=profile">{{svg "octicon-note"}} 线索资料</a>
 					<a class="{{if eq .ActiveTab "followups"}}active {{end}}item" href="{{.Link}}?tab=followups">{{svg "octicon-comment"}} 跟进记录{{if .FollowupTotal}}（{{.FollowupTotal}}）{{end}}</a>
 					<a class="{{if eq .ActiveTab "orders"}}active {{end}}item" href="{{.Link}}?tab=orders">{{svg "octicon-credit-card"}} 订单{{if .OrderTotal}}（{{.OrderTotal}}）{{end}}</a>
 				</div>

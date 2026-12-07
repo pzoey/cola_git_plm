@@ -1,7 +1,9 @@
 {{template "base/head" .}}
 {{template "odm/components/page_header" .}}
-<main class="page-content odm-page odm-config-page odm-config-process-template-detail" aria-label="{{.Title}}">
+{{template "odm/components/detail_shell_style" .}}
+<main class="page-content odm-page odm-standard-detail odm-config-page odm-config-process-template-detail" aria-label="{{.Title}}">
 <div class="ui container">
+<div class="odm-detail-top">
 	<h4 class="ui top attached header">
 		<div class="flex-text-block">
 			<a href="{{AppSubUrl}}/odm/process-templates">行动项模板</a> / {{.Category.Name}} <code class="tw-text-sm">{{.Category.Code}}</code>
@@ -14,7 +16,13 @@
 			</form>
 		</div>
 	</h4>
-	<div class="ui attached segment">
+</div>
+<div class="odm-layout odm-detail-grid">
+<div class="odm-layout-main" data-odm-detail-tabs>
+<nav class="ui top attached tabular menu stackable odm-tab-menu" data-odm-detail-tablist aria-label="详情导航">
+<a class="item" href="#process-profile">详细资料</a>
+</nav>
+<div id="process-profile" class="odm-detail-pane ui bottom attached segment" data-odm-detail-panel>
 		{{template "base/alert" .}}
 		{{if .State.Errors}}
 			<div class="ui negative message" role="alert">
@@ -27,8 +35,6 @@
 		{{end}}
 		{{if .StoredConfigError}}<div class="ui warning message">{{.StoredConfigError}}</div>{{end}}
 
-		<div class="odm-schema-layout">
-			<div>
 				{{if not .Selected}}
 					<p class="text grey">该分类还没有行动项模板，登记工作事项时按现有流程手工添加行动项。新建草稿后编辑行动项，校验通过再发布。</p>
 				{{else}}
@@ -149,8 +155,9 @@
 						{{end}}
 					</tbody>
 				</table>
-			</div>
-
+</div>
+</div>
+<aside class="odm-layout-side" aria-label="相关业务">
 			<div class="ui segment">
 				<h5 class="ui header">版本</h5>
 				<div class="ui relaxed list odm-schema-versions">
@@ -166,8 +173,9 @@
 					{{end}}
 				</div>
 			</div>
-		</div>
-	</div>
+</aside>
+</div>
 </div>
 </main>
+{{template "odm/components/detail_local_tabs" .}}
 {{template "base/footer" .}}

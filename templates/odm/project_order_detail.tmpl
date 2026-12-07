@@ -1,7 +1,9 @@
 {{template "base/head" .}}
 {{template "odm/components/page_header" .}}
-<main class="page-content odm-page odm-project-detail-page" aria-label="订单详情"><div class="ui container">
+{{template "odm/components/detail_shell_style" .}}
+<main class="page-content odm-page odm-standard-detail odm-project-detail-page" aria-label="订单详情"><div class="ui container">
  {{template "base/alert" .}}
+<div class="odm-detail-top">
  <div class="ui top attached header flex-left-right odm-page-head">
   <h1 class="odm-page-head-title">{{.Order.OrderName}}</h1>
   <div class="odm-page-head-actions">
@@ -18,7 +20,16 @@
  <div class="odm-stat-card"><a href="#order-fulfillment"><div class="odm-stat-label">实际已发</div><div class="odm-stat-value">{{.Order.ShippedQuantity}} 件</div></a></div>
  <div class="odm-stat-card"><a href="#order-fulfillment"><div class="odm-stat-label">待收款</div><div class="odm-stat-value">{{.Order.OutstandingAmountText}} CNY</div></a></div>
  </div>
- <section class="ui segment odm-panel" id="order-commercial"><h3 class="odm-panel-title">订单与客户 PO</h3>
+</div>
+<div class="odm-layout odm-detail-grid">
+<div class="odm-layout-main" data-odm-detail-tabs>
+<nav class="ui top attached tabular menu stackable odm-tab-menu" data-odm-detail-tablist aria-label="详情导航">
+<a class="item" href="#order-commercial">详细资料</a>
+<a class="item" href="#order-lines">订单明细</a>
+<a class="item" href="#order-shipment-plans">发货计划</a>
+<a class="item" href="#order-fulfillment">交付与收款</a>
+</nav>
+ <section class="ui segment odm-panel" id="order-commercial" data-odm-detail-panel><h3 class="odm-panel-title">订单与客户 PO</h3>
  <table class="ui very basic table"><tbody>
  <tr><td>客户单号</td><td>{{.Order.CustomerPO}}</td><td>联系人 / 电话</td><td>{{.Order.ContactName}} / {{.Order.ContactPhone}}</td></tr>
  <tr><td>收款条件</td><td>{{.Order.PaymentTerms}}</td><td>运输方式</td><td>{{.Order.ShippingMethod}}</td></tr>
@@ -37,7 +48,7 @@
  {{if .Order.Remark}}<p class="odm-pre"><strong>备注：</strong>{{.Order.Remark}}</p>{{end}}
  {{if and .Order.Project.IsApproved ($.MenuNav.HasPerm "odm:project:order-edit")}}<details class="odm-project-maintenance"><summary>编辑订单基本信息</summary><form class="ui form" method="post" action="{{AppSubUrl}}/odm/projects/{{.Order.ProjectID}}/orders/{{.Order.ID}}/edit">{{.CsrfTokenHtml}}<input type="hidden" name="revision" value="{{.Order.Revision}}">{{template "odm/order_header_fields" .}}<button class="ui primary button" type="submit">保存基本信息</button></form></details>{{end}}
  </section>
- <section class="ui segment odm-panel" id="order-lines">
+ <section class="ui segment odm-panel" id="order-lines" data-odm-detail-panel>
  <h3 class="odm-panel-title">订单明细（{{len .Order.Lines}}）</h3>
  {{if .Order.LeadID}}<p><a href="{{AppSubUrl}}/odm/leads/{{.Order.LeadID}}?tab=orders">查看来源线索的订单</a></p>{{end}}
  <p class="text grey">选品限于来源线索产品的有价正式版本。商品使用发布售价，赠品单价为零。期望交期与分批发货计划分别记录。</p>
@@ -73,7 +84,7 @@
  </form></details>
  {{else if .Order.HasActivity}}<p class="text grey">已有实际发货或收款，订单明细已锁定。</p>{{end}}
  </section>
- <section class="ui segment odm-panel" id="order-shipment-plans"><h3 class="odm-panel-title">订单发货计划（{{len .Order.Plans}}）</h3>
+ <section class="ui segment odm-panel" id="order-shipment-plans" data-odm-detail-panel><h3 class="odm-panel-title">订单发货计划（{{len .Order.Plans}}）</h3>
  <p>商品 / 赠品数量：{{if .Order.Lines}}{{.Order.GoodsQuantity}} / {{.Order.GiftQuantity}}{{else}}待补明细{{end}} · 待计划数量：{{.Order.UnplannedQuantity}} 件 · 未发货：{{.Order.RemainingQuantity}} 件</p>
  <p class="text grey">计划只表示安排；实际已发货数量依据交付记录统计。数量统一以件计量。</p>
  <p class="text grey">每条计划对应一条明细，同一明细可以拆分多批。已发货计划保留原记录。</p>
@@ -91,7 +102,7 @@
 <div class="two fields"><div class="field"><label>供货类型</label><input name="supply_type" maxlength="100" value="自发"></div><div class="field"><label>仓库</label><input name="warehouse" maxlength="100" value="成品仓"></div></div>
 <div class="field"><label>收货地址</label><input name="shipping_address" maxlength="500" value="{{.Order.ShippingAddress}}"></div><div class="field"><label>计划备注</label><textarea name="remark" rows="2" maxlength="5000"></textarea></div><button class="ui primary button" type="submit">添加发货计划</button></form></details>{{end}}
  </section>
- <section class="ui segment odm-panel" id="order-fulfillment"><h3 class="odm-panel-title">实际交付与收款</h3>
+ <section class="ui segment odm-panel" id="order-fulfillment" data-odm-detail-panel><h3 class="odm-panel-title">实际交付与收款</h3>
  <h4 class="odm-panel-title">实际交付记录（{{len .Order.Deliveries}}）</h4>
  {{if .Order.Deliveries}}<div class="odm-table-wrap"><table class="ui very basic table"><thead><tr><th>出货单号</th><th>关联明细</th><th>计划编号</th><th>数量（件）</th><th>发货日期</th><th>状态</th><th>备注</th></tr></thead><tbody>{{range .DeliveryRows}}<tr><td>{{.DeliveryNo}}</td><td>{{if .LineNo}}第{{.LineNo}}行 · {{.ProductName}}{{else}}历史汇总交付{{end}}</td><td>{{if .PlanCode}}{{.PlanCode}}{{else}}未关联计划{{end}}</td><td>{{.Quantity}}</td><td>{{if not .DeliveryAt.IsZero}}{{.DeliveryAt.Format "2006-01-02"}}{{else}}—{{end}}</td><td>{{if eq .DeliveryStatus "accepted"}}客户已验收{{else}}已发货{{end}}</td><td class="odm-pre">{{.Remark}}</td></tr>{{end}}</tbody></table></div>{{else}}<p class="text grey">暂无实际交付记录。</p>{{end}}
  {{template "odm/components/list_pagination" (dict "Pager" .DeliveryPager "Label" "实际交付分页")}}
@@ -105,5 +116,16 @@
  {{template "odm/components/list_pagination" (dict "Pager" .PaymentPager "Label" "收款记录分页")}}
  {{if and .Order.Project.IsApproved (ne .Order.OrderStatus "cancelled") ($.MenuNav.HasPerm "odm:project:order-payment")}}<details class="odm-project-maintenance"><summary>登记收款</summary><form class="ui form" method="post" action="{{AppSubUrl}}/odm/projects/{{.Order.ProjectID}}/orders/{{.Order.ID}}/payments">{{.CsrfTokenHtml}}<div class="three fields"><div class="required field"><label>收款金额（CNY）</label><input name="amount" type="number" required min="0.01" step="0.01"></div><div class="field"><label>收款日期</label><input name="paid_at" type="date"></div><div class="field"><label>收款方式</label><input name="payment_method" maxlength="40"></div></div><div class="two fields"><div class="field"><label>流水号</label><input name="reference_no" maxlength="100"></div><div class="field"><label>备注</label><input name="remark" maxlength="5000"></div></div><button class="ui primary button" type="submit">保存收款</button></form></details>{{end}}
  </section>
+</div>
+<aside class="odm-layout-side" aria-label="相关业务">
+<section class="ui segment odm-panel">
+	<h3 class="odm-panel-title">关联业务</h3>
+	{{if .Order.LeadID}}<p><a href="{{AppSubUrl}}/odm/leads/{{.Order.LeadID}}?tab=orders">来源线索</a></p>{{end}}
+	{{if .Order.ProjectID}}<p><a href="{{AppSubUrl}}/odm/projects/{{.Order.ProjectID}}">所属机会点</a></p>{{end}}
+	<p>订单号 <code>{{.Order.OrderCode}}</code></p>
+</section>
+</aside>
+</div>
 </div></main>
+{{template "odm/components/detail_local_tabs" .}}
 {{template "base/footer" .}}

@@ -1,0 +1,76 @@
+<script nonce="{{ctx.CspScriptNonce}}" type="module">
+for (const group of document.querySelectorAll('[data-odm-detail-tabs]')) {
+	const nav = group.querySelector(':scope > nav[data-odm-detail-tablist]');
+	if (!nav) continue;
+	const panels = [...group.querySelectorAll(':scope > [data-odm-detail-panel]')];
+	const entries = [...nav.querySelectorAll('a[href^="#"]')].map((link) => ({
+		link, panel: panels.find((panel) => '#'+panel.id === link.getAttribute('href')),
+	})).filter(({panel}) => panel);
+	if (!entries.length) continue;
+	const localOnly=entries.length===nav.querySelectorAll('a[href]').length;
+	if (localOnly) nav.setAttribute('role','tablist');
+	for (const {link,panel} of entries) {
+		link.id = panel.id+'-tab';
+		if (localOnly) {
+			link.setAttribute('role','tab');
+			link.setAttribute('aria-controls',panel.id);
+			panel.setAttribute('role','tabpanel');
+			panel.setAttribute('aria-labelledby',link.id);
+		}
+		for (const internal of panel.querySelectorAll('a[href]')) {
+			const target = new URL(internal.href,location.href);
+			// Server-produced pagination links can omit the fragment. Preserve
+			// this panel only for same-page navigation, never for other objects.
+			if (target.origin===location.origin && target.pathname===location.pathname && target.search && !target.hash) {
+				target.hash=panel.id;
+				internal.href=target.href;
+			}
+		}
+	}
+	const activate = (entry, focus = false) => {
+		for (const item of entries) {
+			const on = item===entry;
+			item.link.classList.toggle('active',on);
+			if (localOnly) {
+				item.link.setAttribute('aria-selected',String(on));
+				item.link.tabIndex=on?0:-1;
+			} else if (on) item.link.setAttribute('aria-current','page');
+			else item.link.removeAttribute('aria-current');
+			item.panel.hidden=!on;
+		}
+		if (focus) entry.link.focus();
+	};
+	const selectFromHash = () => {
+		let id;
+		try {id=decodeURIComponent(location.hash.slice(1));} catch {id='';}
+		const target=document.getElementById(id);
+		const selected=entries.find(({panel}) => panel===target || (target && panel.contains(target)));
+		activate(selected || entries[0]);
+	};
+	const visit = (entry) => {
+		const fragment='#'+entry.panel.id;
+		if (location.hash!==fragment) history.pushState(null,'',fragment);
+		activate(entry,true);
+	};
+	entries.forEach((entry,index) => {
+		entry.link.addEventListener('click',(event) => {
+			if (event.button!==0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+			event.preventDefault();
+			visit(entry);
+		});
+		if (localOnly) entry.link.addEventListener('keydown',(event) => {
+			let next=index;
+			if (event.key==='ArrowLeft') next=(index+entries.length-1)%entries.length;
+			else if (event.key==='ArrowRight') next=(index+1)%entries.length;
+			else if (event.key==='Home') next=0;
+			else if (event.key==='End') next=entries.length-1;
+			else return;
+			event.preventDefault();
+			visit(entries[next]);
+		});
+	});
+	window.addEventListener('hashchange',selectFromHash);
+	window.addEventListener('popstate',selectFromHash);
+	selectFromHash();
+}
+</script>

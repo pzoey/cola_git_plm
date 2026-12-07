@@ -1,8 +1,9 @@
 {{template "base/head" .}}
 {{template "odm/components/form_style" .}}
 {{template "odm/components/page_header" .}}
+{{template "odm/components/detail_shell_style" .}}
 
-<div role="main" aria-label="工作事项详情" class="page-content odm-page odm-project-detail-page odm-compact-detail odm-requirement-detail-page">
+<div role="main" aria-label="工作事项详情" class="page-content odm-page odm-standard-detail odm-project-detail-page odm-compact-detail odm-requirement-detail-page">
 <style>
 .odm-requirement-detail-page .odm-requirement-heading-status{display:inline-flex;align-items:center;padding:4px 9px;border-radius:5px;background:var(--color-secondary-bg);font-size:calc(12 * var(--odm-px));font-weight:600}
 .odm-requirement-detail-page .odm-requirement-heading-status.is-open{color:var(--color-orange)}
@@ -53,6 +54,7 @@
 	<div class="ui container">
 		{{template "base/alert" .}}
 
+		<div class="odm-detail-top">
 		<div class="ui top attached header flex-left-right odm-page-head">
 			<h1 class="odm-page-head-title">{{.Requirement.Title}}</h1>
 			<div class="odm-page-head-actions">
@@ -120,10 +122,11 @@
 			</dl>
 		</section>
 
-		<div class="odm-layout">
+		</div>
+		<div class="odm-layout odm-detail-grid">
 			<div class="odm-layout-main">
 				<div class="ui top attached tabular menu stackable odm-tab-menu">
-					<a class="{{if eq .ActiveTab "content"}}active {{end}}item" href="{{.Link}}?tab=content">{{svg "octicon-note"}} 工作事项内容</a>
+					<a class="{{if eq .ActiveTab "content"}}active {{end}}item" href="{{.Link}}?tab=content">{{svg "octicon-note"}} 详细资料</a>
 					<a class="{{if eq .ActiveTab "tasks"}}active {{end}}item" href="{{.Link}}?tab=tasks">{{svg "octicon-checklist"}} 工作任务{{if .TaskTotal}}（{{.TaskTotal}}）{{end}}</a>
 					<a class="{{if eq .ActiveTab "leads"}}active {{end}}item" href="{{.Link}}?tab=leads">{{svg "octicon-link"}} 所属线索{{if gt .LeadTotal 1}}（{{.LeadTotal}}）{{end}}</a>
 					<a class="{{if eq .ActiveTab "followups"}}active {{end}}item" href="{{.Link}}?tab=followups">{{svg "octicon-comment"}} 跟进记录{{if .FollowupTotal}}（{{.FollowupTotal}}）{{end}}</a>

@@ -152,6 +152,7 @@ type ProjectRequirementView struct {
 }
 
 const (
+	ProjectDetailTabProfile      = "profile"
 	ProjectDetailTabLeads        = "leads"
 	ProjectDetailTabRequirements = "requirements"
 	ProjectDetailTabTasks        = "tasks"
@@ -170,10 +171,10 @@ type ProjectDetailQuery struct {
 
 func NormalizeProjectDetailTab(tab string) string {
 	switch strings.TrimSpace(tab) {
-	case ProjectDetailTabLeads, ProjectDetailTabRequirements, ProjectDetailTabTasks, ProjectDetailTabProducts, ProjectDetailTabOrders, ProjectDetailTabAttachments, ProjectDetailTabLogs, ProjectDetailTabTeam:
+	case ProjectDetailTabProfile, ProjectDetailTabLeads, ProjectDetailTabRequirements, ProjectDetailTabTasks, ProjectDetailTabProducts, ProjectDetailTabOrders, ProjectDetailTabAttachments, ProjectDetailTabLogs, ProjectDetailTabTeam:
 		return strings.TrimSpace(tab)
 	default:
-		return ProjectDetailTabLeads
+		return ProjectDetailTabProfile
 	}
 }
 

@@ -219,6 +219,8 @@ func FrontCustomerDetail(ctx *context.Context) {
 	if tab == "" {
 		query := ctx.Req.URL.Query()
 		for _, name := range []struct{ param, tab string }{
+			{"contact_page", "contacts"},
+			{"member_page", "team"},
 			{"brand_page", "brands"},
 			{"project_page", "projects"},
 			{"lead_page", "leads"},
@@ -232,7 +234,7 @@ func FrontCustomerDetail(ctx *context.Context) {
 		}
 	}
 	switch tab {
-	case "brands", "projects", "leads", "requirements":
+	case "team", "contacts", "brands", "projects", "leads", "requirements":
 	default:
 		tab = "profile"
 	}
@@ -299,7 +301,7 @@ func FrontCustomerDetail(ctx *context.Context) {
 	ctx.Data["CanManageCustomerTeam"] = canManage
 	ctx.Data["CanCreateBrand"] = odm_service.CanCreateBrand(ctx.Doer)
 	ctx.Data["CanManageBrand"] = odm_service.CanManageBrand(ctx.Doer)
-	if tab == "profile" && canManage && hasPerm(ctx, "odm:customer:team-manage") {
+	if tab == "team" && canManage && hasPerm(ctx, "odm:customer:team-manage") {
 		if !loadCustomerUsers(ctx, customer.OwnerID) {
 			return
 		}
@@ -354,7 +356,7 @@ func finishCustomerTeamAction(ctx *context.Context, err error, success string) {
 	} else {
 		ctx.Flash.Success(success)
 	}
-	ctx.Redirect(setting.AppSubURL + fmt.Sprintf("/odm/customers/%d", ctx.PathParamInt64("id")))
+	ctx.Redirect(customerDetailURL(ctx.PathParamInt64("id")) + "?tab=team")
 }
 
 func readCustomerContactInput(ctx *context.Context) odm_service.CustomerContactInput {
@@ -398,7 +400,7 @@ func finishCustomerContactAction(ctx *context.Context, err error, success string
 	} else {
 		ctx.Flash.Success(success)
 	}
-	ctx.Redirect(customerDetailURL(ctx.PathParamInt64("id")))
+	ctx.Redirect(customerDetailURL(ctx.PathParamInt64("id")) + "?tab=contacts")
 }
 
 // CustomerSearchCandidates returns enabled customers for the project-create search box.

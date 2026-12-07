@@ -1,5 +1,6 @@
 {{template "base/head" .}}
 {{template "odm/components/page_header" .}}
+{{template "odm/components/detail_shell_style" .}}
 
 <style>
 .odm-brand-detail .odm-brand-detail-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; margin: 14px 0 22px; }
@@ -15,10 +16,11 @@
 @media (max-width: 767px) { .odm-brand-detail .odm-brand-detail-heading { flex-direction: column; gap: 12px; } .odm-brand-detail .odm-brand-detail-fields { grid-template-columns: 1fr; } }
 </style>
 
-<main class="page-content odm-page odm-brand-detail" aria-labelledby="odm-brand-detail-title">
+<main class="page-content odm-page odm-standard-detail odm-brand-detail" aria-labelledby="odm-brand-detail-title">
 	<div class="ui container">
 		{{template "base/alert" .}}
 
+<div class="odm-detail-top">
 		<div class="ui top attached header flex-left-right odm-page-head">
 			<div class="odm-brand-detail-media">
 				{{if .Brand.LogoURL}}
@@ -52,7 +54,13 @@
 				· <span class="ui mini label{{if ne .Brand.Status "enabled"}} basic{{end}}">{{if eq .Brand.Status "enabled"}}启用{{else}}停用{{end}}</span>
 			</p>
 		</div>
-
+</div>
+<div class="odm-layout odm-detail-grid">
+<div class="odm-layout-main" data-odm-detail-tabs>
+<nav class="ui top attached tabular menu stackable odm-tab-menu" data-odm-detail-tablist aria-label="详情导航">
+<a class="item" href="#brand-profile">详细资料</a>
+</nav>
+<div id="brand-profile" class="odm-detail-pane ui bottom attached segment" data-odm-detail-panel>
 		<section class="odm-brand-detail-card" aria-labelledby="odm-brand-detail-basic">
 			<h2 id="odm-brand-detail-basic">品牌资料</h2>
 			<div class="odm-brand-detail-fields">
@@ -95,13 +103,18 @@
 				<div class="text grey">暂无品牌描述。</div>
 			{{end}}
 		</section>
-
-		{{if .BrandProjectCount}}
-			<p class="text grey tw-text-sm">该品牌已被 {{.BrandProjectCount}} 个机会点使用，因此不能物理删除；如需停用，请使用页头的「停用」。</p>
-		{{end}}
+</div>
+</div>
+<aside class="odm-layout-side" aria-label="相关业务">
+<section class="ui segment odm-panel"><h3 class="odm-panel-title">关联业务</h3>
+<p>所属客户：<a href="{{AppSubUrl}}/odm/customers/{{.BrandCustomer.ID}}">{{.BrandCustomer.CustomerName}}</a></p>
+<p>关联机会点：{{.BrandProjectCount}} 个</p>
+{{if .BrandProjectCount}}<p class="text grey">该品牌已有业务引用，不能物理删除；如需停用，请使用页头的「停用」。</p>{{end}}
+</section>
+</aside>
+</div>
 	</div>
 </main>
 
+{{template "odm/components/detail_local_tabs" .}}
 {{template "base/footer" .}}
-
-

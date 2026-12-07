@@ -1,6 +1,8 @@
 {{template "base/head" .}}
 {{template "odm/components/page_header" .}}
-<main class="page-content odm-page odm-engineering-page odm-inquiry-detail-page"><div class="ui container">{{template "base/alert" .}}
+{{template "odm/components/detail_shell_style" .}}
+<main class="page-content odm-page odm-standard-detail odm-engineering-page odm-inquiry-detail-page"><div class="ui container">{{template "base/alert" .}}
+<div class="odm-detail-top">
 	<div class="ui top attached header flex-left-right odm-page-head">
 		<h1 class="odm-page-head-title">{{.Inquiry.Subject}}</h1>
 		<div class="odm-page-head-actions">
@@ -13,14 +15,55 @@
 		<div class="odm-detail-meta">当前有效单价：{{with .Inquiry.Effective}}<strong>{{.Price}} {{.Currency}}{{if .PriceUnit}} / {{or (index $.MaterialMeasurements.UnitLabels .PriceUnit) .PriceUnit}}{{else}}（计价单位未登记）{{end}}</strong>（{{.SupplierName}} · 第 {{.Revision}} 次报价{{if .QuoteDate}} · {{.QuoteDate}}{{end}}）{{else}}<span class="text grey">尚未选定有效单价</span>{{end}}</div>
 		{{if eq .InquiryReturnKind "task"}}<div class="odm-detail-meta">来源任务：<code>{{.InquiryReturnTaskCode}}</code> {{.InquiryReturnTaskTitle}} <span class="ui basic label">{{.InquiryReturnTaskStatusLabel}}</span></div>{{end}}
 	</div>
-
-	<section class="ui segment odm-panel" aria-label="询价信息">
+</div>
+<div class="odm-layout odm-detail-grid">
+<div class="odm-layout-main" data-odm-detail-tabs>
+<nav class="ui top attached tabular menu stackable odm-tab-menu" data-odm-detail-tablist aria-label="详情导航">
+<a class="item" href="#inquiry-profile">详细资料</a>
+{{if and (eq .Inquiry.Status "processing") ($.MenuNav.HasPerm "odm:material:inquiry-quote")}}<a class="item" href="#inquiry-edit-quotes">供应商与报价录入</a>{{end}}
+<a class="item" href="#inquiry-quotes">报价对比</a>
+<a class="item" href="#inquiry-history">报价历史</a>
+</nav>
+	<section class="ui segment odm-panel" aria-label="询价信息" data-odm-detail-panel id="inquiry-profile">
 		<p>询价日期：{{.Inquiry.CreatedAt.Format "2006-01-02"}} · 期望报价日期：{{if .Inquiry.ExpectedQuoteDate}}{{.Inquiry.ExpectedQuoteDate}}{{else}}未填写{{end}}</p>
 		{{if .Inquiry.Description}}<p class="odm-pre">{{.Inquiry.Description}}</p>{{end}}
 		{{if .Inquiry.Remark}}<p class="odm-pre">{{.Inquiry.Remark}}</p>{{end}}
 		{{range .Inquiry.Attachments}}<a href="{{AppSubUrl}}/odm/material-files/{{.ID}}">{{.Name}}</a> {{end}}
 	</section>
-
+{{if and (eq .Inquiry.Status "processing") ($.MenuNav.HasPerm "odm:material:inquiry-quote")}}
+	<section class="ui segment odm-panel" aria-label="供应商与报价录入" data-odm-detail-panel id="inquiry-edit-quotes">
+		<div class="odm-panel-header"><h3 class="odm-panel-title">供应商与报价录入</h3></div>
+		<form class="ui form" method="post" action="{{AppSubUrl}}/odm/inquiries/{{.Inquiry.ID}}/suppliers">{{.CsrfTokenHtml}}{{template "odm/inquiry_return_fields" .}}<div class="inline fields"><div class="field"><select name="supplier_id" aria-label="询价供应商" required><option value="">选择供应商</option>{{range .Suppliers}}<option value="{{.ID}}">{{.SupplierName}}</option>{{end}}</select></div><button class="ui button" type="submit">添加供应商</button></div></form>
+		{{if eq .InquirySupplierCount 0}}<p class="text grey">尚未添加询价供应商。</p>{{end}}
+		{{range .Inquiry.Quotes}}{{if eq .Revision 0}}
+		<div class="ui divider"></div>
+		<form class="ui form" method="post" enctype="multipart/form-data" action="{{AppSubUrl}}/odm/inquiries/{{$.Inquiry.ID}}/suppliers/{{.SupplierID}}/quotes">{{$.CsrfTokenHtml}}{{template "odm/inquiry_return_fields" $}}<h4>{{.SupplierName}}</h4>
+		<div class="five fields"><div class="required field"><label>报价金额</label><input type="number" name="price" min="0" step="0.000001" required></div><div class="required field"><label>币种</label><select name="currency" required><option value="">请选择</option>{{range $.MaterialMeasurements.Currencies}}<option value="{{.Value}}"{{if eq .Value "CNY"}} selected{{end}}>{{.Value}} · {{.Label}}</option>{{end}}</select></div><div class="required field"><label>计价单位</label><select name="price_unit" required><option value="">请选择</option>{{range $.MaterialMeasurements.Units}}<option value="{{.Value}}">{{.Label}}</option>{{end}}</select></div><div class="required field"><label>报价日期</label><input type="date" name="quote_date" required></div><div class="field"><label>有效期至</label><input type="date" name="valid_until"></div></div>
+		<div class="two fields"><div class="field"><label>报价附件</label><input type="file" name="attachments" multiple></div><div class="field"><label>报价备注</label><textarea name="remark" rows="2"></textarea></div></div><button class="ui primary button" type="submit">保存本次报价</button></form>
+		{{end}}{{end}}
+	</section>
+{{end}}
+	<section class="ui segment odm-panel" aria-label="最新报价对比与有效单价" data-odm-detail-panel id="inquiry-quotes">
+		<div class="odm-panel-header"><h3 class="odm-panel-title">最新报价对比与有效单价</h3></div>
+		<p class="text grey">按各供应商最新一次报价比较，同币种且同计价单位的报价按金额从低到高排列。</p>
+		{{if .Inquiry.Latest}}<div class="odm-table-wrap"><table class="ui very basic table"><thead><tr><th>供应商</th><th>最新报价 / 币种</th><th>报价日期</th><th>有效期至</th><th></th></tr></thead><tbody>{{range .Inquiry.Latest}}<tr><td>{{.SupplierName}} · 第 {{.Revision}} 次报价</td><td>{{.Price}} {{.Currency}}{{if .PriceUnit}} / {{or (index $.MaterialMeasurements.UnitLabels .PriceUnit) .PriceUnit}}{{else}}（计价单位未登记）{{end}}</td><td>{{.QuoteDate}}</td><td>{{.ValidUntil}}</td><td>{{if and $.InquiryHasEffective (eq .ID $.Inquiry.EffectiveQuoteID)}}<span class="ui green basic label">有效单价</span>{{else if and (eq $.Inquiry.Status "processing") ($.MenuNav.HasPerm "odm:material:inquiry-quote")}}<form method="post" action="{{AppSubUrl}}/odm/inquiries/{{$.Inquiry.ID}}/effective-quote">{{$.CsrfTokenHtml}}{{template "odm/inquiry_return_fields" $}}<input type="hidden" name="quote_id" value="{{.ID}}"><button class="ui tiny button" type="submit">设为有效单价</button></form>{{end}}</td></tr>{{end}}</tbody></table></div>{{else}}<p class="text grey">暂无供应商报价</p>{{end}}
+		<div class="ui divider"></div>
+		{{if $.MenuNav.HasPerm "odm:material:inquiry-close"}}{{if eq .Inquiry.Status "processing"}}
+			{{if .InquiryHasEffective}}
+				<form method="post" class="ui form" action="{{AppSubUrl}}/odm/inquiries/{{.Inquiry.ID}}/status">{{.CsrfTokenHtml}}{{template "odm/inquiry_return_fields" .}}<input type="hidden" name="status" value="completed"><button class="ui primary button" type="submit">完成询价</button></form>
+			{{else}}
+				<button class="ui disabled button" type="button" disabled title="尚未选定有效单价">完成询价</button>
+				<span class="text grey tw-ml-2">尚未选定有效单价，暂不能完成询价。</span>
+			{{end}}
+		{{else if eq .Inquiry.Status "completed"}}
+			<form method="post" class="ui form" action="{{AppSubUrl}}/odm/inquiries/{{.Inquiry.ID}}/status">{{.CsrfTokenHtml}}{{template "odm/inquiry_return_fields" .}}<input type="hidden" name="status" value="processing"><button class="ui button" type="submit">重新开启</button></form>
+		{{end}}{{end}}
+	</section>
+<div id="inquiry-history" class="odm-detail-pane ui bottom attached segment" data-odm-detail-panel>
+	{{template "odm/material_inquiry_history" .}}
+</div>
+</div>
+<aside class="odm-layout-side" aria-label="相关业务">
 	<section class="ui segment odm-panel" aria-label="完成询价条件">
 		<div class="odm-panel-header"><h3 class="odm-panel-title">完成询价条件</h3></div>
 		<p>已添加供应商 <strong>{{.InquirySupplierCount}}</strong> 家；已报价 <strong>{{.InquiryQuotedCount}}</strong> 家；有效单价{{if .InquiryHasEffective}}<strong>已选定</strong>{{else}}<strong>未选定</strong>{{end}}；询价单状态：{{.Inquiry.StatusLabel}}。</p>
@@ -37,37 +80,7 @@
 		{{end}}
 		<p class="text grey">有效单价须为 CNY 报价、金额大于 0、未过有效期，且是该供应商的最新一次报价；某供应商再次报价后，原选定需重新选择。询价单须先选定有效单价才能完成，关联的询价任务在询价单完成后才能完成。</p>
 	</section>
-
-	{{if and (eq .Inquiry.Status "processing") ($.MenuNav.HasPerm "odm:material:inquiry-quote")}}
-	<section class="ui segment odm-panel" aria-label="供应商与报价录入">
-		<div class="odm-panel-header"><h3 class="odm-panel-title">供应商与报价录入</h3></div>
-		<form class="ui form" method="post" action="{{AppSubUrl}}/odm/inquiries/{{.Inquiry.ID}}/suppliers">{{.CsrfTokenHtml}}{{template "odm/inquiry_return_fields" .}}<div class="inline fields"><div class="field"><select name="supplier_id" aria-label="询价供应商" required><option value="">选择供应商</option>{{range .Suppliers}}<option value="{{.ID}}">{{.SupplierName}}</option>{{end}}</select></div><button class="ui button" type="submit">添加供应商</button></div></form>
-		{{if eq .InquirySupplierCount 0}}<p class="text grey">尚未添加询价供应商。</p>{{end}}
-		{{range .Inquiry.Quotes}}{{if eq .Revision 0}}
-		<div class="ui divider"></div>
-		<form class="ui form" method="post" enctype="multipart/form-data" action="{{AppSubUrl}}/odm/inquiries/{{$.Inquiry.ID}}/suppliers/{{.SupplierID}}/quotes">{{$.CsrfTokenHtml}}{{template "odm/inquiry_return_fields" $}}<h4>{{.SupplierName}}</h4>
-		<div class="five fields"><div class="required field"><label>报价金额</label><input type="number" name="price" min="0" step="0.000001" required></div><div class="required field"><label>币种</label><select name="currency" required><option value="">请选择</option>{{range $.MaterialMeasurements.Currencies}}<option value="{{.Value}}"{{if eq .Value "CNY"}} selected{{end}}>{{.Value}} · {{.Label}}</option>{{end}}</select></div><div class="required field"><label>计价单位</label><select name="price_unit" required><option value="">请选择</option>{{range $.MaterialMeasurements.Units}}<option value="{{.Value}}">{{.Label}}</option>{{end}}</select></div><div class="required field"><label>报价日期</label><input type="date" name="quote_date" required></div><div class="field"><label>有效期至</label><input type="date" name="valid_until"></div></div>
-		<div class="two fields"><div class="field"><label>报价附件</label><input type="file" name="attachments" multiple></div><div class="field"><label>报价备注</label><textarea name="remark" rows="2"></textarea></div></div><button class="ui primary button" type="submit">保存本次报价</button></form>
-		{{end}}{{end}}
-	</section>
-	{{end}}
-
-	<section class="ui segment odm-panel" aria-label="最新报价对比与有效单价">
-		<div class="odm-panel-header"><h3 class="odm-panel-title">最新报价对比与有效单价</h3></div>
-		<p class="text grey">按各供应商最新一次报价比较，同币种且同计价单位的报价按金额从低到高排列。</p>
-		{{if .Inquiry.Latest}}<div class="odm-table-wrap"><table class="ui very basic table"><thead><tr><th>供应商</th><th>最新报价 / 币种</th><th>报价日期</th><th>有效期至</th><th></th></tr></thead><tbody>{{range .Inquiry.Latest}}<tr><td>{{.SupplierName}} · 第 {{.Revision}} 次报价</td><td>{{.Price}} {{.Currency}}{{if .PriceUnit}} / {{or (index $.MaterialMeasurements.UnitLabels .PriceUnit) .PriceUnit}}{{else}}（计价单位未登记）{{end}}</td><td>{{.QuoteDate}}</td><td>{{.ValidUntil}}</td><td>{{if and $.InquiryHasEffective (eq .ID $.Inquiry.EffectiveQuoteID)}}<span class="ui green basic label">有效单价</span>{{else if and (eq $.Inquiry.Status "processing") ($.MenuNav.HasPerm "odm:material:inquiry-quote")}}<form method="post" action="{{AppSubUrl}}/odm/inquiries/{{$.Inquiry.ID}}/effective-quote">{{$.CsrfTokenHtml}}{{template "odm/inquiry_return_fields" $}}<input type="hidden" name="quote_id" value="{{.ID}}"><button class="ui tiny button" type="submit">设为有效单价</button></form>{{end}}</td></tr>{{end}}</tbody></table></div>{{else}}<p class="text grey">暂无供应商报价</p>{{end}}
-		<div class="ui divider"></div>
-		{{if $.MenuNav.HasPerm "odm:material:inquiry-close"}}{{if eq .Inquiry.Status "processing"}}
-			{{if .InquiryHasEffective}}
-				<form method="post" class="ui form" action="{{AppSubUrl}}/odm/inquiries/{{.Inquiry.ID}}/status">{{.CsrfTokenHtml}}{{template "odm/inquiry_return_fields" .}}<input type="hidden" name="status" value="completed"><button class="ui primary button" type="submit">完成询价</button></form>
-			{{else}}
-				<button class="ui disabled button" type="button" disabled title="尚未选定有效单价">完成询价</button>
-				<span class="text grey tw-ml-2">尚未选定有效单价，暂不能完成询价。</span>
-			{{end}}
-		{{else if eq .Inquiry.Status "completed"}}
-			<form method="post" class="ui form" action="{{AppSubUrl}}/odm/inquiries/{{.Inquiry.ID}}/status">{{.CsrfTokenHtml}}{{template "odm/inquiry_return_fields" .}}<input type="hidden" name="status" value="processing"><button class="ui button" type="submit">重新开启</button></form>
-		{{end}}{{end}}
-	</section>
-
-	{{template "odm/material_inquiry_history" .}}
-</div></main>{{template "base/footer" .}}
+</aside>
+</div>
+</div></main>{{template "odm/components/detail_local_tabs" .}}
+{{template "base/footer" .}}

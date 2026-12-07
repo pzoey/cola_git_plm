@@ -1,10 +1,12 @@
 {{template "base/head" .}}
 {{template "odm/components/page_header" .}}
+{{template "odm/components/detail_shell_style" .}}
 
-<div role="main" aria-label="机会点详情" class="page-content odm-page odm-project-detail-page">
+<div role="main" aria-label="机会点详情" class="page-content odm-page odm-standard-detail odm-project-detail-page">
 	<div class="ui container">
 		{{template "base/alert" .}}
 
+		<div class="odm-detail-top">
 		<div class="ui top attached header flex-left-right odm-page-head">
 			<h1 class="odm-page-head-title">{{.Project.ProjectName}}</h1>
 			<div class="odm-page-head-actions odm-project-detail-actions">
@@ -30,27 +32,6 @@
 			</div>
 		</div>
 
-		{{if or .Project.OpportunityType .Project.KickoffAtText .Project.CustomerPainPoints .Project.CooperationBackground .Project.CloseReason .Project.ExpectedGrossMarginText .Project.TargetLaunchAtText}}
-			<div class="ui segment odm-panel">
-				<div class="text grey tw-text-sm tw-mb-1">合作信息</div>
-				<div class="odm-detail-meta">
-					{{if .Project.OpportunityType}}机会类型 {{.Project.OpportunityType}}{{end}}
-					{{if .Project.KickoffAtText}} · 立项日期 {{.Project.KickoffAtText}}{{end}}
-					{{if .Project.ExpectedGrossMarginText}} · 预期毛利率 {{.Project.ExpectedGrossMarginText}}%{{end}}
-					{{if .Project.TargetLaunchAtText}} · 目标上市时间 {{.Project.TargetLaunchAtText}}{{end}}
-				</div>
-				{{if .Project.CustomerPainPoints}}<div class="tw-mt-2"><div class="text grey tw-text-sm">客户痛点</div><div class="odm-pre">{{.Project.CustomerPainPoints}}</div></div>{{end}}
-				{{if .Project.CooperationBackground}}<div class="tw-mt-2"><div class="text grey tw-text-sm">合作背景</div><div class="odm-pre">{{.Project.CooperationBackground}}</div></div>{{end}}
-				{{if .Project.CloseReason}}<div class="tw-mt-2"><div class="text grey tw-text-sm">结项原因</div><div class="odm-pre">{{.Project.CloseReason}}</div></div>{{end}}
-			</div>
-		{{end}}
-		{{if .Project.Description}}
-			<div class="ui segment odm-panel">
-				<div class="text grey tw-text-sm tw-mb-1">机会点描述</div>
-				<div class="odm-pre">{{.Project.Description}}</div>
-			</div>
-		{{end}}
-
 		<section class="odm-project-target-overview" aria-label="采购额与线索目标"><div class="odm-project-section-kicker">合作采购额与线索目标</div><div class="odm-stat-grid">
 			<div class="ui segment odm-stat-card">
 				<div class="odm-stat-label">预估年度采购额</div>
@@ -72,9 +53,11 @@
 
 		{{template "odm/components/project_stage_flow" .}}
 
-		<div class="odm-layout">
+		</div>
+		<div class="odm-layout odm-detail-grid">
 			<div class="odm-layout-main">
 				<div class="ui top attached tabular menu stackable odm-tab-menu">
+					<a class="{{if eq .ActiveTab "profile"}}active {{end}}item" {{if eq .ActiveTab "profile"}}aria-current="page"{{end}} href="{{AppSubUrl}}/odm/projects/{{.Project.ID}}?tab=profile">{{svg "octicon-note"}} 详细资料</a>
 					<a class="{{if eq .ActiveTab "leads"}}active {{end}}item" href="{{AppSubUrl}}/odm/projects/{{.Project.ID}}?tab=leads">{{svg "octicon-pulse"}} 线索{{if .LeadTotal}}（{{.LeadTotal}}）{{end}}</a>
 					<a class="{{if eq .ActiveTab "requirements"}}active {{end}}item" href="{{AppSubUrl}}/odm/projects/{{.Project.ID}}?tab=requirements">{{svg "octicon-inbox"}} 需求{{if .RequirementTotal}}（{{.RequirementTotal}}）{{end}}</a>
 					<a class="{{if eq .ActiveTab "tasks"}}active {{end}}item" href="{{AppSubUrl}}/odm/projects/{{.Project.ID}}?tab=tasks">{{svg "octicon-checklist"}} 工作任务{{if .ProjectTaskTotal}}（{{.ProjectTaskTotal}}）{{end}}</a>
@@ -84,6 +67,39 @@
 					<a class="{{if eq .ActiveTab "logs"}}active {{end}}item" href="{{AppSubUrl}}/odm/projects/{{.Project.ID}}?tab=logs">{{svg "octicon-comment"}} 跟进记录{{if .LogTotal}}（{{.LogTotal}}）{{end}}</a>
 					<a class="{{if eq .ActiveTab "team"}}active {{end}}item" href="{{AppSubUrl}}/odm/projects/{{.Project.ID}}?tab=team">{{svg "octicon-people"}} 团队人员</a>
 				</div>
+
+				{{if eq .ActiveTab "profile"}}
+				<div class="ui bottom attached segment odm-detail-pane">
+					<h2 class="odm-panel-title">机会点资料</h2>
+					<dl class="odm-detail-facts">
+						<div><dt>客户</dt><dd>{{.Project.CustomerName}}</dd></div>
+						{{if .Project.Brand}}<div><dt>品牌</dt><dd><a href="{{AppSubUrl}}/odm/brands/{{.Project.Brand.ID}}">{{.Project.Brand.BrandName}}</a></dd></div>{{end}}
+						<div><dt>客户确认</dt><dd>{{if .Project.CustomerConfirmed}}是{{else}}否{{end}}</dd></div>
+						<div><dt>计划周期</dt><dd>{{if not .Project.PlanStartAt.IsZero}}{{.Project.PlanStartAt.Format "2006-01-02"}}{{else}}未设置{{end}}{{if not .Project.PlanEndAt.IsZero}} 至 {{.Project.PlanEndAt.Format "2006-01-02"}}{{end}}</dd></div>
+					</dl>
+		{{if or .Project.OpportunityType .Project.KickoffAtText .Project.CustomerPainPoints .Project.CooperationBackground .Project.CloseReason .Project.ExpectedGrossMarginText .Project.TargetLaunchAtText}}
+			<div class="ui segment odm-panel">
+				<div class="text grey tw-text-sm tw-mb-1">合作信息</div>
+				<div class="odm-detail-meta">
+					{{if .Project.OpportunityType}}机会类型 {{.Project.OpportunityType}}{{end}}
+					{{if .Project.KickoffAtText}} · 立项日期 {{.Project.KickoffAtText}}{{end}}
+					{{if .Project.ExpectedGrossMarginText}} · 预期毛利率 {{.Project.ExpectedGrossMarginText}}%{{end}}
+					{{if .Project.TargetLaunchAtText}} · 目标上市时间 {{.Project.TargetLaunchAtText}}{{end}}
+				</div>
+				{{if .Project.CustomerPainPoints}}<div class="tw-mt-2"><div class="text grey tw-text-sm">客户痛点</div><div class="odm-pre">{{.Project.CustomerPainPoints}}</div></div>{{end}}
+				{{if .Project.CooperationBackground}}<div class="tw-mt-2"><div class="text grey tw-text-sm">合作背景</div><div class="odm-pre">{{.Project.CooperationBackground}}</div></div>{{end}}
+				{{if .Project.CloseReason}}<div class="tw-mt-2"><div class="text grey tw-text-sm">结项原因</div><div class="odm-pre">{{.Project.CloseReason}}</div></div>{{end}}
+			</div>
+		{{end}}
+		{{if .Project.Description}}
+			<div class="ui segment odm-panel">
+				<div class="text grey tw-text-sm tw-mb-1">机会点描述</div>
+				<div class="odm-pre">{{.Project.Description}}</div>
+			</div>
+		{{end}}
+
+				</div>
+				{{end}}
 
 				{{if eq .ActiveTab "team"}}
 				<div class="ui bottom attached segment" id="project-team">
@@ -415,16 +431,13 @@
 			</div>
 
 			<aside class="odm-layout-side">
-				<div class="ui segment odm-panel odm-project-side-panel odm-project-basic-panel">
-					<div class="odm-panel-header"><h3 class="odm-panel-title">机会点基本信息</h3></div>
-					<div class="odm-project-basic-row"><span>客户</span><strong>{{.Project.CustomerName}}</strong></div>
-					{{if .Project.Brand}}<div class="odm-project-basic-row"><span>品牌</span><strong><a href="{{AppSubUrl}}/odm/brands/{{.Project.Brand.ID}}">{{.Project.Brand.BrandName}}</a></strong></div>{{end}}
-					<div class="odm-project-basic-row"><span>机会点负责人</span><strong>{{.Project.OwnerName}}</strong></div>
-					<div class="odm-project-basic-row"><span>执行状态</span><strong>{{.Project.StatusLabel}}</strong></div>
-					<div class="odm-project-basic-row"><span>管理状态</span><strong>{{.Project.StateLabel}}</strong></div>
-					<div class="odm-project-basic-row"><span>客户确认</span><strong>{{if .Project.CustomerConfirmed}}是{{else}}否{{end}}</strong></div>
-					<div class="odm-project-basic-row"><span>计划周期</span><strong>{{if not .Project.PlanStartAt.IsZero}}{{.Project.PlanStartAt.Format "2006-01-02"}}{{else}}未设置{{end}}{{if not .Project.PlanEndAt.IsZero}} 至 {{.Project.PlanEndAt.Format "2006-01-02"}}{{end}}</strong></div>
-				</div>
+				<section class="ui segment odm-panel" aria-labelledby="odm-project-side-team">
+					<div class="odm-panel-header"><h3 class="odm-panel-title" id="odm-project-side-team">团队成员</h3></div>
+					<ul class="odm-detail-team-summary">
+						{{range .TeamPeople}}<li>{{.Name}}{{if .IsOwner}} <span class="ui mini basic label">负责人</span>{{end}}{{if not .Available}} <span class="ui mini basic label">不可用</span>{{end}}</li>{{else}}<li class="text grey">暂无团队成员</li>{{end}}
+					</ul>
+					<a class="ui small basic fluid button tw-mt-2" href="{{AppSubUrl}}/odm/projects/{{.Project.ID}}?tab=team">查看团队</a>
+				</section>
 
 				{{if .Project.Brand}}
 				<div class="ui segment odm-panel odm-project-brand-panel" id="odm-project-brand-panel">

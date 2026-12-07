@@ -1,10 +1,12 @@
 {{template "base/head" .}}
 {{template "odm/components/page_header" .}}
+{{template "odm/components/detail_shell_style" .}}
 
-<main class="page-content odm-page" aria-labelledby="odm-approval-detail-title">
-	<div class="ui container" style="max-width: min(1000px, 100%);">
+<main class="page-content odm-page odm-standard-detail" aria-labelledby="odm-approval-detail-title">
+	<div class="ui container" >
 		{{template "base/alert" .}}
 
+<div class="odm-detail-top">
 		<div class="ui top attached header flex-left-right odm-page-head">
 			<h1 class="odm-page-head-title" id="odm-approval-detail-title">{{.Instance.BusinessTitle}}</h1>
 			<div class="odm-page-head-actions">
@@ -46,16 +48,18 @@
 				</div>
 			{{end}}
 		</div>
-
-		{{if .ApprovalProjectTeamPeople}}
-		<h4 class="ui top attached header">机会点团队人员</h4>
-		<div class="ui attached segment">
-			<ul class="ui list">
-				{{range .ApprovalProjectTeamPeople}}<li>{{.Name}}{{if .IsOwner}}（机会点负责人）{{end}}</li>{{end}}
-			</ul>
-		</div>
-		{{end}}
-
+</div>
+<div class="odm-layout odm-detail-grid">
+<div class="odm-layout-main" data-odm-detail-tabs>
+<nav class="ui top attached tabular menu stackable odm-tab-menu" data-odm-detail-tablist aria-label="详情导航">
+<a class="item" href="#approval-profile">详细资料</a>
+<a class="item" href="#approval-steps">审批节点</a>
+<a class="item" href="#approval-records">审批记录</a>
+</nav>
+<div id="approval-profile" class="odm-detail-pane ui bottom attached segment" data-odm-detail-panel>
+<h2 class="odm-panel-title">审批资料</h2>
+	<p>{{.ObjectName}} · 审批号 #{{.Instance.ID}} · 流程 v{{.Instance.DefinitionVersion}}</p>
+	{{if .Detail.BusinessURL}}<p><a href="{{.Detail.BusinessURL}}">查看业务详情</a></p>{{end}}
 		{{if .RequirementHeritage}}
 		<h4 class="ui top attached header">工作事项摘要</h4>
 		<div class="ui attached segment">
@@ -117,7 +121,8 @@
 			{{end}}
 		</div>
 		{{end}}
-
+</div>
+<div id="approval-steps" class="odm-detail-pane ui bottom attached segment" data-odm-detail-panel>
 		<h4 class="ui top attached header">审批节点</h4>
 		<div class="ui attached segment">
 			{{range .Detail.Steps}}
@@ -160,7 +165,54 @@
 			<p class="text grey">该审批没有可读的节点快照。</p>
 			{{end}}
 		</div>
-
+</div>
+<div id="approval-records" class="odm-detail-pane ui bottom attached segment" data-odm-detail-panel>
+		<h4 class="ui top attached header" style="margin-top:24px;">审批记录</h4>
+		<div class="ui attached segment">
+			<table class="ui very basic table">
+				<thead>
+					<tr>
+						<th style="width:150px;">操作</th>
+						<th style="width:160px;">操作人</th>
+						<th>说明</th>
+						<th style="width:160px;">时间</th>
+					</tr>
+				</thead>
+				<tbody>
+					{{range .RecordRows}}
+					<tr>
+						<td>
+							{{if eq .Action "submit"}}提交
+							{{else if eq .Action "approve"}}通过
+							{{else if eq .Action "return"}}退回
+							{{else if eq .Action "admin_approve"}}管理员通过
+							{{else if eq .Action "admin_return"}}管理员退回
+							{{else if eq .Action "notify_failed"}}通知失败
+							{{else if eq .Action "withdraw"}}撤回
+							{{else}}{{.Action}}{{end}}
+						</td>
+						<td>{{if .OperatorName}}{{.OperatorName}}{{else}}—{{end}}</td>
+						<td>{{.Comment}}</td>
+						<td>{{DateUtils.AbsoluteShort .CreatedAt}}</td>
+					</tr>
+					{{else}}
+					<tr><td colspan="4" class="center aligned">暂无记录。</td></tr>
+					{{end}}
+				</tbody>
+			</table>
+			{{template "odm/components/list_pagination" (dict "Pager" .RecordPager "Label" "审批记录分页")}}
+		</div>
+</div>
+</div>
+<aside class="odm-layout-side" aria-label="相关业务">
+		{{if .ApprovalProjectTeamPeople}}
+		<h4 class="ui top attached header">机会点团队人员</h4>
+		<div class="ui attached segment">
+			<ul class="ui list">
+				{{range .ApprovalProjectTeamPeople}}<li>{{.Name}}{{if .IsOwner}}（机会点负责人）{{end}}</li>{{end}}
+			</ul>
+		</div>
+		{{end}}
 		{{if .Detail.CanDecide}}
 		<h4 class="ui top attached header">处理</h4>
 		<div class="ui attached segment">
@@ -208,43 +260,10 @@
 			</form>
 		</div>
 		{{end}}
-
-		<h4 class="ui top attached header" style="margin-top:24px;">审批记录</h4>
-		<div class="ui attached segment">
-			<table class="ui very basic table">
-				<thead>
-					<tr>
-						<th style="width:150px;">操作</th>
-						<th style="width:160px;">操作人</th>
-						<th>说明</th>
-						<th style="width:160px;">时间</th>
-					</tr>
-				</thead>
-				<tbody>
-					{{range .RecordRows}}
-					<tr>
-						<td>
-							{{if eq .Action "submit"}}提交
-							{{else if eq .Action "approve"}}通过
-							{{else if eq .Action "return"}}退回
-							{{else if eq .Action "admin_approve"}}管理员通过
-							{{else if eq .Action "admin_return"}}管理员退回
-							{{else if eq .Action "notify_failed"}}通知失败
-							{{else if eq .Action "withdraw"}}撤回
-							{{else}}{{.Action}}{{end}}
-						</td>
-						<td>{{if .OperatorName}}{{.OperatorName}}{{else}}—{{end}}</td>
-						<td>{{.Comment}}</td>
-						<td>{{DateUtils.AbsoluteShort .CreatedAt}}</td>
-					</tr>
-					{{else}}
-					<tr><td colspan="4" class="center aligned">暂无记录。</td></tr>
-					{{end}}
-				</tbody>
-			</table>
-			{{template "odm/components/list_pagination" (dict "Pager" .RecordPager "Label" "审批记录分页")}}
-		</div>
+</aside>
+</div>
 	</div>
 </main>
 
+{{template "odm/components/detail_local_tabs" .}}
 {{template "base/footer" .}}
