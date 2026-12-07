@@ -8,6 +8,7 @@
 
 ## 1 通用规则
 
+- **内容宽度。** 前台独立列表和详情的外层共用 `content_width_style`：最大 1440px，左右最少各留 24px，600px 及以下各留 12px。标准列表用 `odm-project-list-container`，其他独立列表在页面根节点加 `odm-standard-list`，详情仍用 `odm-standard-detail`。不要在单页另设容器宽度或横向留白；详情的 75/25 分栏在容器内部，不受影响。
 - **颜色。** 只用 `web_src/css/themes/theme-gitea-light.css` 和 `theme-gitea-dark.css` 都定义了的 `--color-*` 变量，不写 `#hex`、`rgb()`、`white` 或带固定色的渐变，`var()` 不带回退值。不在页面上覆盖 `--color-text`、`--color-primary` 等主题变量，不写 `color-scheme: light`。常用对应：正文 `--color-text`，次要文字 `--color-text-light-2`，卡片底 `--color-box-body`，表头和浅底 `--color-box-header`，分隔线 `--color-secondary`，主色 `--color-primary`，主色按钮上的文字 `--color-primary-contrast`，主色浅底 `--color-primary-alpha-10`，逾期 `--color-orange`，错误 `--color-red`，成功 `--color-green`，状态浅底 `--color-{green,orange,red}-badge-bg`，阴影 `--color-shadow`，遮罩 `--color-overlay-backdrop`。
 - **样式位置。** 组件样式写在组件模板的内联 `<style>`。页面只补本页特有的布局，同样遵守颜色规则。`web_src/css/features/odm.css` 只放已有的全局类，改它需要重建前端。
 - **CSP。** 内联 `<script>` 必须带 `nonce="{{ctx.CspScriptNonce}}"`，不写 `onclick`、`onchange` 等内联事件。确认框用 `data-odm-confirm="提示文字"`，下拉自动提交用 `data-odm-autosubmit`（需要触发表单校验时写 `="request"`），删除父元素用 `data-odm-remove-parent`。下拉选择后需要服务端按新选项重绘表单时（例如新建产品切换分类加载分类字段），在 `<select>` 上写 `data-odm-reload-get="目标地址"`：带上表单中已填的文本字段（不含 CSRF、文件和 `ext.` 扩展字段）跳转，不另写前端加载接口。这些属性由 `templates/odm/csp_events.tmpl` 统一绑定，`base/footer` 已引入。新的交互优先写成 `data-odm-*` 钩子并在 `csp_events` 里按事件委托绑定，同时在该文件头注释里登记写法；逻辑放在模板里，这样改完不用重建前端。

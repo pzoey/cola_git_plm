@@ -1,0 +1,17 @@
+{{/* Shared outer width for standalone business lists and detail pages. */}}
+<style>
+.odm-page:is(.odm-standard-detail,.odm-standard-list,:has(> .ui.container.odm-project-list-container)){
+ --odm-content-gutter:24px;
+ padding-inline:0;
+}
+.odm-page:is(.odm-standard-detail,.odm-standard-list,:has(> .ui.container.odm-project-list-container)) > .ui.container{
+ box-sizing:border-box;
+ width:1440px;
+ min-width:0;
+ max-width:calc(100% - 2 * var(--odm-content-gutter));
+ margin-inline:auto;
+}
+@media(max-width:600px){
+ .odm-page:is(.odm-standard-detail,.odm-standard-list,:has(> .ui.container.odm-project-list-container)){--odm-content-gutter:12px}
+}
+</style>
