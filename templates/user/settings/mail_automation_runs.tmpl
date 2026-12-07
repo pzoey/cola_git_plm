@@ -1,0 +1,30 @@
+{{template "base/head" .}}
+<main class="page-content odm-page"><div class="ui container odm-mail">
+{{template "user/settings/mail_styles" .}}
+{{template "base/alert" .}}
+<header class="odm-mail-head"><h1>运行日志</h1></header>
+{{template "user/settings/mail_nav" .}}
+<section class="odm-mail-card">
+<form class="ui form" method="get" action="{{AppSubUrl}}/user/settings/mail/run-logs">
+<div class="inline fields">
+<div class="field"><label for="mail-run-account">邮箱</label><select id="mail-run-account" name="account_id"><option value="">全部邮箱</option>{{range .MailRunAccounts}}<option value="{{.ID}}" {{if eq $.MailRunAccountID .ID}}selected{{end}}>{{.Name}}</option>{{end}}</select></div>
+<div class="field"><label for="mail-run-status">结果</label><select id="mail-run-status" name="status"><option value="">全部结果</option>{{range .MailRunStatuses}}<option value="{{.Value}}" {{if eq $.MailRunStatus .Value}}selected{{end}}>{{.Label}}</option>{{end}}</select></div>
+<button type="submit" class="ui button">筛选</button>
+</div></form>
+<p class="help">共 {{.MailRunTotal}} 条 · 第 {{.MailRunPage}} 页。这里记录邮件自动登记，每封邮件单独留痕。</p>
+<div class="odm-table-wrap"><table class="ui compact table">
+<thead><tr><th>开始时间</th><th>邮箱 / 邮件</th><th>步骤</th><th>结果 / 说明</th><th>关联记录</th></tr></thead>
+<tbody>
+{{range .MailRunRows}}
+<tr>
+<td>{{.StartedAt.Local.Format "2006-01-02 15:04:05"}}</td>
+<td>{{.AccountName}}<br><a href="{{AppSubUrl}}/user/settings/mail/messages/{{.MessageID}}">{{if .Subject}}{{.Subject}}{{else}}邮件 #{{.MessageID}}{{end}}</a></td>
+<td>{{index $.MailRunStageLabels .Stage}}</td>
+<td><strong>{{index $.MailRunStatusLabels .Status}}</strong><br>{{.Reason}}{{if not .FinishedAt.IsZero}}<br><small>结束：{{.FinishedAt.Local.Format "15:04:05"}}</small>{{end}}</td>
+<td>{{if .WorkItemID}}<a href="{{AppSubUrl}}/odm/work-items/{{.WorkItemID}}">工作事项 #{{.WorkItemID}}</a><br>{{end}}{{if .CustomerID}}客户 #{{.CustomerID}}<br>{{end}}{{if .LeadID}}线索 #{{.LeadID}}<br>{{end}}{{if .CategoryID}}分类 #{{.CategoryID}}<br>{{end}}{{if .InteractionID}}AI 调用 #{{.InteractionID}}{{end}}</td>
+</tr>
+{{else}}<tr><td colspan="5">暂无邮件自动化运行记录。</td></tr>{{end}}
+</tbody></table></div>
+<div class="odm-mail-actions">{{if .MailRunPrev}}<a class="ui button" href="{{.MailRunPrev}}">上一页</a>{{end}}{{if .MailRunNext}}<a class="ui button" href="{{.MailRunNext}}">下一页</a>{{end}}</div>
+</section></div></main>
+{{template "base/footer" .}}

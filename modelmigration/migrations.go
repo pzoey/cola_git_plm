@@ -544,6 +544,7 @@ func prepareMigrationTasks() []*migration {
 		newMigration(464, "Archive ODM packing product returns", v30.NormalizeODMPackingCodes),
 		newMigration(465, "Use original ODM packing codes as scan identity", v30.UseODMRawPackingCodes),
 		newMigration(466, "Add ODM AI business conversations", v30.AddODMAIBusinessTopics),
+		newMigration(467, "Add inbound mail work-item automation and run log", v30.AddMailRequirementAutomation),
 	}
 	return preparedMigrations
 }

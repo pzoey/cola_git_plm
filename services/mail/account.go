@@ -183,12 +183,15 @@ func SaveAccount(ctx context.Context, userID int64, in AccountInput) (*mail_mode
 			a.LastUID = old.LastUID
 			a.LastReceiveUnix = old.LastReceiveUnix
 			a.LastResult = old.LastResult
+			a.AutoRequirementSince = old.AutoRequirementSince
 			a.CreatedAt = old.CreatedAt
 			if old.IMAPHost != a.IMAPHost || old.IMAPPort != a.IMAPPort || old.IMAPUsername != a.IMAPUsername || old.Address != a.Address {
 				a.SyncKey = uuid.NewString()
 				a.UIDValidity = 0
+				a.AutoRequirementSince = nil
 				a.LastUID = 0
 			}
+			if !a.IMAPEnabled { a.AutoRequirementSince = nil }
 			a.Revision++
 			count, err := db.GetEngine(tx).Where("id = ? AND user_id = ? AND revision = ? AND receive_lease_until <= ?", a.ID, userID, old.Revision, time.Now().Unix()).AllCols().Update(&a)
 			if err != nil {

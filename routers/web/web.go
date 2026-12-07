@@ -1094,6 +1094,8 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 		m.Group("/mail", func() {
 			m.Get("", user_setting.MailList)
 			m.Get("/accounts", user_setting.MailAccounts)
+			m.Get("/run-logs", user_setting.MailRequirementRuns)
+			m.Post("/accounts/{id}/requirement-automation", user_setting.MailRequirementAutomationSave)
 			m.Post("/accounts", user_setting.MailAccountSave)
 			m.Post("/accounts/{id}/test", user_setting.MailAccountTest)
 			m.Post("/receive", user_setting.MailReceive)

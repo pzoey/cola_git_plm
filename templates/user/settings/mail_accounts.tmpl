@@ -6,10 +6,19 @@
 {{template "user/settings/mail_nav" .}}
 {{if .MailError}}<div class="ui negative message" role="alert">{{.MailError}}</div>{{end}}
 <section class="odm-mail-card" aria-label="已配置的邮箱">
+<p class="help">自动转工作事项默认关闭，仅处理启用后收到的新邮件。只在客户、线索和新事项意图明确时提交现有审批；附件保留在原邮件，不发给 AI。结果到「运行日志」查看。</p>
 {{range .MailAccounts}}
 <div class="odm-mail-account">
-<div><strong>{{.Name}}</strong> · {{.Address}}<p class="help">{{if .AutoReceive}}自动收件：每 {{.IntervalMinutes}} 分钟{{else}}自动收件已暂停{{end}} · {{if .LastReceiveUnix}}最近收件：{{.LastReceiveTime.Format "2006-01-02 15:04 MST"}}{{else}}尚未收件{{end}}<br>{{.LastResult}}</p></div>
-<div class="odm-mail-actions"><a class="ui small button" href="{{AppSubUrl}}/user/settings/mail/accounts?id={{.ID}}">编辑</a>{{if .IMAPEnabled}}<form method="post" action="{{AppSubUrl}}/user/settings/mail/receive"><input type="hidden" name="account_id" value="{{.ID}}"><button class="ui small button" type="submit">立即收取</button></form>{{end}}</div>
+<div><strong>{{.Name}}</strong> · {{.Address}}<p class="help">{{if .AutoReceive}}自动收件：每 {{.IntervalMinutes}} 分钟{{else}}自动收件已暂停{{end}} · {{if .LastReceiveUnix}}最近收件：{{.LastReceiveTime.Format "2006-01-02 15:04 MST"}}{{else}}尚未收件{{end}} · 邮件转工作事项：{{if .AutoRequirementSince}}已开启{{else}}已关闭{{end}}<br>{{.LastResult}}</p></div>
+<div class="odm-mail-actions"><a class="ui small button" href="{{AppSubUrl}}/user/settings/mail/accounts?id={{.ID}}">编辑</a>{{if .IMAPEnabled}}<form method="post" action="{{AppSubUrl}}/user/settings/mail/receive"><input type="hidden" name="account_id" value="{{.ID}}"><button class="ui small button" type="submit">立即收取</button></form>
+<form method="post" action="{{AppSubUrl}}/user/settings/mail/accounts/{{.ID}}/requirement-automation">
+{{if .AutoRequirementSince}}
+<button class="ui small button" type="submit" name="enable" value="false">关闭自动转工作事项</button>
+{{else}}
+<label class="checkbox-label"><input type="checkbox" name="consent" value="true" required>同意将符合条件的新邮件正文和对应业务摘要交给站点配置的 AI 分析</label>
+<button class="ui small button" type="submit" name="enable" value="true">开启自动转工作事项</button>
+{{end}}
+</form>{{end}}</div>
 </div>
 {{else}}<p class="help">尚未配置邮箱，请填写下方信息。</p>{{end}}
 </section>

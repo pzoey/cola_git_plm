@@ -5,6 +5,8 @@ package odm
 
 import (
 	"context"
+	"crypto/sha256"
+	"time"
 	"fmt"
 	"net/mail"
 	"strings"
@@ -97,49 +99,84 @@ func MailSubjectOrDefault(message *mail_model.Message) string {
 	return "（无主题）邮件工作事项"
 }
 
+func requirementForMail(ctx context.Context,messageID int64)(*odm_model.ProjectRequirement,error){
+	item:=new(odm_model.ProjectRequirement)
+	found,err:=db.GetEngine(ctx).Where("source_mail_message_id = ?",messageID).Asc("id").Get(item)
+	if err!=nil || !found{return nil,err}
+	return item,nil
+}
+
 func CreateRequirementFromMail(ctx context.Context, doer *user_model.User, messageID int64, input RequirementInput) (*odm_model.ProjectRequirement, error) {
-	if doer == nil || doer.ID <= 0 {
-		return nil, fmt.Errorf("请先登录")
+	item,_,err:=createRequirementFromMailOnce(ctx,doer,messageID,input,nil)
+	return item,err
+}
+
+// The mail ID is the idempotency key shared by manual conversion and the worker.
+// The source row, approval and receipt commit together.
+func createRequirementFromMailOnce(ctx context.Context,doer *user_model.User,messageID int64,input RequirementInput,run *mail_model.RequirementRun)(*odm_model.ProjectRequirement,bool,error){
+	if doer==nil || doer.ID<=0{return nil,false,fmt.Errorf("请先登录")}
+	message,err:=mail_service.Message(ctx,doer.ID,messageID)
+	if err!=nil{return nil,false,fmt.Errorf("邮件不存在或无权查看")}
+	reuse:=func(row *odm_model.ProjectRequirement)(*odm_model.ProjectRequirement,bool,error){
+		if EnsureCanReadRequirement(ctx,doer,row)!=nil {return nil,false,fmt.Errorf("这封邮件已有工作事项，请由原处理人查看")}
+		return row,true,nil
 	}
-	message, err := mail_service.Message(ctx, doer.ID, messageID)
-	if err != nil {
-		return nil, fmt.Errorf("邮件不存在或无权查看")
-	}
-	input.SourceType = odm_model.RequirementSourceMail
-	input.SourceMailMessageID = message.ID
-	if strings.TrimSpace(input.SourceNote) == "" {
-		input.SourceNote = "由邮件转工作事项生成，原始邮件已保留。"
-	}
-	if strings.TrimSpace(input.Title) == "" {
-		input.Title = MailSubjectOrDefault(message)
-	}
-	if strings.TrimSpace(input.Description) == "" {
-		input.Description = MailBodyForRequirement(message)
-		if input.DescriptionFormat == "" {
-			input.DescriptionFormat = "plain"
-		}
-	}
+	if prior,err:=requirementForMail(ctx,messageID);err!=nil{return nil,false,err
+	} else if prior!=nil{return reuse(prior)}
+	input.SourceType=odm_model.RequirementSourceMail
+	input.SourceMailMessageID=message.ID
+	if strings.TrimSpace(input.SourceNote)=="" {input.SourceNote="由邮件转工作事项生成，原始邮件已保留。"}
+	if strings.TrimSpace(input.Title)=="" {input.Title=MailSubjectOrDefault(message)}
+	if strings.TrimSpace(input.Description)=="" {input.Description=MailBodyForRequirement(message)}
+	if input.DescriptionFormat=="" {input.DescriptionFormat="plain"}
+	input.CreatedBy=doer.ID
+	receiptKey:=fmt.Sprintf("%x",sha256.Sum256([]byte(fmt.Sprintf("mail:requirement:%d",messageID))))
+	receipt:=odm_model.MCPRequestReceipt{Key:receiptKey,Digest:receiptKey}
 	var item *odm_model.ProjectRequirement
 	var added []*odm_model.RequirementAttachment
-	err = db.WithTx(ctx, func(tx context.Context) error {
-		input.CreatedBy = doer.ID
-		created, err := CreateRequirement(tx, input)
-		if err != nil {
-			return err
+	reserveFailed:=false
+	reused:=false
+	err=db.WithTx(ctx,func(tx context.Context)error{
+		if _,e:=db.GetEngine(tx).Insert(&receipt);e!=nil {reserveFailed=true;return e}
+		prior,e:=requirementForMail(tx,messageID)
+		if e!=nil{return e}
+		if prior!=nil {
+			item,reused=prior,true
+		} else {
+			item,e=CreateRequirement(tx,input)
+			if e!=nil{return e}
+			if item==nil || item.ID<=0{return fmt.Errorf("工作事项未返回有效编号")}
+			if run==nil {
+				added,e=copyMailAttachmentsToRequirement(tx,doer,message.ID,item.ID)
+				if e!=nil{return e}
+			} else {
+				// Commit the successful run log in the same transaction, so a crash
+				// after business creation cannot leave a false failure or lose the link.
+				n,e:=db.GetEngine(tx).ID(run.ID).Where("status = ?","running").
+					Cols("status","stage","reason","customer_id","lead_id","category_id","work_item_id","interaction_id","finished_at").
+					Update(&mail_model.RequirementRun{Status:"created",Stage:"create",Reason:"已创建工作事项，并提交原有审批流程。",
+						CustomerID:run.CustomerID,LeadID:run.LeadID,CategoryID:run.CategoryID,WorkItemID:item.ID,InteractionID:run.InteractionID,FinishedAt:time.Now()})
+				if e!=nil{return e}
+				if n!=1{return fmt.Errorf("邮件运行状态已变化")}
+				n,e=db.GetEngine(tx).Where("id = ? AND user_id = ? AND process_status = ?",message.ID,doer.ID,mail_model.ProcessPending).
+					Cols("process_status","process_updated_at").Update(&mail_model.Message{ProcessStatus:mail_model.ProcessProcessed,ProcessUpdatedAt:time.Now()})
+				if e!=nil{return e}
+				if n!=1{return fmt.Errorf("邮件已进入手工处理")}
+			}
 		}
-		item = created
-		copied, err := copyMailAttachmentsToRequirement(tx, doer, message.ID, created.ID)
-		if err != nil {
-			return err
-		}
-		added = copied
-		return nil
+		receipt.ResultID=item.ID
+		_,e=db.GetEngine(tx).ID(receiptKey).Cols("result_id").Update(&receipt)
+		return e
 	})
-	if err != nil {
+	if err!=nil{
 		cleanupRequirementObjects(added)
-		return nil, err
+		if reserveFailed {
+			if prior,e:=requirementForMail(ctx,messageID);e==nil && prior!=nil{return reuse(prior)}
+		}
+		return nil,false,err
 	}
-	return item, nil
+	if reused{return reuse(item)}
+	return item,false,nil
 }
 
 func AddRequirementFollowupFromMail(ctx context.Context, doer *user_model.User, messageID, requirementID, followupTypeID int64, contactedAt, contactPerson, content, nextStep, statusAfter string) error {

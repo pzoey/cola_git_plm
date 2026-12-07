@@ -28,6 +28,7 @@ type Account struct {
 	SMTPUsername      string `xorm:"VARCHAR(254)"`
 	SMTPEnabled       bool
 	AutoReceive       bool
+	AutoRequirementSince *time.Time `xorm:"DATETIME"`
 	IntervalMinutes   int    `xorm:"NOT NULL DEFAULT 5"`
 	SyncKey           string `xorm:"VARCHAR(36) NOT NULL"`
 	UIDValidity       int64
