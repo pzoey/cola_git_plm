@@ -5,7 +5,6 @@ package odm
 
 import (
 	"errors"
-	"fmt"
 	"net/http"
 	"strconv"
 
