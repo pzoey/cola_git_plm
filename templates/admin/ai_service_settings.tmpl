@@ -6,44 +6,26 @@
   <div class="field"><label>TokenHub API Base URL</label><input name="base_url" value="{{.AIService.BaseURL}}" placeholder="https://api.example.com/v1"></div>
   <div class="field"><label>API Key {{if .AIService.APIKeySet}}（已配置，留空不修改）{{else}}（尚未配置）{{end}}</label><input type="password" name="api_key" autocomplete="new-password" placeholder="输入新的 API Key"></div>
   <div class="field"><label>默认模型</label><input name="model" value="{{.AIService.Model}}" placeholder="模型名称"></div>
-  <div class="field"><label>截图识别模型（可选）</label><input name="vision_model" value="{{.AIService.VisionModel}}" placeholder="如 hy-vision-2.0-instruct"><small>仅在发送截图时使用。默认模型继续负责业务意图与表单。</small></div>
   <div class="field"><div class="ui checkbox"><input type="checkbox" name="enabled" {{if .AIService.Enabled}}checked{{end}}><label>启用 AI 服务</label></div></div>
   <button class="ui primary button" type="submit">保存设置</button>
  </form>
  <div class="ui divider"></div>
- <h2>业务 AI 助手 · 开放范围</h2>
+ <h2>业务自动化与 MCP</h2>
  <form class="ui form" method="post" action="{{AppSubUrl}}/-/admin/config/ai/assistant">{{.CsrfTokenHtml}}
   <div class="field">
-   <label for="ai-assistant-accounts">已开通试用的用户 ID</label>
+   <label for="ai-assistant-accounts">已开通业务工具的用户 ID</label>
    <input id="ai-assistant-accounts" name="account_ids" value="{{.AIAssistantAccounts}}" maxlength="8192" placeholder="如：2, 15">
-   <small>填写站点管理中用户的数字 ID，用逗号或空格分隔；留空不开放。仍须启用上方 AI 服务。</small>
+   <small>填写站点管理中的用户 ID，用逗号或空格分隔。留空不开放 MCP；仅使用 MCP 不需要模型凭据。</small>
   </div>
-  <p>这些开关控制统一业务助手可以识别的动作，不会生成独立助手。</p>
-  <div class="field"><label><input type="checkbox" name="mcp_enabled" {{if .AIAssistant.MCPEnabled}}checked{{end}}> 开放原生 MCP 接口（仅已开通账号，可单独关闭，不影响网页助手）</label>
+  <p>不提供聊天窗口。业务事件触发自动化，MCP 用于受权限控制的工具调用。</p>
+  <div class="field"><label><input type="checkbox" name="mcp_enabled" {{if .AIAssistant.MCPEnabled}}checked{{end}}> 开放原生 MCP 接口（仅已开通账号）</label>
    <small>工具入口：<code>{{AppSubUrl}}/api/v1/colaflow/mcp</code>。需要 Bearer Token；写入仍需本人在网页核对确认。</small></div>
   <div class="field"><label><input type="checkbox" name="opportunity_tools" {{if .AIAssistant.OpportunityTools}}checked{{end}}> 开放机会点后端工具（查询、准备新建草稿）</label>
-   <small>网页助手不必打开机会点页面；仍遵守查询权限、新建权限及原审批流程。</small></div>
-  <h3>业务对象：线索</h3>
-  <div class="grouped fields">
-   <label>允许的动作</label>
-   <div class="field"><label><input type="checkbox" name="lead_followup" {{if .AIAssistant.Lead.Followup}}checked{{end}}> 新增跟进记录（必须预览并确认）</label></div>
-  </div>
-  <div class="grouped fields">
-   <label>允许发给模型的页面字段（默认不勾选）</label>
-   <div class="field"><label><input type="checkbox" name="lead_share_name" {{if .AIAssistant.Lead.ShareName}}checked{{end}}> 线索名称</label></div>
-   <div class="field"><label><input type="checkbox" name="lead_share_status" {{if .AIAssistant.Lead.ShareStatus}}checked{{end}}> 线索状态</label></div>
-  </div>
-  <h3>业务对象：表单预填</h3>
-  <p>默认不开放。勾选后，试用账号可预览并一键填写该对象的业务表单，不自动提交。</p>
-  <div class="grouped fields">
-   {{range .AIFormOptions}}<div class="field"><label><input type="checkbox" name="form_prefill" value="{{.Key}}" {{if .Enabled}}checked{{end}}> {{.Label}}</label></div>{{end}}
-  </div>
-  <h3>业务对象：批量导入</h3>
-  <p>默认不开放。勾选后仍需原导入权限和用户确认；使用现有导入模板和接口。</p>
-  <div class="grouped fields">
-   {{range .AIBatchOptions}}<div class="field"><label><input type="checkbox" name="batch_import" value="{{.Key}}" {{if .Enabled}}checked{{end}}> {{.Label}}</label></div>{{end}}
-  </div>
-  <button class="ui primary button" type="submit">保存助手设置</button>
+   <small>遵守查询权限、新建权限及原审批流程。</small></div>
+  <div class="field"><label><input type="checkbox" name="mcp_business_reads" {{if .AIAssistant.MCPBusinessReads}}checked{{end}}> 开放业务查询工具（客户、线索、工作事项、工作任务、订单）</label></div>
+  <div class="field"><label><input type="checkbox" name="project_review_automation" {{if .AIAssistant.ProjectReviewAutomation}}checked{{end}}> 新机会点生效后自动运行 AI 评审</label>
+   <small>默认关，不补跑历史记录。开启后，仅对有权查看该机会点且在开通名单中的创建者生效；会将机会点名称、描述、里程碑和订单金额汇总发给所配置的模型，产生用量。结果记录在业务事件和 AI 日志，不会推进阶段，也不会代替审批。</small></div>
+  <button class="ui primary button" type="submit">保存自动化与 MCP 设置</button>
  </form>
 </div>
 {{template "admin/layout_footer" .}}

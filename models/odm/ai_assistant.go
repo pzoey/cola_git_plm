@@ -20,6 +20,8 @@ const aiAssistantKey = "odm.ai.assistant"
 type AIAssistantSettings struct {
 	Revision string
 	MCPEnabled bool
+	MCPBusinessReads bool
+	ProjectReviewAutomation bool
 	OpportunityTools bool
 	AccountIDs []int64
 	FormPrefill []string

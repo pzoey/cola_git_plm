@@ -16,7 +16,6 @@
 	</div>
 	{{template "custom/body_outer_post" .}}
 	{{template "odm/csp_events" .}}
-	{{if .IsSigned}}{{template "odm/ai_assistant" .}}{{end}}
 	{{ctx.ScriptImport "web_src/js/index.ts" "module"}}
 	{{template "custom/footer" .}}
 	<script nonce="{{ctx.CspScriptNonce}}" type="module">

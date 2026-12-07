@@ -631,6 +631,10 @@ func CreateProject(ctx context.Context, input CreateProjectInput) (*odm_model.Pr
 		Title:        input.ProjectName,
 		Initiator:    initiator,
 		SubmitToken:  input.SubmitToken,
+		AfterCreate: func(ctx context.Context, id int64, pending bool) error {
+			if pending { return nil } // approval emits the event on success
+			return enqueueProjectReview(ctx, id, "")
+		},
 		Store: func(ctx context.Context, pending bool) (int64, string, error) {
 			item := &odm_model.Project{
 				ProjectTypeID:           input.ProjectTypeID,

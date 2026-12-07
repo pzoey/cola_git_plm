@@ -18,7 +18,11 @@ import (
 
 // ReviewProjectWithAI reads a fixed, permission-scoped project snapshot.
 // The model never generates SQL or changes approval state.
-func ReviewProjectWithAI(ctx context.Context, projectID, initiatorID int64) (answer string, reviewErr error) {
+func ReviewProjectWithAI(ctx context.Context, projectID, initiatorID int64) (string, error) {
+	return reviewProjectWithAI(ctx, projectID, initiatorID, "project_initial_review")
+}
+
+func reviewProjectWithAI(ctx context.Context, projectID, initiatorID int64, scenario string) (answer string, reviewErr error) {
 	serviceSettings, err := odm_model.GetAIServiceSettings(ctx)
 	if err != nil {
 		return "", err
@@ -89,7 +93,7 @@ func ReviewProjectWithAI(ctx context.Context, projectID, initiatorID int64) (ans
 		return "", err
 	}
 	started := time.Now()
-	audit := &odm_model.AIInteraction{BusinessType: "project", BusinessID: projectID, Scenario: "project_initial_review", InitiatorID: initiatorID, Provider: "tokenhub", ModelName: model, RoleDefinition: operation.RoleDefinition, SystemPrompt: systemPrompt, UserPrompt: userPrompt, QueryManifest: operation.QueryTemplate, InputSnapshot: string(raw), RequestPayload: string(body), Status: "pending", StartedAt: started}
+	audit := &odm_model.AIInteraction{BusinessType: "project", BusinessID: projectID, Scenario: scenario, InitiatorID: initiatorID, Provider: "tokenhub", ModelName: model, RoleDefinition: operation.RoleDefinition, SystemPrompt: systemPrompt, UserPrompt: userPrompt, QueryManifest: operation.QueryTemplate, InputSnapshot: string(raw), RequestPayload: string(body), Status: "pending", StartedAt: started}
 	if err := odm_model.InsertAIInteraction(ctx, audit); err != nil {
 		return "", fmt.Errorf("保存AI发起记录失败: %w", err)
 	}

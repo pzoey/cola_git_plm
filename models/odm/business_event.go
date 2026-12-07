@@ -17,6 +17,7 @@ import (
 
 // Business event types dispatched by the requirement/task executor (T05).
 const (
+	BusinessEventProjectEffective     = "project.effective"
 	BusinessEventRequirementEffective = "requirement.effective"
 	BusinessEventRequirementUpdated   = "requirement.updated"
 	BusinessEventTaskCompleted        = "task.completed"
@@ -25,6 +26,7 @@ const (
 
 // BusinessEventTypes lists the event types in display order.
 var BusinessEventTypes = []string{
+	BusinessEventProjectEffective,
 	BusinessEventRequirementEffective,
 	BusinessEventRequirementUpdated,
 	BusinessEventTaskCompleted,
@@ -34,6 +36,8 @@ var BusinessEventTypes = []string{
 // BusinessEventTypeLabel returns the Chinese label of an event type.
 func BusinessEventTypeLabel(eventType string) string {
 	switch eventType {
+	case BusinessEventProjectEffective:
+		return "机会点生效"
 	case BusinessEventRequirementEffective:
 		return "需求生效"
 	case BusinessEventRequirementUpdated:

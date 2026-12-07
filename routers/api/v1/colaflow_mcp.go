@@ -120,7 +120,7 @@ func colaMCP(ctx *webctx.APIContext) {
 	case "ping":
 		ok(map[string]any{})
 	case "tools/list":
-		list,e:=odm_service.OpportunityBusinessTools(ctx,ctx.Doer,cfg)
+		list,e:=odm_service.ListBusinessTools(ctx,ctx.Doer,cfg)
 		if e!=nil {rpcError(http.StatusOK,-32603,"Cannot list tools");return}
 		ok(map[string]any{"tools":list})
 	case "tools/call":
@@ -128,7 +128,7 @@ func colaMCP(ctx *webctx.APIContext) {
 		if json.Unmarshal(req.Params,&params)!=nil || params.Name=="" {
 			rpcError(http.StatusOK,-32602,"Tool name is required");return
 		}
-		result,e:=odm_service.RunOpportunityBusinessTool(ctx,ctx.Doer,params.Name,params.Arguments)
+		result,e:=odm_service.CallBusinessTool(ctx,ctx.Doer,params.Name,params.Arguments)
 		if e!=nil {
 			message:="业务工具暂时不可用。"
 			if errors.Is(e,odm_service.ErrAIAssistantForbidden) {

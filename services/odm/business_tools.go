@@ -48,6 +48,9 @@ type OpportunityToolInput struct {
 }
 
 type BusinessToolResult struct {
+	Total int64 `json:"total,omitempty"`
+	Page int `json:"page,omitempty"`
+	PageSize int `json:"page_size,omitempty"`
 	Message string `json:"message"`
 	Items []map[string]any `json:"items,omitempty"`
 	Choices map[string][]map[string]any `json:"choices,omitempty"`

@@ -94,6 +94,9 @@ func markBusinessRecordApproved(ctx context.Context, businessType string, busine
 	if _, err := db.GetEngine(ctx).Exec("UPDATE "+table+" SET is_approved = ? WHERE id = ?", true, businessID); err != nil {
 		return fmt.Errorf("更新业务对象审批状态失败: %w", err)
 	}
+	if businessType == "project" {
+		return enqueueProjectReview(ctx, businessID, traceID)
+	}
 	if businessType == "requirement" {
 		return emitRequirementEffective(ctx, businessID, operatorID, traceID)
 	}
