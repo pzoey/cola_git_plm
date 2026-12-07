@@ -8,6 +8,8 @@ import (
 	"time"
 
 	"gitea.dev/models/db"
+
+	"xorm.io/xorm"
 )
 
 type RequirementRun struct {
