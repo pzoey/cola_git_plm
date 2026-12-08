@@ -318,7 +318,11 @@ func CommitWorkspace(ctx *context.Context) {
 		gitRepo,
 		commit,
 		"",
+		true, // Include the caller's pending workspace changes.
 	)
+	if ctx.Written() {
+		return
+	}
 
 	ctx.HTML(http.StatusOK, tplCommitWorkspace)
 }
