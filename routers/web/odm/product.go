@@ -216,13 +216,19 @@ func ProductDetail(ctx *context.Context) {
 			ctx.Data["ProductReleases"] = pageReleases
 			ctx.Data["ReleaseExtViews"] = odm_service.ReleaseExtForDisplay(ctx, pageReleases)
 		}
-	}
-	if activeTab == "files" {
-		if currentVersion == nil || !currentVersion.BranchExists {
-			ctx.Data["FileError"] = "当前方案暂无可查看的工程资料"
-		} else {
-			loadProductFiles(ctx, detail, currentVersion)
+		if activeTab == "files" {
+			if !currentVersion.BranchExists {
+				ctx.Data["FileError"] = "当前方案暂无可查看的工程资料"
+			} else {
+				loadProductFiles(ctx, detail, currentVersion, canUsePlanTeam)
+				// File loading can render a 404 or 500. Do not append a second HTML page.
+				if ctx.Written() {
+					return
+				}
+			}
 		}
+	} else if activeTab == "files" {
+		ctx.Data["FileError"] = "当前方案暂无可查看的工程资料"
 	}
 	ctx.Data["ListPager"] = detailPager
 	ctx.HTML(http.StatusOK, templates.TplName("odm/product_detail"))
@@ -247,6 +253,7 @@ func loadProductFiles(
 	ctx *context.Context,
 	detail *odm_service.ProductDetailData,
 	version *odm_service.ProductVersionDisplay,
+	includePendingChanges bool,
 ) {
 	gitRepo, closer, err := git.RepositoryFromContextOrOpen(
 		ctx, detail.Repository,
@@ -287,7 +294,7 @@ func loadProductFiles(
 
 	// Root directory or a subdirectory.
 	if treePath == "" {
-		loadProductDirectory(ctx, detail, version, gitRepo, commit, "")
+		loadProductDirectory(ctx, detail, version, gitRepo, commit, "", includePendingChanges)
 		return
 	}
 
@@ -298,7 +305,7 @@ func loadProductFiles(
 	}
 
 	if entry.IsDir() {
-		loadProductDirectory(ctx, detail, version, gitRepo, commit, treePath)
+		loadProductDirectory(ctx, detail, version, gitRepo, commit, treePath, includePendingChanges)
 		return
 	}
 
@@ -489,6 +496,7 @@ func loadProductDirectory(
 	gitRepo *git.Repository,
 	commit *git.Commit,
 	treePath string,
+	includePendingChanges bool,
 ) {
 	var tree *git.Tree
 
@@ -509,16 +517,15 @@ func loadProductDirectory(
 		return
 	}
 
-	// 读取当前用户、当前版本的待提交文件变更。
-	pendingChanges, err := odm_service.GetCommitWorkspaceFileChanges(
-		ctx,
-		ctx.Doer,
-		detail.Product.ID,
-		version.ID,
-	)
-	if err != nil {
-		ctx.ServerErrorAuto(err)
-		return
+	// The committed tree is available to readers. Pending changes belong to the
+	// caller's workspace and still require the existing ProductTeam permission.
+	var pendingChanges []odm_service.CommitWorkspaceChange
+	if includePendingChanges {
+		pendingChanges, err = odm_service.GetCommitWorkspaceFileChanges(ctx, ctx.Doer, detail.Product.ID, version.ID)
+		if err != nil {
+			ctx.ServerErrorAuto(err)
+			return
+		}
 	}
 
 	pendingByPath := make(map[string]odm_service.CommitWorkspaceChange, len(pendingChanges))
