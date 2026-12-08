@@ -92,6 +92,17 @@ func CreateProduct(
 	doer *user_model.User,
 	input ProductInput,
 ) (*odm_model.Product, error) {
+	return createProduct(ctx, doer, input, 0)
+}
+
+func CreateProductForLead(ctx context.Context, doer *user_model.User, input ProductInput, leadID int64) (*odm_model.Product, error) {
+	if _, err := GetLeadForProductMatch(ctx, doer, leadID); err != nil {
+		return nil, err
+	}
+	return createProduct(ctx, doer, input, leadID)
+}
+
+func createProduct(ctx context.Context, doer *user_model.User, input ProductInput, leadID int64) (*odm_model.Product, error) {
 	input.ProductName = strings.TrimSpace(input.ProductName)
 	input.ProductCode = strings.TrimSpace(input.ProductCode)
 	input.Description = strings.TrimSpace(input.Description)
@@ -265,6 +276,9 @@ func CreateProduct(
 			return err
 		}
 
+		if leadID > 0 {
+			return bindLeadProductInTx(txCtx, doer, leadID, product.ID)
+		}
 		return nil
 	})
 	if err != nil {

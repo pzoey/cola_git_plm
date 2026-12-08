@@ -6,6 +6,7 @@
   {{template "base/alert" .}}
   <form class="ui form odm-product-wizard-form odm-product-create-form" method="post" action="{{AppSubUrl}}/odm/products">
    {{.CsrfTokenHtml}}
+   {{if .Form.LeadID}}<input type="hidden" name="lead_id" value="{{.Form.LeadID}}">{{end}}
    <section class="odm-product-create-card" aria-labelledby="product-create-basic">
     <div class="odm-product-create-card-heading"><div class="odm-product-create-card-icon">{{svg "octicon-package" 18}}</div><div><h2 id="product-create-basic">产品基本信息</h2><p>建立独立产品档案，并指定产品分类。</p></div></div>
     <div class="odm-product-create-grid">
@@ -21,7 +22,7 @@
     {{end}}
    </section>
    <div class="odm-product-create-version">{{template "odm/product_wizard_version_fields" .}}</div>
-   <div class="odm-product-create-actions"><a class="odm-project-secondary-button" href="{{.WizardReturnURL}}">取消并返回产品库</a><a class="odm-project-secondary-button" href="{{AppSubUrl}}/odm/products/new">返回创建向导</a><button class="ui primary button" type="submit">{{svg "octicon-plus"}} 创建产品</button></div>
+   <div class="odm-product-create-actions"><a class="odm-project-secondary-button" href="{{.WizardReturnURL}}">{{if .Form.LeadID}}返回匹配产品{{else}}取消并返回产品库{{end}}</a>{{if not .Form.LeadID}}<a class="odm-project-secondary-button" href="{{AppSubUrl}}/odm/products/new">返回创建向导</a>{{end}}<button class="ui primary button" type="submit">{{svg "octicon-plus"}} {{if .Form.LeadID}}创建并绑定{{else}}创建产品{{end}}</button></div>
   </form>
  </div>
 </main>

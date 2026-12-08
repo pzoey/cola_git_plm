@@ -605,6 +605,8 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 	m.Post("/odm/ai-assistant/business-review/confirm", reqSignIn, odm.AIBusinessReviewConfirm)
 	m.Get("/odm/leads/{id}/edit", reqSignIn, odm.ReqPerm("odm:lead:edit"), odm.LeadEdit)
 	m.Post("/odm/leads/{id}/edit", reqSignIn, odm.ReqPerm("odm:lead:edit"), odm.LeadUpdate)
+	m.Get("/odm/leads/{id}/match-product", reqSignIn, odm.ReqPerm("odm:lead:edit"), odm.LeadProductMatch)
+	m.Post("/odm/leads/{id}/match-product", reqSignIn, odm.ReqPerm("odm:lead:edit"), odm.LeadProductMatchSave)
 	m.Post("/odm/leads/{id}/followups", reqSignIn, odm.LeadFollowupCreate)
 	m.Post("/odm/leads/{id}/delete", reqSignIn, odm.ReqPerm("odm:lead:delete"), odm.LeadDelete)
 	m.Post("/odm/leads/batch/delete", reqSignIn, odm.ReqPerm("odm:lead:delete"), odm.LeadBatchDelete)

@@ -19,6 +19,7 @@ import (
 )
 
 type productWizardForm struct {
+	LeadID             int64
 	ProductName        string
 	ProductCode        string
 	CategoryID         int64
@@ -96,6 +97,7 @@ func readProductWizardForm(ctx *context.Context) (*productWizardForm, error) {
 		return nil, fmt.Errorf("读取产品表单失败: %w", err)
 	}
 	form := &productWizardForm{
+		LeadID:      ctx.FormInt64("lead_id"),
 		ProductName: ctx.FormString("product_name"), ProductCode: ctx.FormString("product_code"),
 		CategoryID: ctx.FormInt64("category_id"), Description: ctx.FormString("description"),
 		VersionCode: ctx.FormString("version_code"), VersionName: ctx.FormString("version_name"),
@@ -109,12 +111,30 @@ func readProductWizardForm(ctx *context.Context) (*productWizardForm, error) {
 // Choosing a category reloads the page with the typed common fields in the
 // query (data-odm-reload-get), so the category Schema fields are rendered.
 func ProductNew(ctx *context.Context) {
-	renderProductNew(ctx, &productWizardForm{
+	form := &productWizardForm{
+		LeadID:     ctx.FormInt64("lead_id"),
 		CategoryID: ctx.FormInt64("category_id"), ProductName: ctx.FormString("product_name"),
 		ProductCode: ctx.FormString("product_code"), Description: ctx.FormString("description"),
 		VersionCode: ctx.FormString("version_code"), VersionName: ctx.FormString("version_name"),
 		VersionDescription: ctx.FormString("version_description"),
-	}, http.StatusOK)
+	}
+	if form.LeadID > 0 {
+		lead, err := odm_service.GetReadableLead(ctx, ctx.Doer, form.LeadID)
+		if err != nil {
+			ctx.NotFound()
+			return
+		}
+		if form.ProductName == "" {
+			form.ProductName = lead.Name
+		}
+		if form.ProductCode == "" {
+			form.ProductCode = fmt.Sprintf("PRD-LEAD-%d", lead.ID)
+		}
+		if form.VersionCode == "" {
+			form.VersionCode = "V1.0"
+		}
+	}
+	renderProductNew(ctx, form, http.StatusOK)
 }
 
 func renderProductNew(ctx *context.Context, form *productWizardForm, status int) {
@@ -130,6 +150,20 @@ func renderProductNew(ctx *context.Context, form *productWizardForm, status int)
 	ctx.Data["WizardTitle"] = "新建产品"
 	ctx.Data["WizardDescription"] = "创建独立产品及工程资料，自动建立初始研发版本。"
 	ctx.Data["WizardReturnURL"] = setting.AppSubURL + "/odm/products"
+	if form.LeadID > 0 {
+		if _, err := odm_service.GetReadableLead(ctx, ctx.Doer, form.LeadID); err != nil {
+			ctx.NotFound()
+			return
+		}
+		if _, err := odm_service.GetLeadForProductMatch(ctx, ctx.Doer, form.LeadID); err != nil {
+			ctx.Flash.Error(err.Error())
+			ctx.Redirect(leadPath(form.LeadID) + "?tab=product")
+			return
+		}
+		ctx.Data["WizardTitle"] = "新建并绑定产品"
+		ctx.Data["WizardDescription"] = "建仓成功后自动绑定当前线索，不会发布正式版本。"
+		ctx.Data["WizardReturnURL"] = leadPath(form.LeadID) + "/match-product"
+	}
 	ctx.Data["Categories"] = categories
 	ctx.Data["Form"] = form
 	validCategory := false
@@ -152,13 +186,32 @@ func ProductCreate(ctx *context.Context) {
 		ctx.Redirect(setting.AppSubURL + "/odm/products/new?mode=new")
 		return
 	}
-	product, err := odm_service.CreateProduct(ctx, ctx.Doer, odm_service.ProductInput{
+	input := odm_service.ProductInput{
 		ProductName: form.ProductName, ProductCode: form.ProductCode, CategoryID: form.CategoryID,
 		Description: form.Description, VersionCode: form.VersionCode, VersionName: form.VersionName,
 		VersionDescription: form.VersionDescription,
 		ExtForm:            formExt(ctx), VersionExtForm: formExt(ctx),
-	})
+	}
+	var product *odm_model.Product
+	if form.LeadID > 0 {
+		if _, err := odm_service.GetReadableLead(ctx, ctx.Doer, form.LeadID); err != nil {
+			ctx.NotFound()
+			return
+		}
+		product, err = odm_service.CreateProductForLead(ctx, ctx.Doer, input, form.LeadID)
+	} else {
+		product, err = odm_service.CreateProduct(ctx, ctx.Doer, input)
+	}
 	if product != nil {
+		if form.LeadID > 0 {
+			if err != nil {
+				ctx.Flash.Error(err.Error())
+			} else {
+				ctx.Flash.Success("产品已新建并绑定到线索")
+			}
+			ctx.Redirect(leadPath(form.LeadID) + "?tab=product")
+			return
+		}
 		if err != nil {
 			ctx.Flash.Error(err.Error())
 		} else {

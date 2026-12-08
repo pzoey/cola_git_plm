@@ -57,7 +57,8 @@
 					{{if not .ProductPlan.Bound}}
 						<div class="odm-empty">
 							<div class="odm-empty-title">尚未绑定产品仓库</div>
-							<div class="odm-empty-desc">新产品通过工作事项推进。建仓后在「编辑线索」绑定产品仓库；绑定后不可更换。</div>
+							<div class="odm-empty-desc">先按产品名称或编号查找。找不到再新建，绑定后不可更换。</div>
+							{{if and .LeadProductMatchable ($.MenuNav.HasPerm "odm:lead:edit")}}<a class="ui primary button tw-mt-3" href="{{.Link}}/match-product">{{svg "octicon-search"}} 匹配产品</a>{{end}}
 							{{if $.MenuNav.HasPerm "odm:requirement:add"}}<a class="ui button tw-mt-3" href="{{AppSubUrl}}/odm/work-items/new?lead_id={{.Lead.ID}}">{{svg "octicon-plus"}} 登记工作事项</a>{{end}}
 						</div>
 					{{else if not .ProductPlan.CanRead}}

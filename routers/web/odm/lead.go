@@ -349,6 +349,7 @@ func renderLeadDetail(ctx *context.Context, status int, tab string) {
 	ctx.Data["Lead"] = view
 	ctx.Data["ActiveTab"] = tab
 	ctx.Data["ProductPlan"] = plan
+	ctx.Data["LeadProductMatchable"] = view.Lead.IsApproved && odm_model.IsLeadEffectiveStatus(view.Lead.Status) && view.Lead.ProductID == 0
 	ctx.Data["RequirementTotal"] = requirementTotal
 	ctx.Data["TaskTotal"] = taskTotal
 	ctx.Data["FollowupTotal"] = followupTotal
@@ -434,6 +435,53 @@ func LeadUpdate(ctx *context.Context) {
 	}
 	ctx.Flash.Success("线索已更新")
 	ctx.Redirect(leadPath(id))
+}
+
+func LeadProductMatch(ctx *context.Context) {
+	id := ctx.PathParamInt64("id")
+	lead, err := odm_service.GetReadableLead(ctx, ctx.Doer, id)
+	if err != nil {
+		ctx.NotFound()
+		return
+	}
+	if _, err := odm_service.GetLeadForProductMatch(ctx, ctx.Doer, id); err != nil {
+		ctx.Flash.Error(err.Error())
+		ctx.Redirect(leadPath(id) + "?tab=product")
+		return
+	}
+	keyword := ctx.FormTrim("q")
+	if !ctx.Req.URL.Query().Has("q") {
+		keyword = lead.Name
+	}
+	page, size := listPageNum(ctx, "page"), resolveListPageSize(ctx, "lead_detail")
+	products, total, err := odm_service.ListProducts(ctx, ctx.Doer, keyword, page, size, "alphabetically")
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+	ctx.Data["Title"] = "匹配产品"
+	ctx.Data["PageIsODMLeads"] = true
+	ctx.Data["Lead"] = lead
+	ctx.Data["Products"] = products
+	ctx.Data["Keyword"] = keyword
+	ctx.Data["MatchURL"] = leadPath(id) + "/match-product"
+	publishListPager(ctx, "lead_detail", total, page, size)
+	ctx.HTML(http.StatusOK, "odm/lead_product_match")
+}
+
+func LeadProductMatchSave(ctx *context.Context) {
+	id := ctx.PathParamInt64("id")
+	if _, err := odm_service.GetReadableLead(ctx, ctx.Doer, id); err != nil {
+		ctx.NotFound()
+		return
+	}
+	if err := odm_service.MatchLeadProduct(ctx, ctx.Doer, id, ctx.FormInt64("product_id")); err != nil {
+		ctx.Flash.Error(err.Error())
+		ctx.Redirect(leadPath(id) + "/match-product")
+		return
+	}
+	ctx.Flash.Success("已绑定产品仓库")
+	ctx.Redirect(leadPath(id) + "?tab=product")
 }
 
 func LeadFollowupCreate(ctx *context.Context) {
