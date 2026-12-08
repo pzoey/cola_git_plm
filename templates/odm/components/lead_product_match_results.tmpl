@@ -1,0 +1,22 @@
+<div data-odm-product-match-results>
+	{{if .Products}}
+	<table class="ui compact table">
+		<thead><tr><th scope="col">产品名称</th><th scope="col">产品编号</th><th scope="col">操作</th></tr></thead>
+		<tbody>
+		{{range .Products}}
+			<tr><td>{{.ProductName}}</td><td><code>{{.ProductCode}}</code></td><td>
+				<form method="post" action="{{$.MatchURL}}" class="ignore-dirty" data-odm-confirm="确认将线索绑定到「{{.ProductName}}」？绑定后不可更换。">
+					{{$.CsrfTokenHtml}}
+					<input type="hidden" name="product_id" value="{{.ID}}">
+					<button class="ui button" type="submit">绑定此产品</button>
+				</form>
+			</td></tr>
+		{{end}}
+		</tbody>
+	</table>
+	{{else}}<p>没有找到可查看的匹配产品。可以换关键词再搜。</p>{{end}}
+	{{template "odm/components/list_pagination" (dict "Pager" .ListPager "Label" "产品匹配分页")}}
+	{{if $.MenuNav.HasPerm "odm:product:add"}}
+	<div class="tw-mt-4"><a class="ui primary button" href="{{AppSubUrl}}/odm/products/new?mode=new&amp;lead_id={{.Lead.ID}}">{{svg "octicon-plus"}} 找不到合适的产品，去新建</a></div>
+	{{end}}
+</div>

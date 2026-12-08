@@ -466,6 +466,12 @@ func LeadProductMatch(ctx *context.Context) {
 	ctx.Data["Keyword"] = keyword
 	ctx.Data["MatchURL"] = leadPath(id) + "/match-product"
 	publishListPager(ctx, "lead_detail", total, page, size)
+	ctx.RespHeader().Add("Vary", "X-ODM-Product-Match")
+	if ctx.Req.Header.Get("X-ODM-Product-Match") == "results" {
+		ctx.RespHeader().Set("Cache-Control", "no-store")
+		ctx.HTML(http.StatusOK, "odm/components/lead_product_match_results")
+		return
+	}
 	ctx.HTML(http.StatusOK, "odm/lead_product_match")
 }
 

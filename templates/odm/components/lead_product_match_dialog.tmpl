@@ -1,0 +1,92 @@
+<dialog class="modal-dialog odm-product-match-dialog" id="odm-product-match-dialog" aria-labelledby="odm-product-match-title">
+	<div class="header"><h2 id="odm-product-match-title">匹配产品</h2><button type="button" class="close-modal" aria-label="关闭"></button></div>
+	<div class="content">
+		<form class="ui form ignore-dirty" method="get" action="{{.Link}}/match-product" data-odm-product-match-search>
+			<div class="inline fields">
+				<div class="field"><label for="odm-product-match-query">产品名称或编号</label><input id="odm-product-match-query" name="q" type="search" value="{{.Lead.Name}}" autofocus></div>
+				<button class="ui button" type="submit">搜索</button>
+			</div>
+		</form>
+		<p data-odm-product-match-status role="status"></p>
+		<div data-odm-product-match-panel></div>
+	</div>
+</dialog>
+<style>
+.odm-product-match-dialog{width:min(760px,calc(100vw - 24px));max-height:85vh}
+.odm-product-match-dialog .content{overflow:auto}
+.odm-product-match-dialog [data-odm-product-match-panel]{overflow-x:auto}
+.odm-product-match-dialog .odm-list-pager-size{display:none}
+</style>
+<script nonce="{{ctx.CspScriptNonce}}">
+(function () {
+	const opener = document.querySelector('[data-odm-product-match-open]');
+	const dialog = document.getElementById('odm-product-match-dialog');
+	if (!opener || !dialog || typeof dialog.showModal !== 'function') return;
+	const search = dialog.querySelector('[data-odm-product-match-search]');
+	const panel = dialog.querySelector('[data-odm-product-match-panel]');
+	const status = dialog.querySelector('[data-odm-product-match-status]');
+	let pending;
+	const normalClick = (event) => !event.defaultPrevented && event.button === 0 &&
+		!event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey;
+	const load = async (url) => {
+		pending?.abort();
+		const controller = new AbortController();
+		pending = controller;
+		panel.replaceChildren();
+		panel.setAttribute('aria-busy', 'true');
+		status.textContent = '正在搜索产品…';
+		try {
+			const response = await fetch(url, {
+				headers: {'X-ODM-Product-Match': 'results'},
+				cache: 'no-store',
+				signal: controller.signal,
+			});
+			if (!response.ok || response.redirected) throw new Error('Product search failed');
+			const markup = new DOMParser().parseFromString(await response.text(), 'text/html');
+			const results = markup.querySelector('[data-odm-product-match-results]');
+			if (!results) throw new Error('Product results missing');
+			if (controller.signal.aborted) return;
+			panel.replaceChildren(results);
+			status.textContent = '';
+		} catch (error) {
+			if (controller.signal.aborted) return;
+			status.textContent = '未能加载产品，请重试，或 ';
+			const fallback = document.createElement('a');
+			fallback.href = url.href;
+			fallback.textContent = '打开匹配页面';
+			status.append(fallback);
+		} finally {
+			if (pending === controller) {
+				pending = undefined;
+				panel.removeAttribute('aria-busy');
+			}
+		}
+	};
+	const searchURL = () => {
+		const url = new URL(search.action);
+		url.search = new URLSearchParams(new FormData(search));
+		return url;
+	};
+	opener.addEventListener('click', (event) => {
+		if (!normalClick(event)) return;
+		event.preventDefault();
+		dialog.showModal();
+		load(searchURL());
+	});
+	search.addEventListener('submit', (event) => {
+		event.preventDefault();
+		load(searchURL());
+	});
+	panel.addEventListener('click', (event) => {
+		const link = event.target instanceof Element && event.target.closest('.odm-list-pager-pages a[href]');
+		if (!link || !normalClick(event)) return;
+		event.preventDefault();
+		load(new URL(link.href));
+	});
+	dialog.querySelector('.close-modal').addEventListener('click', () => dialog.close());
+	dialog.addEventListener('close', () => {
+		pending?.abort();
+		opener.focus();
+	});
+})();
+</script>
