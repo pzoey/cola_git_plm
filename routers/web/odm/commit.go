@@ -17,7 +17,6 @@ import (
 	access_model "gitea.dev/models/perm/access"
 	"gitea.dev/models/repo"
 	unit_model "gitea.dev/models/unit"
-	git "gitea.dev/modules/git"
 	"gitea.dev/modules/setting"
 	"gitea.dev/modules/templates"
 	"gitea.dev/services/context"
@@ -292,10 +291,7 @@ func CommitWorkspace(ctx *context.Context) {
 	ctx.Data["ChangeCount"] = len(workspaceItems)
 
 	// 读取当前产品版本 Branch 的仓库根目录文件。
-	gitRepo, closer, err := git.RepositoryFromContextOrOpen(
-		ctx,
-		detail.Repository,
-	)
+	gitRepo, closer, err := openProductEngineeringRepository(ctx, detail.Repository)
 	if err != nil {
 		ctx.ServerErrorAuto(err)
 		return

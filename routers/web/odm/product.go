@@ -5,8 +5,10 @@ package odm
 
 import (
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
+	"os"
 	"path"
 	"strconv"
 	"strings"
@@ -15,7 +17,10 @@ import (
 	access_model "gitea.dev/models/perm/access"
 	unit_model "gitea.dev/models/unit"
 	"gitea.dev/modules/git"
+	"gitea.dev/modules/git/gitcmd"
+	"gitea.dev/modules/git/gitrepo"
 	"gitea.dev/modules/httplib"
+	"gitea.dev/modules/log"
 	"gitea.dev/modules/setting"
 	"gitea.dev/modules/templates"
 	"gitea.dev/modules/typesniffer"
@@ -248,6 +253,36 @@ func productDetailTab(tab string) string {
 	}
 }
 
+// openProductEngineeringRepository refuses Git's implicit discovery of a parent
+// repository when the expected product repository directory is not a Git repo.
+func openProductEngineeringRepository(ctx *context.Context, repo git.RepositoryFacade) (*git.Repository, io.Closer, error) {
+	repoPath := gitrepo.RepoLocalPath(repo)
+	expected, err := os.Stat(repoPath)
+	if err != nil {
+		return nil, nil, err
+	}
+	if !expected.IsDir() {
+		return nil, nil, fmt.Errorf("product repository path is not a directory")
+	}
+
+	out, _, err := gitcmd.NewCommand("rev-parse", "--absolute-git-dir", "--is-bare-repository").WithRepo(repo).RunStdString(ctx)
+	if err != nil {
+		return nil, nil, fmt.Errorf("inspect product repository: %w", err)
+	}
+	actualPath, bare, ok := strings.Cut(strings.TrimSpace(out), "\n")
+	if !ok || strings.TrimSpace(bare) != "true" {
+		return nil, nil, fmt.Errorf("product repository is not a bare Git repository")
+	}
+	actual, err := os.Stat(actualPath)
+	if err != nil {
+		return nil, nil, err
+	}
+	if !os.SameFile(expected, actual) {
+		return nil, nil, fmt.Errorf("Git resolved a repository outside the configured product repository")
+	}
+	return git.RepositoryFromContextOrOpen(ctx, repo)
+}
+
 // loadProductFiles loads the current branch directory or file.
 func loadProductFiles(
 	ctx *context.Context,
@@ -255,11 +290,10 @@ func loadProductFiles(
 	version *odm_service.ProductVersionDisplay,
 	includePendingChanges bool,
 ) {
-	gitRepo, closer, err := git.RepositoryFromContextOrOpen(
-		ctx, detail.Repository,
-	)
+	gitRepo, closer, err := openProductEngineeringRepository(ctx, detail.Repository)
 	if err != nil {
-		ctx.ServerErrorAuto(err)
+		log.Warn("Cannot open engineering repository for product %d (repo %d): %v", detail.Product.ID, detail.Repository.ID, err)
+		ctx.Data["FileError"] = "当前产品的工程仓库不可用，请检查仓库配置或本地仓库文件。"
 		return
 	}
 	defer closer.Close()
@@ -454,7 +488,7 @@ func ProductFileDownload(ctx *context.Context) {
 		return
 	}
 
-	gitRepo, closer, err := git.RepositoryFromContextOrOpen(ctx, detail.Repository)
+	gitRepo, closer, err := openProductEngineeringRepository(ctx, detail.Repository)
 	if err != nil {
 		ctx.ServerErrorAuto(err)
 		return
