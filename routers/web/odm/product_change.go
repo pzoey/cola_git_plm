@@ -121,6 +121,11 @@ func ProductChangeHistory(ctx *context.Context) {
 		return
 	}
 
+	if detail.Repository == nil {
+		ctx.NotFound()
+		return
+	}
+
 	permission, err := access.GetIndividualUserRepoPermission(ctx, detail.Repository, ctx.Doer)
 	if err != nil {
 		ctx.ServerErrorAuto(err)
@@ -153,7 +158,7 @@ func ProductChangeHistory(ctx *context.Context) {
 		ctx.Data["Title"] = "提交记录"
 		ctx.Data["Product"] = detail.Product
 		ctx.Data["CurrentVersion"] = version
-		ctx.Data["FileError"] = "当前产品版本的工程资料还没有可追溯的变更记录"
+		ctx.Data["FileError"] = "当前方案的工程资料暂无可追溯的变更记录"
 		ctx.HTML(http.StatusOK, tplProductChangeHistory)
 		return
 	}
@@ -241,6 +246,11 @@ func ProductChangeDetail(ctx *context.Context) {
 			return
 		}
 		ctx.ServerErrorAuto(err)
+		return
+	}
+
+	if detail.Repository == nil {
+		ctx.NotFound()
 		return
 	}
 

@@ -14,9 +14,9 @@
 		</div>
 		<div class="ui attached segment odm-page-head-desc">
 			{{if .IsEdit}}
-			<p class="odm-page-desc">线索跟进某个客户在所属机会点下的一款产品。机会点必填；最多绑定一个产品仓库，全新产品可暂不建仓；新工作事项在保存线索后从线索详情登记。</p>
+			<p class="odm-page-desc">线索跟进某个客户在所属机会点下的一款产品。机会点必填；最多绑定一个产品，也可以先登记线索；新工作事项在保存线索后从线索详情登记。</p>
 			{{else}}
-			<p class="odm-page-desc">在所属机会点下登记一条线索。客户和品牌沿用该机会点，不必再单独选择。产品仓库请在线索建立后办理。销售预期此处只登记预计金额和预计成交时间。</p>
+			<p class="odm-page-desc">在所属机会点下登记一条线索。客户和品牌沿用该机会点，不必再单独选择。保存线索后，可在详情页匹配或新建产品。销售预期此处只登记预计金额和预计成交时间。</p>
 			{{end}}
 		</div>
 
@@ -88,22 +88,22 @@
 
 			{{if .IsEdit}}
 			<section class="odm-project-new-card">
-				<h2>{{svg "octicon-package" 16}} 产品仓库（可选）</h2>
+				<h2>{{svg "octicon-package" 16}} 关联产品（可选）</h2>
 				<div class="odm-project-new-grid">
 					<div class="field">
-						<label for="odm-lead-product">跟进产品仓库</label>
+						<label for="odm-lead-product">跟进产品</label>
 						{{if and .IsEdit .Lead.ProductID}}
 							<input type="hidden" name="product_id" value="{{.Lead.ProductID}}">
-							<input id="odm-lead-product" type="text" value="{{if .LeadProductName}}{{.LeadProductName}}{{else}}产品仓库 #{{.Lead.ProductID}}{{end}}" readonly>
-							<div class="odm-project-new-help">线索已绑定产品仓库，不能更换；跟进其他产品请新建线索。</div>
+							<input id="odm-lead-product" type="text" value="{{if .LeadProductName}}{{.LeadProductName}}{{else}}产品 #{{.Lead.ProductID}}{{end}}" readonly>
+							<div class="odm-project-new-help">线索已绑定产品，不能更换；跟进其他产品请新建线索。</div>
 						{{else}}
 							<select id="odm-lead-product" name="product_id">
-								<option value="0">暂未建仓（全新产品）</option>
+								<option value="0">暂不绑定产品</option>
 								{{range .Products}}
 									<option value="{{.ID}}" {{if eq $.Form.ProductID .ID}}selected{{end}}>{{.ProductName}}（{{.ProductCode}}）</option>
 								{{end}}
 							</select>
-							<div class="odm-project-new-help">一条线索最多绑定一个产品仓库，同一客户和产品只能有一条有效线索。全新产品尚未建仓时可先登记线索，建仓后再绑定（绑定后不可更换）。</div>
+							<div class="odm-project-new-help">一条线索最多绑定一个产品，同一客户和产品只能有一条有效线索。可先登记线索，之后再匹配或新建产品；绑定后不能更换。</div>
 						{{end}}
 					</div>
 				</div>

@@ -36,7 +36,7 @@
 
 	<section aria-labelledby="workspace-file-list-title">
 		<div class="odm-panel-header">
-			<h4 class="odm-panel-title" id="workspace-file-list-title">当前版本根目录</h4>
+			<h4 class="odm-panel-title" id="workspace-file-list-title">当前方案资料目录</h4>
 			<span class="odm-workspace-files-note">{{.CurrentVersion.VersionCode}}</span>
 		</div>
 		{{if .FileItems}}
@@ -97,7 +97,7 @@
 		{{else}}
 			<div class="odm-workspace-files-empty">
 				{{svg "octicon-file-directory" 24}}
-				<div class="odm-empty-title">当前版本根目录为空</div>
+				<div class="odm-empty-title">当前方案资料目录为空</div>
 				<div class="odm-workspace-files-note">可在上方上传工程资料。已暂存的文件可在下方变更清单查看或撤销。</div>
 			</div>
 		{{end}}

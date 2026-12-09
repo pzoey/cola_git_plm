@@ -99,11 +99,11 @@
                             <td><strong>{{.Product.ProductName}}</strong></td>
                         </tr>
                         <tr>
-                            <td>产品版本</td>
+                            <td>产品方案</td>
                             <td>{{.CurrentVersion.VersionCode}}</td>
                         </tr>
                         <tr>
-                            <td>产品版本名称</td>
+                            <td>方案名称</td>
                             <td>{{if .CurrentVersion.VersionName}}{{.CurrentVersion.VersionName}}{{else}}{{.CurrentVersion.VersionCode}}{{end}}</td>
                         </tr>
                         <tr>
@@ -149,7 +149,7 @@
                 </table>
 
                 <div class="ui warning message">
-                    确认后，以上文件变更将作为一个整体提交到当前产品版本，
+                    确认后，以上文件变更将作为一个整体提交到当前产品方案，
                     并生成一条可追溯的工程变更记录。
                 </div>
 

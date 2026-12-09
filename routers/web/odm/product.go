@@ -131,7 +131,6 @@ func ProductDetail(ctx *context.Context) {
 
 	if currentVersion != nil {
 		ctx.Data["CurrentVersionID"] = currentVersion.ID
-		ctx.Data["CurrentPlanStatus"] = odm_service.ProductStatusLabel(currentVersion.VersionStatus)
 		otherPlans := make([]odm_service.ProductVersionDisplay, 0, len(detail.Versions)-1)
 		for _, plan := range detail.Versions {
 			if plan.ID != currentVersion.ID {
@@ -250,10 +249,12 @@ func ProductDetail(ctx *context.Context) {
 			ctx.Data["ReleaseExtViews"] = odm_service.ReleaseExtForDisplay(ctx, pageReleases)
 		}
 		if activeTab == "files" {
-			if detail.Repository == nil || !currentVersion.HasBranch() {
-				ctx.Data["FileError"] = "当前方案尚未建立工程仓库或分支"
-			} else if !canReadCode || !currentVersion.BranchExists {
-				ctx.Data["FileError"] = "当前方案暂无可查看的工程资料"
+			if !currentVersion.HasBranch() {
+				ctx.Data["FileError"] = "方案开始开发后可使用工程资料。"
+			} else if detail.Repository == nil || !currentVersion.BranchExists {
+				ctx.Data["FileError"] = "当前方案的工程资料暂不可用，请联系管理员。"
+			} else if !canReadCode {
+				ctx.Data["FileError"] = "当前账号无法查看该方案的工程资料。"
 			} else {
 				loadProductFiles(ctx, detail, currentVersion, canUsePlanTeam)
 				// File loading can render a 404 or 500. Do not append a second HTML page.
@@ -293,7 +294,7 @@ func loadProductFiles(
 	gitRepo, closer, err := odm_service.OpenProductEngineeringRepository(ctx, detail.Repository)
 	if err != nil {
 		log.Warn("Cannot open engineering repository for product %d (repo %d): %v", detail.Product.ID, detail.Repository.ID, err)
-		ctx.Data["FileError"] = "当前产品的工程仓库不可用，请检查仓库配置或本地仓库文件。"
+		ctx.Data["FileError"] = "当前方案的工程资料暂不可用，请联系管理员。"
 		return
 	}
 	defer closer.Close()

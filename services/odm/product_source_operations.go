@@ -69,10 +69,10 @@ func CreateProductVersionFromRelease(
 	input.Description = strings.TrimSpace(input.Description)
 
 	if len([]rune(input.VersionCode)) > 100 || len([]rune(input.VersionName)) > 255 {
-		return nil, fmt.Errorf("版本编号最多 100 个字符，版本名称最多 255 个字符")
+		return nil, fmt.Errorf("方案编号最多 100 个字符，方案名称最多 255 个字符")
 	}
 	if input.VersionCode == "" {
-		return nil, fmt.Errorf("版本编号不能为空")
+		return nil, fmt.Errorf("方案编号不能为空")
 	}
 
 	if err := EnsureUserCanWriteProduct(ctx, doer, input.ProductID); err != nil {
@@ -178,7 +178,7 @@ func DeriveProductFromRelease(
 		return nil, fmt.Errorf("产品名称不能为空")
 	}
 	if input.VersionCode == "" {
-		return nil, fmt.Errorf("初始版本编号不能为空")
+		return nil, fmt.Errorf("初始方案编号不能为空")
 	}
 
 	if err := EnsureUserCanReadProduct(ctx, doer, input.SourceProductID); err != nil {

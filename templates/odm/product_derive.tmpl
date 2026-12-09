@@ -5,7 +5,7 @@
   {{template "odm/product_wizard_header" .}}
   {{template "base/alert" .}}
   <div class="odm-derive-intro"><strong>从正式发布派生独立产品</strong><span>来源产品保持不变。新产品将拥有独立的工程资料、BOM 与团队，并保留派生来源和发布基线追溯。</span></div>
-  <section class="odm-derive-baseline" aria-label="来源产品与正式发布基线">
+  <section class="odm-derive-baseline" aria-label="来源产品与来源正式版本">
    {{template "odm/product_wizard_baseline" .}}
   </section>
   {{if .WizardReady}}
@@ -24,7 +24,7 @@
      {{if .ProductUseSchema}}<div class="odm-derive-attributes">{{if .ProductExtSection.LoadError}}<div class="ui warning message" role="alert">部分字段暂时无法显示，请联系管理员</div>{{else}}{{template "odm/schema/form_fields" (dict "Fields" .ProductExtSection.Fields)}}{{end}}</div>{{end}}
     </section>
     <div class="odm-derive-version">{{template "odm/product_wizard_version_fields" .}}</div>
-    <section class="odm-derive-confirm" aria-label="确认派生"><h2>确认派生</h2><p>提交后创建独立产品及初始研发版本，并进入新产品详情。请核对上方正式发布基线和新产品编号。</p></section>
+    <section class="odm-derive-confirm" aria-label="确认派生"><h2>确认派生</h2><p>提交后创建独立产品及初始方案，并进入新产品详情。请核对上方来源正式版本和新产品编号。</p></section>
     <div class="odm-derive-actions">
      <a class="ui button" href="{{.WizardReturnURL}}">取消并返回来源产品</a>
      <a class="ui button" href="{{AppSubUrl}}/odm/products/new?mode=derive">重新选择产品</a>
@@ -32,7 +32,7 @@
     </div>
    </form>
   {{else}}
-   <div class="odm-derive-empty"><strong>{{if .Releases}}尚未选定正式发布基线{{else}}没有可用的正式发布基线{{end}}</strong><p>{{if .Releases}}请在上方选择发布记录并点击“使用此发布基线”，再填写新产品信息。{{else}}请先为来源产品完成正式发布，或返回选择其他来源产品。{{end}}</p></div>
+   <div class="odm-derive-empty"><strong>{{if .Releases}}尚未选定来源正式版本{{else}}没有可用的来源正式版本{{end}}</strong><p>{{if .Releases}}请在上方选择发布记录并点击“使用此正式版本”，再填写新产品信息。{{else}}请先为来源产品完成正式发布，或返回选择其他来源产品。{{end}}</p></div>
    <div class="odm-derive-actions"><a class="ui button" href="{{.WizardReturnURL}}">取消并返回来源产品</a><a class="ui button" href="{{AppSubUrl}}/odm/products/new?mode=derive">重新选择产品</a></div>
   {{end}}
  </div>

@@ -9,18 +9,18 @@
 	<input type="hidden" name="product_id" value="{{.Product.ID}}">
 	<input type="hidden" name="source_version_id" value="{{.SourceVersionID}}">
 	<div class="ui segment">
-		<h2 class="ui dividing header">选择正式发布基线</h2>
+		<h2 class="ui dividing header">选择来源正式版本</h2>
 		<div class="required field">
 			<label>正式发布版本</label>
 			<select name="release_id" required>
 				<option value="">请选择正式发布记录</option>
 				{{range .Releases}}
-					<option value="{{.ID}}" {{if eq .ID $.Form.ReleaseID}}selected{{end}}>{{.VersionCode}} · {{.ReleaseVersion}} · {{.GitTag}} · {{.ReleasedDate}}</option>
+					<option value="{{.ID}}" {{if eq .ID $.Form.ReleaseID}}selected{{end}}>{{.VersionCode}} · {{.ReleaseVersion}} · {{.ReleasedDate}}</option>
 				{{end}}
 			</select>
 		</div>
 		{{if .Releases}}
-			<button class="ui button" type="submit">使用此发布基线</button>
+			<button class="ui button" type="submit">使用此正式版本</button>
 		{{else}}
 			<div class="ui warning message">当前范围内没有已正式发布的版本。请先完成正式发布，再进行升级或派生。</div>
 		{{end}}
@@ -29,7 +29,7 @@
 		{{end}}
 		{{range .Releases}}
 			{{if eq .ID $.Form.ReleaseID}}
-				<div class="ui info message">已选基线：{{.VersionCode}} / {{.ReleaseVersion}} · 发布日期：{{.ReleasedDate}}<details><summary>工程版本记录</summary><code>{{.CommitSHA}}</code></details></div>
+				<div class="ui info message">已选正式版本：{{.VersionCode}} / {{.ReleaseVersion}} · 发布日期：{{.ReleasedDate}}</div>
 			{{end}}
 		{{end}}
 	</div>

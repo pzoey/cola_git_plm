@@ -486,7 +486,7 @@ func LeadProductMatchSave(ctx *context.Context) {
 		ctx.Redirect(leadPath(id) + "/match-product")
 		return
 	}
-	ctx.Flash.Success("已绑定产品仓库")
+	ctx.Flash.Success("已绑定产品")
 	ctx.Redirect(leadPath(id) + "?tab=product")
 }
 

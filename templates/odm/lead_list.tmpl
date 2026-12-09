@@ -10,7 +10,7 @@
 			<h1 class="odm-page-head-title">线索</h1>
 		</div>
 		<div class="ui attached segment odm-page-head-desc">
-			<p class="odm-page-desc">记录客户针对产品品类的销售预期、转化概率与预计成交安排。每条线索跟进一个产品仓库，全新产品可暂不建仓。</p>
+			<p class="odm-page-desc">记录客户针对产品品类的销售预期、转化概率与预计成交安排。每条线索跟进一款产品，暂未确定产品也可以先登记线索。</p>
 		</div>
 
 		<section class="odm-project-table-card" aria-label="线索清单">
@@ -44,7 +44,7 @@
 										{{else if eq $c.Key "category"}}
 											<td>{{if $item.ProductCategory}}{{$item.ProductCategory}}{{else}}<span class="odm-project-unset">未填写</span>{{end}}</td>
 										{{else if eq $c.Key "product"}}
-											<td>{{if $item.Lead.ProductID}}{{$item.ProductName}}{{else}}<span class="odm-project-unset">未建仓</span>{{end}}</td>
+											<td>{{if $item.Lead.ProductID}}{{$item.ProductName}}{{else}}<span class="odm-project-unset">未绑定</span>{{end}}</td>
 										{{else if eq $c.Key "status"}}
 											<td><span class="ui mini label">{{$item.StatusLabel}}</span></td>
 										{{else if eq $c.Key "updated"}}

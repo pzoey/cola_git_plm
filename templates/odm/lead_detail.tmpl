@@ -44,13 +44,13 @@
 					<div class="odm-panel-header">
 						<div>
 							<h2 class="odm-panel-title">方案清单</h2>
-							<div class="odm-project-panel-hint">这里显示所绑定产品的方案，草稿不需要工程分支。跟进另一款产品请新建线索。</div>
+							<div class="odm-project-panel-hint">这里显示关联产品的方案和状态。跟进另一款产品请新建线索。</div>
 						</div>
 						{{if and .ProductPlan.Bound .ProductPlan.CanRead}}
 						<div>
-							{{if and .ProductPlan.CanCreateConfig ($.MenuNav.HasPerm "odm:product:add")}}<a class="ui button" href="{{AppSubUrl}}/odm/products/new?mode=upgrade&amp;product_id={{.ProductPlan.ProductID}}">{{svg "octicon-git-branch"}} 新建方案</a>{{end}}
+							{{if and .ProductPlan.CanCreateConfig ($.MenuNav.HasPerm "odm:product:add")}}<a class="ui button" href="{{AppSubUrl}}/odm/products/new?mode=upgrade&amp;product_id={{.ProductPlan.ProductID}}">{{svg "octicon-plus"}} 新建方案</a>{{end}}
 							{{if $.MenuNav.HasPerm "odm:requirement:add"}}<a class="ui button" href="{{AppSubUrl}}/odm/work-items/new?lead_id={{.Lead.ID}}&amp;inquiry=1">{{svg "octicon-checklist"}} 发起物料询价</a>{{end}}
-							<a class="ui button" href="{{AppSubUrl}}/odm/products/{{.ProductPlan.ProductID}}">{{svg "octicon-repo"}} 打开产品</a>
+							<a class="ui button" href="{{AppSubUrl}}/odm/products/{{.ProductPlan.ProductID}}">{{svg "octicon-package"}} 打开产品</a>
 						</div>
 						{{end}}
 					</div>
@@ -68,13 +68,13 @@
 						{{if .ProductPlan.Versions}}
 						<div class="odm-table-wrap">
 							<table class="ui very basic compact table">
-								<thead><tr><th>方案名称</th><th>方案编号</th><th>分支</th><th>更新时间</th><th>发布记录</th></tr></thead>
+								<thead><tr><th>方案名称</th><th>方案编号</th><th>方案状态</th><th>更新时间</th><th>发布记录</th></tr></thead>
 								<tbody>
 									{{range $plan := .ProductPlan.Versions}}
 									<tr>
-										<td><a href="{{AppSubUrl}}/odm/products/{{$.ProductPlan.ProductID}}?version_id={{$plan.ID}}">{{or $plan.VersionName $plan.VersionCode $plan.BranchName}}</a></td>
+										<td><a href="{{AppSubUrl}}/odm/products/{{$.ProductPlan.ProductID}}?version_id={{$plan.ID}}">{{or $plan.VersionName $plan.VersionCode "未命名方案"}}</a></td>
 										<td>{{or $plan.VersionCode "—"}}</td>
-										<td>{{if $plan.HasBranch}}<code>{{$plan.BranchName}}</code>{{else}}未建立{{end}}</td>
+										<td>{{or (index $.ProductPlan.SchemeStatusLabels $plan.ID) "—"}}</td>
 										<td>{{DateUtils.AbsoluteShort $plan.UpdatedAt}}</td>
 										<td>{{if $plan.HasBranch}}<a href="{{AppSubUrl}}/odm/products/{{$.ProductPlan.ProductID}}?version_id={{$plan.ID}}&amp;tab=releases">正式版本</a>{{else}}—{{end}}</td>
 									</tr>
@@ -284,9 +284,9 @@
 					{{if and .CanEnterLeadOrder .LeadOrderSources}}
 						{{template "odm/lead_order_modal" .}}
 					{{else if and .CanEnterLeadOrder (not .LeadOrderSources)}}
-						<div class="ui info message">暂无可下单的正式版本。请先在本线索产品的方案分支正式发布带价格的版本。</div>
+						<div class="ui info message">暂无可下单的正式版本。请先为本线索关联的产品发布一个带价格的正式版本。</div>
 					{{else if not .Lead.ProductID}}
-						<div class="ui info message">绑定产品仓库后才能录单。</div>
+						<div class="ui info message">绑定产品后才能录单。</div>
 					{{end}}
 					{{if and .LeadOrderError (not (and .CanEnterLeadOrder .LeadOrderSources))}}
 						<div class="ui error message" role="alert">{{.LeadOrderError}}</div>
@@ -362,11 +362,11 @@
 					</div>
 					{{template "odm/components/side_row" (dict "Label" "产品品类" "Value" .Lead.ProductCategory "Empty" "未填写")}}
 					<div class="odm-requirement-side-row">
-						<div class="odm-requirement-side-label">产品仓库</div>
+						<div class="odm-requirement-side-label">关联产品</div>
 						<div class="odm-requirement-side-value">
 							{{if .Lead.Lead.ProductID}}
 								{{if .Lead.ProductReadable}}<a href="{{AppSubUrl}}/odm/products/{{.Lead.Lead.ProductID}}">{{.Lead.ProductName}}</a><div class="text grey tw-text-xs tw-mt-1"><code>{{.Lead.ProductCode}}</code></div>{{else}}<span class="text grey">{{.Lead.ProductName}}</span>{{end}}
-							{{else}}<span class="ui mini label">未建仓</span><div class="text grey tw-text-xs tw-mt-1">全新产品，建仓后在“编辑线索”中绑定</div>{{end}}
+							{{else}}<span class="ui mini label">未绑定</span><div class="text grey tw-text-xs tw-mt-1">在线索的「方案清单」中匹配产品。</div>{{end}}
 						</div>
 					</div>
 					{{$owner := printf "用户 #%d" .Lead.OwnerID}}{{if .Lead.OwnerName}}{{$owner = .Lead.OwnerName}}{{end}}

@@ -10,28 +10,28 @@
    </div>
   </div>
   <div class="ui attached segment odm-page-head-desc">
-   <p class="odm-page-desc">选择新建、升级或派生，明确本次操作将创建的产品和版本。</p>
+   <p class="odm-page-desc">选择新建、升级或派生，明确本次操作将创建的产品和方案。</p>
   </div>
   <div class="odm-wizard-mode-grid" aria-label="选择产品创建方式">
    <a class="odm-wizard-mode-card" href="{{AppSubUrl}}/odm/products/new?mode=new">
     <span class="odm-wizard-mode-icon">{{svg "octicon-package" 24}}</span>
     <span class="odm-wizard-mode-heading">新建产品</span>
-    <span class="odm-wizard-mode-copy">建立规划中的产品和首个草稿方案，暂不创建工程仓库或分支。</span>
+    <span class="odm-wizard-mode-copy">填写产品和首个方案的资料，用于前期规划。</span>
     <span class="odm-wizard-mode-result">结果：规划中产品 + 草稿方案</span>
     <span class="odm-wizard-mode-action">填写新产品资料 {{svg "octicon-arrow-right"}}</span>
    </a>
    <a class="odm-wizard-mode-card {{if eq .WizardMode "upgrade"}}is-selected{{end}}" href="{{AppSubUrl}}/odm/products/new?mode=upgrade" {{if eq .WizardMode "upgrade"}}aria-current="step"{{end}}>
-    <span class="odm-wizard-mode-icon">{{svg "octicon-git-branch" 24}}</span>
+    <span class="odm-wizard-mode-icon">{{svg "octicon-pencil" 24}}</span>
     <span class="odm-wizard-mode-heading">升级现有产品</span>
-    <span class="odm-wizard-mode-copy">选择已有产品和来源（正式发布、配置分支或提交），在原产品下保存草稿方案。</span>
+    <span class="odm-wizard-mode-copy">选择已有产品及来源，在原产品下保存一份草稿方案。</span>
     <span class="odm-wizard-mode-result">结果：原产品 + 草稿方案</span>
     <span class="odm-wizard-mode-action">选择需要升级的产品 {{svg "octicon-arrow-right"}}</span>
    </a>
    <a class="odm-wizard-mode-card {{if eq .WizardMode "derive"}}is-selected{{end}}" href="{{AppSubUrl}}/odm/products/new?mode=derive" {{if eq .WizardMode "derive"}}aria-current="step"{{end}}>
     <span class="odm-wizard-mode-icon">{{svg "octicon-copy" 24}}</span>
     <span class="odm-wizard-mode-heading">派生新产品</span>
-    <span class="odm-wizard-mode-copy">从已有产品的正式发布基线出发，创建独立产品及仓库。</span>
-    <span class="odm-wizard-mode-result">结果：独立新产品 + 初始版本</span>
+    <span class="odm-wizard-mode-copy">从已有产品的正式版本创建一款独立产品。</span>
+    <span class="odm-wizard-mode-result">结果：独立新产品 + 初始方案</span>
     <span class="odm-wizard-mode-action">选择来源产品 {{svg "octicon-arrow-right"}}</span>
    </a>
   </div>
@@ -40,7 +40,7 @@
     <div class="odm-project-table-heading">
      <div>
       <h2 id="odm-wizard-source-title">{{if eq .WizardMode "upgrade"}}选择需要升级的产品{{else}}选择派生来源产品{{end}}</h2>
-      <p>第 1 步：选择有权访问且已建工程仓库的来源产品。下一步将选择配置来源并填写资料。</p>
+      <p>第 1 步：选择来源产品。下一步选择来源资料，再填写新方案信息。</p>
      </div>
     </div>
     <form class="odm-project-filter-panel odm-wizard-search" method="get" action="{{AppSubUrl}}/odm/products/new" role="search">
@@ -80,7 +80,7 @@
        <a class="odm-project-secondary-button" href="{{AppSubUrl}}/odm/products/new?mode={{.WizardMode}}">清除搜索</a>
       {{else}}
        <h3>暂无可选择的产品</h3>
-       <p>当前账号没有可见且已建工程仓库的来源产品。</p>
+       <p>当前账号没有可用于此操作的来源产品。</p>
       {{end}}
      </div>
     {{end}}

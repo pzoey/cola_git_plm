@@ -70,7 +70,7 @@ func loadVersionForEdit(ctx *context.Context) (*odm_model.Product, *odm_model.Pr
 }
 
 func renderVersionFields(ctx *context.Context, product *odm_model.Product, version *odm_model.ProductVersion) {
-	ctx.Data["Title"], ctx.Data["Product"], ctx.Data["Version"] = "编辑版本信息", product, version
+	ctx.Data["Title"], ctx.Data["Product"], ctx.Data["Version"] = "编辑方案", product, version
 	if !attachVersionSchemaForm(ctx, product, version) {
 		return
 	}
@@ -97,7 +97,7 @@ func ProductVersionUpdate(ctx *context.Context) {
 		renderVersionFields(ctx, product, version)
 		return
 	}
-	ctx.Flash.Success("版本信息已更新")
+	ctx.Flash.Success("方案已更新")
 	ctx.Redirect(fmt.Sprintf("%s/odm/products/%d?version_id=%d&tab=info", setting.AppSubURL, product.ID, version.ID))
 }
 

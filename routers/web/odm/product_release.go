@@ -125,7 +125,7 @@ func ProductReleaseReject(ctx *context.Context) {
 		return
 	}
 
-	ctx.Flash.Success("发版审批已拒绝，产品版本已解除锁定")
+	ctx.Flash.Success("正式发布申请已拒绝，方案已解除锁定")
 	releaseRedirect(ctx, productID, release.ProductVersionID)
 }
 

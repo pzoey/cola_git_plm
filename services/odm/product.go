@@ -24,6 +24,7 @@ import (
 type ProductVersionDisplay struct {
 	odm_model.ProductVersion
 
+	StatusLabel  string
 	BranchExists bool
 	BranchURL    string
 	CommitURL    string
@@ -131,13 +132,13 @@ func createProduct(ctx context.Context, doer *user_model.User, input ProductInpu
 	// Keep the previously enforced naming rules so the code can later be
 	// used as the repository name, without creating or looking up a repository.
 	if err := repo_model.IsUsableRepoName(strings.ToLower(input.ProductCode)); err != nil {
-		return nil, fmt.Errorf("产品编号不能用作工程仓库名称，请换一个编号")
+		return nil, fmt.Errorf("这个产品编号不可用，请换一个")
 	}
 	if input.CategoryID <= 0 {
 		return nil, fmt.Errorf("请选择产品分类")
 	}
 	if setting.Database.Type.IsMSSQL() {
-		return nil, fmt.Errorf("当前 SQL Server 数据库暂不支持无仓库产品建档")
+		return nil, fmt.Errorf("当前数据库不支持新建规划中的产品，请联系管理员")
 	}
 
 	if len([]rune(input.VersionCode)) > 100 || len([]rune(input.VersionName)) > 255 {
@@ -542,6 +543,7 @@ func getProductDetail(ctx context.Context, doer *user_model.User, productID int6
 
 		display := ProductVersionDisplay{
 			ProductVersion: *version,
+			StatusLabel:    ProductStatusLabel(version.VersionStatus),
 		}
 		if repo == nil || !version.HasBranch() {
 			versionDisplays = append(versionDisplays, display)
@@ -660,7 +662,7 @@ func UpdateProductMainInfoWithExt(ctx context.Context, doer *user_model.User, pr
 		// Editing master data is allowed but cannot bypass the later
 		// engineering transition by changing a planning product's status.
 		if status != product.ProductStatus {
-			return fmt.Errorf("产品尚未建立工程仓库，不能在这里更改产品状态")
+			return fmt.Errorf("产品处于规划阶段，请在详情页使用「产品开始开发」推进状态")
 		}
 	} else {
 		switch status {

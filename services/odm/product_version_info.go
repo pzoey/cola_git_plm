@@ -25,7 +25,7 @@ func UpdateProductVersionInfo(ctx context.Context, doer *user_model.User, produc
 // fields posted with the form.
 func UpdateProductVersionInfoWithExt(ctx context.Context, doer *user_model.User, productID, versionID int64, name, description string, extForm url.Values) error {
 	if utf8.RuneCountInString(strings.TrimSpace(name)) > 255 {
-		return fmt.Errorf("版本名称不能超过 255 字")
+		return fmt.Errorf("方案名称不能超过 255 字")
 	}
 	if err := EnsureUserCanWriteProductVersion(ctx, doer, productID, versionID); err != nil {
 		return err

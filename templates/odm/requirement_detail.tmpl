@@ -185,7 +185,7 @@
 										<tr>
 											<td><a href="{{AppSubUrl}}/odm/tasks/{{$t.ID}}">{{$t.TaskTitle}}</a><div class="text grey tw-text-xs"><code>{{$t.TaskCode}}</code>{{if $t.ProcessTitle}} · {{$t.ProcessTitle}}{{end}}</div>
 												{{with index $.RequirementTaskSources $t.ID}}
-													<div class="text grey tw-text-xs">BOM：<a href="{{AppSubUrl}}/odm/materials/{{.MaterialID}}">{{.MaterialLabel}}</a>{{range .Lines}} · {{if .Readable}}{{if .BOMURL}}<a href="{{.BOMURL}}">{{.VersionLabel}}</a>{{else}}{{.VersionLabel}}{{end}} · 用量 {{.Quantity}} {{.Unit}}{{else}}无权查看的配置版本{{end}}{{if .Removed}}（该明细已被后续工程变更移除）{{end}}{{else}} · 未找到关联的 BOM 明细{{end}}</div>
+													<div class="text grey tw-text-xs">BOM：<a href="{{AppSubUrl}}/odm/materials/{{.MaterialID}}">{{.MaterialLabel}}</a>{{range .Lines}} · {{if .Readable}}{{if .BOMURL}}<a href="{{.BOMURL}}">{{.VersionLabel}}</a>{{else}}{{.VersionLabel}}{{end}} · 用量 {{.Quantity}} {{.Unit}}{{else}}无权查看的方案{{end}}{{if .Removed}}（该明细已被后续工程变更移除）{{end}}{{else}} · 未找到关联的 BOM 明细{{end}}</div>
 													<div class="text grey tw-text-xs">询价单：{{if .InquiryCode}}<a href="{{.InquiryURL}}">{{.InquiryCode}}</a>（{{.InquiryStatus}}）{{else if .InquiryID}}关联的询价单无法读取{{else}}未关联询价单{{end}}</div>
 												{{end}}
 												{{if $t.StartCheck}}

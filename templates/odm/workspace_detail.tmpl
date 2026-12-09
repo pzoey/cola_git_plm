@@ -33,7 +33,7 @@
 			<div class="odm-kv-row"><span class="odm-kv-label">变更说明</span><span>{{if .Change}}{{.Change.Description}}{{else}}工程变更记录{{end}}</span></div>
 			<div class="odm-kv-row"><span class="odm-kv-label">发起人</span><span>{{if .Change}}{{.Change.Author}}{{else}}用户 #{{.Workspace.OwnerUserID}}{{end}}</span></div>
 			<div class="odm-kv-row"><span class="odm-kv-label">创建时间</span><span>{{.Workspace.CreatedAt.Format "2006-01-02 15:04"}}</span></div>
-			<div class="odm-kv-row"><span class="odm-kv-label">配置分支</span><code>{{.Workspace.BranchName}}</code></div>
+			<div class="odm-kv-row"><span class="odm-kv-label">方案</span><span>{{or .CurrentVersion.VersionName .CurrentVersion.VersionCode "未命名方案"}}</span></div>
 			<div class="odm-kv-row"><span class="odm-kv-label">关联工作任务</span><span>
 				{{if .Change}}
 					{{if .Change.TaskID}}<a href="{{AppSubUrl}}/odm/tasks/{{.Change.TaskID}}">{{.Change.TaskTitle}}</a>{{else if .Change.TaskTitle}}{{.Change.TaskTitle}}{{else}}未关联{{end}}

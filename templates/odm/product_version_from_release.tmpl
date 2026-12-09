@@ -4,7 +4,7 @@
  <div class="ui container odm-upgrade-container">
   {{template "odm/product_wizard_header" .}}
   {{template "base/alert" .}}
-  <div class="odm-upgrade-intro"><strong>在原产品下创建草稿方案</strong><span>按选定基线复制物料清单。创建草稿时不改变仓库、不建分支，也不单独建立团队。</span></div>
+  <div class="odm-upgrade-intro"><strong>在原产品下创建草稿方案</strong><span>复制所选来源的物料清单，后续可在草稿中调整。</span></div>
   <div class="odm-upgrade-baseline">{{template "odm/product_wizard_upgrade_source" .}}</div>
   {{if .WizardReady}}
    <form class="ui form odm-product-wizard-form odm-upgrade-form" method="post" action="{{AppSubUrl}}/odm/products/{{.Product.ID}}/versions">
@@ -14,7 +14,7 @@
     <input type="hidden" name="release_id" value="{{.Form.ReleaseID}}">
     <input type="hidden" name="commit_sha" value="{{.Form.CommitSHA}}">
     <div class="odm-upgrade-version">{{template "odm/product_wizard_version_fields" .}}</div>
-    <div class="odm-upgrade-note">{{svg "octicon-info" 16}} 方案确认并开始开发时，才按这里选定的提交创建工程分支。</div>
+    <div class="odm-upgrade-note">{{svg "octicon-info" 16}} 方案确认并开始开发后，即可使用工程资料。</div>
     <div class="odm-upgrade-actions">
      <a class="ui button" href="{{.WizardReturnURL}}">取消并返回产品</a>
      <a class="ui button" href="{{AppSubUrl}}/odm/products/new?mode=upgrade">重新选择产品</a>
@@ -22,7 +22,7 @@
     </div>
    </form>
   {{else}}
-   <div class="odm-upgrade-empty"><strong>尚未选定配置来源</strong><p>请在上方选择正式发布、已有配置分支或提交 SHA，确认基线后再填写新方案信息。没有正式发布时，可以从已有配置分支创建并行方案。</p></div>
+   <div class="odm-upgrade-empty"><strong>尚未选定方案来源</strong><p>请先选择正式版本、已有方案或工程变更记录，再填写新方案信息。</p></div>
    <div class="odm-upgrade-actions"><a class="ui button" href="{{.WizardReturnURL}}">取消并返回产品</a><a class="ui button" href="{{AppSubUrl}}/odm/products/new?mode=upgrade">重新选择产品</a></div>
   {{end}}
  </div>

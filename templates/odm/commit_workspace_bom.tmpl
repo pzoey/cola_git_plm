@@ -16,7 +16,7 @@
 	<div class="odm-workspace-bom-toolbar">
 		<div>
 			<h4>物料清单</h4>
-			<p class="odm-workspace-bom-note">当前版本 {{.CurrentVersion.VersionCode}}
+			<p class="odm-workspace-bom-note">当前方案 {{.CurrentVersion.VersionCode}}
 				{{if .BOMChangeCount}} · <a href="#workspace-change-list">待提交 {{.BOMChangeCount}} 项</a>{{end}}
 			</p>
 		</div>
@@ -85,7 +85,7 @@
 	{{else}}
 		<div class="odm-workspace-bom-empty">
 			{{svg "octicon-list-unordered" 24}}
-			<div class="odm-empty-title">当前版本暂无 BOM 明细</div>
+			<div class="odm-empty-title">当前方案暂无 BOM 明细</div>
 			<div class="odm-workspace-bom-note">点击「新增物料」暂存第一条 BOM 明细。</div>
 		</div>
 	{{end}}

@@ -30,7 +30,7 @@
 				<div class="odm-stat-value is-compact">{{.Product.ProductName}}</div>
 			</div>
 			<div class="ui segment odm-stat-card">
-				<div class="odm-stat-label">当前操作版本</div>
+				<div class="odm-stat-label">当前方案</div>
 				<div class="odm-stat-value is-compact">{{.CurrentVersion.VersionCode}}</div>
 			</div>
 			<div class="ui segment odm-stat-card">
@@ -45,9 +45,9 @@
 			<div class="ui warning message">
 				<div class="header">
 					<i class="octicon octicon-tag"></i>
-					当前产品版本正在发版审批
+					当前方案正在进行正式发布审批
 				</div>
-				<p>本次发版已经冻结当前 Commit 和 BOM 快照。</p>
+				<p>本次发布已锁定相关工程资料和物料清单快照。</p>
 				<p>
 					发版审批结束前，工程资料与 BOM 暂存、撤销及正式提交均已锁定。
 				</p>
@@ -65,7 +65,7 @@
  </div>
 
 
-		<div class="odm-workspace-section-heading"><span class="ui circular label">1</span><strong>准备工程变更</strong><span class="text grey">选择工程资料或 BOM，操作将暂存到当前版本</span></div>
+		<div class="odm-workspace-section-heading"><span class="ui circular label">1</span><strong>准备工程变更</strong><span class="text grey">选择工程资料或 BOM，操作将暂存到当前方案</span></div>
 		<div class="ui top attached tabular menu odm-tab-menu">
 			<a class="{{if eq .WorkspaceTab "files"}}active {{end}}item"
 				href="{{AppSubUrl}}/odm/products/{{.Product.ID}}/workspace?version_id={{.CurrentVersion.ID}}&amp;tab=files">
@@ -190,16 +190,16 @@
 {{if .WorkspaceBaseStale}}
 			<div class="ui warning message">
 				<div class="header">工程基线已过期，提交已阻断</div>
-				<p>当前分支 HEAD：<code>{{.WorkspaceCurrentHead}}</code></p>
-				<p>工作区原基线：<code>{{.Workspace.BaseCommitID}}</code></p>
-				<p>重新准备只更新工作区基线，不会删除或覆盖已暂存的工程资料及 BOM 变更。重新准备后，请检查原文件操作是否与新版本冲突。</p>
+				<p>最新工程变更编号：<code>{{.WorkspaceCurrentHead}}</code></p>
+				<p>本次原先参考的工程变更编号：<code>{{.Workspace.BaseCommitID}}</code></p>
+				<p>重新准备会以最新工程资料为准，保留已暂存的文件和 BOM 变更。完成后请核对是否存在冲突。</p>
 				{{if $.MenuNav.HasPerm "odm:product:workspace-edit"}}<form method="post" action="{{AppSubUrl}}/odm/products/{{.Product.ID}}/workspace/reprepare">
 					{{.CsrfTokenHtml}}
 					<input type="hidden" name="version_id" value="{{.CurrentVersion.ID}}">
 					<input type="hidden" name="workspace_uuid" value="{{.Workspace.WorkspaceUUID}}">
 				<input type="hidden" name="workspace_id" value="{{$.Workspace.ID}}">
 					<input type="hidden" name="workspace_revision" value="{{.Workspace.WorkspaceRevision}}">
-					<button type="submit" class="ui button" data-confirm="确认将此工作区基线更新为当前分支 HEAD？已暂存文件及 BOM 内容会保留。">
+					<button type="submit" class="ui button" data-confirm="确认基于最新工程资料重新准备？已暂存的文件和 BOM 变更会保留。">
 						{{svg "octicon-sync"}} 确认重新准备基线
 					</button>
 				</form>{{end}}

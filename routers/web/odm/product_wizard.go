@@ -36,8 +36,6 @@ type productWizardRelease struct {
 	ID             int64
 	VersionCode    string
 	ReleaseVersion string
-	GitTag         string
-	CommitSHA      string
 	ReleasedDate   string
 }
 
@@ -148,7 +146,7 @@ func renderProductNew(ctx *context.Context, form *productWizardForm, status int)
 	ctx.Data["Title"] = "新建产品"
 	ctx.Data["WizardMode"] = "new"
 	ctx.Data["WizardTitle"] = "新建产品"
-	ctx.Data["WizardDescription"] = "同时创建规划中的产品和首个草稿方案，暂不创建工程仓库或分支。"
+	ctx.Data["WizardDescription"] = "填写产品和初始方案资料。保存后，产品为「规划中」，方案为「草稿」。"
 	ctx.Data["WizardReturnURL"] = setting.AppSubURL + "/odm/products"
 	if form.LeadID > 0 {
 		if _, err := odm_service.GetReadableLead(ctx, ctx.Doer, form.LeadID); err != nil {
@@ -161,7 +159,7 @@ func renderProductNew(ctx *context.Context, form *productWizardForm, status int)
 			return
 		}
 		ctx.Data["WizardTitle"] = "新建并绑定产品"
-		ctx.Data["WizardDescription"] = "产品、首个草稿方案和线索绑定一起保存，暂不创建工程仓库或分支。"
+		ctx.Data["WizardDescription"] = "保存产品和初始方案，并关联到当前线索。"
 		ctx.Data["WizardReturnURL"] = leadPath(form.LeadID) + "/match-product"
 	}
 	ctx.Data["Categories"] = categories
@@ -284,8 +282,7 @@ func renderProductEvolution(ctx *context.Context, productID int64, mode string, 
 			}
 			releases = append(releases, productWizardRelease{
 				ID: release.ID, VersionCode: version.VersionCode,
-				ReleaseVersion: release.ReleaseVersion, GitTag: release.GitTag,
-				CommitSHA: release.CommitSHA, ReleasedDate: release.ReleasedAt.Format("2006-01-02"),
+				ReleaseVersion: release.ReleaseVersion, ReleasedDate: release.ReleasedAt.Format("2006-01-02"),
 			})
 		}
 	}
@@ -319,7 +316,7 @@ func renderProductEvolution(ctx *context.Context, productID int64, mode string, 
 			source, err := odm_service.GetProductReleaseSource(ctx, productID, form.ReleaseID)
 			if err != nil || (sourceVersionID > 0 && source.Version.ID != sourceVersionID) {
 				if err == nil {
-					err = fmt.Errorf("正式发布记录不属于所选研发版本")
+					err = fmt.Errorf("正式发布记录不属于所选方案")
 				}
 				ctx.Flash.Error(err.Error(), true)
 				form.ReleaseID = 0
@@ -353,11 +350,11 @@ func renderProductEvolution(ctx *context.Context, productID int64, mode string, 
 	}
 	ctx.Data["Title"] = "升级现有产品"
 	ctx.Data["WizardTitle"] = "升级现有产品"
-	ctx.Data["WizardDescription"] = "从正式发布、已有分支或指定提交选定基线，在原产品下创建草稿方案；不立即建分支。"
+	ctx.Data["WizardDescription"] = "选择正式版本、已有方案或工程变更作为来源，在此产品下新建草稿方案。"
 	if mode == "derive" {
 		ctx.Data["Title"] = "派生新产品"
 		ctx.Data["WizardTitle"] = "派生新产品"
-		ctx.Data["WizardDescription"] = "以正式发布版本为基线，创建独立产品，并保留来源关系。"
+		ctx.Data["WizardDescription"] = "从正式版本创建独立产品及初始方案，保留来源关系。"
 	}
 	ctx.Data["WizardMode"] = mode
 	ctx.Data["WizardReturnURL"] = setting.AppSubURL + fmt.Sprintf("/odm/products/%d?version_id=%d", productID, sourceVersionID)
@@ -365,7 +362,13 @@ func renderProductEvolution(ctx *context.Context, productID int64, mode string, 
 	ctx.Data["Form"] = form
 	ctx.Data["SourceType"] = sourceType
 	ctx.Data["SourceVersionID"] = sourceVersionID
-	ctx.Data["SourceVersions"] = versions
+	availableSchemes := make([]*odm_model.ProductVersion, 0, len(versions))
+	for _, version := range versions {
+		if version.HasBranch() {
+			availableSchemes = append(availableSchemes, version)
+		}
+	}
+	ctx.Data["SourceVersions"] = availableSchemes
 	ctx.Data["Releases"] = releases
 	ctx.Data["WizardReady"] = wizardReady
 	if !attachWizardSchemaForms(ctx, form, product, mode) {
@@ -400,7 +403,7 @@ func ProductVersionFromReleaseCreate(ctx *context.Context) {
 		if err != nil {
 			ctx.Flash.Error(err.Error())
 		} else {
-			ctx.Flash.Success("草稿方案已创建，尚未建立工程分支。")
+			ctx.Flash.Success("草稿方案已创建，可以维护物料清单。")
 		}
 		ctx.Redirect(setting.AppSubURL + fmt.Sprintf("/odm/products/%d?version_id=%d", version.ProductID, version.ID))
 		return

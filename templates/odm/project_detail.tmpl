@@ -139,7 +139,7 @@
 				{{if eq .ActiveTab "leads"}}
 				<div class="ui bottom attached segment" id="project-leads">
 					<div class="odm-panel-header">
-						<div><h3 class="odm-panel-title">线索清单</h3><div class="odm-project-panel-hint">机会点下的直接业务对象。每条线索跟进一个产品（可暂未建仓），需求与工作任务从线索登记</div></div>
+						<div><h3 class="odm-panel-title">线索清单</h3><div class="odm-project-panel-hint">机会点下的直接业务对象。每条线索跟进一款产品，可先登记线索再关联产品；工作事项和任务从线索发起</div></div>
 						{{if $.MenuNav.HasPerm "odm:lead:add"}}<a class="ui primary button" href="{{AppSubUrl}}/odm/leads/new?project_id={{.Project.ID}}">{{svg "octicon-plus"}} 新建线索</a>{{end}}
 					</div>
 					{{if .Leads}}
@@ -151,7 +151,7 @@
 										<th>线索名称</th>
 										<th>产品品类</th>
 										<th>需求</th>
-										<th>产品仓库</th>
+										<th>关联产品</th>
 										<th>预计金额</th>
 										<th>转化概率</th>
 										<th>加权目标</th>
@@ -166,7 +166,7 @@
 											<td><a href="{{AppSubUrl}}/odm/leads/{{$item.ID}}">{{$item.Name}}</a></td>
 											<td>{{if $item.ProductCategory}}{{$item.ProductCategory}}{{else}}未填写{{end}}</td>
 											<td>{{if $item.RequirementCount}}<a href="{{AppSubUrl}}/odm/leads/{{$item.ID}}?tab=requirements">{{$item.RequirementCount}} 条</a>{{else}}<span class="text grey">暂无</span>{{end}}</td>
-											<td>{{if $item.Lead.ProductID}}{{if $item.ProductReadable}}<a href="{{AppSubUrl}}/odm/products/{{$item.Lead.ProductID}}">{{$item.ProductName}}</a>{{else}}<span class="text grey">{{$item.ProductName}}</span>{{end}}{{else}}<span class="text grey">未建仓</span>{{end}}</td>
+											<td>{{if $item.Lead.ProductID}}{{if $item.ProductReadable}}<a href="{{AppSubUrl}}/odm/products/{{$item.Lead.ProductID}}">{{$item.ProductName}}</a>{{else}}<span class="text grey">{{$item.ProductName}}</span>{{end}}{{else}}<span class="text grey">未绑定</span>{{end}}</td>
 											<td>{{$item.ExpectedAmountText}}</td>
 											<td>{{$item.ConversionRate}}%</td>
 											<td>{{$item.WeightedAmountText}}</td>
@@ -271,7 +271,7 @@
 				{{if eq .ActiveTab "products"}}
 				<div class="ui bottom attached segment" id="project-products">
 					<div class="odm-panel-header">
-						<div><h3 class="odm-panel-title">历史产品</h3><div class="odm-project-panel-hint">历史上直接关联到机会点的产品，仅保留查看。新的产品跟进请在线索中绑定产品仓库</div></div>
+						<div><h3 class="odm-panel-title">历史产品</h3><div class="odm-project-panel-hint">历史上直接关联到机会点的产品，仅保留查看。新的产品跟进请在线索中关联产品</div></div>
 					</div>
 					{{if .Products}}
 						<div class="odm-table-wrap">
@@ -308,7 +308,7 @@
 							</table>
 						</div>
 					{{else}}
-						<div class="odm-empty"><div class="odm-empty-title">没有历史产品</div><div class="odm-empty-desc">产品仓库已改由线索绑定。</div></div>
+						<div class="odm-empty"><div class="odm-empty-title">没有历史产品</div><div class="odm-empty-desc">产品通过线索关联。</div></div>
 					{{end}}
 					{{template "odm/components/list_pagination" (dict "Pager" .ListPager "Label" "产品清单分页")}}
 				</div>

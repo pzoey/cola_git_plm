@@ -138,7 +138,7 @@ func resolveBranchConfigSource(
 	productID, sourceVersionID int64,
 ) (*ProductConfigSource, error) {
 	if sourceVersionID <= 0 {
-		return nil, fmt.Errorf("请选择来源配置分支")
+		return nil, fmt.Errorf("请选择来源方案")
 	}
 	if err := EnsureUserCanReadProductVersion(ctx, doer, sourceVersionID); err != nil {
 		return nil, err
@@ -148,10 +148,10 @@ func resolveBranchConfigSource(
 		return nil, err
 	}
 	if version.ProductID != productID {
-		return nil, fmt.Errorf("来源配置版本不属于该产品")
+		return nil, fmt.Errorf("来源方案不属于该产品")
 	}
 	if !version.HasBranch() {
-		return nil, fmt.Errorf("来源方案尚未绑定工程分支")
+		return nil, fmt.Errorf("来源方案尚未开始开发，请选择其他来源")
 	}
 	product, repo, err := loadProductRepository(ctx, productID)
 	if err != nil {
@@ -208,7 +208,7 @@ func resolveSHAConfigSource(
 	defer closer.Close()
 	commit, err := gitRepo.GetCommit(ctx, commitSHA)
 	if err != nil {
-		return nil, fmt.Errorf("提交不存在，或不属于该产品仓库")
+		return nil, fmt.Errorf("找不到此产品的工程变更记录，请核对编号")
 	}
 	fullSHA := commit.ID.String()
 	release, err := getReleasedProductReleaseByCommit(ctx, repo.ID, fullSHA)
@@ -246,7 +246,7 @@ func loadProductRepository(ctx context.Context, productID int64) (*odm_model.Pro
 		return nil, nil, err
 	}
 	if !product.HasRepository() {
-		return nil, nil, fmt.Errorf("来源产品尚未绑定工程仓库")
+		return nil, nil, fmt.Errorf("来源产品尚未开始开发，请选择其他来源")
 	}
 	repo, err := repo_model.GetRepositoryByID(ctx, product.RepoID)
 	if err != nil {
@@ -267,7 +267,7 @@ func ensureProductRepoWritable(ctx context.Context, doer *user_model.User, repo 
 		return err
 	}
 	if !permission.CanWrite(unit.TypeCode) {
-		return fmt.Errorf("没有创建该产品研发版本或派生产品的权限")
+		return fmt.Errorf("没有为该产品创建方案或派生产品的权限")
 	}
 	return repo.MustNotBeArchived()
 }
@@ -275,11 +275,11 @@ func ensureProductRepoWritable(ctx context.Context, doer *user_model.User, repo 
 func normalizeCommitSHA(raw string) (string, error) {
 	value := strings.TrimSpace(raw)
 	if len(value) < 7 || len(value) > 64 {
-		return "", fmt.Errorf("提交 SHA 格式不正确")
+		return "", fmt.Errorf("工程变更编号格式不正确")
 	}
 	for _, r := range value {
 		if (r < '0' || r > '9') && (r < 'a' || r > 'f') && (r < 'A' || r > 'F') {
-			return "", fmt.Errorf("提交 SHA 格式不正确")
+			return "", fmt.Errorf("工程变更编号格式不正确")
 		}
 	}
 	return value, nil
@@ -339,12 +339,12 @@ func findReadableSourceVersionForCommit(
 	}
 	switch {
 	case len(contained) == 0:
-		return nil, fmt.Errorf("该提交不在你有权查看的配置分支上，也不是已正式发布的提交")
+		return nil, fmt.Errorf("这条工程变更记录不可用，请选择可查看的来源方案或正式版本")
 	case len(contained) == 1:
 		return contained[0], nil
 	case len(heads) == 1:
 		return heads[0], nil
 	default:
-		return nil, fmt.Errorf("该提交存在于多个可读配置版本，请改用来源分支")
+		return nil, fmt.Errorf("这条工程变更记录对应多个方案，请直接选择来源方案")
 	}
 }

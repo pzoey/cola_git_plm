@@ -299,15 +299,16 @@ func listOwnershipTasks(ctx context.Context, doer *user_model.User, cond builder
 
 // LeadProductPlan is the lead's scheme list: readable schemes of its bound product.
 type LeadProductPlan struct {
-	ProductID       int64
-	ProductName     string
-	ProductCode     string
-	StatusLabel     string
-	Bound           bool
-	CanRead         bool
-	CanCreateConfig bool
-	Versions        []*odm_model.ProductVersion
-	Total           int64
+	ProductID          int64
+	ProductName        string
+	ProductCode        string
+	StatusLabel        string
+	Bound              bool
+	CanRead            bool
+	CanCreateConfig    bool
+	Versions           []*odm_model.ProductVersion
+	SchemeStatusLabels map[int64]string
+	Total              int64
 }
 
 // GetLeadProductPlan loads one page of readable schemes of the bound product.
@@ -341,10 +342,19 @@ func GetLeadProductPlan(ctx context.Context, doer *user_model.User, lead *odm_mo
 	if err != nil {
 		return nil, err
 	}
-	plan.CanCreateConfig = canCreate
 	schemes, err := ListReadableProductVersions(ctx, doer, lead.ProductID)
 	if err != nil {
 		return nil, err
+	}
+	// Creating another scheme from the lead requires at least one usable
+	// source scheme; starting the product alone does not create one.
+	if canCreate {
+		for _, scheme := range schemes {
+			if scheme.HasBranch() {
+				plan.CanCreateConfig = true
+				break
+			}
+		}
 	}
 	// Planning schemes also belong to this product, whether or not they have a Git branch.
 	plan.Total = int64(len(schemes))
@@ -360,6 +370,10 @@ func GetLeadProductPlan(ctx context.Context, doer *user_model.User, lead *odm_mo
 	start := (page - 1) * pageSize
 	end := start + min(pageSize, len(schemes)-start)
 	plan.Versions = schemes[start:end]
+	plan.SchemeStatusLabels = make(map[int64]string, len(plan.Versions))
+	for _, scheme := range plan.Versions {
+		plan.SchemeStatusLabels[scheme.ID] = ProductStatusLabel(scheme.VersionStatus)
+	}
 	return plan, nil
 }
 
@@ -370,9 +384,6 @@ func productVersionLabel(version *odm_model.ProductVersion) string {
 	label := version.VersionCode
 	if version.VersionName != "" {
 		label += " · " + version.VersionName
-	}
-	if version.BranchName != "" {
-		label += "（" + version.BranchName + "）"
 	}
 	return label
 }

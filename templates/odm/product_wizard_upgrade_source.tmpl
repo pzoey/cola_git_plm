@@ -8,13 +8,13 @@
 	<input type="hidden" name="mode" value="upgrade">
 	<input type="hidden" name="product_id" value="{{.Product.ID}}">
 	<div class="ui segment">
-		<h2 class="ui dividing header">选择配置来源</h2>
+		<h2 class="ui dividing header">选择方案来源</h2>
 		<div class="required field">
 			<label for="upgrade-source-type">来源类型</label>
 			<select id="upgrade-source-type" name="source_type" data-odm-autosubmit required>
-				<option value="release" {{if eq .SourceType "release"}}selected{{end}}>正式发布（Tag）</option>
-				<option value="branch" {{if eq .SourceType "branch"}}selected{{end}}>已有配置分支</option>
-				<option value="sha" {{if eq .SourceType "sha"}}selected{{end}}>指定提交 SHA</option>
+				<option value="release" {{if eq .SourceType "release"}}selected{{end}}>正式版本</option>
+				<option value="branch" {{if eq .SourceType "branch"}}selected{{end}}>已有方案</option>
+				<option value="sha" {{if eq .SourceType "sha"}}selected{{end}}>工程变更记录</option>
 			</select>
 		</div>
 		{{if eq .SourceType "release"}}
@@ -23,47 +23,47 @@
 				<select name="release_id" {{if .Releases}}required{{end}}>
 					<option value="">请选择正式发布记录</option>
 					{{range .Releases}}
-						<option value="{{.ID}}" {{if eq .ID $.Form.ReleaseID}}selected{{end}}>{{.VersionCode}} · {{.ReleaseVersion}} · {{.GitTag}} · {{.ReleasedDate}}</option>
+						<option value="{{.ID}}" {{if eq .ID $.Form.ReleaseID}}selected{{end}}>{{.VersionCode}} · {{.ReleaseVersion}} · {{.ReleasedDate}}</option>
 					{{end}}
 				</select>
 			</div>
 			<input type="hidden" name="source_version_id" value="{{.SourceVersionID}}">
 			{{if .Releases}}
-				<button class="ui button" type="submit">使用此发布基线</button>
+				<button class="ui button" type="submit">使用此正式版本</button>
 			{{else}}
-				<div class="ui warning message">当前范围内没有已正式发布的版本。可以改用来源配置分支或提交 SHA，或先完成正式发布。</div>
+				<div class="ui warning message">当前范围内没有已正式发布的版本。可改选已有方案或工程变更记录。</div>
 			{{end}}
 			{{if gt .SourceVersionID 0}}
 				<a class="ui basic button" href="{{AppSubUrl}}/odm/products/new?mode=upgrade&amp;product_id={{.Product.ID}}&amp;source_type=release">查看该产品全部正式发布</a>
 			{{end}}
 		{{else if eq .SourceType "branch"}}
 			<div class="required field">
-				<label>来源配置分支</label>
+				<label>来源方案</label>
 				<select name="source_version_id" {{if .SourceVersions}}required{{end}}>
-					<option value="">请选择配置版本</option>
+					<option value="">请选择来源方案</option>
 					{{range .SourceVersions}}
-						<option value="{{.ID}}" {{if eq .ID $.SourceVersionID}}selected{{end}}>{{.VersionCode}}{{if .VersionName}} · {{.VersionName}}{{end}}（{{.BranchName}}）</option>
+						<option value="{{.ID}}" {{if eq .ID $.SourceVersionID}}selected{{end}}>{{.VersionCode}}{{if .VersionName}} · {{.VersionName}}{{end}}</option>
 					{{end}}
 				</select>
 			</div>
 			{{if .SourceVersions}}
-				<button class="ui button" type="submit">使用此配置分支</button>
+				<button class="ui button" type="submit">使用此方案</button>
 			{{else}}
-				<div class="ui warning message">没有可用来源配置分支。需要先属于某个配置版本团队，才能从该分支创建并行配置。</div>
+				<div class="ui warning message">暂无可用来源方案。可返回选择其他来源类型，或联系产品负责人。</div>
 			{{end}}
 		{{else}}
 			<div class="required field">
-				<label for="upgrade-commit-sha">提交 SHA</label>
-				<input id="upgrade-commit-sha" type="text" name="commit_sha" value="{{.Form.CommitSHA}}" required maxlength="64" spellcheck="false" autocomplete="off" placeholder="完整或部分提交 SHA">
+				<label for="upgrade-commit-sha">工程变更编号</label>
+				<input id="upgrade-commit-sha" type="text" name="commit_sha" value="{{.Form.CommitSHA}}" required maxlength="64" spellcheck="false" autocomplete="off" placeholder="填写变更记录中的编号">
 			</div>
-			<div class="muted">提交必须是当前用户可读的配置分支上的记录，或该产品已正式发布的提交。不接受分支名、Tag 名或其他对象。</div>
-			<button class="ui button" type="submit">使用此提交</button>
+			<div class="muted">请填写该产品下你有权查看的一条工程变更记录的编号。</div>
+			<button class="ui button" type="submit">使用此工程变更</button>
 		{{end}}
 		{{if and .WizardReady .ResolvedSource}}
 			<div class="ui info message">
-				已选基线：
-				{{if .ResolvedSource.Release}}正式发布 {{.ResolvedSource.Release.ReleaseVersion}} · {{.ResolvedSource.Release.GitTag}}{{else}}配置版本 {{.ResolvedSource.Version.VersionCode}}{{if .ResolvedSource.Version.VersionName}} · {{.ResolvedSource.Version.VersionName}}{{end}}（{{.ResolvedSource.Version.BranchName}}）{{end}}
-				<details><summary>工程版本记录</summary><code>{{.ResolvedSource.CommitSHA}}</code></details>
+				已选来源：
+				{{if .ResolvedSource.Release}}正式发布 {{.ResolvedSource.Release.ReleaseVersion}}{{else}}方案 {{.ResolvedSource.Version.VersionCode}}{{if .ResolvedSource.Version.VersionName}} · {{.ResolvedSource.Version.VersionName}}{{end}}{{end}}
+				{{if eq .SourceType "sha"}}<div>工程变更编号：<code>{{.ResolvedSource.CommitSHA}}</code></div>{{end}}
 			</div>
 		{{end}}
 	</div>

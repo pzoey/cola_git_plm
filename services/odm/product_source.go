@@ -144,12 +144,12 @@ func CopyReleasedBOM(
 		}
 
 		items = append(items, &odm_model.BOM{
-			ProductVersionID: targetVersionID,
-			MaterialID:       line.MaterialID,
-			Quantity:         line.Quantity,
+			ProductVersionID:   targetVersionID,
+			MaterialID:         line.MaterialID,
+			Quantity:           line.Quantity,
 			EstimatedUnitPrice: line.EstimatedUnitPrice,
-			Unit:             line.Unit,
-			Remark:           line.Remark,
+			Unit:               line.Unit,
+			Remark:             line.Remark,
 		})
 	}
 
@@ -195,7 +195,7 @@ func EnsureReleaseVersionUnique(
 	versionCode string,
 ) error {
 	if productID <= 0 || versionCode == "" {
-		return fmt.Errorf("产品或版本编号无效")
+		return fmt.Errorf("产品或方案编号无效")
 	}
 
 	exists, err := db.GetEngine(ctx).
@@ -210,7 +210,7 @@ func EnsureReleaseVersionUnique(
 	}
 
 	if exists {
-		return fmt.Errorf("产品版本编号已经存在")
+		return fmt.Errorf("方案编号已经存在")
 	}
 
 	return nil
@@ -321,7 +321,7 @@ func ensureWizardSourcePermission(ctx context.Context, doer *user_model.User, so
 		return fmt.Errorf("来源正式发布记录无效")
 	}
 	if sourceVersionID < 0 || (sourceVersionID > 0 && source.Version.ID != sourceVersionID) {
-		return fmt.Errorf("正式发布记录不属于所选研发版本")
+		return fmt.Errorf("正式发布记录不属于所选方案")
 	}
 	return ensureProductRepoWritable(ctx, doer, source.Repository)
 }

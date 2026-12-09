@@ -19,13 +19,13 @@
 		</div>
 		<div class="ui attached segment odm-page-head-desc">
 			<div class="odm-change-meta odm-change-inline">
-				<span><strong>产品版本</strong>
+				<span><strong>产品方案</strong>
 					{{with .CurrentVersion}}
-						{{or .VersionName .VersionCode "未命名版本"}}
+						{{or .VersionName .VersionCode "未命名方案"}}
 						{{if and .VersionName .VersionCode (ne .VersionName .VersionCode)}}
 							<span class="odm-change-badge">{{.VersionCode}}</span>
 						{{end}}
-					{{else}}未识别版本{{end}}
+					{{else}}未识别方案{{end}}
 				</span>
 				<span>{{svg "octicon-person"}} <strong>提交人</strong> {{or .AuthorName "未记录"}}</span>
 				<span>{{svg "octicon-clock"}} <strong>提交时间</strong>
@@ -208,7 +208,7 @@
 				<h2 class="odm-panel-title" id="odm-change-trace">{{svg "octicon-git-commit"}} 追溯信息</h2>
 			</div>
 			<div class="odm-change-section odm-change-meta odm-change-trace">
-				<span>Commit SHA</span>
+				<span>工程变更编号</span>
 				<code>{{.}}</code>
 			</div>
 		</section>

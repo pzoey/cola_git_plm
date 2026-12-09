@@ -4,7 +4,7 @@
 	<div class="ui container odm-project-new-container">
 		{{template "base/alert" .}}
 		<div class="ui top attached header flex-left-right odm-page-head">
-			<h1 class="odm-page-head-title">编辑版本信息</h1>
+			<h1 class="odm-page-head-title">编辑方案</h1>
 			<div class="odm-page-head-actions">
 				<a class="odm-project-back-link" href="{{AppSubUrl}}/odm/products/{{.Product.ID}}?version_id={{.Version.ID}}&amp;tab=info">{{svg "octicon-arrow-left"}} 返回产品</a>
 			</div>
@@ -12,16 +12,16 @@
 		<div class="ui attached segment odm-page-head-desc">
 			<p class="odm-page-desc">{{.Product.ProductName}} · {{.Version.VersionCode}}</p>
 		</div>
-		<form data-ai-form-title="产品版本" class="ui form odm-project-new-form" method="post" action="{{AppSubUrl}}/odm/products/{{.Product.ID}}/versions/{{.Version.ID}}/edit">
+		<form data-ai-form-title="产品方案" class="ui form odm-project-new-form" method="post" action="{{AppSubUrl}}/odm/products/{{.Product.ID}}/versions/{{.Version.ID}}/edit">
 			{{.CsrfTokenHtml}}
 			<section class="odm-project-new-card">
-				<div class="field"><label>版本编码</label><input value="{{.Version.VersionCode}}" readonly></div>
-				<div class="field"><label>版本名称</label><input name="version_name" value="{{.Version.VersionName}}" maxlength="255"></div>
-				<div class="field"><label>版本说明</label><textarea name="description" rows="4">{{.Version.Description}}</textarea></div>
+				<div class="field"><label>方案编号</label><input value="{{.Version.VersionCode}}" readonly></div>
+				<div class="field"><label>方案名称</label><input name="version_name" value="{{.Version.VersionName}}" maxlength="255"></div>
+				<div class="field"><label>方案说明</label><textarea name="description" rows="4">{{.Version.Description}}</textarea></div>
 {{if .VersionUseSchema}}
   {{if .VersionExtSection.LoadError}}<div class="ui warning message" role="alert">部分字段暂时无法显示，请联系管理员</div>{{else}}{{template "odm/schema/form_fields" (dict "Fields" .VersionExtSection.Fields)}}{{end}}
 {{end}}</section>
-			<div class="odm-project-new-actions"><a class="ui button" href="{{AppSubUrl}}/odm/products/{{.Product.ID}}?version_id={{.Version.ID}}&amp;tab=info">取消</a><button class="ui primary button" type="submit">保存版本信息</button></div>
+			<div class="odm-project-new-actions"><a class="ui button" href="{{AppSubUrl}}/odm/products/{{.Product.ID}}?version_id={{.Version.ID}}&amp;tab=info">取消</a><button class="ui primary button" type="submit">保存方案</button></div>
 		</form>
 	</div>
 </main>

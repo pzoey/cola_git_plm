@@ -98,6 +98,11 @@ func CommitWorkspace(ctx *context.Context) {
 		return
 	}
 
+	if detail.Repository == nil {
+		ctx.NotFound()
+		return
+	}
+
 	permission, err := access_model.GetIndividualUserRepoPermission(
 		ctx, detail.Repository, ctx.Doer,
 	)

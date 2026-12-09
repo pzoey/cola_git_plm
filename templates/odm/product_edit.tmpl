@@ -28,7 +28,7 @@
         </div>
       </div>
       <div class="ui attached segment odm-page-head-desc">
-        <p class="odm-page-desc">维护产品主档的名称、分类、状态和描述，不修改产品版本或工程资料。</p>
+        <p class="odm-page-desc">维护产品主档的名称、分类、状态和描述，不修改产品方案或工程资料。</p>
       </div>
       <form class="ui form odm-edit-card" method="get" action="{{AppSubUrl}}/odm/products/{{.Product.ID}}/edit">
  {{if .CurrentVersionID}}<input type="hidden" name="version_id" value="{{.CurrentVersionID}}">{{end}}
@@ -40,7 +40,7 @@
         {{if .CurrentVersionID}}<input type="hidden" name="version_id" value="{{.CurrentVersionID}}">{{end}}
         <section class="odm-edit-card">
           <h2 class="odm-edit-section-title">基本信息</h2>
-          <p class="odm-edit-section-desc">产品编号创建后不可修改。带版本进入时，保存后返回原版本详情。</p>
+          <p class="odm-edit-section-desc">产品编号创建后不可修改。{{if .CurrentVersionID}}保存后返回原方案。{{end}}</p>
           <div class="two fields">
             <div class="field">
               <label for="odm-edit-code">产品编号</label>
@@ -67,7 +67,7 @@
               <div class="odm-edit-hint">此处沿用现有产品主档状态；正式发布仍需在产品详情的「正式发布」入口操作。</div>
               {{else}}
               <input id="odm-edit-status" value="{{.ProductStatusLabel}}" readonly>
-              <div class="odm-edit-hint">尚未建立工程仓库，当前仅可维护产品资料。</div>
+              <div class="odm-edit-hint">产品处于规划阶段。需推进时，请在详情页选择「产品开始开发」。</div>
               {{end}}
             </div>
           </div>
