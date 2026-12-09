@@ -211,20 +211,6 @@ func CommitWorkspace(ctx *context.Context) {
 		return
 	}
 
-	materials, _, err := odm_service.ListMaterialsForUser(
-		ctx,
-		ctx.Doer,
-		odm_model.MaterialListOptions{
-			Status:   "enabled",
-			Page:     1,
-			PageSize: 1000,
-		},
-	)
-	if err != nil {
-		ctx.ServerErrorAuto(err)
-		return
-	}
-
 	workspaceItems, err := buildWorkspaceChangeItems(
 		ctx,
 		changes,
@@ -247,26 +233,14 @@ func CommitWorkspace(ctx *context.Context) {
 			return
 		}
 		ctx.Data["WorkspaceBOMCost"] = cost
-		nav, _ := ctx.Data["MenuNav"].(*odm_service.Navigation)
-		if nav != nil && nav.HasPerm("odm:product:bom-edit") && nav.HasPerm("odm:product:material-add") {
-			categories, _, err := odm_service.ListCategories(ctx, odm_model.CategoryListOptions{Status: "enabled", Page: 1, PageSize: 1000})
-			if err != nil {
-				ctx.ServerErrorAuto(err)
-				return
-			}
-			ctx.Data["BOMMaterialCategories"] = categories
+		if err := loadBOMEditorMaterials(ctx); err != nil {
+			ctx.ServerErrorAuto(err)
+			return
 		}
 	}
 	ctx.Data["MaterialMeasurements"] = measurement
 	ctx.Data["BOMLines"] = bomLines
 	ctx.Data["BOMRows"], ctx.Data["BOMPager"] = paginateList(ctx, "commit_workspace", "bom_page", bomLines)
-	if workspaceTab == "bom" {
-		if err := odm_service.AttachMaterialStockSummaries(ctx, ctx.Doer, materials); err != nil {
-			ctx.ServerErrorAuto(err)
-			return
-		}
-	}
-	ctx.Data["BOMMaterials"] = materials
 
 	drafts, err := odm_service.WorkspaceMaterialDrafts(workspace)
 	if err != nil {

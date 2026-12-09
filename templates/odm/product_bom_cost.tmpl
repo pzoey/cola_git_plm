@@ -6,7 +6,7 @@
 </div>
 {{if .BOMCostRows}}
 	<div class="odm-table-wrap"><table class="ui very basic compact table">
-		<thead><tr><th>物料</th><th>用量</th><th>预估单价（CNY）</th><th>实际报价</th><th>计价来源</th><th>小计（CNY）</th><th>询价与状态</th></tr></thead>
+		<thead><tr><th>物料</th><th>用量</th><th>预估单价（CNY）</th><th>实际报价</th><th>计价来源</th><th>小计（CNY）</th><th>询价与状态</th>{{if $.PlanningBOM}}<th class="right aligned">操作</th>{{end}}</tr></thead>
 		<tbody>{{range .BOMCostRows}}
 			<tr id="odm-bom-line-{{.BOMID}}">
 				<td>
@@ -24,6 +24,9 @@
 					{{if .InquiryID}}<a href="{{AppSubUrl}}/odm/inquiries/{{.InquiryID}}?from=product&amp;product_id={{$.Product.ID}}&amp;version_id={{$.CurrentVersionID}}&amp;tab=bom">{{.InquiryCode}}</a>{{if .SupplierName}} · {{.SupplierName}}{{end}}{{end}}
 					{{if .OpenInquiryID}}<div><a href="{{AppSubUrl}}/odm/inquiries/{{.OpenInquiryID}}?from=product&amp;product_id={{$.Product.ID}}&amp;version_id={{$.CurrentVersionID}}&amp;tab=bom">{{.OpenInquiryCode}}</a> · 询价中</div>{{end}}
 				</td>
+				{{if $.PlanningBOM}}
+					<td class="right aligned">{{template "odm/bom_row_actions" (dict "Page" $ "Line" .)}}</td>
+				{{end}}
 			</tr>
 		{{end}}</tbody>
 	</table></div>

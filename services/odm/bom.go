@@ -1040,6 +1040,9 @@ func withBOMWorkspaceEdit(ctx context.Context, versionID, userID int64, expected
 	if err != nil {
 		return err
 	}
+	if !version.HasBranch() {
+		return fmt.Errorf("方案未绑定工程分支，不能通过工作区修改 BOM")
+	}
 	doer, err := user_model.GetUserByID(ctx, userID)
 	if err != nil {
 		return err

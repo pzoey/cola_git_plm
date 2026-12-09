@@ -548,6 +548,7 @@ func prepareMigrationTasks() []*migration {
 		newMigration(468, "Allow ODM products without a Git repository", v30.AllowUnboundODMProductRepository),
 		newMigration(469, "Replace obsolete ODM product team Git grants with direct collaborators", v30.RemoveODMProductTeamGrants),
 		newMigration(470, "Track pending ODM engineering repo and branch initialization", v30.AddODMEngineeringReservations),
+		newMigration(471, "Add ODM planning scheme business snapshots", v30.AddODMProductSchemeSnapshots),
 	}
 	return preparedMigrations
 }

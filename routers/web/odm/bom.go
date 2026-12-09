@@ -1,6 +1,7 @@
 package odm
 
 import (
+	"fmt"
 	"net/http"
 	"strconv"
 
@@ -19,34 +20,36 @@ func BOMCreate(ctx *context.Context) {
 		bomRedirectError(ctx, productID, versionID, err)
 		return
 	}
-	expected, err := readWorkspaceExpectation(ctx)
-	if err != nil {
-		bomRedirectError(ctx, productID, versionID, err)
-		return
-	}
-
-	input := odm_service.BOMLineInput{
-		MaterialID: ctx.FormInt64("material_id"),
-		Quantity:   ctx.FormTrim("quantity"),
-		Unit:       ctx.FormTrim("unit"),
-		Remark:     ctx.FormTrim("remark"),
-		EstimatedUnitPrice: ctx.FormTrim("estimated_unit_price"),
-	}
-
+	input := readBOMLineInput(ctx)
+	var material *odm_service.MaterialInput
 	if ctx.FormTrim("material_mode") == "new" {
 		if err := ctx.Req.ParseForm(); err != nil {
 			bomRedirectError(ctx, productID, versionID, err)
 			return
 		}
-		material := odm_service.MaterialInput{
-			MaterialCode: ctx.FormTrim("new_material_code"),
-			MaterialName: ctx.FormTrim("new_material_name"),
-			CategoryID: ctx.FormInt64("new_material_category"),
+		material = &odm_service.MaterialInput{
+			MaterialCode:  ctx.FormTrim("new_material_code"),
+			MaterialName:  ctx.FormTrim("new_material_name"),
+			CategoryID:    ctx.FormInt64("new_material_category"),
 			Specification: ctx.FormTrim("new_material_specification"),
-			Unit: input.Unit,
-			ExtForm: ctx.Req.PostForm,
+			Unit:          input.Unit,
+			ExtForm:       ctx.Req.PostForm,
 		}
-		if err := odm_service.CreateBOMLineWithNewMaterial(ctx, versionID, ctx.Doer, input, material, expected); err != nil {
+	}
+	if ctx.FormString("bom_mode") == "planning" {
+		savePlanningBOM(ctx, productID, versionID, odm_service.PlanningBOMChange{
+			Operation: odm_model.BOMOperationCreate, Line: input, NewMaterial: material,
+		}, "物料清单已更新")
+		return
+	}
+
+	expected, err := readWorkspaceExpectation(ctx)
+	if err != nil {
+		bomRedirectError(ctx, productID, versionID, err)
+		return
+	}
+	if material != nil {
+		if err := odm_service.CreateBOMLineWithNewMaterial(ctx, versionID, ctx.Doer, input, *material, expected); err != nil {
 			bomRedirectError(ctx, productID, versionID, err)
 			return
 		}
@@ -95,18 +98,17 @@ func BOMUpdate(ctx *context.Context) {
 		bomRedirectError(ctx, productID, versionID, err)
 		return
 	}
+	input := readBOMLineInput(ctx)
+	if ctx.FormString("bom_mode") == "planning" {
+		savePlanningBOM(ctx, productID, versionID, odm_service.PlanningBOMChange{
+			Operation: odm_model.BOMOperationUpdate, BOMID: bomID, Line: input,
+		}, "物料清单已更新")
+		return
+	}
 	expected, err := readWorkspaceExpectation(ctx)
 	if err != nil {
 		bomRedirectError(ctx, productID, versionID, err)
 		return
-	}
-
-	input := odm_service.BOMLineInput{
-		MaterialID: ctx.FormInt64("material_id"),
-		Quantity:   ctx.FormTrim("quantity"),
-		Unit:       ctx.FormTrim("unit"),
-		Remark:     ctx.FormTrim("remark"),
-		EstimatedUnitPrice: ctx.FormTrim("estimated_unit_price"),
 	}
 
 	if err := odm_service.UpdateBOMLineChange(
@@ -126,6 +128,12 @@ func BOMDelete(ctx *context.Context) {
 
 	if err := checkBOMVersion(ctx, productID, versionID); err != nil {
 		bomRedirectError(ctx, productID, versionID, err)
+		return
+	}
+	if ctx.FormString("bom_mode") == "planning" {
+		savePlanningBOM(ctx, productID, versionID, odm_service.PlanningBOMChange{
+			Operation: odm_model.BOMOperationDelete, BOMID: bomID,
+		}, "BOM 明细已删除")
 		return
 	}
 	expected, err := readWorkspaceExpectation(ctx)
@@ -169,6 +177,60 @@ func BOMChangeCancel(ctx *context.Context) {
 	bomRedirectSuccess(ctx, productID, versionID, "待提交变更已撤销")
 }
 
+// loadBOMEditorMaterials supplies the shared material picker on both the
+// planning detail tab and the engineering workspace.
+func loadBOMEditorMaterials(ctx *context.Context) error {
+	materials, _, err := odm_service.ListMaterialsForUser(ctx, ctx.Doer, odm_model.MaterialListOptions{
+		Status: "enabled", Page: 1, PageSize: 1000,
+	})
+	if err != nil {
+		return err
+	}
+	if err := odm_service.AttachMaterialStockSummaries(ctx, ctx.Doer, materials); err != nil {
+		return err
+	}
+	ctx.Data["BOMMaterials"] = materials
+	nav, _ := ctx.Data["MenuNav"].(*odm_service.Navigation)
+	if nav != nil && nav.HasPerm("odm:product:bom-edit") && nav.HasPerm("odm:product:material-add") {
+		categories, _, err := odm_service.ListCategories(ctx, odm_model.CategoryListOptions{Status: "enabled", Page: 1, PageSize: 1000})
+		if err != nil {
+			return err
+		}
+		ctx.Data["BOMMaterialCategories"] = categories
+	}
+	return nil
+}
+
+func readBOMLineInput(ctx *context.Context) odm_service.BOMLineInput {
+	return odm_service.BOMLineInput{
+		MaterialID:         ctx.FormInt64("material_id"),
+		Quantity:           ctx.FormTrim("quantity"),
+		Unit:               ctx.FormTrim("unit"),
+		Remark:             ctx.FormTrim("remark"),
+		EstimatedUnitPrice: ctx.FormTrim("estimated_unit_price"),
+	}
+}
+
+func savePlanningBOM(ctx *context.Context, productID, versionID int64, change odm_service.PlanningBOMChange, message string) {
+	revision, err := strconv.ParseInt(ctx.FormTrim("scheme_revision"), 10, 64)
+	if err != nil || revision < 0 {
+		ctx.Flash.Error("缺少有效的方案修订号，请刷新页面")
+		ctx.Redirect(planningBOMURL(productID, versionID))
+		return
+	}
+	change.Revision, change.Reason = revision, ctx.FormTrim("change_reason")
+	if err := odm_service.SavePlanningBOM(ctx, ctx.Doer, productID, versionID, change); err != nil {
+		ctx.Flash.Error(err.Error())
+	} else {
+		ctx.Flash.Success(message)
+	}
+	ctx.Redirect(planningBOMURL(productID, versionID))
+}
+
+func planningBOMURL(productID, versionID int64) string {
+	return fmt.Sprintf("%s/odm/products/%d?version_id=%d&tab=bom", setting.AppSubURL, productID, versionID)
+}
+
 func checkBOMVersion(
 	ctx *context.Context,
 	productID int64,
@@ -204,6 +266,11 @@ func bomRedirectError(
 	versionID int64,
 	err error,
 ) {
+	if ctx.FormString("bom_mode") == "planning" {
+		ctx.Flash.Error(err.Error())
+		ctx.Redirect(planningBOMURL(productID, versionID))
+		return
+	}
 	ctx.Flash.Error(err.Error(), true)
 	ctx.Redirect(bomURL(productID, versionID))
 }

@@ -219,6 +219,9 @@ func createProduct(ctx context.Context, doer *user_model.User, input ProductInpu
 		if err := odm_model.CreateProductVersion(txCtx, scheme); err != nil {
 			return err
 		}
+		if err := recordSchemeSnapshot(txCtx, scheme, doer.ID, "create_scheme", "创建初始草稿方案", nil); err != nil {
+			return err
+		}
 		if leadID > 0 {
 			return bindLeadProductInTx(txCtx, doer, leadID, product.ID)
 		}

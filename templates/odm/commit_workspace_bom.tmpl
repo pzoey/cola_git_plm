@@ -72,31 +72,7 @@
 						</td>
 						<td class="right aligned">
 							{{if not $line.PendingOperation}}
-								{{if $.MenuNav.HasPerm "odm:product:bom-edit"}}<div class="odm-workspace-bom-row-actions">
-									<button type="button" class="ui mini basic button"
-										data-action="bom-update"
-										data-bom-id="{{$line.BOMID}}"
-										data-material-id="{{$line.MaterialID}}"
-										data-material-code="{{$line.MaterialCode}}"
-										data-material-name="{{$line.MaterialName}}"
-										data-quantity="{{$line.Quantity}}"
-										data-unit="{{$line.Unit}}"
-										data-unit-label="{{or (index $.MaterialMeasurements.UnitLabels $line.Unit) $line.Unit}}"
-										data-remark="{{$line.Remark}}"
-										data-estimated-unit-price="{{$line.EstimatedUnitPrice}}">
-										{{svg "octicon-pencil"}} 修改
-									</button>
-									<form method="post"
-										action="{{AppSubUrl}}/odm/products/{{$.Product.ID}}/bom/{{$line.BOMID}}/delete"
-										data-confirm="确定暂存删除该 BOM 明细吗？">
-										{{$.CsrfTokenHtml}}
-										<input type="hidden" name="version_id" value="{{$.CurrentVersion.ID}}">
-										<input type="hidden" name="workspace_uuid" value="{{$.Workspace.WorkspaceUUID}}">
-										<input type="hidden" name="workspace_id" value="{{$.Workspace.ID}}">
-										<input type="hidden" name="workspace_revision" value="{{$.Workspace.WorkspaceRevision}}">
-										<button type="submit" class="ui mini basic red button">{{svg "octicon-trash"}} 删除</button>
-									</form>
-								</div>{{end}}
+								{{template "odm/bom_row_actions" (dict "Page" $ "Line" $line)}}
 							{{else}}
 								<a href="#workspace-change-list">查看变更</a>
 							{{end}}
@@ -117,20 +93,62 @@
 
 </div>
 
+{{template "odm/bom_editor" .}}
+{{end}}
+
+{{define "odm/bom_row_actions"}}
+{{$p := .Page}}{{$line := .Line}}
+{{if $p.MenuNav.HasPerm "odm:product:bom-edit"}}
+<div class="odm-workspace-bom-row-actions">
+	<button type="button" class="ui mini basic button"
+		data-action="bom-update"
+		data-bom-id="{{$line.BOMID}}"
+		data-material-id="{{$line.MaterialID}}"
+		data-material-code="{{$line.MaterialCode}}"
+		data-material-name="{{$line.MaterialName}}"
+		data-quantity="{{$line.Quantity}}"
+		data-unit="{{$line.Unit}}"
+		data-unit-label="{{or (index $p.MaterialMeasurements.UnitLabels $line.Unit) $line.Unit}}"
+		data-remark="{{$line.Remark}}"
+		data-estimated-unit-price="{{$line.EstimatedUnitPrice}}">
+		{{svg "octicon-pencil"}} 修改
+	</button>
+	<form method="post" action="{{AppSubUrl}}/odm/products/{{$p.Product.ID}}/bom/{{$line.BOMID}}/delete"
+		{{if $p.PlanningBOM}}data-odm-confirm="确定删除该 BOM 明细并记录历史？"{{else}}data-confirm="确定暂存删除该 BOM 明细吗？"{{end}}>
+		{{$p.CsrfTokenHtml}}
+		<input type="hidden" name="version_id" value="{{$p.CurrentVersion.ID}}">
+		{{template "odm/bom_edit_expectation" $p}}
+		<button type="submit" class="ui mini basic red button">{{svg "octicon-trash"}} 删除</button>
+	</form>
+</div>
+{{end}}
+{{end}}
+
+{{define "odm/bom_edit_expectation"}}
+	{{if .PlanningBOM}}
+		<input type="hidden" name="bom_mode" value="planning">
+		<input type="hidden" name="scheme_revision" value="{{.CurrentVersion.CoordinationRevision}}">
+	{{else}}
+		<input type="hidden" name="workspace_uuid" value="{{.Workspace.WorkspaceUUID}}">
+		<input type="hidden" name="workspace_id" value="{{.Workspace.ID}}">
+		<input type="hidden" name="workspace_revision" value="{{.Workspace.WorkspaceRevision}}">
+	{{end}}
+{{end}}
+
+{{define "odm/bom_editor"}}
+
 <!-- BOM 编辑弹窗 -->
 {{if $.MenuNav.HasPerm "odm:product:bom-edit"}}<dialog id="bom-editor-modal" class="modal-dialog odm-workspace-bom-dialog">
 	<div class="header" id="bom-editor-title">新增 BOM 物料</div>
 
 	<div class="content">
-		<p class="odm-workspace-bom-note">保存后可在待提交变更清单中核对或撤销。</p>
+		<p class="odm-workspace-bom-note">{{if .PlanningBOM}}保存后立即更新草稿 BOM，并留存变更快照。{{else}}保存后可在待提交变更清单中核对或撤销。{{end}}</p>
 		<form class="ui form" id="bom-editor-form" method="post"
 			action="{{AppSubUrl}}/odm/products/{{.Product.ID}}/bom/create">
 
 			{{.CsrfTokenHtml}}
 			<input type="hidden" name="version_id" value="{{.CurrentVersion.ID}}">
-			<input type="hidden" name="workspace_uuid" value="{{.Workspace.WorkspaceUUID}}">
-			<input type="hidden" name="workspace_id" value="{{.Workspace.ID}}">
-			<input type="hidden" name="workspace_revision" value="{{.Workspace.WorkspaceRevision}}">
+			{{template "odm/bom_edit_expectation" .}}
 			<input type="hidden" name="material_id" id="bom-material-id">
 			<input type="hidden" name="material_mode" id="bom-material-mode" value="existing">
 
@@ -145,10 +163,10 @@
 				</div>
 			</div>
 
-			{{if .BOMMaterialCategories}}
+			{{if and .BOMMaterialCategories ($.MenuNav.HasPerm "odm:product:material-add")}}
 			<p><button class="ui basic button" type="button" data-action="bom-switch-material-mode">新建物料</button></p>
 			<fieldset id="bom-new-material" hidden disabled>
-				<p class="odm-workspace-bom-note">保存后物料直接入库，状态为「未询价」，不走审核。BOM 明细仍先暂存。物料的基础单位使用本次 BOM 计量单位。</p>
+				<p class="odm-workspace-bom-note">保存后物料直接入库，状态为「未询价」，不走审核。{{if not .PlanningBOM}}BOM 明细仍先暂存。{{end}}物料的基础单位使用本次 BOM 计量单位。</p>
 				<div class="two fields">
 					<div class="required field"><label for="bom-new-material-code">物料编码</label><input id="bom-new-material-code" name="new_material_code" maxlength="100" required></div>
 					<div class="required field"><label for="bom-new-material-name">物料名称</label><input id="bom-new-material-name" name="new_material_name" maxlength="255" required></div>
@@ -181,13 +199,19 @@
 				<label for="bom-remark">备注</label>
 				<textarea name="remark" id="bom-remark" rows="2"></textarea>
 			</div>
+			{{if .PlanningBOM}}
+				<div class="field">
+					<label for="bom-change-reason">变更说明</label>
+					<input name="change_reason" id="bom-change-reason" maxlength="500" placeholder="可选">
+				</div>
+			{{end}}
 		</form>
 	</div>
 
 	<div class="actions">
 		<button type="button" class="ui cancel button">取消</button>
 		<button type="button" class="ui primary button" data-action="bom-save">
-			暂存变更
+			{{if .PlanningBOM}}保存到 BOM{{else}}暂存变更{{end}}
 		</button>
 	</div>
 </dialog>{{end}}

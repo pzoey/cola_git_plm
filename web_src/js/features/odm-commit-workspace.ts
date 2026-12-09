@@ -3,9 +3,9 @@ import {showModal, hideModal} from '../modules/modal.ts';
 
 export function initODMCommitWorkspace(): void {
   const changeList = document.getElementById('workspace-change-list');
-  if (!changeList) return;
 
   const bomWorkspace = document.getElementById('odm-bom-workspace');
+  if (!changeList && !bomWorkspace) return;
   const editor = document.getElementById('bom-editor-modal') as HTMLDialogElement | null;
   const picker = document.getElementById('bom-material-picker') as HTMLDialogElement | null;
   const form = document.getElementById('bom-editor-form') as HTMLFormElement | null;
@@ -27,17 +27,19 @@ export function initODMCommitWorkspace(): void {
   const search = document.getElementById('bom-material-search') as HTMLInputElement | null;
 
   // 文件和 BOM 操作统一处理确认。
-  document.addEventListener('submit', (event: SubmitEvent) => {
-    const target = event.target;
-    if (!(target instanceof HTMLFormElement)) return;
+  if (changeList) {
+    document.addEventListener('submit', (event: SubmitEvent) => {
+      const target = event.target;
+      if (!(target instanceof HTMLFormElement)) return;
 
-    const message = target.getAttribute('data-confirm');
-    if (message && !window.confirm(message)) {
-      event.preventDefault();
-    }
-  });
+      const message = target.getAttribute('data-confirm');
+      if (message && !window.confirm(message)) {
+        event.preventDefault();
+      }
+    });
+  }
 
-  // 当前为工程资料 Tab 时，不需要初始化 BOM 交互。
+  // 产品详情的草稿 BOM 和工程工作区共用编辑器。
   if (!bomWorkspace || !editor || !picker || !form || !title ||
       !materialID || !materialDisplay || !quantity || !unit || !remark || !search || !estimatedPrice || !materialMode || !existingMaterial) {
     return;

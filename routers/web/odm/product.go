@@ -187,12 +187,17 @@ func ProductDetail(ctx *context.Context) {
 			}
 		}
 		if activeTab == "changes" && canUsePlanTeam {
-			history, err := odm_service.ProductWorkspaceHistory(ctx, ctx.Doer, currentVersion.ID)
-			if err != nil {
-				ctx.ServerErrorAuto(err)
+			if !loadProductSchemeHistory(ctx, currentVersion.ID, pageSize) {
 				return
 			}
-			ctx.Data["WorkspaceHistory"], detailPager = paginateList(ctx, "product_detail", "page", history)
+			if ctx.Data["SchemeSnapshot"] == nil {
+				history, err := odm_service.ProductWorkspaceHistory(ctx, ctx.Doer, currentVersion.ID)
+				if err != nil {
+					ctx.ServerErrorAuto(err)
+					return
+				}
+				ctx.Data["WorkspaceHistory"], detailPager = paginateList(ctx, "product_detail", "page", history)
+			}
 		}
 		if activeTab == "bom" || activeTab == "releases" {
 			measurement, err := odm_service.MaterialMeasurementOptions(ctx, "", "")
@@ -210,6 +215,16 @@ func ProductDetail(ctx *context.Context) {
 				ctx.Data["VersionCost"] = cost
 				if activeTab == "bom" {
 					ctx.Data["BOMCostRows"], detailPager = paginateList(ctx, "product_detail", "page", cost.Lines)
+					nav, _ := ctx.Data["MenuNav"].(*odm_service.Navigation)
+					ctx.Data["PlanningBOMLocked"] = !currentVersion.HasBranch() && currentVersion.VersionStatus == odm_model.ProductVersionStatusConfirmed
+					if nav != nil && nav.HasPerm("odm:product:bom-edit") && odm_service.CanEditPlanningBOM(&currentVersion.ProductVersion) {
+						ctx.Data["PlanningBOM"] = true
+						ctx.Data["MaterialMeasurements"] = measurement
+						if err := loadBOMEditorMaterials(ctx); err != nil {
+							ctx.ServerErrorAuto(err)
+							return
+						}
+					}
 				}
 			}
 		}

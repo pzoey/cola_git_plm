@@ -1,0 +1,45 @@
+{{$base := printf "%s/odm/products/%d?tab=changes&version_id=%d" AppSubUrl .Product.ID .CurrentVersionID}}
+{{with .SchemeSnapshot}}
+	<a class="odm-more-link" href="{{$base}}">{{svg "octicon-arrow-left"}} 返回变更记录</a>
+	<h4 class="ui dividing header">{{.Description}}</h4>
+	<div class="odm-detail-meta"><span>{{.Author}}</span><span>{{DateUtils.AbsoluteShort .CreatedAt}}</span></div>
+	{{with .After}}
+		<h5 class="ui dividing header">变更后</h5>
+		{{template "odm/product_scheme_snapshot_state" .}}
+	{{end}}
+	{{with .Before}}
+		<h5 class="ui dividing header">变更前</h5>
+		{{template "odm/product_scheme_snapshot_state" .}}
+	{{end}}
+{{else}}
+	{{if .SchemeHistory}}
+		<h4 class="ui dividing header">方案历史</h4>
+		<div class="odm-table-wrap"><table class="ui very basic compact table">
+			<thead><tr><th scope="col">变更说明</th><th scope="col">操作者</th><th scope="col">时间</th></tr></thead>
+			<tbody>{{range .SchemeHistory}}<tr>
+				<td><a href="{{$base}}&amp;snapshot_id={{.ID}}">{{.Description}}</a></td>
+				<td>{{.Author}}</td><td>{{DateUtils.AbsoluteShort .CreatedAt}}</td>
+			</tr>{{end}}</tbody>
+		</table></div>
+		{{template "odm/components/list_pagination" (dict "Pager" .SchemeHistoryPager "Label" "方案历史分页")}}
+	{{end}}
+{{end}}
+
+{{define "odm/product_scheme_snapshot_state"}}
+	<div class="odm-detail-meta">
+		<span>方案：{{or .VersionName .VersionCode}}{{if and .VersionName (ne .VersionName .VersionCode)}}（{{.VersionCode}}）{{end}}</span>
+		<span>状态：{{if eq .Status "draft"}}草稿{{else if eq .Status "discussing"}}沟通中{{else if eq .Status "confirmed"}}已确认{{else}}{{.Status}}{{end}}</span>
+		<span>字段版本：{{.SchemaVersion}}</span>
+	</div>
+	{{if .Description}}<p>{{.Description}}</p>{{end}}
+	{{if .ExtJSON}}<details><summary>扩展字段原始值</summary><pre class="code-view">{{.ExtJSON}}</pre></details>{{end}}
+	{{if .BOM}}
+		<div class="odm-table-wrap"><table class="ui very basic compact table">
+			<thead><tr><th scope="col">物料</th><th scope="col">用量</th><th scope="col">单位</th><th scope="col">预估单价（CNY）</th><th scope="col">备注</th></tr></thead>
+			<tbody>{{range .BOM}}<tr>
+				<td>{{if or .MaterialCode .MaterialName}}{{.MaterialCode}} {{.MaterialName}}{{else}}物料 #{{.MaterialID}}{{end}}</td>
+				<td>{{.Quantity}}</td><td>{{.Unit}}</td><td>{{or .EstimatedUnitPrice "—"}}</td><td>{{or .Remark "—"}}</td>
+			</tr>{{end}}</tbody>
+		</table></div>
+	{{else}}<p class="text grey">此时没有 BOM 明细。</p>{{end}}
+{{end}}

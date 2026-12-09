@@ -63,7 +63,7 @@
 								<h3 class="odm-panel-title">方案资料</h3>
 								<div class="tw-flex tw-flex-wrap tw-gap-2">
 									{{if and $.SchemeCanConfirm ($.MenuNav.HasPerm "odm:product:confirm-scheme")}}
-										<form method="post" action="{{$base}}/versions/{{.ID}}/confirm" data-odm-confirm="确认此方案？这一步不创建分支。">
+										<form method="post" action="{{$base}}/versions/{{.ID}}/confirm" data-odm-confirm="确认此方案并锁定物料清单？这一步不创建分支。">
 											{{$.CsrfTokenHtml}}
 											<button class="ui small basic button" type="submit">确认方案</button>
 										</form>
@@ -226,14 +226,25 @@
 
 				{{if eq .ActiveTab "bom"}}
 					<section class="ui bottom attached segment">
-						<div class="odm-panel-header">
-							<h3 class="odm-panel-title">物料清单</h3>
-							<div class="tw-flex tw-flex-wrap tw-gap-2">
-								{{if and .EngineeringBranchReady .CanWriteVersion .CanWriteCode ($.MenuNav.HasPerm "odm:product:material-add")}}<a class="ui small basic button" href="{{$base}}/materials/new?version_id={{.CurrentVersionID}}">添加物料</a>{{end}}
-								{{if and .EngineeringBranchReady .CanWriteVersion .CanWriteCode ($.MenuNav.HasPerm "odm:product:inquiry-add")}}<a class="ui small basic button" href="{{$base}}/inquiries/new?version_id={{.CurrentVersionID}}">发起询价</a>{{end}}
+						<div{{if .PlanningBOM}} id="odm-bom-workspace"
+							data-create-url="{{$base}}/bom/create"
+							data-update-url="{{$base}}/bom/{bom_id}/update"
+							data-material-fields-url="{{$base}}/bom/material-fields"{{end}}>
+							<div class="odm-panel-header">
+								<h3 class="odm-panel-title">物料清单</h3>
+								<div class="tw-flex tw-flex-wrap tw-gap-2">
+									{{if and .PlanningBOM ($.MenuNav.HasPerm "odm:product:bom-edit")}}
+										<button type="button" class="ui small primary button" data-action="bom-create">{{svg "octicon-plus"}} 新增物料</button>
+									{{end}}
+									{{if and .EngineeringBranchReady .CanWriteVersion .CanWriteCode ($.MenuNav.HasPerm "odm:product:material-add")}}<a class="ui small basic button" href="{{$base}}/materials/new?version_id={{.CurrentVersionID}}">添加物料</a>{{end}}
+									{{if and .EngineeringBranchReady .CanWriteVersion .CanWriteCode ($.MenuNav.HasPerm "odm:product:inquiry-add")}}<a class="ui small basic button" href="{{$base}}/inquiries/new?version_id={{.CurrentVersionID}}">发起询价</a>{{end}}
+								</div>
 							</div>
+							{{if .PlanningBOM}}<p class="text grey">草稿可直接维护物料清单，确认方案时锁定。</p>{{end}}
+							{{if .PlanningBOMLocked}}<p class="text grey">方案已确认，物料清单已锁定。开工后请通过工程变更修改。</p>{{end}}
+							{{if .VersionCost}}{{template "odm/product_bom_cost" .}}{{else if .CurrentVersion}}<p class="text grey">当前账号无权查看方案的物料和成本</p>{{else}}<p class="text grey">暂无方案</p>{{end}}
 						</div>
-						{{if .VersionCost}}{{template "odm/product_bom_cost" .}}{{else if .CurrentVersion}}<p class="text grey">当前账号无权查看方案的物料和成本</p>{{else}}<p class="text grey">暂无方案</p>{{end}}
+						{{if .PlanningBOM}}{{template "odm/bom_editor" .}}{{end}}
 					</section>
 				{{end}}
 
@@ -243,16 +254,20 @@
 							<h3 class="odm-panel-title">变更记录</h3>
 							{{if and .EngineeringBranchReady .CanWriteVersion .CanReadCode}}<a class="odm-more-link" href="{{$base}}/changes?version_id={{.CurrentVersionID}}">早期工程记录 {{svg "octicon-arrow-right"}}</a>{{end}}
 						</div>
-						{{if .WorkspaceHistory}}
-							<div class="odm-table-wrap"><table class="ui very basic compact table">
-								<thead><tr><th>编号</th><th>说明</th><th>状态</th><th>创建人</th><th>时间</th></tr></thead>
-								<tbody>{{range .WorkspaceHistory}}<tr>
-									<td><a href="{{$base}}/workspaces/{{.Workspace.ID}}?version_id={{$.CurrentVersionID}}">{{.Code}}</a></td>
-									<td>{{.Description}}</td><td>{{.StatusLabel}}</td><td>{{.Author}}</td><td>{{DateUtils.AbsoluteShort .CreatedAt}}</td>
-								</tr>{{end}}</tbody>
-							</table></div>
-						{{else}}<p class="text grey">暂无可查看的变更记录</p>{{end}}
-						{{template "odm/components/list_pagination" (dict "Pager" .ListPager "Label" "变更记录分页")}}
+						{{template "odm/product_scheme_history" .}}
+						{{if not .SchemeSnapshot}}
+							{{if .WorkspaceHistory}}
+								<h4 class="ui dividing header">工程工作区</h4>
+								<div class="odm-table-wrap"><table class="ui very basic compact table">
+									<thead><tr><th>编号</th><th>说明</th><th>状态</th><th>创建人</th><th>时间</th></tr></thead>
+									<tbody>{{range .WorkspaceHistory}}<tr>
+										<td><a href="{{$base}}/workspaces/{{.Workspace.ID}}?version_id={{$.CurrentVersionID}}">{{.Code}}</a></td>
+										<td>{{.Description}}</td><td>{{.StatusLabel}}</td><td>{{.Author}}</td><td>{{DateUtils.AbsoluteShort .CreatedAt}}</td>
+									</tr>{{end}}</tbody>
+								</table></div>
+							{{else if not .SchemeHistory}}<p class="text grey">暂无可查看的变更记录</p>{{end}}
+							{{if .WorkspaceHistory}}{{template "odm/components/list_pagination" (dict "Pager" .ListPager "Label" "工程工作区分页")}}{{end}}
+						{{end}}
 					</section>
 				{{end}}
                 {{if eq .ActiveTab "releases"}}

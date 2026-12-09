@@ -259,22 +259,32 @@ func ConfirmProductScheme(ctx context.Context, doer *user_model.User, productID,
 		return err
 	}
 	defer unlock()
-	scheme, err := loadEngineeringScheme(ctx, doer, productID, schemeID, SchemeConfirmPermission)
-	if err != nil {
+	if _, err := loadEngineeringScheme(ctx, doer, productID, schemeID, SchemeConfirmPermission); err != nil {
 		return err
 	}
-	if scheme.VersionStatus == odm_model.ProductVersionStatusConfirmed && !scheme.HasBranch() {
-		return nil
-	}
-	n, err := db.GetEngine(ctx).ID(schemeID).
-		Where("product_id = ? AND branch_id = 0 AND branch_name = ? AND version_status IN (?, ?)", productID, "",
-			odm_model.ProductVersionStatusDraft, odm_model.ProductVersionStatusDiscussing).
-		Cols("version_status").Update(&odm_model.ProductVersion{VersionStatus: odm_model.ProductVersionStatusConfirmed})
+	err = odm_model.WithProductVersionCoordination(ctx, schemeID, func(tx context.Context, scheme *odm_model.ProductVersion) error {
+		if scheme.ProductID == productID && isUnboundScheme(scheme) && scheme.VersionStatus == odm_model.ProductVersionStatusConfirmed {
+			return nil
+		}
+		if scheme.ProductID != productID || !CanEditPlanningBOM(scheme) {
+			return fmt.Errorf("只有未绑定分支的草稿或沟通中的方案可以确认")
+		}
+		before, err := schemeState(tx, scheme)
+		if err != nil {
+			return err
+		}
+		scheme.VersionStatus = odm_model.ProductVersionStatusConfirmed
+		n, err := db.GetEngine(tx).ID(schemeID).Cols("version_status").Update(scheme)
+		if err != nil {
+			return err
+		}
+		if n != 1 {
+			return fmt.Errorf("方案已被其他操作更新，请刷新再试")
+		}
+		return recordSchemeSnapshot(tx, scheme, doer.ID, "confirm", "确认方案并锁定前期 BOM", before)
+	})
 	if err != nil {
 		return err
-	}
-	if n != 1 {
-		return fmt.Errorf("只有未绑定分支的草稿或沟通中的方案可以确认")
 	}
 	log.Info("ODM product %d scheme %d was confirmed by user %d", productID, schemeID, doer.ID)
 	return nil

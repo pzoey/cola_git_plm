@@ -141,7 +141,7 @@ func CreateProductVersionFromRelease(
 			return err
 		}
 
-		return nil
+		return recordSchemeSnapshot(txCtx, version, doer.ID, "create_scheme", "创建草稿方案并继承来源 BOM", nil)
 	})
 	if err != nil {
 		return nil, fmt.Errorf("保存草稿方案及来源物料清单失败: %w", err)
