@@ -1134,6 +1134,10 @@ func ProductStatusLabel(status string) string {
 		return "规划中"
 	case odm_model.ProductVersionStatusDraft:
 		return "草稿"
+	case odm_model.ProductVersionStatusDiscussing:
+		return "沟通中"
+	case odm_model.ProductVersionStatusConfirmed:
+		return "已确认"
 	case "development":
 		return "开发中"
 	case "released":

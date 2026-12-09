@@ -23,8 +23,8 @@
    <a class="odm-wizard-mode-card {{if eq .WizardMode "upgrade"}}is-selected{{end}}" href="{{AppSubUrl}}/odm/products/new?mode=upgrade" {{if eq .WizardMode "upgrade"}}aria-current="step"{{end}}>
     <span class="odm-wizard-mode-icon">{{svg "octicon-git-branch" 24}}</span>
     <span class="odm-wizard-mode-heading">升级现有产品</span>
-    <span class="odm-wizard-mode-copy">选择已有产品和来源（正式发布、配置分支或提交），在原产品下建立新版本。</span>
-    <span class="odm-wizard-mode-result">结果：原产品 + 新版本</span>
+    <span class="odm-wizard-mode-copy">选择已有产品和来源（正式发布、配置分支或提交），在原产品下保存草稿方案。</span>
+    <span class="odm-wizard-mode-result">结果：原产品 + 草稿方案</span>
     <span class="odm-wizard-mode-action">选择需要升级的产品 {{svg "octicon-arrow-right"}}</span>
    </a>
    <a class="odm-wizard-mode-card {{if eq .WizardMode "derive"}}is-selected{{end}}" href="{{AppSubUrl}}/odm/products/new?mode=derive" {{if eq .WizardMode "derive"}}aria-current="step"{{end}}>

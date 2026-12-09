@@ -14,7 +14,12 @@ import (
 	"xorm.io/builder"
 )
 
-const ProductVersionStatusDraft = "draft"
+const (
+	ProductVersionStatusDraft       = "draft"
+	ProductVersionStatusDiscussing  = "discussing"
+	ProductVersionStatusConfirmed   = "confirmed"
+	ProductVersionStatusDevelopment = "development"
+)
 
 type ProductVersion struct {
 	ID int64 `xorm:"pk autoincr"`
@@ -24,6 +29,10 @@ type ProductVersion struct {
 	// A scheme without a Git branch has both an empty name and a zero ID.
 	BranchName string `xorm:"VARCHAR(255) NOT NULL"`
 	BranchID   int64  `xorm:"NOT NULL"`
+
+	// A later engineering scheme reserves its branch baseline before writing Git.
+	PendingBranchBaseSHA  string `xorm:"VARCHAR(64) NOT NULL DEFAULT ''"`
+	PendingBranchSourceID int64  `xorm:"NOT NULL DEFAULT 0"`
 
 	VersionCode string `xorm:"VARCHAR(100) NOT NULL"`
 	VersionName string `xorm:"VARCHAR(255)"`

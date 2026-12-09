@@ -188,6 +188,8 @@ var highRiskButtonPerms = map[string]bool{
 	"odm:project:owner-change":    true,
 	"odm:admin_users:resign":      true,
 	"odm:product:release-approve": true,
+	ProductDevelopmentPermission:  true,
+	SchemeDevelopmentPermission:   true,
 	"odm:material:album-delete":   true,
 	"odm:customer:status":         true,
 	"odm:customer:delete":         true,

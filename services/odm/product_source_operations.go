@@ -52,9 +52,9 @@ type DeriveProductInput struct {
 	VersionDescription string
 }
 
-// CreateProductVersionFromRelease creates a new development version
-// from a published release, a readable configuration branch, or a
-// verified commit SHA in the same product repository.
+// CreateProductVersionFromRelease records a draft scheme and copies its source
+// BOM. Keep the exact selected engineering baseline for the later start action;
+// drafting does not create a Git branch or immediately start engineering.
 func CreateProductVersionFromRelease(
 	ctx context.Context,
 	doer *user_model.User,
@@ -112,26 +112,11 @@ func CreateProductVersionFromRelease(
 		return nil, err
 	}
 
-	branchName := "odm/" + input.VersionCode
-
-	branch, err := createProductBranchFromCommit(
-		ctx,
-		doer,
-		source.Repository,
-		source.CommitSHA,
-		branchName,
-	)
-	if err != nil {
-		return nil, err
-	}
-
 	version := &odm_model.ProductVersion{
 		ProductID:       source.Product.ID,
-		BranchID:        branch.ID,
-		BranchName:      branchName,
 		VersionCode:     input.VersionCode,
 		VersionName:     input.VersionName,
-		VersionStatus:   "development",
+		VersionStatus:   odm_model.ProductVersionStatusDraft,
 		Description:     input.Description,
 		CreatedBy:       doer.ID,
 		SourceReleaseID: source.SourceReleaseID,
@@ -159,11 +144,7 @@ func CreateProductVersionFromRelease(
 		return nil
 	})
 	if err != nil {
-		return nil, cleanupCreatedProductBranch(ctx, doer, source.Repository, branchName, err)
-	}
-
-	if syncErr := SyncProductGitAccess(ctx, source.Product.ID); syncErr != nil {
-		return version, fmt.Errorf("研发版本 %s（ID=%d）已创建，但Git 工程权限同步失败，请联系管理员重试，勿重复创建: %w", version.VersionCode, version.ID, syncErr)
+		return nil, fmt.Errorf("保存草稿方案及来源物料清单失败: %w", err)
 	}
 
 	return version, nil

@@ -353,7 +353,7 @@ func renderProductEvolution(ctx *context.Context, productID int64, mode string, 
 	}
 	ctx.Data["Title"] = "升级现有产品"
 	ctx.Data["WizardTitle"] = "升级现有产品"
-	ctx.Data["WizardDescription"] = "以来源正式发布、已有配置分支或指定提交为基线，在原产品下创建新的并行配置版本。"
+	ctx.Data["WizardDescription"] = "从正式发布、已有分支或指定提交选定基线，在原产品下创建草稿方案；不立即建分支。"
 	if mode == "derive" {
 		ctx.Data["Title"] = "派生新产品"
 		ctx.Data["WizardTitle"] = "派生新产品"
@@ -400,7 +400,7 @@ func ProductVersionFromReleaseCreate(ctx *context.Context) {
 		if err != nil {
 			ctx.Flash.Error(err.Error())
 		} else {
-			ctx.Flash.Success("配置版本创建成功。")
+			ctx.Flash.Success("草稿方案已创建，尚未建立工程分支。")
 		}
 		ctx.Redirect(setting.AppSubURL + fmt.Sprintf("/odm/products/%d?version_id=%d", version.ProductID, version.ID))
 		return

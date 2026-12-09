@@ -14,13 +14,19 @@ import (
 	"xorm.io/builder"
 )
 
-const ProductStatusPlanning = "planning"
+const (
+	ProductStatusPlanning    = "planning"
+	ProductStatusDevelopment = "development"
+)
 
 type Product struct {
 	ID int64 `xorm:"pk autoincr"`
 
 	// An unbound repository is NULL in the database and zero in Go.
 	RepoID int64 `xorm:"NULL UNIQUE"`
+
+	// A repository reserved during engineering setup is not yet a business binding.
+	PendingRepoID int64 `xorm:"NOT NULL DEFAULT 0"`
 
 	ProductCode string `xorm:"VARCHAR(100) NOT NULL UNIQUE"`
 	ProductName string `xorm:"VARCHAR(255) NOT NULL"`

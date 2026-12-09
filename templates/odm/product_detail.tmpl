@@ -10,6 +10,13 @@
 		<div class="ui top attached header flex-left-right odm-page-head">
 			<h1 class="odm-page-head-title">{{.Product.ProductName}}</h1>
 			<div class="odm-page-head-actions">
+				{{if and .ProductCanStartDevelopment ($.MenuNav.HasPerm "odm:product:start-development")}}
+					<form method="post" action="{{AppSubUrl}}/odm/products/{{.Product.ID}}/start-development" class="tw-inline-block" data-odm-confirm="开始产品开发并创建工程仓库？方案分支将在方案开始开发时绑定。">
+						{{.CsrfTokenHtml}}
+						<input type="hidden" name="version_id" value="{{.CurrentVersionID}}">
+						<button class="ui small primary button" type="submit">产品开始开发</button>
+					</form>
+				{{end}}
 				{{if $.MenuNav.HasPerm "odm:product:edit"}}<a class="ui small button" href="{{AppSubUrl}}/odm/products/{{.Product.ID}}/edit{{if .CurrentVersionID}}?version_id={{.CurrentVersionID}}{{end}}">编辑产品</a>{{end}}
 				<a class="odm-project-back-link" href="{{AppSubUrl}}/odm/products">{{svg "octicon-arrow-left"}} 返回产品库</a>
 			</div>
@@ -29,7 +36,7 @@
 			{{end}}
 			<div class="tw-flex tw-flex-wrap tw-items-center tw-justify-between tw-gap-2 tw-mt-2">
 				<div>当前方案 <strong>{{with .CurrentVersion}}{{or .VersionName .VersionCode}}{{else}}暂无方案{{end}}</strong></div>
-				{{if and .CurrentVersion .CanWriteVersion .CanWriteCode}}
+				{{if and .CurrentVersion .EngineeringBranchReady .CanWriteVersion .CanWriteCode}}
 					<a class="ui small primary button" href="{{AppSubUrl}}/odm/products/{{.Product.ID}}/workspace?version_id={{.CurrentVersionID}}{{if eq .ActiveTab "bom"}}&amp;tab=bom{{end}}">工程变更</a>
 				{{end}}
 			</div>
@@ -55,11 +62,39 @@
 							<div class="odm-panel-header">
 								<h3 class="odm-panel-title">方案资料</h3>
 								<div class="tw-flex tw-flex-wrap tw-gap-2">
+									{{if and $.SchemeCanConfirm ($.MenuNav.HasPerm "odm:product:confirm-scheme")}}
+										<form method="post" action="{{$base}}/versions/{{.ID}}/confirm" data-odm-confirm="确认此方案？这一步不创建分支。">
+											{{$.CsrfTokenHtml}}
+											<button class="ui small basic button" type="submit">确认方案</button>
+										</form>
+									{{end}}
+									{{if and $.SchemeCanStartDevelopment ($.MenuNav.HasPerm "odm:product:start-scheme-development")}}
+										{{if or (not $.EngineeringRequiresSource) $.EngineeringSourcePlans .PendingBranchBaseSHA .SourceCommitSHA}}
+											<form method="post" action="{{$base}}/versions/{{.ID}}/start-development" class="ui form tw-flex tw-flex-wrap tw-items-center tw-gap-2" data-odm-confirm="绑定工程分支并开始方案开发？">
+												{{$.CsrfTokenHtml}}
+												{{if and .SourceCommitSHA (not .PendingBranchBaseSHA)}}
+													<span class="text grey">使用建档时选定的工程基线</span>
+												{{else if and $.EngineeringRequiresSource (not .PendingBranchBaseSHA)}}
+													<label class="tw-sr-only" for="odm-engineering-source">选择来源方案</label>
+													<select id="odm-engineering-source" name="source_version_id" required>
+														<option value="">选择来源方案</option>
+														{{range $.EngineeringSourcePlans}}<option value="{{.ID}}">{{or .VersionName .VersionCode}}</option>{{end}}
+													</select>
+												{{end}}
+												<button class="ui small primary button" type="submit">{{if .PendingBranchBaseSHA}}重试绑定工程分支{{else}}方案开始开发{{end}}</button>
+											</form>
+										{{else}}
+											<span class="text grey">没有可用的来源方案</span>
+										{{end}}
+									{{end}}
 									{{if and $.CanWriteVersion ($.MenuNav.HasPerm "odm:product:version-edit")}}<a class="ui small basic button" href="{{$base}}/versions/{{.ID}}/edit">编辑方案</a>{{end}}
-									{{if and $.CanWriteVersion $.CanWriteCode ($.MenuNav.HasPerm "odm:product:add")}}<a class="ui small basic button" href="{{AppSubUrl}}/odm/products/new?mode=derive&amp;product_id={{$.Product.ID}}&amp;source_type=branch&amp;source_version_id={{.ID}}">派生产品</a>{{end}}
+									{{if and $.EngineeringBranchReady $.CanWriteVersion $.CanWriteCode ($.MenuNav.HasPerm "odm:product:add")}}<a class="ui small basic button" href="{{AppSubUrl}}/odm/products/new?mode=derive&amp;product_id={{$.Product.ID}}&amp;source_type=branch&amp;source_version_id={{.ID}}">派生产品</a>{{end}}
 								</div>
 							</div>
 							<div class="odm-detail-meta">{{if and .VersionName .VersionCode (ne .VersionName .VersionCode)}}<span>{{.VersionCode}}</span>{{end}}{{if $.CurrentPlanStatus}}<span>{{$.CurrentPlanStatus}}</span>{{end}}</div>
+							{{if and (eq .VersionStatus "confirmed") $.ProductCanStartDevelopment}}
+								<p class="text grey tw-mt-2">请先让产品开始开发，再绑定本方案的工程分支。</p>
+							{{end}}
 							{{if .Description}}<p class="tw-mt-2">{{.Description}}</p>{{end}}
 							{{with $.VersionExtView}}
 								{{if .Error}}<p class="text grey">部分方案字段暂时无法显示</p>{{else}}
@@ -194,8 +229,8 @@
 						<div class="odm-panel-header">
 							<h3 class="odm-panel-title">物料清单</h3>
 							<div class="tw-flex tw-flex-wrap tw-gap-2">
-								{{if and .CanWriteVersion .CanWriteCode ($.MenuNav.HasPerm "odm:product:material-add")}}<a class="ui small basic button" href="{{$base}}/materials/new?version_id={{.CurrentVersionID}}">添加物料</a>{{end}}
-								{{if and .CanWriteVersion .CanWriteCode ($.MenuNav.HasPerm "odm:product:inquiry-add")}}<a class="ui small basic button" href="{{$base}}/inquiries/new?version_id={{.CurrentVersionID}}">发起询价</a>{{end}}
+								{{if and .EngineeringBranchReady .CanWriteVersion .CanWriteCode ($.MenuNav.HasPerm "odm:product:material-add")}}<a class="ui small basic button" href="{{$base}}/materials/new?version_id={{.CurrentVersionID}}">添加物料</a>{{end}}
+								{{if and .EngineeringBranchReady .CanWriteVersion .CanWriteCode ($.MenuNav.HasPerm "odm:product:inquiry-add")}}<a class="ui small basic button" href="{{$base}}/inquiries/new?version_id={{.CurrentVersionID}}">发起询价</a>{{end}}
 							</div>
 						</div>
 						{{if .VersionCost}}{{template "odm/product_bom_cost" .}}{{else if .CurrentVersion}}<p class="text grey">当前账号无权查看方案的物料和成本</p>{{else}}<p class="text grey">暂无方案</p>{{end}}
@@ -206,7 +241,7 @@
 					<section class="ui bottom attached segment">
 						<div class="odm-panel-header">
 							<h3 class="odm-panel-title">变更记录</h3>
-							{{if and .CanWriteVersion .CanReadCode}}<a class="odm-more-link" href="{{$base}}/changes?version_id={{.CurrentVersionID}}">早期工程记录 {{svg "octicon-arrow-right"}}</a>{{end}}
+							{{if and .EngineeringBranchReady .CanWriteVersion .CanReadCode}}<a class="odm-more-link" href="{{$base}}/changes?version_id={{.CurrentVersionID}}">早期工程记录 {{svg "octicon-arrow-right"}}</a>{{end}}
 						</div>
 						{{if .WorkspaceHistory}}
 							<div class="odm-table-wrap"><table class="ui very basic compact table">
@@ -225,7 +260,7 @@
 						{{if .CurrentVersion}}
 							<div class="odm-panel-header">
 								<h3 class="odm-panel-title">价格档</h3>
-								{{if and .CanWriteVersion .CanWriteCode (not .HasPendingRelease) ($.MenuNav.HasPerm "odm:product:release-create")}}
+								{{if and .EngineeringBranchReady .CanWriteVersion .CanWriteCode (not .HasPendingRelease) ($.MenuNav.HasPerm "odm:product:release-create")}}
 									<button class="ui small primary button show-modal" data-modal="#product-release-modal" type="button">发布正式版本</button>
 								{{end}}
 							</div>
@@ -259,7 +294,7 @@
                                                 {{end}}
                                             </div>
                                         </div>
-                                        {{if and (eq .ReleaseStatus "pending_approval") $.CanWriteVersion $.CanWriteCode ($.MenuNav.HasPerm "odm:product:release-approve")}}
+                                        {{if and (eq .ReleaseStatus "pending_approval") $.EngineeringBranchReady $.CanWriteVersion $.CanWriteCode ($.MenuNav.HasPerm "odm:product:release-approve")}}
                                             <div class="tw-flex tw-gap-2 tw-flex-wrap">
                                                 <form method="post" action="{{AppSubUrl}}/odm/products/{{$.Product.ID}}/releases/{{.ID}}/approve">
                                                     <input type="hidden" name="_csrf" value="{{$.CsrfToken}}">
@@ -372,7 +407,7 @@
 					<section class="ui segment odm-panel">
 						<div class="odm-panel-header">
 							<h3 class="odm-panel-title">其他方案</h3>
-							{{if and .CanWriteVersion .CanWriteCode ($.MenuNav.HasPerm "odm:product:add")}}
+							{{if and .EngineeringBranchReady .CanWriteVersion .CanWriteCode ($.MenuNav.HasPerm "odm:product:add")}}
 								<a class="odm-more-link" href="{{AppSubUrl}}/odm/products/new?mode=upgrade&amp;product_id={{.Product.ID}}&amp;source_type=branch&amp;source_version_id={{.CurrentVersionID}}">新建方案</a>
 							{{end}}
 						</div>
@@ -387,7 +422,7 @@
 		</div>
 	</div>
 </main>
-{{if and (eq .ActiveTab "releases") .CurrentVersion .CanWriteVersion .CanWriteCode (not .HasPendingRelease) ($.MenuNav.HasPerm "odm:product:release-create")}}
+{{if and (eq .ActiveTab "releases") .CurrentVersion .EngineeringBranchReady .CanWriteVersion .CanWriteCode (not .HasPendingRelease) ($.MenuNav.HasPerm "odm:product:release-create")}}
 <dialog id="product-release-modal" class="modal-dialog odm-release-dialog odm-engineering-page" aria-labelledby="odm-release-dialog-title">
     <div class="header">
         <span id="odm-release-dialog-title">{{svg "octicon-tag"}} 发布正式版本</span>

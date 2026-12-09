@@ -1,10 +1,10 @@
 <div class="ui segment">
-	<h2 class="ui dividing header">{{if eq .WizardMode "new"}}初始方案{{else if eq .WizardMode "upgrade"}}新研发版本{{else}}初始研发版本{{end}}</h2>
+	<h2 class="ui dividing header">{{if eq .WizardMode "new"}}初始方案{{else if eq .WizardMode "upgrade"}}草稿方案{{else}}初始研发版本{{end}}</h2>
 	<div class="two fields">
-		<div class="required field"><label>{{if eq .WizardMode "new"}}方案{{else}}版本{{end}}编号</label><input name="version_code" value="{{.Form.VersionCode}}" maxlength="100" placeholder="例如：V1.0" required></div>
-		<div class="field"><label>{{if eq .WizardMode "new"}}方案{{else}}版本{{end}}名称</label><input name="version_name" value="{{.Form.VersionName}}" maxlength="255"></div>
+		<div class="required field"><label>{{if ne .WizardMode "derive"}}方案{{else}}版本{{end}}编号</label><input name="version_code" value="{{.Form.VersionCode}}" maxlength="100" placeholder="例如：V1.0" required></div>
+		<div class="field"><label>{{if ne .WizardMode "derive"}}方案{{else}}版本{{end}}名称</label><input name="version_name" value="{{.Form.VersionName}}" maxlength="255"></div>
 	</div>
-	<div class="field"><label>{{if eq .WizardMode "new"}}方案{{else}}版本{{end}}说明</label><textarea name="version_description" rows="3">{{.Form.VersionDescription}}</textarea></div>
+	<div class="field"><label>{{if ne .WizardMode "derive"}}方案{{else}}版本{{end}}说明</label><textarea name="version_description" rows="3">{{.Form.VersionDescription}}</textarea></div>
 	{{if .VersionUseSchema}}
 	<div id="version-attributes">
 		{{if .VersionExtSection.LoadError}}<div class="ui warning message" role="alert">部分字段暂时无法显示，请联系管理员</div>{{else}}{{template "odm/schema/form_fields" (dict "Fields" .VersionExtSection.Fields)}}{{end}}

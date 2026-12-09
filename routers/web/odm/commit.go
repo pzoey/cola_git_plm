@@ -291,7 +291,7 @@ func CommitWorkspace(ctx *context.Context) {
 	ctx.Data["ChangeCount"] = len(workspaceItems)
 
 	// 读取当前产品版本 Branch 的仓库根目录文件。
-	gitRepo, closer, err := openProductEngineeringRepository(ctx, detail.Repository)
+	gitRepo, closer, err := odm_service.OpenProductEngineeringRepository(ctx, detail.Repository)
 	if err != nil {
 		ctx.ServerErrorAuto(err)
 		return

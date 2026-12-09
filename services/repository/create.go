@@ -54,6 +54,9 @@ type CreateRepoOptions struct {
 	MirrorInterval          string
 	ObjectFormatName        string
 	SkipCreatorCollaborator bool // The caller will provision access from its own authorized business context.
+	// ReserveInTransaction records the freshly assigned repository ID before Git
+	// is initialized. It must only perform database operations on the supplied context.
+	ReserveInTransaction func(context.Context, *repo_model.Repository) error
 }
 
 func prepareRepoCommit(ctx context.Context, repo *repo_model.Repository, tmpDir string, opts CreateRepoOptions) error {
@@ -251,7 +254,13 @@ func CreateRepositoryDirectly(ctx context.Context, doer, owner *user_model.User,
 
 	// 1 - create the repository database operations first
 	err := db.WithTx(ctx, func(ctx context.Context) error {
-		return createRepositoryInDB(ctx, doer, owner, repo, false, opts.SkipCreatorCollaborator)
+		if err := createRepositoryInDB(ctx, doer, owner, repo, false, opts.SkipCreatorCollaborator); err != nil {
+			return err
+		}
+		if opts.ReserveInTransaction != nil {
+			return opts.ReserveInTransaction(ctx, repo)
+		}
+		return nil
 	})
 	if err != nil {
 		return nil, err

@@ -160,11 +160,11 @@ func resolveBranchConfigSource(
 	if err := ensureProductRepoWritable(ctx, doer, repo); err != nil {
 		return nil, err
 	}
-	gitRepo, err := git_module.OpenRepository(ctx, repo)
+	gitRepo, closer, err := OpenProductEngineeringRepository(ctx, repo)
 	if err != nil {
 		return nil, fmt.Errorf("打开来源工程仓库失败: %w", err)
 	}
-	defer gitRepo.Close()
+	defer closer.Close()
 	head, err := gitRepo.GetBranchCommit(ctx, version.BranchName)
 	if err != nil {
 		return nil, fmt.Errorf("读取来源配置分支当前提交失败: %w", err)
@@ -201,11 +201,11 @@ func resolveSHAConfigSource(
 	if err := ensureProductRepoWritable(ctx, doer, repo); err != nil {
 		return nil, err
 	}
-	gitRepo, err := git_module.OpenRepository(ctx, repo)
+	gitRepo, closer, err := OpenProductEngineeringRepository(ctx, repo)
 	if err != nil {
 		return nil, fmt.Errorf("打开来源工程仓库失败: %w", err)
 	}
-	defer gitRepo.Close()
+	defer closer.Close()
 	commit, err := gitRepo.GetCommit(ctx, commitSHA)
 	if err != nil {
 		return nil, fmt.Errorf("提交不存在，或不属于该产品仓库")

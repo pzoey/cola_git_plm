@@ -628,6 +628,12 @@ func UpdateProductMainInfoWithExt(ctx context.Context, doer *user_model.User, pr
 	if doer == nil {
 		return fmt.Errorf("未登录")
 	}
+	unlock, err := lockProductEngineering(ctx, productID)
+	if err != nil {
+		return err
+	}
+	defer unlock()
+
 	if err := EnsureUserCanWriteProduct(ctx, doer, productID); err != nil {
 		return err
 	}
