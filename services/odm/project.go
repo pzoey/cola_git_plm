@@ -122,7 +122,6 @@ type ProjectProductView struct {
 	StatusLabel   string
 	VersionName   string
 	VersionCode   string
-	OwnerName     string
 	CanRead       bool
 }
 
@@ -633,7 +632,9 @@ func CreateProject(ctx context.Context, input CreateProjectInput) (*odm_model.Pr
 		Initiator:    initiator,
 		SubmitToken:  input.SubmitToken,
 		AfterCreate: func(ctx context.Context, id int64, pending bool) error {
-			if pending { return nil } // approval emits the event on success
+			if pending {
+				return nil
+			} // approval emits the event on success
 			return enqueueProjectReview(ctx, id, "")
 		},
 		Store: func(ctx context.Context, pending bool) (int64, string, error) {
@@ -1022,7 +1023,7 @@ func listProjectProductViewsPaged(ctx context.Context, doer *user_model.User, pr
 	}
 	products := make([]*ProjectProductView, 0, len(productIDs))
 	for _, productID := range productIDs {
-		view := &ProjectProductView{ProductID: productID, CanRead: false, OwnerName: "—"}
+		view := &ProjectProductView{ProductID: productID, CanRead: false}
 		canRead, err := CanReadProductData(ctx, doer, productID)
 		if err != nil {
 			return nil, 0, err
@@ -1052,11 +1053,6 @@ func listProjectProductViewsPaged(ctx context.Context, doer *user_model.User, pr
 			}
 			view.VersionName = current.VersionName
 			view.VersionCode = current.VersionCode
-			if team, err := odm_model.GetProductTeamByVersionID(ctx, current.ID); err == nil && team.TeamLeaderID > 0 {
-				view.OwnerName = resolveUserDisplayName(ctx, team.TeamLeaderID)
-			} else {
-				view.OwnerName = "—"
-			}
 		}
 		products = append(products, view)
 	}

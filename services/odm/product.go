@@ -195,11 +195,12 @@ func createProduct(ctx context.Context, doer *user_model.User, input ProductInpu
 		doer,
 		org.AsUser(),
 		repository.CreateRepoOptions{
-			Name:        repoName,
-			Description: input.Description,
-			IsPrivate:   true,
-			AutoInit:    true,
-			Readme:      "Default",
+			Name:                    repoName,
+			Description:             input.Description,
+			IsPrivate:               true,
+			AutoInit:                true,
+			SkipCreatorCollaborator: true,
+			Readme:                  "Default",
 		},
 		true,
 	)
@@ -240,7 +241,6 @@ func createProduct(ctx context.Context, doer *user_model.User, input ProductInpu
 	}
 	applyExtensionToProduct(product, productExt)
 
-	var version *odm_model.ProductVersion
 	err = db.WithTx(ctx, func(txCtx context.Context) error {
 		// 创建产品
 		if err := odm_model.CreateProduct(txCtx, product); err != nil {
@@ -248,7 +248,7 @@ func createProduct(ctx context.Context, doer *user_model.User, input ProductInpu
 		}
 
 		// 创建初始产品版本
-		version = &odm_model.ProductVersion{
+		version := &odm_model.ProductVersion{
 			ProductID:     product.ID,
 			BranchID:      branch.ID,
 			BranchName:    repo.DefaultBranch,
@@ -267,11 +267,6 @@ func createProduct(ctx context.Context, doer *user_model.User, input ProductInpu
 			return err
 		}
 
-		// Engineering repositories still need a technical Gitea access mapping.
-		if err := odm_model.CreateProductGitAccessMapping(txCtx, version.ID); err != nil {
-			return err
-		}
-
 		if leadID > 0 {
 			return bindLeadProductInTx(txCtx, doer, leadID, product.ID)
 		}
@@ -285,7 +280,7 @@ func createProduct(ctx context.Context, doer *user_model.User, input ProductInpu
 		)
 	}
 
-	if syncErr := SyncProductTeamByVersionID(ctx, version.ID); syncErr != nil {
+	if syncErr := SyncProductGitAccess(ctx, product.ID); syncErr != nil {
 		return product, fmt.Errorf("产品 %s（ID=%d）已创建，但Git 工程权限同步失败，请联系管理员重试，勿重复创建: %w", product.ProductCode, product.ID, syncErr)
 	}
 

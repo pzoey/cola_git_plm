@@ -172,7 +172,7 @@ func refreshCollaboratorAccesses(ctx context.Context, repoID int64, accessMap ma
 		if c.User.IsGhost() {
 			continue
 		}
-		updateUserAccess(accessMap, c.User, c.Collaboration.Mode)
+		updateUserAccess(accessMap, c.User, c.Collaboration.EffectiveMode())
 	}
 	return nil
 }
@@ -240,7 +240,7 @@ func RecalculateUserAccess(ctx context.Context, repo *repo_model.Repository, use
 	if err != nil {
 		return err
 	} else if collaborator != nil {
-		accessMode = collaborator.Mode
+		accessMode = collaborator.EffectiveMode()
 	}
 
 	if repo.Owner.IsOrganization() {

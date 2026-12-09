@@ -37,7 +37,7 @@ func setupTaskTestEnv(t *testing.T) *taskTestEnv {
 
 	env.Project = insertTestProject(t, "PJ-P2-1", "P2测试项目", env.Doer.ID)
 	env.Product = insertTestProduct(t, 1, "PD-P2-1", "P2测试产品", env.Doer.ID)
-	env.Version = insertTestVersionAndTeam(t, env.Product.ID, env.Doer.ID, env.User2.ID, "v1")
+	env.Version = insertTestProductVersion(t, env.Product.ID, env.Doer.ID, "v1")
 	bindApprovedProductFixture(t, env.Project, env.Product.ID)
 	require.NoError(t, odm_model.InsertProjectProduct(t.Context(), &odm_model.ProjectProduct{
 		ProjectID: env.Project.ID,
@@ -46,14 +46,13 @@ func setupTaskTestEnv(t *testing.T) *taskTestEnv {
 	}))
 
 	env.Product2 = insertTestProduct(t, 2, "PD-P2-2", "P2未关联产品", env.Doer.ID)
-	env.Version2 = insertTestVersionAndTeam(t, env.Product2.ID, env.Doer.ID, env.User2.ID, "v2")
+	env.Version2 = insertTestProductVersion(t, env.Product2.ID, env.Doer.ID, "v2")
 	ensureTestTaskTypes(t)
 	env.Requirement = insertTestTaskRequirement(t, env, "REQ-T04-1", env.Project.ID)
 	return env
 }
 
-// bindApprovedProductFixture deliberately leaves the old version-team fixtures
-// in place; only the opportunity/approved lead may grant business access.
+// bindApprovedProductFixture makes the approved lead the source of product access.
 func bindApprovedProductFixture(t *testing.T, project *odm_model.Project, productID int64) {
 	t.Helper()
 	ctx := t.Context()
@@ -139,7 +138,7 @@ func insertTestProduct(t *testing.T, repoID int64, code, name string, creatorID 
 	return product
 }
 
-func insertTestVersionAndTeam(t *testing.T, productID, leaderID, memberID int64, code string) *odm_model.ProductVersion {
+func insertTestProductVersion(t *testing.T, productID, creatorID int64, code string) *odm_model.ProductVersion {
 	t.Helper()
 	version := &odm_model.ProductVersion{
 		ProductID:     productID,
@@ -148,42 +147,11 @@ func insertTestVersionAndTeam(t *testing.T, productID, leaderID, memberID int64,
 		VersionCode:   code,
 		VersionName:   code,
 		VersionStatus: "active",
-		CreatedBy:     leaderID,
+		CreatedBy:     creatorID,
 	}
 	require.NoError(t, odm_model.CreateProductVersion(t.Context(), version))
 
-	team := &odm_model.ProductTeam{
-		ProductVersionID: version.ID,
-		TeamLeaderID:     leaderID,
-	}
-	_, err := db.GetEngine(t.Context()).Insert(team)
-	require.NoError(t, err)
-	for _, userID := range uniqueIDs(leaderID, memberID) {
-		_, err = db.GetEngine(t.Context()).Insert(&odm_model.ProductTeamMember{
-			ProductTeamID: team.ID,
-			UserID:        userID,
-			TeamRole:      odm_model.ProductTeamRoleMember,
-			JoinedAt:      time.Now(),
-		})
-		require.NoError(t, err)
-	}
 	return version
-}
-
-func uniqueIDs(ids ...int64) []int64 {
-	seen := map[int64]struct{}{}
-	out := make([]int64, 0, len(ids))
-	for _, id := range ids {
-		if id <= 0 {
-			continue
-		}
-		if _, ok := seen[id]; ok {
-			continue
-		}
-		seen[id] = struct{}{}
-		out = append(out, id)
-	}
-	return out
 }
 
 func newWorkTask(env *taskTestEnv, title string) *odm_model.ProjectTask {

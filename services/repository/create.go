@@ -35,24 +35,25 @@ import (
 
 // CreateRepoOptions contains the create repository options
 type CreateRepoOptions struct {
-	Name             string
-	Description      string
-	Website          string
-	OriginalURL      string
-	GitServiceType   api.GitServiceType
-	Gitignores       string
-	IssueLabels      string
-	License          string
-	Readme           string
-	DefaultBranch    string
-	IsPrivate        bool
-	IsMirror         bool
-	IsTemplate       bool
-	AutoInit         bool
-	Status           repo_model.RepositoryStatus
-	TrustModel       repo_model.TrustModelType
-	MirrorInterval   string
-	ObjectFormatName string
+	Name                    string
+	Description             string
+	Website                 string
+	OriginalURL             string
+	GitServiceType          api.GitServiceType
+	Gitignores              string
+	IssueLabels             string
+	License                 string
+	Readme                  string
+	DefaultBranch           string
+	IsPrivate               bool
+	IsMirror                bool
+	IsTemplate              bool
+	AutoInit                bool
+	Status                  repo_model.RepositoryStatus
+	TrustModel              repo_model.TrustModelType
+	MirrorInterval          string
+	ObjectFormatName        string
+	SkipCreatorCollaborator bool // The caller will provision access from its own authorized business context.
 }
 
 func prepareRepoCommit(ctx context.Context, repo *repo_model.Repository, tmpDir string, opts CreateRepoOptions) error {
@@ -250,7 +251,7 @@ func CreateRepositoryDirectly(ctx context.Context, doer, owner *user_model.User,
 
 	// 1 - create the repository database operations first
 	err := db.WithTx(ctx, func(ctx context.Context) error {
-		return createRepositoryInDB(ctx, doer, owner, repo, false)
+		return createRepositoryInDB(ctx, doer, owner, repo, false, opts.SkipCreatorCollaborator)
 	})
 	if err != nil {
 		return nil, err
@@ -331,7 +332,7 @@ func CreateRepositoryDirectly(ctx context.Context, doer, owner *user_model.User,
 }
 
 // createRepositoryInDB creates a repository for the user/organization.
-func createRepositoryInDB(ctx context.Context, doer, u *user_model.User, repo *repo_model.Repository, isFork bool) (err error) {
+func createRepositoryInDB(ctx context.Context, doer, u *user_model.User, repo *repo_model.Repository, isFork, skipCreatorCollaborator bool) (err error) {
 	if err = repo_model.IsUsableRepoName(repo.Name); err != nil {
 		return err
 	}
@@ -417,7 +418,7 @@ func createRepositoryInDB(ctx context.Context, doer, u *user_model.User, repo *r
 			}
 		}
 
-		if !access_model.IsUserRepoAdmin(ctx, repo, doer) {
+		if !skipCreatorCollaborator && !access_model.IsUserRepoAdmin(ctx, repo, doer) {
 			// Make creator repo admin if it wasn't assigned automatically
 			if err = AddOrUpdateCollaborator(ctx, repo, doer, perm.AccessModeAdmin); err != nil {
 				return fmt.Errorf("AddCollaborator: %w", err)

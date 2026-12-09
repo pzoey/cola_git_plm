@@ -65,6 +65,6 @@ func registerBusinessEventDispatch() {
 func registerProductGitAccessReconcile() {
 	RegisterTaskFatal("odm_product_git_access_reconcile", &BaseConfig{Enabled: true, RunAtStart: true, Schedule: "@every 5m"},
 		func(ctx context.Context, _ *user_model.User, _ *BaseConfig) error {
-			return odm.SyncAllProductTeams(ctx, log.GetLogger(log.DEFAULT), true)
+			return odm.ReconcileAllProductGitAccess(ctx, log.GetLogger(log.DEFAULT), true)
 		})
 }

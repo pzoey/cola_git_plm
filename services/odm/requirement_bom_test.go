@@ -58,8 +58,8 @@ func TestProcessGenerateSplitsByMaterial(t *testing.T) {
 
 	versions := []*odm_model.ProductVersion{
 		env.Version,
-		insertTestVersionAndTeam(t, env.Product.ID, env.Doer.ID, env.User2.ID, "v1-b"),
-		insertTestVersionAndTeam(t, env.Product.ID, env.Doer.ID, env.User2.ID, "v1-c"),
+		insertTestProductVersion(t, env.Product.ID, env.Doer.ID, "v1-b"),
+		insertTestProductVersion(t, env.Product.ID, env.Doer.ID, "v1-c"),
 	}
 	materials := make([]*odm_model.Material, 0, 5)
 	for mi := 1; mi <= 5; mi++ {

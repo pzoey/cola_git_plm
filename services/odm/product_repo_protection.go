@@ -8,11 +8,7 @@ import (
 	"fmt"
 
 	git_model "gitea.dev/models/git"
-	odm_model "gitea.dev/models/odm"
-	"gitea.dev/models/organization"
 	repo_model "gitea.dev/models/repo"
-	user_model "gitea.dev/models/user"
-	repo_service "gitea.dev/services/repository"
 )
 
 const (
@@ -20,91 +16,16 @@ const (
 	productProtectedBranchRule = "*"
 )
 
-// HardenProductRepositoryAccess removes leftover write grants from a product
-// repository and installs catch-all branch and tag protection. Version team
-// members keep read and repository-level write through the mapped Gitea Team,
-// but they are not on the push whitelist; official ODM writes go through the
-// workspace and release paths.
-func HardenProductRepositoryAccess(ctx context.Context, repo *repo_model.Repository, extraAllowedTeamIDs ...int64) error {
+// HardenProductRepositoryAccess protects Git writes without changing repository
+// grants. Official writes still go through ODM workspace and release paths.
+func HardenProductRepositoryAccess(ctx context.Context, repo *repo_model.Repository) error {
 	if repo == nil || repo.ID <= 0 {
 		return fmt.Errorf("产品仓库无效")
-	}
-	if err := removeProductRepoCollaborators(ctx, repo); err != nil {
-		return err
-	}
-	if err := removeUnwantedProductRepoTeams(ctx, repo, extraAllowedTeamIDs...); err != nil {
-		return err
 	}
 	if err := syncProductTagProtection(ctx, repo); err != nil {
 		return err
 	}
-	if err := syncProductCatchAllBranchProtection(ctx, repo); err != nil {
-		return err
-	}
-	return nil
-}
-
-func removeProductRepoCollaborators(ctx context.Context, repo *repo_model.Repository) error {
-	collaborators, _, err := repo_model.GetCollaborators(ctx, &repo_model.FindCollaborationOptions{RepoID: repo.ID})
-	if err != nil {
-		return fmt.Errorf("读取产品仓库协作者失败: %w", err)
-	}
-	for _, collaborator := range collaborators {
-		if collaborator == nil || collaborator.Collaboration == nil || collaborator.Collaboration.UserID <= 0 {
-			continue
-		}
-		user := collaborator.User
-		if user == nil || user.ID != collaborator.Collaboration.UserID {
-			user = &user_model.User{ID: collaborator.Collaboration.UserID}
-		}
-		if err := repo_service.DeleteCollaboration(ctx, repo, user); err != nil {
-			return fmt.Errorf("移除产品仓库协作者 %d 失败: %w", collaborator.Collaboration.UserID, err)
-		}
-	}
-	return nil
-}
-
-func removeUnwantedProductRepoTeams(ctx context.Context, repo *repo_model.Repository, extraAllowedTeamIDs ...int64) error {
-	if repo.OwnerID <= 0 {
-		return nil
-	}
-	teams, err := organization.GetRepoTeams(ctx, repo.OwnerID, repo.ID)
-	if err != nil {
-		return fmt.Errorf("读取产品仓库团队失败: %w", err)
-	}
-	allowed := make(map[int64]struct{})
-	for _, id := range extraAllowedTeamIDs {
-		if id > 0 {
-			allowed[id] = struct{}{}
-		}
-	}
-	product, err := odm_model.GetProductByRepoID(ctx, repo.ID)
-	if err != nil {
-		return err
-	}
-	if product != nil {
-		ids, err := odm_model.ListProductGiteaTeamIDsByProductID(ctx, product.ID)
-		if err != nil {
-			return err
-		}
-		for _, id := range ids {
-			if id > 0 {
-				allowed[id] = struct{}{}
-			}
-		}
-	}
-	for _, team := range teams {
-		if team == nil {
-			continue
-		}
-		if _, ok := allowed[team.ID]; ok {
-			continue
-		}
-		if err := repo_service.RemoveRepositoryFromTeam(ctx, team, repo.ID); err != nil {
-			return fmt.Errorf("从产品仓库移出团队 %s 失败: %w", team.Name, err)
-		}
-	}
-	return nil
+	return syncProductCatchAllBranchProtection(ctx, repo)
 }
 
 func syncProductTagProtection(ctx context.Context, repo *repo_model.Repository) error {
@@ -121,6 +42,9 @@ func syncProductTagProtection(ctx context.Context, repo *repo_model.Repository) 
 		}); err != nil {
 			return fmt.Errorf("设置产品仓库 Tag 保护失败: %w", err)
 		}
+		return nil
+	}
+	if len(rule.AllowlistUserIDs) == 0 && len(rule.AllowlistTeamIDs) == 0 {
 		return nil
 	}
 	rule.AllowlistUserIDs = []int64{}
@@ -142,6 +66,12 @@ func applyEmptyPushBranchProtection(ctx context.Context, repo *repo_model.Reposi
 	rule, err := git_model.GetProtectedBranchRuleByName(ctx, repo.ID, ruleName)
 	if err != nil {
 		return fmt.Errorf("读取分支保护规则失败: %w", err)
+	}
+	if rule != nil && rule.CanPush && rule.EnableWhitelist && !rule.CanForcePush &&
+		len(rule.WhitelistUserIDs) == 0 && len(rule.WhitelistTeamIDs) == 0 &&
+		len(rule.ForcePushAllowlistUserIDs) == 0 && len(rule.ForcePushAllowlistTeamIDs) == 0 &&
+		len(rule.BypassAllowlistUserIDs) == 0 && len(rule.BypassAllowlistTeamIDs) == 0 {
+		return nil
 	}
 	if rule == nil {
 		rule = &git_model.ProtectedBranch{

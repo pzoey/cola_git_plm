@@ -148,11 +148,6 @@ func CreateProductVersionFromRelease(
 			return err
 		}
 
-		// Engineering repositories still need a technical Gitea access mapping.
-		if err := odm_model.CreateProductGitAccessMapping(txCtx, version.ID); err != nil {
-			return err
-		}
-
 		if err := CopyReleasedBOM(
 			txCtx,
 			source.BOM,
@@ -167,7 +162,7 @@ func CreateProductVersionFromRelease(
 		return nil, cleanupCreatedProductBranch(ctx, doer, source.Repository, branchName, err)
 	}
 
-	if syncErr := SyncProductTeamByVersionID(ctx, version.ID); syncErr != nil {
+	if syncErr := SyncProductGitAccess(ctx, source.Product.ID); syncErr != nil {
 		return version, fmt.Errorf("研发版本 %s（ID=%d）已创建，但Git 工程权限同步失败，请联系管理员重试，勿重复创建: %w", version.VersionCode, version.ID, syncErr)
 	}
 
@@ -264,11 +259,12 @@ func DeriveProductFromRelease(
 		doer,
 		org.AsUser(),
 		repository.ForkRepoOptions{
-			BaseRepo:        source.Repository,
-			Name:            repoName,
-			Description:     input.Description,
-			IndependentCopy: true,
-			SingleTag:       source.Release.GitTag,
+			BaseRepo:                source.Repository,
+			Name:                    repoName,
+			Description:             input.Description,
+			IndependentCopy:         true,
+			SkipCreatorCollaborator: true,
+			SingleTag:               source.Release.GitTag,
 		},
 	)
 	if err != nil {
@@ -380,11 +376,6 @@ func DeriveProductFromRelease(
 			return err
 		}
 
-		// Engineering repositories still need a technical Gitea access mapping.
-		if err := odm_model.CreateProductGitAccessMapping(txCtx, version.ID); err != nil {
-			return err
-		}
-
 		if err := CopyReleasedBOM(
 			txCtx,
 			source.BOM,
@@ -399,7 +390,7 @@ func DeriveProductFromRelease(
 		return nil, cleanup(fmt.Errorf("保存派生产品数据失败: %w", err))
 	}
 
-	if syncErr := SyncProductTeamByVersionID(ctx, version.ID); syncErr != nil {
+	if syncErr := SyncProductGitAccess(ctx, product.ID); syncErr != nil {
 		return product, fmt.Errorf("派生产品 %s（ID=%d）已创建，但Git 工程权限同步失败，请联系管理员重试，勿重复创建: %w", product.ProductCode, product.ID, syncErr)
 	}
 

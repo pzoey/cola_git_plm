@@ -2542,10 +2542,10 @@ Web 装箱管理使用现有 Grid 和弹窗组件，支持容器建档、装入�
 - 项目团队（\`odm_project_team\` / \`odm_project_team_member\`）是唯一业务人员管理来源。线索、工作事项及其任务通过既有业务关系确定所属项目团队。
 - 工作事项登记行动项负责人时，继续使用所属线索对应机会点的有效项目团队成员；工作任务执行人沿用工作事项已确定的负责人及任务规则。
 - 产品读取、编辑和方案 BOM 操作权限基于产品所属已审批线索/机会点的项目团队关系，并结合现有 DataScope/RBAC 判定。无已审批项目归属时遵循 T31.5 已提交的创建人/系统管理员边界，不得放开全员访问。
-- **Git 权限直接同步到 Repository Collaborators，不经过产品团队或 Gitea Team。** 对每个已建仓产品，根据所属项目团队计算协作者及权限；建议项目负责人 Admin、普通成员 Write，Read 仅在项目团队角色本身支持只读时使用。
+- **Git 权限直接同步到 Repository Collaborators，不经过产品团队或 Gitea Team。** 对每个已建仓产品，根据所属项目团队计算协作者及权限；项目负责人和普通成员沿用 Write，不因此获得仓库 Admin。
 - 项目团队成员新增、移除、角色变化及产品项目归属变化时，重算并同步相关 Repository Collaborators。产品尚无 Repository 时跳过；产品首次建仓后立即同步当前项目团队。
 - Git Collaborators 只负责仓库访问，不作为业务数据权限来源。业务页面/API 仍使用项目团队关系及 DataScope/RBAC 判权。
-- \`odm_product_team\`、\`odm_product_team_member\` 及其 Go 模型/服务/API 不再作为业务对象或运行时技术映射。历史表和旧 Gitea Team 在直接协作者迁移完成前可暂存；完成核对后清理。不得误删仍被其他仓库使用的通用 Gitea Team。
+- \`odm_product_team\`、\`odm_product_team_member\` 及其 Go 模型/服务/API 不再作为业务对象或运行时技术映射。未正式上线，不迁移历史团队数据、不双轨。清理废弃表及能确认归属的旧仓库 Team 授权，不误删原生 Gitea Team 或其他业务授权。
 - Fork 创建的新产品只从新产品所属项目团队计算 Collaborators，不继承来源产品的协作者授权。
 
 ### 44.6 产品 Fork

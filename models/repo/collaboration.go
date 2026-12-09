@@ -21,9 +21,16 @@ type Collaboration struct {
 	ID          int64              `xorm:"pk autoincr"`
 	RepoID      int64              `xorm:"UNIQUE(s) INDEX NOT NULL"`
 	UserID      int64              `xorm:"UNIQUE(s) INDEX NOT NULL"`
-	Mode        perm.AccessMode    `xorm:"DEFAULT 2 NOT NULL"`
+	Mode        perm.AccessMode    `xorm:"DEFAULT 2 NOT NULL"` // Direct grant managed in Gitea.
+	ProjectMode perm.AccessMode    `xorm:"DEFAULT 0 NOT NULL"` // Independent grant managed by the ODM opportunity.
 	CreatedUnix timeutil.TimeStamp `xorm:"INDEX created"`
 	UpdatedUnix timeutil.TimeStamp `xorm:"INDEX updated"`
+}
+
+// EffectiveMode combines the two independent direct grants. Organization
+// permissions are evaluated separately by the normal repository access code.
+func (c *Collaboration) EffectiveMode() perm.AccessMode {
+	return max(c.Mode, c.ProjectMode)
 }
 
 func init() {

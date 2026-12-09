@@ -21,111 +21,117 @@ import (
 )
 
 func AddOrUpdateCollaborator(ctx context.Context, repo *repo_model.Repository, u *user_model.User, mode perm.AccessMode) error {
-	// Only allow valid access modes, read, write and admin
-	// Keep in mind: do not allow "owner" here: because "admin" user can update collaborators but not make dangerous operations.
-	// If the "admin" user updates a user to "owner", then it means that the admin user can use owner permission, which is not expected.
 	if mode < perm.AccessModeRead || mode > perm.AccessModeAdmin {
 		return perm.ErrInvalidAccessMode
 	}
+	return updateCollaboratorGrant(ctx, repo, u, mode, false, false, perm.AccessModeNone)
+}
 
+// SetProjectCollaborator adds, changes or revokes only the grant from the
+// opportunity. A separate direct grant managed in Gitea is left intact.
+func SetProjectCollaborator(ctx context.Context, repo *repo_model.Repository, u *user_model.User, mode perm.AccessMode) error {
+	if mode < perm.AccessModeNone || mode > perm.AccessModeAdmin {
+		return perm.ErrInvalidAccessMode
+	}
+	return updateCollaboratorGrant(ctx, repo, u, mode, true, false, perm.AccessModeNone)
+}
+
+// DeleteCollaboration clears the grant supplied directly by a Gitea admin.
+func DeleteCollaboration(ctx context.Context, repo *repo_model.Repository, collaborator *user_model.User) error {
+	return updateCollaboratorGrant(ctx, repo, collaborator, perm.AccessModeNone, false, false, perm.AccessModeNone)
+}
+
+// RevokeCollaboration clears both grant sources for moderation actions.
+func RevokeCollaboration(ctx context.Context, repo *repo_model.Repository, collaborator *user_model.User) error {
+	return updateCollaboratorGrant(ctx, repo, collaborator, perm.AccessModeNone, false, true, perm.AccessModeNone)
+}
+
+func deleteCollaborationByMode(ctx context.Context, repo *repo_model.Repository, collaborator *user_model.User, mode perm.AccessMode) error {
+	return updateCollaboratorGrant(ctx, repo, collaborator, perm.AccessModeNone, false, false, mode)
+}
+
+func updateCollaboratorGrant(ctx context.Context, repo *repo_model.Repository, u *user_model.User, mode perm.AccessMode, project, revokeAll bool, onlyMode perm.AccessMode) error {
 	if err := repo.LoadOwner(ctx); err != nil {
 		return err
 	}
-
-	if user_model.IsUserBlockedBy(ctx, u, repo.OwnerID) || user_model.IsUserBlockedBy(ctx, repo.Owner, u.ID) {
+	if mode != perm.AccessModeNone &&
+		(user_model.IsUserBlockedBy(ctx, u, repo.OwnerID) || user_model.IsUserBlockedBy(ctx, repo.Owner, u.ID)) {
 		return user_model.ErrBlockedUser
 	}
 
-	added, updated := false, false
+	var before, after perm.AccessMode
 	if err := db.WithTx(ctx, func(ctx context.Context) error {
-		collaboration, has, err := db.Get[repo_model.Collaboration](ctx, builder.Eq{
-			"repo_id": repo.ID,
-			"user_id": u.ID,
-		})
+		where := builder.Eq{"repo_id": repo.ID, "user_id": u.ID}
+		// Serialize updates to the two grants when the row already exists.
+		// A simultaneous first insert is rejected by the native unique index.
+		if _, err := db.GetEngine(ctx).Where(where).NoAutoTime().SetExpr("id", "id").Update(new(repo_model.Collaboration)); err != nil {
+			return err
+		}
+		c, has, err := db.Get[repo_model.Collaboration](ctx, where)
 		if err != nil {
 			return err
-		} else if has {
-			if collaboration.Mode == mode {
-				return access_model.RecalculateUserAccess(ctx, repo, u)
+		}
+		if onlyMode != perm.AccessModeNone && (!has || c.Mode != onlyMode) {
+			return nil
+		}
+		if !has {
+			if mode == perm.AccessModeNone {
+				return nil
 			}
-			if _, err = db.GetEngine(ctx).
-				Where("repo_id=?", repo.ID).
-				And("user_id=?", u.ID).
-				Cols("mode").
-				Update(&repo_model.Collaboration{
-					Mode: mode,
-				}); err != nil {
-				return err
-			}
-			updated = true
-		} else {
-			if err = db.Insert(ctx, &repo_model.Collaboration{
-				RepoID: repo.ID,
-				UserID: u.ID,
-				Mode:   mode,
-			}); err != nil {
-				return err
-			}
-			added = true
+			c = &repo_model.Collaboration{RepoID: repo.ID, UserID: u.ID}
 		}
 
-		return access_model.RecalculateUserAccess(ctx, repo, u)
+		oldMode, oldProjectMode := c.Mode, c.ProjectMode
+		before = c.EffectiveMode()
+		switch {
+		case revokeAll:
+			c.Mode, c.ProjectMode = perm.AccessModeNone, perm.AccessModeNone
+		case project:
+			c.ProjectMode = mode
+		default:
+			c.Mode = mode
+		}
+		after = c.EffectiveMode()
+		switch {
+		case !has:
+			// Include mode explicitly: a project-only row must not fall back
+			// to the database's native default (direct Write).
+			if _, err := db.GetEngine(ctx).Cols("repo_id", "user_id", "mode", "project_mode", "created_unix", "updated_unix").Insert(c); err != nil {
+				return err
+			}
+		case after == perm.AccessModeNone:
+			if _, err := db.GetEngine(ctx).ID(c.ID).Delete(new(repo_model.Collaboration)); err != nil {
+				return err
+			}
+		case oldMode != c.Mode || oldProjectMode != c.ProjectMode:
+			if _, err := db.GetEngine(ctx).ID(c.ID).Cols("mode", "project_mode").Update(c); err != nil {
+				return err
+			}
+		}
+
+		if err := access_model.RecalculateUserAccess(ctx, repo, u); err != nil {
+			return err
+		}
+		if after >= before {
+			return nil
+		}
+		if err = ReconsiderWatches(ctx, repo, u); err != nil {
+			return err
+		}
+		return ReconsiderRepoIssuesAssignee(ctx, repo, u)
 	}); err != nil {
 		return err
 	}
 
 	switch {
-	case added:
-		audit.Record(ctx, audit_model.RepositoryCollaboratorAdd, repo, "collaborator", u.Name, "access_mode", mode.ToString())
-	case updated:
-		audit.Record(ctx, audit_model.RepositoryCollaboratorAccess, repo, "collaborator", u.Name, "access_mode", mode.ToString())
+	case before == after:
+	case before == perm.AccessModeNone:
+		audit.Record(ctx, audit_model.RepositoryCollaboratorAdd, repo, "collaborator", u.Name, "access_mode", after.ToString())
+	case after == perm.AccessModeNone:
+		audit.Record(ctx, audit_model.RepositoryCollaboratorRemove, repo, "collaborator", u.Name)
+	default:
+		audit.Record(ctx, audit_model.RepositoryCollaboratorAccess, repo, "collaborator", u.Name, "access_mode", after.ToString())
 	}
-
-	return nil
-}
-
-// DeleteCollaboration removes collaboration relation between the user and repository.
-func DeleteCollaboration(ctx context.Context, repo *repo_model.Repository, collaborator *user_model.User) error {
-	return deleteCollaboration(ctx, repo, collaborator, &repo_model.Collaboration{RepoID: repo.ID, UserID: collaborator.ID})
-}
-
-func deleteCollaborationByMode(ctx context.Context, repo *repo_model.Repository, collaborator *user_model.User, mode perm.AccessMode) error {
-	return deleteCollaboration(ctx, repo, collaborator, &repo_model.Collaboration{
-		RepoID: repo.ID, UserID: collaborator.ID, Mode: mode,
-	})
-}
-
-func deleteCollaboration(ctx context.Context, repo *repo_model.Repository, collaborator *user_model.User, collaboration *repo_model.Collaboration) (err error) {
-	deleted := false
-	if err := db.WithTx(ctx, func(ctx context.Context) error {
-		if n, err := db.GetEngine(ctx).Delete(collaboration); err != nil {
-			return err
-		} else if n == 0 {
-			return nil
-		}
-		deleted = true
-
-		if err := repo.LoadOwner(ctx); err != nil {
-			return err
-		}
-		if err = access_model.RecalculateAccesses(ctx, repo); err != nil {
-			return err
-		}
-
-		if err = ReconsiderWatches(ctx, repo, collaborator); err != nil {
-			return err
-		}
-
-		// Unassign a user from any issue (s)he has been assigned to in the repository
-		return ReconsiderRepoIssuesAssignee(ctx, repo, collaborator)
-	}); err != nil {
-		return err
-	}
-
-	if deleted {
-		audit.Record(ctx, audit_model.RepositoryCollaboratorRemove, repo, "collaborator", collaborator.Name)
-	}
-
 	return nil
 }
 

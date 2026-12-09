@@ -10,16 +10,16 @@ import (
 	"gitea.dev/services/odm"
 )
 
-func checkODMProductTeams(ctx context.Context, logger log.Logger, autofix bool) error {
-	return odm.SyncAllProductTeams(ctx, logger, autofix)
+func checkODMProductGitAccess(ctx context.Context, logger log.Logger, autofix bool) error {
+	return odm.ReconcileAllProductGitAccess(ctx, logger, autofix)
 }
 
 func init() {
 	Register(&Check{
 		Title:       "Reconcile ODM project members with product Git permissions",
-		Name:        "odm-sync-product-teams",
+		Name:        "odm-sync-product-git-access",
 		IsDefault:   false,
-		Run:         checkODMProductTeams,
+		Run:         checkODMProductGitAccess,
 		Priority:    10,
 		InitStorage: true,
 	})

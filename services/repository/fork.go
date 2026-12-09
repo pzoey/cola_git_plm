@@ -57,7 +57,8 @@ type ForkRepoOptions struct {
 	SingleTag string
 	// IndependentCopy creates a full Git copy under owner without a Gitea fork relationship.
 	// It is used when multiple derived products must live in the same organization.
-	IndependentCopy bool
+	IndependentCopy         bool
+	SkipCreatorCollaborator bool
 }
 
 // ForkRepository forks a repository
@@ -119,7 +120,7 @@ func ForkRepository(ctx context.Context, doer, owner *user_model.User, opts Fork
 
 	// 1 - Create the repository in the database
 	err := db.WithTx(ctx, func(ctx context.Context) error {
-		if err := createRepositoryInDB(ctx, doer, owner, repo, !opts.IndependentCopy); err != nil {
+		if err := createRepositoryInDB(ctx, doer, owner, repo, !opts.IndependentCopy, opts.SkipCreatorCollaborator); err != nil {
 			return err
 		}
 		if !opts.IndependentCopy {

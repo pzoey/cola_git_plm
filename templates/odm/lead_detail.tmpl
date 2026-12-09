@@ -62,7 +62,7 @@
 							{{if $.MenuNav.HasPerm "odm:requirement:add"}}<a class="ui button tw-mt-3" href="{{AppSubUrl}}/odm/work-items/new?lead_id={{.Lead.ID}}">{{svg "octicon-plus"}} 登记工作事项</a>{{end}}
 						</div>
 					{{else if not .ProductPlan.CanRead}}
-						<div class="odm-empty"><div class="odm-empty-title">{{.ProductPlan.ProductName}}</div><div class="odm-empty-desc">请联系产品负责人申请查看权限。</div></div>
+						<div class="odm-empty"><div class="odm-empty-title">{{.ProductPlan.ProductName}}</div><div class="odm-empty-desc">请联系所属机会点负责人申请查看权限。</div></div>
 					{{else}}
 						<div class="tw-mb-3"><strong>{{.ProductPlan.ProductName}}</strong> <code>{{.ProductPlan.ProductCode}}</code>{{if .ProductPlan.StatusLabel}} <span class="ui mini label">{{.ProductPlan.StatusLabel}}</span>{{end}}</div>
 						{{if .ProductPlan.Versions}}

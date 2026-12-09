@@ -282,7 +282,6 @@
 										<th>产品名称</th>
 										<th>当前版本</th>
 										<th>产品状态</th>
-										<th>产品负责人</th>
 										<th>操作</th>
 									</tr>
 								</thead>
@@ -294,7 +293,6 @@
 												<td><a href="{{AppSubUrl}}/odm/products/{{$item.ProductID}}">{{$item.ProductName}}</a></td>
 												<td>{{if $item.VersionName}}{{$item.VersionName}}{{if $item.VersionCode}}（{{$item.VersionCode}}）{{end}}{{else}}—{{end}}</td>
 												<td>{{if $item.StatusLabel}}<span class="ui mini label">{{$item.StatusLabel}}</span>{{else}}—{{end}}</td>
-												<td>{{$item.OwnerName}}</td>
 												<td>
 													{{if $.MenuNav.HasPerm "odm:project:product-remove"}}<form method="post" action="{{AppSubUrl}}/odm/projects/{{$.Project.ID}}/products/{{$item.ProductID}}/remove">
 														{{$.CsrfTokenHtml}}
@@ -302,7 +300,7 @@
 													</form>{{end}}
 												</td>
 											{{else}}
-												<td colspan="6" class="text grey">暂无权限查看该产品</td>
+												<td colspan="5" class="text grey">暂无权限查看该产品</td>
 											{{end}}
 										</tr>
 									{{end}}
