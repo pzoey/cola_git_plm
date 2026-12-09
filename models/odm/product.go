@@ -17,7 +17,8 @@ import (
 type Product struct {
 	ID int64 `xorm:"pk autoincr"`
 
-	RepoID int64 `xorm:"NOT NULL UNIQUE"`
+	// An unbound repository is NULL in the database and zero in Go.
+	RepoID int64 `xorm:"NULL UNIQUE"`
 
 	ProductCode string `xorm:"VARCHAR(100) NOT NULL UNIQUE"`
 	ProductName string `xorm:"VARCHAR(255) NOT NULL"`
@@ -44,6 +45,11 @@ type Product struct {
 	CategoryName string `xorm:"-"`
 	RepoName     string `xorm:"-"`
 	RepoLink     string `xorm:"-"`
+}
+
+// HasRepository reports whether the product has an engineering repository binding.
+func (p *Product) HasRepository() bool {
+	return p != nil && p.RepoID > 0
 }
 
 func (Product) TableName() string {
@@ -236,11 +242,13 @@ func CreateProduct(ctx context.Context, product *Product) error {
 		return fmt.Errorf("CreateProduct: product cannot be nil")
 	}
 
-	if product.RepoID <= 0 {
+	if product.RepoID < 0 {
 		return fmt.Errorf("CreateProduct: invalid repository ID")
 	}
 
-	_, err := db.GetEngine(ctx).Insert(product)
+	// Keep the numeric accessor for existing callers, but never persist zero.
+	// Several products may be unbound; the unique index still protects real IDs.
+	_, err := db.GetEngine(ctx).Context(ctx).Nullable("repo_id").Insert(product)
 	if err != nil {
 		return fmt.Errorf("CreateProduct: %w", err)
 	}

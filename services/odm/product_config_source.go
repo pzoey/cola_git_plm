@@ -61,7 +61,7 @@ func CanUserCreateProductConfig(ctx context.Context, doer *user_model.User, prod
 		return false, err
 	}
 	product, err := odm_model.GetProductByID(ctx, productID)
-	if err != nil {
+	if err != nil || !product.HasRepository() {
 		return false, nil
 	}
 	repo, err := repo_model.GetRepositoryByID(ctx, product.RepoID)
@@ -146,6 +146,9 @@ func resolveBranchConfigSource(
 	}
 	if version.ProductID != productID {
 		return nil, fmt.Errorf("来源配置版本不属于该产品")
+	}
+	if !version.HasBranch() {
+		return nil, fmt.Errorf("来源方案尚未绑定工程分支")
 	}
 	product, repo, err := loadProductRepository(ctx, productID)
 	if err != nil {
@@ -239,6 +242,9 @@ func loadProductRepository(ctx context.Context, productID int64) (*odm_model.Pro
 	if err != nil {
 		return nil, nil, err
 	}
+	if !product.HasRepository() {
+		return nil, nil, fmt.Errorf("来源产品尚未绑定工程仓库")
+	}
 	repo, err := repo_model.GetRepositoryByID(ctx, product.RepoID)
 	if err != nil {
 		return nil, nil, err
@@ -309,7 +315,7 @@ func findReadableSourceVersionForCommit(
 	contained := make([]*odm_model.ProductVersion, 0)
 	heads := make([]*odm_model.ProductVersion, 0)
 	for _, version := range versions {
-		if version == nil || version.BranchName == "" {
+		if !version.HasBranch() {
 			continue
 		}
 		ok, err := git_module.IsCommitInBranch(ctx, gitRepo, commitSHA, version.BranchName)

@@ -555,6 +555,12 @@ func GetProductDetail(
 
 	product.CategoryName = category.Name
 
+	// The existing detail and engineering routes require a Git-backed product.
+	// The no-Git business detail is introduced separately; do not send ID 0 to Gitea.
+	if !product.HasRepository() {
+		return nil, ErrProductNotExist
+	}
+
 	// 3. Gitea Repository
 	repo, err := repo_model.GetRepositoryByID(
 		ctx,
@@ -605,6 +611,10 @@ func GetProductDetail(
 
 		display := ProductVersionDisplay{
 			ProductVersion: *version,
+		}
+		if !version.HasBranch() {
+			versionDisplays = append(versionDisplays, display)
+			continue
 		}
 
 		branch, err := git_model.GetBranchExisting(

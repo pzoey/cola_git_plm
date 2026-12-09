@@ -120,7 +120,7 @@ func ProductChangeHistory(ctx *context.Context) {
 	}
 
 	version := selectCurrentProductVersion(detail.Versions, ctx.FormInt64("version_id"), detail.Repository.DefaultBranch)
-	if version == nil {
+	if version == nil || !version.HasBranch() {
 		ctx.Data["Title"] = "提交记录"
 		ctx.Data["Product"] = detail.Product
 		ctx.Data["CurrentVersion"] = version
@@ -233,6 +233,10 @@ func ProductChangeDetail(ctx *context.Context) {
 	}
 
 	version := selectCurrentProductVersion(detail.Versions, ctx.FormInt64("version_id"), detail.Repository.DefaultBranch)
+	if version == nil || !version.HasBranch() {
+		ctx.NotFound()
+		return
+	}
 	gitRepo, closer, err := git.RepositoryFromContextOrOpen(ctx, detail.Repository)
 	if err != nil {
 		ctx.ServerErrorAuto(err)

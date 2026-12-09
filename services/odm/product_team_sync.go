@@ -66,6 +66,9 @@ func syncProductTeamRevision(ctx context.Context, team *odm_model.ProductTeam, t
 	if err != nil { return 0, err }
 	product, err := odm_model.GetProductByID(ctx, version.ProductID)
 	if err != nil { return 0, err }
+	if !product.HasRepository() || !version.HasBranch() {
+		return 0, fmt.Errorf("产品或方案尚未绑定工程仓库或分支，不能同步工程团队")
+	}
 	repo, err := repo_model.GetRepositoryByID(ctx, product.RepoID)
 	if err != nil { return 0, fmt.Errorf("读取产品仓库失败: %w", err) }
 	org, err := GetSystemOrg(ctx)

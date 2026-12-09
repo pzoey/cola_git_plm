@@ -185,7 +185,8 @@ func workspaceRepository(ctx context.Context, workspace *odm_model.CommitWorkspa
 	if err != nil {
 		return nil, err
 	}
-	if product.RepoID != workspace.RepoID || version.ProductID != workspace.ProductID || version.BranchName != workspace.BranchName {
+	if !product.HasRepository() || !version.HasBranch() ||
+		product.RepoID != workspace.RepoID || version.ProductID != workspace.ProductID || version.BranchName != workspace.BranchName {
 		return nil, fmt.Errorf("工作区工程目标与产品版本不一致")
 	}
 	return repo_model.GetRepositoryByID(ctx, workspace.RepoID)

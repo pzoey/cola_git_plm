@@ -55,7 +55,7 @@ func GetProductReleaseSource(
 		return nil, fmt.Errorf("只能选择已经正式发布的产品版本")
 	}
 
-	if release.RepoID != product.RepoID {
+	if !product.HasRepository() || release.RepoID != product.RepoID {
 		return nil, fmt.Errorf("正式发布记录与来源工程资料不匹配")
 	}
 

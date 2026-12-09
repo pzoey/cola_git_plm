@@ -101,6 +101,9 @@ func createProductRelease(
 		return nil, fmt.Errorf("没有该方案的工程权限")
 	}
 
+	if !version.HasBranch() {
+		return nil, fmt.Errorf("方案尚未绑定工程分支，不能发版")
+	}
 	if version.ActiveReleaseID > 0 {
 		return nil, fmt.Errorf("已有发版任务进行中，当前不能再次创建发版")
 	}
@@ -180,6 +183,9 @@ func createProductRelease(
 		return nil, err
 	}
 
+	if !product.HasRepository() {
+		return nil, fmt.Errorf("产品尚未绑定工程仓库，不能发版")
+	}
 	repo, err := repo_model.GetRepositoryByID(ctx, product.RepoID)
 	if err != nil {
 		return nil, err

@@ -59,6 +59,10 @@ func getOrCreateCommitWorkspace(
 		return nil, fmt.Errorf("产品版本不存在或不属于当前产品")
 	}
 
+	if !product.HasRepository() || !version.HasBranch() {
+		return nil, fmt.Errorf("产品或方案尚未绑定工程仓库或分支，不能创建工作区")
+	}
+
 	// 3. Load the real repository.
 	repo, err := repo_model.GetRepositoryByID(ctx, product.RepoID)
 	if err != nil {
@@ -424,6 +428,9 @@ func registerWorkspaceDelete(
 		return fmt.Errorf("当前只支持仓库根目录文件")
 	}
 
+	if workspace.RepoID <= 0 || strings.TrimSpace(workspace.BranchName) == "" {
+		return fmt.Errorf("工作区没有有效的工程仓库或分支")
+	}
 	repo, err := repo_model.GetRepositoryByID(ctx, workspace.RepoID)
 	if err != nil {
 		return err
@@ -652,6 +659,9 @@ func DetectWorkspaceFileOperation(
 		return "", err
 	}
 
+	if workspace.RepoID <= 0 || strings.TrimSpace(workspace.BranchName) == "" {
+		return "", fmt.Errorf("工作区没有有效的工程仓库或分支")
+	}
 	repo, err := repo_model.GetRepositoryByID(ctx, workspace.RepoID)
 	if err != nil {
 		return "", err

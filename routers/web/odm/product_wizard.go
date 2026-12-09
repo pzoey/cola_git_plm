@@ -240,6 +240,10 @@ func renderProductEvolution(ctx *context.Context, productID int64, mode string, 
 		ctx.NotFound()
 		return
 	}
+	if !product.HasRepository() {
+		ctx.NotFound()
+		return
+	}
 	repo, err := repo_model.GetRepositoryByID(ctx, product.RepoID)
 	if err != nil {
 		ctx.ServerErrorAuto(err)

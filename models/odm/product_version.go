@@ -6,6 +6,7 @@ package odm
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
 	"gitea.dev/models/db"
@@ -18,6 +19,7 @@ type ProductVersion struct {
 
 	ProductID int64 `xorm:"NOT NULL INDEX"`
 
+	// A scheme without a Git branch has both an empty name and a zero ID.
 	BranchName string `xorm:"VARCHAR(255) NOT NULL"`
 	BranchID   int64  `xorm:"NOT NULL"`
 
@@ -55,6 +57,11 @@ type ProductVersion struct {
 	SourceCommitSHA string `xorm:"VARCHAR(64) NOT NULL DEFAULT '' INDEX"`
 }
 
+// HasBranch reports whether a scheme has an engineering branch binding.
+func (v *ProductVersion) HasBranch() bool {
+	return v != nil && v.BranchID > 0 && strings.TrimSpace(v.BranchName) != ""
+}
+
 func (ProductVersion) TableName() string {
 	return "odm_product_version"
 }
@@ -72,8 +79,11 @@ func CreateProductVersion(
 		return fmt.Errorf("CreateProductVersion: version cannot be nil")
 	}
 
-	if version.ProductID <= 0 || version.BranchID <= 0 {
-		return fmt.Errorf("CreateProductVersion: invalid product or branch ID")
+	if version.ProductID <= 0 {
+		return fmt.Errorf("CreateProductVersion: invalid product ID")
+	}
+	if !version.HasBranch() && (version.BranchID != 0 || version.BranchName != "") {
+		return fmt.Errorf("CreateProductVersion: invalid branch binding")
 	}
 
 	_, err := db.GetEngine(ctx).Insert(version)
