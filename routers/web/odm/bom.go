@@ -190,7 +190,7 @@ func checkBOMVersion(
 		return http.ErrNoLocation
 	}
 
-	// ProductTeam is the business authorization source; repository write permission is not a substitute.
+	// The opportunity team is the business authorization source; repository write permission is not a substitute.
 	if err := odm_service.EnsureUserCanWriteProductVersion(ctx, ctx.Doer, productID, versionID); err != nil {
 		return http.ErrNoLocation
 	}

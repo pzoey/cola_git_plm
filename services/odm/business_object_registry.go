@@ -318,9 +318,6 @@ func init() {
 	registerSubObject("requirement_attachment", "工作事项附件", "需求正文与邮件转换带来的附件", new(odm_model.RequirementAttachment), 372, "requirement")
 	registerSubObject("requirement_lead", "需求线索关联", "需求与线索的多对多关联", new(odm_model.RequirementLead), 373, "requirement")
 
-	registerSubObject("product_team", "产品团队", "产品研发团队", new(odm_model.ProductTeam), 380, "product")
-	registerSubObject("product_team_member", "产品团队成员", "产品团队与用户的关系", new(odm_model.ProductTeamMember), 381, "product")
-
 	registerSubObject("material_inquiry_supplier", "询价供应商报价", "物料询价中单个供应商的报价", new(odm_model.MaterialInquirySupplier), 390, "material_inquiry")
 	registerSubObject("material_attachment", "物料附件", "物料与询价的附件", new(odm_model.MaterialAttachment), 391, "material")
 

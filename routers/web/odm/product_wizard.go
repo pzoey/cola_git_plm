@@ -281,7 +281,7 @@ func renderProductEvolution(ctx *context.Context, productID int64, mode string, 
 			continue
 		}
 		validVersion = true
-		items, err := odm_service.ListProductReleases(ctx, version.ID)
+		items, err := odm_service.ListReadableProductReleases(ctx, ctx.Doer, version.ID)
 		if err != nil {
 			ctx.ServerErrorAuto(err)
 			return

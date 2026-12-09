@@ -12,6 +12,7 @@ import (
 	git_model "gitea.dev/models/git"
 	odm_model "gitea.dev/models/odm"
 	repo_model "gitea.dev/models/repo"
+	user_model "gitea.dev/models/user"
 	git_module "gitea.dev/modules/git"
 )
 
@@ -42,9 +43,11 @@ func GetProductReleaseByID(
 	return item, nil
 }
 
-// ListProductReleases returns release records for one version.
-func ListProductReleases(
+// ListReadableProductReleases returns release records visible through the
+// product relation and configured release data scope.
+func ListReadableProductReleases(
 	ctx context.Context,
+	doer *user_model.User,
 	versionID int64,
 ) ([]*odm_model.ProductRelease, error) {
 	if versionID <= 0 {
@@ -52,13 +55,19 @@ func ListProductReleases(
 	}
 
 	items := make([]*odm_model.ProductRelease, 0)
-
-	err := db.GetEngine(ctx).
-		Where("product_version_id = ?", versionID).
-		Desc("created_at").
-		Desc("id").
-		Find(&items)
-
+	visible, err := CanReadProductVersionData(ctx, doer, versionID)
+	if err != nil || !visible {
+		return items, err
+	}
+	scope, err := DataScopeCond(ctx, doer, "product_release")
+	if err != nil {
+		return nil, err
+	}
+	query := db.GetEngine(ctx).Where("product_version_id = ?", versionID)
+	if scope != nil {
+		query = query.Where(scope)
+	}
+	err = query.Desc("created_at").Desc("id").Find(&items)
 	return items, err
 }
 
@@ -93,7 +102,7 @@ func createProductRelease(
 		return nil, fmt.Errorf("产品方案不存在")
 	}
 
-	allowed, accessErr := odm_model.UserCanReadProductVersion(ctx, userID, versionID)
+	allowed, accessErr := canReadProductVersionAsUser(ctx, userID, versionID)
 	if accessErr != nil {
 		return nil, accessErr
 	}
@@ -303,7 +312,7 @@ func approveProductRelease(
 		return err
 	}
 
-	allowed, accessErr := odm_model.UserCanReadProductVersion(ctx, approverID, release.ProductVersionID)
+	allowed, accessErr := canReadProductVersionAsUser(ctx, approverID, release.ProductVersionID)
 	if accessErr != nil {
 		return accessErr
 	}
@@ -457,7 +466,7 @@ func rejectProductRelease(
 		return err
 	}
 
-	allowed, accessErr := odm_model.UserCanReadProductVersion(ctx, actorID, release.ProductVersionID)
+	allowed, accessErr := canReadProductVersionAsUser(ctx, actorID, release.ProductVersionID)
 	if accessErr != nil {
 		return accessErr
 	}

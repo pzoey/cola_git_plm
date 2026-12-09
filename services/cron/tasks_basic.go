@@ -166,6 +166,7 @@ func initBasicTasks() {
 	registerBusinessChangeHistoryCleanup()
 	registerApprovalExecutionRetry()
 	registerBusinessEventDispatch()
+	registerProductGitAccessReconcile()
 	if setting.Mirror.Enabled {
 		registerUpdateMirrorTask()
 	}

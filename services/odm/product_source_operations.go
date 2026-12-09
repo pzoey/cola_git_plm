@@ -75,7 +75,7 @@ func CreateProductVersionFromRelease(
 		return nil, fmt.Errorf("版本编号不能为空")
 	}
 
-	if err := EnsureUserInProductTeam(ctx, doer, input.ProductID); err != nil {
+	if err := EnsureUserCanWriteProduct(ctx, doer, input.ProductID); err != nil {
 		return nil, err
 	}
 	releaseLock, err := globallock.Lock(ctx, fmt.Sprintf("odm-product-upgrade-%d", input.ProductID))
@@ -148,12 +148,8 @@ func CreateProductVersionFromRelease(
 			return err
 		}
 
-		// 新研发分支建立独立团队。
-		if err := odm_model.CreateProductTeam(
-			txCtx,
-			version.ID,
-			doer.ID,
-		); err != nil {
+		// Engineering repositories still need a technical Gitea access mapping.
+		if err := odm_model.CreateProductGitAccessMapping(txCtx, version.ID); err != nil {
 			return err
 		}
 
@@ -172,7 +168,7 @@ func CreateProductVersionFromRelease(
 	}
 
 	if syncErr := SyncProductTeamByVersionID(ctx, version.ID); syncErr != nil {
-		return version, fmt.Errorf("研发版本 %s（ID=%d）已创建，但团队权限同步失败，请联系管理员修复团队权限同步，勿重复创建: %w", version.VersionCode, version.ID, syncErr)
+		return version, fmt.Errorf("研发版本 %s（ID=%d）已创建，但Git 工程权限同步失败，请联系管理员重试，勿重复创建: %w", version.VersionCode, version.ID, syncErr)
 	}
 
 	return version, nil
@@ -384,12 +380,8 @@ func DeriveProductFromRelease(
 			return err
 		}
 
-		// 新研发分支建立独立团队。
-		if err := odm_model.CreateProductTeam(
-			txCtx,
-			version.ID,
-			doer.ID,
-		); err != nil {
+		// Engineering repositories still need a technical Gitea access mapping.
+		if err := odm_model.CreateProductGitAccessMapping(txCtx, version.ID); err != nil {
 			return err
 		}
 
@@ -408,7 +400,7 @@ func DeriveProductFromRelease(
 	}
 
 	if syncErr := SyncProductTeamByVersionID(ctx, version.ID); syncErr != nil {
-		return product, fmt.Errorf("派生产品 %s（ID=%d）已创建，但团队权限同步失败，请联系管理员修复团队权限同步，勿重复创建: %w", product.ProductCode, product.ID, syncErr)
+		return product, fmt.Errorf("派生产品 %s（ID=%d）已创建，但Git 工程权限同步失败，请联系管理员重试，勿重复创建: %w", product.ProductCode, product.ID, syncErr)
 	}
 
 	return product, nil

@@ -59,3 +59,12 @@ func registerBusinessEventDispatch() {
 			return nil
 		})
 }
+
+// Product engineering access is derived from the opportunity team. Repair
+// existing mappings on startup and retry failures without a business-team UI.
+func registerProductGitAccessReconcile() {
+	RegisterTaskFatal("odm_product_git_access_reconcile", &BaseConfig{Enabled: true, RunAtStart: true, Schedule: "@every 5m"},
+		func(ctx context.Context, _ *user_model.User, _ *BaseConfig) error {
+			return odm.SyncAllProductTeams(ctx, log.GetLogger(log.DEFAULT), true)
+		})
+}

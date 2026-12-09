@@ -18,7 +18,7 @@ import (
 type LeadInput struct {
 	Name       string
 	CustomerID int64
-	ProjectID     int64
+	ProjectID  int64
 	// ProductID is ignored on create; the warehouse is bound later. On update
 	// it remains the one product the lead follows, and once set it cannot be
 	// changed or cleared (PRD §24.1, §24.7).
@@ -434,6 +434,9 @@ func CreateLead(ctx context.Context, doer *user_model.User, input LeadInput) (*o
 				CreatedBy:            input.CreatedBy,
 			}
 			input.LeadBriefInput.applyTo(lead)
+			if err := ensureLeadProductProject(ctx, doer, lead.ProjectID, lead.ProductID); err != nil {
+				return 0, "", err
+			}
 			if err := ensureLeadProductUnique(ctx, lead.CustomerID, lead.ProductID, 0); err != nil {
 				return 0, "", err
 			}
@@ -452,14 +455,18 @@ func CreateLead(ctx context.Context, doer *user_model.User, input LeadInput) (*o
 			item = loaded
 		}
 	}
+	if item.IsApproved && item.ProductID > 0 {
+		syncProductGitAccessAfterChange(ctx, item.ProductID)
+	}
 	return item, nil
 }
 
 func UpdateLead(ctx context.Context, doer *user_model.User, id int64, input LeadInput) error {
-	if _, err := GetReadableLead(ctx, doer, id); err != nil {
+	previous, err := GetReadableLead(ctx, doer, id)
+	if err != nil {
 		return err
 	}
-	return db.WithTx(ctx, func(tx context.Context) error {
+	err = db.WithTx(ctx, func(tx context.Context) error {
 		// Serialize first binding and edits so two requests cannot each
 		// bind the same previously unbound lead to a different repository.
 		if _, err := db.GetEngine(tx).ID(id).SetExpr("id", "id").NoAutoTime().Update(new(odm_model.Lead)); err != nil {
@@ -467,6 +474,10 @@ func UpdateLead(ctx context.Context, doer *user_model.User, id int64, input Lead
 		}
 		return updateLead(tx, doer, id, input)
 	})
+	if err == nil && previous.IsApproved && previous.ProductID == 0 && input.ProductID > 0 {
+		syncProductGitAccessAfterChange(ctx, input.ProductID)
+	}
+	return err
 }
 
 func updateLead(ctx context.Context, doer *user_model.User, id int64, input LeadInput) error {
@@ -489,6 +500,9 @@ func updateLead(ctx context.Context, doer *user_model.User, id int64, input Lead
 	// The product binding is fixed once set (PRD §24.1): an empty or equal
 	// value keeps it, a different product is rejected.
 	if lead.ProductID > 0 {
+		if lead.ProjectID > 0 && input.ProjectID != lead.ProjectID {
+			return fmt.Errorf("已绑定产品的线索不能移到其他机会点，请派生产品并新建线索")
+		}
 		if input.ProductID > 0 && input.ProductID != lead.ProductID {
 			return fmt.Errorf("线索已绑定产品仓库，不能更换；跟进其他产品请新建线索")
 		}
@@ -528,12 +542,17 @@ func updateLead(ctx context.Context, doer *user_model.User, id int64, input Lead
 			return fmt.Errorf("无权选择该产品仓库")
 		}
 	}
-	if input.ProductID > 0 && (input.ProductID != lead.ProductID || input.CustomerID != lead.CustomerID ||
+	if input.ProductID > 0 && (input.ProductID != lead.ProductID || input.ProjectID != lead.ProjectID || input.CustomerID != lead.CustomerID ||
 		(!odm_model.IsLeadEffectiveStatus(lead.Status) && odm_model.IsLeadEffectiveStatus(input.Status))) {
 		// Serialize new bindings and reactivation across leads for the same
 		// customer; the existing uniqueness check ignores this lead.
 		if _, err := odm_model.GetCustomerByIDForUpdate(ctx, input.CustomerID); err != nil {
 			return err
+		}
+		if input.ProductID != lead.ProductID || input.ProjectID != lead.ProjectID {
+			if err := ensureLeadProductProject(ctx, doer, input.ProjectID, input.ProductID); err != nil {
+				return err
+			}
 		}
 		if err := ensureLeadProductUnique(ctx, input.CustomerID, input.ProductID, lead.ID); err != nil {
 			return err
@@ -627,7 +646,8 @@ func DeleteLead(ctx context.Context, doer *user_model.User, id int64) error {
 	if err := EnsureBusinessWritable(ctx, "lead", id); err != nil {
 		return err
 	}
-	return db.WithTx(ctx, func(ctx context.Context) error {
+	var productID int64
+	err := db.WithTx(ctx, func(ctx context.Context) error {
 		lead, err := GetReadableLead(ctx, doer, id)
 		if err != nil {
 			return err
@@ -655,8 +675,13 @@ func DeleteLead(ctx context.Context, doer *user_model.User, id int64) error {
 		if affected == 0 {
 			return fmt.Errorf("线索不存在")
 		}
+		productID = lead.ProductID
 		return nil
 	})
+	if err == nil {
+		syncProductGitAccessAfterChange(ctx, productID)
+	}
+	return err
 }
 
 func decorateLead(ctx context.Context, doer *user_model.User, lead *odm_model.Lead) *LeadView {

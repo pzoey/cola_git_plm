@@ -26,7 +26,7 @@ import (
 //     创建者与团队成员身份都不能绕过。
 //  5. team：按业务对象自身的业务团队关系过滤。
 //  6. department：按业务对象归属人的部门（含下级部门）过滤。
-//  7. all：所有已登录的组织用户可见。
+//  7. all：一般业务对象对已登录的组织用户可见；产品相关对象仍受所属机会点边界约束。
 //
 // 列表、详情、搜索、统计、附件与 API 入口都必须经过 CanReadData /
 // EnsureCanReadData / DataScopeCond，不允许先全量查询再在 Go 里逐条过滤。
@@ -39,6 +39,7 @@ var ErrDataScopeDenied = errors.New("无权访问该数据")
 // one user. It is produced once per request and then used to build the SQL
 // condition or to check a single row.
 type DataScope struct {
+	SystemAdmin      bool // Site/ODM system administrator bypass for product relations.
 	ObjectCode       string
 	ConfigObjectCode string
 	Inherited        bool
@@ -115,60 +116,12 @@ var dataScopeRules = map[string]dataScopeRule{
 		},
 		Department: unassignedOrDepartmentUsersRule("assignee_id"),
 	},
-	"product": {
-		Team: func(_ context.Context, env *dataScopeEnv) (builder.Cond, error) {
-			return builder.In("id", productTeamProductIDsCond(env.userID)), nil
-		},
-		Department: func(ctx context.Context, env *dataScopeEnv) (builder.Cond, error) {
-			versionIDs, err := departmentVersionIDsCond(ctx, env)
-			if err != nil {
-				return nil, err
-			}
-			return builder.In("id", builder.Select("odm_product_version.product_id").
-				From("odm_product_version").
-				Where(builder.In("odm_product_version.id", versionIDs))), nil
-		},
-	},
-	"product_version": {
-		Team: func(_ context.Context, env *dataScopeEnv) (builder.Cond, error) {
-			return builder.In("id", productTeamVersionIDsCond(env.userID)), nil
-		},
-		Department: func(ctx context.Context, env *dataScopeEnv) (builder.Cond, error) {
-			versionIDs, err := departmentVersionIDsCond(ctx, env)
-			if err != nil {
-				return nil, err
-			}
-			return builder.In("id", versionIDs), nil
-		},
-	},
-	"bom": {
-		Team: func(_ context.Context, env *dataScopeEnv) (builder.Cond, error) {
-			return builder.In("product_version_id", productTeamVersionIDsCond(env.userID)), nil
-		},
-		Department: func(ctx context.Context, env *dataScopeEnv) (builder.Cond, error) {
-			versionIDs, err := departmentVersionIDsCond(ctx, env)
-			if err != nil {
-				return nil, err
-			}
-			return builder.In("product_version_id", versionIDs), nil
-		},
-	},
-	"product_release": {
-		Team: func(_ context.Context, env *dataScopeEnv) (builder.Cond, error) {
-			return builder.In("product_version_id", productTeamVersionIDsCond(env.userID)), nil
-		},
-		Department: func(ctx context.Context, env *dataScopeEnv) (builder.Cond, error) {
-			versionIDs, err := departmentVersionIDsCond(ctx, env)
-			if err != nil {
-				return nil, err
-			}
-			return builder.In("product_version_id", versionIDs), nil
-		},
-	},
+	"product":         productDataScopeRule("product"),
+	"product_version": productDataScopeRule("product_version"),
+	"bom":             productDataScopeRule("bom"),
+	"product_release": productDataScopeRule("product_release"),
 	"commit_workspace": {
-		Team: func(_ context.Context, env *dataScopeEnv) (builder.Cond, error) {
-			return builder.In("product_version_id", productTeamVersionIDsCond(env.userID)), nil
-		},
+		Team:       productDataScopeRule("commit_workspace").Team,
 		Department: unassignedOrDepartmentUsersRule("owner_user_id"),
 	},
 	"material_inquiry": {
@@ -247,6 +200,7 @@ func ResolveDataScope(ctx context.Context, doer *user_model.User, objectCode str
 		return scope, nil
 	}
 	if doer.IsAdmin {
+		scope.SystemAdmin = true
 		scope.Unrestricted = true
 		scope.Source = "系统管理员"
 		return scope, nil
@@ -259,6 +213,7 @@ func ResolveDataScope(ctx context.Context, doer *user_model.User, objectCode str
 		return nil, err
 	}
 	if holdsSystemAdminRole {
+		scope.SystemAdmin = true
 		scope.Unrestricted = true
 		scope.Source = "系统管理员角色"
 		return scope, nil
@@ -384,6 +339,41 @@ func DataScopeCond(ctx context.Context, doer *user_model.User, objectCode string
 	cond, err := scope.Cond(ctx, doer)
 	if err != nil {
 		return nil, err
+	}
+	// Configured visibility may narrow product access, not grant access to
+	// another opportunity. Schemes and dependent records also inherit any
+	// stricter scope from their parent, including management-only visibility.
+	if doer != nil && !scope.DenyAll && !scope.SystemAdmin {
+		var boundary builder.Cond
+		switch objectCode {
+		case "product":
+			if scope.Visibility != odm_model.DataVisibilityTeam {
+				boundary = odm_model.ProductProjectScope(doer.ID)
+			}
+		case "product_version":
+			parent, err := DataScopeCond(ctx, doer, "product")
+			if err != nil {
+				return nil, err
+			}
+			if parent != nil {
+				boundary = builder.In("product_id", builder.Select("id").From("odm_product").Where(parent))
+			}
+		case "bom", "product_release", "commit_workspace":
+			parent, err := DataScopeCond(ctx, doer, "product_version")
+			if err != nil {
+				return nil, err
+			}
+			if parent != nil {
+				boundary = builder.In("product_version_id", builder.Select("id").From("odm_product_version").Where(parent))
+			}
+		}
+		if boundary != nil {
+			if cond == nil {
+				cond = boundary
+			} else {
+				cond = builder.And(cond, boundary)
+			}
+		}
 	}
 	def, ok := lookupBusinessObjectDefinition(objectCode)
 	if !ok || def.ObjectType != odm_model.BusinessObjectTypeSub {
@@ -558,19 +548,37 @@ func projectTeamCond(userID int64) builder.Cond {
 	return builder.In("id", projectTeamProjectIDsCond(userID))
 }
 
-func productTeamProductIDsCond(userID int64) *builder.Builder {
-	return builder.Select("odm_product_version.product_id").
-		From("product_team").
-		InnerJoin("product_team_member", "product_team_member.product_team_id = product_team.id").
-		InnerJoin("odm_product_version", "odm_product_version.id = product_team.product_version_id").
-		Where(builder.Eq{"product_team_member.user_id": userID})
+func scopedProductVersions(products builder.Cond) *builder.Builder {
+	return builder.Select("id").From("odm_product_version").
+		Where(builder.In("product_id", builder.Select("id").From("odm_product").Where(products)))
 }
 
-func productTeamVersionIDsCond(userID int64) *builder.Builder {
-	return builder.Select("product_team.product_version_id").
-		From("product_team").
-		InnerJoin("product_team_member", "product_team_member.product_team_id = product_team.id").
-		Where(builder.Eq{"product_team_member.user_id": userID})
+func productScopeRelation(code string, products builder.Cond) builder.Cond {
+	switch code {
+	case "product":
+		return products
+	case "product_version":
+		return builder.In("product_id", builder.Select("id").From("odm_product").Where(products))
+	case "bom", "product_release", "commit_workspace":
+		return builder.In("product_version_id", scopedProductVersions(products))
+	default:
+		return nil
+	}
+}
+
+func productDataScopeRule(code string) dataScopeRule {
+	return dataScopeRule{
+		Team: func(_ context.Context, env *dataScopeEnv) (builder.Cond, error) {
+			return productScopeRelation(code, odm_model.ProductProjectScope(env.userID)), nil
+		},
+		Department: func(ctx context.Context, env *dataScopeEnv) (builder.Cond, error) {
+			users, err := env.departmentUserIDsCond(ctx)
+			if err != nil {
+				return nil, err
+			}
+			return productScopeRelation(code, odm_model.ProductsForProjectUsers(users)), nil
+		},
+	}
 }
 
 func leadTeamCond(userID int64) builder.Cond {
@@ -605,8 +613,9 @@ func projectTaskTeamCond(userID int64) builder.Cond {
 			builder.In("lead_id", builder.Select("id").From("odm_lead").Where(leadTeamCond(userID))),
 		),
 		builder.And(
+			builder.Eq{"project_id": 0, "lead_id": 0, "work_item_id": 0},
 			builder.Gt{"product_version_id": 0},
-			builder.In("product_version_id", productTeamVersionIDsCond(userID)),
+			builder.In("product_version_id", scopedProductVersions(odm_model.ProductProjectScope(userID))),
 		),
 		// T04: a task belongs to a requirement; whoever may read the
 		// requirement in team scope sees its tasks (action items).
@@ -621,18 +630,4 @@ func projectTaskTeamCond(userID int64) builder.Cond {
 			builder.Or(builder.Eq{"assignee_id": userID}, builder.Eq{"initiator_id": userID}),
 		),
 	)
-}
-
-// departmentVersionIDsCond selects the product versions owned by the viewer's
-// department: a version is in scope when one of its product team members
-// belongs to the department subtree.
-func departmentVersionIDsCond(ctx context.Context, env *dataScopeEnv) (*builder.Builder, error) {
-	users, err := env.departmentUserIDsCond(ctx)
-	if err != nil {
-		return nil, err
-	}
-	return builder.Select("product_team.product_version_id").
-		From("product_team").
-		InnerJoin("product_team_member", "product_team_member.product_team_id = product_team.id").
-		Where(builder.In("product_team_member.user_id", users)), nil
 }

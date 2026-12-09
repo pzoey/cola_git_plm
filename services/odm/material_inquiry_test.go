@@ -190,6 +190,7 @@ func TestProductWorkbenchTasksAndHistory(t *testing.T) {
 	require.Len(t, tasks, 5)
 	require.True(t, tasks[0].DueAt.Before(tasks[1].DueAt))
 	w := insertConcurrencyWorkspace(t, env, env.Version.ID, env.Doer.ID, false)
+	addTaskAssigneeToProjectFixture(t, env)
 	history, err := ProductWorkspaceHistory(ctx, env.User2, env.Version.ID)
 	require.NoError(t, err)
 	require.Len(t, history, 1)

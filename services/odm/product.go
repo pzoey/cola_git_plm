@@ -267,12 +267,8 @@ func createProduct(ctx context.Context, doer *user_model.User, input ProductInpu
 			return err
 		}
 
-		// 创建产品分支团队，创建人默认为 Team Leader。
-		if err := odm_model.CreateProductTeam(
-			txCtx,
-			version.ID,
-			doer.ID,
-		); err != nil {
+		// Engineering repositories still need a technical Gitea access mapping.
+		if err := odm_model.CreateProductGitAccessMapping(txCtx, version.ID); err != nil {
 			return err
 		}
 
@@ -290,7 +286,7 @@ func createProduct(ctx context.Context, doer *user_model.User, input ProductInpu
 	}
 
 	if syncErr := SyncProductTeamByVersionID(ctx, version.ID); syncErr != nil {
-		return product, fmt.Errorf("产品 %s（ID=%d）已创建，但团队权限同步失败，请联系管理员修复团队权限同步，勿重复创建: %w", product.ProductCode, product.ID, syncErr)
+		return product, fmt.Errorf("产品 %s（ID=%d）已创建，但Git 工程权限同步失败，请联系管理员重试，勿重复创建: %w", product.ProductCode, product.ID, syncErr)
 	}
 
 	return product, nil
@@ -528,12 +524,18 @@ func getRelatedProductDisplays(
 	return result, nil
 }
 
-// GetProductDetail returns all data required by the product workspace.
-func GetProductDetail(
-	ctx context.Context,
-	doer *user_model.User,
-	productID int64,
-) (*ProductDetailData, error) {
+// GetProductDetail is used by engineering entry points and requires a repository.
+func GetProductDetail(ctx context.Context, doer *user_model.User, productID int64) (*ProductDetailData, error) {
+	return getProductDetail(ctx, doer, productID, true)
+}
+
+// GetProductBusinessDetail does not require Git to be initialized. It is used
+// for product and scheme business fields, not engineering file operations.
+func GetProductBusinessDetail(ctx context.Context, doer *user_model.User, productID int64) (*ProductDetailData, error) {
+	return getProductDetail(ctx, doer, productID, false)
+}
+
+func getProductDetail(ctx context.Context, doer *user_model.User, productID int64, requireRepository bool) (*ProductDetailData, error) {
 	if err := EnsureUserCanReadProduct(ctx, doer, productID); err != nil {
 		return nil, err
 	}
@@ -555,27 +557,20 @@ func GetProductDetail(
 
 	product.CategoryName = category.Name
 
-	// The existing detail and engineering routes require a Git-backed product.
-	// The no-Git business detail is introduced separately; do not send ID 0 to Gitea.
-	if !product.HasRepository() {
+	var repo *repo_model.Repository
+	if product.HasRepository() {
+		repo, err = repo_model.GetRepositoryByID(ctx, product.RepoID)
+		if err != nil {
+			return nil, fmt.Errorf("GetProductDetail: %w", err)
+		}
+		if err := repo.LoadOwner(ctx); err != nil {
+			return nil, fmt.Errorf("GetProductDetail: load repository owner: %w", err)
+		}
+		product.RepoName = repo.FullName()
+		product.RepoLink = repo.Link()
+	} else if requireRepository {
 		return nil, ErrProductNotExist
 	}
-
-	// 3. Gitea Repository
-	repo, err := repo_model.GetRepositoryByID(
-		ctx,
-		product.RepoID,
-	)
-	if err != nil {
-		return nil, fmt.Errorf("GetProductDetail: %w", err)
-	}
-
-	if err := repo.LoadOwner(ctx); err != nil {
-		return nil, fmt.Errorf("GetProductDetail: load repository owner: %w", err)
-	}
-
-	product.RepoName = repo.FullName()
-	product.RepoLink = repo.Link()
 
 	// 4. 产品创建人
 	creator, err := user_model.GetUserByID(
@@ -599,8 +594,8 @@ func GetProductDetail(
 	)
 
 	for _, version := range versions {
-		// Product access is not inherited across versions: expose only versions
-		// whose ProductTeam contains the current user.
+		// Each scheme still applies its configured visibility on top of its
+		// parent product's opportunity-team boundary.
 		canReadVersion, err := CanReadProductVersionData(ctx, doer, version.ID)
 		if err != nil {
 			return nil, fmt.Errorf("GetProductDetail: check product version access: %w", err)
@@ -612,7 +607,7 @@ func GetProductDetail(
 		display := ProductVersionDisplay{
 			ProductVersion: *version,
 		}
-		if !version.HasBranch() {
+		if repo == nil || !version.HasBranch() {
 			versionDisplays = append(versionDisplays, display)
 			continue
 		}
@@ -700,7 +695,7 @@ func UpdateProductMainInfoWithExt(ctx context.Context, doer *user_model.User, pr
 	if doer == nil {
 		return fmt.Errorf("未登录")
 	}
-	if err := EnsureUserInProductTeam(ctx, doer, productID); err != nil {
+	if err := EnsureUserCanWriteProduct(ctx, doer, productID); err != nil {
 		return err
 	}
 	product, err := odm_model.GetProductByID(ctx, productID)

@@ -106,42 +106,21 @@ func IsProductRepository(ctx context.Context, repoID int64) (bool, error) {
 	return product != nil, nil
 }
 
-// readableProductCond limits products to those whose any product team includes the user.
-func readableProductCond(userID int64) builder.Cond {
-	return builder.In("id",
-		builder.Select("odm_product_version.product_id").
-			From("product_team").
-			InnerJoin("product_team_member", "product_team_member.product_team_id = product_team.id").
-			InnerJoin("odm_product_version", "odm_product_version.id = product_team.product_version_id").
-			Where(builder.Eq{"product_team_member.user_id": userID}).
-			GroupBy("odm_product_version.product_id"),
-	)
-}
-
-// UserCanReadProduct reports whether the user belongs to any product team of the product.
+// UserCanReadProduct checks the opportunity-team boundary, not the legacy mapping.
 func UserCanReadProduct(ctx context.Context, userID, productID int64) (bool, error) {
 	if userID <= 0 || productID <= 0 {
 		return false, nil
 	}
-
-	return db.GetEngine(ctx).
-		Table("product_team").
-		Join("INNER", "product_team_member", "product_team_member.product_team_id = product_team.id").
-		Join("INNER", "odm_product_version", "odm_product_version.id = product_team.product_version_id").
-		Where("odm_product_version.product_id = ? AND product_team_member.user_id = ?", productID, userID).
-		Exist()
+	return db.GetEngine(ctx).ID(productID).Where(ProductProjectScope(userID)).Exist(new(Product))
 }
 
-// UserCanReadProductVersion reports membership in the exact target version team.
+// UserCanReadProductVersion applies the same business boundary to all schemes.
 func UserCanReadProductVersion(ctx context.Context, userID, versionID int64) (bool, error) {
 	if userID <= 0 || versionID <= 0 {
 		return false, nil
 	}
-	return db.GetEngine(ctx).
-		Table("product_team_member").
-		Join("INNER", "product_team", "product_team.id = product_team_member.product_team_id").
-		Where("product_team.product_version_id = ? AND product_team_member.user_id = ?", versionID, userID).
-		Exist()
+	products := builder.Select("id").From("odm_product").Where(ProductProjectScope(userID))
+	return db.GetEngine(ctx).ID(versionID).In("product_id", products).Exist(new(ProductVersion))
 }
 
 // ListProducts returns filtered and paginated products visible to the user.
@@ -156,7 +135,7 @@ func ListProducts(
 	if userID <= 0 {
 		return []*Product{}, 0, nil
 	}
-	return ListProductsScoped(ctx, readableProductCond(userID), keyword, page, pageSize, sortOrder)
+	return ListProductsScoped(ctx, ProductProjectScope(userID), keyword, page, pageSize, sortOrder)
 }
 
 // ListProductsScoped lists products with the caller's data permission
@@ -303,7 +282,7 @@ func CountReadableProducts(ctx context.Context, userID int64, status string) (in
 	if userID <= 0 {
 		return 0, nil
 	}
-	return CountProductsScoped(ctx, readableProductCond(userID), status)
+	return CountProductsScoped(ctx, ProductProjectScope(userID), status)
 }
 
 // CountProductsScoped counts products inside the caller's data permission

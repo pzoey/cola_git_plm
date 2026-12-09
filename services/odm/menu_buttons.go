@@ -114,7 +114,6 @@ func init() {
 		menuButton{"edit", "编辑产品信息"},
 		menuButton{"version-edit", "编辑版本信息"},
 		menuButton{"price-tier", "维护价格档"},
-		menuButton{"team-manage", "管理产品团队"},
 		menuButton{"workspace-edit", "编辑工程资料"},
 		menuButton{"bom-edit", "编辑 BOM"},
 		menuButton{"commit", "提交工程变更"},

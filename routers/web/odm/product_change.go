@@ -11,6 +11,8 @@ import (
 	"strings"
 	"time"
 
+	"gitea.dev/models/perm/access"
+	"gitea.dev/models/unit"
 	"gitea.dev/modules/git"
 	"gitea.dev/modules/setting"
 	"gitea.dev/modules/templates"
@@ -116,6 +118,16 @@ func ProductChangeHistory(ctx *context.Context) {
 			return
 		}
 		ctx.ServerErrorAuto(err)
+		return
+	}
+
+	permission, err := access.GetIndividualUserRepoPermission(ctx, detail.Repository, ctx.Doer)
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+	if !permission.CanRead(unit.TypeCode) {
+		ctx.NotFound()
 		return
 	}
 
@@ -229,6 +241,16 @@ func ProductChangeDetail(ctx *context.Context) {
 			return
 		}
 		ctx.ServerErrorAuto(err)
+		return
+	}
+
+	permission, err := access.GetIndividualUserRepoPermission(ctx, detail.Repository, ctx.Doer)
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+	if !permission.CanRead(unit.TypeCode) {
+		ctx.NotFound()
 		return
 	}
 

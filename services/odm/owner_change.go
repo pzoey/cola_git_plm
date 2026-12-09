@@ -27,10 +27,10 @@ const staffSearchPageSize = 20
 // StaffSearchItem is one person offered by the owner change dialog. It only
 // carries what the picker shows; mail addresses and account details stay out.
 type StaffSearchItem struct {
-	ID             int64  `json:"id"`
-	Name           string `json:"name"`
-	FullName       string `json:"full_name"`
-	DepartmentName string `json:"department_name"`
+	ID             int64    `json:"id"`
+	Name           string   `json:"name"`
+	FullName       string   `json:"full_name"`
+	DepartmentName string   `json:"department_name"`
 	Roles          []string `json:"roles"`
 }
 
@@ -184,7 +184,7 @@ func ChangeProjectOwner(ctx context.Context, doer *user_model.User, projectID, o
 	if _, err := RequireActiveStaff(ctx, ownerID, "负责人"); err != nil {
 		return err
 	}
-	return db.WithTx(ctx, func(ctx context.Context) error {
+	err := db.WithTx(ctx, func(ctx context.Context) error {
 		project, err := lockProjectTeamOpportunity(ctx, projectID)
 		if err != nil {
 			return err
@@ -197,6 +197,10 @@ func ChangeProjectOwner(ctx context.Context, doer *user_model.User, projectID, o
 		}
 		return syncProjectTeamOwner(ctx, projectID, previous, ownerID, keepOldInTeam)
 	})
+	if err == nil {
+		SyncOpportunityProductGitAccess(ctx, projectID)
+	}
+	return err
 }
 
 // syncProjectTeamOwner makes the team of an opportunity agree with its owner:

@@ -54,7 +54,7 @@ func NormalizeProductVersionSourceType(raw string) (string, error) {
 // rule matches the current upgrade path: product access plus
 // repository write, and the repository must not be archived.
 func CanUserCreateProductConfig(ctx context.Context, doer *user_model.User, productID int64) (bool, error) {
-	if err := EnsureUserInProductTeam(ctx, doer, productID); err != nil {
+	if err := EnsureUserCanWriteProduct(ctx, doer, productID); err != nil {
 		if err == ErrProductNotExist {
 			return false, nil
 		}
@@ -109,6 +109,9 @@ func resolveReleaseConfigSource(
 	doer *user_model.User,
 	productID, releaseID, sourceVersionID int64,
 ) (*ProductConfigSource, error) {
+	if err := EnsureCanReadData(ctx, doer, "product_release", releaseID); err != nil {
+		return nil, err
+	}
 	source, err := GetProductReleaseSource(ctx, productID, releaseID)
 	if err != nil {
 		return nil, err

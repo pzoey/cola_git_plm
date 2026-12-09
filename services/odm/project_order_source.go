@@ -138,8 +138,14 @@ func bindOrderLineSource(ctx context.Context, doer *user_model.User, order *odm_
 	if err != nil {
 		return err
 	}
+	if err := EnsureCanReadData(ctx, doer, "product_release", tier.ReleaseID); err != nil {
+		return fmt.Errorf("无权引用该正式发布: %w", err)
+	}
 	release, err := GetProductReleaseByID(ctx, tier.ReleaseID)
 	if err != nil {
+		return err
+	}
+	if err := EnsureCanReadProductVersionData(ctx, doer, release.ProductVersionID); err != nil {
 		return err
 	}
 	if release.ReleaseStatus != odm_model.ProductReleaseReleased || strings.TrimSpace(release.GitTag) == "" {
@@ -240,6 +246,10 @@ func ListLeadOrderPriceSources(ctx context.Context, doer *user_model.User, leadI
 	if lead.ProductID <= 0 {
 		return nil, nil
 	}
+	canRead, err := CanReadProductData(ctx, doer, lead.ProductID)
+	if err != nil || !canRead {
+		return nil, err
+	}
 	product, err := odm_model.GetProductByID(ctx, lead.ProductID)
 	if err != nil {
 		return nil, err
@@ -253,7 +263,7 @@ func ListLeadOrderPriceSources(ctx context.Context, doer *user_model.User, leadI
 		if version.BranchID <= 0 || strings.TrimSpace(version.BranchName) == "" {
 			continue
 		}
-		releases, err := ListProductReleases(ctx, version.ID)
+		releases, err := ListReadableProductReleases(ctx, doer, version.ID)
 		if err != nil {
 			return nil, err
 		}

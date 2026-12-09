@@ -38,6 +38,7 @@ func setupTaskTestEnv(t *testing.T) *taskTestEnv {
 	env.Project = insertTestProject(t, "PJ-P2-1", "P2测试项目", env.Doer.ID)
 	env.Product = insertTestProduct(t, 1, "PD-P2-1", "P2测试产品", env.Doer.ID)
 	env.Version = insertTestVersionAndTeam(t, env.Product.ID, env.Doer.ID, env.User2.ID, "v1")
+	bindApprovedProductFixture(t, env.Project, env.Product.ID)
 	require.NoError(t, odm_model.InsertProjectProduct(t.Context(), &odm_model.ProjectProduct{
 		ProjectID: env.Project.ID,
 		ProductID: env.Product.ID,
@@ -49,6 +50,21 @@ func setupTaskTestEnv(t *testing.T) *taskTestEnv {
 	ensureTestTaskTypes(t)
 	env.Requirement = insertTestTaskRequirement(t, env, "REQ-T04-1", env.Project.ID)
 	return env
+}
+
+// bindApprovedProductFixture deliberately leaves the old version-team fixtures
+// in place; only the opportunity/approved lead may grant business access.
+func bindApprovedProductFixture(t *testing.T, project *odm_model.Project, productID int64) {
+	t.Helper()
+	ctx := t.Context()
+	_, err := db.GetEngine(ctx).ID(project.ID).Cols("is_approved").Update(&odm_model.Project{IsApproved: true})
+	require.NoError(t, err)
+	_, err = db.GetEngine(ctx).Insert(&odm_model.Lead{
+		LeadCode: fmt.Sprintf("PROJECT-GIT-ACCESS-%d", project.ID), Name: "Git access fixture",
+		ProjectID: project.ID, ProductID: productID, CustomerID: project.CustomerID,
+		OwnerID: project.OwnerID, CreatedBy: project.OwnerID, IsApproved: true, Status: odm_model.LeadStatusOpen,
+	})
+	require.NoError(t, err)
 }
 
 // ensureTestTaskTypes seeds the two standard task categories of migration

@@ -153,7 +153,7 @@ func ensureBOMVersionWriter(ctx context.Context, productVersionID, userID int64)
 	if userID <= 0 {
 		return fmt.Errorf("当前用户无效")
 	}
-	ok, err := odm_model.UserCanReadProductVersion(ctx, userID, productVersionID)
+	ok, err := canReadProductVersionAsUser(ctx, userID, productVersionID)
 	if err != nil {
 		return err
 	}

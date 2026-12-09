@@ -52,7 +52,7 @@ func ProductDetail(ctx *context.Context) {
 		return
 	}
 
-	detail, err := odm_service.GetProductDetail(ctx, ctx.Doer, productID)
+	detail, err := odm_service.GetProductBusinessDetail(ctx, ctx.Doer, productID)
 	if err != nil {
 		if odm_service.IsErrProductNotExist(err) {
 			ctx.NotFound()
@@ -62,7 +62,7 @@ func ProductDetail(ctx *context.Context) {
 		return
 	}
 
-	// An explicitly requested version must be in the caller's ProductTeam whitelist.
+	// An explicitly requested version must be in the caller's scoped scheme list.
 	requestedVersionID := ctx.FormInt64("version_id")
 	if requestedVersionID > 0 {
 		found := false
@@ -78,20 +78,21 @@ func ProductDetail(ctx *context.Context) {
 		}
 	}
 
-	// Repository permission check.
-	permission, err := access_model.GetIndividualUserRepoPermission(
-		ctx, detail.Repository, ctx.Doer,
-	)
-	if err != nil {
-		ctx.ServerErrorAuto(err)
-		return
+	// Business data permission does not depend on Git. Native access is a
+	// second gate for file operations only, even while a new grant syncs.
+	var defaultBranch string
+	var canReadCode, canWriteCode bool
+	if detail.Repository != nil {
+		defaultBranch = detail.Repository.DefaultBranch
+		permission, err := access_model.GetIndividualUserRepoPermission(ctx, detail.Repository, ctx.Doer)
+		if err != nil {
+			ctx.ServerErrorAuto(err)
+			return
+		}
+		canReadCode = permission.CanRead(unit_model.TypeCode)
+		canWriteCode = permission.CanWrite(unit_model.TypeCode)
 	}
-	if !permission.CanRead(unit_model.TypeCode) {
-		ctx.NotFound()
-		return
-	}
-
-	currentVersion := selectCurrentProductVersion(detail.Versions, requestedVersionID, detail.Repository.DefaultBranch)
+	currentVersion := selectCurrentProductVersion(detail.Versions, requestedVersionID, defaultBranch)
 	requestedTab := ctx.FormString("tab")
 	activeTab := productDetailTab(requestedTab)
 
@@ -104,8 +105,8 @@ func ProductDetail(ctx *context.Context) {
 	ctx.Data["CurrentVersion"] = currentVersion
 	ctx.Data["CurrentVersionID"] = int64(0)
 	ctx.Data["ActiveTab"] = activeTab
-	ctx.Data["TeamOpen"] = requestedTab == "members"
-	ctx.Data["CanWriteCode"] = permission.CanWrite(unit_model.TypeCode)
+	ctx.Data["CanWriteCode"] = canWriteCode
+	ctx.Data["CanReadCode"] = canReadCode
 
 	var detailPager *ListPager
 	page, pageSize := listPageNum(ctx, "page"), resolveListPageSize(ctx, "product_detail")
@@ -154,15 +155,6 @@ func ProductDetail(ctx *context.Context) {
 				return
 			}
 			ctx.Data["BranchTasks"] = tasks
-			team, err := odm_service.GetProductTeamDisplay(ctx, currentVersion.ID)
-			if err != nil {
-				ctx.ServerErrorAuto(err)
-				return
-			}
-			ctx.Data["ProductTeam"] = team.Team
-			ctx.Data["ProductTeamMembers"] = team.Members
-			ctx.Data["ProductTeamSyncCheck"] = team.SyncCheck
-			ctx.Data["CanManageProductTeam"] = odm_service.EnsureUserCanManageProductTeam(ctx, ctx.Doer, currentVersion.ID) == nil
 		}
 		if activeTab == "info" {
 			ctx.Data["VersionExtView"] = odm_service.VersionExtForDisplay(ctx, detail.Product, &currentVersion.ProductVersion)
@@ -201,7 +193,7 @@ func ProductDetail(ctx *context.Context) {
 			}
 		}
 		if activeTab == "releases" {
-			releases, err := odm_service.ListProductReleases(ctx, currentVersion.ID)
+			releases, err := odm_service.ListReadableProductReleases(ctx, ctx.Doer, currentVersion.ID)
 			if err != nil {
 				ctx.ServerErrorAuto(err)
 				return
@@ -222,7 +214,7 @@ func ProductDetail(ctx *context.Context) {
 			ctx.Data["ReleaseExtViews"] = odm_service.ReleaseExtForDisplay(ctx, pageReleases)
 		}
 		if activeTab == "files" {
-			if !currentVersion.BranchExists {
+			if !canReadCode || !currentVersion.BranchExists {
 				ctx.Data["FileError"] = "当前方案暂无可查看的工程资料"
 			} else {
 				loadProductFiles(ctx, detail, currentVersion, canUsePlanTeam)
@@ -552,7 +544,7 @@ func loadProductDirectory(
 	}
 
 	// The committed tree is available to readers. Pending changes belong to the
-	// caller's workspace and still require the existing ProductTeam permission.
+	// caller's workspace and still require the project data permission.
 	var pendingChanges []odm_service.CommitWorkspaceChange
 	if includePendingChanges {
 		pendingChanges, err = odm_service.GetCommitWorkspaceFileChanges(ctx, ctx.Doer, detail.Product.ID, version.ID)
@@ -755,7 +747,7 @@ func loadProductForWrite(ctx *context.Context) *odm_service.ProductDetailData {
 		ctx.NotFound()
 		return nil
 	}
-	detail, err := odm_service.GetProductDetail(ctx, ctx.Doer, productID)
+	detail, err := odm_service.GetProductBusinessDetail(ctx, ctx.Doer, productID)
 	if err != nil {
 		if odm_service.IsErrProductNotExist(err) {
 			ctx.NotFound()
@@ -764,14 +756,8 @@ func loadProductForWrite(ctx *context.Context) *odm_service.ProductDetailData {
 		ctx.ServerErrorAuto(err)
 		return nil
 	}
-	permission, err := access_model.GetIndividualUserRepoPermission(ctx, detail.Repository, ctx.Doer)
-	if err != nil {
-		ctx.ServerErrorAuto(err)
-		return nil
-	}
-	if !permission.CanWrite(unit_model.TypeCode) {
-		ctx.Flash.Error("没有权限编辑该产品")
-		ctx.Redirect(setting.AppSubURL + fmt.Sprintf("/odm/products/%d", productID))
+	if err := odm_service.EnsureUserCanWriteProduct(ctx, ctx.Doer, productID); err != nil {
+		ctx.NotFound()
 		return nil
 	}
 	return detail

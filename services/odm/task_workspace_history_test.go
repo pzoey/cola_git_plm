@@ -27,6 +27,16 @@ func TestTaskWorkspaceHistoryVisibilityAndDrafts(t *testing.T) {
 	_, err = TaskWorkspaceHistory(ctx, nil, task.ID)
 	require.Error(t, err)
 	addTaskAssigneeToProjectFixture(t, env)
+	secondProject := insertTestProject(t, "PJ-SECOND-HISTORY", "第二个机会点", env.Doer.ID)
+	bindApprovedProductFixture(t, secondProject, env.Product2.ID)
+	team := new(odm_model.ProjectTeam)
+	ok, err := db.GetEngine(ctx).Where("project_id = ?", secondProject.ID).Get(team)
+	require.NoError(t, err)
+	require.True(t, ok)
+	_, err = db.GetEngine(ctx).Insert(&odm_model.ProjectTeamMember{
+		ProjectTeamID: team.ID, UserID: env.User2.ID, TeamRole: "member",
+	})
+	require.NoError(t, err)
 	visible := insertConcurrencyWorkspace(t, env, env.Version.ID, env.Doer.ID, false)
 	otherVersion := insertConcurrencyWorkspace(t, env, env.Version2.ID, env.Doer.ID, false)
 	otherVersion.ProductID = env.Product2.ID
@@ -51,15 +61,11 @@ func TestTaskWorkspaceHistoryVisibilityAndDrafts(t *testing.T) {
 	require.Empty(t, history[2].Workspace.CommitSHA)
 	require.Equal(t, "暂存", history[2].StatusLabel)
 	require.Equal(t, env.Version2.VersionName, history[1].VersionLabel)
-	team := new(odm_model.ProductTeam)
-	ok, err := db.GetEngine(ctx).Where("product_version_id = ?", env.Version2.ID).Get(team)
-	require.NoError(t, err)
-	require.True(t, ok)
-	_, err = db.GetEngine(ctx).Where("product_team_id = ? AND user_id = ?", team.ID, env.User2.ID).Delete(new(odm_model.ProductTeamMember))
+	_, err = db.GetEngine(ctx).Where("project_team_id = ? AND user_id = ?", team.ID, env.User2.ID).Delete(new(odm_model.ProjectTeamMember))
 	require.NoError(t, err)
 	history, err = TaskWorkspaceHistory(ctx, env.User2, task.ID)
 	require.NoError(t, err)
-	require.Len(t, history, 2, "project visibility must not expose engineering data from a different version team")
+	require.Len(t, history, 2, "project visibility must not expose engineering data from a different opportunity")
 	for _, item := range history {
 		require.Equal(t, env.Version.ID, item.Workspace.ProductVersionID)
 	}

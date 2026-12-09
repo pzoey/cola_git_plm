@@ -13,7 +13,6 @@ import (
 	"gitea.dev/models/db"
 	odm_model "gitea.dev/models/odm"
 	user_model "gitea.dev/models/user"
-	"gitea.dev/modules/log"
 	"gitea.dev/modules/optional"
 	"gitea.dev/modules/util"
 	user_service "gitea.dev/services/user"
@@ -28,7 +27,7 @@ import (
 //
 // Handed over (offboardingItems): customer owner, customer team membership,
 // lead owner, opportunity owner and team membership, work item owner, open
-// task assignee, product team membership, department leader, direct reports
+// task assignee, department leader, direct reports
 // and material category owner. Not handed over: open approval tasks (only
 // listed, the flow keeps its assignee), fixed users in task templates,
 // creator fields and personal engineering workspaces.
@@ -114,7 +113,6 @@ func offboardingItems() []offboardingItemDef {
 		{"project_team", "机会点团队成员", by(new(odm_model.ProjectTeamMember), "user_id")},
 		{"work_item_owner", "工作事项负责人", by(new(odm_model.ProjectRequirement), "owner_id")},
 		{"task_assignee", "未完成工作任务处理人", by(new(odm_model.ProjectTask), "assignee_id", builder.In("task_status", openTaskStatuses))},
-		{"product_team", "产品团队成员", by(new(odm_model.ProductTeamMember), "user_id")},
 		{"department_leader", "部门负责人", by(new(odm_model.Department), "leader_user_id")},
 		{"direct_report", "直属下属（直属上级改为继承人）", by(new(odm_model.UserOrg), "supervisor_user_id")},
 		{"category_material_owner", "物料分类负责人", by(new(odm_model.Category), "material_owner_id")},
@@ -214,7 +212,7 @@ type offboardingTaskChange struct {
 
 // ResignPerson marks one person resigned and hands their records to the
 // successor. Everything is written in one transaction; the task notices and
-// the product team Gitea sync run after the commit. The route checks
+// Git access reconciliation runs after the commit. The route checks
 // odm:admin_users:resign.
 func ResignPerson(ctx context.Context, actor *user_model.User, userID int64, input OffboardingInput) (*OffboardingResult, error) {
 	if actor == nil || actor.ID <= 0 {
@@ -282,7 +280,7 @@ func ResignPerson(ctx context.Context, actor *user_model.User, userID int64, inp
 
 	result := &OffboardingResult{}
 	var taskChanges []*offboardingTaskChange
-	productTeams := map[int64]bool{}
+	affectedProjects := map[int64]bool{}
 	err = withOrganizationWrite(ctx, func(ctx context.Context) error {
 		items, err := countOffboardingItems(ctx, userID)
 		if err != nil {
@@ -293,7 +291,7 @@ func ResignPerson(ctx context.Context, actor *user_model.User, userID int64, inp
 			return err
 		}
 		result.Items, result.PendingApprovals = items, approvals
-		if taskChanges, err = handOverRecords(ctx, userID, successor.ID, leaving, productTeams); err != nil {
+		if taskChanges, err = handOverRecords(ctx, userID, successor.ID, leaving, affectedProjects); err != nil {
 			return err
 		}
 		resigned := orgResigned
@@ -337,17 +335,15 @@ func ResignPerson(ctx context.Context, actor *user_model.User, userID int64, inp
 	for _, change := range taskChanges {
 		notifyOffboardedProjectTask(ctx, actor, change)
 	}
-	for teamID := range productTeams {
-		if err := SyncProductTeam(ctx, teamID); err != nil {
-			log.Warn("Offboarding product team %d sync failed: %v", teamID, err)
-		}
+	for projectID := range affectedProjects {
+		SyncOpportunityProductGitAccess(ctx, projectID)
 	}
 	return result, nil
 }
 
 // handOverRecords moves every handover item from userID to successorID inside
 // the caller's transaction and returns the tasks whose assignee changed.
-func handOverRecords(ctx context.Context, userID, successorID int64, leaving *odm_model.UserOrg, productTeams map[int64]bool) ([]*offboardingTaskChange, error) {
+func handOverRecords(ctx context.Context, userID, successorID int64, leaving *odm_model.UserOrg, affectedProjects map[int64]bool) ([]*offboardingTaskChange, error) {
 	e := db.GetEngine(ctx)
 	move := func(bean any, column string) error {
 		_, err := e.Table(bean).Where(builder.Eq{column: userID}).Update(map[string]any{column: successorID})
@@ -390,6 +386,7 @@ func handOverRecords(ctx context.Context, userID, successorID int64, leaving *od
 		return nil, err
 	}
 	for _, project := range projects {
+		affectedProjects[project.ID] = true
 		if _, err := e.ID(project.ID).Cols("owner_id").Update(&odm_model.Project{OwnerID: successorID}); err != nil {
 			return nil, err
 		}
@@ -402,6 +399,12 @@ func handOverRecords(ctx context.Context, userID, successorID int64, leaving *od
 		return nil, err
 	}
 	for _, row := range projectRows {
+		team := new(odm_model.ProjectTeam)
+		if found, err := e.ID(row.ProjectTeamID).Get(team); err != nil {
+			return nil, err
+		} else if found {
+			affectedProjects[team.ProjectID] = true
+		}
 		existing := new(odm_model.ProjectTeamMember)
 		has, err := e.Where("project_team_id = ? AND user_id = ?", row.ProjectTeamID, successorID).Get(existing)
 		if err != nil {
@@ -444,48 +447,6 @@ func handOverRecords(ctx context.Context, userID, successorID int64, leaving *od
 			return nil, err
 		}
 		changes = append(changes, change)
-	}
-
-	// Product teams: same place and role, then a new Gitea sync target.
-	productRows := make([]*odm_model.ProductTeamMember, 0, 8)
-	if err := e.Where("user_id = ?", userID).Find(&productRows); err != nil {
-		return nil, err
-	}
-	for _, row := range productRows {
-		existing := new(odm_model.ProductTeamMember)
-		has, err := e.Where("product_team_id = ? AND user_id = ?", row.ProductTeamID, successorID).Get(existing)
-		if err != nil {
-			return nil, err
-		}
-		if has {
-			if row.TeamRole == odm_model.ProductTeamRoleLeader && existing.TeamRole != odm_model.ProductTeamRoleLeader {
-				if _, err := e.ID(existing.ID).Cols("team_role").Update(&odm_model.ProductTeamMember{TeamRole: odm_model.ProductTeamRoleLeader}); err != nil {
-					return nil, err
-				}
-			}
-			_, err = e.ID(row.ID).Delete(new(odm_model.ProductTeamMember))
-		} else {
-			_, err = e.ID(row.ID).Cols("user_id").Update(&odm_model.ProductTeamMember{UserID: successorID})
-		}
-		if err != nil {
-			return nil, err
-		}
-		productTeams[row.ProductTeamID] = true
-	}
-	leaderTeams := make([]*odm_model.ProductTeam, 0, 4)
-	if err := e.Where("team_leader_id = ?", userID).Find(&leaderTeams); err != nil {
-		return nil, err
-	}
-	for _, team := range leaderTeams {
-		if _, err := e.ID(team.ID).Cols("team_leader_id").Update(&odm_model.ProductTeam{TeamLeaderID: successorID}); err != nil {
-			return nil, err
-		}
-		productTeams[team.ID] = true
-	}
-	for teamID := range productTeams {
-		if err := odm_model.RefreshProductTeamSyncTarget(ctx, teamID); err != nil {
-			return nil, err
-		}
 	}
 
 	// Department leader and material category owner.

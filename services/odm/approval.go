@@ -705,6 +705,19 @@ func afterApprovalDecision(ctx context.Context, instance *odm_model.ApprovalInst
 			log.Warn("Approval %d finalize failed: %v", instance.ID, err)
 		}
 		notifyApprovalResult(ctx, instance)
+		if instance.Status == odm_model.ApprovalInstanceStatusApproved {
+			switch instance.BusinessType {
+			case "lead":
+				lead, err := odm_model.GetLeadByID(ctx, instance.BusinessID)
+				if err == nil {
+					syncProductGitAccessAfterChange(ctx, lead.ProductID)
+				} else {
+					log.Error("Load approved lead %d for product Git sync: %v", instance.BusinessID, err)
+				}
+			case "project":
+				SyncOpportunityProductGitAccess(ctx, instance.BusinessID)
+			}
+		}
 		// A requirement that took effect recorded a T05 event in the decision
 		// transaction; deliver it now that the decision is committed.
 		KickBusinessEventDispatch()

@@ -240,5 +240,8 @@ func ChangeProjectTeamPeople(ctx context.Context, actor *user_model.User, projec
 			Operator: actor, TraceID: NewApprovalTraceID(), Before: before, After: projectTeamHistoryOf(updated),
 		})
 	})
+	if err == nil {
+		SyncOpportunityProductGitAccess(ctx, projectID)
+	}
 	return openTasks, err
 }

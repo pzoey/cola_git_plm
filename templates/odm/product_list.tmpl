@@ -53,7 +53,7 @@
 			{{else if .ListGrid.HasFilter}}
 				{{template "odm/components/list_empty" (dict "Icon" "octicon-package" "Title" "没有找到匹配的产品" "Desc" "试试其他关键词或筛选条件，也可以全部清除后查看全部可见产品。" "SecondaryHref" .ListGrid.ClearAllURL "SecondaryLabel" "全部清除")}}
 			{{else}}
-				{{template "odm/components/list_empty" (dict "Icon" "octicon-package" "Title" "暂无可见产品" "Desc" "当前账号还没有可查看的产品。你可以创建产品，或联系产品负责人加入产品团队。")}}
+				{{template "odm/components/list_empty" (dict "Icon" "octicon-package" "Title" "暂无可见产品" "Desc" "当前账号还没有可查看的产品。你可以创建产品，或联系所属机会点负责人加入项目团队。")}}
 			{{end}}
 
 			{{template "odm/components/list_pagination" (dict "Pager" .ListPager "Label" "产品列表分页")}}

@@ -10,7 +10,7 @@
 		<div class="ui top attached header flex-left-right odm-page-head">
 			<h1 class="odm-page-head-title">{{.Product.ProductName}}</h1>
 			<div class="odm-page-head-actions">
-				{{if and .CanWriteCode ($.MenuNav.HasPerm "odm:product:edit")}}<a class="ui small button" href="{{AppSubUrl}}/odm/products/{{.Product.ID}}/edit{{if .CurrentVersionID}}?version_id={{.CurrentVersionID}}{{end}}">编辑产品</a>{{end}}
+				{{if $.MenuNav.HasPerm "odm:product:edit"}}<a class="ui small button" href="{{AppSubUrl}}/odm/products/{{.Product.ID}}/edit{{if .CurrentVersionID}}?version_id={{.CurrentVersionID}}{{end}}">编辑产品</a>{{end}}
 				<a class="odm-project-back-link" href="{{AppSubUrl}}/odm/products">{{svg "octicon-arrow-left"}} 返回产品库</a>
 			</div>
 		</div>
@@ -55,7 +55,7 @@
 							<div class="odm-panel-header">
 								<h3 class="odm-panel-title">方案资料</h3>
 								<div class="tw-flex tw-flex-wrap tw-gap-2">
-									{{if and $.CanWriteVersion $.CanWriteCode ($.MenuNav.HasPerm "odm:product:version-edit")}}<a class="ui small basic button" href="{{$base}}/versions/{{.ID}}/edit">编辑方案</a>{{end}}
+									{{if and $.CanWriteVersion ($.MenuNav.HasPerm "odm:product:version-edit")}}<a class="ui small basic button" href="{{$base}}/versions/{{.ID}}/edit">编辑方案</a>{{end}}
 									{{if and $.CanWriteVersion $.CanWriteCode ($.MenuNav.HasPerm "odm:product:add")}}<a class="ui small basic button" href="{{AppSubUrl}}/odm/products/new?mode=derive&amp;product_id={{$.Product.ID}}&amp;source_type=branch&amp;source_version_id={{.ID}}">派生产品</a>{{end}}
 								</div>
 							</div>
@@ -206,7 +206,7 @@
 					<section class="ui bottom attached segment">
 						<div class="odm-panel-header">
 							<h3 class="odm-panel-title">变更记录</h3>
-							{{if .CanWriteVersion}}<a class="odm-more-link" href="{{$base}}/changes?version_id={{.CurrentVersionID}}">早期工程记录 {{svg "octicon-arrow-right"}}</a>{{end}}
+							{{if and .CanWriteVersion .CanReadCode}}<a class="odm-more-link" href="{{$base}}/changes?version_id={{.CurrentVersionID}}">早期工程记录 {{svg "octicon-arrow-right"}}</a>{{end}}
 						</div>
 						{{if .WorkspaceHistory}}
 							<div class="odm-table-wrap"><table class="ui very basic compact table">
@@ -367,7 +367,6 @@
 			<aside class="odm-layout-side" aria-label="方案协作">
 				{{if .CanWriteVersion}}
 					{{template "odm/product_work_tasks" (dict "Tasks" .BranchTasks)}}
-					{{template "odm/product_detail_team" .}}
 				{{end}}
 				{{if .CurrentVersion}}
 					<section class="ui segment odm-panel">

@@ -454,7 +454,7 @@ func LeadProductMatch(ctx *context.Context) {
 		keyword = lead.Name
 	}
 	page, size := listPageNum(ctx, "page"), resolveListPageSize(ctx, "lead_detail")
-	products, total, err := odm_service.ListProducts(ctx, ctx.Doer, keyword, page, size, "alphabetically")
+	products, total, err := odm_service.ListLeadProductMatchCandidates(ctx, ctx.Doer, lead.ProjectID, keyword, page, size)
 	if err != nil {
 		ctx.ServerErrorAuto(err)
 		return

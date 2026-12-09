@@ -24,14 +24,14 @@ func registerDataPermissionResolvers() {
 	})
 	RegisterDataPermissionResolver(DataPermissionResolver{
 		Key:         "product_team",
-		Name:        "产品团队",
-		Description: "按所属产品团队成员判断可见性",
+		Name:        "产品所属机会点",
+		Description: "按产品所在线索的机会点团队判断可见性",
 		CanRead:     canReadProductByID,
 	})
 	RegisterDataPermissionResolver(DataPermissionResolver{
 		Key:         "product_version_team",
-		Name:        "产品版本所属产品团队",
-		Description: "按产品版本所属产品的团队成员判断可见性",
+		Name:        "方案所属机会点",
+		Description: "方案继承所属产品的机会点团队权限",
 		CanRead:     CanUserReadProductVersion,
 	})
 	RegisterDataPermissionResolver(DataPermissionResolver{
@@ -85,5 +85,5 @@ func canReadProductByID(ctx context.Context, doer *user_model.User, productID in
 	if doer == nil || doer.ID <= 0 || productID <= 0 {
 		return false, nil
 	}
-	return odm_model.UserCanReadProduct(ctx, doer.ID, productID)
+	return CanReadProductData(ctx, doer, productID)
 }

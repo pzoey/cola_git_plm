@@ -169,14 +169,21 @@ func ListMaterialProductParticipations(ctx context.Context, doer *user_model.Use
 		if err != nil {
 			continue
 		}
-		canRead, err := CanReadProductData(ctx, doer, product.ID)
+		canRead, err := CanReadData(ctx, doer, "bom", line.ID)
 		if err != nil {
 			return nil, err
 		}
 		if !canRead {
 			continue
 		}
-		releases, err := ListProductReleases(ctx, version.ID)
+		canRead, err = CanReadProductVersionData(ctx, doer, version.ID)
+		if err != nil {
+			return nil, err
+		}
+		if !canRead {
+			continue
+		}
+		releases, err := ListReadableProductReleases(ctx, doer, version.ID)
 		if err != nil {
 			return nil, err
 		}

@@ -16,7 +16,7 @@ func checkODMProductTeams(ctx context.Context, logger log.Logger, autofix bool) 
 
 func init() {
 	Register(&Check{
-		Title:       "Synchronize ODM product teams to Gitea Teams and branch protection",
+		Title:       "Reconcile ODM project members with product Git permissions",
 		Name:        "odm-sync-product-teams",
 		IsDefault:   false,
 		Run:         checkODMProductTeams,
