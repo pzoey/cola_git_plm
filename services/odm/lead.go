@@ -501,7 +501,7 @@ func updateLead(ctx context.Context, doer *user_model.User, id int64, input Lead
 	// value keeps it, a different product is rejected.
 	if lead.ProductID > 0 {
 		if lead.ProjectID > 0 && input.ProjectID != lead.ProjectID {
-			return fmt.Errorf("已绑定产品的线索不能移到其他机会点，请派生产品并新建线索")
+			return fmt.Errorf("已绑定产品的线索不能移到其他机会点，请复制产品并新建线索")
 		}
 		if input.ProductID > 0 && input.ProductID != lead.ProductID {
 			return fmt.Errorf("线索已绑定产品仓库，不能更换；跟进其他产品请新建线索")

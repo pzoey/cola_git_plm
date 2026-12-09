@@ -95,17 +95,17 @@ func CreateProduct(
 	doer *user_model.User,
 	input ProductInput,
 ) (*odm_model.Product, error) {
-	return createProduct(ctx, doer, input, 0)
+	return createProduct(ctx, doer, input, 0, nil)
 }
 
 func CreateProductForLead(ctx context.Context, doer *user_model.User, input ProductInput, leadID int64) (*odm_model.Product, error) {
 	if _, err := GetLeadForProductMatch(ctx, doer, leadID); err != nil {
 		return nil, err
 	}
-	return createProduct(ctx, doer, input, leadID)
+	return createProduct(ctx, doer, input, leadID, nil)
 }
 
-func createProduct(ctx context.Context, doer *user_model.User, input ProductInput, leadID int64) (*odm_model.Product, error) {
+func createProduct(ctx context.Context, doer *user_model.User, input ProductInput, leadID int64, seed *productCopySeed) (*odm_model.Product, error) {
 	input.ProductName = strings.TrimSpace(input.ProductName)
 	input.ProductCode = strings.TrimSpace(input.ProductCode)
 	input.Description = strings.TrimSpace(input.Description)
@@ -176,18 +176,28 @@ func createProduct(ctx context.Context, doer *user_model.User, input ProductInpu
 		return nil, fmt.Errorf("产品编号已经存在")
 	}
 
-	// 4. 校验并整理产品级与版本级扩展字段
+	// 4. Validate extension data. In a copy form, the submitted fields are authoritative,
+	// including fields the user cleared. Only a copy without a form inherits here.
+	productInherited, schemeInherited := "", ""
+	if seed != nil {
+		if seed.Options.ProductFields && input.ExtForm == nil {
+			productInherited = seed.Source.Product.ExtJSON
+		}
+		if seed.Options.SchemeFields && input.VersionExtForm == nil {
+			schemeInherited = seed.Source.SchemeExt
+		}
+	}
 	productExt, err := resolveCatalogExtension(ctx, odm_model.SchemaObjectProduct, input.CategoryID, catalogPostedExt{
 		Form: input.ExtForm, Values: input.ExtValues,
 		FrozenVersion: input.SchemaVersion, FrozenJSON: input.ExtJSON,
-	}, catalogPreviousExt{}, "")
+	}, catalogPreviousExt{}, productInherited)
 	if err != nil {
 		return nil, fmt.Errorf("CreateProduct: %w", err)
 	}
 	versionExt, err := resolveCatalogExtension(ctx, odm_model.SchemaObjectProductVersion, input.CategoryID, catalogPostedExt{
 		Form: input.VersionExtForm, Values: input.VersionExtValues,
 		FrozenVersion: input.VersionSchemaVersion, FrozenJSON: input.VersionExtJSON,
-	}, catalogPreviousExt{}, "")
+	}, catalogPreviousExt{}, schemeInherited)
 	if err != nil {
 		return nil, err
 	}
@@ -201,6 +211,14 @@ func createProduct(ctx context.Context, doer *user_model.User, input ProductInpu
 		Description:   input.Description,
 		ProductStatus: odm_model.ProductStatusPlanning,
 		CreatedBy:     doer.ID,
+	}
+	if seed != nil {
+		product.SourceProductID = seed.Selection.ProductID
+		product.SourceSchemeID = seed.Selection.SchemeID
+		product.SourceSchemeSnapshotID = seed.Selection.SnapshotID
+		if release := seed.Source.Release; release != nil {
+			product.SourceReleaseID, product.SourceCommitSHA, product.SourceGitTag = release.ID, release.CommitSHA, release.GitTag
+		}
 	}
 	applyExtensionToProduct(product, productExt)
 
@@ -220,7 +238,14 @@ func createProduct(ctx context.Context, doer *user_model.User, input ProductInpu
 		if err := odm_model.CreateProductVersion(txCtx, scheme); err != nil {
 			return err
 		}
-		if err := recordSchemeSnapshot(txCtx, scheme, doer.ID, "create_scheme", "创建初始草稿方案", nil); err != nil {
+		reason := "创建初始草稿方案"
+		if seed != nil {
+			if err := seed.copyBOM(txCtx, scheme.ID); err != nil {
+				return err
+			}
+			reason = "从已有方案复制并创建初始草稿方案"
+		}
+		if err := recordSchemeSnapshot(txCtx, scheme, doer.ID, "create_scheme", reason, nil); err != nil {
 			return err
 		}
 		if leadID > 0 {
@@ -432,7 +457,7 @@ func getRelatedProductDisplays(
 	)
 
 	for _, item := range products {
-		relationLabel := "派生产品"
+		relationLabel := "复制出的产品"
 
 		if item.ID == product.SourceProductID {
 			relationLabel = "来源产品"

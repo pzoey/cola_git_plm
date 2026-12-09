@@ -88,7 +88,7 @@
 										{{end}}
 									{{end}}
 									{{if and $.CanWriteVersion ($.MenuNav.HasPerm "odm:product:version-edit")}}<a class="ui small basic button" href="{{$base}}/versions/{{.ID}}/edit">编辑方案</a>{{end}}
-									{{if and $.EngineeringBranchReady $.CanWriteVersion $.CanWriteCode ($.MenuNav.HasPerm "odm:product:add")}}<a class="ui small basic button" href="{{AppSubUrl}}/odm/products/new?mode=derive&amp;product_id={{$.Product.ID}}&amp;source_type=branch&amp;source_version_id={{.ID}}">派生产品</a>{{end}}
+									{{if $.MenuNav.HasPerm "odm:product:add"}}<a class="ui small basic button" href="{{$base}}/copy?source_version_id={{.ID}}">{{svg "octicon-copy"}} 复制产品</a>{{end}}
 								</div>
 							</div>
 							<div class="odm-detail-meta">{{if and .VersionName .VersionCode (ne .VersionName .VersionCode)}}<span>{{.VersionCode}}</span>{{end}}</div>
@@ -102,10 +102,22 @@
 								{{end}}
 							{{end}}
 						{{else}}<p class="text grey">暂无方案</p>{{end}}
-						{{if or .SourcePlan .RelatedProducts}}
-							<h3 class="ui dividing header">来源与派生</h3>
+						{{if or .SourcePlan .RelatedProducts .ProductCopyOrigin}}
+							<h3 class="ui dividing header">来源与复制</h3>
+							{{with .ProductCopyOrigin}}
+								<div class="odm-detail-side-row">
+									<div class="odm-detail-side-label">复制来源</div>
+									<div class="odm-detail-side-value">
+										{{$originURL := printf "%s/odm/products/%d?version_id=%d" AppSubUrl .Product.ID .Scheme.ID}}
+										<a href="{{$originURL}}">{{.Product.ProductName}} · {{or .SchemeName .Scheme.VersionCode}}</a>
+										{{with .Snapshot}} · <a href="{{$originURL}}&amp;tab=changes&amp;snapshot_id={{.ID}}">历史快照 {{DateUtils.AbsoluteShort .CreatedAt}}</a>{{end}}
+										{{with .Release}} · <a href="{{$originURL}}&amp;tab=releases">正式版本 {{.ReleaseVersion}}</a>{{end}}
+									</div>
+								</div>
+							{{end}}
 							{{with .SourcePlan}}<div class="odm-detail-side-row"><div class="odm-detail-side-label">来源方案</div><div class="odm-detail-side-value"><a href="{{$base}}?tab=info&amp;version_id={{.ID}}">{{or .VersionName .VersionCode}}</a></div></div>{{end}}
 							{{range $related := .RelatedProducts}}
+								{{if or (not $.ProductCopyOrigin) (ne $related.ProductID $.ProductCopyOrigin.Product.ID)}}
 								<div class="odm-detail-side-row">
 									<div class="odm-detail-side-label">{{.RelationLabel}}</div>
 									<div class="odm-detail-side-value">
@@ -113,6 +125,7 @@
 										{{if .Branches}}<div class="tw-flex tw-flex-wrap tw-gap-2">{{range .Branches}}<a href="{{AppSubUrl}}/odm/products/{{$related.ProductID}}?tab=info&amp;version_id={{.ProductVersionID}}">{{or .VersionName .VersionCode}}</a>{{end}}</div>{{end}}
 									</div>
 								</div>
+								{{end}}
 							{{end}}
 						{{end}}
 					</section>

@@ -267,7 +267,7 @@ func ensureProductRepoWritable(ctx context.Context, doer *user_model.User, repo 
 		return err
 	}
 	if !permission.CanWrite(unit.TypeCode) {
-		return fmt.Errorf("没有为该产品创建方案或派生产品的权限")
+		return fmt.Errorf("没有为该产品创建方案的权限")
 	}
 	return repo.MustNotBeArchived()
 }

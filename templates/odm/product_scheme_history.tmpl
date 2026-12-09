@@ -1,6 +1,9 @@
 {{$base := printf "%s/odm/products/%d?tab=changes&version_id=%d" AppSubUrl .Product.ID .CurrentVersionID}}
 {{with .SchemeSnapshot}}
-	<a class="odm-more-link" href="{{$base}}">{{svg "octicon-arrow-left"}} 返回变更记录</a>
+	<div class="tw-flex tw-flex-wrap tw-gap-2 tw-items-center">
+		<a class="odm-more-link" href="{{$base}}">{{svg "octicon-arrow-left"}} 返回变更记录</a>
+		{{if $.MenuNav.HasPerm "odm:product:add"}}<a class="ui small basic button" href="{{AppSubUrl}}/odm/products/{{$.Product.ID}}/copy?source_version_id={{$.CurrentVersionID}}&amp;copy_source=snapshot:{{.ID}}">{{svg "octicon-copy"}} 从此快照复制产品</a>{{end}}
+	</div>
 	<h4 class="ui dividing header">{{.Description}}</h4>
 	<div class="odm-detail-meta"><span>{{.Author}}</span><span>{{DateUtils.AbsoluteShort .CreatedAt}}</span></div>
 	{{with .After}}

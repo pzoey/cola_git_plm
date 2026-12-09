@@ -50,6 +50,10 @@ type Product struct {
 	SourceCommitSHA string `xorm:"VARCHAR(64)"`
 	SourceGitTag    string `xorm:"VARCHAR(255)"`
 
+	// The source of an independent business copy; never used to start engineering.
+	SourceSchemeID         int64 `xorm:"NOT NULL DEFAULT 0"`
+	SourceSchemeSnapshotID int64 `xorm:"NOT NULL DEFAULT 0"`
+
 	CategoryName string `xorm:"-"`
 	RepoName     string `xorm:"-"`
 	RepoLink     string `xorm:"-"`

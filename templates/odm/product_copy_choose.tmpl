@@ -1,0 +1,65 @@
+{{template "base/head" .}}
+{{template "odm/components/page_header" .}}
+<main class="page-content odm-page odm-project-list-page odm-product-list-page">
+	<div class="ui container odm-project-list-container">
+		{{template "odm/product_wizard_header" .}}
+		{{template "base/alert" .}}
+		<section class="ui segment">
+			<h2 class="ui dividing header">来源产品与方案</h2>
+			<p>{{.Product.ProductName}}（{{.Product.ProductCode}}）</p>
+			{{if .CopySchemes}}
+			<form class="ui form ignore-dirty" method="get" action="{{.CopyURL}}">
+				<div class="field">
+					<label for="copy-source-scheme">来源方案</label>
+					<select id="copy-source-scheme" name="source_version_id" required data-odm-autosubmit>
+						<option value="">请选择方案</option>
+						{{range .CopySchemes}}<option value="{{.ID}}" {{if eq .ID $.CopySettings.Selection.SchemeID}}selected{{end}}>{{or .VersionName .VersionCode "未命名方案"}}{{if and .VersionName .VersionCode (ne .VersionName .VersionCode)}}（{{.VersionCode}}）{{end}}</option>{{end}}
+					</select>
+				</div>
+				<button class="ui basic button" type="submit">确定方案</button>
+			</form>
+			{{else}}<p class="text grey">这个产品没有可查看的方案，请选择其他产品。</p>{{end}}
+		</section>
+		{{if .CopySource}}
+		<form class="ui form ignore-dirty" method="get" action="{{.CopyURL}}">
+			<input type="hidden" name="source_version_id" value="{{.CopySettings.Selection.SchemeID}}">
+			<input type="hidden" name="preview" value="1">
+			<section class="ui segment">
+				<h2 class="ui dividing header">复制内容</h2>
+				<div class="two fields">
+					<div class="required field">
+						<label for="copy-baseline">按哪份资料复制</label>
+						<select id="copy-baseline" name="copy_source">
+							<option value="current" {{if eq .CopySettings.Baseline "current"}}selected{{end}}>当前方案</option>
+							{{with .CopySource.Snapshot}}<option value="snapshot:{{.ID}}" selected>历史快照 · {{.Description}} · {{DateUtils.AbsoluteShort .CreatedAt}}</option>{{end}}
+							{{range .CopySnapshots}}{{if ne .ID $.CopySettings.Selection.SnapshotID}}<option value="snapshot:{{.ID}}">历史快照 · {{.Description}} · {{DateUtils.AbsoluteShort .CreatedAt}}</option>{{end}}{{end}}
+							{{range .CopyReleases}}<option value="release:{{.ID}}" {{if eq .ID $.CopySettings.Selection.ReleaseID}}selected{{end}}>正式版本 · {{.ReleaseVersion}}</option>{{end}}
+						</select>
+					</div>
+					<div class="required field">
+						<label for="copy-target-category">新产品分类</label>
+						<select id="copy-target-category" name="category_id" required>
+							<option value="">请选择分类</option>
+							{{range .Categories}}<option value="{{.ID}}" {{if eq .ID $.Form.CategoryID}}selected{{end}}>{{.Name}}</option>{{end}}
+						</select>
+					</div>
+				</div>
+				<p>勾选需要的内容。未勾选的资料不会带入，新产品的名称和编号另填。</p>
+				<div class="grouped fields">
+					<div class="field"><label class="tw-flex tw-items-center tw-gap-2"><input type="checkbox" name="copy_product_fields" value="1" {{if .CopySettings.Options.ProductFields}}checked{{end}}> 产品资料（描述和分类字段）</label></div>
+					<div class="field"><label class="tw-flex tw-items-center tw-gap-2"><input type="checkbox" name="copy_scheme_fields" value="1" {{if .CopySettings.Options.SchemeFields}}checked{{end}}> 方案资料（名称、说明和分类字段）</label></div>
+					<div class="field"><label class="tw-flex tw-items-center tw-gap-2"><input type="checkbox" name="copy_bom" value="1" {{if .CopySettings.Options.BOM}}checked{{end}}> 物料清单（物料、用量、单位、备注）</label></div>
+					<div class="field"><label class="tw-flex tw-items-center tw-gap-2"><input type="checkbox" name="copy_estimates" value="1" {{if .CopySettings.Options.Estimates}}checked{{end}}> 预估单价（需同时勾选物料清单）</label></div>
+				</div>
+				<p class="text grey">不复制工程资料、审批、团队、任务、订单和发布记录。分类字段按新产品分类可用的字段带入。</p>
+				<button class="ui primary button" type="submit">下一步：核对并填写新产品</button>
+			</section>
+		</form>
+		{{if and .CopySnapshotPager .CopySnapshotPager.HasNext}}
+			<p class="text grey">如需选择更早的历史快照，可切换下方页码。</p>
+		{{end}}
+		{{template "odm/components/list_pagination" (dict "Pager" .CopySnapshotPager "Label" "历史快照分页")}}
+		{{end}}
+	</div>
+</main>
+{{template "base/footer" .}}

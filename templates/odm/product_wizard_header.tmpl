@@ -9,7 +9,7 @@
 </div>
 <ol class="odm-wizard-steps" aria-label="操作步骤">
 	<li>选择操作</li>
-	{{if eq .WizardMode "upgrade"}}<li>选择来源产品和方案来源</li>{{else if eq .WizardMode "derive"}}<li>选择来源产品和正式版本</li>{{end}}
+	{{if eq .WizardMode "upgrade"}}<li>选择来源产品和方案来源</li>{{else if eq .WizardMode "copy"}}<li>选择来源和复制内容</li>{{end}}
 	<li>填写{{if eq .WizardMode "new"}}产品及初始方案{{else if eq .WizardMode "upgrade"}}草稿方案{{else}}产品及初始方案{{end}}信息</li>
 	<li>完成创建</li>
 </ol>

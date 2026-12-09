@@ -49,14 +49,28 @@ func ProductWizard(ctx *context.Context) {
 		ctx.HTML(http.StatusOK, "odm/product_wizard")
 	case "new":
 		ProductNew(ctx)
-	case "upgrade", "derive":
+	case "upgrade", "copy", "derive":
+		if mode == "derive" {
+			mode = "copy"
+		}
 		if productID := ctx.FormInt64("product_id"); productID > 0 {
-			renderProductEvolution(ctx, productID, mode, nil, http.StatusOK)
+			if mode == "copy" {
+				renderProductCopy(ctx, productID)
+			} else {
+				renderProductEvolution(ctx, productID, nil, http.StatusOK)
+			}
 			return
 		}
 		wizardPage := listPageNum(ctx, "page")
 		wizardSize := resolveListPageSize(ctx, "product_wizard")
-		products, total, err := odm_service.ListProductsWithRepository(ctx, ctx.Doer, ctx.FormTrim("q"), wizardPage, wizardSize)
+		var products []*odm_model.Product
+		var total int64
+		var err error
+		if mode == "copy" {
+			products, total, err = odm_service.ListProducts(ctx, ctx.Doer, ctx.FormTrim("q"), wizardPage, wizardSize, "alphabetically")
+		} else {
+			products, total, err = odm_service.ListProductsWithRepository(ctx, ctx.Doer, ctx.FormTrim("q"), wizardPage, wizardSize)
+		}
 		if err != nil {
 			ctx.ServerErrorAuto(err)
 			return
@@ -215,16 +229,12 @@ func ProductCreate(ctx *context.Context) {
 }
 
 func ProductVersionFromReleaseNew(ctx *context.Context) {
-	renderProductEvolution(ctx, ctx.PathParamInt64("id"), "upgrade", nil, http.StatusOK)
-}
-
-func ProductDeriveNew(ctx *context.Context) {
-	renderProductEvolution(ctx, ctx.PathParamInt64("id"), "derive", nil, http.StatusOK)
+	renderProductEvolution(ctx, ctx.PathParamInt64("id"), nil, http.StatusOK)
 }
 
 // renderProductEvolution always reloads baselines from the selected product.
 // An explicit source version from the workspace is checked before it is used.
-func renderProductEvolution(ctx *context.Context, productID int64, mode string, form *productWizardForm, status int) {
+func renderProductEvolution(ctx *context.Context, productID int64, form *productWizardForm, status int) {
 	product, err := odm_service.GetProduct(ctx, ctx.Doer, productID)
 	if err != nil {
 		ctx.NotFound()
@@ -303,60 +313,31 @@ func renderProductEvolution(ctx *context.Context, productID int64, mode string, 
 		return
 	}
 	form.SourceType = sourceType
-	if mode == "derive" {
-		sourceType = odm_service.ProductVersionSourceRelease
-		form.SourceType = sourceType
-	}
-
 	wizardReady := false
-	if mode == "derive" {
-		// Derive stays release-only. A release is selected explicitly and
-		// preserved after a failed POST.
-		if form.ReleaseID > 0 {
-			source, err := odm_service.GetProductReleaseSource(ctx, productID, form.ReleaseID)
-			if err != nil || (sourceVersionID > 0 && source.Version.ID != sourceVersionID) {
-				if err == nil {
-					err = fmt.Errorf("正式发布记录不属于所选方案")
-				}
-				ctx.Flash.Error(err.Error(), true)
-				form.ReleaseID = 0
-			} else {
-				wizardReady = true
-				ctx.Data["SchemaSourceProduct"] = source.Product
-				ctx.Data["SchemaSourceVersionExt"] = odm_service.ReleaseSourceVersionExtJSON(source.Release, source.Version)
-			}
-		}
-	} else {
-		switch sourceType {
-		case odm_service.ProductVersionSourceRelease:
-			wizardReady = form.ReleaseID > 0
-		case odm_service.ProductVersionSourceBranch:
-			wizardReady = sourceVersionID > 0 && validVersion
-		case odm_service.ProductVersionSourceSHA:
-			wizardReady = form.CommitSHA != ""
-		}
-		if wizardReady {
-			source, err := odm_service.ResolveProductConfigSource(ctx, ctx.Doer, productID, sourceType, form.ReleaseID, sourceVersionID, form.CommitSHA)
-			if err != nil {
-				ctx.Flash.Error(err.Error(), true)
-				wizardReady = false
-			} else {
-				form.CommitSHA = source.CommitSHA
-				ctx.Data["ResolvedSource"] = source
-				ctx.Data["SchemaSourceProduct"] = source.Product
-				ctx.Data["SchemaSourceVersionExt"] = odm_service.ReleaseSourceVersionExtJSON(source.Release, source.Version)
-			}
+	switch sourceType {
+	case odm_service.ProductVersionSourceRelease:
+		wizardReady = form.ReleaseID > 0
+	case odm_service.ProductVersionSourceBranch:
+		wizardReady = sourceVersionID > 0 && validVersion
+	case odm_service.ProductVersionSourceSHA:
+		wizardReady = form.CommitSHA != ""
+	}
+	if wizardReady {
+		source, err := odm_service.ResolveProductConfigSource(ctx, ctx.Doer, productID, sourceType, form.ReleaseID, sourceVersionID, form.CommitSHA)
+		if err != nil {
+			ctx.Flash.Error(err.Error(), true)
+			wizardReady = false
+		} else {
+			form.CommitSHA = source.CommitSHA
+			ctx.Data["ResolvedSource"] = source
+			ctx.Data["SchemaSourceProduct"] = source.Product
+			ctx.Data["SchemaSourceVersionExt"] = odm_service.ReleaseSourceVersionExtJSON(source.Release, source.Version)
 		}
 	}
 	ctx.Data["Title"] = "升级现有产品"
 	ctx.Data["WizardTitle"] = "升级现有产品"
 	ctx.Data["WizardDescription"] = "选择正式版本、已有方案或工程变更作为来源，在此产品下新建草稿方案。"
-	if mode == "derive" {
-		ctx.Data["Title"] = "派生新产品"
-		ctx.Data["WizardTitle"] = "派生新产品"
-		ctx.Data["WizardDescription"] = "从正式版本创建独立产品及初始方案，保留来源关系。"
-	}
-	ctx.Data["WizardMode"] = mode
+	ctx.Data["WizardMode"] = "upgrade"
 	ctx.Data["WizardReturnURL"] = setting.AppSubURL + fmt.Sprintf("/odm/products/%d?version_id=%d", productID, sourceVersionID)
 	ctx.Data["Product"] = product
 	ctx.Data["Form"] = form
@@ -371,14 +352,10 @@ func renderProductEvolution(ctx *context.Context, productID int64, mode string, 
 	ctx.Data["SourceVersions"] = availableSchemes
 	ctx.Data["Releases"] = releases
 	ctx.Data["WizardReady"] = wizardReady
-	if !attachWizardSchemaForms(ctx, form, product, mode) {
+	if !attachWizardSchemaForms(ctx, form, product, "upgrade") {
 		return
 	}
-	if mode == "derive" {
-		ctx.HTML(status, tplProductDerive)
-	} else {
-		ctx.HTML(status, tplProductVersionFromRelease)
-	}
+	ctx.HTML(status, tplProductVersionFromRelease)
 }
 
 func ProductVersionFromReleaseCreate(ctx *context.Context) {
@@ -413,38 +390,7 @@ func ProductVersionFromReleaseCreate(ctx *context.Context) {
 		return
 	}
 	ctx.Flash.Error(err.Error(), true)
-	renderProductEvolution(ctx, ctx.PathParamInt64("id"), "upgrade", form, http.StatusUnprocessableEntity)
-}
-
-func ProductDeriveCreate(ctx *context.Context) {
-	form, err := readProductWizardForm(ctx)
-	if err != nil {
-		ctx.Flash.Error(err.Error(), true)
-		ctx.Redirect(setting.AppSubURL + fmt.Sprintf("/odm/products/%d/derive", ctx.PathParamInt64("id")))
-		return
-	}
-	product, err := odm_service.DeriveProductFromRelease(ctx, ctx.Doer, odm_service.DeriveProductInput{
-		SourceProductID: ctx.PathParamInt64("id"), SourceReleaseID: form.ReleaseID,
-		SourceVersionID: ctx.FormInt64("source_version_id"), ProductCode: form.ProductCode,
-		ProductName: form.ProductName, Description: form.Description, VersionCode: form.VersionCode,
-		VersionName: form.VersionName, VersionDescription: form.VersionDescription,
-		ExtForm: formExt(ctx), VersionExtForm: formExt(ctx),
-	})
-	if product != nil {
-		if err != nil {
-			ctx.Flash.Error(err.Error())
-		} else {
-			ctx.Flash.Success("新产品派生成功。")
-		}
-		ctx.Redirect(newProductDetailURL(ctx, product.ID, err == nil))
-		return
-	}
-	if odm_service.IsErrProductNotExist(err) {
-		ctx.NotFound()
-		return
-	}
-	ctx.Flash.Error(err.Error(), true)
-	renderProductEvolution(ctx, ctx.PathParamInt64("id"), "derive", form, http.StatusUnprocessableEntity)
+	renderProductEvolution(ctx, ctx.PathParamInt64("id"), form, http.StatusUnprocessableEntity)
 }
 
 // upgradeSourceQuery keeps the source selection that the upgrade wizard GET
@@ -506,7 +452,7 @@ func attachWizardSchemaForms(ctx *context.Context, form *productWizardForm, prod
 		categoryID = product.CategoryID
 	}
 	posted := ctx.Req.PostForm
-	if mode == "new" || mode == "derive" {
+	if mode == "new" {
 		section, err := odm_service.ProductExtForm(ctx, nil, categoryID, posted, inheritedProduct)
 		if err != nil {
 			ctx.ServerErrorAuto(err)

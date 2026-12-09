@@ -27,7 +27,6 @@ import (
 const (
 	tplProductCreate             templates.TplName = "odm/product_create"
 	tplProductVersionFromRelease templates.TplName = "odm/product_version_from_release"
-	tplProductDerive             templates.TplName = "odm/product_derive"
 	tplProductEdit               templates.TplName = "odm/product_edit"
 )
 
@@ -178,6 +177,17 @@ func ProductDetail(ctx *context.Context) {
 				}
 			}
 			ctx.Data["VersionExtView"] = odm_service.VersionExtForDisplay(ctx, detail.Product, &currentVersion.ProductVersion)
+			if detail.Product.SourceProductID > 0 && detail.Product.SourceSchemeID > 0 {
+				origin, err := odm_service.GetProductCopySource(ctx, ctx.Doer, odm_service.ProductCopySelection{
+					ProductID: detail.Product.SourceProductID, SchemeID: detail.Product.SourceSchemeID,
+					SnapshotID: detail.Product.SourceSchemeSnapshotID, ReleaseID: detail.Product.SourceReleaseID,
+				}, false)
+				if err == nil {
+					ctx.Data["ProductCopyOrigin"] = origin
+				} else if !odm_service.IsErrProductNotExist(err) {
+					log.Warn("Cannot read ODM product copy origin for %d: %v", productID, err)
+				}
+			}
 			for i := range detail.Versions {
 				if detail.Versions[i].ID == currentVersion.SourceVersionID {
 					ctx.Data["SourcePlan"] = &detail.Versions[i]

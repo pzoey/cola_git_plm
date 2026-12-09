@@ -110,7 +110,7 @@ func init() {
 		menuButton{"export", "导出品牌"},
 	)
 	registerMenuButtons("product",
-		menuButton{"add", "新建、升级或派生产品"},
+		menuButton{"add", "新建、升级或复制产品"},
 		menuButton{"edit", "编辑产品信息"},
 		menuButton{"version-edit", "编辑版本信息"},
 		menuButton{"start-development", "产品开始开发（建立工程仓库）"},

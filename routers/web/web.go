@@ -839,20 +839,11 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 		odm.ProductVersionFromReleaseCreate,
 	)
 
-	// 产品派生：基于正式发布版本创建独立产品
-	m.Get(
-		"/odm/products/{id}/derive",
-		reqSignIn,
-		odm.ReqPerm("odm:product:add"),
-		odm.ProductDeriveNew,
-	)
-
-	m.Post(
-		"/odm/products/{id}/derive",
-		reqSignIn,
-		odm.ReqPerm("odm:product:add"),
-		odm.ProductDeriveCreate,
-	)
+	// 产品复制：沿用新建产品权限。旧地址仅跳转，不再隐式执行工程派生。
+	m.Get("/odm/products/{id}/copy", reqSignIn, odm.ReqPerm("odm:product:add"), odm.ProductCopyNew)
+	m.Post("/odm/products/{id}/copy", reqSignIn, odm.ReqPerm("odm:product:add"), odm.ProductCopyCreate)
+	m.Get("/odm/products/{id}/derive", reqSignIn, odm.ReqPerm("odm:product:add"), odm.ProductCopyLegacy)
+	m.Post("/odm/products/{id}/derive", reqSignIn, odm.ReqPerm("odm:product:add"), odm.ProductCopyLegacy)
 
 	// 产品详情
 	m.Get("/odm/products/{id}/files/raw", reqSignIn, odm.ProductFileDownload)

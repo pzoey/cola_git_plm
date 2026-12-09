@@ -10,7 +10,7 @@
    </div>
   </div>
   <div class="ui attached segment odm-page-head-desc">
-   <p class="odm-page-desc">选择新建、升级或派生，明确本次操作将创建的产品和方案。</p>
+   <p class="odm-page-desc">选择新建、升级或复制，明确本次操作将创建的产品和方案。</p>
   </div>
   <div class="odm-wizard-mode-grid" aria-label="选择产品创建方式">
    <a class="odm-wizard-mode-card" href="{{AppSubUrl}}/odm/products/new?mode=new">
@@ -27,10 +27,10 @@
     <span class="odm-wizard-mode-result">结果：原产品 + 草稿方案</span>
     <span class="odm-wizard-mode-action">选择需要升级的产品 {{svg "octicon-arrow-right"}}</span>
    </a>
-   <a class="odm-wizard-mode-card {{if eq .WizardMode "derive"}}is-selected{{end}}" href="{{AppSubUrl}}/odm/products/new?mode=derive" {{if eq .WizardMode "derive"}}aria-current="step"{{end}}>
+   <a class="odm-wizard-mode-card {{if eq .WizardMode "copy"}}is-selected{{end}}" href="{{AppSubUrl}}/odm/products/new?mode=copy" {{if eq .WizardMode "copy"}}aria-current="step"{{end}}>
     <span class="odm-wizard-mode-icon">{{svg "octicon-copy" 24}}</span>
-    <span class="odm-wizard-mode-heading">派生新产品</span>
-    <span class="odm-wizard-mode-copy">从已有产品的正式版本创建一款独立产品。</span>
+    <span class="odm-wizard-mode-heading">复制产品</span>
+    <span class="odm-wizard-mode-copy">从已有方案或历史记录中选择需要的资料，创建一款独立产品。</span>
     <span class="odm-wizard-mode-result">结果：独立新产品 + 初始方案</span>
     <span class="odm-wizard-mode-action">选择来源产品 {{svg "octicon-arrow-right"}}</span>
    </a>
@@ -39,7 +39,7 @@
    <section class="odm-project-table-card" aria-labelledby="odm-wizard-source-title">
     <div class="odm-project-table-heading">
      <div>
-      <h2 id="odm-wizard-source-title">{{if eq .WizardMode "upgrade"}}选择需要升级的产品{{else}}选择派生来源产品{{end}}</h2>
+      <h2 id="odm-wizard-source-title">{{if eq .WizardMode "upgrade"}}选择需要升级的产品{{else}}选择复制来源产品{{end}}</h2>
       <p>第 1 步：选择来源产品。下一步选择来源资料，再填写新方案信息。</p>
      </div>
     </div>

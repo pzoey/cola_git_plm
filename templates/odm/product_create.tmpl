@@ -4,15 +4,32 @@
  <div class="ui container odm-product-create-container">
   {{template "odm/product_wizard_header" .}}
   {{template "base/alert" .}}
-  <form class="ui form odm-product-wizard-form odm-product-create-form" method="post" action="{{AppSubUrl}}/odm/products">
+  <form class="ui form odm-product-wizard-form odm-product-create-form" method="post" action="{{if .CopyMode}}{{.CopyURL}}{{else}}{{AppSubUrl}}/odm/products{{end}}">
    {{.CsrfTokenHtml}}
    {{if .Form.LeadID}}<input type="hidden" name="lead_id" value="{{.Form.LeadID}}">{{end}}
+   {{if .CopyMode}}
+   <input type="hidden" name="source_version_id" value="{{.CopySettings.Selection.SchemeID}}">
+   <input type="hidden" name="copy_source" value="{{.CopySettings.Baseline}}">
+   {{if .CopySettings.Options.ProductFields}}<input type="hidden" name="copy_product_fields" value="1">{{end}}
+   {{if .CopySettings.Options.SchemeFields}}<input type="hidden" name="copy_scheme_fields" value="1">{{end}}
+   {{if .CopySettings.Options.BOM}}<input type="hidden" name="copy_bom" value="1">{{end}}
+   {{if .CopySettings.Options.Estimates}}<input type="hidden" name="copy_estimates" value="1">{{end}}
+   <div class="ui info message">
+    <div>来源：{{.CopySource.Product.ProductName}} · {{or .CopySource.SchemeName .CopySource.Scheme.VersionCode}}{{with .CopySource.Snapshot}} · 历史快照 {{DateUtils.AbsoluteShort .CreatedAt}}{{else}}{{with .CopySource.Release}} · 正式版本 {{.ReleaseVersion}}{{end}}{{end}}</div>
+    <div>复制内容：{{if .CopySettings.Options.ProductFields}}<span class="ui mini basic label">产品资料</span>{{end}}{{if .CopySettings.Options.SchemeFields}}<span class="ui mini basic label">方案资料</span>{{end}}{{if .CopySettings.Options.BOM}}<span class="ui mini basic label">物料清单 {{len .CopySource.BOM}} 条</span>{{end}}{{if .CopySettings.Options.Estimates}}<span class="ui mini basic label">预估单价</span>{{end}}</div>
+    <a href="{{.WizardReturnURL}}">返回修改复制选项</a>
+   </div>
+   {{end}}
    <section class="odm-product-create-card" aria-labelledby="product-create-basic">
     <div class="odm-product-create-card-heading"><div class="odm-product-create-card-icon">{{svg "octicon-package" 18}}</div><div><h2 id="product-create-basic">产品基本信息</h2><p>建立独立产品档案，并指定产品分类。</p></div></div>
     <div class="odm-product-create-grid">
      <div class="required field"><label for="product-create-name">产品名称</label><input id="product-create-name" name="product_name" value="{{.Form.ProductName}}" maxlength="255" placeholder="请输入产品名称" required></div>
      <div class="required field"><label for="product-create-code">产品编号</label><input id="product-create-code" name="product_code" value="{{.Form.ProductCode}}" maxlength="100" pattern="[A-Za-z0-9][A-Za-z0-9._-]*" placeholder="例如：PRD-001" aria-describedby="product-create-code-help" required><p class="odm-product-create-help" id="product-create-code-help">以字母或数字开头，可包含字母、数字、点、下划线和连字符。</p></div>
+     {{if .CopyMode}}
+     <div class="field odm-product-create-wide"><label>产品分类</label><input type="hidden" name="category_id" value="{{.Form.CategoryID}}"><input value="{{.CopyCategoryName}}" readonly></div>
+     {{else}}
      <div class="required field odm-product-create-wide"><label for="product-category">产品分类</label><select name="category_id" id="product-category" data-odm-reload-get="{{AppSubUrl}}/odm/products/new?mode=new" aria-describedby="product-create-category-help" required><option value="">请选择产品分类</option>{{range .Categories}}<option value="{{.ID}}" {{if eq .ID $.Form.CategoryID}}selected{{end}}>{{.Name}}</option>{{end}}</select><p class="odm-product-create-help" id="product-create-category-help">分类决定下方产品字段及初始方案字段；切换分类后页面按新分类重新加载字段，已填写的基本信息会保留。分类未配置字段时只填写基本信息。</p></div>
+     {{end}}
      <div class="field odm-product-create-wide"><label for="product-create-description">产品描述</label><textarea id="product-create-description" name="description" rows="3" placeholder="填写产品用途、特点或其他说明（选填）">{{.Form.Description}}</textarea></div>
     </div>
     {{if and (gt .Form.CategoryID 0) .ProductUseSchema}}
@@ -22,7 +39,7 @@
     {{end}}
    </section>
    <div class="odm-product-create-version">{{template "odm/product_wizard_version_fields" .}}</div>
-   <div class="odm-product-create-actions"><a class="odm-project-secondary-button" href="{{.WizardReturnURL}}">{{if .Form.LeadID}}返回匹配产品{{else}}取消并返回产品库{{end}}</a>{{if not .Form.LeadID}}<a class="odm-project-secondary-button" href="{{AppSubUrl}}/odm/products/new">返回创建向导</a>{{end}}<button class="ui primary button" type="submit">{{svg "octicon-plus"}} {{if .Form.LeadID}}创建并绑定{{else}}创建产品{{end}}</button></div>
+   <div class="odm-product-create-actions"><a class="odm-project-secondary-button" href="{{.WizardReturnURL}}">{{if .CopyMode}}返回复制选项{{else if .Form.LeadID}}返回匹配产品{{else}}取消并返回产品库{{end}}</a>{{if not .Form.LeadID}}<a class="odm-project-secondary-button" href="{{AppSubUrl}}/odm/products/new">返回创建向导</a>{{end}}<button class="ui primary button" type="submit">{{svg "octicon-plus"}} {{if .CopyMode}}复制并创建{{else if .Form.LeadID}}创建并绑定{{else}}创建产品{{end}}</button></div>
   </form>
  </div>
 </main>
