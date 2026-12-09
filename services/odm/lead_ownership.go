@@ -6,7 +6,6 @@ package odm
 import (
 	"context"
 	"fmt"
-	"strings"
 
 	odm_model "gitea.dev/models/odm"
 	user_model "gitea.dev/models/user"
@@ -298,7 +297,7 @@ func listOwnershipTasks(ctx context.Context, doer *user_model.User, cond builder
 	return items, total, nil
 }
 
-// LeadProductPlan is the lead's scheme list: readable schemes of its one repository.
+// LeadProductPlan is the lead's scheme list: readable schemes of its bound product.
 type LeadProductPlan struct {
 	ProductID       int64
 	ProductName     string
@@ -326,12 +325,12 @@ func GetLeadProductPlan(ctx context.Context, doer *user_model.User, lead *odm_mo
 		return nil, err
 	}
 	if !canRead {
-		plan.ProductName = "暂无权限查看该产品仓库"
+		plan.ProductName = "暂无权限查看该产品"
 		return plan, nil
 	}
 	product, err := odm_model.GetProductByID(ctx, lead.ProductID)
 	if err != nil {
-		plan.ProductName = "产品仓库不存在或已删除"
+		plan.ProductName = "产品不存在或已删除"
 		return plan, nil
 	}
 	plan.CanRead = true
@@ -343,17 +342,11 @@ func GetLeadProductPlan(ctx context.Context, doer *user_model.User, lead *odm_mo
 		return nil, err
 	}
 	plan.CanCreateConfig = canCreate
-	versions, err := ListReadableProductVersions(ctx, doer, lead.ProductID)
+	schemes, err := ListReadableProductVersions(ctx, doer, lead.ProductID)
 	if err != nil {
 		return nil, err
 	}
-	// A historical row without a Git branch is not a proposal.
-	schemes := make([]*odm_model.ProductVersion, 0, len(versions))
-	for _, version := range versions {
-		if version != nil && strings.TrimSpace(version.BranchName) != "" {
-			schemes = append(schemes, version)
-		}
-	}
+	// Planning schemes also belong to this product, whether or not they have a Git branch.
 	plan.Total = int64(len(schemes))
 	if page <= 0 {
 		page = 1
@@ -361,7 +354,7 @@ func GetLeadProductPlan(ctx context.Context, doer *user_model.User, lead *odm_mo
 	if pageSize <= 0 {
 		pageSize = 20
 	}
-	if (page-1) > len(schemes)/pageSize {
+	if (page - 1) > len(schemes)/pageSize {
 		return plan, nil
 	}
 	start := (page - 1) * pageSize
@@ -383,4 +376,3 @@ func productVersionLabel(version *odm_model.ProductVersion) string {
 	}
 	return label
 }
-

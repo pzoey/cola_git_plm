@@ -14,6 +14,8 @@ import (
 	"xorm.io/builder"
 )
 
+const ProductStatusPlanning = "planning"
+
 type Product struct {
 	ID int64 `xorm:"pk autoincr"`
 

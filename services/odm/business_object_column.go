@@ -537,6 +537,7 @@ func init() {
 		objCol("product_name", "产品名称", odm_model.ColumnFieldText, colFilter|colSort|colSchema),
 		objCol("description", "产品说明", odm_model.ColumnFieldTextarea, colFilter|colNull|colSchema),
 		objCol("product_status", "产品状态", odm_model.ColumnFieldEnum, colFilter|colSchema, jsonColumnOptions(
+			SchemaOption{Value: odm_model.ProductStatusPlanning, Label: "规划中"},
 			SchemaOption{Value: "development", Label: "开发中"},
 			SchemaOption{Value: "published", Label: "已发布"},
 			SchemaOption{Value: "discontinued", Label: "已停产"},

@@ -10,6 +10,6 @@
 <ol class="odm-wizard-steps" aria-label="操作步骤">
 	<li>选择操作</li>
 	{{if ne .WizardMode "new"}}<li>选择来源产品及正式发布基线</li>{{end}}
-	<li>填写{{if eq .WizardMode "upgrade"}}新版本{{else}}产品及初始版本{{end}}信息</li>
+	<li>填写{{if eq .WizardMode "new"}}产品及初始方案{{else if eq .WizardMode "upgrade"}}新版本{{else}}产品及初始版本{{end}}信息</li>
 	<li>完成创建</li>
 </ol>

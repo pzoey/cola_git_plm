@@ -58,7 +58,7 @@ func ProductWizard(ctx *context.Context) {
 		}
 		wizardPage := listPageNum(ctx, "page")
 		wizardSize := resolveListPageSize(ctx, "product_wizard")
-		products, total, err := odm_service.ListProducts(ctx, ctx.Doer, ctx.FormTrim("q"), wizardPage, wizardSize, "alphabetically")
+		products, total, err := odm_service.ListProductsWithRepository(ctx, ctx.Doer, ctx.FormTrim("q"), wizardPage, wizardSize)
 		if err != nil {
 			ctx.ServerErrorAuto(err)
 			return
@@ -148,7 +148,7 @@ func renderProductNew(ctx *context.Context, form *productWizardForm, status int)
 	ctx.Data["Title"] = "新建产品"
 	ctx.Data["WizardMode"] = "new"
 	ctx.Data["WizardTitle"] = "新建产品"
-	ctx.Data["WizardDescription"] = "创建独立产品及工程资料，自动建立初始研发版本。"
+	ctx.Data["WizardDescription"] = "同时创建规划中的产品和首个草稿方案，暂不创建工程仓库或分支。"
 	ctx.Data["WizardReturnURL"] = setting.AppSubURL + "/odm/products"
 	if form.LeadID > 0 {
 		if _, err := odm_service.GetReadableLead(ctx, ctx.Doer, form.LeadID); err != nil {
@@ -161,7 +161,7 @@ func renderProductNew(ctx *context.Context, form *productWizardForm, status int)
 			return
 		}
 		ctx.Data["WizardTitle"] = "新建并绑定产品"
-		ctx.Data["WizardDescription"] = "建仓成功后自动绑定当前线索，不会发布正式版本。"
+		ctx.Data["WizardDescription"] = "产品、首个草稿方案和线索绑定一起保存，暂不创建工程仓库或分支。"
 		ctx.Data["WizardReturnURL"] = leadPath(form.LeadID) + "/match-product"
 	}
 	ctx.Data["Categories"] = categories
@@ -202,26 +202,18 @@ func ProductCreate(ctx *context.Context) {
 	} else {
 		product, err = odm_service.CreateProduct(ctx, ctx.Doer, input)
 	}
-	if product != nil {
-		if form.LeadID > 0 {
-			if err != nil {
-				ctx.Flash.Error(err.Error())
-			} else {
-				ctx.Flash.Success("产品已新建并绑定到线索")
-			}
-			ctx.Redirect(leadPath(form.LeadID) + "?tab=product")
-			return
-		}
-		if err != nil {
-			ctx.Flash.Error(err.Error())
-		} else {
-			ctx.Flash.Success("产品创建成功。")
-		}
-		ctx.Redirect(newProductDetailURL(ctx, product.ID, err == nil))
+	if err != nil {
+		ctx.Flash.Error(err.Error(), true)
+		renderProductNew(ctx, form, http.StatusUnprocessableEntity)
 		return
 	}
-	ctx.Flash.Error(err.Error(), true)
-	renderProductNew(ctx, form, http.StatusUnprocessableEntity)
+	if form.LeadID > 0 {
+		ctx.Flash.Success("产品和初始方案已创建，并已绑定线索")
+		ctx.Redirect(leadPath(form.LeadID) + "?tab=product")
+		return
+	}
+	ctx.Flash.Success("产品和初始方案已创建")
+	ctx.Redirect(newProductDetailURL(ctx, product.ID, true))
 }
 
 func ProductVersionFromReleaseNew(ctx *context.Context) {
@@ -481,7 +473,7 @@ func newProductDetailURL(ctx *context.Context, productID int64, created bool) st
 	if !created {
 		return productURL
 	}
-	versions, err := odm_model.ListProductVersions(ctx, productID)
+	versions, err := odm_service.ListReadableProductVersions(ctx, ctx.Doer, productID)
 	if err != nil || len(versions) != 1 || versions[0] == nil || versions[0].ID <= 0 {
 		return productURL
 	}

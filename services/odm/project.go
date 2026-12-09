@@ -1130,6 +1130,10 @@ func deriveOrderPaymentStatus(order *odm_model.ProjectOrder, received int64) str
 // ProductStatusLabel returns the display label for a product or plan status.
 func ProductStatusLabel(status string) string {
 	switch status {
+	case odm_model.ProductStatusPlanning:
+		return "规划中"
+	case odm_model.ProductVersionStatusDraft:
+		return "草稿"
 	case "development":
 		return "开发中"
 	case "released":

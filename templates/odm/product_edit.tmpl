@@ -58,12 +58,17 @@
             </div>
             <div class="required field">
               <label for="odm-edit-status">产品状态</label>
+              {{if .Product.HasRepository}}
               <select id="odm-edit-status" name="product_status" required>
                 <option value="development" {{if eq .Product.ProductStatus "development"}}selected{{end}}>开发中</option>
                 <option value="published" {{if eq .Product.ProductStatus "published"}}selected{{end}}>已发布</option>
                 <option value="discontinued" {{if eq .Product.ProductStatus "discontinued"}}selected{{end}}>已停用</option>
               </select>
               <div class="odm-edit-hint">此处沿用现有产品主档状态；正式发布仍需在产品详情的「正式发布」入口操作。</div>
+              {{else}}
+              <input id="odm-edit-status" value="{{.ProductStatusLabel}}" readonly>
+              <div class="odm-edit-hint">尚未建立工程仓库，当前仅可维护产品资料。</div>
+              {{end}}
             </div>
           </div>
 {{if .ProductUseSchema}}

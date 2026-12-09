@@ -214,7 +214,9 @@ func ProductDetail(ctx *context.Context) {
 			ctx.Data["ReleaseExtViews"] = odm_service.ReleaseExtForDisplay(ctx, pageReleases)
 		}
 		if activeTab == "files" {
-			if !canReadCode || !currentVersion.BranchExists {
+			if detail.Repository == nil || !currentVersion.HasBranch() {
+				ctx.Data["FileError"] = "当前方案尚未建立工程仓库或分支"
+			} else if !canReadCode || !currentVersion.BranchExists {
 				ctx.Data["FileError"] = "当前方案暂无可查看的工程资料"
 			} else {
 				loadProductFiles(ctx, detail, currentVersion, canUsePlanTeam)
@@ -792,9 +794,13 @@ func ProductUpdate(ctx *context.Context) {
 	}
 	product := *detail.Product
 	product.ProductName, product.Description = ctx.FormTrim("product_name"), ctx.FormTrim("description")
-	product.CategoryID, product.ProductStatus = ctx.FormInt64("category_id"), ctx.FormTrim("product_status")
+	product.CategoryID = ctx.FormInt64("category_id")
+	status := ctx.FormTrim("product_status")
+	if product.HasRepository() {
+		product.ProductStatus = status
+	}
 	_ = ctx.Req.ParseForm()
-	if err := odm_service.UpdateProductMainInfoWithExt(ctx, ctx.Doer, product.ID, product.ProductName, product.CategoryID, product.Description, product.ProductStatus, ctx.Req.PostForm); err != nil {
+	if err := odm_service.UpdateProductMainInfoWithExt(ctx, ctx.Doer, product.ID, product.ProductName, product.CategoryID, product.Description, status, ctx.Req.PostForm); err != nil {
 		ctx.Data["ErrorMsg"] = err.Error()
 		renderProductFields(ctx, &product, versionID)
 		return

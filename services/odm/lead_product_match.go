@@ -28,7 +28,7 @@ func GetLeadForProductMatch(ctx context.Context, doer *user_model.User, leadID i
 		return nil, err
 	}
 	if lead.ProductID > 0 {
-		return nil, fmt.Errorf("线索已绑定产品仓库，不能更换")
+		return nil, fmt.Errorf("线索已绑定产品，不能更换")
 	}
 	if !lead.IsApproved || !odm_model.IsLeadEffectiveStatus(lead.Status) {
 		return nil, fmt.Errorf("只有已生效的线索可以匹配产品")
@@ -64,7 +64,7 @@ func MatchLeadProduct(ctx context.Context, doer *user_model.User, leadID, produc
 		return err
 	}
 	if productID <= 0 || EnsureUserCanReadProduct(ctx, doer, productID) != nil {
-		return fmt.Errorf("请选择有权查看的产品仓库")
+		return fmt.Errorf("请选择有权查看的产品")
 	}
 	err := db.WithTx(ctx, func(tx context.Context) error {
 		return bindLeadProductInTx(tx, doer, leadID, productID)

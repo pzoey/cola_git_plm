@@ -44,6 +44,7 @@ func renderProductFields(ctx *context.Context, product *odm_model.Product, versi
 	}
 	ctx.Data["Title"], ctx.Data["Product"] = "编辑主要信息", product
 	ctx.Data["Categories"] = categories
+	ctx.Data["ProductStatusLabel"] = odm_service.ProductStatusLabel(product.ProductStatus)
 	ctx.Data["CurrentVersionID"] = versionID
 	if !attachProductSchemaForm(ctx, product, product.CategoryID) {
 		return

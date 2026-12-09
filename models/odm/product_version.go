@@ -14,6 +14,8 @@ import (
 	"xorm.io/builder"
 )
 
+const ProductVersionStatusDraft = "draft"
+
 type ProductVersion struct {
 	ID int64 `xorm:"pk autoincr"`
 

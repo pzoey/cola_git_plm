@@ -44,7 +44,7 @@
 					<div class="odm-panel-header">
 						<div>
 							<h2 class="odm-panel-title">方案清单</h2>
-							<div class="odm-project-panel-hint">各分支是同一产品的不同方案。跟进另一款产品请新建线索。</div>
+							<div class="odm-project-panel-hint">这里显示所绑定产品的方案，草稿不需要工程分支。跟进另一款产品请新建线索。</div>
 						</div>
 						{{if and .ProductPlan.Bound .ProductPlan.CanRead}}
 						<div>
@@ -56,7 +56,7 @@
 					</div>
 					{{if not .ProductPlan.Bound}}
 						<div class="odm-empty">
-							<div class="odm-empty-title">尚未绑定产品仓库</div>
+							<div class="odm-empty-title">尚未绑定产品</div>
 							<div class="odm-empty-desc">先按产品名称或编号查找。找不到再新建，绑定后不可更换。</div>
 							{{if and .LeadProductMatchable ($.MenuNav.HasPerm "odm:lead:edit")}}<a class="ui primary button tw-mt-3" href="{{.Link}}/match-product" data-odm-product-match-open>{{svg "octicon-search"}} 匹配产品</a>{{end}}
 							{{if $.MenuNav.HasPerm "odm:requirement:add"}}<a class="ui button tw-mt-3" href="{{AppSubUrl}}/odm/work-items/new?lead_id={{.Lead.ID}}">{{svg "octicon-plus"}} 登记工作事项</a>{{end}}
@@ -74,16 +74,16 @@
 									<tr>
 										<td><a href="{{AppSubUrl}}/odm/products/{{$.ProductPlan.ProductID}}?version_id={{$plan.ID}}">{{or $plan.VersionName $plan.VersionCode $plan.BranchName}}</a></td>
 										<td>{{or $plan.VersionCode "—"}}</td>
-										<td><code>{{$plan.BranchName}}</code></td>
+										<td>{{if $plan.HasBranch}}<code>{{$plan.BranchName}}</code>{{else}}未建立{{end}}</td>
 										<td>{{DateUtils.AbsoluteShort $plan.UpdatedAt}}</td>
-										<td><a href="{{AppSubUrl}}/odm/products/{{$.ProductPlan.ProductID}}?version_id={{$plan.ID}}&amp;tab=releases">正式版本</a></td>
+										<td>{{if $plan.HasBranch}}<a href="{{AppSubUrl}}/odm/products/{{$.ProductPlan.ProductID}}?version_id={{$plan.ID}}&amp;tab=releases">正式版本</a>{{else}}—{{end}}</td>
 									</tr>
 									{{end}}
 								</tbody>
 							</table>
 						</div>
 						{{else}}
-						<div class="odm-empty"><div class="odm-empty-title">暂无可查看的方案</div><div class="odm-empty-desc">方案建在本产品仓库下；列表只显示你有权查看的方案。</div></div>
+						<div class="odm-empty"><div class="odm-empty-title">暂无可查看的方案</div><div class="odm-empty-desc">列表只显示你有权查看的方案。</div></div>
 						{{end}}
 						{{template "odm/components/list_pagination" (dict "Pager" .ListPager "Label" "方案清单分页")}}
 					{{end}}

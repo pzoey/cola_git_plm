@@ -13,8 +13,10 @@ import (
 	repo_model "gitea.dev/models/repo"
 	user_model "gitea.dev/models/user"
 	"gitea.dev/modules/globallock"
+	"gitea.dev/modules/setting"
 	"gitea.dev/modules/util"
-	"gitea.dev/services/repository"
+
+	"xorm.io/builder"
 )
 
 // ProductVersionDisplay represents a product version
@@ -86,7 +88,7 @@ var productCodePattern = regexp.MustCompile(
 	`^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$`,
 )
 
-// CreateProduct creates a product and its initial repository/version.
+// CreateProduct saves a product and its first scheme before engineering begins.
 func CreateProduct(
 	ctx context.Context,
 	doer *user_model.User,
@@ -126,15 +128,23 @@ func createProduct(ctx context.Context, doer *user_model.User, input ProductInpu
 		return nil, fmt.Errorf("产品编号格式不正确，只允许字母、数字、点、下划线和连字符")
 	}
 
+	// Keep the previously enforced naming rules so the code can later be
+	// used as the repository name, without creating or looking up a repository.
+	if err := repo_model.IsUsableRepoName(strings.ToLower(input.ProductCode)); err != nil {
+		return nil, fmt.Errorf("产品编号不能用作工程仓库名称，请换一个编号")
+	}
 	if input.CategoryID <= 0 {
 		return nil, fmt.Errorf("请选择产品分类")
 	}
+	if setting.Database.Type.IsMSSQL() {
+		return nil, fmt.Errorf("当前 SQL Server 数据库暂不支持无仓库产品建档")
+	}
 
 	if len([]rune(input.VersionCode)) > 100 || len([]rune(input.VersionName)) > 255 {
-		return nil, fmt.Errorf("版本编号最多 100 个字符，版本名称最多 255 个字符")
+		return nil, fmt.Errorf("方案编号最多 100 个字符，方案名称最多 255 个字符")
 	}
 	if input.VersionCode == "" {
-		return nil, fmt.Errorf("初始版本编号不能为空")
+		return nil, fmt.Errorf("初始方案编号不能为空")
 	}
 
 	releaseLock, err := globallock.Lock(ctx, "odm-product-code-"+strings.ToLower(input.ProductCode))
@@ -181,133 +191,42 @@ func createProduct(ctx context.Context, doer *user_model.User, input ProductInpu
 		return nil, err
 	}
 
-	// 5. 创建 Gitea Repository，归属系统默认组织。
-	// 产品编号直接作为仓库名称，统一转换为小写。
-	repoName := strings.ToLower(input.ProductCode)
-
-	org, err := GetSystemOrg(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("创建产品工程仓库失败: %w", err)
-	}
-
-	repo, err := repository.CreateRepositoryDirectly(
-		ctx,
-		doer,
-		org.AsUser(),
-		repository.CreateRepoOptions{
-			Name:                    repoName,
-			Description:             input.Description,
-			IsPrivate:               true,
-			AutoInit:                true,
-			SkipCreatorCollaborator: true,
-			Readme:                  "Default",
-		},
-		true,
-	)
-	if err != nil {
-		return nil, fmt.Errorf("创建产品工程仓库失败: %w", err)
-	}
-	if err := HardenProductRepositoryAccess(ctx, repo); err != nil {
-		return nil, cleanupCreatedRepository(
-			ctx,
-			repo.ID,
-			fmt.Errorf("收口产品仓库权限失败: %w", err),
-		)
-	}
-
-	// 6. 读取 Gitea 自动创建的默认分支
-	branch, err := git_model.GetBranchExisting(
-		ctx,
-		repo.ID,
-		repo.DefaultBranch,
-	)
-	if err != nil {
-		return nil, cleanupCreatedRepository(
-			ctx,
-			repo.ID,
-			fmt.Errorf("读取初始研发分支失败: %w", err),
-		)
-	}
-
-	// 7. ODM 数据库事务
+	// No engineering resources are provisioned here. The model persists an
+	// unbound RepoID as SQL NULL; the scheme has a zero branch ID and empty name.
 	product := &odm_model.Product{
-		RepoID:        repo.ID,
 		ProductCode:   input.ProductCode,
 		ProductName:   input.ProductName,
 		CategoryID:    input.CategoryID,
 		Description:   input.Description,
-		ProductStatus: "development",
+		ProductStatus: odm_model.ProductStatusPlanning,
 		CreatedBy:     doer.ID,
 	}
 	applyExtensionToProduct(product, productExt)
 
-	err = db.WithTx(ctx, func(txCtx context.Context) error {
-		// 创建产品
+	if err := db.WithTx(ctx, func(txCtx context.Context) error {
 		if err := odm_model.CreateProduct(txCtx, product); err != nil {
 			return err
 		}
-
-		// 创建初始产品版本
-		version := &odm_model.ProductVersion{
+		scheme := &odm_model.ProductVersion{
 			ProductID:     product.ID,
-			BranchID:      branch.ID,
-			BranchName:    repo.DefaultBranch,
 			VersionCode:   input.VersionCode,
 			VersionName:   input.VersionName,
-			VersionStatus: "development",
+			VersionStatus: odm_model.ProductVersionStatusDraft,
 			Description:   input.VersionDescription,
 			CreatedBy:     doer.ID,
 		}
-		applyExtensionToVersion(version, input.CategoryID, versionExt)
-
-		if err := odm_model.CreateProductVersion(
-			txCtx,
-			version,
-		); err != nil {
+		applyExtensionToVersion(scheme, input.CategoryID, versionExt)
+		if err := odm_model.CreateProductVersion(txCtx, scheme); err != nil {
 			return err
 		}
-
 		if leadID > 0 {
 			return bindLeadProductInTx(txCtx, doer, leadID, product.ID)
 		}
 		return nil
-	})
-	if err != nil {
-		return nil, cleanupCreatedRepository(
-			ctx,
-			repo.ID,
-			fmt.Errorf("保存 ODM 产品数据失败: %w", err),
-		)
+	}); err != nil {
+		return nil, fmt.Errorf("保存产品及初始方案失败: %w", err)
 	}
-
-	if syncErr := SyncProductGitAccess(ctx, product.ID); syncErr != nil {
-		return product, fmt.Errorf("产品 %s（ID=%d）已创建，但Git 工程权限同步失败，请联系管理员重试，勿重复创建: %w", product.ProductCode, product.ID, syncErr)
-	}
-
 	return product, nil
-}
-
-// cleanupCreatedRepository compensates for a failed ODM creation.
-func cleanupCreatedRepository(
-	ctx context.Context,
-	repoID int64,
-	cause error,
-) error {
-	cleanupErr := repository.DeleteRepositoryDirectly(
-		context.WithoutCancel(ctx),
-		repoID,
-	)
-
-	if cleanupErr != nil {
-		return fmt.Errorf(
-			"%w；同时清理工程仓库失败（Repository ID: %d）: %v",
-			cause,
-			repoID,
-			cleanupErr,
-		)
-	}
-
-	return cause
 }
 
 // GetProduct returns a product by ID if the user can read it.
@@ -345,6 +264,25 @@ func ListProducts(
 		return nil, 0, err
 	}
 	return odm_model.ListProductsScoped(ctx, scope, keyword, page, pageSize, sortOrder)
+}
+
+// ListProductsWithRepository excludes planning-only records from the existing
+// engineering upgrade/derive source picker before pagination.
+func ListProductsWithRepository(ctx context.Context, doer *user_model.User, keyword string, page, pageSize int) ([]*odm_model.Product, int64, error) {
+	if doer == nil || doer.ID <= 0 {
+		return []*odm_model.Product{}, 0, nil
+	}
+	scope, err := DataScopeCond(ctx, doer, "product")
+	if err != nil {
+		return nil, 0, err
+	}
+	hasRepository := builder.Gt{"repo_id": 0}
+	if scope != nil {
+		scope = scope.And(hasRepository)
+	} else {
+		scope = hasRepository
+	}
+	return odm_model.ListProductsScoped(ctx, scope, keyword, page, pageSize, "alphabetically")
 }
 
 // ListProductsWithSpec is ListProducts for the standalone product list with
@@ -709,10 +647,18 @@ func UpdateProductMainInfoWithExt(ctx context.Context, doer *user_model.User, pr
 	if status == "" {
 		status = product.ProductStatus
 	}
-	switch status {
-	case "development", "published", "discontinued":
-	default:
-		return fmt.Errorf("产品状态不正确")
+	if !product.HasRepository() {
+		// Editing master data is allowed but cannot bypass the later
+		// engineering transition by changing a planning product's status.
+		if status != product.ProductStatus {
+			return fmt.Errorf("产品尚未建立工程仓库，不能在这里更改产品状态")
+		}
+	} else {
+		switch status {
+		case "development", "published", "discontinued":
+		default:
+			return fmt.Errorf("产品状态不正确")
+		}
 	}
 	category, err := odm_model.GetCategoryByID(ctx, categoryID)
 	if err != nil {
