@@ -1,0 +1,164 @@
+{{template "admin/layout_head" (dict "pageClass" "admin odm")}}
+{{/* T33 ORG-06/07：调动 / 离职交接页。服务端渲染，复用 list_style、list_empty；表单直接提交，确认用 csp_events 的 data-odm-confirm，不依赖重建前端。 */}}
+{{template "odm/components/list_style" .}}
+{{$h := .Handover}}
+<div class="admin-setting-content odm-handover">
+	<h4 class="ui top attached header">{{.Title}}：{{or $h.FullName $h.Name}} <span class="odm-handover-muted">@{{$h.Name}}</span></h4>
+	<div class="ui attached segment">
+		<p class="odm-handover-hint">
+			{{if .HandoverIsTransfer}}调动：每类数据可「随人走」（默认，仍归本人）或「留原组织」（转交给原部门的一名接收人）。部门负责人身份属于原部门，固定转交接收人。完成后主部门改为调入部门{{if $h.PendingChangeID}}，对应的调动待处理记录置为已确认{{end}}。
+			{{else}}离职：全部数据转交给一名继承人；产品、产品版本、BOM 与发布随机会点负责人归属，不单独转移；邮件属于账户本人，不转移。完成后账户标记离职并禁止登录{{if $h.PendingChangeID}}，对应的人员状态待处理记录置为已确认{{end}}。{{end}}
+			整个交接在一个事务中执行，任一类数据在预览后被改动，整体回滚，可刷新后重试。
+		</p>
+		<dl class="odm-handover-facts">
+			<dt>当前主部门</dt><dd>{{or $h.DepartmentName "未分配"}}</dd>
+			{{if .HandoverIsTransfer}}<dt>调入部门</dt><dd>{{if $h.PendingChangeID}}{{or $h.TargetDepartment "未分配"}}（钉钉）{{else}}在下方选择{{end}}</dd>{{end}}
+			<dt>在职状态</dt><dd>{{if $h.Resigned}}已离职{{else}}在职{{end}}</dd>
+		</dl>
+		{{if $h.Resigned}}
+			{{template "odm/components/list_empty" (dict "Icon" "octicon-person" "Title" "该人员已办理离职" "Desc" "不能再办理调动或离职交接。")}}
+		{{else}}
+		<form class="ui form" method="post" action="{{.HandoverAction}}" data-odm-confirm="确认按当前预览办理{{if .HandoverIsTransfer}}调动{{else}}离职{{end}}？提交后在一个事务中执行。">
+			{{.CsrfTokenHtml}}
+			<input type="hidden" name="kind" value="{{$h.Kind}}">
+			<input type="hidden" name="pending" value="{{$h.PendingChangeID}}">
+			<input type="hidden" name="batch" value="{{$h.BatchID}}">
+			{{if .HandoverIsTransfer}}
+				{{if $h.PendingChangeID}}
+				<input type="hidden" name="to_department_id" value="{{$h.TargetDepartmentID}}">
+				{{else}}
+				<div class="required field">
+					<label for="handover-to">调入部门</label>
+					<select id="handover-to" name="to_department_id" required>
+						<option value="">请选择</option>
+						{{range .HandoverDepartments}}{{if ne .ID $h.DepartmentID}}<option value="{{.ID}}"{{if eq .ID $h.TargetDepartmentID}} selected{{end}}>{{.Name}}</option>{{end}}{{end}}
+					</select>
+				</div>
+				{{end}}
+			{{end}}
+			<div class="{{if not .HandoverIsTransfer}}required {{end}}field">
+				<label for="handover-receiver">{{if .HandoverIsTransfer}}接收人（原主部门在职人员，不含下级部门；有「留原组织」数据时必选）{{else}}继承人（原主部门在职人员，不含下级部门）{{end}}</label>
+				<select id="handover-receiver" name="receiver_id">
+					<option value="">请选择</option>
+					{{range $h.Candidates}}<option value="{{.ID}}">{{or .FullName .Name}}（@{{.Name}}）</option>{{end}}
+				</select>
+			</div>
+			<div class="field">
+				<div class="ui checkbox">
+					<input id="handover-cross" type="checkbox" name="cross_department" value="true">
+					<label for="handover-cross">改选其他部门的人员（填写用户名与原因，覆盖上方选择）</label>
+				</div>
+			</div>
+			<div class="two fields">
+				<div class="field">
+					<label for="handover-receiver-name">其他部门人员用户名</label>
+					<input id="handover-receiver-name" name="receiver_name" maxlength="255" autocomplete="off">
+				</div>
+				<div class="field">
+					<label for="handover-reason">原因</label>
+					<input id="handover-reason" name="reason" maxlength="500">
+				</div>
+			</div>
+
+			<section class="odm-project-table-card" aria-labelledby="handover-items-title">
+				<h5 id="handover-items-title" class="odm-linked-grid-title">按类别预览</h5>
+				<div class="odm-project-table-scroll" role="region" aria-label="交接类别表格" tabindex="0">
+					<table class="ui compact unstackable table odm-project-table">
+						<thead><tr><th scope="col">类别</th><th scope="col">数量</th><th scope="col">处置</th><th scope="col">明细（前 20 条）</th></tr></thead>
+						<tbody>
+							{{range $h.Categories}}
+							<tr>
+								<td>{{.Label}}{{if .Hint}}<div class="odm-handover-muted">{{.Hint}}</div>{{end}}<input type="hidden" name="expect_{{.Code}}" value="{{.Count}}"></td>
+								<td>{{.Count}}</td>
+								<td>
+									{{if not $.HandoverIsTransfer}}转交继承人
+									{{else if .ForceStay}}留原组织（固定）
+									{{else if .Count}}
+									<div class="odm-handover-modes" role="radiogroup" aria-label="{{.Label}} 的处置">
+										<label><input type="radio" name="mode_{{.Code}}" value="{{$.HandoverModeFollow}}" checked> 随人走</label>
+										<label><input type="radio" name="mode_{{.Code}}" value="{{$.HandoverModeStay}}"> 留原组织</label>
+									</div>
+									{{else}}<span class="odm-handover-muted">无数据</span>{{end}}
+								</td>
+								<td>
+									{{if .Rows}}
+									<details>
+										<summary>查看 {{len .Rows}} 条{{if .More}}（另有 {{.More}} 条未列出）{{end}}</summary>
+										<ul class="odm-handover-rows">{{range .Rows}}<li>{{if .Code}}<span class="odm-handover-muted">{{.Code}}</span> {{end}}{{or .Title "（无标题）"}}</li>{{end}}</ul>
+									</details>
+									{{else}}<span class="odm-handover-muted">—</span>{{end}}
+								</td>
+							</tr>
+							{{end}}
+						</tbody>
+					</table>
+				</div>
+			</section>
+
+			<section class="odm-project-table-card odm-handover-section" aria-labelledby="handover-approvals-title">
+				<h5 id="handover-approvals-title" class="odm-linked-grid-title">待处理审批（{{len $h.PendingApprovals}}）</h5>
+				{{if $h.PendingApprovals}}
+				<div class="odm-project-table-scroll" role="region" aria-label="待处理审批表格" tabindex="0">
+					<table class="ui compact unstackable table odm-project-table">
+						<thead><tr><th scope="col">审批</th><th scope="col">节点</th><th scope="col">处理</th></tr></thead>
+						<tbody>
+							{{range $h.PendingApprovals}}
+							<tr>
+								<td>{{if $.OrgUsersSiteAdmin}}<a href="{{AppSubUrl}}/-/admin/odm/approvals/{{.InstanceID}}">{{or .BusinessTitle .BusinessType}}</a>{{else}}{{or .BusinessTitle .BusinessType}}{{end}} <span class="odm-handover-muted">#{{.InstanceID}}</span></td>
+								<td>{{.StepName}}</td>
+								<td><span class="odm-handover-muted">保留原处理人</span></td>
+							</tr>
+							{{end}}
+						</tbody>
+					</table>
+				</div>
+				{{else}}
+					{{template "odm/components/list_empty" (dict "Icon" "octicon-check-circle" "Title" "没有待处理审批" "Desc" "该人员当前没有待处理的审批任务。")}}
+				{{end}}
+			</section>
+
+			<div class="odm-handover-actions">
+				<a class="ui button" href="{{AppSubUrl}}/-/admin/users?view=pending">返回待处理</a>
+				<button type="submit" class="ui primary button">确认{{.Title}}</button>
+			</div>
+		</form>
+		{{end}}
+
+		<section class="odm-project-table-card odm-handover-section" aria-labelledby="handover-history-title">
+			<h5 id="handover-history-title" class="odm-linked-grid-title">最近交接记录</h5>
+			{{if .HandoverRecords}}
+			<div class="odm-project-table-scroll" role="region" aria-label="交接记录表格" tabindex="0">
+				<table class="ui compact unstackable table odm-project-table">
+					<thead><tr><th scope="col">时间</th><th scope="col">类型</th><th scope="col">接收人</th><th scope="col">转交数量</th><th scope="col">结果</th><th scope="col">操作人</th></tr></thead>
+					<tbody>
+						{{range .HandoverRecords}}
+						<tr>
+							<td>{{.CreatedAt.Format "2006-01-02 15:04"}}</td>
+							<td>{{.KindLabel}}</td>
+							<td>{{or .ReceiverName "—"}}</td>
+							<td>{{.MovedTotal}}</td>
+							<td>{{if eq .Status "done"}}<span class="ui tiny green basic label">完成</span>{{else}}<span class="ui tiny red basic label">失败，已回滚</span><div class="odm-handover-muted">{{.ErrorMessage}}</div>{{end}}</td>
+							<td>{{.OperatorName}}</td>
+						</tr>
+						{{end}}
+					</tbody>
+				</table>
+			</div>
+			{{else}}
+				{{template "odm/components/list_empty" (dict "Icon" "octicon-history" "Title" "暂无交接记录" "Desc" "办理调动或离职后在这里留痕，失败的尝试同样记录。")}}
+			{{end}}
+		</section>
+	</div>
+</div>
+<style>
+.odm-handover-hint{margin:0 0 calc(10 * var(--odm-px));color:var(--color-text-light-2);font-size:calc(13 * var(--odm-px))}
+.odm-handover-muted{color:var(--color-text-light-2);font-size:calc(12 * var(--odm-px))}
+.odm-handover-facts{display:grid;grid-template-columns:max-content 1fr;gap:calc(4 * var(--odm-px)) calc(12 * var(--odm-px));margin:0 0 calc(12 * var(--odm-px));font-size:calc(13 * var(--odm-px))}
+.odm-handover-facts dt{color:var(--color-text-light)}
+.odm-handover-facts dd{margin:0}
+.odm-handover-modes{display:flex;flex-wrap:wrap;gap:calc(10 * var(--odm-px))}
+.odm-handover-rows{margin:calc(4 * var(--odm-px)) 0 0;padding-left:calc(16 * var(--odm-px));font-size:calc(12 * var(--odm-px))}
+.odm-handover-section{margin-top:calc(16 * var(--odm-px))}
+.odm-handover-actions{display:flex;justify-content:flex-end;gap:calc(8 * var(--odm-px));margin-top:calc(16 * var(--odm-px))}
+</style>
+{{template "admin/layout_footer" .}}

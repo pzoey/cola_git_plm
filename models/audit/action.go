@@ -211,6 +211,7 @@ var (
 	ODMRoleChange             = define("odm:role:change", "Changed ODM role {role_code} ({operation}).")
 	ODMUserRoleChange         = define("odm:user-role:change", "Changed ODM roles of user {user_id} ({user_name}).")
 	ODMMenuResourceChange     = define("odm:menu-resource:change", "Changed ODM menu resource {menu_code}.")
+	ODMHandoverExecute        = define("odm:handover:execute", "Executed ODM {kind} handover of user {user_id}.")
 
 	SystemStartup                    = define("system:startup", "System started [Gitea {version}]")
 	SystemShutdown                   = define("system:shutdown", "System shutdown")

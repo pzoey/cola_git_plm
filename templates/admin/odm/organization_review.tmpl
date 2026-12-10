@@ -1,5 +1,5 @@
 {{/* 组织用户管理的「待处理」「异常清单」视图（T33 ORG-02）。服务端渲染，复用 list_style、list_toolbar、list_empty、list_pagination；
-不依赖重建前端。「确认主部门」按 odm:admin_users:confirm-department 显示；调动与离职待处理只列出，交接办理见 ORG-06。 */}}
+不依赖重建前端。「确认主部门」按 odm:admin_users:confirm-department 显示；「办理调动」「办理离职」按 odm:admin_users:transfer / resign 显示，进入服务端渲染的交接页（ORG-06）。 */}}
 {{template "odm/components/list_style" .}}
 <div class="admin-setting-content odm-org-review">
 {{if eq .OrgUsersView "pending"}}
@@ -37,7 +37,13 @@
 										<button type="submit" class="ui tiny primary button">确认主部门</button>
 									</form>
 									{{else}}<span class="odm-org-review-muted">待企业管理员确认</span>{{end}}
-								{{else}}<span class="odm-org-review-muted">待办理交接</span>{{end}}
+								{{else if and (eq .Kind "department_change") .UserID ($.MenuNav.HasPerm "odm:admin_users:transfer")}}
+									<a class="ui tiny primary button" href="{{AppSubUrl}}/-/admin/users/{{.UserID}}/handover?kind=transfer&pending={{.ID}}">办理调动</a>
+								{{else if and (eq .Kind "employment_change") (eq .ToStatus "resigned") .UserID ($.MenuNav.HasPerm "odm:admin_users:resign")}}
+									<a class="ui tiny primary button" href="{{AppSubUrl}}/-/admin/users/{{.UserID}}/handover?kind=resign&pending={{.ID}}">办理离职</a>
+								{{else if and (eq .Kind "employment_change") (ne .ToStatus "resigned")}}<span class="odm-org-review-muted">在人员列表中维护在职状态</span>
+								{{else if .UserID}}<span class="odm-org-review-muted">待企业管理员办理交接</span>
+								{{else}}<span class="odm-org-review-muted">未开通账户，无需交接</span>{{end}}
 							</td>
 						</tr>
 						{{end}}

@@ -1244,6 +1244,10 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 		m.Get("/users", odm.OrgUsersPage)
 		m.Get("/users/{id}/resign", odm.ReqPerm("odm:admin_users:resign"), odm.OffboardingPreview)
 		m.Post("/users/{id}/resign", odm.ReqPerm("odm:admin_users:resign"), odm.OffboardingSubmit)
+		// T33 ORG-06: transfer / resignation handover page; the handler checks
+		// odm:admin_users:transfer or odm:admin_users:resign by kind.
+		m.Get("/users/{id}/handover", odm.HandoverPage)
+		m.Post("/users/{id}/handover", odm.HandoverSubmit)
 		m.Post("/users/pending/{id}/confirm-department", odm.ReqPerm("odm:admin_users:confirm-department"), odm.OrgPendingConfirmDepartment)
 		m.Post("/users/departments/{id}/confirm-leader", odm.ReqPerm("odm:admin_users:confirm-department"), odm.OrgLeaderConfirm)
 		// T33 ORG-04: organization share rules (menu admin_org_share).
