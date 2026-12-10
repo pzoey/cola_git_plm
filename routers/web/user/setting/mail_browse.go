@@ -83,6 +83,7 @@ type mailMailboxLink struct {
 	Name    string
 	URL     string
 	Shared  bool
+	Own     bool
 	Current bool
 }
 
@@ -98,7 +99,7 @@ func publishMailboxes(ctx *context.Context, current int64) {
 		return
 	}
 	links := make([]mailMailboxLink, 0, len(owners)+1)
-	links = append(links, mailMailboxLink{UserID: ctx.Doer.ID, Name: "我的邮箱", URL: mailURL(""), Current: current == ctx.Doer.ID})
+	links = append(links, mailMailboxLink{UserID: ctx.Doer.ID, Name: "我的邮箱", URL: mailURL(""), Own: true, Current: current == ctx.Doer.ID})
 	for _, owner := range owners {
 		links = append(links, mailMailboxLink{
 			UserID: owner.UserID, Name: owner.Name, Shared: owner.Shared, Current: current == owner.UserID,

@@ -5,7 +5,7 @@
 				<summary>{{svg "octicon-people" 16}} 邮箱：{{if .MailReadOnly}}{{.MailBrowseOwnerName}}{{else}}我的邮箱{{end}}</summary>
 				<nav class="odm-mail-workspace-nav" aria-label="切换邮箱所有者">
 					{{range .MailMailboxes}}
-						<a href="{{.URL}}" data-mail-nav{{if .Current}} aria-current="true"{{end}}>{{.Name}}{{if .Shared}}<small>共享</small>{{else if ne .UserID $.SignedUserID}}<small>下属</small>{{end}}</a>
+						<a href="{{.URL}}" data-mail-nav{{if .Current}} aria-current="true"{{end}}>{{.Name}}{{if .Shared}}<small>共享</small>{{else if not .Own}}<small>下属</small>{{end}}</a>
 					{{end}}
 				</nav>
 			</details>
