@@ -66,7 +66,7 @@
 		<div class="ui attached segment odm-page-head-desc">
 			<div class="odm-detail-meta">
 					<span class="odm-requirement-heading-status {{if eq .Requirement.Status "closed"}}is-closed{{else if eq .Requirement.Status "in_progress"}}is-active{{else}}is-open{{end}}">
-						{{if eq .Requirement.Status "closed"}}已关闭{{else if eq .Requirement.Status "in_progress"}}处理中{{else}}待跟进{{end}}
+						{{.Requirement.StatusLabel}}
 					</span>
 					<span class="odm-detail-code">工作事项编号 <code>{{.Requirement.RequirementCode}}</code></span>
 					{{if .PrimaryLead}}

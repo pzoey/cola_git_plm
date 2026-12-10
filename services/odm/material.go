@@ -142,15 +142,16 @@ func enrichMaterial(ctx context.Context, material *odm_model.Material) error {
 
 // MaterialProductParticipation is one product version (branch) that uses a material.
 type MaterialProductParticipation struct {
-	ProductID        int64
-	ProductName      string
-	ProductCode      string
-	ProductVersionID int64
-	BranchName       string
-	VersionCode      string
-	VersionName      string
-	VersionStatus    string
-	ReleaseTags      []string
+	ProductID          int64
+	ProductName        string
+	ProductCode        string
+	ProductVersionID   int64
+	BranchName         string
+	VersionCode        string
+	VersionName        string
+	VersionStatus      string
+	VersionStatusLabel string
+	ReleaseTags        []string
 }
 
 // ListMaterialProductParticipations returns readable product branches and published versions for a material.
@@ -200,15 +201,16 @@ func ListMaterialProductParticipations(ctx context.Context, doer *user_model.Use
 			}
 		}
 		items = append(items, &MaterialProductParticipation{
-			ProductID:        product.ID,
-			ProductName:      product.ProductName,
-			ProductCode:      product.ProductCode,
-			ProductVersionID: version.ID,
-			BranchName:       version.BranchName,
-			VersionCode:      version.VersionCode,
-			VersionName:      version.VersionName,
-			VersionStatus:    version.VersionStatus,
-			ReleaseTags:      tags,
+			ProductID:          product.ID,
+			ProductName:        product.ProductName,
+			ProductCode:        product.ProductCode,
+			ProductVersionID:   version.ID,
+			BranchName:         version.BranchName,
+			VersionCode:        version.VersionCode,
+			VersionName:        version.VersionName,
+			VersionStatus:      version.VersionStatus,
+			VersionStatusLabel: ProductStatusLabel(version.VersionStatus),
+			ReleaseTags:        tags,
 		})
 	}
 	return items, nil

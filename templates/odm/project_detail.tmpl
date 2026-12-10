@@ -23,7 +23,7 @@
 				<span class="odm-project-status is-stage">{{.Project.StageLabel}}</span>
 				<span class="odm-project-status is-state">{{.Project.StateLabel}}</span>
 				<span>客户 {{.Project.CustomerName}}</span>
-				{{if .Project.Brand}}<span>品牌 <a href="{{AppSubUrl}}/odm/brands/{{.Project.Brand.ID}}">{{.Project.Brand.BrandName}}</a>{{if ne .Project.Brand.Status "enabled"}}（已停用）{{end}}</span>{{end}}
+				{{if .Project.Brand}}<span>品牌 <a href="{{AppSubUrl}}/odm/brands/{{.Project.Brand.ID}}">{{.Project.Brand.BrandName}}</a>{{if ne .Project.Brand.Status "enabled"}}（停用）{{end}}</span>{{end}}
 				<span>负责人 {{.Project.OwnerName}}</span>
 				<span>机会点类型 {{if .ProjectTypeName}}{{.ProjectTypeName}}{{else}}未分类{{end}}</span>
 				{{if not .Project.PlanStartAt.IsZero}}
@@ -441,7 +441,7 @@
 				<div class="ui segment odm-panel odm-project-brand-panel" id="odm-project-brand-panel">
 					<div class="odm-panel-header">
 						<h3 class="odm-panel-title">品牌</h3>
-						{{if ne .Project.Brand.Status "enabled"}}<span class="ui label">已停用</span>{{end}}
+						{{if ne .Project.Brand.Status "enabled"}}<span class="ui label">停用</span>{{end}}
 					</div>
 					<div class="odm-project-brand-body">
 						{{if .Project.Brand.LogoURL}}<img class="odm-project-brand-logo" src="{{.Project.Brand.LogoURL}}" alt="{{.Project.Brand.BrandName}} 的品牌 Logo" loading="lazy">{{end}}

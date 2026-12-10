@@ -37,7 +37,7 @@
 			<div class="odm-detail-meta" aria-label="库存概况">库存合计：<strong>{{or .Material.StockSummary "—"}}</strong></div>
 			<div class="odm-detail-meta" aria-label="询价概况">
 				<strong>询价概况</strong>
-				· 当前询价状态：<span class="ui basic label">{{.Material.InquiryStatusLabel}}</span>{{if ne .Material.Status "enabled"}} · <span class="ui basic label">已停用</span>{{end}}
+				· 当前询价状态：<span class="ui basic label">{{.Material.InquiryStatusLabel}}</span>{{if ne .Material.Status "enabled"}} · <span class="ui basic label">停用</span>{{end}}
 				· 当前有效单价：{{with .MaterialEffectiveInquiry}}{{with $.MaterialEffectiveQuote}}<strong>{{.Price}} {{.Currency}}{{if .PriceUnit}} / {{or (index $.QuantityUnitLabels .PriceUnit) .PriceUnit}}{{else}}（计价单位未登记）{{end}}</strong>（{{.SupplierName}}）{{end}} 来源询价单 <a href="{{AppSubUrl}}/odm/inquiries/{{.ID}}">{{.InquiryCode}}</a>{{else}}<span class="text grey">暂无已完成的有效单价</span>{{end}}
 				· 进行中的询价单：{{with .MaterialOpenInquiry}}<a href="{{AppSubUrl}}/odm/inquiries/{{.ID}}">{{.InquiryCode}}</a>{{else}}<span class="text grey">无</span>{{end}}
 			</div>
@@ -197,7 +197,7 @@
 											<span class="text grey">未正式发布</span>
 										{{end}}
 									</td>
-									<td>{{$item.VersionStatus}}</td>
+									<td>{{$item.VersionStatusLabel}}</td>
 								</tr>
 								{{else}}
 								<tr>

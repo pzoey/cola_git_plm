@@ -7,7 +7,7 @@
 		{{range .Tasks}}
 			<div class="item">
 				<a href="{{AppSubUrl}}/odm/tasks/{{.ID}}">{{.TaskTitle}}</a>
-				<div class="text grey tw-text-sm">{{.AssigneeName}} · {{if eq .TaskStatus "pending"}}待处理{{else}}处理中{{end}}{{if not .DueAt.IsZero}} · {{.DueAt.Format "2006-01-02"}}{{end}}</div>
+				<div class="text grey tw-text-sm">{{.AssigneeName}} · {{.StatusLabel}}{{if not .DueAt.IsZero}} · {{.DueAt.Format "2006-01-02"}}{{end}}</div>
 			</div>
 		{{else}}<p class="text grey">暂无待办任务</p>{{end}}
 	</div>

@@ -24,6 +24,7 @@
 								{{if $.ListBatch}}<th scope="col" class="odm-batch-col"><input type="checkbox" data-odm-select-all="odm-batch-form" aria-label="勾选当前页全部产品"></th>{{end}}
 								{{template "odm/components/list_th" (dict "Grid" $.ListGrid "Key" "name" "Label" "产品名称 / 编码" "Class" "odm-product-identity")}}
 								{{template "odm/components/list_th" (dict "Grid" $.ListGrid "Key" "description" "Label" "产品描述")}}
+								{{template "odm/components/list_th" (dict "Grid" $.ListGrid "Key" "status" "Label" "产品状态")}}
 								{{template "odm/components/list_th" (dict "Grid" $.ListGrid "Key" "updated" "Label" "最近更新" "Class" "odm-product-updated")}}
 							</tr>
 						</thead>
@@ -42,6 +43,7 @@
 											<span class="odm-product-description">暂无产品描述</span>
 										{{end}}
 									</td>
+									<td>{{$item.Product.StatusLabel}}</td>
 									<td class="odm-product-updated">{{DateUtils.TimeSince $item.Product.UpdatedAt}}</td>
 								</tr>
 							{{end}}

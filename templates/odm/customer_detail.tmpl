@@ -37,7 +37,7 @@
 		</div>
 		<div class="ui attached segment odm-page-head-desc">
 			<div class="odm-detail-meta">
-				{{if eq .Customer.Status "enabled"}}<span class="odm-project-status is-state">已启用</span>{{else if eq .Customer.Status "disabled"}}<span class="odm-project-status is-neutral">已停用</span>{{else if .Customer.Status}}<span class="odm-project-status is-neutral">{{.Customer.Status}}</span>{{end}}
+				{{if eq .Customer.Status "enabled"}}<span class="odm-project-status is-state">启用</span>{{else if eq .Customer.Status "disabled"}}<span class="odm-project-status is-neutral">停用</span>{{else if .Customer.Status}}<span class="odm-project-status is-neutral">{{.Customer.Status}}</span>{{end}}
 				<span class="odm-detail-code"><span class="odm-project-code-label">客户编码</span><code>{{.Customer.CustomerCode}}</code></span>
 				{{with .CustomerTeam.Owner}}{{if not .Missing}}<span>负责人 {{if .FullName}}{{.FullName}}{{else}}{{.Name}}{{end}}</span>{{end}}{{end}}
 			</div>
@@ -194,7 +194,7 @@
 									{{range $item := .Projects}}
 										<tr>
 											<td><a href="{{AppSubUrl}}/odm/projects/{{$item.ID}}"><strong>{{$item.ProjectName}}</strong></a><div class="tw-mt-1"><code>{{$item.ProjectCode}}</code></div></td>
-											<td><span class="ui mini label">{{$item.ProjectStatus}}</span></td>
+											<td><span class="ui mini label">{{$item.StatusLabel}}</span></td>
 											<td>{{DateUtils.TimeSince $item.UpdatedAt}}</td>
 										</tr>
 									{{end}}

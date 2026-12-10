@@ -197,15 +197,7 @@ func dateTimeText(t time.Time) string {
 	return t.Format("2006-01-02 15:04")
 }
 
-func enabledStatusText(status string) string {
-	switch status {
-	case "enabled":
-		return "启用"
-	case "disabled":
-		return "停用"
-	}
-	return status
-}
+func enabledStatusText(status string) string { return odm_model.EnabledStatusLabel(status) }
 
 func init() {
 	RegisterListColumns("customer", "customer",

@@ -64,7 +64,7 @@
          <tr>
           <td><span class="odm-project-name">{{.ProductName}}</span><code class="odm-project-code">{{.ProductCode}}</code></td>
           <td>{{if .CategoryName}}{{.CategoryName}}{{else}}—{{end}}</td>
-          <td>{{if eq .ProductStatus "development"}}研发中{{else if eq .ProductStatus "released"}}已发布{{else if eq .ProductStatus "archived"}}已归档{{else}}{{.ProductStatus}}{{end}}</td>
+          <td>{{.StatusLabel}}</td>
           <td><a class="odm-project-secondary-button" href="{{AppSubUrl}}/odm/products/new?mode={{$.WizardMode}}&amp;product_id={{.ID}}">选择产品</a></td>
          </tr>
         {{end}}

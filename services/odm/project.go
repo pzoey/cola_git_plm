@@ -37,11 +37,11 @@ var projectStateLabels = map[string]string{
 }
 
 var projectStatusLabels = map[string]string{
-	odm_model.ProjectStatusPendingFollowup: "待跟进",
-	odm_model.ProjectStatusNotStarted:      "未开始",
-	odm_model.ProjectStatusInProgress:      "进行中",
-	odm_model.ProjectStatusCompleted:       "已完成",
-	odm_model.ProjectStatusCancelled:       "已取消",
+	odm_model.ProjectStatusPendingFollowup: odm_model.ProjectStatusLabel(odm_model.ProjectStatusPendingFollowup),
+	odm_model.ProjectStatusNotStarted:      odm_model.ProjectStatusLabel(odm_model.ProjectStatusNotStarted),
+	odm_model.ProjectStatusInProgress:      odm_model.ProjectStatusLabel(odm_model.ProjectStatusInProgress),
+	odm_model.ProjectStatusCompleted:       odm_model.ProjectStatusLabel(odm_model.ProjectStatusCompleted),
+	odm_model.ProjectStatusCancelled:       odm_model.ProjectStatusLabel(odm_model.ProjectStatusCancelled),
 }
 
 var projectOrderStatusLabels = map[string]string{
@@ -272,10 +272,7 @@ func ChangeProjectLifecycle(ctx context.Context, projectID, actorID int64, stage
 }
 
 func ProjectStatusLabel(status string) string {
-	if label, ok := projectStatusLabels[status]; ok {
-		return label
-	}
-	return status
+	return odm_model.ProjectStatusLabel(status)
 }
 
 func ParseYuanToFen(input string) (int64, error) {
@@ -1071,20 +1068,10 @@ func listProjectLogViewsPaged(ctx context.Context, projectID int64, page, pageSi
 	return logViews, total, nil
 }
 
+// requirementStatusLabel is the label of a work item status, the same wording
+// as the work item detail page, list and list filter.
 func requirementStatusLabel(status string) string {
-	switch status {
-	case odm_model.RequirementStatusOpen:
-		return "待处理"
-	case odm_model.RequirementStatusActive:
-		return "进行中"
-	case odm_model.RequirementStatusClosed:
-		return "已关闭"
-	default:
-		if status == "" {
-			return "—"
-		}
-		return status
-	}
+	return odm_model.RequirementStatusLabel(status)
 }
 
 // deriveOrderDeliveryStatus summarizes delivery records and the order status.
@@ -1129,24 +1116,7 @@ func deriveOrderPaymentStatus(order *odm_model.ProjectOrder, received int64) str
 
 // ProductStatusLabel returns the display label for a product or plan status.
 func ProductStatusLabel(status string) string {
-	switch status {
-	case odm_model.ProductStatusPlanning:
-		return "规划中"
-	case odm_model.ProductVersionStatusDraft:
-		return "草稿"
-	case odm_model.ProductVersionStatusDiscussing:
-		return "沟通中"
-	case odm_model.ProductVersionStatusConfirmed:
-		return "已确认"
-	case "development":
-		return "开发中"
-	case "released":
-		return "已发布"
-	case "archived":
-		return "已归档"
-	default:
-		return status
-	}
+	return odm_model.ProductStatusLabel(status)
 }
 
 func buildLogViews(ctx context.Context, logs []*odm_model.ProjectLog) ([]*ProjectLogView, error) {

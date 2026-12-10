@@ -302,7 +302,17 @@ func labelOptions(values []string, label func(string) string) []SchemaOption {
 
 func init() {
 	RegisterColumnOptionSource("enabled_status", func(context.Context) []SchemaOption {
-		return []SchemaOption{{Value: "enabled", Label: "启用"}, {Value: "disabled", Label: "停用"}}
+		return labelOptions([]string{"enabled", "disabled"}, odm_model.EnabledStatusLabel)
+	})
+	RegisterColumnOptionSource("requirement_status", func(context.Context) []SchemaOption {
+		return labelOptions([]string{
+			odm_model.RequirementStatusOpen, odm_model.RequirementStatusActive, odm_model.RequirementStatusClosed,
+		}, odm_model.RequirementStatusLabel)
+	})
+	RegisterColumnOptionSource("product_status", func(context.Context) []SchemaOption {
+		return labelOptions([]string{
+			odm_model.ProductStatusPlanning, "development", "published", "discontinued",
+		}, odm_model.ProductStatusLabel)
 	})
 	RegisterColumnOptionSource("lead_status", func(context.Context) []SchemaOption {
 		return labelOptions([]string{
@@ -484,11 +494,7 @@ func init() {
 
 	RegisterObjectColumns("requirement",
 		objCol("title", "工作事项标题", odm_model.ColumnFieldText, colFilter|colSort|colSchema),
-		objCol("status", "工作事项状态", odm_model.ColumnFieldEnum, colFilter|colSchema, jsonColumnOptions(
-			SchemaOption{Value: odm_model.RequirementStatusOpen, Label: "待跟进"},
-			SchemaOption{Value: odm_model.RequirementStatusActive, Label: "处理中"},
-			SchemaOption{Value: odm_model.RequirementStatusClosed, Label: "已关闭"},
-		)),
+		objCol("status", "工作事项状态", odm_model.ColumnFieldEnum, colFilter|colSchema, optionSource("requirement_status")),
 		objCol("source_type", "工作事项来源", odm_model.ColumnFieldEnum, colFilter|colSchema, optionSource("requirement_source")),
 		objCol("priority", "优先级", odm_model.ColumnFieldEnum, colFilter|colSchema, optionSource("requirement_priority")),
 		objCol("expected_completion_at", "期望完成日期", odm_model.ColumnFieldDate, colFilter|colSort|colNull|colSchema),
@@ -536,12 +542,7 @@ func init() {
 		objCol("product_code", "产品编码", odm_model.ColumnFieldText, colFilter|colSort|colSchema),
 		objCol("product_name", "产品名称", odm_model.ColumnFieldText, colFilter|colSort|colSchema),
 		objCol("description", "产品说明", odm_model.ColumnFieldTextarea, colFilter|colNull|colSchema),
-		objCol("product_status", "产品状态", odm_model.ColumnFieldEnum, colFilter|colSchema, jsonColumnOptions(
-			SchemaOption{Value: odm_model.ProductStatusPlanning, Label: "规划中"},
-			SchemaOption{Value: "development", Label: "开发中"},
-			SchemaOption{Value: "published", Label: "已发布"},
-			SchemaOption{Value: "discontinued", Label: "已停产"},
-		)),
+		objCol("product_status", "产品状态", odm_model.ColumnFieldEnum, colFilter|colSchema, optionSource("product_status")),
 		objCol("created_at", "创建时间", odm_model.ColumnFieldDatetime, colFilter|colSort|colSchema),
 		objCol("category_id", "产品分类", odm_model.ColumnFieldEnum, colFilter, optionSource("product_category")),
 		objCol("created_by", "创建人", odm_model.ColumnFieldUser, colFilter),

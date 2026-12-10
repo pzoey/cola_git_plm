@@ -86,24 +86,7 @@ func inquiryDetailURL(id int64, q inquiryReturnQuery) string {
 }
 
 // inquiryTaskStatusLabel uses the same wording as the task pages.
-func inquiryTaskStatusLabel(status string) string {
-	switch status {
-	case odm_model.ProjectTaskStatusPlanned:
-		return "计划中"
-	case odm_model.ProjectTaskStatusPending:
-		return "待处理"
-	case odm_model.ProjectTaskStatusInProgress:
-		return "处理中"
-	case odm_model.ProjectTaskStatusCompleted:
-		return "已完成"
-	case odm_model.ProjectTaskStatusRejected:
-		return "已驳回"
-	case odm_model.ProjectTaskStatusCancelled:
-		return "已取消"
-	default:
-		return status
-	}
-}
+func inquiryTaskStatusLabel(status string) string { return odm_model.ProjectTaskStatusLabel(status) }
 
 // resolveInquiryReturn verifies the requested source and sets the return
 // entry of the inquiry detail page. Any unverifiable source silently falls

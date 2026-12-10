@@ -48,15 +48,7 @@ func requirementLeadFilter(f *odm_service.ListFilter) builder.Cond {
 	return nil
 }
 
-func requirementStatusText(status string) string {
-	switch status {
-	case odm_model.RequirementStatusClosed:
-		return "已关闭"
-	case odm_model.RequirementStatusActive:
-		return "处理中"
-	}
-	return "待跟进"
-}
+func requirementStatusText(status string) string { return odm_model.RequirementStatusLabel(status) }
 
 func categoryTypeText(categoryType string) string {
 	if categoryType == odm_model.CategoryTypeMaterial {
@@ -158,6 +150,7 @@ func init() {
 		&col{Key: "name", Field: "product_name", Label: "产品名称 / 编码", Fixed: true, ExportAlso: "code", Text: func(r any) string { return r.(*odm_model.Product).ProductName }},
 		&col{Key: "code", Field: "product_code", Label: "产品编码", Text: func(r any) string { return r.(*odm_model.Product).ProductCode }},
 		&col{Key: "description", Field: "description", Label: "产品描述", Default: true, Text: func(r any) string { return r.(*odm_model.Product).Description }},
+		&col{Key: "status", Field: "product_status", Label: "产品状态", Default: true, Text: func(r any) string { return r.(*odm_model.Product).StatusLabel() }},
 		&col{Key: "updated", Field: "updated_at", Label: "最近更新", Default: true, Text: func(r any) string { return odm_service.ListDateTimeText(r.(*odm_model.Product).UpdatedAt) }},
 	)
 }

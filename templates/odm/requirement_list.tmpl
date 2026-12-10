@@ -52,7 +52,7 @@
 									</td>
 									<td>
 										<span class="odm-project-status {{if eq $item.Status "open"}}is-pending{{else if eq $item.Status "in_progress"}}is-progress{{else if eq $item.Status "closed"}}is-cancelled{{else}}is-neutral{{end}}">
-											{{if eq $item.Status "closed"}}已关闭{{else if eq $item.Status "in_progress"}}处理中{{else}}待跟进{{end}}
+											{{$item.StatusLabel}}
 										</span>
 									</td>
 									<td class="odm-project-secondary">{{DateUtils.AbsoluteShort $item.UpdatedAt}}</td>

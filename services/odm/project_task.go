@@ -1078,22 +1078,7 @@ func displayUserName(names map[int64]string, userID int64, empty string) string 
 }
 
 func projectTaskStatusLabel(status string) string {
-	switch status {
-	case odm_model.ProjectTaskStatusPlanned:
-		return "计划中"
-	case odm_model.ProjectTaskStatusPending:
-		return "待处理"
-	case odm_model.ProjectTaskStatusInProgress:
-		return "处理中"
-	case odm_model.ProjectTaskStatusCompleted:
-		return "已完成"
-	case odm_model.ProjectTaskStatusRejected:
-		return "已驳回"
-	case odm_model.ProjectTaskStatusCancelled:
-		return "已取消"
-	default:
-		return status
-	}
+	return odm_model.ProjectTaskStatusLabel(status)
 }
 
 func projectTaskTypeLabel(taskType string) string {
