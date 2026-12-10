@@ -39,8 +39,14 @@ func TestCaptureMailToLead(t *testing.T) {
 	require.NoError(t, db.Insert(ctx, lead))
 	account := &mail_model.Account{UserID: doer.ID, Name: "Email", Address: "local-t324@example.test", Provider: "custom", SyncKey: "t324"}
 	require.NoError(t, db.Insert(ctx, account))
-	message := &mail_model.Message{UserID: doer.ID, AccountID: account.ID, UniqueKey: "t324-source", CustomerContactID: &contact.ID,
-		TextBody: "同意打样。付款方案待确认。", Direction: "in", Status: "received"}
+	raw := []byte("From: Contact <capture-t324@example.test>\r\nTo: local-t324@example.test\r\n" +
+		"Subject: Samples\r\nMessage-ID: <sample-t324@example.test>\r\nMIME-Version: 1.0\r\n" +
+		"Content-Type: text/plain; charset=UTF-8\r\n\r\n同意打样。付款方案待确认。\r\n")
+	parsed, err := mail_service.Parse(raw)
+	require.NoError(t, err)
+	message := &parsed.Message
+	message.UserID, message.AccountID, message.UniqueKey = doer.ID, account.ID, "t324-source"
+	message.Direction, message.Status = "in", "received"
 	other := &mail_model.Message{UserID: doer.ID, AccountID: account.ID, UniqueKey: "t324-other", Direction: "in", Status: "received"}
 	require.NoError(t, db.Insert(ctx, message))
 	require.NoError(t, db.Insert(ctx, other))
@@ -55,7 +61,9 @@ func TestCaptureMailToLead(t *testing.T) {
 	input := LeadMailCaptureInput{Content: "同意打样。", ContentKind: odm_model.LeadMailExcerpt, RequestToken: uuid.NewString(), AttachmentIDs: []int64{file.ID}}
 
 	require.ErrorIs(t, CaptureMailToLead(ctx, doer, message.ID, lead.ID, input), ErrLeadCaptureDenied)
-	require.NoError(t, db.Insert(ctx, &mail_model.LeadLink{MessageID: message.ID, LeadID: lead.ID, CreatedBy: doer.ID}))
+	require.ErrorIs(t, SetMailLeadLinks(ctx, doer, message.ID, []int64{lead.ID}, false), ErrMailContactRequired)
+	require.NoError(t, ConfirmMailContact(ctx, doer, message.ID, contact.ID))
+	require.NoError(t, SetMailLeadLinks(ctx, doer, message.ID, []int64{lead.ID}, false))
 	require.ErrorIs(t, CaptureMailToLead(ctx, &user_model.User{ID: 2}, message.ID, lead.ID, input), mail_service.ErrNotFound)
 	invalid := input
 	invalid.AttachmentIDs = []int64{foreign.ID}
@@ -91,6 +99,19 @@ func TestCaptureMailToLead(t *testing.T) {
 	require.Equal(t, file.ID, files[0].SourceAttachmentID)
 	require.NotEqual(t, file.UUID, files[0].UUID)
 
+	trashed, err := mail_service.SetLocalMailView(ctx, doer.ID, message.ID, "trash")
+	require.NoError(t, err)
+	require.True(t, trashed.Trashed)
+	require.Equal(t, message.MessageID, trashed.MessageID)
+	require.Equal(t, message.TextBody, trashed.TextBody)
+	require.NotNil(t, trashed.CustomerContactID)
+	require.Equal(t, contact.ID, *trashed.CustomerContactID)
+	links, err := GetMailBusinessContext(ctx, doer, trashed, false, true)
+	require.NoError(t, err)
+	require.Len(t, links.LeadLinks, 1)
+	restored, err := mail_service.SetLocalMailView(ctx, doer.ID, message.ID, "restore")
+	require.NoError(t, err)
+	require.False(t, restored.Trashed)
 	require.NoError(t, SetMailLeadLinks(ctx, doer, message.ID, []int64{lead.ID}, true))
 	_, after, err := odm_model.ListLeadAttachments(ctx, lead.ID, 1, 10)
 	require.NoError(t, err)

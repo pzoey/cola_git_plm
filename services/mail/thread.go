@@ -91,7 +91,7 @@ func RelatedMail(ctx context.Context, userID int64, m *mail_model.Message) ([]*m
 		}
 		before := len(keys)
 		for _, candidate := range candidates {
-			if seen[candidate.ID] {
+			if seen[candidate.ID] || candidate.UserID != userID || candidate.AccountID != m.AccountID || (candidate.Trashed && !m.Trashed) {
 				continue
 			}
 			ids := messageThreadIDs(candidate)
