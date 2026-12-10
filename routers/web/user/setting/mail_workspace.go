@@ -24,16 +24,22 @@ type mailWorkspaceRow struct {
 	URL string
 }
 
+type mailWorkspaceFolder struct {
+	Code, Label, URL string
+}
+
+type mailThreadRow struct {
+	*mail_model.Message
+	URL string
+}
+
 type mailWorkspaceAccount struct {
 	*mail_model.Account
 	URL string
 }
 
 func mailWorkspaceOptions(ctx *context.Context) mail_service.ListOptions {
-	folder := "in"
-	if ctx.FormTrim("folder") == "out" {
-		folder = "out"
-	}
+	folder := mail_service.NormalizeFolder(ctx.FormTrim("folder"))
 	query := []rune(ctx.FormTrim("q"))
 	return mail_service.ListOptions{
 		AccountID: max(0, ctx.FormInt64("account_id")),
@@ -49,8 +55,8 @@ func mailWorkspaceURL(opts mail_service.ListOptions, messageID int64) string {
 	if opts.AccountID > 0 {
 		query.Set("account_id", strconv.FormatInt(opts.AccountID, 10))
 	}
-	if opts.Direction == "out" {
-		query.Set("folder", "out")
+	if folder := mail_service.NormalizeFolder(opts.Direction); folder != "in" {
+		query.Set("folder", folder)
 	}
 	if opts.Query != "" {
 		query.Set("q", opts.Query)
@@ -107,10 +113,10 @@ func MailList(ctx *context.Context) {
 			ctx.HTTPError(http.StatusInternalServerError, "读取邮件失败")
 			return
 		}
-		if m.Direction != opts.Direction || (opts.AccountID > 0 && opts.AccountID != m.AccountID) {
+		if !mail_service.FolderContains(m, opts.Direction) || (opts.AccountID > 0 && opts.AccountID != m.AccountID) {
 			// An old detail link or a hand-edited URL still opens the message in
 			// its actual account/folder, but only after ownership was checked.
-			ctx.Redirect(mailWorkspaceURL(mail_service.ListOptions{AccountID: m.AccountID, Direction: m.Direction}, m.ID))
+			ctx.Redirect(mailWorkspaceURL(mail_service.ListOptions{AccountID: m.AccountID, Direction: mail_service.PrimaryFolder(m)}, m.ID))
 			return
 		}
 		attachments, err := mail_service.Attachments(ctx, ctx.Doer.ID, m.ID)
@@ -125,6 +131,16 @@ func MailList(ctx *context.Context) {
 			ctx.Data["MailReaderAIEnabled"] = true
 			ctx.Data["MailReaderAIHasText"] = strings.TrimSpace(m.TextBody) != ""
 			ctx.Data["MailReaderAIMaxRunes"] = odm_service.MailReaderAIMaxRunes
+		}
+		if thread, err := mail_service.RelatedMail(ctx, ctx.Doer.ID, m); err == nil {
+			threadRows := make([]mailThreadRow, 0, len(thread))
+			for _, row := range thread {
+				view := mail_service.ListOptions{AccountID: row.AccountID, Direction: mail_service.PrimaryFolder(row)}
+				threadRows = append(threadRows, mailThreadRow{Message: row, URL: mailWorkspaceURL(view, row.ID)})
+			}
+			ctx.Data["MailThreadRows"] = threadRows
+		} else {
+			ctx.Data["MailThreadUnavailable"] = true
 		}
 		publishMailRelations(ctx, m, opts)
 	}
@@ -151,9 +167,18 @@ func MailList(ctx *context.Context) {
 	}
 
 	folderFilter := mail_service.ListOptions{AccountID: opts.AccountID}
-	ctx.Data["MailInboxURL"] = mailWorkspaceURL(folderFilter, 0)
-	folderFilter.Direction = "out"
-	ctx.Data["MailSentURL"] = mailWorkspaceURL(folderFilter, 0)
+	folders := []mailWorkspaceFolder{
+		{Code: "in", Label: "收件箱"}, {Code: "out", Label: "已发送"}, {Code: "starred", Label: "星标"},
+		{Code: "archive", Label: "归档"}, {Code: "trash", Label: "废纸篓"},
+	}
+	for i := range folders {
+		folderFilter.Direction = folders[i].Code
+		folders[i].URL = mailWorkspaceURL(folderFilter, 0)
+		if opts.Direction == folders[i].Code {
+			ctx.Data["MailFolderName"] = folders[i].Label
+		}
+	}
+	ctx.Data["MailFolders"] = folders
 	folderFilter.Direction = opts.Direction
 	ctx.Data["MailClearURL"] = mailWorkspaceURL(folderFilter, 0)
 
@@ -183,7 +208,7 @@ func MailDetail(ctx *context.Context) {
 		ctx.NotFound()
 		return
 	}
-	ctx.Redirect(mailWorkspaceURL(mail_service.ListOptions{AccountID: m.AccountID, Direction: m.Direction}, m.ID))
+	ctx.Redirect(mailWorkspaceURL(mail_service.ListOptions{AccountID: m.AccountID, Direction: mail_service.PrimaryFolder(m)}, m.ID))
 }
 
 func MailRead(ctx *context.Context) {
@@ -197,4 +222,25 @@ func MailRead(ctx *context.Context) {
 		return
 	}
 	ctx.Redirect(mailWorkspaceURL(mailWorkspaceOptions(ctx), id))
+}
+
+func MailOrganize(ctx *context.Context) {
+	m, err := mail_service.SetLocalMailView(ctx, ctx.Doer.ID, ctx.PathParamInt64("id"), ctx.FormTrim("mail_op"))
+	switch {
+	case errors.Is(err, mail_service.ErrNotFound):
+		ctx.NotFound()
+		return
+	case errors.Is(err, mail_service.ErrLocalMailAction):
+		ctx.HTTPError(http.StatusBadRequest, err.Error())
+		return
+	case err != nil:
+		ctx.HTTPError(http.StatusInternalServerError, "邮件未能移动或标记，请重试")
+		return
+	}
+	opts := mailWorkspaceOptions(ctx)
+	messageID := int64(0)
+	if mail_service.FolderContains(m, opts.Direction) && (opts.AccountID == 0 || opts.AccountID == m.AccountID) {
+		messageID = m.ID
+	}
+	ctx.Redirect(mailWorkspaceURL(opts, messageID))
 }

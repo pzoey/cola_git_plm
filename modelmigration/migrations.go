@@ -553,6 +553,7 @@ func prepareMigrationTasks() []*migration {
 		newMigration(473, "Require globally unique contact emails and add ODM mail links", v30.AddODMMailContactAndLeadLinks),
 		newMigration(474, "Record capture provenance and private lead attachments", v30.AddODMLeadMailSources),
 		newMigration(475, "Add private ODM email drafts and reply recipients", v30.AddODMMailDrafts),
+		newMigration(476, "Add local mail folders, stars and thread headers", v30.AddODMMailLocalViews),
 	}
 	return preparedMigrations
 }

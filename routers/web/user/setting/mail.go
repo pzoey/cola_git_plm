@@ -205,8 +205,11 @@ func mailRenderCompose(ctx *context.Context, in *mail_service.ComposeInput, stat
 	}
 	nav, _ := ctx.Data["MenuNav"].(*odm_service.Navigation)
 	ctx.Data["MailCanDraft"] = nav != nil && nav.HasPerm("odm:mail:draft")
-	ctx.Data["MailCanAIReply"] = in.ReplyMessageID > 0 && nav != nil &&
-		nav.HasPerm("odm:mail:ai-reply") && odm_service.MailReaderAIEnabled(ctx, ctx.Doer)
+	if in.ReplyMessageID > 0 && nav != nil &&
+		nav.HasPerm("odm:mail:ai-reply") && odm_service.MailReaderAIEnabled(ctx, ctx.Doer) {
+		source, err := mail_service.Message(ctx, ctx.Doer.ID, in.ReplyMessageID)
+		ctx.Data["MailCanAIReply"] = err == nil && source.Direction == "in"
+	}
 	ctx.Data["MailRichTextEnabled"] = mail_service.RichTextEnabled()
 	ctx.Data["MailAccounts"] = accounts
 	ctx.Data["MailCompose"] = in
@@ -254,9 +257,7 @@ func MailCompose(ctx *context.Context) {
 			}
 			in.To, in.Cc = mail_service.ReplyRecipients(m, accounts, ctx.FormTrim("mode") == "reply-all")
 			in.InReplyTo = m.MessageID
-			if m.Direction == "in" {
-				in.ReplyMessageID = m.ID
-			}
+			in.ReplyMessageID = m.ID
 		}
 		in.Body = "\n\n---- 原邮件 ----\n发件人：" + m.FromAddress + "\n收件人：" + m.ToAddresses + "\n主题：" + m.Subject + "\n\n" + m.TextBody
 	}

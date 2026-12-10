@@ -122,17 +122,14 @@ func Messages(ctx context.Context, userID int64, opts ListOptions) ([]MessageRow
 	if opts.ProcessStatus != "" && !mail_model.IsValidProcessStatus(opts.ProcessStatus) {
 		return nil, 0, ErrInvalidProcessStatus
 	}
-	if opts.Direction != "out" {
-		opts.Direction = "in"
-	}
+	opts.Direction = NormalizeFolder(opts.Direction)
 	if opts.Page < 1 {
 		opts.Page = 1
 	}
 	if opts.Page > 100000 {
 		opts.Page = 100000
 	}
-	cond := builder.Eq{"user_id": userID, "direction": opts.Direction}
-	var where builder.Cond = cond
+	where := builder.And(builder.Eq{"user_id": userID}, folderFilter(opts.Direction))
 	if opts.ProcessStatus != "" {
 		where = where.And(builder.Eq{"process_status": opts.ProcessStatus})
 	}

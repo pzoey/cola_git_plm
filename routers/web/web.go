@@ -1076,6 +1076,7 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 			m.Post("/send", user_setting.MailSend)
 			m.Get("/messages/{id}", user_setting.MailDetail)
 			m.Post("/messages/{id}/read", user_setting.MailRead)
+			m.Post("/messages/{id}/organize", odm.ReqPerm("odm:mail:organize"), user_setting.MailOrganize)
 			m.Post("/messages/{id}/ai", odm.ReqPerm("odm:mail:ai-read"), user_setting.MailPreviewReaderAI)
 			m.Post("/messages/{id}/contact-match", odm.ReqPerm("odm:mail:contact-match"), user_setting.MailConfirmContact)
 			m.Post("/messages/{id}/leads", odm.ReqPerm("odm:mail:lead-link"), user_setting.MailLeadLink)

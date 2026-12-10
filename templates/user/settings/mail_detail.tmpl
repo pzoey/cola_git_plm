@@ -29,6 +29,19 @@
 			</form>
 		{{end}}
 	</div>
+	{{if and $.MenuNav ($.MenuNav.HasPerm "odm:mail:organize")}}
+		<form method="post" action="{{AppSubUrl}}/user/settings/mail/messages/{{$m.ID}}/organize" class="odm-mail-actions ignore-dirty" aria-label="本地邮件整理">
+			{{.CsrfTokenHtml}}
+			{{template "user/settings/mail_view_fields" .}}
+			<button type="submit" name="mail_op" value="{{if $m.Starred}}unstar{{else}}star{{end}}" class="ui small basic button">{{if $m.Starred}}取消星标{{else}}加星标{{end}}</button>
+			{{if $m.Trashed}}
+				<button type="submit" name="mail_op" value="restore" class="ui small basic button">从废纸篓恢复</button>
+			{{else}}
+				<button type="submit" name="mail_op" value="{{if $m.Archived}}unarchive{{else}}archive{{end}}" class="ui small basic button">{{if $m.Archived}}取消归档{{else}}归档{{end}}</button>
+				<button type="submit" name="mail_op" value="trash" class="ui small basic button">移入废纸篓</button>
+			{{end}}
+		</form>
+	{{end}}
 	{{if and .MailReaderAIEnabled ($.MenuNav.HasPerm "odm:mail:ai-read")}}
 		{{if .MailReaderAIHasText}}
 			<section aria-label="邮件 AI 阅读工具" class="odm-mail-ai-reader">
@@ -63,5 +76,17 @@
 			<p><a href="{{AppSubUrl}}/user/settings/mail/messages/{{$m.ID}}/attachments/{{.ID}}">{{.Name}}</a> · {{.Size}} 字节{{if .IsInline}} · 内嵌附件{{end}}</p>
 		{{else}}<p class="help">无附件。</p>{{end}}
 	</section>
+	{{if or .MailThreadRows .MailThreadUnavailable}}
+		<section class="odm-mail-reader-attachments" aria-labelledby="mail-thread-heading">
+			<h3 id="mail-thread-heading">同一会话</h3>
+			{{if .MailThreadUnavailable}}<p class="help">会话暂不可用，仍可阅读当前邮件。</p>{{end}}
+			<ul class="odm-mail-lead-links">
+				{{range .MailThreadRows}}
+					<li><a href="{{.URL}}" data-mail-nav data-mail-row="{{.ID}}">{{if .Subject}}{{.Subject}}{{else}}（无主题）{{end}}</a>
+						<span class="help">{{if eq .Direction "out"}}发件{{else}}收件{{end}} · {{.CreatedAt.Format "01-02 15:04"}}</span></li>
+				{{end}}
+			</ul>
+		</section>
+	{{end}}
 {{if .MailBusiness}}{{template "user/settings/mail_relations" .}}{{end}}
 </article>

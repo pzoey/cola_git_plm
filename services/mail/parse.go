@@ -59,7 +59,7 @@ func Parse(raw []byte) (*Parsed, error) {
 	if err != nil {
 		return nil, errors.New("邮件 MIME 解析失败")
 	}
-	out := &Parsed{Message: mail_model.Message{MessageID: env.GetHeader("Message-ID"), InReplyTo: env.GetHeader("In-Reply-To"), ReplyTo: env.GetHeader("Reply-To"), FromAddress: env.GetHeader("From"), ToAddresses: env.GetHeader("To"), CcAddresses: env.GetHeader("Cc"), Subject: env.GetHeader("Subject"), TextBody: env.Text, HTMLBody: env.HTML}}
+	out := &Parsed{Message: mail_model.Message{MessageID: env.GetHeader("Message-ID"), InReplyTo: env.GetHeader("In-Reply-To"), ReferenceIDs: strings.Join(headerMessageIDs(env.GetHeader("References")), " "), ReplyTo: env.GetHeader("Reply-To"), FromAddress: env.GetHeader("From"), ToAddresses: env.GetHeader("To"), CcAddresses: env.GetHeader("Cc"), Subject: env.GetHeader("Subject"), TextBody: env.Text, HTMLBody: env.HTML}}
 	out.Message.SentAt, _ = env.Date()
 	seen := map[*enmime.Part]bool{}
 	for _, parts := range [][]*enmime.Part{env.Attachments, env.Inlines, env.OtherParts} {

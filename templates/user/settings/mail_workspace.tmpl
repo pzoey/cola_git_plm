@@ -3,8 +3,9 @@
 		<h1>邮件</h1>
 		<a class="ui primary button" href="{{.MailComposeURL}}">撰写邮件</a>
 		<nav class="odm-mail-workspace-nav" aria-label="文件夹">
-			<a href="{{.MailInboxURL}}" data-mail-nav{{if eq .MailFilter.Direction "in"}} aria-current="page"{{end}}>收件箱</a>
-			<a href="{{.MailSentURL}}" data-mail-nav{{if eq .MailFilter.Direction "out"}} aria-current="page"{{end}}>已发送</a>
+			{{range .MailFolders}}
+				<a href="{{.URL}}" data-mail-nav{{if eq .Code $.MailFilter.Direction}} aria-current="page"{{end}}>{{.Label}}</a>
+			{{end}}
 			<a href="{{AppSubUrl}}/user/settings/mail/drafts">草稿</a>
 		</nav>
 		<h2>邮箱</h2>
@@ -33,7 +34,7 @@
 	<section class="odm-mail-workspace-list" aria-labelledby="mail-list-heading">
 		<div class="odm-mail-workspace-list-head">
 			<header class="odm-mail-head">
-				<h2 id="mail-list-heading" tabindex="-1">{{if eq .MailFilter.Direction "out"}}已发送{{else}}收件箱{{end}}</h2>
+				<h2 id="mail-list-heading" tabindex="-1">{{.MailFolderName}}</h2>
 				<span class="help">{{.MailTotal}} 封</span>
 			</header>
 			<form method="get" action="{{AppSubUrl}}/user/settings/mail" class="ui form ignore-dirty" data-mail-search role="search">

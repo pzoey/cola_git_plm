@@ -64,6 +64,7 @@ type Message struct {
 	MessageID        string `xorm:"TEXT"`
 	ReplyTo          string `xorm:"TEXT"`
 	InReplyTo        string `xorm:"TEXT"`
+	ReferenceIDs     string `xorm:"TEXT"`
 	FromAddress      string `xorm:"TEXT"`
 	ToAddresses      string `xorm:"TEXT"`
 	CcAddresses      string `xorm:"TEXT"`
@@ -74,6 +75,9 @@ type Message struct {
 	ReceivedAt       time.Time
 	Direction        string `xorm:"VARCHAR(8) NOT NULL INDEX"`
 	IsRead           bool
+	Starred          bool `xorm:"NOT NULL DEFAULT false"`
+	Archived         bool `xorm:"NOT NULL DEFAULT false"`
+	Trashed          bool `xorm:"NOT NULL DEFAULT false"`
 	HasAttachments   bool
 	Status           string `xorm:"VARCHAR(24) NOT NULL INDEX"`
 	ProcessStatus    string `xorm:"VARCHAR(24) NOT NULL DEFAULT 'pending' INDEX"`

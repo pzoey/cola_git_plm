@@ -112,8 +112,13 @@ func buildMIME(a *mail_model.Account, m *mail_model.Message, files []File) ([]by
 	}
 	writeMailHeader(&b, "Subject", mime.QEncoding.Encode("UTF-8", m.Subject))
 	fmt.Fprintf(&b, "Date: %s\r\nMessage-ID: %s\r\nMIME-Version: 1.0\r\n", m.CreatedAt.Format(time.RFC1123Z), m.MessageID)
-	if m.InReplyTo != "" {
-		fmt.Fprintf(&b, "In-Reply-To: %s\r\nReferences: %s\r\n", m.InReplyTo, m.InReplyTo)
+	if parent := firstMessageID(m.InReplyTo); parent != "" {
+		writeMailHeader(&b, "In-Reply-To", parent)
+	}
+	if refs := headerMessageIDs(m.ReferenceIDs); len(refs) > 0 {
+		writeMailHeader(&b, "References", strings.Join(refs, " "))
+	} else if parent := firstMessageID(m.InReplyTo); parent != "" {
+		writeMailHeader(&b, "References", parent)
 	}
 	w := multipart.NewWriter(&b)
 	fmt.Fprintf(&b, "Content-Type: multipart/mixed; boundary=%q\r\n\r\n", w.Boundary())
@@ -382,6 +387,17 @@ func send(ctx context.Context, userID int64, in ComposeInput, deliver deliveryFu
 	}
 	now := time.Now()
 	m := &mail_model.Message{UserID: userID, AccountID: a.ID, UniqueKey: key, Direction: "out", Status: "queued", IsRead: true, FromAddress: a.Address, ToAddresses: to, CcAddresses: cc, Subject: in.Subject, TextBody: in.Body, InReplyTo: in.InReplyTo, MessageID: "<" + uuid.NewString() + "@" + a.Address[strings.LastIndex(a.Address, "@")+1:] + ">", CreatedAt: now}
+	if in.ReplyMessageID > 0 {
+		source, err := Message(ctx, userID, in.ReplyMessageID)
+		if err != nil {
+			return nil, err
+		}
+		m.InReplyTo = firstMessageID(source.MessageID)
+		m.ReferenceIDs = ReplyReferences(source)
+	} else {
+		m.InReplyTo = firstMessageID(in.InReplyTo)
+		m.ReferenceIDs = m.InReplyTo
+	}
 	if in.RichText {
 		m.HTMLBody, err = renderRichMail(in.Body)
 		if err != nil {
