@@ -4,14 +4,90 @@
 package odm
 
 import (
-	"context"
+	"net/url"
 	"testing"
 	"time"
 
 	"gitea.dev/models/db"
 	odm_model "gitea.dev/models/odm"
 	"gitea.dev/models/unittest"
+	user_model "gitea.dev/models/user"
+
 	"github.com/stretchr/testify/require"
+)
+
+// publishCatalogTestSchema publishes raw as the next version of the category
+// Schema of a product, product version or material and makes it the active
+// one. It replaces the attribute library fixtures (odm_attribute and
+// odm_category_attribute, removed by migration v452): extension fields now are
+// Schema fields whose values live in ext_json.
+func publishCatalogTestSchema(t *testing.T, doer *user_model.User, objectType string, categoryID int64, raw string) int {
+	t.Helper()
+	ctx := t.Context()
+	draft, err := CreateSchemaDraft(ctx, doer, objectType, categoryID, 0)
+	require.NoError(t, err)
+	require.NoError(t, SaveSchemaDraft(ctx, doer, objectType, categoryID, draft.Version, raw, ""))
+	_, err = PublishSchemaVersion(ctx, doer, objectType, categoryID, draft.Version, true)
+	require.NoError(t, err)
+	return draft.Version
+}
+
+// Extension Schemas of the core field tests. Every field is optional unless
+// the test needs the required-field rule, so that saving the common fields
+// alone never trips over a required extension field.
+const (
+	coreProductSchemaV1 = `{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [],
+  "properties": {
+    "stage_tag": {"title": "阶段标签", "x-control": "select", "type": "string", "enum": ["old", "new"], "x-enum-labels": ["旧值", "新值"]},
+    "origin_note": {"title": "产地说明", "x-control": "text", "type": "string", "maxLength": 20}
+  }
+}`
+	// v2 drops the "old" choice; removing an option only warns when publishing.
+	coreProductSchemaV2 = `{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [],
+  "properties": {
+    "stage_tag": {"title": "阶段标签", "x-control": "select", "type": "string", "enum": ["new"], "x-enum-labels": ["新值"]},
+    "origin_note": {"title": "产地说明", "x-control": "text", "type": "string", "maxLength": 20}
+  }
+}`
+	coreVersionSchema = `{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [],
+  "properties": {
+    "net_content": {"title": "净含量", "x-control": "number", "type": "number", "minimum": 0}
+  }
+}`
+	coreMaterialSchema = `{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [],
+  "properties": {
+    "tags": {
+      "title": "多选标签", "x-control": "multi_select", "type": "array", "uniqueItems": true,
+      "items": {"type": "string", "enum": ["a,b", "c"]}, "x-enum-labels": ["带逗号的选项", "第二项"]
+    }
+  }
+}`
+	coreValidationSchema = `{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [],
+  "properties": {
+    "ranged": {"title": "范围数值", "x-control": "number", "type": "number", "minimum": 10, "maximum": 20},
+    "plain": {"title": "数值", "x-control": "number", "type": "number"},
+    "flag": {"title": "开关", "x-control": "boolean", "type": "boolean"},
+    "tags": {
+      "title": "多选", "x-control": "multi_select", "type": "array", "uniqueItems": true,
+      "items": {"type": "string", "enum": ["a", "b"]}, "x-enum-labels": ["甲", "乙"]
+    }
+  }
+}`
 )
 
 func TestCoreTaskTextFieldRoundTrip(t *testing.T) {
@@ -47,58 +123,77 @@ func TestCoreTaskTextFieldRoundTrip(t *testing.T) {
 
 }
 
-func TestCoreAttributePreservationAndRollback(t *testing.T) {
-	require.NoError(t, unittest.PrepareTestDatabase())
+// TestCoreExtensionPreservationAndRollback replaces
+// TestCoreAttributePreservationAndRollback. The attribute library table writes
+// became ext_json of the product with its own Schema version.
+func TestCoreExtensionPreservationAndRollback(t *testing.T) {
+	env := setupTaskTestEnv(t)
 	ctx := t.Context()
-	attribute := &odm_model.Attribute{AttributeCode: "CORE_EDIT", AttributeName: "测试属性", DataType: "select", Status: "enabled", OptionsJSON: `[{"value":"new","label":"新值"}]`}
-	_, err := db.GetEngine(ctx).Insert(attribute)
+	category := &odm_model.Category{Code: "CORE-EDIT-CAT", Name: "扩展保全分类", CategoryType: odm_model.CategoryTypeProduct, Status: "enabled"}
+	_, err := db.GetEngine(ctx).Insert(category)
 	require.NoError(t, err)
-	config := &odm_model.CategoryAttribute{CategoryID: 999998, AttributeID: attribute.ID, ValueScope: "product", Visible: true, Editable: true}
-	_, err = db.GetEngine(ctx).Insert(config)
+	prefix := CatalogExtPrefix(category.ID)
+	v1 := publishCatalogTestSchema(t, env.Doer, odm_model.SchemaObjectProduct, category.ID, coreProductSchemaV1)
+	require.NoError(t, UpdateProductMainInfoWithExt(ctx, env.Doer, env.Product.ID, "扩展保全产品", category.ID, "说明", "development",
+		url.Values{prefix + "stage_tag": {"old"}}))
+	saved, err := odm_model.GetProductByID(ctx, env.Product.ID)
 	require.NoError(t, err)
-	const ownerID int64 = 999998
-	_, err = db.GetEngine(ctx).Insert(&odm_model.AttributeValue{ProductID: ownerID, AttributeID: attribute.ID, ValueJSON: `"old"`})
+	require.Equal(t, v1, saved.SchemaVersion)
+	require.JSONEq(t, `{"stage_tag":"old"}`, saved.ExtJSON)
+
+	// Unchanged historical options remain valid even after configuration
+	// changes: v2 no longer offers "old", the product keeps its v1.
+	v2 := publishCatalogTestSchema(t, env.Doer, odm_model.SchemaObjectProduct, category.ID, coreProductSchemaV2)
+	require.Greater(t, v2, v1)
+	require.NoError(t, UpdateProductMainInfoWithExt(ctx, env.Doer, env.Product.ID, "扩展保全产品", category.ID, "说明", "development",
+		url.Values{prefix + "stage_tag": {"old"}}))
+	saved, err = odm_model.GetProductByID(ctx, env.Product.ID)
 	require.NoError(t, err)
-	// Unchanged historical options remain valid even after configuration changes.
-	require.NoError(t, db.WithTx(ctx, func(ctx context.Context) error {
-		return saveEditableAttributes(ctx, config.CategoryID, "product", ownerID, map[int64]string{attribute.ID: `["old"]`})
-	}))
-	// A forged field fails the whole transaction, including earlier valid writes.
-	err = db.WithTx(ctx, func(ctx context.Context) error {
-		return saveEditableAttributes(ctx, config.CategoryID, "product", ownerID, map[int64]string{attribute.ID: `["new"]`, -1: `["forged"]`})
-	})
+	require.Equal(t, v1, saved.SchemaVersion)
+	require.JSONEq(t, `{"stage_tag":"old"}`, saved.ExtJSON)
+
+	// A forged field fails the whole write: neither the common fields nor the
+	// earlier valid ext_json change.
+	err = UpdateProductMainInfoWithExt(ctx, env.Doer, env.Product.ID, "不应保存", category.ID, "不应保存", "development",
+		url.Values{prefix + "stage_tag": {"new"}, prefix + "forged": {"x"}})
 	require.Error(t, err)
-	values, err := odm_model.ListProductAttributeValues(ctx, ownerID)
+	saved, err = odm_model.GetProductByID(ctx, env.Product.ID)
 	require.NoError(t, err)
-	require.Len(t, values, 1)
-	require.Equal(t, `"old"`, values[0].ValueJSON)
-	config.Visible = false
-	_, err = db.GetEngine(ctx).ID(config.ID).Cols("visible").Update(config)
+	require.Equal(t, "扩展保全产品", saved.ProductName)
+	require.Equal(t, "说明", saved.Description)
+	require.JSONEq(t, `{"stage_tag":"old"}`, saved.ExtJSON)
+
+	// Without a posted extension form (nothing editable was rendered) the
+	// stored values stay untouched.
+	require.NoError(t, UpdateProductMainInfoWithExt(ctx, env.Doer, env.Product.ID, "扩展保全产品", category.ID, "新的说明", "development", nil))
+	saved, err = odm_model.GetProductByID(ctx, env.Product.ID)
 	require.NoError(t, err)
-	require.NoError(t, db.WithTx(ctx, func(ctx context.Context) error {
-		return saveEditableAttributes(ctx, config.CategoryID, "product", ownerID, nil)
-	}))
-	values, err = odm_model.ListProductAttributeValues(ctx, ownerID)
-	require.NoError(t, err)
-	require.Len(t, values, 1)
+	require.Equal(t, "新的说明", saved.Description)
+	require.Equal(t, v1, saved.SchemaVersion)
+	require.JSONEq(t, `{"stage_tag":"old"}`, saved.ExtJSON)
 }
 
-func TestCoreAttributeValidation(t *testing.T) {
-	for _, raw := range []string{`["NaN"]`, `["+Inf"]`, `["9"]`, `["21"]`} {
-		_, _, err := normalizeProductAttribute(&odm_model.Attribute{DataType: "number", ValidationJSON: `{"min_value":"10","max_value":"20"}`}, raw)
+// TestCoreSchemaValueValidation replaces TestCoreAttributeValidation
+// (normalizeProductAttribute): the same number, boolean and multi-select
+// edge cases against the Schema validation.
+func TestCoreSchemaValueValidation(t *testing.T) {
+	doc, err := ParseSchemaDocument([]byte(coreValidationSchema))
+	require.NoError(t, err)
+	for _, raw := range []string{"NaN", "+Inf", "9", "21"} {
+		_, err := doc.ValidateData(map[string]any{"ranged": raw})
 		require.Error(t, err, raw)
 	}
-	value, empty, err := normalizeProductAttribute(&odm_model.Attribute{DataType: "number"}, `["0"]`)
+	values, err := doc.ValidateData(map[string]any{"plain": "0", "flag": "false", "tags": ""})
 	require.NoError(t, err)
-	require.False(t, empty)
-	require.Equal(t, float64(0), value)
-	value, empty, err = normalizeProductAttribute(&odm_model.Attribute{DataType: "boolean"}, `["false"]`)
+	require.Equal(t, float64(0), values["plain"], "zero is a value, not an empty field")
+	require.Equal(t, false, values["flag"], "false is a value, not an empty field")
+	require.NotContains(t, values, "tags", "an empty optional multi-select is dropped")
+	values, err = doc.ValidateData(map[string]any{"ranged": "10", "tags": []string{"b", "a"}})
 	require.NoError(t, err)
-	require.False(t, empty)
-	require.Equal(t, false, value)
-	_, empty, err = normalizeProductAttribute(&odm_model.Attribute{DataType: "multi_select"}, "")
-	require.NoError(t, err)
-	require.True(t, empty)
+	require.Equal(t, float64(10), values["ranged"])
+	require.Equal(t, []string{"a", "b"}, values["tags"], "multi-select values follow option order")
+	_, err = doc.ValidateData(map[string]any{"tags": []string{"c"}})
+	require.Error(t, err)
 }
 
 func TestCoreRequirementRoundTripAndAccess(t *testing.T) {
@@ -176,86 +271,89 @@ func TestCoreProjectFieldsAndDisabledType(t *testing.T) {
 func TestCoreCustomerFieldsRoundTrip(t *testing.T) {
 	require.NoError(t, unittest.PrepareTestDatabase())
 	ctx := t.Context()
-	input := CustomerInput{CustomerCode: "CORE-CUSTOMER", CustomerName: "字段客户", Country: "中国", ContactName: "联系人", ContactPhone: "123456", ContactEmail: "test@example.com", Address: "地址", Status: "enabled", Remark: "备注"}
-	require.NoError(t, CreateCustomer(ctx, input))
+	actor := unittest.AssertExistsAndLoadBean(t, &user_model.User{ID: 1})
+	// Contact name, phone and email moved to odm_customer_contact (migration
+	// v450), so the customer row only round-trips the remaining fields.
+	input := CustomerInput{CustomerCode: "CORE-CUSTOMER", CustomerName: "字段客户", Country: "中国", Address: "地址", Status: "enabled", Remark: "备注", Website: "https://example.com"}
+	_, err := CreateCustomer(ctx, actor, input)
+	require.NoError(t, err)
 	item := new(odm_model.Customer)
 	has, err := db.GetEngine(ctx).Where("customer_code = ?", input.CustomerCode).Get(item)
 	require.NoError(t, err)
 	require.True(t, has)
-	require.Equal(t, input.ContactEmail, item.ContactEmail)
+	require.Equal(t, input.Country, item.Country)
 	require.Equal(t, input.Address, item.Address)
-	input.Country, input.ContactName, input.ContactPhone, input.ContactEmail, input.Address, input.Remark = "", "", "", "", "", ""
+	require.Equal(t, input.Website, item.Website)
+	input.Country, input.Address, input.Remark, input.Website = "", "", "", ""
 	input.CustomerCode = "client-cannot-change-code"
-	require.NoError(t, UpdateCustomer(ctx, item.ID, input))
+	require.NoError(t, UpdateCustomer(ctx, actor, item.ID, input))
 	saved, err := GetCustomer(ctx, item.ID)
 	require.NoError(t, err)
 	require.Equal(t, "CORE-CUSTOMER", saved.CustomerCode)
 	require.Empty(t, saved.Country)
-	require.Empty(t, saved.ContactName)
-	require.Empty(t, saved.ContactPhone)
-	require.Empty(t, saved.ContactEmail)
 	require.Empty(t, saved.Address)
 	require.Empty(t, saved.Remark)
+	require.Empty(t, saved.Website)
 }
 
-func TestCoreProductAndVersionAttributeRoundTrip(t *testing.T) {
+// TestCoreProductAndVersionExtensionRoundTrip replaces
+// TestCoreProductAndVersionAttributeRoundTrip: the product extension and the
+// product version (scheme) extension are Schema fields stored in ext_json.
+func TestCoreProductAndVersionExtensionRoundTrip(t *testing.T) {
 	env := setupTaskTestEnv(t)
 	ctx := t.Context()
 	category := &odm_model.Category{Code: "CORE-PRODUCT-CAT", Name: "产品测试分类", CategoryType: "product", Status: "enabled"}
 	_, err := db.GetEngine(ctx).Insert(category)
 	require.NoError(t, err)
-	productAttr := &odm_model.Attribute{AttributeCode: "CORE-PRODUCT-TEXT", AttributeName: "产品属性", DataType: "text", Status: "enabled"}
-	versionAttr := &odm_model.Attribute{AttributeCode: "CORE-VERSION-NUMBER", AttributeName: "版本数值", DataType: "number", Status: "enabled"}
-	_, err = db.GetEngine(ctx).Insert(productAttr, versionAttr)
-	require.NoError(t, err)
-	_, err = db.GetEngine(ctx).Insert(
-		&odm_model.CategoryAttribute{CategoryID: category.ID, AttributeID: productAttr.ID, ValueScope: "product", Visible: true, Editable: true},
-		&odm_model.CategoryAttribute{CategoryID: category.ID, AttributeID: versionAttr.ID, ValueScope: "version", Visible: true, Editable: true},
-	)
-	require.NoError(t, err)
-	require.NoError(t, UpdateProductMainInfo(ctx, env.Doer, env.Product.ID, "更新后的产品", category.ID, "产品说明", "development", map[int64]string{productAttr.ID: `["产品值"]`}))
-	require.NoError(t, UpdateProductVersionInfo(ctx, env.Doer, env.Product.ID, env.Version.ID, "版本名称", "版本说明", map[int64]string{versionAttr.ID: `["0"]`}))
+	prefix := CatalogExtPrefix(category.ID)
+	productSchema := publishCatalogTestSchema(t, env.Doer, odm_model.SchemaObjectProduct, category.ID, coreProductSchemaV1)
+	versionSchema := publishCatalogTestSchema(t, env.Doer, odm_model.SchemaObjectProductVersion, category.ID, coreVersionSchema)
+	require.NoError(t, UpdateProductMainInfoWithExt(ctx, env.Doer, env.Product.ID, "更新后的产品", category.ID, "产品说明", "development",
+		url.Values{prefix + "origin_note": {"产品值"}}))
+	require.NoError(t, UpdateProductVersionInfoWithExt(ctx, env.Doer, env.Product.ID, env.Version.ID, "版本名称", "版本说明",
+		url.Values{prefix + "net_content": {"0"}}))
 	product, err := odm_model.GetProductByID(ctx, env.Product.ID)
 	require.NoError(t, err)
 	require.Equal(t, "更新后的产品", product.ProductName)
 	require.Equal(t, "产品说明", product.Description)
+	require.Equal(t, productSchema, product.SchemaVersion)
+	require.JSONEq(t, `{"origin_note":"产品值"}`, product.ExtJSON)
 	version, err := odm_model.GetProductVersionByID(ctx, env.Version.ID)
 	require.NoError(t, err)
 	require.Equal(t, "版本说明", version.Description)
 	require.Equal(t, env.Version.BranchName, version.BranchName)
-	values, err := odm_model.ListProductAttributeValues(ctx, env.Product.ID)
-	require.NoError(t, err)
-	require.Len(t, values, 1)
-	require.Equal(t, productAttr.ID, values[0].AttributeID)
-	displays, err := VersionAttributeDisplays(ctx, category.ID, env.Version.ID)
-	require.NoError(t, err)
-	require.Len(t, displays, 1)
-	require.True(t, displays[0].HasValue)
-	require.Equal(t, "0", displays[0].DisplayValue)
-	require.Error(t, UpdateProductVersionInfo(ctx, env.Doer, env.Product.ID, env.Version2.ID, "错误版本", "", nil))
-	require.NoError(t, UpdateProductVersionInfo(ctx, env.Doer, env.Product.ID, env.Version.ID, "", "", nil))
+	require.Equal(t, category.ID, version.SchemaCategoryID)
+	require.Equal(t, versionSchema, version.SchemaVersion)
+	require.JSONEq(t, `{"net_content":0}`, version.ExtJSON)
+	view := CatalogExtForDisplay(ctx, odm_model.SchemaObjectProductVersion, category.ID, version.SchemaVersion, version.ExtJSON)
+	require.Empty(t, view.Error)
+	require.Len(t, view.Fields, 1)
+	require.Equal(t, "净含量", view.Fields[0].Label)
+	require.Equal(t, "0", view.Fields[0].Value, "a zero number is a value that is displayed")
+	require.Error(t, UpdateProductVersionInfo(ctx, env.Doer, env.Product.ID, env.Version2.ID, "错误版本", ""))
+	require.NoError(t, UpdateProductVersionInfo(ctx, env.Doer, env.Product.ID, env.Version.ID, "", ""))
 	version, err = odm_model.GetProductVersionByID(ctx, env.Version.ID)
 	require.NoError(t, err)
 	require.Empty(t, version.VersionName)
 	require.Empty(t, version.Description)
+	require.JSONEq(t, `{"net_content":0}`, version.ExtJSON, "no posted extension form keeps the stored values")
 }
 
 func TestCoreMaterialFieldsAndMultiSelect(t *testing.T) {
 	require.NoError(t, unittest.PrepareTestDatabase())
 	ctx := t.Context()
+	doer := unittest.AssertExistsAndLoadBean(t, &user_model.User{ID: 1})
+	base := materialInputForTest(t, "CORE-MATERIAL") // also initialises the unit and currency dictionaries
 	category := &odm_model.Category{Code: "CORE-MAT-CAT", Name: "物料分类", CategoryType: "material", Status: "enabled"}
 	supplier := &odm_model.Supplier{SupplierCode: "CORE-SUPPLIER", SupplierName: "测试供应商", Status: "enabled"}
 	_, err := db.GetEngine(ctx).Insert(category, supplier)
 	require.NoError(t, err)
-	attribute := &odm_model.Attribute{AttributeCode: "CORE-MULTI", AttributeName: "多选属性", DataType: "multi_select", Status: "enabled", OptionsJSON: `[{"value":"a,b","label":"带逗号的选项"},{"value":"c","label":"第二项"}]`}
-	_, err = db.GetEngine(ctx).Insert(attribute)
-	require.NoError(t, err)
-	config := &odm_model.CategoryAttribute{CategoryID: category.ID, AttributeID: attribute.ID, ValueScope: "material", Visible: true, Editable: true}
-	_, err = db.GetEngine(ctx).Insert(config)
-	require.NoError(t, err)
-	input := MaterialInput{MaterialCode: "CORE-MATERIAL", MaterialName: "完整字段物料", CategoryID: category.ID, SupplierID: supplier.ID,
-		Specification: "规格", Unit: "个", SupplierMaterialCode: "S-1", Brand: "品牌", ShelfLifeDays: 365, PurchasePrice: 12.5,
-		Currency: "CNY", MinPurchaseQty: 10, StorageCondition: "阴凉", Status: "enabled", Remark: "备注", Attributes: map[int64]string{attribute.ID: `["a,b","c"]`}}
+	prefix := CatalogExtPrefix(category.ID)
+	schemaVersion := publishCatalogTestSchema(t, doer, odm_model.SchemaObjectMaterial, category.ID, coreMaterialSchema)
+	input := MaterialInput{MaterialCode: base.MaterialCode, MaterialName: "完整字段物料", CategoryID: category.ID, SupplierID: supplier.ID,
+		Specification: "规格", Unit: base.Unit, SupplierMaterialCode: "S-1", Brand: "品牌", ShelfLifeDays: 365, PurchasePrice: 12.5,
+		Currency: "CNY", MinPurchaseQty: 10, StorageCondition: "阴凉", Status: "enabled", Remark: "备注", CreatedBy: doer.ID,
+		ExtForm: url.Values{prefix + "tags": {"a,b", "c"}}}
 	_, err = CreateMaterial(ctx, input)
 	require.NoError(t, err)
 	item := new(odm_model.Material)
@@ -268,21 +366,24 @@ func TestCoreMaterialFieldsAndMultiSelect(t *testing.T) {
 	require.Equal(t, input.ShelfLifeDays, item.ShelfLifeDays)
 	require.Equal(t, input.PurchasePrice, item.PurchasePrice)
 	require.Equal(t, input.MinPurchaseQty, item.MinPurchaseQty)
-	values, err := odm_model.ListMaterialAttributeValues(ctx, item.ID)
+	require.Equal(t, schemaVersion, item.SchemaVersion)
+	require.JSONEq(t, `{"tags":["a,b","c"]}`, item.ExtJSON, "a comma inside an option value is not a separator")
+	section, err := MaterialExtForm(ctx, item, category.ID, nil, nil)
 	require.NoError(t, err)
-	require.Len(t, values, 1)
-	fields, err := EditableAttributeFields(ctx, category.ID, "material", values, nil)
-	require.NoError(t, err)
-	require.Len(t, fields[0].Options, 2)
-	require.True(t, fields[0].Options[0].Selected)
-	require.True(t, fields[0].Options[1].Selected)
-	input.MaterialName, input.Attributes = "不应保存", map[int64]string{attribute.ID: `["invalid"]`}
+	require.NotNil(t, section)
+	require.Len(t, section.Fields, 1)
+	require.Len(t, section.Fields[0].Options, 2)
+	require.True(t, section.Fields[0].Options[0].Selected)
+	require.True(t, section.Fields[0].Options[1].Selected)
+	input.MaterialName, input.ExtForm = "不应保存", url.Values{prefix + "tags": {"invalid"}}
 	require.Error(t, UpdateMaterial(ctx, item.ID, input))
 	saved, err := GetMaterial(ctx, item.ID)
 	require.NoError(t, err)
 	require.Equal(t, "完整字段物料", saved.MaterialName)
-	input.MaterialName, input.Attributes, input.Brand, input.Remark = "已更新物料", nil, "", ""
+	require.JSONEq(t, `{"tags":["a,b","c"]}`, saved.ExtJSON)
+	input.MaterialName, input.Brand, input.Remark = "已更新物料", "", ""
 	input.ShelfLifeDays, input.MinPurchaseQty, input.PurchasePrice = 0, 0, 0
+	input.ExtForm = url.Values{}
 	require.NoError(t, UpdateMaterial(ctx, item.ID, input))
 	saved, err = GetMaterial(ctx, item.ID)
 	require.NoError(t, err)
@@ -292,7 +393,5 @@ func TestCoreMaterialFieldsAndMultiSelect(t *testing.T) {
 	require.Zero(t, saved.ShelfLifeDays)
 	require.Zero(t, saved.PurchasePrice)
 	require.Zero(t, saved.MinPurchaseQty)
-	values, err = odm_model.ListMaterialAttributeValues(ctx, item.ID)
-	require.NoError(t, err)
-	require.Empty(t, values, "optional multi-select can be cleared")
+	require.Empty(t, saved.ExtJSON, "optional multi-select can be cleared")
 }
