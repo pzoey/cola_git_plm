@@ -183,3 +183,44 @@ func HandoverSubmit(ctx *context.Context) {
 	ctx.Flash.Success(odm_service.HandoverSuccessMessage(kind, result))
 	ctx.Redirect(setting.AppSubURL + "/-/admin/users?view=pending")
 }
+
+const tplOrgHandoverPick templates.TplName = "admin/odm/organization_handover_pick"
+
+// HandoverPickPage is the server rendered person picker of the resignation
+// handover, opened by the 「办理离职」 link of the people list toolbar
+// (button odm:admin_users:resign, checked by the route). A keyword that is an
+// existing user name goes straight to that person's handover page; otherwise
+// the matching people are listed with a 「办理离职」 link each. The old
+// TS dialog (odm-resign-dialog) keeps its markup but has no entry any more.
+func HandoverPickPage(ctx *context.Context) {
+	target := setting.AppSubURL + "/-/admin/users/handover?kind=resign"
+	keyword := ctx.FormTrim("q")
+	if keyword != "" {
+		user, err := user_model.GetIndividualUserByName(ctx, keyword)
+		switch {
+		case err == nil:
+			ctx.Redirect(handoverPageURL(user.ID, odm_model.HandoverKindResign, 0, 0))
+			return
+		case !user_model.IsErrUserNotExist(err):
+			ctx.ServerErrorAuto(err)
+			return
+		}
+	}
+	page := max(ctx.FormInt("page"), 1)
+	size := resolveListPageSize(ctx, "handover_pick")
+	people, err := odm_service.ListOrganizationPeople(ctx, odm_service.OrganizationPeopleOptions{
+		PersonnelOnly: true, Keyword: keyword, Page: page, Limit: size,
+	})
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+	ctx.Data["Title"] = "办理离职"
+	ctx.Data["PageIsAdmin"] = true
+	ctx.Data["PageIsAdminUsers"] = true
+	ctx.Data["CurrentURL"] = ctx.Req.URL.RequestURI()
+	ctx.Data["HandoverPickURL"] = target
+	ctx.Data["HandoverPickKeyword"] = keyword
+	ctx.Data["HandoverPickPeople"], ctx.Data["HandoverPickPager"] = people.Items, newListPager(ctx, "handover_pick", "page", people.Total, people.Page, people.Limit)
+	ctx.HTML(http.StatusOK, tplOrgHandoverPick)
+}

@@ -1242,6 +1242,8 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 	// Other /-/admin pages below stay behind adminReq.
 	m.Group("/-/admin", func() {
 		m.Get("/users", odm.OrgUsersPage)
+		// Person picker of the resignation handover (toolbar 「办理离职」), server rendered.
+		m.Get("/users/handover", odm.ReqPerm("odm:admin_users:resign"), odm.HandoverPickPage)
 		m.Get("/users/{id}/resign", odm.ReqPerm("odm:admin_users:resign"), odm.OffboardingPreview)
 		m.Post("/users/{id}/resign", odm.ReqPerm("odm:admin_users:resign"), odm.OffboardingSubmit)
 		// T33 ORG-06: transfer / resignation handover page; the handler checks

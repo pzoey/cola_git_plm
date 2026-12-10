@@ -41,7 +41,7 @@ Token、数字员工、钉钉开通等仍只限站点管理员。 */}}
 				<button class="ui small button">查询</button>
 			</form>
 			<div class="odm-organization-toolbar">
-				{{if $.MenuNav.HasPerm "odm:admin_users:resign"}}<button type="button" class="ui small button show-modal" data-modal="#odm-resign-dialog" data-odm-resign-open>办理离职</button>{{end}}
+				{{if $.MenuNav.HasPerm "odm:admin_users:resign"}}<a class="ui small button" href="{{AppSubUrl}}/-/admin/users/handover?kind=resign">办理离职</a>{{end}}
 				<button type="button" class="ui small primary button" data-org-action="new-person"{{if not $canManage}} disabled{{end}}>新增账户</button>
 				{{if .OrgUsersSiteAdmin}}<a class="ui small basic button" href="{{AppSubUrl}}/-/admin/users/new">高级新建</a>{{end}}
 				<button type="button" class="ui small button" data-org-action="add-existing"{{if not $canManage}} disabled{{end}}>添加已有用户</button>
