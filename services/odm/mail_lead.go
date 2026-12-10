@@ -168,6 +168,10 @@ func GetMailBusinessContext(ctx context.Context, doer *user_model.User, message 
 }
 
 func ListMailLeadCandidates(ctx context.Context, doer *user_model.User, message *mail_model.Message, view MailBusinessContext, query string, page int) ([]*odm_model.Lead, int64, error) {
+	return listMailLeadCandidates(ctx, doer, message, view, query, page, MailLeadPageSize)
+}
+
+func listMailLeadCandidates(ctx context.Context, doer *user_model.User, message *mail_model.Message, view MailBusinessContext, query string, page, pageSize int) ([]*odm_model.Lead, int64, error) {
 	if message == nil || doer == nil || message.UserID != doer.ID {
 		return nil, 0, mail_service.ErrNotFound
 	}
@@ -176,7 +180,7 @@ func ListMailLeadCandidates(ctx context.Context, doer *user_model.User, message 
 	}
 	unlinked := builder.NotIn("id", builder.Select("lead_id").From("odm_mail_lead_link").Where(builder.Eq{"message_id": message.ID}))
 	return ListLeadsForUser(ctx, doer, odm_model.LeadListOptions{
-		CustomerID: view.Customer.ID, Keyword: query, Page: page, PageSize: MailLeadPageSize,
+		CustomerID: view.Customer.ID, Keyword: query, Page: page, PageSize: pageSize,
 		ListSpec: odm_model.ListSpec{Filter: unlinked},
 	})
 }

@@ -61,6 +61,20 @@
 			<input name="lead_q" maxlength="120" value="{{.MailLeadQuery}}" placeholder="线索编号或名称" aria-label="搜索线索">
 			<button type="submit" class="ui small button">搜索</button>
 		</form>
+		{{if and .MailLeadRecommendEnabled ($.MenuNav.HasPerm "odm:mail:lead-recommend")}}
+			<form method="post" action="{{AppSubUrl}}/user/settings/mail/messages/{{$m.ID}}/leads" class="ui form odm-mail-demand" data-mail-lead-recommend>
+				{{.CsrfTokenHtml}}
+				{{template "user/settings/mail_view_fields" .}}
+				<input type="hidden" name="lead_q" value="{{.MailLeadQuery}}">
+				<button type="button" class="ui small basic button" aria-describedby="mail-lead-ai-privacy" data-mail-lead-recommend-url="{{AppSubUrl}}/user/settings/mail/messages/{{$m.ID}}/ai/recommend-leads">推荐线索</button>
+				<p class="help" id="mail-lead-ai-privacy">点击后将邮件主题、纯文本正文前段及当前搜索范围内最近更新的最多 {{.MailLeadAICandidateLimit}} 条候选线索的编号、名称、产品类别和形态交给站点配置的 AI。不发送附件。</p>
+				<p class="help" data-mail-lead-recommend-status role="status" aria-live="polite" aria-atomic="true"></p>
+				<div data-mail-lead-recommend-result hidden>
+					<div class="odm-mail-lead-choices" data-mail-lead-recommend-choices></div>
+					<button type="submit" class="ui small primary button" disabled>关联所选推荐</button>
+				</div>
+			</form>
+		{{end}}
 		<form method="post" action="{{AppSubUrl}}/user/settings/mail/messages/{{$m.ID}}/leads" class="ui form">
 			{{.CsrfTokenHtml}}
 			{{template "user/settings/mail_view_fields" .}}

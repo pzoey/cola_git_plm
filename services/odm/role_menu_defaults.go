@@ -183,6 +183,7 @@ func ApplyRoleDefaultMenus(ctx context.Context, doer *user_model.User) (*RoleDef
 var highRiskButtonPerms = map[string]bool{
 	"odm:mail:demand-extract":     true,
 	"odm:mail:ai-read":            true,
+	"odm:mail:lead-recommend":     true,
 	"odm:mail:lead-capture":       true,
 	"odm:mail:contact-match":      true,
 	"odm:lead:delete":             true,

@@ -3,6 +3,15 @@ import {ExclusiveFetch, POST} from '../modules/fetch.ts';
 const workspaceHeader = {'X-ColaFlow-Mail-Workspace': '1'};
 type MailDemandItem = {requirement: string, evidence: string};
 type MailDemandDraft = {requirements: MailDemandItem[], token: string};
+type MailLeadSuggestion = {lead_id: string, lead_code: string, name: string, reason: string, evidence: string};
+type MailLeadRecommendations = {
+  suggestions?: MailLeadSuggestion[],
+  candidate_count?: number,
+  candidates_limited?: boolean,
+  mail_text_truncated?: boolean,
+  message?: string,
+  errorMessage?: string,
+};
 
 
 export function initODMMailWorkspace() {
@@ -107,6 +116,72 @@ export function initODMMailWorkspace() {
       if (form.isConnected) notice.textContent = fallback;
     } finally {
       for (const button of buttons) button.disabled = false;
+    }
+  }
+
+  async function previewMailLeadSuggestions(button: HTMLButtonElement, form: HTMLFormElement) {
+    const notice = form.querySelector<HTMLElement>('[data-mail-lead-recommend-status]');
+    const preview = form.querySelector<HTMLElement>('[data-mail-lead-recommend-result]');
+    const choices = form.querySelector<HTMLElement>('[data-mail-lead-recommend-choices]');
+    const submit = form.querySelector<HTMLButtonElement>('button[type="submit"]');
+    const url = button.dataset.mailLeadRecommendUrl;
+    if (!url || !notice || !preview || !choices || !submit || button.disabled) return;
+    const data = new FormData();
+    const fields = new FormData(form);
+    for (const name of ['_csrf', 'lead_q']) {
+      const value = fields.get(name);
+      if (typeof value === 'string') data.set(name, value);
+    }
+    const fallback = '未能生成线索推荐，可以继续手动搜索。';
+    button.disabled = true;
+    preview.hidden = true;
+    submit.disabled = true;
+    choices.replaceChildren();
+    notice.textContent = '正在查找可关联线索…';
+    try {
+      const resp = await POST(url, {headers: {Accept: 'application/json'}, data, cache: 'no-store', redirect: 'error'});
+      const result = await resp.json() as MailLeadRecommendations;
+      if (!form.isConnected) return;
+      if (!resp.ok || !Array.isArray(result.suggestions)) {
+        notice.textContent = result.message || result.errorMessage || fallback;
+        return;
+      }
+      if (result.candidate_count === 0) {
+        notice.textContent = '当前搜索范围没有可关联的候选线索，未调用 AI。';
+        return;
+      }
+      const limits = [
+        result.candidates_limited ? `仅比较了最近更新的 ${result.candidate_count} 条候选，可通过搜索缩小范围。` : '',
+        result.mail_text_truncated ? '邮件超长，仅参考了前段。' : '',
+      ].filter(Boolean).join(' ');
+      if (!result.suggestions.length) {
+        notice.textContent = ['没有找到依据充分的推荐，可继续手动关联。', limits].filter(Boolean).join(' ');
+        return;
+      }
+      for (const item of result.suggestions) {
+        const input = document.createElement('input');
+        input.type = 'checkbox';
+        input.name = 'lead_ids';
+        input.value = item.lead_id;
+        const label = document.createElement('label');
+        label.className = 'checkbox-label';
+        label.append(input, document.createTextNode(`${item.lead_code} ${item.name}`));
+        const reason = document.createElement('p');
+        reason.className = 'help';
+        reason.textContent = `理由：${item.reason}`;
+        const evidence = document.createElement('p');
+        evidence.className = 'help';
+        evidence.textContent = `邮件依据：${item.evidence}`;
+        const row = document.createElement('div');
+        row.append(label, reason, evidence);
+        choices.append(row);
+      }
+      preview.hidden = false;
+      notice.textContent = ['请核对原文并勾选，确认后才会关联。', limits].filter(Boolean).join(' ');
+    } catch {
+      if (form.isConnected) notice.textContent = fallback;
+    } finally {
+      button.disabled = false;
     }
   }
 
@@ -303,6 +378,12 @@ export function initODMMailWorkspace() {
   area.addEventListener('click', (event) => {
     if (!(event.target instanceof Element) || event.defaultPrevented || event.button !== 0
         || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const recommendButton = event.target.closest<HTMLButtonElement>('button[data-mail-lead-recommend-url]');
+    const recommendForm = recommendButton?.closest<HTMLFormElement>('form[data-mail-lead-recommend]');
+    if (recommendButton && recommendForm) {
+      void previewMailLeadSuggestions(recommendButton, recommendForm);
+      return;
+    }
     const demandButton = event.target.closest<HTMLButtonElement>('button[data-mail-demand-url], button[data-mail-demand-apply]');
     const captureForm = demandButton?.closest<HTMLFormElement>('form[data-mail-capture]');
     if (demandButton && captureForm) {
@@ -318,6 +399,14 @@ export function initODMMailWorkspace() {
     const excerpt = link.hasAttribute('data-mail-capture-open') ? (excerpts.get(link) ?? selectedMailExcerpt()) : '';
     excerpts.delete(link);
     void navigate(url, link.hasAttribute('data-mail-row') ? 'row' : 'click', excerpt);
+  });
+
+  area.addEventListener('change', (event) => {
+    const input = event.target;
+    if (!(input instanceof HTMLInputElement) || input.name !== 'lead_ids') return;
+    const form = input.closest<HTMLFormElement>('form[data-mail-lead-recommend]');
+    const submit = form?.querySelector<HTMLButtonElement>('button[type="submit"]');
+    if (form && submit) submit.disabled = !form.querySelector('input[name="lead_ids"]:checked');
   });
 
   area.addEventListener('submit', (event) => {

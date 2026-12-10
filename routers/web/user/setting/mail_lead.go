@@ -30,6 +30,11 @@ func mailLeadPickerURL(opts mail_service.ListOptions, messageID int64, query str
 	return u.String()
 }
 
+func mailLeadQuery(ctx *context.Context) string {
+	q := []rune(ctx.FormTrim("lead_q"))
+	return string(q[:min(len(q), 120)])
+}
+
 func publishMailRelations(ctx *context.Context, m *mail_model.Message, opts mail_service.ListOptions) {
 	nav, _ := ctx.Data["MenuNav"].(*odm_service.Navigation)
 	if nav == nil {
@@ -55,8 +60,7 @@ func publishMailRelations(ctx *context.Context, m *mail_model.Message, opts mail
 	if !ctx.FormBool("lead_picker") {
 		return
 	}
-	q := []rune(ctx.FormTrim("lead_q"))
-	query := string(q[:min(len(q), 120)])
+	query := mailLeadQuery(ctx)
 	page := min(100000, max(1, ctx.FormInt("lead_page")))
 	leads, total, err := odm_service.ListMailLeadCandidates(ctx, ctx.Doer, m, view, query, page)
 	if err != nil {
@@ -64,6 +68,10 @@ func publishMailRelations(ctx *context.Context, m *mail_model.Message, opts mail
 		return
 	}
 	ctx.Data["MailLeadPicker"] = true
+	if nav.Can("mail") && nav.HasPerm("odm:mail:lead-recommend") && odm_service.MailReaderAIEnabled(ctx, ctx.Doer) {
+		ctx.Data["MailLeadRecommendEnabled"] = true
+		ctx.Data["MailLeadAICandidateLimit"] = odm_service.MailLeadAICandidateLimit
+	}
 	ctx.Data["MailLeadRows"] = leads
 	ctx.Data["MailLeadQuery"] = query
 	ctx.Data["MailLeadPage"] = page
@@ -121,6 +129,35 @@ func MailLeadLink(ctx *context.Context) {
 	}
 	err := odm_service.SetMailLeadLinks(ctx, ctx.Doer, id, ids, false)
 	mailRelationResult(ctx, id, err, "线索已关联")
+}
+
+func MailPreviewLeadSuggestions(ctx *context.Context) {
+	ctx.Resp.Header().Set("Cache-Control", "private, no-store")
+	nav, _ := ctx.Data["MenuNav"].(*odm_service.Navigation)
+	if nav == nil || !nav.Can("mail") || !nav.Can("lead") {
+		ctx.NotFound()
+		return
+	}
+	out, err := odm_service.PreviewMailLeadSuggestions(ctx, ctx.Doer, ctx.PathParamInt64("id"), mailLeadQuery(ctx))
+	if err == nil {
+		ctx.JSON(http.StatusOK, out)
+		return
+	}
+	status, message := http.StatusBadGateway, "AI 暂不可用，可继续手动关联"
+	switch {
+	case errors.Is(err, mail_service.ErrNotFound):
+		ctx.NotFound()
+		return
+	case errors.Is(err, odm_service.ErrMailReaderAIDisabled):
+		status, message = http.StatusForbidden, err.Error()
+	case errors.Is(err, odm_service.ErrMailContactRequired), errors.Is(err, odm_service.ErrMailReaderAINoText):
+		status, message = http.StatusUnprocessableEntity, err.Error()
+	case errors.Is(err, odm_service.ErrMailLeadAIResponse):
+		message = err.Error()
+	case errors.Is(err, odm_service.ErrAIAssistantBusy):
+		status, message = http.StatusTooManyRequests, "AI 服务繁忙，可稍后重试或手动关联"
+	}
+	ctx.JSON(status, map[string]string{"message": message})
 }
 
 func MailLeadUnlink(ctx *context.Context) {
