@@ -1,0 +1,114 @@
+{{template "admin/layout_head" (dict "pageClass" "admin odm")}}
+{{template "odm/components/list_style"}}
+{{$base := printf "%s/-/admin/odm/org-shares" AppSubUrl}}
+<div class="admin-setting-content">
+	<h4 class="ui top attached header">组织共享规则</h4>
+	<div class="ui attached segment">
+		<p class="odm-org-share-hint">来源部门（含下级部门）成员归属的数据，按所选业务对象共享给目标部门（含下级部门）的成员查看。只读，不能二次转授；目标部门成员的上级按上下级规则一并可见。停用或删除后立即失效。基础资料（物料、供应商、分类）全员可见，不可选择。</p>
+		<section class="odm-project-table-card" aria-labelledby="org-share-title">
+			<h5 id="org-share-title" class="odm-linked-grid-title">共享规则</h5>
+			{{template "odm/components/list_toolbar" (dict "ListToolbar" .OrgShareToolbar "CurrentURL" .CurrentURL)}}
+			{{if .OrgShareRules}}
+			<div class="odm-project-table-scroll" role="region" aria-label="组织共享规则表格" tabindex="0">
+				<table class="ui compact unstackable table odm-project-table">
+					<thead><tr><th scope="col">名称</th><th scope="col">来源部门（含下级）</th><th scope="col">目标部门（含下级）</th><th scope="col">共享对象</th><th scope="col">状态</th><th scope="col">最近修改</th>{{if .OrgShareCanManage}}<th scope="col">操作</th>{{end}}</tr></thead>
+					<tbody>
+						{{range .OrgShareRules}}
+						<tr>
+							<td>{{.Name}}{{if .Description}}<div class="odm-org-share-muted">{{.Description}}</div>{{end}}</td>
+							<td>{{.SourceName}}</td>
+							<td>{{.TargetName}}</td>
+							<td>{{range $i, $name := .ObjectNames}}{{if $i}}、{{end}}{{$name}}{{end}}</td>
+							<td><span class="ui tiny {{if .Enabled}}green{{else}}grey{{end}} basic label">{{if .Enabled}}启用{{else}}停用{{end}}</span></td>
+							<td>{{.UpdatedName}}<div class="odm-org-share-muted">{{DateUtils.FullTime .UpdatedAt}}</div></td>
+							{{if $.OrgShareCanManage}}
+							<td class="odm-org-share-actions">
+								<button type="button" class="odm-grid-icon show-modal" data-modal="#org-share-edit-{{.ID}}" aria-label="编辑共享规则 {{.Name}}" title="编辑共享规则">{{svg "octicon-pencil" 16}}</button>
+								<form method="post" action="{{$base}}/{{.ID}}/delete" class="ignore-dirty" data-odm-confirm="确认删除共享规则「{{.Name}}」？删除后目标部门立即不能再查看共享数据。">
+									{{$.CsrfTokenHtml}}
+									<button type="submit" class="odm-grid-icon" aria-label="删除共享规则 {{.Name}}" title="删除共享规则">{{svg "octicon-trash" 16}}</button>
+								</form>
+							</td>
+							{{end}}
+						</tr>
+						{{end}}
+					</tbody>
+				</table>
+			</div>
+			{{else}}
+				{{template "odm/components/list_empty" (dict "Icon" "octicon-share-android" "Title" "暂无共享规则" "Desc" "没有共享规则时，查看范围只按数据权限配置和上下级关系计算。")}}
+			{{end}}
+			{{template "odm/components/list_pagination" (dict "Pager" .OrgSharePager "Label" "共享规则分页")}}
+		</section>
+
+		{{if .OrgShareCanManage}}
+			{{template "admin/odm/org_share_form" (dict "ID" "org-share-new" "Title" "新增共享规则" "Action" $base "Csrf" .CsrfToken "Departments" .OrgShareDepartments "Objects" .OrgShareObjects)}}
+			{{range .OrgShareRules}}
+				{{template "admin/odm/org_share_form" (dict "ID" (printf "org-share-edit-%d" .ID) "Title" "编辑共享规则" "Action" (printf "%s/%d" $base .ID) "Csrf" $.CsrfToken "Departments" $.OrgShareDepartments "Objects" $.OrgShareObjects "Row" .)}}
+			{{end}}
+		{{end}}
+	</div>
+</div>
+<style>
+.odm-org-share-hint{margin:0 0 calc(12 * var(--odm-px));color:var(--color-text-light);font-size:calc(13 * var(--odm-px))}
+.odm-org-share-muted{color:var(--color-text-light-2);font-size:calc(12 * var(--odm-px))}
+.odm-org-share-actions{display:flex;gap:calc(4 * var(--odm-px));align-items:center}
+.odm-org-share-actions form{margin:0}
+.odm-org-share-objects{display:grid;grid-template-columns:repeat(auto-fill,minmax(calc(140 * var(--odm-px)),1fr));gap:calc(6 * var(--odm-px))}
+</style>
+{{template "admin/layout_footer" .}}
+
+{{define "admin/odm/org_share_form"}}
+{{$row := .Row}}
+<dialog id="{{.ID}}" class="modal-dialog" aria-labelledby="{{.ID}}-title">
+	<div class="header"><span id="{{.ID}}-title">{{.Title}}</span><button type="button" class="close-modal" aria-label="关闭"></button></div>
+	<form class="ui form" method="post" action="{{.Action}}">
+		<input type="hidden" name="_csrf" value="{{.Csrf}}">
+		<div class="content">
+			<div class="required field">
+				<label for="{{.ID}}-name">名称</label>
+				<input id="{{.ID}}-name" name="name" value="{{if $row}}{{$row.Name}}{{end}}" maxlength="100" required>
+			</div>
+			<div class="two fields">
+				<div class="required field">
+					<label for="{{.ID}}-source">来源部门（含下级部门）</label>
+					<select id="{{.ID}}-source" name="source_department_id" required>
+						<option value="">请选择</option>
+						{{range .Departments}}<option value="{{.ID}}"{{if and $row (eq $row.SourceDepartmentID .ID)}} selected{{end}}>{{.Name}}</option>{{end}}
+					</select>
+				</div>
+				<div class="required field">
+					<label for="{{.ID}}-target">目标部门（含下级部门）</label>
+					<select id="{{.ID}}-target" name="target_department_id" required>
+						<option value="">请选择</option>
+						{{range .Departments}}<option value="{{.ID}}"{{if and $row (eq $row.TargetDepartmentID .ID)}} selected{{end}}>{{.Name}}</option>{{end}}
+					</select>
+				</div>
+			</div>
+			<fieldset class="required field">
+				<legend>共享对象（只读查看）</legend>
+				<div class="odm-org-share-objects">
+					{{range .Objects}}
+					<label class="ui checkbox"><input type="checkbox" name="object_code" value="{{.Code}}"{{if and $row ($row.HasObject .Code)}} checked{{end}}><span>{{.Name}}</span></label>
+					{{end}}
+				</div>
+			</fieldset>
+			<div class="field">
+				<label for="{{.ID}}-enabled">状态</label>
+				<select id="{{.ID}}-enabled" name="enabled">
+					<option value="true"{{if or (not $row) $row.Enabled}} selected{{end}}>启用</option>
+					<option value="false"{{if and $row (not $row.Enabled)}} selected{{end}}>停用</option>
+				</select>
+			</div>
+			<div class="field">
+				<label for="{{.ID}}-description">说明</label>
+				<textarea id="{{.ID}}-description" name="description" rows="2" maxlength="500">{{if $row}}{{$row.Description}}{{end}}</textarea>
+			</div>
+		</div>
+		<div class="actions">
+			<button type="button" class="ui cancel button">取消</button>
+			<button type="submit" class="ui primary button">保存</button>
+		</div>
+	</form>
+</dialog>
+{{end}}

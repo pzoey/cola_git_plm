@@ -21,7 +21,7 @@ var builtinRoleDefaultMenus = []struct {
 	MenuCodes []string
 }{
 	{odm_model.RoleCodeEnterpriseAdmin, []string{"workbench", "customer", "brand", "project", "lead", "requirement", "task", "approvals", "product", "material", "supplier", "category", MenuCodeMail,
-		"requirement_type", "requirement_followup_type", "task_type", "schema", "process_template", "lead_stage", "project_type", "project_stage", "approval_flow", "print_template", "admin_users"}},
+		"requirement_type", "requirement_followup_type", "task_type", "schema", "process_template", "lead_stage", "project_type", "project_stage", "approval_flow", "print_template", "admin_users", "admin_org_share"}},
 	{odm_model.RoleCodeSales, []string{"workbench", "customer", "brand", "project", "lead", "requirement", "task", "approvals", MenuCodeMail}},
 	{odm_model.RoleCodeSalesManager, []string{"workbench", "customer", "brand", "project", "lead", "requirement", "task", "approvals", MenuCodeMail}},
 	{odm_model.RoleCodeRND, []string{"workbench", "requirement", "task", "approvals", "product", "material"}},
@@ -193,6 +193,7 @@ var highRiskButtonPerms = map[string]bool{
 	"odm:lead:owner-change":       true,
 	"odm:project:owner-change":    true,
 	"odm:admin_users:resign":      true,
+	"odm:admin_org_share:manage":  true,
 	"odm:product:release-approve": true,
 	ProductDevelopmentPermission:  true,
 	SchemeDevelopmentPermission:   true,
@@ -239,6 +240,7 @@ var restrictedButtonRoles = map[string]map[string]bool{
 	"odm:admin_users:manage":             enterpriseAdminButtonRoles,
 	"odm:admin_users:resign":             enterpriseAdminButtonRoles,
 	"odm:admin_users:confirm-department": enterpriseAdminButtonRoles,
+	"odm:admin_org_share:manage":         enterpriseAdminButtonRoles,
 }
 
 // enterpriseAdminButtonRoles keeps a configuration button to the enterprise

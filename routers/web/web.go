@@ -1246,6 +1246,11 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 		m.Post("/users/{id}/resign", odm.ReqPerm("odm:admin_users:resign"), odm.OffboardingSubmit)
 		m.Post("/users/pending/{id}/confirm-department", odm.ReqPerm("odm:admin_users:confirm-department"), odm.OrgPendingConfirmDepartment)
 		m.Post("/users/departments/{id}/confirm-leader", odm.ReqPerm("odm:admin_users:confirm-department"), odm.OrgLeaderConfirm)
+		// T33 ORG-04: organization share rules (menu admin_org_share).
+		m.Get("/odm/org-shares", odm.OrgSharesPage)
+		m.Post("/odm/org-shares", odm.ReqPerm("odm:admin_org_share:manage"), odm.OrgShareSave)
+		m.Post("/odm/org-shares/{id}", odm.ReqPerm("odm:admin_org_share:manage"), odm.OrgShareSave)
+		m.Post("/odm/org-shares/{id}/delete", odm.ReqPerm("odm:admin_org_share:manage"), odm.OrgShareDelete)
 		m.Get("/odm/organization", odm.OrgUsersLegacyRedirect)
 		m.Get("/odm/organization/dingtalk/settings", odm.OrgUsersDingTalkSettings)
 		m.Group("/odm/organization/data", func() {

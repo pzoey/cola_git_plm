@@ -313,6 +313,9 @@ func init() {
 	// The organization user page stays in the admin area at /-/admin/users, but
 	// is authorized by the menu grant and its buttons, not adminReq.
 	registerMenuPage("admin_users", "组织用户管理", "system", "/-/admin/users", "octicon-people", "admin/odm/organization", "账户、部门与在职状态管理，离职交接。", 92)
+	// T33 ORG-04: organization share rules, also in the admin area and
+	// authorized by the menu grant like admin_users (sort 93, before admin_roles by code).
+	registerMenuPage("admin_org_share", "组织共享规则", "system", "/-/admin/odm/org-shares", "octicon-share-android", "admin/odm/org_shares", "按部门共享业务数据的只读查看范围。", 93)
 	registerMenuPage("admin_roles", "角色管理", "system", "/-/admin/odm/roles", "octicon-shield-check", "admin/odm/role_list", "角色、菜单授权与角色成员。", 93)
 	registerMenuPage("admin_menus", "菜单资源", "system", "/-/admin/odm/menus", "octicon-list-unordered", "admin/odm/menu_resource_list", "源码注册菜单的同步状态与启停。", 94)
 	registerMenuPage("admin_data_rights", "数据权限配置", "system", "/-/admin/odm/data-rights", "octicon-lock", "admin/odm/data_right_list", "业务对象的数据可见范围。", 95)

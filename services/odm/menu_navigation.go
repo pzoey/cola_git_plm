@@ -288,8 +288,8 @@ func buildNavigationNodes(nodes []*MenuTreeNode, isSiteAdmin bool, activeCode st
 		if hideAdminMenuFromNonSiteAdmin(node, isSiteAdmin) {
 			// Other /-/admin pages keep their own site administrator check;
 			// listing them for anyone else would only produce dead links.
-			// admin_users is the exception: it lives under /-/admin/users but
-			// is authorized by the menu grant.
+			// admin_users and admin_org_share are the exceptions: they live
+			// in the admin area but are authorized by the menu grant.
 			continue
 		}
 
@@ -376,7 +376,7 @@ func hideAdminMenuFromNonSiteAdmin(node *MenuTreeNode, isSiteAdmin bool) bool {
 	if isSiteAdmin || node == nil || !isAdminMenuPath(node.Path) {
 		return false
 	}
-	return node.Code != "admin_users"
+	return node.Code != "admin_users" && node.Code != "admin_org_share"
 }
 
 func isAdminMenuPath(path string) bool {

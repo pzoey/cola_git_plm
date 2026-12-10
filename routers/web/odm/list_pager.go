@@ -31,7 +31,7 @@ var listPageCodes = map[string]bool{
 	"category": true, "product": true, "print_template": true,
 	"schema": true, "process_template": true, "approval_flow": true,
 	"my_approval": true, "workspace_history": true,
-	"product_wizard": true, "dictionary_item": true, "org_pending": true, "org_exception": true,
+	"product_wizard": true, "dictionary_item": true, "org_pending": true, "org_exception": true, "org_share": true,
 	// detail pages: every table of the page shares one size
 	"customer_detail": true, "lead_detail": true, "requirement_detail": true,
 	"project_detail": true, "product_detail": true, "material_detail": true,

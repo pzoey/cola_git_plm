@@ -103,6 +103,10 @@ func init() {
 		menuButton{"resign", "办理离职"},
 		menuButton{"confirm-department", "确认钉钉主部门与负责人"},
 	)
+	// T33 ORG-04: create, edit, enable, disable and delete organization share rules.
+	registerMenuButtons("admin_org_share",
+		menuButton{"manage", "维护组织共享规则"},
+	)
 	registerMenuButtons("customer",
 		menuButton{"add", "新增客户"},
 		menuButton{"edit", "编辑客户资料"},
