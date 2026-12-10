@@ -2,7 +2,7 @@
 <main class="page-content odm-page"><div class="ui container odm-mail">
 {{template "user/settings/mail_styles" .}}
 {{template "base/alert" .}}
-<header class="odm-mail-head"><h1>运行日志</h1></header>
+<header class="odm-mail-head"><h1>历史运行日志</h1></header>
 {{template "user/settings/mail_nav" .}}
 <section class="odm-mail-card">
 <form class="ui form" method="get" action="{{AppSubUrl}}/user/settings/mail/run-logs">
@@ -11,7 +11,7 @@
 <div class="field"><label for="mail-run-status">结果</label><select id="mail-run-status" name="status"><option value="">全部结果</option>{{range .MailRunStatuses}}<option value="{{.Value}}" {{if eq $.MailRunStatus .Value}}selected{{end}}>{{.Label}}</option>{{end}}</select></div>
 <button type="submit" class="ui button">筛选</button>
 </div></form>
-<p class="help">共 {{.MailRunTotal}} 条 · 第 {{.MailRunPage}} 页。这里记录邮件自动登记，每封邮件单独留痕。</p>
+<p class="help">共 {{.MailRunTotal}} 条 · 第 {{.MailRunPage}} 页。旧版邮件自动登记已停用。这里只显示历史记录。</p>
 <div class="odm-table-wrap"><table class="ui compact table">
 <thead><tr><th>开始时间</th><th>邮箱 / 邮件</th><th>步骤</th><th>结果 / 说明</th><th>关联记录</th></tr></thead>
 <tbody>

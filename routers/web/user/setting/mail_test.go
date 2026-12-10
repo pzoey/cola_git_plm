@@ -42,16 +42,22 @@ func TestPersonalMailHTTPIsolation(t *testing.T) {
 	for _, handler := range []struct {
 		name string
 		fn   func(*context.Context)
-	}{{"detail", MailDetail}, {"html", MailHTML}, {"download", MailDownload}, {"read", MailRead}, {"process-status", MailProcessStatus}} {
+	}{{"old-detail", MailDetail}, {"workspace", MailList}, {"html", MailHTML}, {"download", MailDownload}, {"read", MailRead}} {
 		for _, userID := range []int64{1, 2} {
 			t.Run(handler.name+map[int64]string{1: "/owner", 2: "/other"}[userID], func(t *testing.T) {
-				ctx, resp := contexttest.MockContext(t, "/user/settings/mail/messages/1")
+				path := "/user/settings/mail/messages/" + mailTestID(m.ID)
+				if handler.name == "workspace" {
+					path = "/user/settings/mail?message_id=" + mailTestID(m.ID)
+				}
+				ctx, resp := contexttest.MockContext(t, path)
+				if handler.name == "workspace" || handler.name == "read" {
+					ctx.Req.Header.Set(mailWorkspaceHeader, "1")
+				}
 				ctx.Doer = &user_model.User{ID: userID}
 				route := chi.RouteContext(ctx.Req.Context())
 				route.URLParams.Add("id", mailTestID(m.ID))
 				route.URLParams.Add("attachment_id", mailTestID(file.ID))
 				ctx.Req.Form.Set("read", "true")
-				ctx.Req.Form.Set("process_status", "processing")
 				handler.fn(ctx)
 				if userID == 2 {
 					require.Equal(t, http.StatusNotFound, resp.Code)
@@ -61,8 +67,13 @@ func TestPersonalMailHTTPIsolation(t *testing.T) {
 				}
 				require.Less(t, resp.Code, 400)
 				switch handler.name {
-				case "detail":
+				case "old-detail":
+					require.Contains(t, resp.Header().Get("Location"), "message_id="+mailTestID(m.ID))
+				case "workspace":
+					require.Equal(t, "no-store", resp.Header().Get("Cache-Control"))
 					require.Equal(t, m.ID, ctx.Data["MailMessage"].(*mail_model.Message).ID)
+				case "read":
+					require.Equal(t, http.StatusNoContent, resp.Code)
 				case "html":
 					require.NotContains(t, resp.Body.String(), "<script>")
 					require.NotContains(t, resp.Body.String(), "tracker.test")

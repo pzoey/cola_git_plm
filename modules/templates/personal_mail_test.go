@@ -15,11 +15,20 @@ import (
 	"time"
 )
 
+type mailTemplateRow struct {
+	mail_service.MessageRow
+	URL string
+}
+
 func TestPersonalMailTemplates(t *testing.T) {
 	for _, page := range []string{"mail_accounts", "mail_list", "mail_detail", "mail_compose"} {
 		t.Run(page, func(t *testing.T) {
 			tmpl := template.New("page").Funcs(newFuncMapWebPage())
-			for _, name := range []string{page, "mail_styles", "mail_nav", "mail_status", "mail_process_status"} {
+			names := []string{page, "mail_styles", "mail_nav", "mail_status", "mail_workspace", "mail_rows"}
+			if page != "mail_detail" {
+				names = append(names, "mail_detail")
+			}
+			for _, name := range names {
 				b, err := os.ReadFile(filepath.Join("../../templates/user/settings", name+".tmpl"))
 				require.NoError(t, err)
 				n := "user/settings/" + name
@@ -40,9 +49,9 @@ func TestPersonalMailTemplates(t *testing.T) {
 			for _, populated := range []bool{false, true} {
 				a := &mail_model.Account{ID: 5, Name: "邮箱", Address: "a@example.test", Provider: "custom", IntervalMinutes: 5, SMTPEnabled: true, IMAPEnabled: true}
 				m := &mail_model.Message{ID: 8, AccountID: 5, UserID: 42, Subject: `主题<script>alert(1)</script>`, Direction: "out", Status: "unknown", HTMLBody: `<script>bad</script>`, TextBody: `<script>plain</script>`, CreatedAt: time.Now()}
-				data := map[string]any{"MailUploadMaxSize": int64(100), "MailUploadMaxFiles": 5, "MailAccount": a, "MailAccounts": []*mail_model.Account{a}, "MailIntervals": []int{1, 5, 10, 15, 30, 60}, "MailProtocols": []string{"imap", "smtp"}, "MailFilter": mail_service.ListOptions{Direction: "out", Page: 1}, "MailMessage": m, "MailCompose": &mail_service.ComposeInput{Token: "token", AccountID: 5, Subject: m.Subject, Body: m.TextBody}, "MailRows": []mail_service.MessageRow{}, "MailAttachments": []*mail_model.Attachment{}}
+				data := map[string]any{"MailUploadMaxSize": int64(100), "MailUploadMaxFiles": 5, "MailAccount": a, "MailAccounts": []*mail_model.Account{a}, "MailIntervals": []int{1, 5, 10, 15, 30, 60}, "MailProtocols": []string{"imap", "smtp"}, "MailFilter": mail_service.ListOptions{Direction: "out", Page: 1}, "MailMessage": m, "MailCompose": &mail_service.ComposeInput{Token: "token", AccountID: 5, Subject: m.Subject, Body: m.TextBody}, "MailRows": []mailTemplateRow{}, "MailAttachments": []*mail_model.Attachment{}}
 				if populated {
-					data["MailRows"] = []mail_service.MessageRow{{Message: m, Summary: "摘要"}}
+					data["MailRows"] = []mailTemplateRow{{MessageRow: mail_service.MessageRow{Message: m, Summary: "摘要"}, URL: "/user/settings/mail?message_id=8"}}
 					data["MailAttachments"] = []*mail_model.Attachment{{ID: 9, Name: `<script>file</script>`, Size: 2}}
 				}
 				var b bytes.Buffer
@@ -51,7 +60,13 @@ func TestPersonalMailTemplates(t *testing.T) {
 				require.NotContains(t, out, "<script>alert(1)</script>")
 				require.NotContains(t, out, "<script>bad</script>")
 				require.Contains(t, out, "/user/settings/mail")
-				if page == "mail_detail" {
+				for _, retired := range []string{"process_status", "/process-status", "/to-requirement", "/to-followup", "requirement-automation"} {
+					require.NotContains(t, out, retired)
+				}
+				if page == "mail_list" {
+					require.Contains(t, out, "odm-mail-workspace-reader")
+				}
+				if page == "mail_detail" || page == "mail_list" {
 					require.Contains(t, out, `sandbox="allow-same-origin"`)
 					require.Contains(t, out, "/messages/8/html")
 					require.Contains(t, out, "结果待核实")

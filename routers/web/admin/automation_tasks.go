@@ -27,7 +27,10 @@ func AutomationTasks(ctx *context.Context) {
 func SaveAutomationTask(ctx *context.Context) {
 	task, enabled := ctx.FormTrim("task"), ctx.FormTrim("enabled")
 	switch task {
-	case odm_model.AutomationMailWorkItems, odm_model.AutomationProjectReview:
+	case odm_model.AutomationProjectReview:
+	case "mail_work_items":
+		ctx.HTTPError(http.StatusGone, "邮件自动转工作事项已停用")
+		return
 	default:
 		ctx.HTTPError(http.StatusBadRequest, "未知的自动化任务")
 		return

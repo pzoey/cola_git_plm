@@ -10,7 +10,6 @@ import (
 	"time"
 
 	mail_model "gitea.dev/models/mail"
-	odm_model "gitea.dev/models/odm"
 	"gitea.dev/modules/httplib"
 	"gitea.dev/modules/setting"
 	"gitea.dev/modules/storage"
@@ -30,7 +29,6 @@ func mailData(ctx *context.Context, title string) {
 	ctx.Data["PageIsSettingsMail"] = true
 	ctx.Data["MailIntervals"] = []int{1, 5, 10, 15, 30, 60}
 	ctx.Data["MailProtocols"] = []string{"imap", "smtp"}
-	ctx.Data["MailProcessStatuses"] = mail_model.ProcessStatuses()
 	ctx.Data["MailUploadMaxFiles"] = min(mail_service.MaxAttachmentCount, setting.Attachment.MaxFiles)
 	ctx.Data["MailUploadMaxSize"] = setting.Attachment.MaxSize
 	ctx.Resp.Header().Set("Cache-Control", "no-store")
@@ -47,10 +45,6 @@ func mailFailure(ctx *context.Context, err error) {
 func MailAccounts(ctx *context.Context) {
 	mailData(ctx, "邮箱设置")
 	ctx.Data["PageIsSettingsMailAccounts"] = true
-	tasks, err := odm_model.GetAutomationTasks(ctx)
-	if err != nil { ctx.ServerErrorAuto(err); return }
-	ctx.Data["MailAutomationSiteEnabled"] = !tasks.MailWorkItemsSince.IsZero()
-	ctx.Data["MailAutomationAIEnabled"] = tasks.AIEnabled
 	accounts, err := mail_service.Accounts(ctx, ctx.Doer.ID)
 	if err != nil {
 		ctx.HTTPError(http.StatusInternalServerError, "读取邮箱设置失败")
@@ -134,99 +128,6 @@ func MailReceive(ctx *context.Context) {
 		ctx.Flash.Success(fmt.Sprintf("收件完成，新增 %d 封邮件", n))
 	}
 	ctx.Redirect(mailURL("?account_id=" + strconv.FormatInt(id, 10)))
-}
-func MailList(ctx *context.Context) {
-	mailData(ctx, "邮件")
-	accounts, err := mail_service.Accounts(ctx, ctx.Doer.ID)
-	if err != nil {
-		ctx.HTTPError(http.StatusInternalServerError, "读取邮箱失败")
-		return
-	}
-	opts := mail_service.ListOptions{AccountID: ctx.FormInt64("account_id"), Direction: ctx.FormTrim("folder"), Query: ctx.FormTrim("q"), Unread: ctx.FormBool("unread"), Page: ctx.FormInt("page"), ProcessStatus: ctx.FormTrim("process_status")}
-	if opts.ProcessStatus != "" && !mail_model.IsValidProcessStatus(opts.ProcessStatus) {
-		ctx.HTTPError(http.StatusBadRequest, "邮件处理状态无效")
-		return
-	}
-	if opts.Page < 1 {
-		opts.Page = 1
-	}
-	if opts.Page > 100000 {
-		opts.Page = 100000
-	}
-	if opts.Direction != "out" {
-		opts.Direction = "in"
-	}
-	if opts.AccountID > 0 {
-		if _, err = mail_service.Account(ctx, ctx.Doer.ID, opts.AccountID); err != nil {
-			ctx.NotFound()
-			return
-		}
-	}
-	rows, total, err := mail_service.Messages(ctx, ctx.Doer.ID, opts)
-	if err != nil {
-		ctx.HTTPError(http.StatusInternalServerError, "读取邮件失败")
-		return
-	}
-	ctx.Data["MailAccounts"] = accounts
-	ctx.Data["MailRows"] = rows
-	ctx.Data["MailFilter"] = opts
-	ctx.Data["MailTotal"] = total
-	query := ctx.Req.URL.Query()
-	query.Set("page", strconv.Itoa(opts.Page-1))
-	if opts.Page > 1 {
-		ctx.Data["MailPrevious"] = mailURL("?" + query.Encode())
-	}
-	query.Set("page", strconv.Itoa(opts.Page+1))
-	if int64(opts.Page)*20 < total {
-		ctx.Data["MailNext"] = mailURL("?" + query.Encode())
-	}
-	ctx.HTML(http.StatusOK, templates.TplName("user/settings/mail_list"))
-}
-func MailDetail(ctx *context.Context) {
-	m, err := mail_service.Message(ctx, ctx.Doer.ID, ctx.PathParamInt64("id"))
-	if err != nil {
-		ctx.NotFound()
-		return
-	}
-	// Reading is updated through a POST to avoid mutations during previews/prefetch.
-	attachments, err := mail_service.Attachments(ctx, ctx.Doer.ID, m.ID)
-	if err != nil {
-		mailFailure(ctx, err)
-		return
-	}
-	mailData(ctx, m.Subject)
-	ctx.Data["MailMessage"] = m
-	ctx.Data["MailAttachments"] = attachments
-	ctx.HTML(http.StatusOK, templates.TplName("user/settings/mail_detail"))
-}
-func MailRead(ctx *context.Context) {
-	id := ctx.PathParamInt64("id")
-	if err := mail_service.MarkRead(ctx, ctx.Doer.ID, id, ctx.FormBool("read")); err != nil {
-		ctx.NotFound()
-		return
-	}
-	ctx.Redirect(mailURL("/messages/" + strconv.FormatInt(id, 10)))
-}
-
-func MailProcessStatus(ctx *context.Context) {
-	id := ctx.PathParamInt64("id")
-	err := mail_service.ChangeProcessStatus(ctx, ctx.Doer.ID, id, ctx.FormTrim("process_status"))
-	switch {
-	case errors.Is(err, mail_service.ErrNotFound):
-		ctx.NotFound()
-		return
-	case errors.Is(err, mail_service.ErrInvalidProcessStatus), errors.Is(err, mail_service.ErrProcessStatusTransition):
-		ctx.HTTPError(http.StatusBadRequest, err.Error())
-		return
-	case errors.Is(err, mail_service.ErrProcessStatusConflict):
-		ctx.HTTPError(http.StatusConflict, err.Error())
-		return
-	case err != nil:
-		ctx.HTTPError(http.StatusInternalServerError, "更新邮件处理状态失败")
-		return
-	}
-	ctx.Flash.Success("邮件处理状态已更新")
-	ctx.Redirect(mailURL("/messages/" + strconv.FormatInt(id, 10)))
 }
 func MailHTML(ctx *context.Context) {
 	id := ctx.PathParamInt64("id")

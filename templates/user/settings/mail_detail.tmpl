@@ -1,20 +1,44 @@
-{{template "base/head" .}}
-<main class="page-content odm-page"><div class="ui container odm-mail">
-{{template "user/settings/mail_styles" .}}{{template "base/alert" .}}
-{{template "user/settings/mail_nav" .}}
 {{$m := .MailMessage}}
-<section class="odm-mail-card"><header class="odm-mail-head"><h1 class="odm-mail-subject">{{if $m.Subject}}{{$m.Subject}}{{else}}（无主题）{{end}}</h1>{{template "user/settings/mail_status" $m.Status}}</header>
-<dl class="odm-mail-meta"><dt>发件人</dt><dd>{{$m.FromAddress}}</dd><dt>收件人</dt><dd>{{$m.ToAddresses}}</dd>{{if $m.CcAddresses}}<dt>抄送</dt><dd>{{$m.CcAddresses}}</dd>{{end}}<dt>发送时间</dt><dd>{{if $m.SentAt.IsZero}}—{{else}}{{$m.SentAt.Format "2006-01-02 15:04 MST"}}{{end}}</dd>{{if eq $m.Direction "in"}}<dt>收取时间</dt><dd>{{$m.ReceivedAt.Format "2006-01-02 15:04 MST"}}</dd>{{end}}</dl>
-{{if $m.ErrorMessage}}<p class="odm-mail-error" role="alert">{{$m.ErrorMessage}}</p>{{end}}
-<form method="post" action="{{AppSubUrl}}/user/settings/mail/messages/{{$m.ID}}/process-status" class="ui form odm-mail-actions">
-	{{.CsrfTokenHtml}}
-	<span>处理状态：{{template "user/settings/mail_process_status" $m}}</span>
-	{{if not $m.ProcessUpdatedAt.IsZero}}<span class="help">更新于 {{$m.ProcessUpdatedAt.Format "2006-01-02 15:04 MST"}}</span>{{end}}
-	<select name="process_status" aria-label="修改处理状态" class="odm-mail-process-select" required><option value="">选择操作</option>{{range $m.ProcessStatusOptions}}<option value="{{.Value}}">改为{{.Label}}</option>{{end}}</select>
-	<button type="submit" class="ui primary button">更新状态</button>
-</form>
-<div class="odm-mail-actions"><a class="ui primary button" href="{{AppSubUrl}}/user/settings/mail/messages/{{$m.ID}}/to-requirement">转需求</a><a class="ui button" href="{{AppSubUrl}}/user/settings/mail/messages/{{$m.ID}}/to-followup">转工作事项跟进</a><a class="ui button" href="{{AppSubUrl}}/user/settings/mail/compose?source_id={{$m.ID}}&amp;mode=reply">回复</a><a class="ui button" href="{{AppSubUrl}}/user/settings/mail/compose?source_id={{$m.ID}}&amp;mode=forward">转发</a><form method="post" action="{{AppSubUrl}}/user/settings/mail/messages/{{$m.ID}}/read"><input type="hidden" name="read" value="{{if $m.IsRead}}false{{else}}true{{end}}"><button type="submit" class="ui button">{{if $m.IsRead}}标记未读{{else}}标记已读{{end}}</button></form></div>
-</section>
-<section class="odm-mail-card" aria-label="邮件正文">{{if $m.HTMLBody}}<h2>HTML 正文</h2><p class="help">外部图片已屏蔽；内嵌图片通过受权限保护的附件显示。</p><iframe class="odm-mail-frame" title="邮件 HTML 正文" sandbox="allow-same-origin" referrerpolicy="no-referrer" src="{{AppSubUrl}}/user/settings/mail/messages/{{$m.ID}}/html"></iframe><details><summary>查看纯文本</summary><pre>{{$m.TextBody}}</pre></details>{{else}}<pre>{{$m.TextBody}}</pre>{{end}}</section>
-<section class="odm-mail-card"><h2>附件（{{len .MailAttachments}}）</h2>{{range .MailAttachments}}<p><a href="{{AppSubUrl}}/user/settings/mail/messages/{{$m.ID}}/attachments/{{.ID}}">{{.Name}}</a> · {{.Size}} 字节 {{if .IsInline}}· 内嵌附件{{end}}</p>{{else}}<p class="help">无附件。</p>{{end}}</section>
-</div></main>{{template "base/footer" .}}
+<article>
+	<header class="odm-mail-head">
+		<h2 class="odm-mail-subject" id="mail-reader-heading" tabindex="-1">{{if $m.Subject}}{{$m.Subject}}{{else}}（无主题）{{end}}</h2>
+		{{if eq $m.Direction "out"}}{{template "user/settings/mail_status" $m.Status}}{{end}}
+	</header>
+	<dl class="odm-mail-meta">
+		<dt>发件人</dt><dd>{{$m.FromAddress}}</dd>
+		<dt>收件人</dt><dd>{{$m.ToAddresses}}</dd>
+		{{if $m.CcAddresses}}<dt>抄送</dt><dd>{{$m.CcAddresses}}</dd>{{end}}
+		<dt>发送时间</dt><dd>{{if $m.SentAt.IsZero}}—{{else}}{{$m.SentAt.Format "2006-01-02 15:04 MST"}}{{end}}</dd>
+		{{if eq $m.Direction "in"}}<dt>收取时间</dt><dd>{{$m.ReceivedAt.Format "2006-01-02 15:04 MST"}}</dd>{{end}}
+	</dl>
+	{{if $m.ErrorMessage}}<p class="odm-mail-error" role="alert">{{$m.ErrorMessage}}</p>{{end}}
+	<div class="odm-mail-actions odm-mail-reader-actions">
+		<a class="ui small button" href="{{AppSubUrl}}/user/settings/mail/compose?source_id={{$m.ID}}&amp;mode=reply">回复</a>
+		<a class="ui small button" href="{{AppSubUrl}}/user/settings/mail/compose?source_id={{$m.ID}}&amp;mode=forward">转发</a>
+		{{if eq $m.Direction "in"}}
+			<form method="post" action="{{AppSubUrl}}/user/settings/mail/messages/{{$m.ID}}/read" class="ignore-dirty" data-mail-read="{{$m.ID}}">
+				{{.CsrfTokenHtml}}
+				<input type="hidden" name="account_id" value="{{.MailFilter.AccountID}}">
+				<input type="hidden" name="folder" value="{{.MailFilter.Direction}}">
+				<input type="hidden" name="q" value="{{.MailFilter.Query}}">
+				<input type="hidden" name="page" value="{{.MailFilter.Page}}">
+				{{if .MailFilter.Unread}}<input type="hidden" name="unread" value="true">{{end}}
+				<input type="hidden" name="read" value="{{if $m.IsRead}}false{{else}}true{{end}}">
+				<button type="submit" class="ui small basic button">{{if $m.IsRead}}标记未读{{else}}标记已读{{end}}</button>
+			</form>
+		{{end}}
+	</div>
+	<section class="odm-mail-reader-body" aria-label="邮件正文">
+		{{if $m.HTMLBody}}
+			<p class="help">外部图片已屏蔽，内嵌图片仅自己可见。</p>
+			<iframe class="odm-mail-frame" title="邮件 HTML 正文" sandbox="allow-same-origin" referrerpolicy="no-referrer" src="{{AppSubUrl}}/user/settings/mail/messages/{{$m.ID}}/html"></iframe>
+			<details><summary>查看纯文本</summary><pre>{{$m.TextBody}}</pre></details>
+		{{else}}<pre>{{$m.TextBody}}</pre>{{end}}
+	</section>
+	<section class="odm-mail-reader-attachments" aria-label="邮件附件">
+		<h3>附件（{{len .MailAttachments}}）</h3>
+		{{range .MailAttachments}}
+			<p><a href="{{AppSubUrl}}/user/settings/mail/messages/{{$m.ID}}/attachments/{{.ID}}">{{.Name}}</a> · {{.Size}} 字节{{if .IsInline}} · 内嵌附件{{end}}</p>
+		{{else}}<p class="help">无附件。</p>{{end}}
+	</section>
+</article>

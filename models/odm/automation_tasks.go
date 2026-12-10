@@ -7,23 +7,19 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"time"
 
 	system_model "gitea.dev/models/system"
 )
 
 const (
-	AutomationMailWorkItems = "mail_work_items"
 	AutomationProjectReview = "project_review"
 
-	mailWorkItemsSinceKey = "odm.automation.mail_work_items.since"
 	projectReviewEnabledKey = "odm.automation.project_review.enabled"
 )
 
 type AutomationTasks struct {
-	MailWorkItemsSince time.Time
-	ProjectReview      bool
-	AIEnabled          bool
+	ProjectReview bool
+	AIEnabled     bool
 }
 
 func GetAutomationTasks(ctx context.Context) (AutomationTasks, error) {
@@ -31,12 +27,6 @@ func GetAutomationTasks(ctx context.Context) (AutomationTasks, error) {
 	_, settings, err := system_model.GetAllSettings(ctx)
 	if err != nil {
 		return tasks, err
-	}
-	if raw := settings[mailWorkItemsSinceKey]; raw != "" {
-		tasks.MailWorkItemsSince, err = time.Parse(time.RFC3339Nano, raw)
-		if err != nil {
-			return tasks, errors.New("邮件自动化的启用时间无效")
-		}
 	}
 	tasks.AIEnabled = settings[aiEnabledKey] == "true"
 	if value, exists := settings[projectReviewEnabledKey]; exists {
@@ -55,19 +45,6 @@ func GetAutomationTasks(ctx context.Context) (AutomationTasks, error) {
 
 func SaveAutomationTask(ctx context.Context, task string, enabled bool) error {
 	switch task {
-	case AutomationMailWorkItems:
-		value := ""
-		if enabled {
-			current, err := GetAutomationTasks(ctx)
-			if err != nil {
-				return err
-			}
-			if !current.MailWorkItemsSince.IsZero() {
-				return nil
-			}
-			value = time.Now().UTC().Format(time.RFC3339Nano)
-		}
-		return system_model.SetSettings(ctx, map[string]string{mailWorkItemsSinceKey: value})
 	case AutomationProjectReview:
 		value := "false"
 		if enabled {

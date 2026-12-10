@@ -1,0 +1,69 @@
+<div id="mail-workspace" data-mail-url="{{.MailCurrentURL}}" class="odm-mail-workspace{{if .MailMessage}} odm-mail-workspace-reading{{end}}">
+	<aside class="odm-mail-workspace-accounts" aria-label="邮箱与文件夹">
+		<h1>邮件</h1>
+		<a class="ui primary button" href="{{.MailComposeURL}}">撰写邮件</a>
+		<nav class="odm-mail-workspace-nav" aria-label="文件夹">
+			<a href="{{.MailInboxURL}}" data-mail-nav{{if eq .MailFilter.Direction "in"}} aria-current="page"{{end}}>收件箱</a>
+			<a href="{{.MailSentURL}}" data-mail-nav{{if eq .MailFilter.Direction "out"}} aria-current="page"{{end}}>已发送</a>
+		</nav>
+		<h2>邮箱</h2>
+		<nav class="odm-mail-workspace-nav" aria-label="邮箱">
+			<a href="{{.MailAllAccountsURL}}" data-mail-nav{{if not .MailFilter.AccountID}} aria-current="true"{{end}}>全部邮箱</a>
+			{{range .MailWorkspaceAccounts}}
+				<a href="{{.URL}}" title="{{.Address}}" data-mail-nav{{if eq .ID $.MailFilter.AccountID}} aria-current="true"{{end}}>{{.Name}}<small>{{.Address}}</small></a>
+			{{end}}
+		</nav>
+		{{if eq .MailFilter.Direction "in"}}
+			{{range .MailAccounts}}
+				{{if and .IMAPEnabled (or (not $.MailFilter.AccountID) (eq $.MailFilter.AccountID .ID))}}
+					<form method="post" action="{{AppSubUrl}}/user/settings/mail/receive" class="ignore-dirty">
+						{{$.CsrfTokenHtml}}
+						<input type="hidden" name="account_id" value="{{.ID}}">
+						<button type="submit" class="ui small basic button">收取 {{.Name}}</button>
+					</form>
+				{{end}}
+			{{end}}
+		{{end}}
+		<nav class="odm-mail-workspace-nav" aria-label="设置与日志">
+			<a href="{{AppSubUrl}}/user/settings/mail/accounts">邮箱设置</a>
+			<a href="{{AppSubUrl}}/user/settings/mail/run-logs">历史运行日志</a>
+		</nav>
+	</aside>
+	<section class="odm-mail-workspace-list" aria-labelledby="mail-list-heading">
+		<div class="odm-mail-workspace-list-head">
+			<header class="odm-mail-head">
+				<h2 id="mail-list-heading" tabindex="-1">{{if eq .MailFilter.Direction "out"}}已发送{{else}}收件箱{{end}}</h2>
+				<span class="help">{{.MailTotal}} 封</span>
+			</header>
+			<form method="get" action="{{AppSubUrl}}/user/settings/mail" class="ui form ignore-dirty" data-mail-search role="search">
+				{{if .MailFilter.AccountID}}<input type="hidden" name="account_id" value="{{.MailFilter.AccountID}}">{{end}}
+				<input type="hidden" name="folder" value="{{.MailFilter.Direction}}">
+				<input name="q" value="{{.MailFilter.Query}}" maxlength="200" placeholder="主题、地址或正文" aria-label="搜索邮件">
+				<div class="odm-mail-actions">
+					{{if eq .MailFilter.Direction "in"}}
+						<label class="checkbox-label"><input type="checkbox" name="unread" value="true"{{if .MailFilter.Unread}} checked{{end}}>仅未读</label>
+					{{end}}
+					<button type="submit" class="ui small button">搜索</button>
+					{{if or .MailFilter.Query .MailFilter.Unread}}<a class="ui small basic button" href="{{.MailClearURL}}" data-mail-nav>清除</a>{{end}}
+					<a class="ui small basic button" href="{{.MailCurrentURL}}" data-mail-nav>刷新</a>
+				</div>
+			</form>
+		</div>
+		{{template "user/settings/mail_rows" .}}
+		<div class="odm-mail-pager">
+			<span>第 {{.MailFilter.Page}} 页</span>
+			<div class="odm-mail-actions">
+				{{if .MailPrevious}}<a class="ui small button" href="{{.MailPrevious}}" data-mail-nav>上一页</a>{{end}}
+				{{if .MailNext}}<a class="ui small button" href="{{.MailNext}}" data-mail-nav>下一页</a>{{end}}
+			</div>
+		</div>
+	</section>
+	<section class="odm-mail-workspace-reader" aria-label="邮件阅读区">
+		{{if .MailMessage}}
+			<a href="{{.MailListURL}}" class="ui small basic button odm-mail-workspace-back" data-mail-nav>返回列表</a>
+			{{template "user/settings/mail_detail" .}}
+		{{else}}
+			<div class="odm-mail-empty">选择一封邮件查看正文和附件。</div>
+		{{end}}
+	</section>
+</div>

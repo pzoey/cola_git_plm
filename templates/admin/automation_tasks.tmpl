@@ -8,21 +8,6 @@
  <div class="ui warning message">站点 AI 服务尚未开启。<a href="{{AppSubUrl}}/-/admin/config/ai">前往 AI 服务设置</a></div>
  {{end}}
  <section class="ui segment">
-  <h3>邮件自动登记工作事项</h3>
-  <p>新邮件匹配客户和线索，结合已有事项识别新需求，满足条件才创建，并走原审批。</p>
-  <p>全站开关和目标邮箱授权都要开启。关闭不会取消邮箱授权，不影响收件；重新开启不补跑暂停期间的邮件。</p>
-  <div class="ui label">{{if $tasks.MailWorkItemsSince.IsZero}}已关闭{{else}}已开启{{end}}</div>
-  <form class="tw-inline-block" method="post" action="{{AppSubUrl}}/-/admin/config/automation-tasks">{{.CsrfTokenHtml}}
-   <input type="hidden" name="task" value="mail_work_items">
-   {{if $tasks.MailWorkItemsSince.IsZero}}
-   <button class="ui small primary button" type="submit" name="enabled" value="true">开启</button>
-   {{else}}
-   <button class="ui small button" type="submit" name="enabled" value="false">关闭</button>
-   {{end}}
-  </form>
-  <a class="ui small basic button" href="{{AppSubUrl}}/user/settings/mail/run-logs">查看我的邮件运行日志</a>
- </section>
- <section class="ui segment">
   <h3>机会点生效后自动评审</h3>
   <p>仅对具备查看权限、且在 AI 服务开通名单中的创建者运行。结果保存在业务事件和 AI 日志，不代替审批，不改阶段。</p>
   <div class="ui label">{{if $tasks.ProjectReview}}已开启{{else}}已关闭{{end}}</div>
