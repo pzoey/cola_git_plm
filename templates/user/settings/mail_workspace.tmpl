@@ -1,4 +1,4 @@
-<div id="mail-workspace" data-mail-url="{{if .MailPageURL}}{{.MailPageURL}}{{else}}{{.MailCurrentURL}}{{end}}" data-mail-compose-url="{{.MailComposeURL}}" class="odm-mail-workspace{{if or .MailMessage .MailDraft}} odm-mail-workspace-reading{{end}}">
+<div id="mail-workspace" data-mail-url="{{if .MailPageURL}}{{.MailPageURL}}{{else}}{{.MailCurrentURL}}{{end}}" data-mail-compose-url="{{.MailComposeURL}}" class="odm-mail-workspace{{if or .MailMessage .MailDraft}} odm-mail-workspace-reading{{end}}{{if .MailReadOnly}} odm-mail-workspace-readonly{{end}}">
 	<aside class="odm-mail-workspace-accounts" aria-label="邮箱与文件夹">
 		{{if .MailMailboxes}}
 			<details class="odm-mail-account-menu odm-mail-mailbox-menu"{{if .MailReadOnly}} open{{end}}>

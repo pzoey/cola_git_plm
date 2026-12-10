@@ -111,6 +111,7 @@
 /* Mail workbench: the approved pane layout uses the full width available within the site shell. */
 .odm-page.odm-mail-workbench-page { max-width: none; padding-inline: 0; background: var(--color-secondary-bg); }
 .odm-mail.odm-mail-workarea { width: auto; max-width: none; margin-inline: clamp(12px, 1.4vw, 26px); }
+.odm-mail-workarea:has(.odm-mail-workspace-readonly) .odm-mail-page-head .odm-mail-head-compose { display: none; }
 .odm-mail .odm-mail-page-head { display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding: 11px 0 14px; }
 .odm-mail .odm-mail-page-head h1 { margin: 0; font-size: calc(25 * var(--odm-px, 1px)); line-height: 1.2; }
 .odm-mail .odm-mail-page-head p { margin: 4px 0 0; color: var(--color-text-light); font-size: calc(13 * var(--odm-px, 1px)); }

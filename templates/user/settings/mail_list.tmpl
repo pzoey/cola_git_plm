@@ -6,7 +6,8 @@
 		<p class="odm-mail-notice" id="mail-workspace-status" role="status" hidden></p>
 		<header class="odm-mail-page-head">
 			<div><h1>邮件工作台</h1><p>收发客户邮件，在原信上关联线索、核对需求。</p></div>
-			{{if not .MailReadOnly}}<a class="ui small primary button" href="{{.MailComposeURL}}" data-mail-compose>{{svg "octicon-plus" 16}} 撰写邮件</a>{{end}}
+			{{/* 始终输出，浏览他人邮箱（工作区带 odm-mail-workspace-readonly）时由 mail_styles 的 :has 规则隐藏；工作区内切换邮箱只替换 #mail-workspace，按钮随之显隐，无需改前端脚本。 */}}
+			<a class="ui small primary button odm-mail-head-compose" href="{{.MailComposeURL}}" data-mail-compose>{{svg "octicon-plus" 16}} 撰写邮件</a>
 		</header>
 		{{template "user/settings/mail_workspace" .}}
 		<dialog class="odm-mail-lead-dialog odm-mail-dialog odm-mail-settings-dialog" aria-labelledby="mail-settings-heading" data-mail-settings-dialog></dialog>
