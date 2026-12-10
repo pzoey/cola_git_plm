@@ -31,14 +31,32 @@ func Draft(ctx context.Context, userID, id int64) (*mail_model.Draft, error) {
 	return row, nil
 }
 
-func Drafts(ctx context.Context, userID int64, page int) ([]*mail_model.Draft, bool, error) {
+func Drafts(ctx context.Context, userID int64, opts ListOptions) ([]*mail_model.Draft, bool, error) {
 	if userID <= 0 {
 		return nil, false, ErrNotFound
 	}
 	var rows []*mail_model.Draft
-	err := db.GetEngine(ctx).Where("user_id = ?", userID).
-		Omit("body", "in_reply_to").Desc("updated_at", "id").Limit(21, (page-1)*20).Find(&rows)
+	query := db.GetEngine(ctx).Where("user_id = ?", userID)
+	if opts.AccountID > 0 {
+		query = query.And("account_id = ?", opts.AccountID)
+	}
+	if opts.Query != "" {
+		needle := "%" + mailLikeLiteral.Replace(opts.Query) + "%"
+		query = query.And("(subject LIKE ? ESCAPE '!' OR to_addresses LIKE ? ESCAPE '!')", needle, needle)
+	}
+	err := query.Omit("body", "in_reply_to").Desc("updated_at", "id").Limit(21, (max(1, opts.Page)-1)*20).Find(&rows)
 	return rows[:min(len(rows), 20)], len(rows) > 20, err
+}
+
+// LatestReplyDraft finds a saved reply for the owned source message.
+func LatestReplyDraft(ctx context.Context, m *mail_model.Message) int64 {
+	row := new(mail_model.Draft)
+	ok, err := db.GetEngine(ctx).Where("user_id = ? AND account_id = ? AND reply_message_id = ?", m.UserID, m.AccountID, m.ID).
+		Cols("id").Desc("updated_at", "id").Get(row)
+	if err != nil || !ok {
+		return 0
+	}
+	return row.ID
 }
 
 func DraftFiles(ctx context.Context, userID, id int64) ([]*mail_model.DraftFile, error) {

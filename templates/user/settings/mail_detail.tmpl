@@ -1,47 +1,73 @@
 {{$m := .MailMessage}}
-<article>
-	<header class="odm-mail-head">
-		<h2 class="odm-mail-subject" id="mail-reader-heading" tabindex="-1">{{if $m.Subject}}{{$m.Subject}}{{else}}（无主题）{{end}}</h2>
-		{{if eq $m.Direction "out"}}{{template "user/settings/mail_status" $m.Status}}{{end}}
-	</header>
-	<dl class="odm-mail-meta">
-		<dt>发件人</dt><dd>{{$m.FromAddress}}</dd>
-		<dt>收件人</dt><dd>{{$m.ToAddresses}}</dd>
-		{{if $m.CcAddresses}}<dt>抄送</dt><dd>{{$m.CcAddresses}}</dd>{{end}}
-		<dt>发送时间</dt><dd>{{if $m.SentAt.IsZero}}—{{else}}{{$m.SentAt.Format "2006-01-02 15:04 MST"}}{{end}}</dd>
-		{{if eq $m.Direction "in"}}<dt>收取时间</dt><dd>{{$m.ReceivedAt.Format "2006-01-02 15:04 MST"}}</dd>{{end}}
-	</dl>
-	{{if $m.ErrorMessage}}<p class="odm-mail-error" role="alert">{{$m.ErrorMessage}}</p>{{end}}
-	<div class="odm-mail-actions odm-mail-reader-actions">
-		<a class="ui small button" href="{{AppSubUrl}}/user/settings/mail/compose?source_id={{$m.ID}}&amp;mode=reply">回复</a>
-		<a class="ui small button" href="{{AppSubUrl}}/user/settings/mail/compose?source_id={{$m.ID}}&amp;mode=reply-all">全部回复</a>
-		<a class="ui small button" href="{{AppSubUrl}}/user/settings/mail/compose?source_id={{$m.ID}}&amp;mode=forward">转发</a>
-		{{if eq $m.Direction "in"}}
-			<form method="post" action="{{AppSubUrl}}/user/settings/mail/messages/{{$m.ID}}/read" class="ignore-dirty" data-mail-read="{{$m.ID}}">
-				{{.CsrfTokenHtml}}
-				<input type="hidden" name="account_id" value="{{.MailFilter.AccountID}}">
-				<input type="hidden" name="folder" value="{{.MailFilter.Direction}}">
-				<input type="hidden" name="q" value="{{.MailFilter.Query}}">
-				<input type="hidden" name="page" value="{{.MailFilter.Page}}">
-				{{if .MailFilter.Unread}}<input type="hidden" name="unread" value="true">{{end}}
-				<input type="hidden" name="read" value="{{if $m.IsRead}}false{{else}}true{{end}}">
-				<button type="submit" class="ui small basic button">{{if $m.IsRead}}标记未读{{else}}标记已读{{end}}</button>
-			</form>
-		{{end}}
-	</div>
-	{{if and $.MenuNav ($.MenuNav.HasPerm "odm:mail:organize")}}
-		<form method="post" action="{{AppSubUrl}}/user/settings/mail/messages/{{$m.ID}}/organize" class="odm-mail-actions ignore-dirty" aria-label="本地邮件整理">
-			{{.CsrfTokenHtml}}
-			{{template "user/settings/mail_view_fields" .}}
-			<button type="submit" name="mail_op" value="{{if $m.Starred}}unstar{{else}}star{{end}}" class="ui small basic button">{{if $m.Starred}}取消星标{{else}}加星标{{end}}</button>
-			{{if $m.Trashed}}
-				<button type="submit" name="mail_op" value="restore" class="ui small basic button">从废纸篓恢复</button>
-			{{else}}
-				<button type="submit" name="mail_op" value="{{if $m.Archived}}unarchive{{else}}archive{{end}}" class="ui small basic button">{{if $m.Archived}}取消归档{{else}}归档{{end}}</button>
-				<button type="submit" name="mail_op" value="trash" class="ui small basic button">移入废纸篓</button>
-			{{end}}
-		</form>
-	{{end}}
+<article class="odm-mail-reader">
+	<div class="odm-mail-reader-head">
+		<div class="odm-mail-reader-toolbar">
+			<div class="odm-mail-actions">
+				<span class="odm-mail-mailbox">{{.MailFolderName}}</span>
+				{{if eq $m.Direction "in"}}<span class="ui mini label" data-mail-reader-unread{{if $m.IsRead}} hidden{{end}}>未读</span>{{end}}
+			</div>
+			<div class="odm-mail-actions">
+				{{if .MailResumeReplyURL}}
+					<a class="ui small primary button" href="{{.MailResumeReplyURL}}" data-mail-compose>继续回复草稿</a>
+				{{else}}
+					<a class="ui small primary button" href="{{.MailReplyURL}}" data-mail-compose>回复</a>
+				{{end}}
+				{{if and .MailReaderAIEnabled .MailReaderAIHasText ($.MenuNav.HasPerm "odm:mail:ai-read")}}
+					<button type="button" class="ui small basic button" data-mail-ai-open>AI 结果</button>
+				{{end}}
+				<details class="odm-mail-overflow">
+					<summary class="ui small basic button">更多</summary>
+					<div class="odm-mail-overflow-actions">
+						{{if .MailResumeReplyURL}}<a class="ui small basic button" href="{{.MailReplyURL}}" data-mail-compose>另写回复</a>{{end}}
+						<a class="ui small basic button" href="{{.MailReplyAllURL}}" data-mail-compose>全部回复</a>
+						<a class="ui small basic button" href="{{.MailForwardURL}}" data-mail-compose>转发</a>
+						{{if eq $m.Direction "in"}}
+							<form method="post" action="{{AppSubUrl}}/user/settings/mail/messages/{{$m.ID}}/read" class="ignore-dirty" data-mail-read="{{$m.ID}}">
+								{{.CsrfTokenHtml}}
+								<input type="hidden" name="account_id" value="{{.MailFilter.AccountID}}">
+								<input type="hidden" name="folder" value="{{.MailFilter.Direction}}">
+								<input type="hidden" name="q" value="{{.MailFilter.Query}}">
+								<input type="hidden" name="page" value="{{.MailFilter.Page}}">
+								{{if .MailFilter.Unread}}<input type="hidden" name="unread" value="true">{{end}}
+								<input type="hidden" name="read" value="{{if $m.IsRead}}false{{else}}true{{end}}">
+								<button type="submit" class="ui small basic button">{{if $m.IsRead}}标记未读{{else}}标记已读{{end}}</button>
+							</form>
+						{{end}}
+					{{if and $.MenuNav ($.MenuNav.HasPerm "odm:mail:organize")}}
+						<form method="post" action="{{AppSubUrl}}/user/settings/mail/messages/{{$m.ID}}/organize" class="odm-mail-actions ignore-dirty" aria-label="本地邮件整理">
+							{{.CsrfTokenHtml}}
+							{{template "user/settings/mail_view_fields" .}}
+							<button type="submit" name="mail_op" value="{{if $m.Starred}}unstar{{else}}star{{end}}" class="ui small basic button">{{if $m.Starred}}取消星标{{else}}加星标{{end}}</button>
+							{{if $m.Trashed}}
+								<button type="submit" name="mail_op" value="restore" class="ui small basic button">从废纸篓恢复</button>
+							{{else}}
+								<button type="submit" name="mail_op" value="{{if $m.Archived}}unarchive{{else}}archive{{end}}" class="ui small basic button">{{if $m.Archived}}取消归档{{else}}归档{{end}}</button>
+								<button type="submit" name="mail_op" value="trash" class="ui small basic button">移入废纸篓</button>
+							{{end}}
+						</form>
+					{{end}}
+					</div>
+				</details>
+			</div>
+		</div>
+		<header class="odm-mail-head">
+			<h2 class="odm-mail-subject" id="mail-reader-heading" tabindex="-1">{{if $m.Subject}}{{$m.Subject}}{{else}}（无主题）{{end}}</h2>
+			{{if eq $m.Direction "out"}}{{template "user/settings/mail_status" $m.Status}}{{end}}
+		</header>
+		<div class="odm-mail-read-meta">
+			<strong>{{$m.FromAddress}}</strong>
+			{{if $m.SentAt.IsZero}}{{if eq $m.Direction "in"}}<time>{{$m.ReceivedAt.Format "01-02 15:04"}}</time>{{end}}{{else}}<time>{{$m.SentAt.Format "01-02 15:04"}}</time>{{end}}
+			{{if .MailAttachments}}<a href="#mail-reader-files">{{svg "octicon-paperclip" 16}} {{len .MailAttachments}} 个附件</a>{{end}}
+			<details class="odm-mail-read-addresses"><summary>邮件详情</summary>
+				<dl class="odm-mail-meta">
+					<dt>收件人</dt><dd>{{$m.ToAddresses}}</dd>
+					{{if $m.CcAddresses}}<dt>抄送</dt><dd>{{$m.CcAddresses}}</dd>{{end}}
+				</dl>
+			</details>
+		</div>
+		{{if $m.ErrorMessage}}<p class="odm-mail-error" role="alert">{{$m.ErrorMessage}}</p>{{end}}
+		{{if .MailBusiness}}{{template "user/settings/mail_relations" .}}{{end}}
+		<template data-mail-ai-template>
 	{{if and .MailReaderAIEnabled ($.MenuNav.HasPerm "odm:mail:ai-read")}}
 		{{if .MailReaderAIHasText}}
 			<section aria-label="邮件 AI 阅读工具" class="odm-mail-ai-reader">
@@ -63,6 +89,9 @@
 			<p class="help">这封邮件没有纯文本正文，无法使用 AI 翻译或摘要。</p>
 		{{end}}
 	{{end}}
+		</template>
+	</div>
+	<div class="odm-mail-reader-scroll">
 	<section class="odm-mail-reader-body" aria-label="邮件正文">
 		{{if $m.HTMLBody}}
 			<p class="help">外部图片已屏蔽，内嵌图片仅自己可见。</p>
@@ -70,7 +99,7 @@
 			<details><summary>查看纯文本</summary><pre data-mail-plain-text>{{$m.TextBody}}</pre></details>
 		{{else}}<pre data-mail-plain-text>{{$m.TextBody}}</pre>{{end}}
 	</section>
-	<section class="odm-mail-reader-attachments" aria-label="邮件附件">
+	<section class="odm-mail-reader-attachments" id="mail-reader-files" aria-label="邮件附件">
 		<h3>附件（{{len .MailAttachments}}）</h3>
 		{{range .MailAttachments}}
 			<p><a href="{{AppSubUrl}}/user/settings/mail/messages/{{$m.ID}}/attachments/{{.ID}}">{{.Name}}</a> · {{.Size}} 字节{{if .IsInline}} · 内嵌附件{{end}}</p>
@@ -88,5 +117,5 @@
 			</ul>
 		</section>
 	{{end}}
-{{if .MailBusiness}}{{template "user/settings/mail_relations" .}}{{end}}
+	</div>
 </article>

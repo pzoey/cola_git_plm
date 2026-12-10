@@ -1,7 +1,8 @@
 {{$m := .MailMessage}}
 {{$v := .MailBusiness}}
-<section class="odm-mail-reader-attachments" aria-labelledby="mail-contact-heading">
-	<h3 id="mail-contact-heading">客户联系人</h3>
+<div class="odm-mail-business-bar">
+<section class="odm-mail-business-item" aria-labelledby="mail-contact-heading">
+	<strong id="mail-contact-heading">客户</strong>
 	<p><span class="ui label">{{if $v.Matched}}已匹配{{else}}未匹配{{end}}</span>
 		{{if $v.Contact}}<strong>{{$v.Contact.Name}}</strong> · {{$v.Customer.CustomerName}}{{end}}
 	</p>
@@ -18,13 +19,22 @@
 	{{end}}
 </section>
 {{if and $v.Matched $v.Customer ($.MenuNav.Can "lead")}}
-	<section class="odm-mail-reader-attachments" aria-labelledby="mail-linked-leads-heading">
+	<section class="odm-mail-business-item" aria-labelledby="mail-linked-leads-heading">
 		<header class="odm-mail-head">
-			<h3 id="mail-linked-leads-heading">关联线索</h3>
+			<strong id="mail-linked-leads-heading">关联线索</strong>
 			{{if and .MailLeadPickerOpenURL ($.MenuNav.HasPerm "odm:mail:lead-link")}}
 				<a class="ui small button" href="{{.MailLeadPickerOpenURL}}" aria-haspopup="dialog" data-mail-nav>添加关联</a>
 			{{end}}
 		</header>
+		{{if eq (len $v.LeadLinks) 1}}
+			{{range $v.LeadLinks}}
+				<a class="ui mini label" href="{{AppSubUrl}}/odm/leads/{{.ID}}">{{.Name}}</a>
+				{{if and $.MailCaptureLinks ($.MenuNav.HasPerm "odm:mail:lead-capture")}}{{with index $.MailCaptureLinks .ID}}
+					<a class="ui small basic button" href="{{.}}" aria-haspopup="dialog" data-mail-nav data-mail-capture-open>归入线索</a>
+				{{end}}{{end}}
+			{{end}}
+		{{end}}
+		{{if $v.LeadLinks}}<details class="odm-mail-business-links"><summary>已关联 {{len $v.LeadLinks}} 条</summary>
 		<ul class="odm-mail-lead-links">
 			{{range $v.LeadLinks}}
 				<li>
@@ -44,10 +54,11 @@
 					{{end}}
 					</div>
 				</li>
-			{{else}}<li class="help">尚未关联线索。</li>{{end}}
-		</ul>
+			{{end}}
+		</ul></details>{{else}}<span class="help">未关联</span>{{end}}
 	</section>
 {{end}}
+</div>
 {{if and .MailLeadPicker ($.MenuNav.HasPerm "odm:mail:lead-link")}}
 	<dialog open class="odm-mail-lead-dialog" aria-labelledby="mail-lead-dialog-title" data-mail-lead-picker>
 		<header class="odm-mail-head">

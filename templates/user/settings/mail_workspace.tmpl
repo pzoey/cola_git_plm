@@ -1,18 +1,21 @@
-<div id="mail-workspace" data-mail-url="{{if .MailPageURL}}{{.MailPageURL}}{{else}}{{.MailCurrentURL}}{{end}}" class="odm-mail-workspace{{if .MailMessage}} odm-mail-workspace-reading{{end}}">
+<div id="mail-workspace" data-mail-url="{{if .MailPageURL}}{{.MailPageURL}}{{else}}{{.MailCurrentURL}}{{end}}" data-mail-compose-url="{{.MailComposeURL}}" class="odm-mail-workspace{{if or .MailMessage .MailDraft}} odm-mail-workspace-reading{{end}}">
 	<aside class="odm-mail-workspace-accounts" aria-label="邮箱与文件夹">
-		<h1>邮件</h1>
-		<a class="ui primary button" href="{{.MailComposeURL}}">撰写邮件</a>
-		<nav class="odm-mail-workspace-nav" aria-label="文件夹">
+		<div class="odm-mail-folder-title">{{svg "octicon-mail" 16}} <strong>我的邮箱</strong></div>
+		<details class="odm-mail-account-menu">
+			<summary>切换邮箱</summary>
+			<nav class="odm-mail-workspace-nav" aria-label="邮箱">
+				<a href="{{.MailAllAccountsURL}}" data-mail-nav{{if not .MailFilter.AccountID}} aria-current="true"{{end}}>全部邮箱</a>
+				{{range .MailWorkspaceAccounts}}
+					<a href="{{.URL}}" title="{{.Address}}" data-mail-nav{{if eq .ID $.MailFilter.AccountID}} aria-current="true"{{end}}>{{.Name}}<small>{{.Address}}</small></a>
+				{{end}}
+			</nav>
+		</details>
+		<nav class="odm-mail-workspace-nav odm-mail-folders" aria-label="文件夹">
 			{{range .MailFolders}}
-				<a href="{{.URL}}" data-mail-nav{{if eq .Code $.MailFilter.Direction}} aria-current="page"{{end}}>{{.Label}}</a>
-			{{end}}
-			<a href="{{AppSubUrl}}/user/settings/mail/drafts">草稿</a>
-		</nav>
-		<h2>邮箱</h2>
-		<nav class="odm-mail-workspace-nav" aria-label="邮箱">
-			<a href="{{.MailAllAccountsURL}}" data-mail-nav{{if not .MailFilter.AccountID}} aria-current="true"{{end}}>全部邮箱</a>
-			{{range .MailWorkspaceAccounts}}
-				<a href="{{.URL}}" title="{{.Address}}" data-mail-nav{{if eq .ID $.MailFilter.AccountID}} aria-current="true"{{end}}>{{.Name}}<small>{{.Address}}</small></a>
+				<a href="{{.URL}}" data-mail-nav{{if eq .Code $.MailFilter.Direction}} aria-current="page"{{end}}>
+					{{if eq .Code "in"}}{{svg "octicon-inbox" 16}}{{else if eq .Code "draft"}}{{svg "octicon-file" 16}}{{else if eq .Code "out"}}{{svg "octicon-paper-airplane" 16}}{{else if eq .Code "starred"}}{{svg "octicon-star" 16}}{{else if eq .Code "archive"}}{{svg "octicon-archive" 16}}{{else}}{{svg "octicon-trash" 16}}{{end}}
+					{{.Label}}
+				</a>
 			{{end}}
 		</nav>
 		{{if eq .MailFilter.Direction "in"}}
@@ -20,14 +23,15 @@
 				{{if and .IMAPEnabled (or (not $.MailFilter.AccountID) (eq $.MailFilter.AccountID .ID))}}
 					<form method="post" action="{{AppSubUrl}}/user/settings/mail/receive" class="ignore-dirty">
 						{{$.CsrfTokenHtml}}
+						<input type="hidden" name="return_to" value="{{$.MailCurrentURL}}">
 						<input type="hidden" name="account_id" value="{{.ID}}">
 						<button type="submit" class="ui small basic button">收取 {{.Name}}</button>
 					</form>
 				{{end}}
 			{{end}}
 		{{end}}
-		<nav class="odm-mail-workspace-nav" aria-label="设置与日志">
-			<a href="{{AppSubUrl}}/user/settings/mail/accounts">邮箱设置</a>
+		<nav class="odm-mail-workspace-nav odm-mail-workspace-settings" aria-label="设置与日志">
+			<a href="{{.MailSettingsURL}}">{{svg "octicon-gear" 16}} 邮箱设置</a>
 			<a href="{{AppSubUrl}}/user/settings/mail/run-logs">历史运行日志</a>
 		</nav>
 	</aside>
@@ -35,12 +39,12 @@
 		<div class="odm-mail-workspace-list-head">
 			<header class="odm-mail-head">
 				<h2 id="mail-list-heading" tabindex="-1">{{.MailFolderName}}</h2>
-				<span class="help">{{.MailTotal}} 封</span>
+				{{if ne .MailFilter.Direction "draft"}}<span class="help">{{.MailTotal}} 封</span>{{end}}
 			</header>
 			<form method="get" action="{{AppSubUrl}}/user/settings/mail" class="ui form ignore-dirty" data-mail-search role="search">
 				{{if .MailFilter.AccountID}}<input type="hidden" name="account_id" value="{{.MailFilter.AccountID}}">{{end}}
 				<input type="hidden" name="folder" value="{{.MailFilter.Direction}}">
-				<input name="q" value="{{.MailFilter.Query}}" maxlength="200" placeholder="主题、地址或正文" aria-label="搜索邮件">
+				<input name="q" value="{{.MailFilter.Query}}" maxlength="200" placeholder="{{if eq .MailFilter.Direction "draft"}}主题或收件人{{else}}主题、地址或正文{{end}}" aria-label="搜索邮件">
 				<div class="odm-mail-actions">
 					{{if eq .MailFilter.Direction "in"}}
 						<label class="checkbox-label"><input type="checkbox" name="unread" value="true"{{if .MailFilter.Unread}} checked{{end}}>仅未读</label>
@@ -51,7 +55,7 @@
 				</div>
 			</form>
 		</div>
-		{{template "user/settings/mail_rows" .}}
+		{{if eq .MailFilter.Direction "draft"}}{{template "user/settings/mail_draft_rows" .}}{{else}}{{template "user/settings/mail_rows" .}}{{end}}
 		<div class="odm-mail-pager">
 			<span>第 {{.MailFilter.Page}} 页</span>
 			<div class="odm-mail-actions">
@@ -61,11 +65,11 @@
 		</div>
 	</section>
 	<section class="odm-mail-workspace-reader" aria-label="邮件阅读区">
-		{{if .MailMessage}}
+		{{if or .MailMessage .MailDraft}}
 			<a href="{{.MailListURL}}" class="ui small basic button odm-mail-workspace-back" data-mail-nav>返回列表</a>
-			{{template "user/settings/mail_detail" .}}
+			{{if .MailDraft}}{{template "user/settings/mail_draft_reader" .}}{{else}}{{template "user/settings/mail_detail" .}}{{end}}
 		{{else}}
-			<div class="odm-mail-empty">选择一封邮件查看正文和附件。</div>
+			<div class="odm-mail-empty">{{if eq .MailFilter.Direction "draft"}}选择草稿继续编辑，或撰写新邮件。{{else}}选择一封邮件查看正文和附件。{{end}}</div>
 		{{end}}
 	</section>
 </div>

@@ -46,6 +46,7 @@ func mailFailure(ctx *context.Context, err error) {
 }
 func MailAccounts(ctx *context.Context) {
 	mailData(ctx, "邮箱设置")
+	ctx.Data["MailReturnURL"] = mailReturnURL(ctx)
 	ctx.Data["PageIsSettingsMailAccounts"] = true
 	accounts, err := mail_service.Accounts(ctx, ctx.Doer.ID)
 	if err != nil {
@@ -80,6 +81,7 @@ func MailAccountSave(ctx *context.Context) {
 		// Validation messages are fixed text produced by the service. Cipher/database
 		// errors use a generic response and passwords are never put into template data.
 		mailData(ctx, "邮箱设置")
+		ctx.Data["MailReturnURL"] = mailReturnURL(ctx)
 		ctx.Data["PageIsSettingsMailAccounts"] = true
 		ctx.Data["MailAccount"] = &in.Account
 		ctx.Data["MailAccounts"], _ = mail_service.Accounts(ctx, ctx.Doer.ID)
@@ -88,7 +90,11 @@ func MailAccountSave(ctx *context.Context) {
 		return
 	}
 	ctx.Flash.Success("邮箱设置已保存；密码不会回显，留空时保留原凭据")
-	ctx.Redirect(mailURL("/accounts?id=" + strconv.FormatInt(a.ID, 10)))
+	dest := mailURL("/accounts?id=" + strconv.FormatInt(a.ID, 10))
+	if back := mailReturnURL(ctx); back != "" {
+		dest = mailURLWithParam(dest, "return_to", back)
+	}
+	ctx.Redirect(dest)
 }
 func MailAccountTest(ctx *context.Context) {
 	id := ctx.PathParamInt64("id")
@@ -111,7 +117,11 @@ func MailAccountTest(ctx *context.Context) {
 	} else {
 		ctx.Flash.Success("连接及认证测试成功")
 	}
-	ctx.Redirect(mailURL("/accounts?id=" + strconv.FormatInt(id, 10)))
+	dest := mailURL("/accounts?id=" + strconv.FormatInt(id, 10))
+	if back := mailReturnURL(ctx); back != "" {
+		dest = mailURLWithParam(dest, "return_to", back)
+	}
+	ctx.Redirect(dest)
 }
 func MailReceive(ctx *context.Context) {
 	id := ctx.FormInt64("account_id")
@@ -129,7 +139,11 @@ func MailReceive(ctx *context.Context) {
 	} else {
 		ctx.Flash.Success(fmt.Sprintf("收件完成，新增 %d 封邮件", n))
 	}
-	ctx.Redirect(mailURL("?account_id=" + strconv.FormatInt(id, 10)))
+	dest := mailReturnURL(ctx)
+	if dest == "" {
+		dest = mailURL("?account_id=" + strconv.FormatInt(id, 10))
+	}
+	ctx.Redirect(dest)
 }
 func MailHTML(ctx *context.Context) {
 	id := ctx.PathParamInt64("id")
@@ -214,7 +228,19 @@ func mailRenderCompose(ctx *context.Context, in *mail_service.ComposeInput, stat
 	ctx.Data["MailAccounts"] = accounts
 	ctx.Data["MailCompose"] = in
 	in.Files = nil // Never pass uploaded file bytes to a template.
-	ctx.HTML(status, templates.TplName("user/settings/mail_compose"))
+	returnURL := mailReturnURL(ctx)
+	ctx.Data["MailReturnURL"] = returnURL
+	ctx.Data["MailCancelURL"] = mailURL("")
+	if returnURL != "" {
+		ctx.Data["MailCancelURL"] = returnURL
+	}
+	page := templates.TplName("user/settings/mail_compose")
+	if ctx.Req.Method == http.MethodGet && ctx.Req.Header.Get(mailWorkspaceHeader) == "1" {
+		page = "user/settings/mail_compose_panel"
+	}
+	ctx.Resp.Header().Set("Cache-Control", "private, no-store")
+	ctx.Resp.Header().Add("Vary", mailWorkspaceHeader)
+	ctx.HTML(status, page)
 }
 
 func MailCompose(ctx *context.Context) {

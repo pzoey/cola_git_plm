@@ -1,0 +1,37 @@
+<div data-mail-compose-content>
+	<header class="odm-mail-head odm-mail-compose-title">
+		<h2 id="mail-compose-heading">{{if .MailCompose.ReplyMessageID}}回复邮件{{else if .MailCompose.ForwardMessageID}}转发邮件{{else}}撰写邮件{{end}}</h2>
+		<a class="ui small basic button" href="{{.MailCancelURL}}" data-mail-compose-close>返回邮件</a>
+	</header>
+{{if .MailError}}<div class="ui negative message" role="alert">{{.MailError}}</div>{{end}}
+{{$m := .MailCompose}}
+<form data-global-init="initPersonalMailSend" class="ui form odm-mail-card" method="post" enctype="multipart/form-data" action="{{AppSubUrl}}/user/settings/mail/send">
+{{.CsrfTokenHtml}}
+{{if .MailReturnURL}}<input type="hidden" name="return_to" value="{{.MailReturnURL}}">{{end}}
+<input type="hidden" name="draft_id" value="{{$m.DraftID}}"><input type="hidden" name="draft_revision" value="{{$m.DraftRevision}}">
+<input type="hidden" name="reply_message_id" value="{{$m.ReplyMessageID}}">
+<input type="hidden" name="token" value="{{$m.Token}}"><input type="hidden" name="in_reply_to" value="{{$m.InReplyTo}}"><input type="hidden" name="forward_message_id" value="{{$m.ForwardMessageID}}">
+<div class="required field"><label for="mail-from">发件邮箱</label><select name="account_id" id="mail-from" required>{{range .MailAccounts}}{{if or (and $m.DraftID (eq $m.AccountID .ID)) (and (not $m.DraftID) .SMTPEnabled)}}<option value="{{.ID}}" {{if eq $m.AccountID .ID}}selected{{end}}>{{.Name}} · {{.Address}}</option>{{end}}{{end}}</select><p class="help">需要先在邮箱设置中启用 SMTP，并保存发件授权码。</p></div>
+<div class="required field"><label for="mail-to">收件人</label><input id="mail-to" name="to" value="{{$m.To}}" required placeholder="name@example.com，多个地址用英文逗号分隔"></div>
+<div class="field"><label for="mail-cc">抄送</label><input id="mail-cc" name="cc" value="{{$m.Cc}}"></div>
+<div class="required field"><label for="mail-subject">主题</label><input id="mail-subject" name="subject" value="{{$m.Subject}}" required maxlength="998"></div>
+{{if .MailCanAIReply}}
+<section class="odm-mail-demand" data-mail-reply-ai="{{AppSubUrl}}/user/settings/mail/messages/{{$m.ReplyMessageID}}/ai/reply-draft">
+	<label for="mail-reply-points">给 AI 的回复要点（可选）</label>
+	<textarea id="mail-reply-points" rows="3" maxlength="1200" aria-describedby="mail-reply-notice"></textarea>
+	<p class="help" id="mail-reply-notice">点击后仅将原邮件主题、纯文本正文前段及你填写的要点交给站点配置的 AI，不传附件。生成后由你决定是否插入正文。</p>
+	<button type="button" class="ui small basic button" data-mail-reply-generate>拟写回复</button>
+	<p class="help" data-mail-reply-status role="status"></p>
+	<div data-mail-reply-preview hidden><pre data-mail-reply-text></pre><button type="button" class="ui small button" data-mail-reply-apply>插入正文</button></div>
+</section>
+{{end}}
+{{if .MailRichTextEnabled}}<label class="checkbox-label"><input name="rich_text" type="checkbox" value="true"{{if $m.RichText}} checked{{end}}>使用 Markdown 排版（支持粗体、列表和链接）</label>{{end}}
+<div class="field"><label for="mail-body">正文</label><textarea id="mail-body" name="body" rows="14">{{$m.Body}}</textarea></div>
+<div class="field"><label for="mail-files">附件</label><input id="mail-files" type="file" name="attachments" multiple><p class="help">每封最多 20 个收件及抄送地址、{{.MailUploadMaxFiles}} 个新上传附件；{{if ge .MailUploadMaxSize 0}}单附件受系统 {{.MailUploadMaxSize}} MiB 限制，{{end}}邮件编码后总大小不超过 25 MiB。</p></div>
+{{if .MailDraftFiles}}<fieldset class="odm-mail-capture-files"><legend>已保存的草稿附件（勾选即移除）</legend>
+	{{range .MailDraftFiles}}<label class="checkbox-label"><input type="checkbox" name="remove_draft_file" value="{{.ID}}">{{.Name}}（{{.Size}} 字节）</label>{{end}}
+</fieldset>{{end}}
+{{if .ForwardAttachments}}<p class="help">以下原邮件附件将一并转发：{{range .ForwardAttachments}} {{.Name}}（{{.Size}} 字节）{{end}}</p>{{end}}
+<div class="odm-mail-actions"><button class="ui primary button" type="submit" data-mail-send>发送邮件</button>{{if and .MailCanDraft ($.MenuNav.HasPerm "odm:mail:draft")}}<button class="ui button" type="submit" formaction="{{AppSubUrl}}/user/settings/mail/drafts" formnovalidate data-mail-save-draft>保存草稿</button>{{end}}<a class="ui button" href="{{.MailCancelURL}}" data-mail-compose-close>取消</a></div>
+<p class="help">点击后请等待发送结果；重复提交同一表单不会重复发送。“已发送”表示 SMTP 服务器已接收，不代表收件方已阅读。</p>
+</form></div>

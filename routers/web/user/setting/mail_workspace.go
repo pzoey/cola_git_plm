@@ -18,6 +18,46 @@ import (
 )
 
 const mailWorkspaceHeader = "X-ColaFlow-Mail-Workspace"
+const mailDraftFolder = "draft"
+
+func normalizeMailWorkspaceFolder(folder string) string {
+	if folder == mailDraftFolder {
+		return mailDraftFolder
+	}
+	return mail_service.NormalizeFolder(folder)
+}
+
+func mailURLWithParam(raw, key, value string) string {
+	u, _ := url.Parse(raw) // All callers pass a URL constructed by this package.
+	q := u.Query()
+	q.Set(key, value)
+	u.RawQuery = q.Encode()
+	return u.String()
+}
+
+// Only an internal workspace URL may be used after submitting a compose form.
+func mailReturnURL(ctx *context.Context) string {
+	u, err := url.Parse(ctx.FormString("return_to"))
+	if err != nil || u.IsAbs() || u.Host != "" || u.Path != mailURL("") || u.Opaque != "" || u.Fragment != "" {
+		return ""
+	}
+	// Rebuild from known fields, never trust a target supplied by a form.
+	q := u.Query()
+	number := func(key string) int64 {
+		n, _ := strconv.ParseInt(q.Get(key), 10, 64)
+		return max(0, n)
+	}
+	folder := normalizeMailWorkspaceFolder(q.Get("folder"))
+	query := []rune(strings.TrimSpace(q.Get("q")))
+	opts := mail_service.ListOptions{
+		AccountID: number("account_id"), Direction: folder, Query: string(query[:min(len(query), 200)]),
+		Unread: folder == "in" && q.Get("unread") == "true", Page: int(min(100000, max(1, number("page")))),
+	}
+	if folder == mailDraftFolder && number("draft_id") > 0 {
+		return mailURLWithParam(mailWorkspaceURL(opts, 0), "draft_id", strconv.FormatInt(number("draft_id"), 10))
+	}
+	return mailWorkspaceURL(opts, number("message_id"))
+}
 
 type mailWorkspaceRow struct {
 	mail_service.MessageRow
@@ -39,7 +79,7 @@ type mailWorkspaceAccount struct {
 }
 
 func mailWorkspaceOptions(ctx *context.Context) mail_service.ListOptions {
-	folder := mail_service.NormalizeFolder(ctx.FormTrim("folder"))
+	folder := normalizeMailWorkspaceFolder(ctx.FormTrim("folder"))
 	query := []rune(ctx.FormTrim("q"))
 	return mail_service.ListOptions{
 		AccountID: max(0, ctx.FormInt64("account_id")),
@@ -55,7 +95,7 @@ func mailWorkspaceURL(opts mail_service.ListOptions, messageID int64) string {
 	if opts.AccountID > 0 {
 		query.Set("account_id", strconv.FormatInt(opts.AccountID, 10))
 	}
-	if folder := mail_service.NormalizeFolder(opts.Direction); folder != "in" {
+	if folder := normalizeMailWorkspaceFolder(opts.Direction); folder != "in" {
 		query.Set("folder", folder)
 	}
 	if opts.Query != "" {
@@ -67,7 +107,9 @@ func mailWorkspaceURL(opts mail_service.ListOptions, messageID int64) string {
 	if opts.Page > 1 {
 		query.Set("page", strconv.Itoa(opts.Page))
 	}
-	if messageID > 0 {
+	if opts.Direction == mailDraftFolder {
+		messageID = 0
+	} else if messageID > 0 {
 		query.Set("message_id", strconv.FormatInt(messageID, 10))
 	}
 	if len(query) == 0 {
@@ -79,6 +121,7 @@ func mailWorkspaceURL(opts mail_service.ListOptions, messageID int64) string {
 func MailList(ctx *context.Context) {
 	mailData(ctx, "邮件")
 	ctx.Resp.Header().Add("Vary", mailWorkspaceHeader)
+	ctx.Resp.Header().Set("Cache-Control", "private, no-store")
 	accounts, err := mail_service.Accounts(ctx, ctx.Doer.ID)
 	if err != nil {
 		ctx.HTTPError(http.StatusInternalServerError, "读取邮箱失败")
@@ -125,6 +168,9 @@ func MailList(ctx *context.Context) {
 			return
 		}
 		ctx.Data["MailMessage"] = m
+		if draftID := mail_service.LatestReplyDraft(ctx, m); draftID > 0 {
+			ctx.Data["MailResumeReplyURL"] = mailURLWithParam(mailURL("/compose?draft_id="+strconv.FormatInt(draftID, 10)), "return_to", mailWorkspaceURL(opts, m.ID))
+		}
 		ctx.Data["MailAttachments"] = attachments
 		if nav, _ := ctx.Data["MenuNav"].(*odm_service.Navigation); nav != nil &&
 			nav.Can("mail") && nav.HasPerm("odm:mail:ai-read") && odm_service.MailReaderAIEnabled(ctx, ctx.Doer) {
@@ -145,30 +191,73 @@ func MailList(ctx *context.Context) {
 		publishMailRelations(ctx, m, opts)
 	}
 
-	rows, total, err := mail_service.Messages(ctx, ctx.Doer.ID, opts)
-	if err != nil {
-		ctx.HTTPError(http.StatusInternalServerError, "读取邮件列表失败")
-		return
-	}
-	rowLinks := make([]mailWorkspaceRow, 0, len(rows))
-	for _, row := range rows {
-		rowLinks = append(rowLinks, mailWorkspaceRow{MessageRow: row, URL: mailWorkspaceURL(opts, row.ID)})
+	currentURL := mailWorkspaceURL(opts, messageID)
+	var total int64
+	var hasNext bool
+	if opts.Direction == mailDraftFolder {
+		drafts, more, err := mail_service.Drafts(ctx, ctx.Doer.ID, opts)
+		if err != nil {
+			ctx.HTTPError(http.StatusInternalServerError, "读取草稿失败")
+			return
+		}
+		ctx.Data["MailDraftRows"] = drafts
+		hasNext = more
+		if draftID := ctx.FormInt64("draft_id"); draftID > 0 {
+			draft, err := mail_service.Draft(ctx, ctx.Doer.ID, draftID)
+			if err != nil || (opts.AccountID > 0 && draft.AccountID != opts.AccountID) {
+				ctx.NotFound()
+				return
+			}
+			ctx.Data["MailDraft"] = draft
+			currentURL = mailURLWithParam(currentURL, "draft_id", strconv.FormatInt(draftID, 10))
+			ctx.Data["MailEditDraftURL"] = mailURLWithParam(mailURL("/compose?draft_id="+strconv.FormatInt(draftID, 10)), "return_to", currentURL)
+			if sourceID := max(draft.ReplyMessageID, draft.ForwardMessageID); sourceID > 0 {
+				if source, err := mail_service.Message(ctx, ctx.Doer.ID, sourceID); err == nil {
+					ctx.Data["MailDraftSourceURL"] = mailWorkspaceURL(mail_service.ListOptions{AccountID: source.AccountID, Direction: mail_service.PrimaryFolder(source)}, source.ID)
+				}
+			}
+		}
+		urls := make(map[int64]string, len(drafts))
+		for _, draft := range drafts {
+			urls[draft.ID] = mailURLWithParam(mailWorkspaceURL(opts, 0), "draft_id", strconv.FormatInt(draft.ID, 10))
+		}
+		ctx.Data["MailDraftURLs"] = urls
+	} else {
+		rows, count, err := mail_service.Messages(ctx, ctx.Doer.ID, opts)
+		if err != nil {
+			ctx.HTTPError(http.StatusInternalServerError, "读取邮件列表失败")
+			return
+		}
+		total = count
+		hasNext = int64(opts.Page)*20 < total
+		rowLinks := make([]mailWorkspaceRow, 0, len(rows))
+		for _, row := range rows {
+			rowLinks = append(rowLinks, mailWorkspaceRow{MessageRow: row, URL: mailWorkspaceURL(opts, row.ID)})
+		}
+		ctx.Data["MailRows"] = rowLinks
 	}
 	ctx.Data["MailAccounts"] = accounts
 	ctx.Data["MailWorkspaceAccounts"] = accountLinks
-	ctx.Data["MailRows"] = rowLinks
 	ctx.Data["MailFilter"] = opts
 	ctx.Data["MailTotal"] = total
 	ctx.Data["MailListURL"] = mailWorkspaceURL(opts, 0)
-	ctx.Data["MailCurrentURL"] = mailWorkspaceURL(opts, messageID)
-	ctx.Data["MailComposeURL"] = mailURL("/compose") // Account context is preserved for new messages.
+	ctx.Data["MailCurrentURL"] = currentURL
+	composeURL := mailURL("/compose")
 	if opts.AccountID > 0 {
-		ctx.Data["MailComposeURL"] = mailURL("/compose?account_id=" + strconv.FormatInt(opts.AccountID, 10))
+		composeURL = mailURLWithParam(composeURL, "account_id", strconv.FormatInt(opts.AccountID, 10))
+	}
+	ctx.Data["MailComposeURL"] = mailURLWithParam(composeURL, "return_to", currentURL)
+	ctx.Data["MailSettingsURL"] = mailURLWithParam(mailURL("/accounts"), "return_to", currentURL)
+	if messageID > 0 {
+		replyURL := mailURLWithParam(mailURL("/compose?source_id="+strconv.FormatInt(messageID, 10)), "return_to", currentURL)
+		ctx.Data["MailReplyURL"] = mailURLWithParam(replyURL, "mode", "reply")
+		ctx.Data["MailReplyAllURL"] = mailURLWithParam(replyURL, "mode", "reply-all")
+		ctx.Data["MailForwardURL"] = mailURLWithParam(replyURL, "mode", "forward")
 	}
 
 	folderFilter := mail_service.ListOptions{AccountID: opts.AccountID}
 	folders := []mailWorkspaceFolder{
-		{Code: "in", Label: "收件箱"}, {Code: "out", Label: "已发送"}, {Code: "starred", Label: "星标"},
+		{Code: "in", Label: "收件箱"}, {Code: mailDraftFolder, Label: "草稿"}, {Code: "out", Label: "已发送"}, {Code: "starred", Label: "星标"},
 		{Code: "archive", Label: "归档"}, {Code: "trash", Label: "废纸篓"},
 	}
 	for i := range folders {
@@ -187,7 +276,7 @@ func MailList(ctx *context.Context) {
 		previous.Page--
 		ctx.Data["MailPrevious"] = mailWorkspaceURL(previous, 0)
 	}
-	if int64(opts.Page)*20 < total && opts.Page < 100000 {
+	if hasNext && opts.Page < 100000 {
 		next := opts
 		next.Page++
 		ctx.Data["MailNext"] = mailWorkspaceURL(next, 0)

@@ -1,9 +1,48 @@
 <style>
-.odm-mail {max-width:1200px;margin:0 auto;padding:16px;min-width:0}.odm-mail-head,.odm-mail-actions,.odm-mail-tabs,.odm-mail-filter {display:flex;align-items:center;gap:10px;flex-wrap:wrap}.odm-mail-head{justify-content:space-between;margin-bottom:12px}.odm-mail h1{font-size:22px;margin:0}.odm-mail h2{font-size:16px;margin:0 0 12px}.odm-mail-tabs{margin-bottom:12px}.odm-mail-card{border:1px solid var(--color-secondary);border-radius:8px;background:var(--color-box-body);padding:16px;margin-bottom:12px}.odm-mail-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.odm-mail .field{margin-bottom:10px}.odm-mail label{display:block;font-weight:600;margin-bottom:5px}.odm-mail input:not([type=checkbox]),.odm-mail select,.odm-mail textarea{width:100%;max-width:100%}.odm-mail .checkbox-label{display:flex;align-items:center;gap:6px;font-weight:400}.odm-mail .help{font-size:12px;color:var(--color-text-light);margin:5px 0}.odm-mail-filter{margin-bottom:12px}.odm-mail-filter input{flex:1;min-width:140px}.odm-mail-filter select{width:auto}.odm-mail-table{overflow-x:auto}.odm-mail-table table{width:100%;border-collapse:collapse}.odm-mail-table th,.odm-mail-table td{text-align:left;border-bottom:1px solid var(--color-secondary);padding:10px 8px;vertical-align:top}.odm-mail-subject{overflow-wrap:anywhere;display:block;font-weight:600}.odm-mail-summary{color:var(--color-text-light);font-size:12px;margin-top:3px;overflow-wrap:anywhere}.odm-mail-unread{background:var(--color-primary-alpha-10)}.odm-mail-meta{display:grid;grid-template-columns:72px 1fr;gap:8px;overflow-wrap:anywhere;margin:0}.odm-mail-meta dt{color:var(--color-text-light)}.odm-mail-meta dd{margin:0}.odm-mail pre{white-space:pre-wrap;overflow-wrap:anywhere;font-family:inherit}.odm-mail-frame{width:100%;height:480px;border:1px solid var(--color-secondary);background:var(--color-box-body)}.odm-mail-empty{padding:24px;text-align:center;color:var(--color-text-light)}.odm-mail-error{color:var(--color-red);margin-bottom:12px}.odm-mail .ui.button{margin:0}.odm-mail-account{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}.odm-mail-toolbar-form{display:inline-block}.odm-mail-pager{display:flex;justify-content:space-between;align-items:center;padding-top:12px}.odm-mail-nowrap{white-space:nowrap}@media(max-width:700px){.odm-mail-grid{grid-template-columns:1fr}.odm-mail{padding:12px 8px}.odm-mail-card{padding:12px}.odm-mail-table table{min-width:650px}.odm-mail-meta{grid-template-columns:60px 1fr}}
+.odm-mail {max-width:1200px;margin:0 auto;padding:16px;min-width:0}.odm-mail-head,.odm-mail-actions,.odm-mail-tabs,.odm-mail-filter {display:flex;align-items:center;gap:10px;flex-wrap:wrap}.odm-mail-head{justify-content:space-between;margin-bottom:12px}.odm-mail h1{font-size:calc(22 * var(--odm-px, 1px));margin:0}.odm-mail h2{font-size:calc(16 * var(--odm-px, 1px));margin:0 0 12px}.odm-mail-tabs{margin-bottom:12px}.odm-mail-card{border:1px solid var(--color-secondary);border-radius:8px;background:var(--color-box-body);padding:16px;margin-bottom:12px}.odm-mail-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.odm-mail .field{margin-bottom:10px}.odm-mail label{display:block;font-weight:600;margin-bottom:5px}.odm-mail input:not([type=checkbox]),.odm-mail select,.odm-mail textarea{width:100%;max-width:100%}.odm-mail .checkbox-label{display:flex;align-items:center;gap:6px;font-weight:400}.odm-mail .help{font-size:calc(12 * var(--odm-px, 1px));color:var(--color-text-light);margin:5px 0}.odm-mail-filter{margin-bottom:12px}.odm-mail-filter input{flex:1;min-width:140px}.odm-mail-filter select{width:auto}.odm-mail-table{overflow-x:auto}.odm-mail-table table{width:100%;border-collapse:collapse}.odm-mail-table th,.odm-mail-table td{text-align:left;border-bottom:1px solid var(--color-secondary);padding:10px 8px;vertical-align:top}.odm-mail-subject{overflow-wrap:anywhere;display:block;font-weight:600}.odm-mail-summary{color:var(--color-text-light);font-size:calc(12 * var(--odm-px, 1px));margin-top:3px;overflow-wrap:anywhere}.odm-mail-unread{background:var(--color-primary-alpha-10)}.odm-mail-meta{display:grid;grid-template-columns:72px 1fr;gap:8px;overflow-wrap:anywhere;margin:0}.odm-mail-meta dt{color:var(--color-text-light)}.odm-mail-meta dd{margin:0}.odm-mail pre{white-space:pre-wrap;overflow-wrap:anywhere;font-family:inherit}.odm-mail-frame{width:100%;height:480px;border:1px solid var(--color-secondary);background:var(--color-box-body)}.odm-mail-empty{padding:24px;text-align:center;color:var(--color-text-light)}.odm-mail-error{color:var(--color-red);margin-bottom:12px}.odm-mail .ui.button{margin:0}.odm-mail-account{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}.odm-mail-toolbar-form{display:inline-block}.odm-mail-pager{display:flex;justify-content:space-between;align-items:center;padding-top:12px}.odm-mail-nowrap{white-space:nowrap}@media(max-width:700px){.odm-mail-grid{grid-template-columns:1fr}.odm-mail{padding:12px 8px}.odm-mail-card{padding:12px}.odm-mail-table table{min-width:650px}.odm-mail-meta{grid-template-columns:60px 1fr}}
 .odm-mail-actions + .odm-mail-actions{margin-top:12px}
 
-.odm-mail.odm-mail-workarea { max-width: 100%; width: 100%; }
-.odm-mail-workspace { display: grid; grid-template-columns: minmax(145px, 17fr) minmax(235px, 30fr) minmax(0, 53fr); min-height: 0; height: min(800px, calc(100dvh - 150px)); min-height: 380px; border: 1px solid var(--color-secondary); border-radius: 8px; overflow: hidden; background: var(--color-box-body); }
+ .odm-mail [data-mail-reader-unread][hidden] { display: none; }
+/* Mail owns only its pane layout; type, color, buttons and page width come from ODM. */
+.odm-mail.odm-mail-workarea { padding: 0; }
+.odm-mail-page-head { margin-bottom: 0; }
+.odm-mail-workspace .odm-mail-folder-title { display: flex; align-items: center; gap: 8px; color: var(--color-text); }
+.odm-mail-workspace .odm-mail-account-menu { width: 100%; }
+.odm-mail-workspace summary:not(.ui.button) { cursor: pointer; }
+.odm-mail-workspace .odm-mail-workspace-settings { margin-top: auto; padding-top: 8px; border-top: 1px solid var(--color-secondary); }
+.odm-mail-workspace .odm-mail-folders a { display: flex; align-items: center; gap: 8px; }
+.odm-mail-workspace .odm-mail-workspace-reader { padding: 0; overflow: hidden; display: flex; flex-direction: column; }
+.odm-mail-workspace .odm-mail-reader { display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; min-height: 0; }
+.odm-mail-reader-head { padding: 12px 18px; border-bottom: 1px solid var(--color-secondary); position: relative; flex: none; }
+.odm-mail-reader-scroll { overflow: auto; flex: 1 1 auto; min-height: 0; padding: 0 18px 15px; }
+.odm-mail-reader-scroll .odm-mail-reader-body { border-top: 0; margin-top: 0; font-size: calc(15 * var(--odm-px, 1px)); }
+.odm-mail-reader-toolbar, .odm-mail-read-meta { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.odm-mail-read-meta { font-size: calc(13 * var(--odm-px, 1px)); color: var(--color-text-light); justify-content: flex-start; overflow-wrap: anywhere; }
+.odm-mail-read-meta time { margin-inline-start: auto; }
+.odm-mail-overflow, .odm-mail-read-addresses, .odm-mail-business-links { position: relative; }
+.odm-mail-overflow summary { list-style: none; }
+.odm-mail-overflow summary::-webkit-details-marker { display: none; }
+.odm-mail-overflow-actions, .odm-mail-read-addresses[open] dl, .odm-mail-business-links[open] ul { position: absolute; inset-inline-end: 0; z-index: 2; min-width: 210px; max-width: min(540px, 80vw); padding: 10px; border: 1px solid var(--color-secondary); border-radius: 8px; background: var(--color-box-body); box-shadow: 0 4px 12px var(--color-shadow); }
+.odm-mail-overflow-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.odm-mail-overflow-actions .odm-mail-reader-actions { border-top: 0; padding: 0; margin: 0; }
+.odm-mail-business-bar { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; padding: 6px 8px; border: 1px solid var(--color-secondary); border-radius: 7px; background: var(--color-box-header); }
+.odm-mail-business-item, .odm-mail-business-item .odm-mail-head { display: flex; flex-wrap: wrap; min-width: 0; align-items: center; gap: 6px; margin: 0; font-size: calc(13 * var(--odm-px, 1px)); overflow-wrap: anywhere; }
+.odm-mail-business-item p { margin: 0; }
+.odm-mail-business-links[open] ul { inset-inline-end: auto; inset-inline-start: 0; width: max-content; max-height: 230px; overflow: auto; }
+.odm-mail-workspace .odm-mail-workspace-row[aria-current] { background: var(--color-primary-alpha-10); }
+.odm-mail-workspace .odm-mail-unread:not([aria-current]) { background: var(--color-box-body); }
+.odm-mail-workspace .odm-mail-unread .odm-mail-subject { font-weight: 750; }
+.odm-mail .odm-mail-workspace .odm-mail-summary { -webkit-line-clamp: 1; font-size: calc(12 * var(--odm-px, 1px)); }
+.odm-mail .odm-mail-compose-dialog { width: min(780px, calc(100vw - 28px)); }
+.odm-mail-compose-title { margin-bottom: 12px; }
+@media (max-width: 880px) {
+  .odm-mail .odm-mail-workspace .odm-mail-workspace-reader { display: none; }
+  .odm-mail .odm-mail-workspace-reading .odm-mail-workspace-reader { display: flex; }
+  .odm-mail .odm-mail-workspace-back { align-self: flex-start; margin: 8px 10px 0 !important; }
+  .odm-mail-reader-head, .odm-mail-reader-scroll { padding-inline: 10px; }
+  .odm-mail-business-links[open] ul { position: static; width: 100%; }
+}
+.odm-mail-workspace { display: grid; grid-template-columns: minmax(145px, min(18%, 195px)) minmax(235px, min(29%, 335px)) minmax(0,1fr); min-height: 0; height: min(860px, calc(100dvh - 170px)); min-height: 380px; border: 1px solid var(--color-secondary); border-radius: 8px; overflow: hidden; background: var(--color-box-body); }
 .odm-mail-workspace > * { min-width: 0; min-height: 0; }
 .odm-mail-workspace-accounts, .odm-mail-workspace-reader { overflow: auto; padding: 14px; }
 .odm-mail-workspace-accounts { border-inline-end: 1px solid var(--color-secondary); display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }

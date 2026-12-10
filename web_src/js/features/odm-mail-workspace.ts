@@ -23,6 +23,104 @@ export function initODMMailWorkspace() {
   const fetchWorkspace = new ExclusiveFetch();
   const workspacePath = window.location.pathname;
   let navigation = 0;
+  const composeFetch = new ExclusiveFetch();
+  const composeDialog = area.querySelector<HTMLDialogElement>('[data-mail-compose-dialog]');
+  const aiDialog = area.querySelector<HTMLDialogElement>('[data-mail-ai-dialog]');
+  const composePath = workspacePath.replace(/\/$/, '') + '/compose';
+  let composeDirty = false;
+  let composeSubmitting = false;
+  const positionKey = 'colaflow-mail-workspace-position';
+
+  function restorePosition() {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(positionKey) ?? 'null') as {url?: string, rows?: number, body?: number} | null;
+      if (saved?.url !== window.location.href) return;
+      area.querySelector('#mail-workspace-rows')?.scrollTo({top: saved.rows ?? 0});
+      area.querySelector('.odm-mail-reader-scroll')?.scrollTo({top: saved.body ?? 0});
+      sessionStorage.removeItem(positionKey);
+    } catch { /* Position is optional when browser storage is unavailable. */ }
+  }
+  function rememberPosition() {
+    try {
+      sessionStorage.setItem(positionKey, JSON.stringify({
+        url: window.location.href, rows: area.querySelector('#mail-workspace-rows')?.scrollTop ?? 0,
+        body: area.querySelector('.odm-mail-reader-scroll')?.scrollTop ?? 0,
+      }));
+    } catch { /* Navigation still works without storage. */ }
+  }
+  function closeCompose() {
+    if (composeSubmitting) return;
+    if (composeDirty && !window.confirm('关闭后，未保存的修改会丢失。确定关闭？')) return;
+    composeDialog?.close();
+  }
+  composeDialog?.addEventListener('input', () => { composeDirty = true; });
+  composeDialog?.addEventListener('change', () => { composeDirty = true; });
+  composeDialog?.addEventListener('submit', (event) => {
+    if (event.defaultPrevented) return;
+    composeSubmitting = true;
+    rememberPosition();
+  });
+  composeDialog?.addEventListener('cancel', (event) => {
+    event.preventDefault();
+    closeCompose();
+  });
+  composeDialog?.addEventListener('close', () => {
+    if (!composeDialog.open) composeDialog.replaceChildren();
+  });
+  restorePosition();
+
+  async function openCompose(url: URL) {
+    if (!composeDialog || composeDialog.open) return;
+    const before = navigation;
+    try {
+      const response = composeFetch.request(url.href, {headers: workspaceHeader, cache: 'no-store'});
+      response.onResponseError(() => window.location.assign(url.href));
+      await response.fetchText((body) => {
+        if (before !== navigation || composeDialog.open) return;
+        const template = document.createElement('template');
+        template.innerHTML = body;
+        const panel = template.content.firstElementChild;
+        if (!(panel instanceof HTMLElement) || !panel.hasAttribute('data-mail-compose-content')) {
+          window.location.assign(url.href);
+          return;
+        }
+        composeDirty = false;
+        composeSubmitting = false;
+        composeDialog.replaceChildren(panel);
+        composeDialog.showModal();
+        announce('');
+      });
+    } catch {
+      if (before === navigation) window.location.assign(url.href);
+    }
+  }
+
+  function openMailAI() {
+    if (!aiDialog || aiDialog.open) return;
+    const content = area.querySelector<HTMLTemplateElement>('template[data-mail-ai-template]');
+    if (!content) return;
+    // Move the active form back into the message's template on close, so
+    // reopening it does not discard the preview or mount a second form.
+    const header = document.createElement('header');
+    header.className = 'odm-mail-head';
+    const heading = document.createElement('h3');
+    heading.id = 'mail-ai-heading';
+    heading.textContent = 'AI 结果';
+    const close = document.createElement('button');
+    close.type = 'button';
+    close.className = 'ui small basic button';
+    close.textContent = '关闭';
+    close.addEventListener('click', () => aiDialog.close());
+    header.append(heading, close);
+    aiDialog.replaceChildren(header, content.content);
+    aiDialog.addEventListener('close', () => {
+      if (aiDialog.open) return;
+      for (const child of Array.from(aiDialog.childNodes).slice(1)) content.content.append(child);
+      aiDialog.replaceChildren();
+    }, {once: true});
+    aiDialog.showModal();
+  }
+
 
   function showLeadPicker(container: HTMLElement) {
     const picker = container.querySelector<HTMLDialogElement>('dialog[data-mail-lead-picker]');
@@ -295,6 +393,8 @@ export function initODMMailWorkspace() {
       if (!current()) return;
       field.value = String(!read);
       button.textContent = read ? '标记未读' : '标记已读';
+      const readerBadge = area.querySelector<HTMLElement>('[data-mail-reader-unread]');
+      if (readerBadge) readerBadge.hidden = read;
       const row = area.querySelector<HTMLElement>(`[data-mail-row="${CSS.escape(id)}"]`);
       row?.classList.toggle('odm-mail-unread', !read);
       row?.querySelector('[data-mail-unread-label]')?.remove();
@@ -342,6 +442,8 @@ export function initODMMailWorkspace() {
           return;
         }
         old.replaceWith(next);
+        const compose = area.querySelector<HTMLAnchorElement>('.odm-mail-page-head a[data-mail-compose]');
+        if (compose && next.dataset.mailComposeUrl) compose.href = next.dataset.mailComposeUrl;
         if (mode === 'history') {
           if (target.href !== window.location.href) history.replaceState(null, '', target);
         } else if (target.href !== window.location.href) {
@@ -378,6 +480,25 @@ export function initODMMailWorkspace() {
   area.addEventListener('click', (event) => {
     if (!(event.target instanceof Element) || event.defaultPrevented || event.button !== 0
         || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    if (event.target.closest('[data-mail-compose-close]') && composeDialog?.contains(event.target)) {
+      event.preventDefault();
+      closeCompose();
+      return;
+    }
+    const compose = event.target.closest<HTMLAnchorElement>('a[data-mail-compose]');
+    if (compose && composeDialog && typeof composeDialog.showModal === 'function') {
+      const url = new URL(compose.href);
+      if (url.origin === window.location.origin && url.pathname === composePath) {
+        event.preventDefault();
+        rememberPosition();
+        void openCompose(url);
+        return;
+      }
+    }
+    if (event.target.closest('[data-mail-ai-open]')) {
+      openMailAI();
+      return;
+    }
     const recommendButton = event.target.closest<HTMLButtonElement>('button[data-mail-lead-recommend-url]');
     const recommendForm = recommendButton?.closest<HTMLFormElement>('form[data-mail-lead-recommend]');
     if (recommendButton && recommendForm) {

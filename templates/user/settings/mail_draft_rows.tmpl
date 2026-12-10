@@ -1,0 +1,11 @@
+<div class="odm-mail-workspace-rows" id="mail-workspace-rows" aria-label="草稿列表">
+	{{range .MailDraftRows}}
+		<a href="{{index $.MailDraftURLs .ID}}" data-mail-nav class="odm-mail-workspace-row"{{if and $.MailDraft (eq $.MailDraft.ID .ID)}} aria-current="true"{{end}}>
+			<span class="odm-mail-sender">{{if .ToAddresses}}{{.ToAddresses}}{{else}}未填写收件人{{end}}<small>{{.UpdatedAt.Format "01-02 15:04"}}</small></span>
+			<span class="odm-mail-subject">{{if .Subject}}{{.Subject}}{{else}}（无主题）{{end}}</span>
+			<span class="odm-mail-row-badges"><span>草稿</span></span>
+		</a>
+	{{else}}
+		<p class="odm-mail-empty">{{if .MailFilter.Query}}没有符合条件的草稿。{{else}}这里没有草稿。{{end}}</p>
+	{{end}}
+</div>

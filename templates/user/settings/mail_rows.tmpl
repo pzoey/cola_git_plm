@@ -10,8 +10,8 @@
 			<span class="odm-mail-subject">{{if .Subject}}{{.Subject}}{{else}}（无主题）{{end}}</span>
 			<span class="odm-mail-summary">{{.Summary}}</span>
 			<span class="odm-mail-row-badges">
-				{{if .Starred}}<span>★ 星标</span>{{end}}
-				{{if .HasAttachments}}<span>有附件</span>{{end}}
+				{{if .Starred}}<span>{{svg "octicon-star" 14}} 星标</span>{{end}}
+				{{if .HasAttachments}}<span>{{svg "octicon-paperclip" 14}} 附件</span>{{end}}
 				{{if eq .Direction "out"}}{{template "user/settings/mail_status" .Status}}{{else if $unread}}<span data-mail-unread-label>未读</span>{{end}}
 			</span>
 		</a>

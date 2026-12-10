@@ -1,0 +1,22 @@
+{{$d := .MailDraft}}
+<article class="odm-mail-reader">
+	<div class="odm-mail-reader-head">
+		<div class="odm-mail-head">
+			<h2 class="odm-mail-subject" id="mail-reader-heading" tabindex="-1">{{if $d.Subject}}{{$d.Subject}}{{else}}（无主题）{{end}}</h2>
+			<a class="ui small primary button" href="{{.MailEditDraftURL}}" data-mail-compose>继续编辑</a>
+		</div>
+		<p class="help">收件人：{{if $d.ToAddresses}}{{$d.ToAddresses}}{{else}}未填写{{end}} · 保存于 {{$d.UpdatedAt.Format "2006-01-02 15:04"}}</p>
+		<div class="odm-mail-actions">
+			{{if .MailDraftSourceURL}}<a class="ui small basic button" href="{{.MailDraftSourceURL}}" data-mail-nav>返回原邮件</a>{{end}}
+			{{if and $.MenuNav ($.MenuNav.HasPerm "odm:mail:draft")}}
+				<form method="post" action="{{AppSubUrl}}/user/settings/mail/drafts/{{$d.ID}}/discard" class="ignore-dirty">
+					{{.CsrfTokenHtml}}
+					{{template "user/settings/mail_view_fields" .}}
+					<input type="hidden" name="draft_revision" value="{{$d.Revision}}">
+					<button type="submit" class="ui small basic button" data-odm-confirm="确认丢弃此草稿？">丢弃草稿</button>
+				</form>
+			{{end}}
+		</div>
+	</div>
+	<div class="odm-mail-reader-scroll"><pre>{{$d.Body}}</pre></div>
+</article>

@@ -8,27 +8,14 @@ import (
 	"net/http"
 	"strconv"
 
-	"gitea.dev/modules/templates"
 	"gitea.dev/services/context"
 	mail_service "gitea.dev/services/mail"
 )
 
 func MailDrafts(ctx *context.Context) {
-	mailData(ctx, "草稿")
-	page := min(100000, max(1, ctx.FormInt("page")))
-	drafts, more, err := mail_service.Drafts(ctx, ctx.Doer.ID, page)
-	if err != nil {
-		ctx.HTTPError(http.StatusInternalServerError, "读取草稿失败")
-		return
-	}
-	ctx.Data["MailDrafts"] = drafts
-	if page > 1 {
-		ctx.Data["MailDraftPrevious"] = mailURL("/drafts?page=" + strconv.Itoa(page-1))
-	}
-	if more && page < 100000 {
-		ctx.Data["MailDraftNext"] = mailURL("/drafts?page=" + strconv.Itoa(page+1))
-	}
-	ctx.HTML(http.StatusOK, templates.TplName("user/settings/mail_drafts"))
+	opts := mailWorkspaceOptions(ctx)
+	opts.Direction = mailDraftFolder
+	ctx.Redirect(mailWorkspaceURL(opts, 0))
 }
 
 func MailSaveDraft(ctx *context.Context) {
@@ -37,7 +24,11 @@ func MailSaveDraft(ctx *context.Context) {
 		draft, saveErr := mail_service.SaveDraft(ctx, ctx.Doer.ID, in)
 		if saveErr == nil {
 			ctx.Flash.Success("草稿已保存")
-			ctx.Redirect(mailURL("/compose?draft_id=" + strconv.FormatInt(draft.ID, 10)))
+			dest := mailReturnURL(ctx)
+			if dest == "" {
+				dest = mailURL("/compose?draft_id=" + strconv.FormatInt(draft.ID, 10))
+			}
+			ctx.Redirect(dest)
 			return
 		}
 		err = saveErr
@@ -67,5 +58,7 @@ func MailDiscardDraft(ctx *context.Context) {
 	} else {
 		ctx.Flash.Error("草稿未丢弃，请刷新后重试")
 	}
-	ctx.Redirect(mailURL("/drafts"))
+	opts := mailWorkspaceOptions(ctx)
+	opts.Direction = mailDraftFolder
+	ctx.Redirect(mailWorkspaceURL(opts, 0))
 }
