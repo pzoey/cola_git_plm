@@ -71,6 +71,43 @@ export function initODMMailWorkspace() {
     error.hidden = false;
   }
 
+  async function previewMailReaderAI(form: HTMLFormElement, submitter: HTMLElement | null) {
+    if (!(submitter instanceof HTMLButtonElement) || submitter.disabled) return;
+    const action = submitter.value;
+    if (action !== 'translate' && action !== 'summarize') return;
+    const notice = form.querySelector<HTMLElement>('[data-mail-ai-status]');
+    const preview = form.querySelector<HTMLElement>('[data-mail-ai-result]');
+    const title = form.querySelector<HTMLElement>('[data-mail-ai-title]');
+    const text = form.querySelector<HTMLElement>('[data-mail-ai-text]');
+    if (!notice || !preview || !title || !text) return;
+    const buttons = form.querySelectorAll<HTMLButtonElement>('button[name="action"]');
+    const data = new FormData(form);
+    data.set('action', action);
+    const translating = action === 'translate';
+    const fallback = translating ? '未能翻译。你仍可阅读原文。' : '未能生成摘要。你仍可阅读原文。';
+    for (const button of buttons) button.disabled = true;
+    preview.hidden = true;
+    text.textContent = '';
+    notice.textContent = translating ? '正在翻译…' : '正在生成摘要…';
+    try {
+      const resp = await POST(form.action, {headers: {Accept: 'application/json'}, data, cache: 'no-store', redirect: 'error'});
+      const result = await resp.json() as {text?: string, truncated?: boolean, message?: string, errorMessage?: string};
+      if (!form.isConnected) return;
+      if (!resp.ok || typeof result.text !== 'string' || !result.text.trim()) {
+        notice.textContent = result.message || result.errorMessage || fallback;
+        return;
+      }
+      title.textContent = translating ? 'AI 中文翻译' : 'AI 摘要';
+      text.textContent = result.text;
+      preview.hidden = false;
+      notice.textContent = result.truncated ? '正文超长，本结果仅覆盖邮件前段。' : '结果已生成，请以原文为准。';
+    } catch {
+      if (form.isConnected) notice.textContent = fallback;
+    } finally {
+      for (const button of buttons) button.disabled = false;
+    }
+  }
+
   const demandDrafts = new WeakMap<HTMLFormElement, MailDemandDraft>();
 
   async function previewMailDemand(button: HTMLButtonElement, form: HTMLFormElement) {
@@ -294,6 +331,9 @@ export function initODMMailWorkspace() {
     } else if (form.hasAttribute('data-mail-capture')) {
       event.preventDefault();
       void saveCapture(form);
+    } else if (form.hasAttribute('data-mail-ai-preview')) {
+      event.preventDefault();
+      void previewMailReaderAI(form, event.submitter);
     } else if (form.hasAttribute('data-mail-read')) {
       event.preventDefault();
       void markRead(form);

@@ -8,11 +8,13 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
+	"strings"
 
 	mail_model "gitea.dev/models/mail"
 	"gitea.dev/modules/templates"
 	"gitea.dev/services/context"
 	mail_service "gitea.dev/services/mail"
+	odm_service "gitea.dev/services/odm"
 )
 
 const mailWorkspaceHeader = "X-ColaFlow-Mail-Workspace"
@@ -118,6 +120,12 @@ func MailList(ctx *context.Context) {
 		}
 		ctx.Data["MailMessage"] = m
 		ctx.Data["MailAttachments"] = attachments
+		if nav, _ := ctx.Data["MenuNav"].(*odm_service.Navigation); nav != nil &&
+			nav.Can("mail") && nav.HasPerm("odm:mail:ai-read") && odm_service.MailReaderAIEnabled(ctx, ctx.Doer) {
+			ctx.Data["MailReaderAIEnabled"] = true
+			ctx.Data["MailReaderAIHasText"] = strings.TrimSpace(m.TextBody) != ""
+			ctx.Data["MailReaderAIMaxRunes"] = odm_service.MailReaderAIMaxRunes
+		}
 		publishMailRelations(ctx, m, opts)
 	}
 

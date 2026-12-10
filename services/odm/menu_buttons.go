@@ -63,6 +63,7 @@ func init() {
 		menuButton{"lead-link", "关联或解除邮件线索"},
 		menuButton{"lead-capture", "将所选邮件内容归入线索"},
 		menuButton{"demand-extract", "用 AI 提取邮件需求"},
+		menuButton{"ai-read", "用 AI 翻译和摘要邮件"},
 	)
 	registerMenuButtons("lead",
 		menuButton{"add", "新建线索"},

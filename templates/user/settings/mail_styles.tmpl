@@ -32,7 +32,10 @@
 .odm-mail-workspace-back { display: none !important; }
 .odm-mail-workspace-reader article { min-width: 0; }
 .odm-mail-reader-actions, .odm-mail-reader-body, .odm-mail-reader-attachments { margin-top: 14px; border-top: 1px solid var(--color-secondary); padding-top: 12px; }
-.odm-mail-reader-attachments h3 { font-size: calc(15 * var(--odm-px, 1px)); margin: 0 0 8px; }
+.odm-mail-ai-reader { margin-top: 12px; }
+.odm-mail-ai-reader [data-mail-ai-status]:empty { margin: 0; }
+.odm-mail-ai-reader [data-mail-ai-result][hidden] { display: none; }
+.odm-mail-ai-reader h3, .odm-mail-reader-attachments h3 { font-size: calc(15 * var(--odm-px, 1px)); margin: 0 0 8px; }
 .odm-mail-reader-attachments p, .odm-mail-reader-actions { overflow-wrap: anywhere; }
 .odm-mail-workspace .odm-mail-frame { height: clamp(280px, 52dvh, 620px); }
 .odm-mail-notice { margin: 0 0 6px; color: var(--color-text-light); }

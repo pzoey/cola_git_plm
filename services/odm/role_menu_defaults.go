@@ -182,6 +182,7 @@ func ApplyRoleDefaultMenus(ctx context.Context, doer *user_model.User) (*RoleDef
 // other button goes to each built-in role that holds the button's page.
 var highRiskButtonPerms = map[string]bool{
 	"odm:mail:demand-extract":     true,
+	"odm:mail:ai-read":            true,
 	"odm:mail:lead-capture":       true,
 	"odm:mail:contact-match":      true,
 	"odm:lead:delete":             true,

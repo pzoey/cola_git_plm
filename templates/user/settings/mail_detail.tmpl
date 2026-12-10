@@ -28,6 +28,27 @@
 			</form>
 		{{end}}
 	</div>
+	{{if and .MailReaderAIEnabled ($.MenuNav.HasPerm "odm:mail:ai-read")}}
+		{{if .MailReaderAIHasText}}
+			<section aria-label="邮件 AI 阅读工具" class="odm-mail-ai-reader">
+				<form method="post" action="{{AppSubUrl}}/user/settings/mail/messages/{{$m.ID}}/ai" class="ignore-dirty" data-mail-ai-preview>
+					{{.CsrfTokenHtml}}
+					<div class="odm-mail-actions">
+						<button type="submit" name="action" value="translate" class="ui small basic button" aria-describedby="mail-ai-privacy">翻译成中文</button>
+						<button type="submit" name="action" value="summarize" class="ui small basic button" aria-describedby="mail-ai-privacy">生成摘要</button>
+					</div>
+					<p class="help" id="mail-ai-privacy">点击后将当前邮件纯文本（最多 {{.MailReaderAIMaxRunes}} 字）发给站点配置的 AI，不发送附件。结果仅预览。</p>
+					<p class="help" data-mail-ai-status role="status" aria-live="polite" aria-atomic="true"></p>
+					<div class="odm-mail-card" data-mail-ai-result hidden>
+						<h3 data-mail-ai-title></h3>
+						<pre data-mail-ai-text></pre>
+					</div>
+				</form>
+			</section>
+		{{else}}
+			<p class="help">这封邮件没有纯文本正文，无法使用 AI 翻译或摘要。</p>
+		{{end}}
+	{{end}}
 	<section class="odm-mail-reader-body" aria-label="邮件正文">
 		{{if $m.HTMLBody}}
 			<p class="help">外部图片已屏蔽，内嵌图片仅自己可见。</p>
