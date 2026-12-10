@@ -4,7 +4,7 @@
 
 新做或改造的 ODM 列表页、详情页和表单页，必须用本文列出的组件，不再在页面里另写一套。组件都放在 `templates/odm/components/`，样式写在组件自带的内联 `<style>` 里，改模板即可生效，不用重建前端。
 
-组件样板页：`/-/admin/odm/ui-kit`，仅站点管理员可进，入口在管理后台侧栏「系统维护 → ODM 组件样板」。页面用写死的示例数据，不读写数据库。改完组件后在这里切换白天、黑夜主题各看一遍。
+组件样板页：`/-/admin/odm/ui-kit`，仅站点管理员可进，入口在管理后台侧栏「高级技术工具 → ODM 组件样板」。页面用写死的示例数据，不读写数据库。改完组件后在这里切换白天、黑夜主题各看一遍。
 
 ## 1 通用规则
 
@@ -82,7 +82,7 @@
 
 ### 侧栏
 
-`templates/base/odm_sidebar.tmpl` 是前台业务左侧菜单，由 `base/head` 在 `ctx.RootData.ODMSideGroup` 有值时自动渲染，页面不需要引用。菜单项来自菜单资源和账号授权，组件本身不判断权限。收展状态存在 cookie `odm_sidebar`。管理后台侧栏在 `templates/admin/navbar.tmpl`，外观相同，收展状态存在 `odm_admin_sidebar`。新增后台页面时在对应目录下加一项，并在处理函数里设置 `PageIsAdmin…` 标记。
+`templates/base/odm_sidebar.tmpl` 是前台业务左侧菜单，由 `base/head` 在 `ctx.RootData.ODMSideGroup` 有值时自动渲染，页面不需要引用。菜单项来自菜单资源和账号授权，组件本身不判断权限。收展状态存在 cookie `odm_sidebar`。管理后台侧栏在 `templates/admin/navbar.tmpl`，沿用同类外观，整栏收展状态存在 `odm_admin_sidebar`。后台按六组描述导航，当前页所在组默认展开，无可见入口的组不渲染。新增后台入口时在该模板的对应分组配置中添加，并由处理函数设置 `PageIsAdmin…` 标记。
 
 ### 外观（主题与界面大小）
 
