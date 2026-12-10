@@ -103,4 +103,9 @@
 .odm-mail-demand h4 { margin: 0 0 4px; }
 .odm-mail-demand li { overflow-wrap: anywhere; margin-bottom: 7px; }
 .odm-mail-demand [hidden] { display: none; }
+.odm-mail select[hidden] { display: none !important; }
+.odm-mail [data-mail-ai-result][hidden], .odm-mail [data-mail-reply-preview][hidden] { display: none; }
+.odm-mail :is([data-mail-ai-version],[data-mail-ai-kind],[data-mail-demand-version],[data-mail-lead-version],[data-mail-reply-version]) { width: auto !important; max-width: 100%; }
+.odm-mail-demand mark { background: var(--color-primary-alpha-20); color: var(--color-text); }
+.odm-mail-demand [data-mail-evidence-context] { white-space: pre-wrap; overflow-wrap: anywhere; }
 </style>

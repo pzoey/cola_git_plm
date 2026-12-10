@@ -21,6 +21,7 @@
 	<textarea id="mail-reply-points" rows="3" maxlength="1200" aria-describedby="mail-reply-notice"></textarea>
 	<p class="help" id="mail-reply-notice">点击后仅将原邮件主题、纯文本正文前段及你填写的要点交给站点配置的 AI，不传附件。生成后由你决定是否插入正文。</p>
 	<button type="button" class="ui small basic button" data-mail-reply-generate>拟写回复</button>
+	<select aria-label="回复草稿历史（最近 20 版）" data-mail-reply-version hidden></select>
 	<p class="help" data-mail-reply-status role="status"></p>
 	<div data-mail-reply-preview hidden><pre data-mail-reply-text></pre><button type="button" class="ui small button" data-mail-reply-apply>插入正文</button></div>
 </section>

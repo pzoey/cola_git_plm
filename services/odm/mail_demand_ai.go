@@ -122,7 +122,7 @@ func mailDemandExcerpts(input []rune) []mailDemandExcerpt {
 }
 
 // PreviewMailDemand reads one owner's already-linked mail and sends only its
-// bounded plain text. It records sanitized usage, not the request or response.
+// bounded plain text. Only validated output and sanitized usage are saved.
 func PreviewMailDemand(ctx context.Context, doer *user_model.User, messageID, leadID int64, formToken string) (*MailDemandPreview, error) {
 	if !MailDemandAIEnabled(ctx, doer) {
 		return nil, ErrMailDemandDisabled
@@ -193,13 +193,17 @@ func PreviewMailDemand(ctx context.Context, doer *user_model.User, messageID, le
 	}
 	auditCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer cancel()
-	if err := odm_model.UpdateAIInteraction(auditCtx, run); err != nil {
+	preview := &MailDemandPreview{Requirements: items, Truncated: truncated}
+	var saved any
+	if callErr == nil {
+		saved = preview
+	}
+	if err := finishMailAIRun(auditCtx, message, leadID, run, saved); err != nil {
 		return nil, err
 	}
 	if callErr != nil {
 		return nil, callErr
 	}
-	preview := &MailDemandPreview{Requirements: items, Truncated: truncated}
 	if len(items) > 0 {
 		preview.Token = signMailDemandDraft(mailDemandDraft{
 			AuditID: run.ID, MessageID: messageID, LeadID: leadID, ActorID: doer.ID,

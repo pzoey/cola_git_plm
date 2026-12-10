@@ -130,7 +130,11 @@ func PreviewMailLeadSuggestions(ctx context.Context, doer *user_model.User, mess
 	}
 	auditCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer cancel()
-	if err := odm_model.UpdateAIInteraction(auditCtx, run); err != nil {
+	var saved any
+	if callErr == nil {
+		saved = preview
+	}
+	if err := finishMailAIRun(auditCtx, message, 0, run, saved); err != nil {
 		return nil, err
 	}
 	if callErr != nil {

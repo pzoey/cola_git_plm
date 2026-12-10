@@ -18,6 +18,7 @@
 					<h4 id="mail-demand-heading">AI 提取客户需求</h4>
 					<p class="help">点击后会将这封邮件的纯文本正文（最多前 {{.MailDemandMaxRunes}} 字）交给站点配置的 AI。不会发送附件或其他邮件。</p>
 					<button class="ui small basic button" type="button" data-mail-demand-url="{{AppSubUrl}}/user/settings/mail/messages/{{.MailMessage.ID}}/leads/{{.MailCaptureLead.ID}}/ai/extract-demand">提取需求</button>
+					<select aria-label="需求提取历史（最近 20 版）" data-mail-demand-version hidden></select>
 					<p class="help" role="status" data-mail-demand-status hidden></p>
 					<div data-mail-demand-preview hidden>
 						<ol data-mail-demand-items></ol>

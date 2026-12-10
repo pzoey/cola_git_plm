@@ -12,7 +12,7 @@
 				{{else}}
 					<a class="ui small primary button" href="{{.MailReplyURL}}" data-mail-compose>回复</a>
 				{{end}}
-				{{if and .MailReaderAIEnabled .MailReaderAIHasText ($.MenuNav.HasPerm "odm:mail:ai-read")}}
+				{{if or .MailDemandAvailable (and .MailReaderAIEnabled .MailReaderAIHasText ($.MenuNav.HasPerm "odm:mail:ai-read"))}}
 					<button type="button" class="ui small basic button" data-mail-ai-open>AI 结果</button>
 				{{end}}
 				<details class="odm-mail-overflow">
@@ -68,27 +68,31 @@
 		{{if $m.ErrorMessage}}<p class="odm-mail-error" role="alert">{{$m.ErrorMessage}}</p>{{end}}
 		{{if .MailBusiness}}{{template "user/settings/mail_relations" .}}{{end}}
 		<template data-mail-ai-template>
-	{{if and .MailReaderAIEnabled ($.MenuNav.HasPerm "odm:mail:ai-read")}}
-		{{if .MailReaderAIHasText}}
-			<section aria-label="邮件 AI 阅读工具" class="odm-mail-ai-reader">
-				<form method="post" action="{{AppSubUrl}}/user/settings/mail/messages/{{$m.ID}}/ai" class="ignore-dirty" data-mail-ai-preview>
+			{{if and .MailReaderAIEnabled .MailReaderAIHasText ($.MenuNav.HasPerm "odm:mail:ai-read")}}
+				<form method="post" action="{{AppSubUrl}}/user/settings/mail/messages/{{$m.ID}}/ai" class="ui form ignore-dirty" data-mail-ai-preview>
 					{{.CsrfTokenHtml}}
 					<div class="odm-mail-actions">
-						<button type="submit" name="action" value="translate" class="ui small basic button" aria-describedby="mail-ai-privacy">翻译成中文</button>
-						<button type="submit" name="action" value="summarize" class="ui small basic button" aria-describedby="mail-ai-privacy">生成摘要</button>
+						<label for="mail-ai-kind">操作</label>
+						<select id="mail-ai-kind" data-mail-ai-kind>
+							<option value="summarize">摘要</option>
+							<option value="translate">中文翻译</option>
+						</select>
+						<select aria-label="历史结果（最近 20 版）" data-mail-ai-version hidden></select>
+						<button type="submit" class="ui small primary button" data-mail-ai-generate>生成</button>
 					</div>
-					<p class="help" id="mail-ai-privacy">点击后将当前邮件纯文本（最多 {{.MailReaderAIMaxRunes}} 字）发给站点配置的 AI，不发送附件。结果仅预览。</p>
-					<p class="help" data-mail-ai-status role="status" aria-live="polite" aria-atomic="true"></p>
-					<div class="odm-mail-card" data-mail-ai-result hidden>
-						<h3 data-mail-ai-title></h3>
-						<pre data-mail-ai-text></pre>
-					</div>
+					<p class="help">只有点击生成才将当前邮件的纯文本前 {{.MailReaderAIMaxRunes}} 字发送给 AI，不发送附件。结果仅保存在当前邮箱。</p>
+					<p class="help" data-mail-ai-status role="status" aria-live="polite"></p>
+					<div class="odm-mail-card" data-mail-ai-result hidden><h3 data-mail-ai-title></h3><pre data-mail-ai-text></pre></div>
 				</form>
-			</section>
-		{{else}}
-			<p class="help">这封邮件没有纯文本正文，无法使用 AI 翻译或摘要。</p>
-		{{end}}
-	{{end}}
+			{{end}}
+			{{if and .MailDemandAvailable ($.MenuNav.HasPerm "odm:mail:demand-extract")}}
+				<div class="odm-mail-actions">
+					<strong>需求提取</strong>
+					{{range $lead := .MailBusiness.LeadLinks}}{{with index $.MailCaptureLinks $lead.ID}}
+						<a class="ui small basic button" href="{{.}}" data-mail-nav data-mail-ai-capture>{{$lead.Name}}</a>
+					{{end}}{{end}}
+				</div>
+			{{end}}
 		</template>
 	</div>
 	<div class="odm-mail-reader-scroll">

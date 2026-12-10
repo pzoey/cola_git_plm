@@ -1,8 +1,12 @@
 import {ExclusiveFetch, POST} from '../modules/fetch.ts';
+import {getMailAIHistory, renderMailAIVersions} from './mail-ai-history.ts';
+import type {MailAIHistory} from './mail-ai-history.ts';
 
 const workspaceHeader = {'X-ColaFlow-Mail-Workspace': '1'};
 type MailDemandItem = {requirement: string, evidence: string};
-type MailDemandDraft = {requirements: MailDemandItem[], token: string};
+type MailDemandDraft = {requirements: MailDemandItem[], token: string, request?: string};
+type MailDemandResult = {requirements?: MailDemandItem[], token?: string, truncated?: boolean, message?: string};
+type MailReaderResult = {text?: string, truncated?: boolean, message?: string, errorMessage?: string};
 type MailLeadSuggestion = {lead_id: string, lead_code: string, name: string, reason: string, evidence: string};
 type MailLeadRecommendations = {
   suggestions?: MailLeadSuggestion[],
@@ -119,6 +123,8 @@ export function initODMMailWorkspace() {
       aiDialog.replaceChildren();
     }, {once: true});
     aiDialog.showModal();
+    const form = aiDialog.querySelector<HTMLFormElement>('form[data-mail-ai-preview]');
+    if (form) void previewMailReaderAI(form, 'history');
   }
 
 
@@ -128,6 +134,12 @@ export function initODMMailWorkspace() {
     if (!picker || !close || typeof picker.showModal !== 'function') return;
     picker.removeAttribute('open');
     picker.showModal();
+    const demand = picker.querySelector<HTMLButtonElement>('[data-mail-demand-url]');
+    const demandForm = demand?.closest<HTMLFormElement>('form[data-mail-capture]');
+    if (demand && demandForm) void previewMailDemand(demand, demandForm, 'history');
+    const recommend = picker.querySelector<HTMLButtonElement>('[data-mail-lead-recommend-url]');
+    const recommendForm = recommend?.closest<HTMLFormElement>('form[data-mail-lead-recommend]');
+    if (recommend && recommendForm) void previewMailLeadSuggestions(recommend, recommendForm, 'history');
     picker.addEventListener('cancel', (event) => {
       event.preventDefault();
       window.location.assign(close.href);
@@ -178,52 +190,71 @@ export function initODMMailWorkspace() {
     error.hidden = false;
   }
 
-  async function previewMailReaderAI(form: HTMLFormElement, submitter: HTMLElement | null) {
-    if (!(submitter instanceof HTMLButtonElement) || submitter.disabled) return;
-    const action = submitter.value;
-    if (action !== 'translate' && action !== 'summarize') return;
-    // Named controls called "action" shadow the form.action property.
+  async function previewMailReaderAI(form: HTMLFormElement, source: 'history' | 'generate', id = '') {
+    const kind = form.querySelector<HTMLSelectElement>('[data-mail-ai-kind]');
+    const version = form.querySelector<HTMLSelectElement>('[data-mail-ai-version]');
+    const generate = form.querySelector<HTMLButtonElement>('[data-mail-ai-generate]');
     const url = form.getAttribute('action');
     const notice = form.querySelector<HTMLElement>('[data-mail-ai-status]');
     const preview = form.querySelector<HTMLElement>('[data-mail-ai-result]');
     const title = form.querySelector<HTMLElement>('[data-mail-ai-title]');
     const text = form.querySelector<HTMLElement>('[data-mail-ai-text]');
-    if (!url || !notice || !preview || !title || !text) return;
-    const buttons = form.querySelectorAll<HTMLButtonElement>('button[name="action"]');
-    const data = new FormData(form);
-    data.set('action', action);
-    const translating = action === 'translate';
-    const fallback = translating ? '未能翻译。你仍可阅读原文。' : '未能生成摘要。你仍可阅读原文。';
-    for (const button of buttons) button.disabled = true;
-    preview.hidden = true;
-    text.textContent = '';
-    notice.textContent = translating ? '正在翻译…' : '正在生成摘要…';
+    if (!url || !kind || !version || !generate || !notice || !preview || !title || !text || generate.disabled) return;
+    const action = kind.value;
+    if (action !== 'translate' && action !== 'summarize') return;
+    const label = action === 'translate' ? '中文翻译' : '摘要';
+    const fallback = source === 'history' ? '历史结果暂不可用。' : '生成失败，仍可阅读原文或查看旧版本。';
+    generate.disabled = kind.disabled = version.disabled = true;
+    notice.textContent = source === 'history' ? '正在读取历史结果…' : '正在生成…';
+    if (source === 'history' && !id) {
+      preview.hidden = true;
+      version.hidden = true;
+      generate.textContent = '生成';
+    }
     try {
-      const resp = await POST(url, {headers: {Accept: 'application/json'}, data, cache: 'no-store', redirect: 'error'});
-      const result = await resp.json() as {text?: string, truncated?: boolean, message?: string, errorMessage?: string};
-      if (!form.isConnected) return;
-      if (!resp.ok || typeof result.text !== 'string' || !result.text.trim()) {
-        notice.textContent = result.message || result.errorMessage || fallback;
+      let result: MailReaderResult | undefined;
+      if (source === 'generate') {
+        const data = new FormData(form);
+        data.set('action', action);
+        const resp = await POST(url, {headers: {Accept: 'application/json'}, data, cache: 'no-store', redirect: 'error'});
+        result = await resp.json() as MailReaderResult;
+        if (!resp.ok || !result.text?.trim()) {
+          notice.textContent = result.message || result.errorMessage || fallback;
+          return;
+        }
+      }
+      try {
+        const history = await getMailAIHistory<MailReaderResult>(url, {action, result_id: id});
+        renderMailAIVersions(version, history.versions, history.selected_id);
+        generate.textContent = history.versions.length ? '重新生成' : '生成';
+        result = history.result ?? result;
+      } catch {
+        if (source === 'history') throw new Error(fallback);
+      }
+      if (!result?.text?.trim()) {
+        preview.hidden = true;
+        notice.textContent = `暂无已保存的${label}。`;
         return;
       }
-      title.textContent = translating ? 'AI 中文翻译' : 'AI 摘要';
+      title.textContent = label;
       text.textContent = result.text;
       preview.hidden = false;
-      notice.textContent = result.truncated ? '正文超长，本结果仅覆盖邮件前段。' : '结果已生成，请以原文为准。';
+      notice.textContent = result.truncated ? '结果已保存；仅覆盖正文前段。' : '结果已保存，请以原文为准。';
     } catch {
-      if (form.isConnected) notice.textContent = fallback;
+      notice.textContent = fallback;
     } finally {
-      for (const button of buttons) button.disabled = false;
+      generate.disabled = kind.disabled = version.disabled = false;
     }
   }
 
-  async function previewMailLeadSuggestions(button: HTMLButtonElement, form: HTMLFormElement) {
+  async function previewMailLeadSuggestions(button: HTMLButtonElement, form: HTMLFormElement, source: 'history' | 'generate' = 'generate', id = '') {
     const notice = form.querySelector<HTMLElement>('[data-mail-lead-recommend-status]');
     const preview = form.querySelector<HTMLElement>('[data-mail-lead-recommend-result]');
     const choices = form.querySelector<HTMLElement>('[data-mail-lead-recommend-choices]');
     const submit = form.querySelector<HTMLButtonElement>('button[type="submit"]');
     const url = button.dataset.mailLeadRecommendUrl;
-    if (!url || !notice || !preview || !choices || !submit || button.disabled) return;
+    const version = form.querySelector<HTMLSelectElement>('[data-mail-lead-version]');
+    if (!url || !version || !notice || !preview || !choices || !submit || button.disabled) return;
     const data = new FormData();
     const fields = new FormData(form);
     for (const name of ['_csrf', 'lead_q']) {
@@ -231,17 +262,34 @@ export function initODMMailWorkspace() {
       if (typeof value === 'string') data.set(name, value);
     }
     const fallback = '未能生成线索推荐，可以继续手动搜索。';
-    button.disabled = true;
+    button.disabled = version.disabled = true;
     preview.hidden = true;
     submit.disabled = true;
     choices.replaceChildren();
-    notice.textContent = '正在查找可关联线索…';
+    notice.textContent = source === 'history' ? '正在读取推荐历史…' : '正在查找可关联线索…';
     try {
-      const resp = await POST(url, {headers: {Accept: 'application/json'}, data, cache: 'no-store', redirect: 'error'});
-      const result = await resp.json() as MailLeadRecommendations;
+      let result: MailLeadRecommendations | undefined;
+      if (source === 'generate') {
+        const resp = await POST(url, {headers: {Accept: 'application/json'}, data, cache: 'no-store', redirect: 'error'});
+        result = await resp.json() as MailLeadRecommendations;
+        if (!resp.ok || !Array.isArray(result.suggestions)) {
+          notice.textContent = result.message || result.errorMessage || fallback;
+          return;
+        }
+      }
+      if (result?.candidate_count !== 0) {
+        try {
+          const history = await getMailAIHistory<MailLeadRecommendations>(url, {lead_q: String(data.get('lead_q') ?? ''), result_id: id});
+          renderMailAIVersions(version, history.versions, history.selected_id);
+          button.textContent = history.versions.length ? '重新推荐' : '推荐线索';
+          result = history.result ?? result;
+        } catch {
+          if (source === 'history') throw new Error('历史推荐暂不可用');
+        }
+      }
       if (!form.isConnected) return;
-      if (!resp.ok || !Array.isArray(result.suggestions)) {
-        notice.textContent = result.message || result.errorMessage || fallback;
+      if (!result || !Array.isArray(result.suggestions)) {
+        notice.textContent = '暂无已保存的推荐。';
         return;
       }
       if (result.candidate_count === 0) {
@@ -279,65 +327,103 @@ export function initODMMailWorkspace() {
     } catch {
       if (form.isConnected) notice.textContent = fallback;
     } finally {
-      button.disabled = false;
+      button.disabled = version.disabled = false;
     }
   }
 
   const demandDrafts = new WeakMap<HTMLFormElement, MailDemandDraft>();
 
-  async function previewMailDemand(button: HTMLButtonElement, form: HTMLFormElement) {
+  async function previewMailDemand(button: HTMLButtonElement, form: HTMLFormElement, source: 'history' | 'generate' = 'generate', id = '') {
     const status = form.querySelector<HTMLElement>('[data-mail-demand-status]');
     const preview = form.querySelector<HTMLElement>('[data-mail-demand-preview]');
-    const items = form.querySelector<HTMLOListElement>('[data-mail-demand-items]');
+    const list = form.querySelector<HTMLOListElement>('[data-mail-demand-items]');
     const apply = form.querySelector<HTMLButtonElement>('button[data-mail-demand-apply]');
+    const version = form.querySelector<HTMLSelectElement>('[data-mail-demand-version]');
     const url = button.dataset.mailDemandUrl;
-    if (!status || !preview || !items || !apply || !url || button.disabled) return;
-    const data = new FormData();
-    const fields = new FormData(form);
-    for (const name of ['_csrf', 'request_token']) {
-      const value = fields.get(name);
-      if (typeof value === 'string') data.set(name, value);
-    }
-    button.disabled = true;
+    if (!status || !preview || !list || !apply || !version || !url || button.disabled) return;
+    button.disabled = version.disabled = true;
     status.hidden = false;
-    status.textContent = '正在提取需求…';
+    status.textContent = source === 'history' ? '正在读取需求历史…' : '正在提取需求…';
     preview.hidden = true;
     demandDrafts.delete(form);
-    items.replaceChildren();
+    list.replaceChildren();
     try {
-      const resp = await POST(url, {headers: {Accept: 'application/json'}, data, cache: 'no-store', redirect: 'error'});
-      const result = await resp.json() as {requirements?: MailDemandItem[], token?: string, truncated?: boolean, message?: string};
-      if (!resp.ok || !Array.isArray(result.requirements)) {
-        status.textContent = result.message || '未能提取需求，可继续手工填写。';
+      let result: MailDemandResult | undefined;
+      let history: MailAIHistory<MailDemandResult> | undefined;
+      if (source === 'generate') {
+        const data = new FormData();
+        const fields = new FormData(form);
+        for (const name of ['_csrf', 'request_token']) {
+          const value = fields.get(name);
+          if (typeof value === 'string') data.set(name, value);
+        }
+        const resp = await POST(url, {headers: {Accept: 'application/json'}, data, cache: 'no-store', redirect: 'error'});
+        result = await resp.json() as MailDemandResult;
+        if (!resp.ok || !Array.isArray(result.requirements)) {
+          status.textContent = result.message || '未能提取需求，可继续手工填写。';
+          return;
+        }
+      }
+      try {
+        history = await getMailAIHistory<MailDemandResult>(url, {result_id: id});
+        renderMailAIVersions(version, history.versions, history.selected_id);
+        button.textContent = history.versions.length ? '重新提取' : '提取需求';
+        result = history.result ?? result;
+      } catch {
+        if (source === 'history') throw new Error('需求历史暂不可用');
+      }
+      if (!form.isConnected) return;
+      if (!result || !Array.isArray(result.requirements)) {
+        status.textContent = '暂无已保存的提取结果。';
         return;
       }
       const limit = result.truncated ? '（仅分析了正文前段）' : '';
       if (!result.requirements.length) {
-        status.textContent = `未提取到明确的客户需求${limit}。`;
+        status.textContent = `此次未提取到明确的客户需求${limit}。`;
         return;
       }
-      if (!result.token) {
-        status.textContent = '没有可用的预览，请重新提取。';
-        return;
-      }
+      const original = area.querySelector('[data-mail-plain-text]')?.textContent?.replaceAll('\r\n', '\n') ?? '';
       for (const row of result.requirements) {
         const item = document.createElement('li');
-        const title = document.createElement('strong');
-        const evidence = document.createElement('p');
-        title.textContent = row.requirement;
-        evidence.className = 'help';
-        evidence.textContent = `依据：${row.evidence}`;
+        const title = document.createElement('label');
+        const pick = document.createElement('input');
+        pick.type = 'checkbox';
+        pick.checked = true;
+        pick.disabled = !result.token;
+        pick.dataset.mailDemandPick = '';
+        const titleText = document.createElement('strong');
+        titleText.textContent = row.requirement;
+        title.append(pick, titleText);
+        const evidence = document.createElement('details');
+        const caption = document.createElement('summary');
+        caption.textContent = '定位原文依据';
+        const context = document.createElement('p');
+        context.dataset.mailEvidenceContext = '';
+        const offset = original.indexOf(row.evidence);
+        if (offset >= 0 && row.evidence) {
+          const end = offset + row.evidence.length;
+          const mark = document.createElement('mark');
+          mark.textContent = row.evidence;
+          context.append(original.slice(Math.max(0, offset - 90), offset), mark, original.slice(end, end + 90));
+        } else {
+          context.textContent = row.evidence;
+        }
+        evidence.append(caption, context);
         item.append(title, evidence);
-        items.append(item);
+        list.append(item);
       }
-      demandDrafts.set(form, {requirements: result.requirements, token: result.token});
-      status.textContent = `提取了 ${result.requirements.length} 条需求${limit}。请先核对原文。`;
+      if (result.token) {
+        demandDrafts.set(form, {requirements: result.requirements, token: result.token, request: history?.request_token});
+      }
+      status.textContent = history?.confirmed
+        ? '这版已归入线索，仍可查看原文和提取结果。'
+        : `已保存 ${result.requirements.length} 条需求${limit}。核对后勾选需要归入的内容。`;
       preview.hidden = false;
-      apply.disabled = false;
+      apply.disabled = !result.token;
     } catch {
-      status.textContent = '未能提取需求，可继续手工填写。';
+      status.textContent = source === 'history' ? '历史需求暂不可用，可继续手工填写。' : '未能提取需求，可继续手工填写。';
     } finally {
-      button.disabled = false;
+      button.disabled = version.disabled = false;
     }
   }
 
@@ -349,7 +435,17 @@ export function initODMMailWorkspace() {
     const token = form.querySelector<HTMLInputElement>('input[name="ai_preview_token"]');
     const status = form.querySelector<HTMLElement>('[data-mail-demand-status]');
     if (!draft || !field || !kind || !option || !token || !status) return;
-    const bullets = draft.requirements.map((item) => `• ${item.requirement}`).join('\n');
+    const request = form.querySelector<HTMLInputElement>('input[name="request_token"]');
+    if (kind.value === 'ai_extract' && token.value && field.value.trim()) {
+      status.textContent = '已使用一版 AI 内容。如需换版本，请先清空跟进文字。';
+      return;
+    }
+    const picks = [...form.querySelectorAll<HTMLInputElement>('[data-mail-demand-pick]')];
+    const bullets = draft.requirements.filter((_, index) => picks[index]?.checked).map((item) => `• ${item.requirement}`).join('\n');
+    if (!bullets) {
+      status.textContent = '请勾选要归入的需求。';
+      return;
+    }
     const existing = field.value.trimEnd();
     const combined = existing ? `${existing}\n\n${bullets}` : bullets;
     if (field.maxLength >= 0 && combined.length > field.maxLength) {
@@ -361,6 +457,7 @@ export function initODMMailWorkspace() {
     option.disabled = false;
     kind.value = 'ai_extract';
     token.value = draft.token;
+    if (request && draft.request) request.value = draft.request;
     button.disabled = true;
     status.textContent = '已追加到跟进文字。你可先修改，点击「确认归入线索」才会保存。';
   }
@@ -515,6 +612,7 @@ export function initODMMailWorkspace() {
     const link = event.target.closest<HTMLAnchorElement>('a[data-mail-nav]');
     if (!link) return;
     const url = new URL(link.href);
+    if (link.hasAttribute('data-mail-ai-capture')) aiDialog?.close();
     if (url.origin !== window.location.origin || url.pathname !== workspacePath) return;
     event.preventDefault();
     const excerpt = link.hasAttribute('data-mail-capture-open') ? (excerpts.get(link) ?? selectedMailExcerpt()) : '';
@@ -524,6 +622,25 @@ export function initODMMailWorkspace() {
 
   area.addEventListener('change', (event) => {
     const input = event.target;
+    if (input instanceof HTMLSelectElement) {
+      const reader = input.closest<HTMLFormElement>('form[data-mail-ai-preview]');
+      if (reader) {
+        void previewMailReaderAI(reader, 'history', input.hasAttribute('data-mail-ai-version') ? input.value : '');
+        return;
+      }
+      if (input.hasAttribute('data-mail-demand-version')) {
+        const form = input.closest<HTMLFormElement>('form[data-mail-capture]');
+        const button = form?.querySelector<HTMLButtonElement>('[data-mail-demand-url]');
+        if (form && button) void previewMailDemand(button, form, 'history', input.value);
+        return;
+      }
+      if (input.hasAttribute('data-mail-lead-version')) {
+        const form = input.closest<HTMLFormElement>('form[data-mail-lead-recommend]');
+        const button = form?.querySelector<HTMLButtonElement>('[data-mail-lead-recommend-url]');
+        if (form && button) void previewMailLeadSuggestions(button, form, 'history', input.value);
+        return;
+      }
+    }
     if (!(input instanceof HTMLInputElement) || input.name !== 'lead_ids') return;
     const form = input.closest<HTMLFormElement>('form[data-mail-lead-recommend]');
     const submit = form?.querySelector<HTMLButtonElement>('button[type="submit"]');
@@ -545,7 +662,7 @@ export function initODMMailWorkspace() {
       void saveCapture(form);
     } else if (form.hasAttribute('data-mail-ai-preview')) {
       event.preventDefault();
-      void previewMailReaderAI(form, event.submitter);
+      void previewMailReaderAI(form, 'generate');
     } else if (form.hasAttribute('data-mail-read')) {
       event.preventDefault();
       void markRead(form);
