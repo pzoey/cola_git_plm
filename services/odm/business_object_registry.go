@@ -337,6 +337,8 @@ func init() {
 
 	registerSubObject("org_pending_change", "组织待处理变动", "钉钉同步检测到、待管理员确认或交接的主部门、调动与人员状态变动", new(odm_model.OrgPendingChange), 430, "department")
 	registerSubObject("user_org", "用户组织关系", "系统用户与部门的对应关系", new(odm_model.UserOrg), 431, "department")
+	registerSubObject("org_share_rule", "组织共享规则", "来源部门的数据按业务对象共享给目标部门只读查看", new(odm_model.OrgShareRule), 432, "department")
+	registerSubObject("org_share_rule_object", "组织共享规则对象", "共享规则选定的业务对象", new(odm_model.OrgShareRuleObject), 433, "department")
 
 	registerSubObject("ai_interaction", "AI 交互记录", "数字员工的 AI 交互与产出记录", new(odm_model.AIInteraction), 440, "digital_employee")
 }
