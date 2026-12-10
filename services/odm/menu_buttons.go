@@ -101,7 +101,7 @@ func init() {
 	registerMenuButtons("admin_users",
 		menuButton{"manage", "维护部门、人员与账户"},
 		menuButton{"resign", "办理离职"},
-		menuButton{"confirm-department", "确认钉钉主部门"},
+		menuButton{"confirm-department", "确认钉钉主部门与负责人"},
 	)
 	registerMenuButtons("customer",
 		menuButton{"add", "新增客户"},

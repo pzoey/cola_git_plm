@@ -299,3 +299,98 @@ func ListOrganizationExceptions(ctx context.Context) ([]*OrgException, error) {
 	}
 	return items, nil
 }
+
+// OrgLeaderChange is a DingTalk department leader change that synchronization
+// did not apply because the current leader is still employed in PLM. It is
+// computed on every request, so it disappears once the two sides agree.
+type OrgLeaderChange struct {
+	DepartmentID     int64
+	DepartmentName   string
+	CurrentLeaderID  int64
+	CurrentLeader    string
+	DingTalkLeaderID int64
+	DingTalkLeader   string
+	Reason           string
+	// Confirmable: DingTalk named another leader while the current one stays
+	// employed. A DingTalk resignation is not confirmable here; the
+	// resignation handover moves the role.
+	Confirmable bool
+}
+
+// ListOrgLeaderChanges lists DingTalk departments whose PLM leader differs
+// from DingTalk because the PLM leader is kept (T33 D8).
+func ListOrgLeaderChanges(ctx context.Context) ([]*OrgLeaderChange, error) {
+	var departments []*odm_model.Department
+	if err := db.GetEngine(ctx).Where("source_type = ? AND archived = ? AND leader_user_id > 0", "dingtalk", false).
+		Asc("sort_order", "id").Find(&departments); err != nil {
+		return nil, err
+	}
+	items := make([]*OrgLeaderChange, 0)
+	for _, department := range departments {
+		candidate, err := dingTalkLeaderCandidate(ctx, department)
+		if err != nil {
+			return nil, err
+		}
+		if candidate == department.LeaderUserID {
+			continue
+		}
+		employee, found, err := db.Get[odm_model.OrganizationEmployee](ctx, builder.Eq{"source_type": "dingtalk", "plm_user_id": department.LeaderUserID})
+		if err != nil {
+			return nil, err
+		}
+		item := &OrgLeaderChange{DepartmentID: department.ID, DepartmentName: department.Name,
+			CurrentLeaderID: department.LeaderUserID, DingTalkLeaderID: candidate}
+		switch {
+		case found && employee.EmploymentStatus == orgResigned:
+			item.Reason = "钉钉标记原负责人离职，办理离职交接后转交"
+		case candidate > 0:
+			item.Reason, item.Confirmable = "钉钉更换了部门负责人", true
+		default:
+			// No DingTalk leader and the current one is not leaving: nothing to do.
+			continue
+		}
+		items = append(items, item)
+	}
+	ids := make([]int64, 0, len(items)*2)
+	for _, item := range items {
+		ids = append(ids, item.CurrentLeaderID, item.DingTalkLeaderID)
+	}
+	users := map[int64]*user_model.User{}
+	if len(ids) > 0 {
+		if err := db.GetEngine(ctx).In("id", ids).Find(&users); err != nil {
+			return nil, err
+		}
+	}
+	for _, item := range items {
+		if user := users[item.CurrentLeaderID]; user != nil {
+			item.CurrentLeader = user.DisplayName()
+		}
+		if user := users[item.DingTalkLeaderID]; user != nil {
+			item.DingTalkLeader = user.DisplayName()
+		}
+	}
+	return items, nil
+}
+
+// ConfirmOrgLeaderChange applies the DingTalk leader of one department after
+// an administrator confirmed it. Only a confirmable change (another DingTalk
+// leader, current leader still employed) is accepted.
+func ConfirmOrgLeaderChange(ctx context.Context, departmentID int64) error {
+	return withOrganizationWrite(ctx, func(ctx context.Context) error {
+		items, err := ListOrgLeaderChanges(ctx)
+		if err != nil {
+			return err
+		}
+		for _, item := range items {
+			if item.DepartmentID != departmentID {
+				continue
+			}
+			if !item.Confirmable {
+				return invalidOrg("原负责人在钉钉已离职，请办理离职交接转交负责人")
+			}
+			_, err := db.GetEngine(ctx).Table(new(odm_model.Department)).ID(departmentID).Update(map[string]any{"leader_user_id": item.DingTalkLeaderID})
+			return err
+		}
+		return invalidOrg("该部门没有待确认的负责人变动")
+	})
+}

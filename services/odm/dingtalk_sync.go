@@ -522,36 +522,82 @@ func detachDingTalkIdentity(ctx context.Context, userID int64) error {
 	return err
 }
 
+// projectDingTalkLeaders keeps odm_department.leader_user_id in line with
+// DingTalk without silently replacing a leader who is still employed in PLM
+// (T33 D8 / Tom 2026-12-10): a department without a leader, or whose leader
+// has left PLM (handover done, account disabled), takes the DingTalk leader;
+// otherwise the current leader stays. A DingTalk resignation keeps the leader
+// until the resignation handover moves the role (offboarding item
+// department_leader); a DingTalk leader change with the old leader still
+// employed is listed on the 「待处理」 view for confirmation.
 func projectDingTalkLeaders(ctx context.Context) error {
 	var departments []*odm_model.Department
 	if err := db.GetEngine(ctx).Where("source_type = ?", "dingtalk").Find(&departments); err != nil {
 		return err
 	}
 	for _, department := range departments {
-		leaderID := int64(0)
-		var leaders []string
-		if department.ExternalLeaderIDs != "" {
-			if err := json.Unmarshal([]byte(department.ExternalLeaderIDs), &leaders); err != nil {
+		candidate, err := dingTalkLeaderCandidate(ctx, department)
+		if err != nil {
+			return err
+		}
+		if candidate == department.LeaderUserID {
+			continue
+		}
+		if department.LeaderUserID > 0 {
+			employed, err := orgLeaderEmployed(ctx, department.LeaderUserID)
+			if err != nil {
 				return err
 			}
-		}
-		if department.Status == orgActive {
-			for _, externalID := range leaders {
-				person, found, err := db.Get[odm_model.OrganizationEmployee](ctx, builder.Eq{"source_type": "dingtalk", "external_user_id": externalID})
-				if err != nil {
-					return err
-				}
-				if found && person.PLMUserID != nil && person.EmploymentStatus == orgActive {
-					leaderID = *person.PLMUserID
-					break
-				}
+			if employed {
+				continue
 			}
 		}
-		if _, err := db.GetEngine(ctx).Table(new(odm_model.Department)).ID(department.ID).Update(map[string]any{"leader_user_id": leaderID}); err != nil {
+		if _, err := db.GetEngine(ctx).Table(new(odm_model.Department)).ID(department.ID).Update(map[string]any{"leader_user_id": candidate}); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// dingTalkLeaderCandidate is the first bound, DingTalk-active leader of an
+// active department, or 0.
+func dingTalkLeaderCandidate(ctx context.Context, department *odm_model.Department) (int64, error) {
+	if department.Status != orgActive || department.ExternalLeaderIDs == "" {
+		return 0, nil
+	}
+	var leaders []string
+	if err := json.Unmarshal([]byte(department.ExternalLeaderIDs), &leaders); err != nil {
+		return 0, err
+	}
+	for _, externalID := range leaders {
+		person, found, err := db.Get[odm_model.OrganizationEmployee](ctx, builder.Eq{"source_type": "dingtalk", "external_user_id": externalID})
+		if err != nil {
+			return 0, err
+		}
+		if found && person.PLMUserID != nil && person.EmploymentStatus == orgActive {
+			return *person.PLMUserID, nil
+		}
+	}
+	return 0, nil
+}
+
+// orgLeaderEmployed reports whether a leader is still employed in PLM: an
+// active individual account whose organization status is not resigned. The
+// DingTalk status is deliberately not consulted (it only creates a pending
+// employment change).
+func orgLeaderEmployed(ctx context.Context, userID int64) (bool, error) {
+	user, exists, err := db.GetByID[user_model.User](ctx, userID)
+	if err != nil || !exists {
+		return false, err
+	}
+	if user.Type != user_model.UserTypeIndividual || !user.IsActive {
+		return false, nil
+	}
+	row, err := getUserOrg(ctx, userID)
+	if err != nil {
+		return false, err
+	}
+	return row.EmploymentStatus != orgResigned, nil
 }
 
 func dingTalkDepartmentCode(ctx context.Context, externalID string) (string, error) {

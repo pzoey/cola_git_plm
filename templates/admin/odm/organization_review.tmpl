@@ -49,6 +49,38 @@
 			{{end}}
 			{{template "odm/components/list_pagination" (dict "Pager" .OrgPendingPager "Label" "待处理分页")}}
 		</section>
+		<section class="odm-project-table-card odm-org-review-leaders" aria-labelledby="org-leader-title">
+			<h5 id="org-leader-title" class="odm-linked-grid-title">部门负责人待处理（{{len .OrgLeaderChanges}}）</h5>
+			<p class="odm-org-review-hint">本系统仍在职的部门负责人不会被钉钉同步直接替换：钉钉标记离职的，办理离职交接时转交；钉钉更换负责人的，确认后才采用。</p>
+			{{if .OrgLeaderChanges}}
+			<div class="odm-project-table-scroll" role="region" aria-label="部门负责人待处理表格" tabindex="0">
+				<table class="ui compact unstackable table odm-project-table">
+					<thead><tr><th scope="col">部门</th><th scope="col">本系统负责人</th><th scope="col">钉钉负责人</th><th scope="col">原因</th><th scope="col">处理</th></tr></thead>
+					<tbody>
+						{{range .OrgLeaderChanges}}
+						<tr>
+							<td>{{.DepartmentName}}</td>
+							<td>{{.CurrentLeader}}</td>
+							<td>{{or .DingTalkLeader "—"}}</td>
+							<td>{{.Reason}}</td>
+							<td>
+								{{if and .Confirmable ($.MenuNav.HasPerm "odm:admin_users:confirm-department")}}
+								<form class="odm-org-review-confirm" method="post" action="{{AppSubUrl}}/-/admin/users/departments/{{.DepartmentID}}/confirm-leader">
+									{{$.CsrfTokenHtml}}
+									<button type="submit" class="ui tiny primary button">采用钉钉负责人</button>
+								</form>
+								{{else if .Confirmable}}<span class="odm-org-review-muted">待企业管理员确认</span>
+								{{else}}<span class="odm-org-review-muted">待办理离职交接</span>{{end}}
+							</td>
+						</tr>
+						{{end}}
+					</tbody>
+				</table>
+			</div>
+			{{else}}
+				{{template "odm/components/list_empty" (dict "Icon" "octicon-check-circle" "Title" "暂无负责人变动" "Desc" "钉钉部门负责人与本系统一致。")}}
+			{{end}}
+		</section>
 	</div>
 {{else}}
 	<h4 class="ui top attached header">组织异常清单</h4>
@@ -82,6 +114,7 @@
 {{end}}
 </div>
 <style>
+.odm-org-review-leaders{margin-top:calc(16 * var(--odm-px))}
 .odm-org-review-hint{margin:0 0 calc(10 * var(--odm-px));color:var(--color-text-light-2);font-size:calc(13 * var(--odm-px))}
 .odm-org-review-muted{color:var(--color-text-light-2);font-size:calc(12 * var(--odm-px))}
 .odm-org-review-confirm{display:flex;flex-wrap:wrap;align-items:center;gap:calc(6 * var(--odm-px));margin:0}

@@ -1245,6 +1245,7 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 		m.Get("/users/{id}/resign", odm.ReqPerm("odm:admin_users:resign"), odm.OffboardingPreview)
 		m.Post("/users/{id}/resign", odm.ReqPerm("odm:admin_users:resign"), odm.OffboardingSubmit)
 		m.Post("/users/pending/{id}/confirm-department", odm.ReqPerm("odm:admin_users:confirm-department"), odm.OrgPendingConfirmDepartment)
+		m.Post("/users/departments/{id}/confirm-leader", odm.ReqPerm("odm:admin_users:confirm-department"), odm.OrgLeaderConfirm)
 		m.Get("/odm/organization", odm.OrgUsersLegacyRedirect)
 		m.Get("/odm/organization/dingtalk/settings", odm.OrgUsersDingTalkSettings)
 		m.Group("/odm/organization/data", func() {

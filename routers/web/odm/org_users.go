@@ -42,7 +42,13 @@ func OrgUsersPage(ctx *context.Context) {
 		ctx.ServerErrorAuto(err)
 		return
 	}
-	ctx.Data["OrgPendingCount"] = pendingCount
+	leaderChanges, err := odm_service.ListOrgLeaderChanges(ctx)
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+	ctx.Data["OrgLeaderChanges"] = leaderChanges
+	ctx.Data["OrgPendingCount"] = pendingCount + int64(len(leaderChanges))
 	// T33 ORG-02 views: 「待处理」 lists DingTalk changes waiting for the
 	// administrator, 「异常清单」 lists accounts with incomplete organization data.
 	switch view := ctx.FormTrim("view"); view {
@@ -66,6 +72,24 @@ func OrgUsersPage(ctx *context.Context) {
 		ctx.Data["OrgUsersView"] = "people"
 	}
 	ctx.HTML(http.StatusOK, tplOrgUsers)
+}
+
+// OrgLeaderConfirm applies the DingTalk leader of a department whose current
+// leader is still employed (button odm:admin_users:confirm-department).
+func OrgLeaderConfirm(ctx *context.Context) {
+	target := setting.AppSubURL + "/-/admin/users?view=pending"
+	if err := odm_service.ConfirmOrgLeaderChange(ctx, ctx.PathParamInt64("id")); err != nil {
+		if errors.Is(err, util.ErrInvalidArgument) {
+			ctx.Flash.Error(strings.TrimSuffix(err.Error(), ": "+util.ErrInvalidArgument.Error()))
+		} else {
+			log.Error("Confirm DingTalk department leader: %v", err)
+			ctx.Flash.Error("确认部门负责人失败")
+		}
+		ctx.Redirect(target)
+		return
+	}
+	ctx.Flash.Success("已采用钉钉部门负责人")
+	ctx.Redirect(target)
 }
 
 // OrgPendingConfirmDepartment confirms the main department of a person whose
