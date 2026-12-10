@@ -193,7 +193,6 @@ var highRiskButtonPerms = map[string]bool{
 	"odm:lead:owner-change":       true,
 	"odm:project:owner-change":    true,
 	"odm:admin_users:resign":      true,
-	"odm:admin_users:transfer":    true,
 	"odm:admin_org_share:manage":  true,
 	"odm:product:release-approve": true,
 	ProductDevelopmentPermission:  true,
@@ -240,7 +239,6 @@ var restrictedButtonRoles = map[string]map[string]bool{
 	"odm:print_template:delete":          enterpriseAdminButtonRoles,
 	"odm:admin_users:manage":             enterpriseAdminButtonRoles,
 	"odm:admin_users:resign":             enterpriseAdminButtonRoles,
-	"odm:admin_users:transfer":           enterpriseAdminButtonRoles,
 	"odm:admin_users:confirm-department": enterpriseAdminButtonRoles,
 	"odm:admin_org_share:manage":         enterpriseAdminButtonRoles,
 }

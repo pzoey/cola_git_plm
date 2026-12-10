@@ -17,10 +17,9 @@ import (
 
 // Reasons shown in the "assignee changed" task notice.
 const (
-	TaskAssignReasonManual      = "手动调整"
-	TaskAssignReasonBatch       = "批量指派"
-	TaskAssignReasonOffboarded  = "离职交接"
-	TaskAssignReasonTransferred = "调动交接"
+	TaskAssignReasonManual     = "手动调整"
+	TaskAssignReasonBatch      = "批量指派"
+	TaskAssignReasonOffboarded = "离职交接"
 )
 
 // Task notices (decisions 4/5): only the new assignee is told, in the Gitea

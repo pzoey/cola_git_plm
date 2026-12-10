@@ -9,7 +9,8 @@ import "gitea.dev/models/db"
 // who took over, whether the successor came from another department (then a
 // reason is required), and how many records of each kind were handed over.
 // Summary is a JSON object keyed by the handover item code; PendingApprovals
-// lists the open approval tasks that were reported but not transferred.
+// lists the open approval tasks that were reassigned to the successor
+// (ORG-07).
 type OffboardingRecord struct {
 	ID                    int64  `xorm:"pk autoincr"`
 	UserID                int64  `xorm:"NOT NULL INDEX"`

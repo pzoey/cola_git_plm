@@ -9,28 +9,15 @@ import (
 	"gitea.dev/models/db"
 )
 
-// Kinds of HandoverRecord (T33 ORG-06).
-const (
-	HandoverKindTransfer = "transfer"
-	HandoverKindResign   = "resign"
-)
-
-// Status values of HandoverRecord. A failed attempt rolls the whole business
-// transaction back and is recorded on its own, so the pending record stays
-// open and the administrator can retry.
-const (
-	HandoverStatusDone   = "done"
-	HandoverStatusFailed = "failed"
-)
-
-// HandoverRecord is the audit row of one transfer (调动) or resignation (离职)
-// handover. Modes is a JSON object keyed by the ownership category code with
-// "follow" (随人走) or "stay" (留原组织, handed to the receiver); Summary is a
-// JSON object with the number of records moved per category; Approvals lists
-// the open approval tasks reassigned (ORG-07). BatchID groups the rows of one
-// submission, PendingChangeID is the odm_org_pending_change row confirmed by
-// it. It replaces odm_offboarding_record for new handovers; the old table is
-// kept for history.
+// HandoverRecord is the table created by migration v480 for the transfer
+// (调动) and resignation handover of T33 ORG-06. The transfer handover is not
+// built yet and the resignation dialog keeps writing odm_offboarding_record,
+// so nothing writes this table today; it is kept (migration v480 is already
+// released) for the transfer handover to come. Modes is a JSON object of
+// ownership category code to follow / stay, Summary the number of records moved
+// per category, Approvals the approval tasks reassigned; BatchID groups one
+// submission and PendingChangeID names the odm_org_pending_change row it
+// confirms.
 type HandoverRecord struct {
 	ID               int64     `xorm:"pk autoincr"`
 	Kind             string    `xorm:"VARCHAR(20) NOT NULL INDEX"`

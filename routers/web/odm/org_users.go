@@ -183,9 +183,10 @@ func OrgUsersDingTalkSettings(ctx *context.Context) {
 }
 
 // OffboardingPreview answers the resignation dialog with the same department
-// successors, the records to hand over and the open approval tasks.
+// successors, the records to hand over (open work tasks included, with their
+// first rows) and the pending approvals that move to the successor.
 func OffboardingPreview(ctx *context.Context) {
-	preview, err := odm_service.PreviewOffboarding(ctx, ctx.PathParamInt64("id"))
+	preview, err := odm_service.PreviewOffboarding(ctx, ctx.Doer, ctx.PathParamInt64("id"))
 	if err != nil {
 		offboardingError(ctx, err)
 		return
@@ -214,7 +215,7 @@ func OffboardingSubmit(ctx *context.Context) {
 	}
 	message := fmt.Sprintf("已办理离职，%d 条业务数据已转移给继承人", moved)
 	if n := len(result.PendingApprovals); n > 0 {
-		message += fmt.Sprintf("；%d 条待处理审批未转移，请到审批管理处理", n)
+		message += fmt.Sprintf("；%d 条待处理审批已转办给继承人", n)
 	}
 	ctx.Flash.Success(message)
 	ctx.JSON(http.StatusOK, map[string]any{"message": message, "result": result})

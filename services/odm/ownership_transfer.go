@@ -15,7 +15,8 @@ import (
 )
 
 // Unified ownership transfer (T33 ORG-06). One person's records are moved to
-// one receiver per ownership category, inside the caller's transaction. The
+// one receiver per ownership category, inside the caller's transaction; the
+// resignation dialog (ResignPerson) is its only caller. The
 // categories follow the ORG-03 ownership declarations:
 //
 //   - moved: customer owner and team, lead owner, opportunity owner and team,
@@ -28,20 +29,12 @@ import (
 //
 // Concurrency: every move is a conditional update that still names the old
 // owner (WHERE id IN (...) AND column = old). When the number of rows changed
-// differs from the number of rows listed in the same transaction, or from the
-// number the administrator saw in the preview, the whole transaction is
-// rolled back, so nothing is half moved and no record is left without an
-// owner. The caller records the failure and the administrator retries.
+// differs from the number of rows listed in the same transaction, the whole
+// transaction is rolled back, so nothing is half moved and no record is left
+// without an owner. The administrator corrects the cause and retries.
 
-const (
-	// HandoverModeFollow keeps the records with the person (调动: 随人走).
-	HandoverModeFollow = "follow"
-	// HandoverModeStay hands the records to the receiver (调动: 留原组织).
-	HandoverModeStay = "stay"
-
-	// handoverPreviewRows caps the rows listed per category in the preview.
-	handoverPreviewRows = 20
-)
+// handoverPreviewRows caps the rows listed per category in the preview.
+const handoverPreviewRows = 20
 
 // HandoverRow is one record listed in the preview.
 type HandoverRow struct {
@@ -58,8 +51,6 @@ type HandoverCategory struct {
 	Count int64
 	// Rows lists the first handoverPreviewRows records.
 	Rows []*HandoverRow
-	// ForceStay: in a transfer the category always goes to the receiver.
-	ForceStay bool
 }
 
 // More reports whether the preview shows only part of the records.
@@ -81,13 +72,12 @@ type ownershipTransfer struct {
 }
 
 type ownershipCategory struct {
-	Code      string
-	Label     string
-	Hint      string
-	ForceStay bool
-	ids       func(ctx context.Context, userID int64) ([]int64, error)
-	rows      func(ctx context.Context, userID int64, limit int) ([]*HandoverRow, error)
-	move      func(ctx context.Context, op *ownershipTransfer, ids []int64) error
+	Code  string
+	Label string
+	Hint  string
+	ids   func(ctx context.Context, userID int64) ([]int64, error)
+	rows  func(ctx context.Context, userID int64, limit int) ([]*HandoverRow, error)
+	move  func(ctx context.Context, op *ownershipTransfer, ids []int64) error
 }
 
 // errOwnershipChanged rolls the handover back when a record changed owner
@@ -207,7 +197,7 @@ func ownershipCategories() []ownershipCategory {
 			move: moveColumn("odm_commit_workspace", "owner_user_id", "未提交的工程工作区"),
 		},
 		{
-			Code: "department_leader", Label: "部门负责人", Hint: "调动时负责人身份留在原部门，固定交给接收人", ForceStay: true,
+			Code: "department_leader", Label: "部门负责人", Hint: "负责人身份转给继承人",
 			ids:  ownedIDs("odm_department", "leader_user_id"),
 			rows: ownedRows("odm_department", "leader_user_id", "code", "name"),
 			move: moveColumn("odm_department", "leader_user_id", "部门负责人"),
@@ -389,7 +379,7 @@ func moveProjectTasks(ctx context.Context, op *ownershipTransfer, ids []int64) e
 // sign in (RequireActiveStaff); a task of an opportunity also keeps the T25
 // rule that its assignee is a member of the effective opportunity team. The
 // team categories run before the tasks, so memberships handed over in the
-// same handover count.
+// same resignation count.
 func requireHandoverTaskReceiver(ctx context.Context, task *odm_model.ProjectTask, receiver *user_model.User) error {
 	if task.ProjectID <= 0 {
 		return nil
@@ -399,7 +389,7 @@ func requireHandoverTaskReceiver(ctx context.Context, task *odm_model.ProjectTas
 		return err
 	}
 	if !member {
-		return invalidOrg(fmt.Sprintf("任务「%s」属于机会点，接收人不是该机会点已生效团队的成员（T25），请把机会点团队一并转交或先将接收人加入团队", task.TaskTitle))
+		return invalidOrg(fmt.Sprintf("任务「%s」属于机会点，接收人不是该机会点已生效团队的成员（T25），请先将接收人加入该机会点团队", task.TaskTitle))
 	}
 	return nil
 }
@@ -441,7 +431,7 @@ func previewOwnership(ctx context.Context, userID int64) ([]*HandoverCategory, e
 		if err != nil {
 			return nil, err
 		}
-		category := &HandoverCategory{Code: def.Code, Label: def.Label, Hint: def.Hint, Count: int64(len(ids)), ForceStay: def.ForceStay}
+		category := &HandoverCategory{Code: def.Code, Label: def.Label, Hint: def.Hint, Count: int64(len(ids))}
 		if len(ids) > 0 {
 			if category.Rows, err = def.rows(ctx, userID, handoverPreviewRows); err != nil {
 				return nil, err
@@ -452,20 +442,13 @@ func previewOwnership(ctx context.Context, userID int64) ([]*HandoverCategory, e
 	return categories, nil
 }
 
-// runOwnershipTransfer moves every category whose mode is stay. expected,
-// when given, holds the counts of the preview: a different count rejects the
-// handover before anything is written.
-func runOwnershipTransfer(ctx context.Context, op *ownershipTransfer, modes map[string]string, expected map[string]int64) error {
+// runOwnershipTransfer moves every category of op.FromID to op.To. A category
+// without records is skipped; the number moved is kept in op.Moved.
+func runOwnershipTransfer(ctx context.Context, op *ownershipTransfer) error {
 	for _, def := range ownershipCategories() {
-		if modes[def.Code] != HandoverModeStay {
-			continue
-		}
 		ids, err := def.ids(ctx, op.FromID)
 		if err != nil {
 			return err
-		}
-		if want, ok := expected[def.Code]; ok && want != int64(len(ids)) {
-			return invalidOrg(fmt.Sprintf("「%s」在预览后有变化（预览 %d 条，当前 %d 条），请刷新预览后重试", def.Label, want, len(ids)))
 		}
 		if len(ids) == 0 {
 			continue

@@ -15,8 +15,8 @@ import (
 	"gitea.dev/modules/log"
 )
 
-// Approval reassignment (转办, T33 ORG-07, D9). Only inside the handover flow
-// and only by an enterprise administrator: the assignee of an open
+// Approval reassignment (转办, T33 ORG-07, D9). Only inside the resignation
+// handover and only by an enterprise administrator: the assignee of an open
 // odm_approval_task changes to the receiver and a 「转办」 row is written to
 // odm_approval_record. Comments, decided tasks, the current step and the
 // instance status are kept; nothing is approved automatically. It runs in the
@@ -40,7 +40,7 @@ func approvalTransferAllowed(ctx context.Context, actor *user_model.User) (bool,
 	return false, nil
 }
 
-// CanTransferApprovals is approvalTransferAllowed for the handover page.
+// CanTransferApprovals is approvalTransferAllowed for the resignation dialog.
 func CanTransferApprovals(ctx context.Context, actor *user_model.User) bool {
 	ok, err := approvalTransferAllowed(ctx, actor)
 	if err != nil {
