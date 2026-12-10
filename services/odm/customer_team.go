@@ -72,6 +72,9 @@ func SetCustomerOwner(ctx context.Context, actor *user_model.User, customerID, o
 		if err != nil {
 			return err
 		}
+		if err := requireUnfinished(ctx, "odm_customer", customer.ID, unfinishedOwnershipConds.Customer, finishedCustomerOwnerMessage); err != nil {
+			return err
+		}
 		if err := validateCustomerOwner(ctx, ownerID); err != nil {
 			return err
 		}

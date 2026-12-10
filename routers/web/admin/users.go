@@ -501,9 +501,6 @@ func EditUserPost(ctx *context.Context) {
 			DepartmentID: &form.DepartmentID, SupervisorUserID: &supervisorID,
 			JobNumber: &form.JobNumber, Title: &form.Title, Mobile: &form.Mobile,
 		}
-		if form.EmploymentStatus != "" {
-			input.EmploymentStatus = &form.EmploymentStatus
-		}
 		if err := odm_service.UpdateAccountBusiness(ctx, u.ID, form.IsManagement, input); err != nil {
 			if errors.Is(err, util.ErrInvalidArgument) || errors.Is(err, util.ErrAlreadyExist) || errors.Is(err, util.ErrNotExist) {
 				ctx.RenderWithErrDeprecated(accountBusinessError(err), tplUserEdit, &form)

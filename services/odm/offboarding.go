@@ -273,7 +273,7 @@ func ResignPerson(ctx context.Context, actor *user_model.User, userID int64, inp
 			return err
 		}
 		resigned := orgResigned
-		if err := savePersonOrganization(ctx, userID, OrganizationPersonInput{EmploymentStatus: &resigned}); err != nil {
+		if err := savePersonOrganization(withTrustedResignation(ctx), userID, OrganizationPersonInput{EmploymentStatus: &resigned}); err != nil {
 			return err
 		}
 		if !user.ProhibitLogin {

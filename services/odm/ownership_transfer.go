@@ -10,6 +10,7 @@ import (
 	"gitea.dev/models/db"
 	odm_model "gitea.dev/models/odm"
 	user_model "gitea.dev/models/user"
+	"gitea.dev/modules/util"
 
 	"xorm.io/builder"
 )
@@ -26,6 +27,12 @@ import (
 //   - not moved: products, product versions, BOM and releases (owned through
 //     the opportunity owner), brands (through the customer), mail (the
 //     mailbox belongs to the account owner), base data (material, supplier).
+//
+// Only unfinished business data is handed over (Tom, 2026-12-10): closed,
+// completed or disabled records keep their original owner, so history stays
+// true and traceable. The "unfinished" condition of every category is defined
+// once in unfinishedOwnershipConds below and is used by the preview count, the
+// preview rows and the move alike.
 //
 // Concurrency: every move is a conditional update that still names the old
 // owner (WHERE id IN (...) AND column = old). When the number of rows changed
@@ -128,6 +135,60 @@ func moveColumn(table, column, label string) func(context.Context, *ownershipTra
 	}
 }
 
+// Unfinished (in progress) conditions per table. Everything else is history
+// and keeps its owner:
+//
+//	customer      status = enabled (disabled customers are history)
+//	lead          status in open, in_progress (won, lost, cancelled stay)
+//	opportunity   project_status in pending_followup, not_started, in_progress
+//	              and project_state in active, paused
+//	work item     status in open, in_progress (closed stays)
+//	inquiry       status in pending, processing (completed stays)
+//	task          task_status in planned, pending, in_progress
+//	workspace     status in open, recovery_required
+//	department    not archived and status = active
+//	direct report the subordinate is still employed
+//	material cat. status = enabled
+var unfinishedOwnershipConds = struct {
+	Customer, Lead, Project, WorkItem, Inquiry, Department, Category builder.Cond
+}{
+	Customer: builder.Eq{"status": "enabled"},
+	Lead:     builder.In("status", odm_model.LeadStatusOpen, odm_model.LeadStatusInProgress),
+	Project: builder.In("project_status", odm_model.ProjectStatusPendingFollowup, odm_model.ProjectStatusNotStarted, odm_model.ProjectStatusInProgress).
+		And(builder.In("project_state", odm_model.ProjectStateActive, odm_model.ProjectStatePaused)),
+	WorkItem:   builder.In("status", odm_model.RequirementStatusOpen, odm_model.RequirementStatusActive),
+	Inquiry:    builder.In("status", odm_model.MaterialInquiryPending, odm_model.MaterialInquiryProcessing),
+	Department: builder.Eq{"archived": false, "status": orgActive},
+	Category:   builder.Eq{"status": "enabled"},
+}
+
+// unfinishedIDs selects the ids of the unfinished rows of a table. The
+// conditions of tables reached through a join are used as sub-selects, so the
+// column names never need a table prefix.
+func unfinishedIDs(table string, cond builder.Cond) *builder.Builder {
+	return builder.Select("id").From(table).Where(cond)
+}
+
+// requireUnfinished is the guard of the single and batch owner change
+// entries: a finished record keeps its owner, with the same condition the
+// resignation handover uses. The message tells the operator why.
+func requireUnfinished(ctx context.Context, table string, id int64, cond builder.Cond, message string) error {
+	unfinished, err := db.GetEngine(ctx).Table(table).Where(builder.Eq{"id": id}.And(cond)).Exist()
+	if err != nil {
+		return err
+	}
+	if !unfinished {
+		return util.NewInvalidArgumentErrorf("%s", message)
+	}
+	return nil
+}
+
+const (
+	finishedCustomerOwnerMessage = "已停用的客户保留原负责人，不能调整负责人"
+	finishedLeadOwnerMessage     = "已成交、未成交或已取消的线索保留原负责人，不能调整负责人"
+	finishedProjectOwnerMessage  = "已完成、已取消、已终止或已丢单的机会点保留原负责人，不能调整负责人"
+)
+
 func ownershipCategories() []ownershipCategory {
 	openWorkspace := builder.In("status", ODMWorkspaceStatusOpen, ODMWorkspaceStatusRecoveryRequired)
 	openTask := builder.In("task_status", openTaskStatuses)
@@ -137,45 +198,53 @@ func ownershipCategories() []ownershipCategory {
 			Join("INNER", "odm_project", "odm_project.id = odm_project_team.project_id").
 			Where(builder.Eq{"odm_project.owner_id": userID}))
 	}
+	// Memberships count only in unfinished opportunities / enabled customers.
+	unfinishedProjectTeam := builder.In("project_team_id", builder.Select("odm_project_team.id").From("odm_project_team").
+		Where(builder.In("odm_project_team.project_id", unfinishedIDs("odm_project", unfinishedOwnershipConds.Project))))
+	unfinishedCustomer := builder.In("customer_id", unfinishedIDs("odm_customer", unfinishedOwnershipConds.Customer))
+	employedReport := builder.Eq{"employment_status": orgActive}
 	return []ownershipCategory{
 		{
 			Code: "customer_owner", Label: "客户负责人",
-			ids:  ownedIDs("odm_customer", "owner_id"),
-			rows: ownedRows("odm_customer", "owner_id", "customer_code", "customer_name"),
+			Hint: "仅启用的客户；已停用客户保留原负责人",
+			ids:  ownedIDs("odm_customer", "owner_id", unfinishedOwnershipConds.Customer),
+			rows: ownedRows("odm_customer", "owner_id", "customer_code", "customer_name", unfinishedOwnershipConds.Customer),
 			move: moveColumn("odm_customer", "owner_id", "客户负责人"),
 		},
 		{
-			Code: "customer_team", Label: "客户团队成员", Hint: "接收人已在团队中的只保留一条",
-			ids:  ownedIDs("odm_customer_team_member", "user_id"),
+			Code: "customer_team", Label: "客户团队成员", Hint: "仅启用客户的团队；接收人已在团队中的只保留一条",
+			ids:  ownedIDs("odm_customer_team_member", "user_id", unfinishedCustomer),
 			rows: customerTeamRows,
 			move: moveCustomerTeam,
 		},
 		{
 			Code: "lead_owner", Label: "线索负责人",
-			ids:  ownedIDs("odm_lead", "owner_id"),
-			rows: ownedRows("odm_lead", "owner_id", "lead_code", "name"),
+			Hint: "仅待跟进、推进中的线索；已成交、未成交、已取消保留原负责人",
+			ids:  ownedIDs("odm_lead", "owner_id", unfinishedOwnershipConds.Lead),
+			rows: ownedRows("odm_lead", "owner_id", "lead_code", "name", unfinishedOwnershipConds.Lead),
 			move: moveColumn("odm_lead", "owner_id", "线索负责人"),
 		},
 		{
-			Code: "project_owner", Label: "机会点负责人", Hint: "接收人成为团队负责人，原负责人退出团队；关联产品随机会点负责人归属，不单独转移",
-			ids:  ownedIDs("odm_project", "owner_id"),
-			rows: ownedRows("odm_project", "owner_id", "project_code", "project_name"),
+			Code: "project_owner", Label: "机会点负责人", Hint: "仅未完成的机会点（执行状态未完成、未取消，管理状态为正常推进或已暂停）；接收人成为团队负责人，原负责人退出团队；关联产品随机会点负责人归属，不单独转移",
+			ids:  ownedIDs("odm_project", "owner_id", unfinishedOwnershipConds.Project),
+			rows: ownedRows("odm_project", "owner_id", "project_code", "project_name", unfinishedOwnershipConds.Project),
 			move: moveProjectOwner,
 		},
 		{
-			Code: "project_team", Label: "机会点团队成员", Hint: "不含本人负责的机会点；接收人已在团队中的只保留一条，负责人角色随之转移",
+			Code: "project_team", Label: "机会点团队成员", Hint: "仅未完成的机会点；不含本人负责的机会点；接收人已在团队中的只保留一条，负责人角色随之转移",
 			ids: func(ctx context.Context, userID int64) ([]int64, error) {
-				return ownedIDs("odm_project_team_member", "user_id", notOwnProject(userID))(ctx, userID)
+				return ownedIDs("odm_project_team_member", "user_id", notOwnProject(userID), unfinishedProjectTeam)(ctx, userID)
 			},
 			rows: func(ctx context.Context, userID int64, limit int) ([]*HandoverRow, error) {
-				return projectTeamRows(ctx, userID, limit, notOwnProject(userID))
+				return projectTeamRows(ctx, userID, limit, builder.And(notOwnProject(userID), unfinishedProjectTeam))
 			},
 			move: moveProjectTeam,
 		},
 		{
 			Code: "work_item_owner", Label: "工作事项负责人",
-			ids:  ownedIDs("odm_work_item", "owner_id"),
-			rows: ownedRows("odm_work_item", "owner_id", "requirement_code", "title"),
+			Hint: "仅待跟进、处理中的工作事项；已关闭保留原负责人",
+			ids:  ownedIDs("odm_work_item", "owner_id", unfinishedOwnershipConds.WorkItem),
+			rows: ownedRows("odm_work_item", "owner_id", "requirement_code", "title", unfinishedOwnershipConds.WorkItem),
 			move: moveColumn("odm_work_item", "owner_id", "工作事项负责人"),
 		},
 		{
@@ -185,9 +254,9 @@ func ownershipCategories() []ownershipCategory {
 			move: moveProjectTasks,
 		},
 		{
-			Code: "inquiry_creator", Label: "物料询价（创建人）",
-			ids:  ownedIDs("odm_material_inquiry", "created_by"),
-			rows: ownedRows("odm_material_inquiry", "created_by", "inquiry_code", "subject"),
+			Code: "inquiry_creator", Label: "物料询价（创建人）", Hint: "仅未完成的询价单；已完成保留原创建人",
+			ids:  ownedIDs("odm_material_inquiry", "created_by", unfinishedOwnershipConds.Inquiry),
+			rows: ownedRows("odm_material_inquiry", "created_by", "inquiry_code", "subject", unfinishedOwnershipConds.Inquiry),
 			move: moveColumn("odm_material_inquiry", "created_by", "物料询价（创建人）"),
 		},
 		{
@@ -197,21 +266,21 @@ func ownershipCategories() []ownershipCategory {
 			move: moveColumn("odm_commit_workspace", "owner_user_id", "未提交的工程工作区"),
 		},
 		{
-			Code: "department_leader", Label: "部门负责人", Hint: "负责人身份转给继承人",
-			ids:  ownedIDs("odm_department", "leader_user_id"),
-			rows: ownedRows("odm_department", "leader_user_id", "code", "name"),
+			Code: "department_leader", Label: "部门负责人", Hint: "仅未归档的部门；负责人身份转给继承人",
+			ids:  ownedIDs("odm_department", "leader_user_id", unfinishedOwnershipConds.Department),
+			rows: ownedRows("odm_department", "leader_user_id", "code", "name", unfinishedOwnershipConds.Department),
 			move: moveColumn("odm_department", "leader_user_id", "部门负责人"),
 		},
 		{
-			Code: "direct_report", Label: "直属下属", Hint: "直属上级改为接收人；接收人本人改为汇报给原上级",
-			ids:  ownedIDs("odm_user_org", "supervisor_user_id"),
+			Code: "direct_report", Label: "直属下属", Hint: "仅在职的直属下属；直属上级改为接收人；接收人本人改为汇报给原上级",
+			ids:  ownedIDs("odm_user_org", "supervisor_user_id", employedReport),
 			rows: directReportRows,
 			move: moveDirectReports,
 		},
 		{
-			Code: "category_material_owner", Label: "物料分类负责人",
-			ids:  ownedIDs("odm_category", "material_owner_id"),
-			rows: ownedRows("odm_category", "material_owner_id", "code", "name"),
+			Code: "category_material_owner", Label: "物料分类负责人", Hint: "仅启用的分类；已停用分类保留原负责人",
+			ids:  ownedIDs("odm_category", "material_owner_id", unfinishedOwnershipConds.Category),
+			rows: ownedRows("odm_category", "material_owner_id", "code", "name", unfinishedOwnershipConds.Category),
 			move: moveColumn("odm_category", "material_owner_id", "物料分类负责人"),
 		},
 	}
@@ -222,7 +291,7 @@ func customerTeamRows(ctx context.Context, userID int64, limit int) ([]*Handover
 	err := db.GetEngine(ctx).Table("odm_customer_team_member").
 		Join("INNER", "odm_customer", "odm_customer.id = odm_customer_team_member.customer_id").
 		Select("odm_customer_team_member.id AS id, odm_customer.customer_code AS code, odm_customer.customer_name AS title").
-		Where("odm_customer_team_member.user_id = ?", userID).Asc("odm_customer_team_member.id").Limit(limit).Find(&rows)
+		Where("odm_customer_team_member.user_id = ? AND odm_customer.status = ?", userID, "enabled").Asc("odm_customer_team_member.id").Limit(limit).Find(&rows)
 	return rows, err
 }
 
@@ -242,7 +311,7 @@ func directReportRows(ctx context.Context, userID int64, limit int) ([]*Handover
 	err := db.GetEngine(ctx).Table("odm_user_org").
 		Join("INNER", "`user`", "`user`.id = odm_user_org.user_id").
 		Select("odm_user_org.id AS id, `user`.name AS code, `user`.full_name AS title").
-		Where("odm_user_org.supervisor_user_id = ?", userID).Asc("odm_user_org.id").Limit(limit).Find(&rows)
+		Where("odm_user_org.supervisor_user_id = ? AND odm_user_org.employment_status = ?", userID, orgActive).Asc("odm_user_org.id").Limit(limit).Find(&rows)
 	return rows, err
 }
 

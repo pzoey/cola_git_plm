@@ -323,5 +323,23 @@
 	apply();
 })();
 </script>
+{{/* 在职状态不再直接修改（离职只走「办理离职」）：不依赖重建前端，旧脚本仍会给下拉框赋值并解除禁用，这里把它保持禁用、只显示文字；禁用的字段不会随表单提交。服务端同样拒绝直接改在职状态。 */}}
+<script nonce="{{ctx.CspScriptNonce}}">
+(function () {
+	const field = document.querySelector('[data-odm-employment-field]');
+	if (!field) return;
+	const select = field.querySelector('select[name="employment_status"]');
+	const text = field.querySelector('[data-odm-employment-text]');
+	if (!select || !text) return;
+	const refresh = function () {
+		text.textContent = select.value === 'resigned' ? '离职' : '在职';
+		if (!select.disabled) select.disabled = true;
+	};
+	new MutationObserver(refresh).observe(select, {attributes: true, attributeFilter: ['disabled']});
+	const dialog = select.closest('dialog');
+	if (dialog) new MutationObserver(refresh).observe(dialog, {attributes: true, attributeFilter: ['open']});
+	refresh();
+})();
+</script>
 {{template "odm/components/person_picker_selects" (dict "ID" "odm-org-scoped-person")}}
 {{template "admin/layout_footer" .}}

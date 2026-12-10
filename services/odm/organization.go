@@ -530,6 +530,9 @@ func savePersonOrganization(ctx context.Context, id int64, input OrganizationPer
 	if err != nil {
 		return err
 	}
+	if err := rejectDirectEmploymentChange(ctx, row, &input); err != nil {
+		return err
+	}
 	input.JobNumber, input.Title, input.Mobile = trimOrgField(input.JobNumber), trimOrgField(input.Title), trimOrgField(input.Mobile)
 	if input.DepartmentID == nil && input.SupervisorUserID == nil && input.EmploymentStatus == nil &&
 		input.JobNumber == nil && input.Title == nil && input.Mobile == nil {

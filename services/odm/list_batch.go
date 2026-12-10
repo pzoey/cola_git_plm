@@ -28,6 +28,9 @@ func SetLeadOwner(ctx context.Context, doer *user_model.User, id, ownerID int64)
 		if err != nil {
 			return err
 		}
+		if err := requireUnfinished(ctx, "odm_lead", lead.ID, unfinishedOwnershipConds.Lead, finishedLeadOwnerMessage); err != nil {
+			return err
+		}
 		if lead.OwnerID == ownerID {
 			return nil
 		}

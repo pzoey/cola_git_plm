@@ -117,11 +117,9 @@
 							<input id="mobile" name="mobile" value="{{.AccountPerson.Mobile}}" maxlength="100">
 						</div>
 						<div class="field">
-							<label for="employment_status">在职状态</label>
-							<select id="employment_status" name="employment_status">
-								<option value="active" {{if ne .AccountPerson.EmploymentStatus "resigned"}}selected{{end}}>在职</option>
-								<option value="resigned" {{if eq .AccountPerson.EmploymentStatus "resigned"}}selected{{end}}>离职</option>
-							</select>
+							<label>在职状态</label>
+							<div data-odm-employment-status>{{if eq .AccountPerson.EmploymentStatus "resigned"}}离职{{else}}在职{{end}}</div>
+							<p class="help">在职状态不能在此修改；人员离职请在「用户管理」页点击「办理离职」，先完成业务交接。</p>
 						</div>
 					</div>
 					<div class="field">

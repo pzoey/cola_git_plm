@@ -127,7 +127,8 @@ func RequireActiveStaff(ctx context.Context, userID int64, role string) (*user_m
 // ChangeCustomerOwner hands one customer to a new owner from the owner change
 // dialog. keepOldInTeam keeps the previous owner as a customer team member;
 // without it the previous owner leaves the customer team. The route checks
-// odm:customer:owner-change; the data permission is checked here.
+// odm:customer:owner-change; the data permission is checked here. A disabled
+// customer is history and keeps its owner (ownership_transfer.go).
 func ChangeCustomerOwner(ctx context.Context, actor *user_model.User, customerID, ownerID int64, keepOldInTeam bool) error {
 	if err := ensureCanChangeCustomerOwner(ctx, actor, customerID); err != nil {
 		return err
@@ -138,6 +139,9 @@ func ChangeCustomerOwner(ctx context.Context, actor *user_model.User, customerID
 	return db.WithTx(ctx, func(ctx context.Context) error {
 		customer, err := odm_model.GetCustomerByIDForUpdate(ctx, customerID)
 		if err != nil {
+			return err
+		}
+		if err := requireUnfinished(ctx, "odm_customer", customer.ID, unfinishedOwnershipConds.Customer, finishedCustomerOwnerMessage); err != nil {
 			return err
 		}
 		previous := customer.OwnerID
@@ -173,7 +177,8 @@ func syncCustomerPreviousOwner(ctx context.Context, customerID, previous int64, 
 // ChangeProjectOwner hands one opportunity to a new owner from the owner
 // change dialog. The new owner becomes the only team leader; the previous
 // owner stays in the team as a member when keepOldInTeam is set and leaves the
-// team otherwise. The route checks odm:project:owner-change.
+// team otherwise. The route checks odm:project:owner-change. A finished
+// opportunity keeps its owner (ownership_transfer.go).
 func ChangeProjectOwner(ctx context.Context, doer *user_model.User, projectID, ownerID int64, keepOldInTeam bool) error {
 	if err := EnsureBusinessWritable(ctx, "project", projectID); err != nil {
 		return err
@@ -187,6 +192,9 @@ func ChangeProjectOwner(ctx context.Context, doer *user_model.User, projectID, o
 	err := db.WithTx(ctx, func(ctx context.Context) error {
 		project, err := lockProjectTeamOpportunity(ctx, projectID)
 		if err != nil {
+			return err
+		}
+		if err := requireUnfinished(ctx, "odm_project", project.ID, unfinishedOwnershipConds.Project, finishedProjectOwnerMessage); err != nil {
 			return err
 		}
 		previous := project.OwnerID

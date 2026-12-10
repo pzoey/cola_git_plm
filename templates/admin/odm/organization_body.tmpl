@@ -134,7 +134,12 @@ Token、数字员工、钉钉开通等仍只限站点管理员。 */}}
 					</div>
 					<select name="supervisor_user_id" id="odm-org-supervisor" data-person-picker-select></select>
 				</div>
-				<label class="field">在职状态<select name="employment_status"><option value="active">在职</option><option value="resigned">离职</option></select></label>
+				<div class="field" data-odm-employment-field>
+					<label>在职状态</label>
+					<div data-odm-employment-text>在职</div>
+					<select name="employment_status" disabled hidden aria-hidden="true"><option value="active">在职</option><option value="resigned">离职</option></select>
+					<p class="help">在职状态不能在此修改；人员离职请使用页面上的「办理离职」，先完成业务交接。</p>
+				</div>
 				<div class="two fields">
 					<label class="field">工号<input name="job_number" maxlength="128"></label>
 					<label class="field">职位<input name="title" maxlength="255"></label>
