@@ -98,6 +98,7 @@
 			<section class="odm-project-table-card odm-handover-section" aria-labelledby="handover-approvals-title">
 				<h5 id="handover-approvals-title" class="odm-linked-grid-title">待处理审批（{{len $h.PendingApprovals}}）</h5>
 				{{if $h.PendingApprovals}}
+				<p class="odm-handover-hint">{{if .HandoverCanTransferApprovals}}勾选的审批转办给上方接收人：只改这条待处理任务的审批人，保留原意见与流程状态，不自动通过，并写入「转办」记录、通知接收人。角色节点要求接收人持有该角色；接收人已在同一节点的不能转办。未勾选的保留原处理人。{{else}}审批转办只能由企业管理员办理；未转办的保留原处理人。{{end}}</p>
 				<div class="odm-project-table-scroll" role="region" aria-label="待处理审批表格" tabindex="0">
 					<table class="ui compact unstackable table odm-project-table">
 						<thead><tr><th scope="col">审批</th><th scope="col">节点</th><th scope="col">处理</th></tr></thead>
@@ -106,7 +107,7 @@
 							<tr>
 								<td>{{if $.OrgUsersSiteAdmin}}<a href="{{AppSubUrl}}/-/admin/odm/approvals/{{.InstanceID}}">{{or .BusinessTitle .BusinessType}}</a>{{else}}{{or .BusinessTitle .BusinessType}}{{end}} <span class="odm-handover-muted">#{{.InstanceID}}</span></td>
 								<td>{{.StepName}}</td>
-								<td><span class="odm-handover-muted">保留原处理人</span></td>
+								<td>{{if $.HandoverCanTransferApprovals}}<label><input type="checkbox" name="approval_task" value="{{.TaskID}}" aria-label="转办审批 {{or .BusinessTitle .BusinessType}}"> 转办给接收人</label>{{else}}<span class="odm-handover-muted">保留原处理人</span>{{end}}</td>
 							</tr>
 							{{end}}
 						</tbody>

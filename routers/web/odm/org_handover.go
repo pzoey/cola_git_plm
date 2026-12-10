@@ -105,6 +105,7 @@ func HandoverPage(ctx *context.Context) {
 	ctx.Data["HandoverIsTransfer"] = kind == odm_model.HandoverKindTransfer
 	ctx.Data["HandoverModeFollow"] = odm_service.HandoverModeFollow
 	ctx.Data["HandoverModeStay"] = odm_service.HandoverModeStay
+	ctx.Data["HandoverCanTransferApprovals"] = odm_service.CanTransferApprovals(ctx, ctx.Doer)
 	ctx.HTML(http.StatusOK, tplOrgHandover)
 }
 
@@ -153,6 +154,12 @@ func HandoverSubmit(ctx *context.Context) {
 		}
 		if code, ok := strings.CutPrefix(key, "mode_"); ok {
 			input.Modes[code] = strings.TrimSpace(values[0])
+		} else if key == "approval_task" {
+			for _, value := range values {
+				if id, err := strconv.ParseInt(strings.TrimSpace(value), 10, 64); err == nil && id > 0 {
+					input.ApprovalTaskIDs = append(input.ApprovalTaskIDs, id)
+				}
+			}
 		} else if code, ok := strings.CutPrefix(key, "expect_"); ok {
 			if n, err := strconv.ParseInt(strings.TrimSpace(values[0]), 10, 64); err == nil {
 				input.Expected[code] = n

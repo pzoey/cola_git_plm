@@ -189,6 +189,7 @@
 							{{else if eq .Action "admin_return"}}管理员退回
 							{{else if eq .Action "notify_failed"}}通知失败
 							{{else if eq .Action "withdraw"}}撤回
+							{{else if eq .Action "transfer"}}转办
 							{{else}}{{.Action}}{{end}}
 						</td>
 						<td>{{if .OperatorName}}{{.OperatorName}}{{else}}—{{end}}</td>

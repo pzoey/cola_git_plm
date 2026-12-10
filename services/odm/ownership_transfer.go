@@ -6,7 +6,6 @@ package odm
 import (
 	"context"
 	"fmt"
-	"time"
 
 	"gitea.dev/models/db"
 	odm_model "gitea.dev/models/odm"
@@ -369,10 +368,11 @@ func moveProjectTasks(ctx context.Context, op *ownershipTransfer, ids []int64) e
 		return errOwnershipChanged("未完成工作任务处理人")
 	}
 	for _, task := range tasks {
+		if err := requireHandoverTaskReceiver(ctx, task, op.To); err != nil {
+			return err
+		}
 		change := &offboardingTaskChange{Task: task, PreviousID: task.AssigneeID, PreviousStatus: task.TaskStatus}
-		task.AssigneeID, task.UpdatedAt = op.To.ID, time.Now()
-		affected, err := e.ID(task.ID).And(builder.Eq{"assignee_id": op.FromID}).And(builder.In("task_status", openTaskStatuses)).
-			Cols("assignee_id", "updated_at").Update(task)
+		affected, err := updateProjectTaskAssignee(ctx, task, op.To.ID, op.FromID)
 		if err != nil {
 			return err
 		}
@@ -380,6 +380,26 @@ func moveProjectTasks(ctx context.Context, op *ownershipTransfer, ids []int64) e
 			return errOwnershipChanged("未完成工作任务处理人")
 		}
 		op.Tasks = append(op.Tasks, change)
+	}
+	return nil
+}
+
+// requireHandoverTaskReceiver is the unified receiver check of a handed over
+// task (T33 ORG-07): the receiver is already checked as employed and able to
+// sign in (RequireActiveStaff); a task of an opportunity also keeps the T25
+// rule that its assignee is a member of the effective opportunity team. The
+// team categories run before the tasks, so memberships handed over in the
+// same handover count.
+func requireHandoverTaskReceiver(ctx context.Context, task *odm_model.ProjectTask, receiver *user_model.User) error {
+	if task.ProjectID <= 0 {
+		return nil
+	}
+	member, err := isProjectTeamMember(ctx, receiver, task.ProjectID)
+	if err != nil {
+		return err
+	}
+	if !member {
+		return invalidOrg(fmt.Sprintf("任务「%s」属于机会点，接收人不是该机会点已生效团队的成员（T25），请把机会点团队一并转交或先将接收人加入团队", task.TaskTitle))
 	}
 	return nil
 }

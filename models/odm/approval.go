@@ -40,6 +40,9 @@ const (
 	ApprovalActionAdminReturn  = "admin_return"
 	// ApprovalActionWithdraw is the initiator cancelling a running instance.
 	ApprovalActionWithdraw = "withdraw"
+	// ApprovalActionTransfer (转办) moves an open task to another approver in
+	// the handover flow (T33 ORG-07). Comments and the flow status stay.
+	ApprovalActionTransfer = "transfer"
 	// ApprovalActionNotifyFailed records a notification that could not be
 	// delivered. It never rolls the business transaction back.
 	ApprovalActionNotifyFailed = "notify_failed"

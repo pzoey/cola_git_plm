@@ -71,7 +71,10 @@ type HandoverInput struct {
 	Modes map[string]string
 	// Expected holds the preview counts per category code; may be nil.
 	Expected map[string]int64
-	BatchID  string
+	// ApprovalTaskIDs are the open approval tasks to reassign to the
+	// receiver (ORG-07, enterprise administrator only).
+	ApprovalTaskIDs []int64
+	BatchID         string
 }
 
 // HandoverResult reports a finished handover.
@@ -287,6 +290,7 @@ func ExecuteHandover(ctx context.Context, actor *user_model.User, userID int64, 
 	modesJSON, _ := json.Marshal(modes)
 	record.Modes = string(modesJSON)
 	result := &HandoverResult{}
+	var transferredInstances []int64
 
 	err = withOrganizationWrite(ctx, func(ctx context.Context) error {
 		pending, err := handoverPending(ctx, input.Kind, userID, input.PendingChangeID)
@@ -298,6 +302,16 @@ func ExecuteHandover(ctx context.Context, actor *user_model.User, userID int64, 
 		}
 		if err := runOwnershipTransfer(ctx, op, modes, input.Expected); err != nil {
 			return err
+		}
+		if transferredInstances, err = transferApprovalTasks(ctx, actor, userID, receiver, input.ApprovalTaskIDs, label); err != nil {
+			return err
+		}
+		selected := map[int64]bool{}
+		for _, id := range input.ApprovalTaskIDs {
+			selected[id] = true
+		}
+		for _, approval := range result.PendingApprovals {
+			approval.Transferred = selected[approval.TaskID]
 		}
 		if resign {
 			resigned := orgResigned
@@ -369,6 +383,9 @@ func ExecuteHandover(ctx context.Context, actor *user_model.User, userID int64, 
 	}
 	for projectID := range op.Projects {
 		SyncOpportunityProductGitAccess(ctx, projectID)
+	}
+	if receiver != nil {
+		notifyApprovalTransferred(ctx, transferredInstances, receiver.ID)
 	}
 	return result, nil
 }
@@ -448,8 +465,19 @@ func handoverItems(moved map[string]int64) []*OffboardingItem {
 // HandoverSuccessMessage is the success message of a handover.
 func HandoverSuccessMessage(kind string, result *HandoverResult) string {
 	message := fmt.Sprintf("已办理%s，%d 条业务数据已转交接收人", handoverKindLabel(kind), result.MovedTotal())
-	if n := len(result.PendingApprovals); n > 0 {
-		message += fmt.Sprintf("；%d 条待处理审批未转办，请到审批管理处理", n)
+	transferred, kept := 0, 0
+	for _, approval := range result.PendingApprovals {
+		if approval.Transferred {
+			transferred++
+		} else {
+			kept++
+		}
+	}
+	if transferred > 0 {
+		message += fmt.Sprintf("；%d 条待处理审批已转办接收人", transferred)
+	}
+	if kept > 0 {
+		message += fmt.Sprintf("；%d 条待处理审批保留原处理人，请到审批管理处理", kept)
 	}
 	return message
 }

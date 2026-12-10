@@ -43,14 +43,16 @@ type OffboardingItem struct {
 	Count int64  `json:"count"`
 }
 
-// OffboardingApproval is one open approval task of the person. It is listed
-// for the operator and never transferred.
+// OffboardingApproval is one open approval task of the person. The handover
+// page can reassign it (ORG-07); otherwise it keeps its assignee.
 type OffboardingApproval struct {
 	TaskID        int64  `json:"task_id"`
 	InstanceID    int64  `json:"instance_id"`
 	BusinessType  string `json:"business_type"`
 	BusinessTitle string `json:"business_title"`
 	StepName      string `json:"step_name"`
+	// Transferred: reassigned to the receiver in the handover (ORG-07).
+	Transferred bool `json:"transferred"`
 }
 
 // OffboardingPreview is what the handover form shows before confirming.

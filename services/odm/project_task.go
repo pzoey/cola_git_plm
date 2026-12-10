@@ -563,21 +563,35 @@ func AssignProjectTaskWithReason(
 	previousAssigneeID := task.AssigneeID
 	previousStatus := task.TaskStatus
 
-	task.AssigneeID = assigneeID
-	task.UpdatedAt = time.Now()
-
-	affected, err := db.GetEngine(ctx).
-		ID(task.ID).
-		Cols("assignee_id", "updated_at").
-		Update(task)
+	affected, err := updateProjectTaskAssignee(ctx, task, assigneeID, 0)
 	if err != nil {
-		return fmt.Errorf("指派ODM任务失败: %w", err)
+		return err
 	}
 	if affected == 0 {
 		return fmt.Errorf("任务处理人未发生更新")
 	}
 	notifyReassignedProjectTask(ctx, doer, task, previousAssigneeID, previousStatus, reason)
 	return nil
+}
+
+// updateProjectTaskAssignee writes the new assignee of task. With
+// expectedAssignee > 0 it is a conditional update that also requires the
+// task to still belong to that person and be open (T33 ORG-07 handover); the
+// caller checks the affected count. AssignProjectTaskWithReason and the
+// handover share it; both send notifyReassignedProjectTask, the handover
+// after its commit.
+func updateProjectTaskAssignee(ctx context.Context, task *odm_model.ProjectTask, assigneeID, expectedAssignee int64) (int64, error) {
+	task.AssigneeID = assigneeID
+	task.UpdatedAt = time.Now()
+	session := db.GetEngine(ctx).ID(task.ID)
+	if expectedAssignee > 0 {
+		session = session.And("assignee_id = ?", expectedAssignee).In("task_status", openTaskStatuses)
+	}
+	affected, err := session.Cols("assignee_id", "updated_at").Update(task)
+	if err != nil {
+		return 0, fmt.Errorf("指派ODM任务失败: %w", err)
+	}
+	return affected, nil
 }
 
 // CompleteProjectTask marks a task completed without a known operator.
