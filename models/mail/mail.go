@@ -62,6 +62,7 @@ type Message struct {
 	UIDValidity      int64
 	UID              int64
 	MessageID        string `xorm:"TEXT"`
+	ReplyTo          string `xorm:"TEXT"`
 	InReplyTo        string `xorm:"TEXT"`
 	FromAddress      string `xorm:"TEXT"`
 	ToAddresses      string `xorm:"TEXT"`

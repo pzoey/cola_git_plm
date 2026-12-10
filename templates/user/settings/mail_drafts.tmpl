@@ -1,0 +1,23 @@
+{{template "base/head" .}}
+<main class="page-content odm-page"><div class="ui container odm-mail">
+	{{template "user/settings/mail_styles" .}}{{template "base/alert" .}}
+	<header class="odm-mail-head"><h1>草稿</h1></header>
+	{{template "user/settings/mail_nav" .}}
+	{{range .MailDrafts}}
+		<div class="odm-mail-card odm-mail-account">
+			<div><a class="odm-mail-subject" href="{{AppSubUrl}}/user/settings/mail/compose?draft_id={{.ID}}">{{if .Subject}}{{.Subject}}{{else}}（无主题）{{end}}</a>
+				<p class="help">{{.UpdatedAt.Format "2006-01-02 15:04"}}{{if .ToAddresses}} · {{.ToAddresses}}{{end}}</p></div>
+			{{if $.MenuNav.HasPerm "odm:mail:draft"}}
+				<form method="post" action="{{AppSubUrl}}/user/settings/mail/drafts/{{.ID}}/discard" class="ignore-dirty">
+					{{$.CsrfTokenHtml}}<input type="hidden" name="draft_revision" value="{{.Revision}}">
+					<button type="submit" class="ui small basic button" data-odm-confirm="确认丢弃此草稿？">丢弃</button>
+				</form>
+			{{end}}
+		</div>
+	{{else}}<p class="odm-mail-empty">这里没有草稿。</p>{{end}}
+	<div class="odm-mail-pager">
+		{{if .MailDraftPrevious}}<a class="ui small button" href="{{.MailDraftPrevious}}">上一页</a>{{end}}
+		{{if .MailDraftNext}}<a class="ui small button" href="{{.MailDraftNext}}">下一页</a>{{end}}
+	</div>
+</div></main>
+{{template "base/footer" .}}

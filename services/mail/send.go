@@ -28,7 +28,10 @@ type ComposeInput struct {
 	AccountID                               int64
 	Token, To, Cc, Subject, Body, InReplyTo string
 	Files                                   []File
-	ForwardMessageID                        int64
+	ForwardMessageID, ReplyMessageID        int64
+	DraftID, DraftRevision                  int64
+	RemoveDraftFiles                        []int64
+	RichText                                bool
 }
 
 func parseAddresses(value string, required bool) (string, []string, error) {
@@ -60,6 +63,9 @@ func validateCompose(in ComposeInput) (string, string, []string, error) {
 	}
 	if strings.TrimSpace(in.Subject) == "" || len(in.Subject) > 998 || strings.ContainsAny(in.Subject, "\r\n\x00") {
 		return "", "", nil, errors.New("主题必填，不能包含换行，最多 998 字节")
+	}
+	if in.RichText && !RichTextEnabled() {
+		return "", "", nil, errors.New("富文本未开放，请改用纯文本")
 	}
 	if len(in.Body) > 2<<20 {
 		return "", "", nil, errors.New("正文超过 2 MiB")
@@ -111,16 +117,29 @@ func buildMIME(a *mail_model.Account, m *mail_model.Message, files []File) ([]by
 	}
 	w := multipart.NewWriter(&b)
 	fmt.Fprintf(&b, "Content-Type: multipart/mixed; boundary=%q\r\n\r\n", w.Boundary())
-	part, err := w.CreatePart(textproto.MIMEHeader{"Content-Type": {"text/plain; charset=UTF-8"}, "Content-Transfer-Encoding": {"quoted-printable"}})
-	if err != nil {
-		return nil, err
-	}
-	qp := quotedprintable.NewWriter(part)
-	if _, err = io.WriteString(qp, m.TextBody); err != nil {
-		return nil, err
-	}
-	if err = qp.Close(); err != nil {
-		return nil, err
+	if m.HTMLBody == "" {
+		if err := writeMailBody(w, "text/plain", m.TextBody); err != nil {
+			return nil, err
+		}
+	} else {
+		var alt bytes.Buffer
+		alternative := multipart.NewWriter(&alt)
+		if err := writeMailBody(alternative, "text/plain", m.TextBody); err != nil {
+			return nil, err
+		}
+		if err := writeMailBody(alternative, "text/html", m.HTMLBody); err != nil {
+			return nil, err
+		}
+		if err := alternative.Close(); err != nil {
+			return nil, err
+		}
+		part, err := w.CreatePart(textproto.MIMEHeader{"Content-Type": {mime.FormatMediaType("multipart/alternative", map[string]string{"boundary": alternative.Boundary()})}})
+		if err != nil {
+			return nil, err
+		}
+		if _, err := alt.WriteTo(part); err != nil {
+			return nil, err
+		}
 	}
 	for _, f := range files {
 		contentType, _, err := mime.ParseMediaType(f.MIMEType)
@@ -144,13 +163,25 @@ func buildMIME(a *mail_model.Account, m *mail_model.Message, files []File) ([]by
 			return nil, errors.New("邮件及附件编码后超过 25 MiB")
 		}
 	}
-	if err = w.Close(); err != nil {
+	if err := w.Close(); err != nil {
 		return nil, err
 	}
 	if b.Len() > MaxMessageBytes {
 		return nil, errors.New("邮件及附件编码后超过 25 MiB")
 	}
 	return b.Bytes(), nil
+}
+
+func writeMailBody(w *multipart.Writer, contentType, body string) error {
+	part, err := w.CreatePart(textproto.MIMEHeader{"Content-Type": {contentType + "; charset=UTF-8"}, "Content-Transfer-Encoding": {"quoted-printable"}})
+	if err != nil {
+		return err
+	}
+	qp := quotedprintable.NewWriter(part)
+	if _, err := io.WriteString(qp, body); err != nil {
+		return err
+	}
+	return qp.Close()
 }
 
 func connectSMTP(ctx context.Context, a *mail_model.Account) (*smtp.Client, func(), error) {
@@ -304,6 +335,16 @@ func send(ctx context.Context, userID int64, in ComposeInput, deliver deliveryFu
 	if fileBytes > MaxMessageBytes {
 		return nil, errors.New("附件总大小超过 25 MiB")
 	}
+	if in.DraftID > 0 {
+		saved, err := loadDraftFilesForSend(ctx, userID, in, MaxMessageBytes-fileBytes)
+		if err != nil {
+			return nil, err
+		}
+		for _, f := range saved {
+			fileBytes += int64(len(f.Data))
+		}
+		files = append(files, saved...)
+	}
 	if in.ForwardMessageID > 0 {
 		attachments, err := Attachments(ctx, userID, in.ForwardMessageID)
 		if err != nil {
@@ -341,6 +382,12 @@ func send(ctx context.Context, userID int64, in ComposeInput, deliver deliveryFu
 	}
 	now := time.Now()
 	m := &mail_model.Message{UserID: userID, AccountID: a.ID, UniqueKey: key, Direction: "out", Status: "queued", IsRead: true, FromAddress: a.Address, ToAddresses: to, CcAddresses: cc, Subject: in.Subject, TextBody: in.Body, InReplyTo: in.InReplyTo, MessageID: "<" + uuid.NewString() + "@" + a.Address[strings.LastIndex(a.Address, "@")+1:] + ">", CreatedAt: now}
+	if in.RichText {
+		m.HTMLBody, err = renderRichMail(in.Body)
+		if err != nil {
+			return nil, err
+		}
+	}
 	raw, err := buildMIME(a, m, files)
 	if err != nil {
 		return nil, err

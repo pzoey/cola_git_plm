@@ -14,6 +14,7 @@
 	{{if $m.ErrorMessage}}<p class="odm-mail-error" role="alert">{{$m.ErrorMessage}}</p>{{end}}
 	<div class="odm-mail-actions odm-mail-reader-actions">
 		<a class="ui small button" href="{{AppSubUrl}}/user/settings/mail/compose?source_id={{$m.ID}}&amp;mode=reply">回复</a>
+		<a class="ui small button" href="{{AppSubUrl}}/user/settings/mail/compose?source_id={{$m.ID}}&amp;mode=reply-all">全部回复</a>
 		<a class="ui small button" href="{{AppSubUrl}}/user/settings/mail/compose?source_id={{$m.ID}}&amp;mode=forward">转发</a>
 		{{if eq $m.Direction "in"}}
 			<form method="post" action="{{AppSubUrl}}/user/settings/mail/messages/{{$m.ID}}/read" class="ignore-dirty" data-mail-read="{{$m.ID}}">

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	mail_model "gitea.dev/models/mail"
@@ -17,6 +18,7 @@ import (
 	"gitea.dev/services/context"
 	"gitea.dev/services/context/upload"
 	mail_service "gitea.dev/services/mail"
+	odm_service "gitea.dev/services/odm"
 	"github.com/google/uuid"
 )
 
@@ -180,41 +182,101 @@ func MailDownload(ctx *context.Context) {
 	ctx.Resp.Header().Set("Referrer-Policy", "no-referrer")
 	http.ServeContent(ctx.Resp, ctx.Req, a.Name, time.Time{}, r)
 }
-func MailCompose(ctx *context.Context) {
-	mailData(ctx, "撰写邮件")
+func mailRenderCompose(ctx *context.Context, in *mail_service.ComposeInput, status int) {
 	accounts, err := mail_service.Accounts(ctx, ctx.Doer.ID)
 	if err != nil {
-		mailFailure(ctx, err)
+		ctx.HTTPError(http.StatusInternalServerError, "读取邮箱配置失败")
 		return
 	}
+	if in.DraftID > 0 {
+		files, err := mail_service.DraftFiles(ctx, ctx.Doer.ID, in.DraftID)
+		if errors.Is(err, mail_service.ErrNotFound) {
+			ctx.NotFound()
+			return
+		}
+		if err != nil {
+			ctx.HTTPError(http.StatusInternalServerError, "读取草稿附件失败")
+			return
+		}
+		ctx.Data["MailDraftFiles"] = files
+	}
+	if in.ForwardMessageID > 0 {
+		ctx.Data["ForwardAttachments"], _ = mail_service.Attachments(ctx, ctx.Doer.ID, in.ForwardMessageID)
+	}
+	nav, _ := ctx.Data["MenuNav"].(*odm_service.Navigation)
+	ctx.Data["MailCanDraft"] = nav != nil && nav.HasPerm("odm:mail:draft")
+	ctx.Data["MailCanAIReply"] = in.ReplyMessageID > 0 && nav != nil &&
+		nav.HasPerm("odm:mail:ai-reply") && odm_service.MailReaderAIEnabled(ctx, ctx.Doer)
+	ctx.Data["MailRichTextEnabled"] = mail_service.RichTextEnabled()
+	ctx.Data["MailAccounts"] = accounts
+	ctx.Data["MailCompose"] = in
+	in.Files = nil // Never pass uploaded file bytes to a template.
+	ctx.HTML(status, templates.TplName("user/settings/mail_compose"))
+}
+
+func MailCompose(ctx *context.Context) {
+	mailData(ctx, "撰写邮件")
 	in := mail_service.ComposeInput{Token: uuid.NewString(), AccountID: ctx.FormInt64("account_id")}
-	if id := ctx.FormInt64("source_id"); id > 0 {
+	if draftID := ctx.FormInt64("draft_id"); draftID > 0 {
+		draft, err := mail_service.Draft(ctx, ctx.Doer.ID, draftID)
+		if err != nil {
+			mailFailure(ctx, err)
+			return
+		}
+		if sent, err := mail_service.DraftSendRecord(ctx, draft); err != nil {
+			mailFailure(ctx, err)
+			return
+		} else if sent != nil {
+			ctx.Flash.Info("这份草稿已有发件记录，请先核对发送结果")
+			ctx.Redirect(mailURL("/messages/" + strconv.FormatInt(sent.ID, 10)))
+			return
+		}
+		in = mail_service.ComposeFromDraft(draft)
+	} else if id := ctx.FormInt64("source_id"); id > 0 {
 		m, err := mail_service.Message(ctx, ctx.Doer.ID, id)
 		if err != nil {
-			ctx.NotFound()
+			mailFailure(ctx, err)
 			return
 		}
 		in.AccountID = m.AccountID
 		if ctx.FormTrim("mode") == "forward" {
 			in.Subject = "转发：" + m.Subject
 			in.ForwardMessageID = m.ID
-			ctx.Data["ForwardAttachments"], _ = mail_service.Attachments(ctx, ctx.Doer.ID, m.ID)
 		} else {
-			in.Subject = "回复：" + m.Subject
-			in.To = m.FromAddress
+			accounts, err := mail_service.Accounts(ctx, ctx.Doer.ID)
+			if err != nil {
+				mailFailure(ctx, err)
+				return
+			}
+			in.Subject = m.Subject
+			if !strings.HasPrefix(strings.ToLower(strings.TrimSpace(in.Subject)), "re:") && !strings.HasPrefix(in.Subject, "回复：") {
+				in.Subject = "回复：" + in.Subject
+			}
+			in.To, in.Cc = mail_service.ReplyRecipients(m, accounts, ctx.FormTrim("mode") == "reply-all")
 			in.InReplyTo = m.MessageID
+			if m.Direction == "in" {
+				in.ReplyMessageID = m.ID
+			}
 		}
 		in.Body = "\n\n---- 原邮件 ----\n发件人：" + m.FromAddress + "\n收件人：" + m.ToAddresses + "\n主题：" + m.Subject + "\n\n" + m.TextBody
 	}
-	ctx.Data["MailAccounts"] = accounts
-	ctx.Data["MailCompose"] = &in
-	ctx.HTML(http.StatusOK, templates.TplName("user/settings/mail_compose"))
+	mailRenderCompose(ctx, &in, http.StatusOK)
 }
-func MailSend(ctx *context.Context) {
-	in := mail_service.ComposeInput{AccountID: ctx.FormInt64("account_id"), Token: ctx.FormTrim("token"), To: ctx.FormTrim("to"), Cc: ctx.FormTrim("cc"), Subject: ctx.FormString("subject"), Body: ctx.FormString("body"), InReplyTo: ctx.FormTrim("in_reply_to"), ForwardMessageID: ctx.FormInt64("forward_message_id")}
-	if _, err := mail_service.Account(ctx, ctx.Doer.ID, in.AccountID); err != nil {
-		ctx.NotFound()
-		return
+
+func mailComposeInput(ctx *context.Context) (mail_service.ComposeInput, error) {
+	in := mail_service.ComposeInput{
+		AccountID: ctx.FormInt64("account_id"), Token: ctx.FormTrim("token"),
+		To: ctx.FormTrim("to"), Cc: ctx.FormTrim("cc"), Subject: ctx.FormString("subject"),
+		Body: ctx.FormString("body"), InReplyTo: ctx.FormTrim("in_reply_to"),
+		ForwardMessageID: ctx.FormInt64("forward_message_id"), ReplyMessageID: ctx.FormInt64("reply_message_id"),
+		DraftID: ctx.FormInt64("draft_id"), DraftRevision: ctx.FormInt64("draft_revision"), RichText: ctx.FormBool("rich_text"),
+	}
+	for _, value := range ctx.FormStrings("remove_draft_file") {
+		id, err := strconv.ParseInt(value, 10, 64)
+		if err != nil || id <= 0 || len(in.RemoveDraftFiles) >= mail_service.MaxAttachmentCount {
+			return in, errors.New("无效的草稿附件")
+		}
+		in.RemoveDraftFiles = append(in.RemoveDraftFiles, id)
 	}
 	var inputErr error
 	if form := ctx.Req.MultipartForm; form != nil {
@@ -251,25 +313,40 @@ func MailSend(ctx *context.Context) {
 			in.Files = append(in.Files, mail_service.File{Name: f.Filename, MIMEType: http.DetectContentType(data), Data: data})
 		}
 	}
+	return in, inputErr
+}
+
+func MailSend(ctx *context.Context) {
+	in, err := mailComposeInput(ctx)
+	if _, accountErr := mail_service.Account(ctx, ctx.Doer.ID, in.AccountID); accountErr != nil {
+		mailFailure(ctx, accountErr)
+		return
+	}
 	var m *mail_model.Message
-	var err error
-	if inputErr == nil {
+	if err == nil {
 		m, err = mail_service.Send(ctx, ctx.Doer.ID, in)
-	} else {
-		err = inputErr
+	}
+	if errors.Is(err, mail_service.ErrNotFound) {
+		ctx.NotFound()
+		return
 	}
 	if err != nil {
-		mailData(ctx, "撰写邮件")
-		ctx.Data["MailAccounts"], _ = mail_service.Accounts(ctx, ctx.Doer.ID)
-		ctx.Data["MailCompose"] = &in
-		ctx.Data["MailError"] = "邮件未完成发送。请检查地址、主题、正文及附件限制；附件需重新选择。若已产生记录，请先查看已发送状态，勿重复提交。"
-		// Never place uploaded file bytes or credentials into template data.
-		in.Files = nil
-		if in.ForwardMessageID > 0 {
-			ctx.Data["ForwardAttachments"], _ = mail_service.Attachments(ctx, ctx.Doer.ID, in.ForwardMessageID)
+		if m != nil {
+			ctx.Flash.Info("请在发件记录核对发送结果，不要重复发送")
+			ctx.Redirect(mailURL("/messages/" + strconv.FormatInt(m.ID, 10)))
+			return
 		}
-		ctx.HTML(http.StatusBadRequest, templates.TplName("user/settings/mail_compose"))
+		mailData(ctx, "撰写邮件")
+		ctx.Data["MailError"] = "邮件未完成发送。请检查地址、主题、正文及附件限制；新附件需重新选择。若已产生记录，请先查看已发送状态，勿重复提交。"
+		if errors.Is(err, mail_service.ErrDraftConflict) {
+			ctx.Data["MailError"] = err.Error()
+		}
+		mailRenderCompose(ctx, &in, http.StatusBadRequest)
 		return
+	}
+	if m.Status == "sent" && in.DraftID > 0 {
+		// SMTP has already accepted delivery. Cleanup failure must not become a resend.
+		_ = mail_service.DiscardDraft(ctx, ctx.Doer.ID, in.DraftID, in.DraftRevision)
 	}
 	switch m.Status {
 	case "sent":

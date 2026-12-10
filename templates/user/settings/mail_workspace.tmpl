@@ -5,6 +5,7 @@
 		<nav class="odm-mail-workspace-nav" aria-label="文件夹">
 			<a href="{{.MailInboxURL}}" data-mail-nav{{if eq .MailFilter.Direction "in"}} aria-current="page"{{end}}>收件箱</a>
 			<a href="{{.MailSentURL}}" data-mail-nav{{if eq .MailFilter.Direction "out"}} aria-current="page"{{end}}>已发送</a>
+			<a href="{{AppSubUrl}}/user/settings/mail/drafts">草稿</a>
 		</nav>
 		<h2>邮箱</h2>
 		<nav class="odm-mail-workspace-nav" aria-label="邮箱">
