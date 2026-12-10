@@ -31,8 +31,6 @@ def validate(p):
         raise ValueError('This package writes fictional demo data only. Use an approved client import profile/process for production.')
     if not re.fullmatch(r'[A-Z][A-Z0-9]{2,15}', p['code_prefix']):
         raise ValueError('code_prefix: 3-16 uppercase letters/digits')
-    if not re.fullmatch(r'[a-z][a-z0-9_]{2,20}_', p['attribute_prefix']):
-        raise ValueError('attribute_prefix: lowercase and trailing underscore')
     for key in ('product_code', 'derived_product_code', 'project_code', 'order_code', 'release_tag'):
         if not p[key].startswith(p['code_prefix'] + '-') or len(p[key]) > 64:
             raise ValueError('Codes must belong to this profile namespace: ' + key)
@@ -48,7 +46,8 @@ def validate(p):
 
 
 def data(p):
-    c, a = p['code_prefix'], p['attribute_prefix']
+    c = p['code_prefix']
+    mail = c.lower()
     return [
         ('odm_category', 'code', [
             dict(code=c+'-CAT-PROD', name='演示彩妆成品', category_type='product', description='演示产品分类', status='enabled'),
@@ -58,12 +57,14 @@ def data(p):
             dict(supplier_code=c+'-SUP-RAW', supplier_name='演示原料供应商', status='enabled', remark='虚构演示供应商'),
             dict(supplier_code=c+'-SUP-PACK', supplier_name='演示包材供应商', status='enabled', remark='虚构演示供应商')]),
         ('odm_customer', 'customer_code', [
-            dict(customer_code=c+'-CUST-001', customer_name=p['customer_name'], country='中国', contact_name='演示联系人甲', contact_phone='', contact_email='buyer1@example.invalid', address='演示地址', status='enabled', remark='虚构数据；禁止发送外部消息'),
-            dict(customer_code=c+'-CUST-002', customer_name=p['second_customer_name'], country='中国', contact_name='演示联系人乙', contact_phone='', contact_email='buyer2@example.invalid', address='演示地址', status='enabled', remark='虚构数据；用于跨客户校验')]),
-        ('odm_attribute', 'attribute_code', [
-            dict(attribute_code=a+'brand', attribute_name='品牌（演示）', data_type='text', description='产品级文本属性', unit='', options_json='', default_value='', validation_json='{"max_length":60}', status='enabled', created_by={'user':p['admin_username']}),
-            dict(attribute_code=a+'net_weight', attribute_name='净含量（演示）', data_type='number', description='版本级净含量', unit='g', options_json='', default_value='', validation_json='{"min_value":"0.1","max_value":"100","decimal_places":2}', status='enabled', created_by={'user':p['admin_username']}),
-            dict(attribute_code=a+'grade', attribute_name='等级（演示）', data_type='text', description='物料级文本属性', unit='', options_json='', default_value='', validation_json='{"max_length":60}', status='enabled', created_by={'user':p['admin_username']})]),
+            dict(customer_code=c+'-CUST-001', customer_name=p['customer_name'], country='中国', address='演示地址', status='enabled', remark='虚构数据；禁止发送外部消息'),
+            dict(customer_code=c+'-CUST-002', customer_name=p['second_customer_name'], country='中国', address='演示地址', status='enabled', remark='虚构数据；用于跨客户校验')]),
+        # Since v450 the contacts live in odm_customer_contact (the single contact
+        # columns of odm_customer were dropped). The email is unique across
+        # customers, so it carries the profile namespace.
+        ('odm_customer_contact', 'email', [
+            dict(customer_id={'table':'odm_customer','key':'customer_code','value':c+'-CUST-001'}, name='演示联系人甲', email='buyer1.'+mail+'@example.invalid', phone='', title='', remark='虚构联系人', is_primary=1, sort_order=0),
+            dict(customer_id={'table':'odm_customer','key':'customer_code','value':c+'-CUST-002'}, name='演示联系人乙', email='buyer2.'+mail+'@example.invalid', phone='', title='', remark='虚构联系人', is_primary=1, sort_order=0)]),
         ('odm_material', 'material_code', [
             material(c,'BULK','半成品膏体','RAW','RAW','g','常温避光，演示级', 'enabled'),
             material(c,'TUBE','标准口红管','PACK','PACK','pcs','标准管体，演示级', 'enabled'),
@@ -92,18 +93,8 @@ def expr(v):
     return '(SELECT id FROM `'+v['table']+'` WHERE `'+v['key']+'`='+lit(v['value'])+')'
 
 
-def config_rows(p):
-    c,a=p['code_prefix'],p['attribute_prefix']
-    return [
-        dict(category_id={'table':'odm_category','key':'code','value':c+'-CAT-PROD'}, attribute_id={'table':'odm_attribute','key':'attribute_code','value':a+'brand'}, value_scope='product', required=1, visible=1, editable=1, sort_order=10),
-        dict(category_id={'table':'odm_category','key':'code','value':c+'-CAT-PROD'}, attribute_id={'table':'odm_attribute','key':'attribute_code','value':a+'net_weight'}, value_scope='version', required=1, visible=1, editable=1, sort_order=20),
-        dict(category_id={'table':'odm_category','key':'code','value':c+'-CAT-RAW'}, attribute_id={'table':'odm_attribute','key':'attribute_code','value':a+'grade'}, value_scope='material', required=0, visible=1, editable=1, sort_order=10)
-    ]
-
-
 def table_specs(p):
     specs={table: ['id']+list(rows[0])+['created_at','updated_at'] for table,key,rows in data(p)}
-    specs['odm_category_attribute']=['id']+list(config_rows(p)[0])+['created_at','updated_at']
     specs['user']=['id','lower_name','is_active','is_admin','prohibit_login','type']
     return specs
 
@@ -161,11 +152,6 @@ def seed_sql(p,dialect):
                     lines.append(guard('reference_'+table+'_'+str(i)+'_'+k, expr(v)+' IS NOT NULL'))
             lines.append(insert_row(table,row,pred))
             lines.append(guard('exact_'+table+'_'+str(i), '(SELECT COUNT(*) FROM `'+table+'` WHERE '+pred+' AND '+same_values(row)+')=1'))
-    for i,row in enumerate(config_rows(p)):
-        pred='`category_id`='+expr(row['category_id'])+' AND `attribute_id`='+expr(row['attribute_id'])
-        lines.append(guard('collision_category_attribute_'+str(i), 'NOT EXISTS (SELECT 1 FROM `odm_category_attribute` WHERE '+pred+' AND NOT ('+same_values(row)+'))'))
-        lines.append(insert_row('odm_category_attribute',row,pred))
-        lines.append(guard('exact_category_attribute_'+str(i), '(SELECT COUNT(*) FROM `odm_category_attribute` WHERE '+pred+' AND '+same_values(row)+')=1'))
     lines+=['COMMIT;',"SELECT 'MASTER_DATA_PREPARED' AS result, "+lit(p['profile_id'])+' AS profile_id;',
             '-- This result confirms the seed transaction only. It is NOT a business/test pass.']
     return '\n'.join(lines)+'\n'

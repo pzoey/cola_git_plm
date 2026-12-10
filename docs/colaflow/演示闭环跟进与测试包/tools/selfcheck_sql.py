@@ -25,11 +25,10 @@ def schema(path,active_admin=True):
             if col=='id':
                 defs.append('`id` INTEGER PRIMARY KEY AUTOINCREMENT')
             else:
-                numeric=col.endswith('_id') or col in ('required','visible','editable','sort_order','is_active','is_admin','prohibit_login','type','shelf_life_days','purchase_price','min_purchase_qty')
+                numeric=col.endswith('_id') or col in ('is_primary','sort_order','is_active','is_admin','prohibit_login','type','shelf_life_days','purchase_price','min_purchase_qty')
                 defs.append('`'+col+'` '+('NUMERIC' if numeric else 'TEXT')+' NOT NULL')
-        for name in ('code','supplier_code','customer_code','attribute_code','material_code','lower_name'):
+        for name in ('code','supplier_code','customer_code','email','material_code','lower_name'):
             if name in columns: defs.append('UNIQUE(`'+name+'`)')
-        if table=='odm_category_attribute': defs.append('UNIQUE(category_id,attribute_id)')
         conn.execute('CREATE TABLE `'+table+'` ('+','.join(defs)+')')
     conn.execute('INSERT INTO `user` (lower_name,is_active,is_admin,prohibit_login,type) VALUES (?,1,1,?,0)',(P['admin_username'],0 if active_admin else 1))
     # Additional minimal observed tables for read-only current DB assertions.
@@ -79,8 +78,8 @@ with tempfile.TemporaryDirectory(prefix='colaflow-sql-selfcheck-') as folder:
     path=Path(folder)/'sample.sqlite';schema(path)
     sql=b.seed_sql(P,'sqlite');execute(path,sql)
     first=counts(path)
-    assert first=={'odm_category':3,'odm_supplier':2,'odm_customer':2,'odm_attribute':3,'odm_material':6,'odm_category_attribute':3},first
-    reports.append('PASS: six master-data tables, exact expected counts')
+    assert first=={'odm_category':3,'odm_supplier':2,'odm_customer':2,'odm_customer_contact':2,'odm_material':6},first
+    reports.append('PASS: five master-data tables, exact expected counts')
     execute(path,sql);assert counts(path)==first
     reports.append('PASS: repeat seed is idempotent')
     with sqlite3.connect(path) as conn:
@@ -172,7 +171,7 @@ with tempfile.TemporaryDirectory(prefix='colaflow-sql-selfcheck-') as folder:
         assert set(b.re.findall(r'[A-Z]+-\d+',case['dependencies']))<=seen,case
         seen.add(case['case_id'])
     reports.append('PASS: dependency order is acyclic and complete')
-    alt=copy.deepcopy(P);alt.update(code_prefix='CGD10',attribute_prefix='cgd10_',profile_id='alternate')
+    alt=copy.deepcopy(P);alt.update(code_prefix='CGD10',profile_id='alternate')
     for key in ('product_code','derived_product_code','project_code','order_code','release_tag'):
         alt[key]=alt[key].replace('CGD1','CGD10')
     b.validate(alt);other=b.catalog_sql(CASES,alt)

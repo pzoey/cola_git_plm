@@ -2,7 +2,6 @@
   "profile_id": "colaflow_demo_v1",
   "mode": "demo",
   "code_prefix": "CGD1",
-  "attribute_prefix": "cgd1_",
   "admin_username": "cg_demo_admin",
   "customer_name": "南星美妆品牌（演示）",
   "second_customer_name": "海岚品牌（演示）",
@@ -20,5 +19,5 @@
   "order_code": "CGD1-ORD-001",
   "release_tag": "CGD1-R1.0",
   "source_commit": "0c41a5c86399205bae2bb66c970ed781e2d3f88c",
-  "note": "虚构演示资料。修改编码前缀时，同时修改产品/项目/订单/Tag编码；属性前缀必须为小写字母数字和下划线。不包含密码或API密钥。"
+  "note": "虚构演示资料。修改编码前缀时，同时修改产品/项目/订单/Tag编码。不包含密码或API密钥。"
 }
