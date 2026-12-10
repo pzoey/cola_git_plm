@@ -43,16 +43,17 @@
 				</div>
 			</div>
 			<div class="odm-owner-dialog-chosen" data-resign-successor role="status">尚未选择继承人</div>
-			<h3 class="ui small header">将转移给继承人的数据</h3>
+			<h3 class="ui small header">将转移给继承人的数据（含未完成的工作任务）</h3>
 			<table class="ui very compact table odm-resign-table">
-				<thead><tr><th scope="col">数据</th><th scope="col" class="right aligned">条数</th></tr></thead>
+				<thead><tr><th scope="col">数据</th><th scope="col" class="right aligned">条数</th><th scope="col">明细（前 20 条）</th></tr></thead>
 				<tbody data-resign-items></tbody>
 			</table>
 			<div data-resign-approvals-block hidden>
-				<h3 class="ui small header">待处理审批（不转移，仅列出）</h3>
+				<h3 class="ui small header">待处理审批（将转办给继承人）</h3>
+				<p class="ui warning message" data-resign-approvals-denied hidden>审批转办只能由企业管理员办理。当前账号无此权限，请由企业管理员办理离职，或先处理这些审批。</p>
 				<ul class="odm-resign-approvals" data-resign-approvals></ul>
 			</div>
-			<div class="odm-form-hint">确认后，该人员标记为离职并禁止登录，账号不删除；未完成的工作任务改由继承人处理并通知继承人；任务模板中的固定人员不变。</div>
+			<div class="odm-form-hint">确认后，该人员标记为离职并禁止登录，账号不删除；上面的数据、未完成的工作任务和待处理审批在同一个事务里转给继承人，任何一条失败都会整体回滚并提示原因；已下达的任务和转办的审批会通知继承人；任务模板中的固定人员不变。</div>
 		</div>
 	</div>
 	<div class="actions">
@@ -68,7 +69,7 @@
 	const base = dialog.getAttribute('data-url');
 	const searchURL = dialog.getAttribute('data-search-url');
 	const q = function (sel) { return dialog.querySelector(sel); };
-	const state = {userId: 0, successorId: 0, cross: false};
+	const state = {userId: 0, successorId: 0, cross: false, blocked: false};
 	const timers = {};
 	const csrf = function () { return (window.config && window.config.csrfToken) || ''; };
 	const showError = function (message) {
@@ -112,7 +113,7 @@
 	};
 	const refreshSubmit = function () {
 		const reason = q('[data-resign-reason]').value.trim();
-		q('[data-resign-submit]').disabled = !state.userId || !state.successorId || (state.cross && !reason);
+		q('[data-resign-submit]').disabled = !state.userId || !state.successorId || state.blocked || (state.cross && !reason);
 	};
 	const chooseSuccessor = function (button) {
 		state.successorId = Number(button.getAttribute('data-resign-successor-pick'));
@@ -143,9 +144,26 @@
 			const cell = row.insertCell();
 			cell.className = 'right aligned';
 			cell.textContent = String(item.count);
+			const detail = row.insertCell();
+			const rows = item.rows || [];
+			if (!rows.length) return;
+			const box = document.createElement('details');
+			const summary = document.createElement('summary');
+			summary.textContent = '查看 ' + rows.length + ' 条' + (item.more ? '（另有 ' + item.more + ' 条未列出）' : '');
+			const ul = document.createElement('ul');
+			ul.className = 'odm-resign-approvals';
+			rows.forEach(function (r) {
+				const li = document.createElement('li');
+				li.textContent = [r.code, r.title].filter(Boolean).join(' ') || ('#' + r.id);
+				ul.append(li);
+			});
+			box.append(summary, ul);
+			detail.append(box);
 		});
 		const approvals = preview.pending_approvals || [];
+		state.blocked = approvals.length > 0 && !preview.can_transfer_approvals;
 		q('[data-resign-approvals-block]').hidden = approvals.length === 0;
+		q('[data-resign-approvals-denied]').hidden = !state.blocked;
 		const list = q('[data-resign-approvals]');
 		list.replaceChildren();
 		approvals.forEach(function (item) {
@@ -157,9 +175,11 @@
 			q('[data-resign-cross]').checked = true;
 			q('[data-resign-cross]').dispatchEvent(new Event('change', {bubbles: true}));
 		}
+		refreshSubmit();
 	};
 	const load = function (userId) {
 		state.userId = userId;
+		state.blocked = false;
 		resetSuccessor();
 		showError('');
 		getJSON(base + userId + '/resign').then(render).catch(function (err) { showError(err.message); });
@@ -167,6 +187,7 @@
 	const reset = function () {
 		state.userId = 0;
 		state.cross = false;
+		state.blocked = false;
 		showError('');
 		q('[data-resign-pick-person]').hidden = false;
 		q('[data-resign-body]').hidden = true;
@@ -211,7 +232,7 @@
 		}
 		if (target.closest('[data-resign-submit]')) {
 			const reason = q('[data-resign-reason]').value.trim();
-			if (!window.confirm('确认为该人员办理离职？业务数据将转移给继承人，账号将禁止登录。')) return;
+			if (!window.confirm('确认为该人员办理离职？业务数据、未完成任务和待处理审批将转给继承人，账号将禁止登录。')) return;
 			const button = q('[data-resign-submit]');
 			button.disabled = true;
 			fetch(base + state.userId + '/resign', {
