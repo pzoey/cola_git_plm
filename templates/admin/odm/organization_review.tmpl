@@ -1,0 +1,89 @@
+{{/* 组织用户管理的「待处理」「异常清单」视图（T33 ORG-02）。服务端渲染，复用 list_style、list_toolbar、list_empty、list_pagination；
+不依赖重建前端。「确认主部门」按 odm:admin_users:confirm-department 显示；调动与离职待处理只列出，交接办理见 ORG-06。 */}}
+{{template "odm/components/list_style" .}}
+<div class="admin-setting-content odm-org-review">
+{{if eq .OrgUsersView "pending"}}
+	<h4 class="ui top attached header">钉钉组织待处理</h4>
+	<div class="ui attached segment">
+		<p class="odm-org-review-hint">钉钉同步检测到的主部门不明确、调动和人员状态变动在这里列出，不会自动改变账户的部门和在职状态；办理交接后才生效，期间人员仍在职、可登录。</p>
+		<section class="odm-project-table-card" aria-labelledby="org-pending-title">
+			<h5 id="org-pending-title" class="odm-linked-grid-title">待处理（{{.OrgPendingCount}}）</h5>
+			{{template "odm/components/list_toolbar" (dict "CurrentURL" .CurrentURL)}}
+			{{if .OrgPending}}
+			<div class="odm-project-table-scroll" role="region" aria-label="待处理表格" tabindex="0">
+				<table class="ui compact unstackable table odm-project-table">
+					<thead><tr><th scope="col">人员</th><th scope="col">类型</th><th scope="col">变动</th><th scope="col">原因</th><th scope="col">检测时间</th><th scope="col">处理</th></tr></thead>
+					<tbody>
+						{{range .OrgPending}}
+						<tr>
+							<td>{{.PersonName}}{{if .UserName}} <span class="odm-org-review-muted">@{{.UserName}}</span>{{else}} <span class="odm-org-review-muted">未开通账户</span>{{end}}</td>
+							<td>{{.KindLabel}}</td>
+							<td>
+								{{if eq .Kind "main_department"}}候选：{{range $i, $d := .Candidates}}{{if $i}}、{{end}}{{$d.Name}}{{else}}无可用部门{{end}}
+								{{else if eq .Kind "department_change"}}{{or .FromDepartment "未分配"}} → {{or .ToDepartment "未分配"}}
+								{{else}}{{if eq .FromStatus "resigned"}}离职{{else}}在职{{end}} → {{if eq .ToStatus "resigned"}}离职{{else}}在职{{end}}{{end}}
+							</td>
+							<td>{{.Reason}}</td>
+							<td>{{DateUtils.FullTime .UpdatedAt}}</td>
+							<td>
+								{{if eq .Kind "main_department"}}
+									{{if and ($.MenuNav.HasPerm "odm:admin_users:confirm-department") .Candidates}}
+									<form class="odm-org-review-confirm" method="post" action="{{AppSubUrl}}/-/admin/users/pending/{{.ID}}/confirm-department">
+										{{$.CsrfTokenHtml}}
+										<select name="department_id" required aria-label="选择 {{.PersonName}} 的主部门">
+											<option value="">选择主部门</option>
+											{{range .Candidates}}<option value="{{.ID}}">{{.Name}}</option>{{end}}
+										</select>
+										<button type="submit" class="ui tiny primary button">确认主部门</button>
+									</form>
+									{{else}}<span class="odm-org-review-muted">待企业管理员确认</span>{{end}}
+								{{else}}<span class="odm-org-review-muted">待办理交接</span>{{end}}
+							</td>
+						</tr>
+						{{end}}
+					</tbody>
+				</table>
+			</div>
+			{{else}}
+				{{template "odm/components/list_empty" (dict "Icon" "octicon-check-circle" "Title" "暂无待处理" "Desc" "钉钉同步没有检测到需要确认或交接的变动。")}}
+			{{end}}
+			{{template "odm/components/list_pagination" (dict "Pager" .OrgPendingPager "Label" "待处理分页")}}
+		</section>
+	</div>
+{{else}}
+	<h4 class="ui top attached header">组织异常清单</h4>
+	<div class="ui attached segment">
+		<p class="odm-org-review-hint">列出在职账户中没有主部门、主部门不存在或已停用、主部门没有负责人、主部门待确认的情况。没有负责人的部门，其成员暂时没有上级。</p>
+		<section class="odm-project-table-card" aria-labelledby="org-exception-title">
+			<h5 id="org-exception-title" class="odm-linked-grid-title">异常清单</h5>
+			{{template "odm/components/list_toolbar" (dict "CurrentURL" .CurrentURL)}}
+			{{if .OrgExceptions}}
+			<div class="odm-project-table-scroll" role="region" aria-label="异常清单表格" tabindex="0">
+				<table class="ui compact unstackable table odm-project-table">
+					<thead><tr><th scope="col">人员</th><th scope="col">用户名</th><th scope="col">主部门</th><th scope="col">异常</th></tr></thead>
+					<tbody>
+						{{range .OrgExceptions}}
+						<tr>
+							<td>{{or .FullName .UserName}}</td>
+							<td>{{.UserName}}</td>
+							<td>{{or .DepartmentName "—"}}</td>
+							<td>{{range .Reasons}}<span class="ui tiny orange basic label">{{.}}</span>{{end}}</td>
+						</tr>
+						{{end}}
+					</tbody>
+				</table>
+			</div>
+			{{else}}
+				{{template "odm/components/list_empty" (dict "Icon" "octicon-check-circle" "Title" "暂无异常" "Desc" "在职账户的主部门与部门负责人均已就绪。")}}
+			{{end}}
+			{{template "odm/components/list_pagination" (dict "Pager" .OrgExceptionsPager "Label" "异常清单分页")}}
+		</section>
+	</div>
+{{end}}
+</div>
+<style>
+.odm-org-review-hint{margin:0 0 calc(10 * var(--odm-px));color:var(--color-text-light-2);font-size:calc(13 * var(--odm-px))}
+.odm-org-review-muted{color:var(--color-text-light-2);font-size:calc(12 * var(--odm-px))}
+.odm-org-review-confirm{display:flex;flex-wrap:wrap;align-items:center;gap:calc(6 * var(--odm-px));margin:0}
+.odm-org-review-confirm select{height:calc(28 * var(--odm-px));padding:0 calc(6 * var(--odm-px));border:1px solid var(--color-input-border);border-radius:4px;background:var(--color-input-background);color:var(--color-input-text)}
+</style>

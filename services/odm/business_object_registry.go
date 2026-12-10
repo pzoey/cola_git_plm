@@ -326,7 +326,7 @@ func init() {
 	registerSubObject("project_stage_condition", "阶段推进条件", "机会点阶段推进条件配置", new(odm_model.ProjectStageCondition), 420, "project_stage")
 	registerSubObject("project_stage_advance_field", "阶段推进字段", "机会点阶段推进字段配置", new(odm_model.ProjectStageAdvanceField), 421, "project_stage")
 
-	registerSubObject("department_member", "部门成员", "部门与组织员工的成员关系", new(odm_model.DepartmentMember), 430, "department")
+	registerSubObject("org_pending_change", "组织待处理变动", "钉钉同步检测到、待管理员确认或交接的主部门、调动与人员状态变动", new(odm_model.OrgPendingChange), 430, "department")
 	registerSubObject("user_org", "用户组织关系", "系统用户与部门的对应关系", new(odm_model.UserOrg), 431, "department")
 
 	registerSubObject("ai_interaction", "AI 交互记录", "数字员工的 AI 交互与产出记录", new(odm_model.AIInteraction), 440, "digital_employee")

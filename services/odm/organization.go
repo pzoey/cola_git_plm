@@ -85,22 +85,7 @@ func DepartmentTree(ctx context.Context) ([]*DepartmentInfo, error) {
 	for _, count := range counts {
 		countByDepartment[count.DepartmentID] = count.MemberCount
 	}
-	var secondaryCounts []struct {
-		DepartmentID int64
-		MemberCount int64
-	}
-	if err := db.GetEngine(ctx).Table("odm_department_member").Alias("m").
-		Join("INNER", []string{"odm_org_employee", "e"}, "e.id = m.employee_id").
-		Join("INNER", []string{"user", "u"}, "u.id = e.plm_user_id").
-		Join("LEFT", []string{"odm_user_org", "o"}, "o.user_id = u.id").
-		Where("u.type = ? AND (o.department_id IS NULL OR o.department_id <> m.department_id) AND (o.user_id IS NULL OR o.department_override = ?)", user_model.UserTypeIndividual, false).
-		Select("m.department_id, COUNT(*) AS member_count").
-		GroupBy("m.department_id").Find(&secondaryCounts); err != nil {
-		return nil, err
-	}
-	for _, count := range secondaryCounts {
-		countByDepartment[count.DepartmentID] += count.MemberCount
-	}
+	// T33 ORG-02: people count only in their main department.
 	nodes := make(map[int64]*DepartmentInfo, len(rows))
 	leaderIDs := make([]int64, 0)
 	for _, row := range rows {
@@ -376,13 +361,10 @@ type OrganizationPeoplePage struct {
 	Limit int `json:"limit"`
 }
 
-// Accounts can belong to every synchronized department of their explicitly bound identity.
+// Accounts belong only to their main department (T33 ORG-02); non-main
+// DingTalk memberships are no longer imported.
 func organizationDepartmentCondition(ids []int64) builder.Cond {
-	members := builder.Select("employee_id").From("odm_department_member").Where(builder.In("department_id", ids))
-	users := builder.Select("plm_user_id").From("odm_org_employee").
-		Where(builder.In("id", members))
-	return builder.Or(builder.In("o.department_id", ids), builder.In("u.id", users).
-		And(builder.Or(builder.IsNull{"o.user_id"}, builder.Eq{"o.department_override": false})))
+	return builder.In("o.department_id", ids)
 }
 
 func organizationPeopleQuery(ctx context.Context, cond builder.Cond) db.Session {

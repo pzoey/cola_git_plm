@@ -224,20 +224,21 @@ var highRiskButtonRoles = map[string]bool{
 // roles instead of every built-in role that holds the page. The role still
 // needs the page; the system administrator keeps every button anyway.
 var restrictedButtonRoles = map[string]map[string]bool{
-	"odm:material:purchase-price": purchaseButtonRoles,
-	"odm:material:status":         purchaseButtonRoles,
-	"odm:customer:export":         salesExportButtonRoles,
-	"odm:lead:export":             salesExportButtonRoles,
-	"odm:order:export":            salesExportButtonRoles,
-	"odm:project:export":          salesExportButtonRoles,
-	"odm:brand:export":            salesExportButtonRoles,
-	"odm:supplier:export":         purchaseButtonRoles,
-	"odm:print_template:add":      enterpriseAdminButtonRoles,
-	"odm:print_template:edit":     enterpriseAdminButtonRoles,
-	"odm:print_template:status":   enterpriseAdminButtonRoles,
-	"odm:print_template:delete":   enterpriseAdminButtonRoles,
-	"odm:admin_users:manage":      enterpriseAdminButtonRoles,
-	"odm:admin_users:resign":      enterpriseAdminButtonRoles,
+	"odm:material:purchase-price":        purchaseButtonRoles,
+	"odm:material:status":                purchaseButtonRoles,
+	"odm:customer:export":                salesExportButtonRoles,
+	"odm:lead:export":                    salesExportButtonRoles,
+	"odm:order:export":                   salesExportButtonRoles,
+	"odm:project:export":                 salesExportButtonRoles,
+	"odm:brand:export":                   salesExportButtonRoles,
+	"odm:supplier:export":                purchaseButtonRoles,
+	"odm:print_template:add":             enterpriseAdminButtonRoles,
+	"odm:print_template:edit":            enterpriseAdminButtonRoles,
+	"odm:print_template:status":          enterpriseAdminButtonRoles,
+	"odm:print_template:delete":          enterpriseAdminButtonRoles,
+	"odm:admin_users:manage":             enterpriseAdminButtonRoles,
+	"odm:admin_users:resign":             enterpriseAdminButtonRoles,
+	"odm:admin_users:confirm-department": enterpriseAdminButtonRoles,
 }
 
 // enterpriseAdminButtonRoles keeps a configuration button to the enterprise

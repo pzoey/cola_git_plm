@@ -555,6 +555,7 @@ func prepareMigrationTasks() []*migration {
 		newMigration(475, "Add private ODM email drafts and reply recipients", v30.AddODMMailDrafts),
 		newMigration(476, "Add local mail folders, stars and thread headers", v30.AddODMMailLocalViews),
 		newMigration(477, "Add private ODM mail AI result history", v30.AddODMMailAIResults),
+		newMigration(478, "Add ODM organization pending changes and drop non-main department members", v30.AddODMOrgPendingChanges),
 	}
 	return preparedMigrations
 }

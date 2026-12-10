@@ -836,7 +836,7 @@ func listActiveDingTalkEmployeesInDepartments(ctx context.Context, deptIDs []int
 	items := make([]*odm_model.OrganizationEmployee, 0)
 	err := db.GetEngine(ctx).Table(new(odm_model.OrganizationEmployee)).Alias("e").
 		Where("e.source_type = ? AND e.employment_status = ?", "dingtalk", orgActive).
-		And(builder.In("e.id", builder.Select("employee_id").From("odm_department_member").Where(builder.In("department_id", deptIDs)))).
+		And(builder.In("e.department_id", deptIDs)).
 		Asc("e.name", "e.id").
 		Select("e.*").
 		Find(&items)
@@ -848,8 +848,9 @@ func listActiveDingTalkEmployeesInDepartments(ctx context.Context, deptIDs []int
 
 func listEmployeeDepartmentIDs(ctx context.Context, employeeID int64) ([]int64, error) {
 	ids := make([]int64, 0)
-	err := db.GetEngine(ctx).Table("odm_department_member").
-		Where("employee_id = ?", employeeID).
+	// Only the main department is kept since T33 ORG-02.
+	err := db.GetEngine(ctx).Table("odm_org_employee").
+		Where("id = ? AND department_id > 0", employeeID).
 		Cols("department_id").
 		Find(&ids)
 	if err != nil {
@@ -861,8 +862,8 @@ func listEmployeeDepartmentIDs(ctx context.Context, employeeID int64) ([]int64, 
 func fillProvisionDepartmentNames(ctx context.Context, row *DingTalkProvisionPreviewRow) error {
 	var departments []*odm_model.Department
 	err := db.GetEngine(ctx).Table("odm_department").Alias("d").
-		Join("INNER", []string{"odm_department_member", "m"}, "m.department_id = d.id").
-		Where("m.employee_id = ?", row.EmployeeID).
+		Join("INNER", []string{"odm_org_employee", "e"}, "e.department_id = d.id").
+		Where("e.id = ?", row.EmployeeID).
 		Select("d.*").
 		Asc("d.sort_order", "d.id").
 		Find(&departments)

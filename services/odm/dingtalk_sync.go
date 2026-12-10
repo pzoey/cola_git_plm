@@ -218,7 +218,11 @@ func runDingTalkBatch(parent context.Context, batch *dingTalkBatch) (runErr erro
 			return err
 		}
 		now := time.Now()
-		batch.Log.Status, batch.Log.FinishedAt, batch.Log.Message = "success", &now, "全量同步完成"
+		message := "全量同步完成"
+		if snapshot.RosterNote != "" {
+			message += "；" + snapshot.RosterNote + "，多部门人员的主部门已列入待处理"
+		}
+		batch.Log.Status, batch.Log.FinishedAt, batch.Log.Message = "success", &now, message
 		if _, err := db.GetEngine(ctx).ID(batch.Log.ID).AllCols().Update(batch.Log); err != nil {
 			return err
 		}
@@ -308,8 +312,20 @@ func applyDingTalkSnapshot(ctx context.Context, batch *dingTalkBatch, snapshot *
 		if email == "" {
 			email = remote.Email
 		}
-		// Keep the first returned department as the primary projection and retain every membership.
-		mainDepartment := departments[remote.DepartmentIDs[0]].ID
+		// Only the DingTalk main department is kept (T33 D2); non-main memberships are not imported.
+		candidates := make([]int64, 0, len(remote.DepartmentIDs))
+		for _, externalID := range remote.DepartmentIDs {
+			candidates = append(candidates, departments[externalID].ID)
+		}
+		candidateKey := orgCandidateKey(candidates)
+		mainDepartment := int64(0)
+		if local := departments[remote.MainDepartmentID]; remote.MainDepartmentID != 0 && local != nil {
+			mainDepartment = local.ID
+		} else if exists {
+			if mainDepartment, err = confirmedMainDepartment(ctx, row.ID, candidateKey); err != nil {
+				return err
+			}
+		}
 		changed := row.Name != remote.Name || row.UnionID != remote.UnionID || row.Mobile != remote.Mobile || row.Email != email ||
 			row.SupervisorExternalID != remote.ManagerUserID || row.JobNumber != remote.JobNumber || row.Title != remote.Title || row.DepartmentID != mainDepartment || row.EmploymentStatus != orgActive
 		row.Name, row.UnionID, row.Mobile, row.Email, row.JobNumber, row.Title = remote.Name, remote.UnionID, remote.Mobile, email, remote.JobNumber, remote.Title
@@ -329,37 +345,19 @@ func applyDingTalkSnapshot(ctx context.Context, batch *dingTalkBatch, snapshot *
 				batch.Log.Updated++
 			}
 		}
-		var previous []*odm_model.DepartmentMember
-		if err := db.GetEngine(ctx).Where("employee_id = ?", row.ID).Find(&previous); err != nil {
-			return err
-		}
-		oldMembers := map[int64]bool{}
-		for _, member := range previous {
-			oldMembers[member.DepartmentID] = true
-		}
-		seen := map[int64]bool{}
-		membershipChanged := false
-		for _, externalID := range remote.DepartmentIDs {
-			id := departments[externalID].ID
-			if seen[id] {
-				continue
+		if remote.MainDepartmentID != 0 && mainDepartment != 0 {
+			if err := closeOrgPending(ctx, row.ID, odm_model.OrgPendingMainDepartment); err != nil {
+				return err
 			}
-			seen[id] = true
-			if !oldMembers[id] {
-				membershipChanged = true
+		} else if mainDepartment == 0 {
+			reason := "钉钉未返回主部门"
+			if snapshot.RosterNote != "" {
+				reason = "花名册主部门读取失败"
 			}
-		}
-		if len(oldMembers) != len(seen) {
-			membershipChanged = true
-		}
-		if exists && !changed && membershipChanged {
-			batch.Log.Updated++
-		}
-		if _, err := db.GetEngine(ctx).Where("employee_id = ?", row.ID).Delete(new(odm_model.DepartmentMember)); err != nil {
-			return err
-		}
-		for id := range seen {
-			if err := db.Insert(ctx, &odm_model.DepartmentMember{EmployeeID: row.ID, DepartmentID: id}); err != nil {
+			if err := recordOrgPending(ctx, &odm_model.OrgPendingChange{
+				EmployeeID: row.ID, UserID: employeeUserID(row), Kind: odm_model.OrgPendingMainDepartment,
+				CandidateDepartmentIDs: orgCandidateJSON(candidates), ChangeKey: candidateKey, Reason: reason, SyncBatchID: batch.Log.ID,
+			}); err != nil {
 				return err
 			}
 		}
@@ -439,11 +437,50 @@ func projectDingTalkIdentity(ctx context.Context, employee *odm_model.Organizati
 		}
 		row.SupervisorUserID = supervisor
 	}
-	if !row.DepartmentOverride {
+	// T33 D8: an account that already has a department or an employment
+	// status keeps it; a DingTalk change becomes a pending record and takes
+	// effect through the administrator's handover (ORG-06). Only an account
+	// without a department, or a newly created organization row, takes the
+	// DingTalk value directly. Locally maintained values (override) are kept.
+	userID := *employee.PLMUserID
+	switch {
+	case row.DepartmentOverride || employee.DepartmentID == 0 || row.DepartmentID == employee.DepartmentID:
+		if err := closeOrgPending(ctx, employee.ID, odm_model.OrgPendingDepartmentChange); err != nil {
+			return err
+		}
+	case row.DepartmentID == 0:
 		row.DepartmentID = employee.DepartmentID
+		if err := closeOrgPending(ctx, employee.ID, odm_model.OrgPendingDepartmentChange); err != nil {
+			return err
+		}
+	default:
+		if err := recordOrgPending(ctx, &odm_model.OrgPendingChange{
+			EmployeeID: employee.ID, UserID: userID, Kind: odm_model.OrgPendingDepartmentChange,
+			FromDepartmentID: row.DepartmentID, ToDepartmentID: employee.DepartmentID,
+			ChangeKey: fmt.Sprintf("%d>%d", row.DepartmentID, employee.DepartmentID), Reason: "钉钉主部门变更", SyncBatchID: employee.SyncBatchID,
+		}); err != nil {
+			return err
+		}
 	}
-	if !row.EmploymentOverride {
+	switch {
+	case row.EmploymentOverride || row.EmploymentStatus == employee.EmploymentStatus || employee.EmploymentStatus == "":
+		if err := closeOrgPending(ctx, employee.ID, odm_model.OrgPendingEmploymentChange); err != nil {
+			return err
+		}
+	case row.ID == 0 || row.EmploymentStatus == "":
 		row.EmploymentStatus = employee.EmploymentStatus
+	default:
+		reason := "钉钉人员状态变更"
+		if employee.EmploymentStatus == orgResigned {
+			reason = "钉钉检测到离职"
+		}
+		if err := recordOrgPending(ctx, &odm_model.OrgPendingChange{
+			EmployeeID: employee.ID, UserID: userID, Kind: odm_model.OrgPendingEmploymentChange,
+			FromStatus: row.EmploymentStatus, ToStatus: employee.EmploymentStatus, FromDepartmentID: row.DepartmentID,
+			ChangeKey: row.EmploymentStatus + ">" + employee.EmploymentStatus, Reason: reason, SyncBatchID: employee.SyncBatchID,
+		}); err != nil {
+			return err
+		}
 	}
 	// Job number, title and mobile are local fields, only filled once while empty.
 	if row.JobNumber == "" {
@@ -474,6 +511,14 @@ func detachDingTalkIdentity(ctx context.Context, userID int64) error {
 		"department_id": int64(0), "department_override": false, "supervisor_user_id": int64(0), "supervisor_override": false,
 		"employment_status": orgActive, "employment_override": false, "last_synced_at": nil,
 	})
+	if err != nil {
+		return err
+	}
+	// Pending account changes belong to the old binding.
+	_, err = db.GetEngine(ctx).Table(new(odm_model.OrgPendingChange)).
+		Where("user_id = ? AND status = ?", userID, odm_model.OrgPendingOpen).
+		And(builder.In("kind", odm_model.OrgPendingDepartmentChange, odm_model.OrgPendingEmploymentChange)).
+		Update(map[string]any{"status": odm_model.OrgPendingObsolete})
 	return err
 }
 

@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"regexp"
 	"strconv"
+	"strings"
 
 	user_model "gitea.dev/models/user"
 	"gitea.dev/modules/log"
@@ -35,7 +36,64 @@ func OrgUsersPage(ctx *context.Context) {
 	ctx.Data["PageIsAdmin"] = true
 	ctx.Data["PageIsAdminUsers"] = true
 	ctx.Data["OrgUsersSiteAdmin"] = user_model.DoerIsSiteAdminFullAccess(ctx.Doer)
+	ctx.Data["CurrentURL"] = ctx.Req.URL.RequestURI()
+	pendingCount, err := odm_service.CountOrgPendingChanges(ctx)
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+	ctx.Data["OrgPendingCount"] = pendingCount
+	// T33 ORG-02 views: 「待处理」 lists DingTalk changes waiting for the
+	// administrator, 「异常清单」 lists accounts with incomplete organization data.
+	switch view := ctx.FormTrim("view"); view {
+	case "pending":
+		items, err := odm_service.ListOrgPendingChanges(ctx)
+		if err != nil {
+			ctx.ServerErrorAuto(err)
+			return
+		}
+		ctx.Data["OrgUsersView"] = view
+		ctx.Data["OrgPending"], ctx.Data["OrgPendingPager"] = paginateList(ctx, "org_pending", "page", items)
+	case "exceptions":
+		items, err := odm_service.ListOrganizationExceptions(ctx)
+		if err != nil {
+			ctx.ServerErrorAuto(err)
+			return
+		}
+		ctx.Data["OrgUsersView"] = view
+		ctx.Data["OrgExceptions"], ctx.Data["OrgExceptionsPager"] = paginateList(ctx, "org_exception", "page", items)
+	default:
+		ctx.Data["OrgUsersView"] = "people"
+	}
 	ctx.HTML(http.StatusOK, tplOrgUsers)
+}
+
+// OrgPendingConfirmDepartment confirms the main department of a person whose
+// DingTalk main department could not be determined (button
+// odm:admin_users:confirm-department, checked by the route).
+func OrgPendingConfirmDepartment(ctx *context.Context) {
+	target := setting.AppSubURL + "/-/admin/users?view=pending"
+	departmentID, _ := strconv.ParseInt(ctx.FormTrim("department_id"), 10, 64)
+	if departmentID <= 0 {
+		ctx.Flash.Error("请选择主部门")
+		ctx.Redirect(target)
+		return
+	}
+	if err := odm_service.ConfirmOrgMainDepartment(ctx, ctx.Doer, ctx.PathParamInt64("id"), departmentID); err != nil {
+		switch {
+		case errors.Is(err, util.ErrInvalidArgument):
+			ctx.Flash.Error(strings.TrimSuffix(err.Error(), ": "+util.ErrInvalidArgument.Error()))
+		case errors.Is(err, util.ErrNotExist):
+			ctx.Flash.Error("部门不存在")
+		default:
+			log.Error("Confirm DingTalk main department: %v", err)
+			ctx.Flash.Error("确认主部门失败")
+		}
+		ctx.Redirect(target)
+		return
+	}
+	ctx.Flash.Success("已确认主部门；已有部门的账户会列为调动待处理，办理交接后生效")
+	ctx.Redirect(target)
 }
 
 // OrgUsersLegacyRedirect sends the short-lived /odm/org-users address and the

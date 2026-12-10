@@ -57,8 +57,7 @@ func ListDingTalkPeople(ctx context.Context, opts OrganizationPeopleOptions) (*D
 		if err != nil {
 			return nil, err
 		}
-		sub := builder.Select("employee_id").From("odm_department_member").Where(builder.In("department_id", ids))
-		cond = cond.And(builder.In("e.id", sub))
+		cond = cond.And(builder.In("e.department_id", ids))
 	}
 	if opts.Unassigned {
 		cond = cond.And(builder.Eq{"e.department_id": 0})
@@ -123,10 +122,12 @@ func dingTalkPeopleViews(ctx context.Context, employees []*odm_model.Organizatio
 }
 
 func populateDingTalkDepartments(ctx context.Context, person *DingTalkPerson) error {
+	// Only the DingTalk main department is kept (T33 ORG-02).
 	person.Departments = []*odm_model.Department{}
-	return db.GetEngine(ctx).Table("odm_department").Alias("d").
-		Join("INNER", []string{"odm_department_member", "m"}, "m.department_id = d.id").
-		Where("m.employee_id = ?", person.ID).Select("d.*").Asc("d.sort_order", "d.id").Find(&person.Departments)
+	if person.DepartmentID == 0 {
+		return nil
+	}
+	return db.GetEngine(ctx).Where("id = ?", person.DepartmentID).Find(&person.Departments)
 }
 
 func GetDingTalkPerson(ctx context.Context, id int64) (*DingTalkPerson, error) {

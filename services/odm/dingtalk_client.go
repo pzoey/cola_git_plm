@@ -37,6 +37,12 @@ type dingTalkClient struct {
 // Do not include transport error strings, request URLs or response bodies in errors:
 // legacy DingTalk URLs contain the access token, and remote errors may echo credentials.
 func dingTalkRequest(ctx context.Context, method, endpoint string, input any, output any) error {
+	return dingTalkRequestWithToken(ctx, method, endpoint, "", input, output)
+}
+
+// dingTalkRequestWithToken sends the new-style (api.dingtalk.com) access token
+// in the x-acs-dingtalk-access-token header; an empty token sends no header.
+func dingTalkRequestWithToken(ctx context.Context, method, endpoint, token string, input any, output any) error {
 	var body io.Reader
 	if input != nil {
 		data, err := json.Marshal(input)
@@ -50,6 +56,9 @@ func dingTalkRequest(ctx context.Context, method, endpoint string, input any, ou
 		return errors.New("钉钉请求创建失败")
 	}
 	req.Header.Set("Content-Type", "application/json")
+	if token != "" {
+		req.Header.Set("x-acs-dingtalk-access-token", token)
+	}
 	resp, err := dingTalkHTTP.Do(req)
 	if err != nil {
 		if ctx.Err() != nil {
@@ -178,11 +187,109 @@ type dingTalkUser struct {
 	Title         string  `json:"title"`
 	ManagerUserID string  `json:"manager_userid"`
 	DepartmentIDs []int64 `json:"dept_id_list"`
+	// MainDepartmentID is the DingTalk main department (external id), 0 when
+	// it could not be determined. It is not part of /topapi/v2/user/get.
+	MainDepartmentID int64 `json:"-"`
 }
 
 type dingTalkSnapshot struct {
 	Departments []*dingTalkDepartment
 	People      map[string]*dingTalkUser
+	// RosterNote explains why main departments could not be read from the roster.
+	RosterNote string
+}
+
+// dingTalkRosterBatch is the userIdList limit of the roster field API.
+const dingTalkRosterBatch = 100
+
+// rosterMainDepartments reads the roster field sys00-mainDeptId (主部门id).
+//
+// DingTalk 「获取员工花名册字段信息」:
+//
+//	POST https://api.dingtalk.com/v1.0/hrm/rosters/lists/query
+//	header x-acs-dingtalk-access-token; body userIdList (≤100), fieldFilterList, appAgentId
+//	https://open.dingtalk.com/document/development/api-getemployeerosterbyfield
+//
+// Field codes: https://open.dingtalk.com/document/orgapp/roster-custom-field-business-code
+// The application needs the permission 智能人事个人信息读权限 (qyapi_hrm_read_user).
+// /topapi/v2/user/get has no main department field
+// (https://open.dingtalk.com/document/development/query-user-details), so the
+// first entry of dept_id_list must not be taken as the main department.
+func (c *dingTalkClient) rosterMainDepartments(ctx context.Context, userIDs []string) (map[string]int64, error) {
+	agentID, err := strconv.ParseInt(c.settings.AgentID, 10, 64)
+	if err != nil || agentID <= 0 {
+		return nil, errors.New("未配置有效的钉钉应用 AgentId，无法读取花名册主部门")
+	}
+	result := make(map[string]int64, len(userIDs))
+	for start := 0; start < len(userIDs); start += dingTalkRosterBatch {
+		end := min(start+dingTalkRosterBatch, len(userIDs))
+		token, err := c.accessToken(ctx)
+		if err != nil {
+			return nil, err
+		}
+		var page struct {
+			Result []struct {
+				UserID        string `json:"userId"`
+				FieldDataList []struct {
+					FieldCode      string `json:"fieldCode"`
+					FieldValueList []struct {
+						Value string `json:"value"`
+					} `json:"fieldValueList"`
+				} `json:"fieldDataList"`
+			} `json:"result"`
+		}
+		err = dingTalkRequestWithToken(ctx, http.MethodPost, "https://api.dingtalk.com/v1.0/hrm/rosters/lists/query", token, map[string]any{
+			"userIdList": userIDs[start:end], "fieldFilterList": []string{"sys00-mainDeptId"}, "appAgentId": agentID,
+		}, &page)
+		if err != nil {
+			return nil, fmt.Errorf("花名册主部门读取失败（需要智能人事个人信息读权限）: %w", err)
+		}
+		for _, person := range page.Result {
+			for _, field := range person.FieldDataList {
+				if field.FieldCode != "sys00-mainDeptId" {
+					continue
+				}
+				for _, value := range field.FieldValueList {
+					if id, err := strconv.ParseInt(value.Value, 10, 64); err == nil && id > 0 {
+						result[person.UserID] = id
+					}
+				}
+			}
+		}
+	}
+	return result, nil
+}
+
+// fillMainDepartments sets MainDepartmentID. A person in exactly one
+// department has that department; for several departments the roster value
+// is used only when it is one of them. Otherwise it stays 0 and the person is
+// listed for administrator confirmation. Roster failures do not cancel the batch.
+func (c *dingTalkClient) fillMainDepartments(ctx context.Context, snapshot *dingTalkSnapshot) {
+	var ask []string
+	for _, person := range snapshot.People {
+		person.MainDepartmentID = 0
+		if len(person.DepartmentIDs) == 1 {
+			person.MainDepartmentID = person.DepartmentIDs[0]
+			continue
+		}
+		ask = append(ask, person.ID)
+	}
+	if len(ask) == 0 {
+		return
+	}
+	mains, err := c.rosterMainDepartments(ctx, ask)
+	if err != nil {
+		snapshot.RosterNote = err.Error()
+		return
+	}
+	for _, id := range ask {
+		person, main := snapshot.People[id], mains[id]
+		for _, departmentID := range person.DepartmentIDs {
+			if main != 0 && departmentID == main {
+				person.MainDepartmentID = main
+			}
+		}
+	}
 }
 
 func (c *dingTalkClient) department(ctx context.Context, id int64) (*dingTalkDepartment, error) {
@@ -300,6 +407,7 @@ func (c *dingTalkClient) snapshot(ctx context.Context) (*dingTalkSnapshot, error
 			}
 		}
 	}
+	c.fillMainDepartments(ctx, snapshot)
 	// Recheck scope immediately before applying; a scope reduction must never look like resignations.
 	if err := c.fullScope(ctx); err != nil {
 		return nil, err

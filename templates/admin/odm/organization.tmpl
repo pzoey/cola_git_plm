@@ -1,5 +1,15 @@
 {{template "admin/layout_head" (dict "pageClass" "admin odm")}}
+{{/* T33 ORG-02：人员 / 待处理 / 异常清单 三个视图；后两个由 admin/odm/organization_review 服务端渲染。 */}}
+<nav class="ui secondary pointing menu odm-org-views" aria-label="组织用户视图">
+	<a class="{{if eq .OrgUsersView "people"}}active {{end}}item" href="{{AppSubUrl}}/-/admin/users"{{if eq .OrgUsersView "people"}} aria-current="page"{{end}}>人员</a>
+	<a class="{{if eq .OrgUsersView "pending"}}active {{end}}item" href="{{AppSubUrl}}/-/admin/users?view=pending"{{if eq .OrgUsersView "pending"}} aria-current="page"{{end}}>待处理{{if .OrgPendingCount}} <span class="ui tiny orange label">{{.OrgPendingCount}}</span>{{end}}</a>
+	<a class="{{if eq .OrgUsersView "exceptions"}}active {{end}}item" href="{{AppSubUrl}}/-/admin/users?view=exceptions"{{if eq .OrgUsersView "exceptions"}} aria-current="page"{{end}}>异常清单</a>
+</nav>
+{{if eq .OrgUsersView "people"}}
 {{template "admin/odm/organization_body" .}}
+{{else}}
+{{template "admin/odm/organization_review" .}}
+{{end}}
 
 {{if $.MenuNav.HasPerm "odm:admin_users:resign"}}
 <dialog id="odm-resign-dialog" class="modal-dialog odm-resign-dialog" data-odm-resign data-url="{{AppSubUrl}}/-/admin/users/" data-search-url="{{AppSubUrl}}/odm/people/search" aria-labelledby="odm-resign-title">

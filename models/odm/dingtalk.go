@@ -50,14 +50,6 @@ type OrganizationEmployee struct {
 
 func (OrganizationEmployee) TableName() string { return "odm_org_employee" }
 
-type DepartmentMember struct {
-	ID           int64 `json:"id" xorm:"pk autoincr"`
-	DepartmentID int64 `json:"department_id" xorm:"NOT NULL UNIQUE(org_department_member)"`
-	EmployeeID   int64 `json:"employee_id" xorm:"NOT NULL UNIQUE(org_department_member) INDEX"`
-}
-
-func (DepartmentMember) TableName() string { return "odm_department_member" }
-
 type OrganizationSyncLog struct {
 	ID          int64      `json:"id" xorm:"pk autoincr"`
 	Trigger     string     `json:"trigger" xorm:"VARCHAR(20)"`
@@ -78,6 +70,5 @@ func (OrganizationSyncLog) TableName() string { return "odm_org_sync_log" }
 func init() {
 	db.RegisterModel(new(DingTalkSettings))
 	db.RegisterModel(new(OrganizationEmployee))
-	db.RegisterModel(new(DepartmentMember))
 	db.RegisterModel(new(OrganizationSyncLog))
 }
