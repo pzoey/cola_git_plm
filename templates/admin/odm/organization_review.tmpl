@@ -7,7 +7,7 @@
 	<div class="ui attached segment">
 		<p class="odm-org-review-hint">钉钉同步检测到的主部门不明确、调动和人员状态变动在这里列出，不会自动改变账户的部门和在职状态；办理交接后才生效，期间人员仍在职、可登录。</p>
 		<section class="odm-project-table-card" aria-labelledby="org-pending-title">
-			<h5 id="org-pending-title" class="odm-linked-grid-title">待处理（{{.OrgPendingCount}}）</h5>
+			<h5 id="org-pending-title" class="odm-linked-grid-title">人员待处理（{{.OrgPendingPager.Total}}）</h5>
 			{{template "odm/components/list_toolbar" (dict "CurrentURL" .CurrentURL)}}
 			{{if .OrgPending}}
 			<div class="odm-project-table-scroll" role="region" aria-label="待处理表格" tabindex="0">
