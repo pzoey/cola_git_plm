@@ -1,0 +1,70 @@
+{{$a := .MailAccount}}
+<form id="mail-account-edit" class="ui form" method="post" action="{{AppSubUrl}}/user/settings/mail/accounts" autocomplete="off" data-mail-settings-save>
+	{{.CsrfTokenHtml}}
+	{{if .MailReturnURL}}<input type="hidden" name="return_to" value="{{.MailReturnURL}}">{{end}}
+	<input type="hidden" name="id" value="{{$a.ID}}">
+	<input type="hidden" name="revision" value="{{$a.Revision}}">
+	<div class="odm-mail-grid">
+		<div class="required field"><label for="mail-name">邮箱名称</label><input id="mail-name" name="name" value="{{$a.Name}}" required maxlength="100"></div>
+		<div class="required field"><label for="mail-address">邮箱地址</label><input id="mail-address" type="email" name="address" value="{{$a.Address}}" required maxlength="254"></div>
+	</div>
+	<div class="field"><label for="mail-provider">邮箱类型</label>
+		<select id="mail-provider" name="provider">
+			<option value="tencent" {{if eq $a.Provider "tencent"}}selected{{end}}>腾讯企业邮箱</option>
+			<option value="aliyun" {{if eq $a.Provider "aliyun"}}selected{{end}}>阿里企业邮箱</option>
+			<option value="personal" {{if eq $a.Provider "personal"}}selected{{end}}>个人邮箱</option>
+			<option value="custom" {{if eq $a.Provider "custom"}}selected{{end}}>自定义邮箱</option>
+		</select>
+	</div>
+	<div class="odm-mail-settings-protocols">
+		<details class="odm-mail-settings-protocol"{{if or (eq .MailOpenProtocol "imap") (and .MailShowProtocolFields (or $a.IMAPEnabled $a.AutoReceive))}} open{{end}}>
+			<summary>
+				<span><strong>收件（IMAP）</strong> <small>{{if $a.IMAPEnabled}}已启用{{else}}未启用{{end}}</small></span>
+				<span class="odm-mail-settings-expand"><span>配置</span><span>收起</span></span>
+			</summary>
+			<div class="odm-mail-settings-fields">
+				<label class="checkbox-label"><input type="checkbox" name="imap_enabled" value="true" {{if $a.IMAPEnabled}}checked{{end}}>启用 IMAP</label>
+				<div class="field"><label for="imap-host">服务器地址</label><input id="imap-host" name="imap_host" value="{{$a.IMAPHost}}" maxlength="253" placeholder="由邮箱服务商提供"></div>
+				<div class="odm-mail-grid">
+					<div class="field"><label for="imap-port">端口</label><input id="imap-port" type="number" name="imap_port" value="{{$a.IMAPPort}}" min="1" max="65535"></div>
+					<div class="field"><label for="imap-security">加密方式</label><select id="imap-security" name="imap_security"><option value="tls" {{if eq $a.IMAPSecurity "tls"}}selected{{end}}>SSL/TLS</option><option value="starttls" {{if eq $a.IMAPSecurity "starttls"}}selected{{end}}>STARTTLS</option></select></div>
+				</div>
+				<div class="field"><label for="imap-user">收件用户名</label><input id="imap-user" name="imap_username" value="{{$a.IMAPUsername}}" maxlength="254" autocomplete="off"></div>
+				<div class="field"><label for="imap-password">密码或授权码</label><input id="imap-password" type="password" name="imap_password" autocomplete="new-password" placeholder="{{if $a.ID}}留空保留原凭据{{else}}填写收件密码或授权码{{end}}" maxlength="4096"></div>
+				<div class="odm-mail-grid">
+					<label class="checkbox-label"><input type="checkbox" name="auto_receive" value="true" {{if $a.AutoReceive}}checked{{end}}>启用自动收件</label>
+					<div class="field"><label for="mail-frequency">收件频率</label><select id="mail-frequency" name="interval_minutes">{{range $n := .MailIntervals}}<option value="{{$n}}" {{if eq $a.IntervalMinutes $n}}selected{{end}}>{{$n}} 分钟</option>{{end}}</select></div>
+				</div>
+				<p class="help">自动收件需启用 IMAP。更换邮箱地址、IMAP 服务器、端口或用户名，会重新扫描收件箱。</p>
+				{{if and $a.ID $a.IMAPEnabled}}<button class="ui small basic button odm-mail-settings-test" type="submit" form="mail-account-test-imap">测试已保存的收件配置</button>{{end}}
+			</div>
+		</details>
+		<details class="odm-mail-settings-protocol"{{if or (eq .MailOpenProtocol "smtp") (and .MailShowProtocolFields $a.SMTPEnabled)}} open{{end}}>
+			<summary>
+				<span><strong>发件（SMTP）</strong> <small>{{if $a.SMTPEnabled}}已启用{{else}}未启用{{end}}</small></span>
+				<span class="odm-mail-settings-expand"><span>配置</span><span>收起</span></span>
+			</summary>
+			<div class="odm-mail-settings-fields">
+				<label class="checkbox-label"><input type="checkbox" name="smtp_enabled" value="true" {{if $a.SMTPEnabled}}checked{{end}}>启用 SMTP</label>
+				<div class="field"><label for="smtp-host">服务器地址</label><input id="smtp-host" name="smtp_host" value="{{$a.SMTPHost}}" maxlength="253" placeholder="由邮箱服务商提供"></div>
+				<div class="odm-mail-grid">
+					<div class="field"><label for="smtp-port">端口</label><input id="smtp-port" type="number" name="smtp_port" value="{{$a.SMTPPort}}" min="1" max="65535"></div>
+					<div class="field"><label for="smtp-security">加密方式</label><select id="smtp-security" name="smtp_security"><option value="tls" {{if eq $a.SMTPSecurity "tls"}}selected{{end}}>SSL/TLS</option><option value="starttls" {{if eq $a.SMTPSecurity "starttls"}}selected{{end}}>STARTTLS</option></select></div>
+				</div>
+				<div class="field"><label for="smtp-user">发件用户名</label><input id="smtp-user" name="smtp_username" value="{{$a.SMTPUsername}}" maxlength="254" autocomplete="off"></div>
+				<div class="field"><label for="smtp-password">密码或授权码</label><input id="smtp-password" type="password" name="smtp_password" autocomplete="new-password" placeholder="{{if $a.ID}}留空保留原凭据{{else}}填写发件密码或授权码{{end}}" maxlength="4096"></div>
+				{{if and $a.ID $a.SMTPEnabled}}<button class="ui small basic button odm-mail-settings-test" type="submit" form="mail-account-test-smtp">测试已保存的发件配置</button>{{end}}
+			</div>
+		</details>
+	</div>
+	<details class="odm-mail-settings-help">
+		<summary>常用服务器配置参考</summary>
+		<p class="help">腾讯企业邮箱：imap.exmail.qq.com:993 / smtp.exmail.qq.com:465（SSL/TLS）</p>
+		<p class="help">阿里企业邮箱：imap.qiye.aliyun.com:993 / smtp.qiye.aliyun.com:465（SSL/TLS）</p>
+		<p class="help">以上仅供参考，以邮箱服务商或企业邮箱管理后台提供的配置为准。</p>
+	</details>
+</form>
+{{if $a.ID}}
+	{{if $a.IMAPEnabled}}{{template "user/settings/mail_account_test_form" (dict "Ctx" . "Protocol" "imap")}}{{end}}
+	{{if $a.SMTPEnabled}}{{template "user/settings/mail_account_test_form" (dict "Ctx" . "Protocol" "smtp")}}{{end}}
+{{end}}

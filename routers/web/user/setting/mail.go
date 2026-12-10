@@ -30,7 +30,6 @@ func mailData(ctx *context.Context, title string) {
 	ctx.Data["Title"] = title
 	ctx.Data["PageIsSettingsMail"] = true
 	ctx.Data["MailIntervals"] = []int{1, 5, 10, 15, 30, 60}
-	ctx.Data["MailProtocols"] = []string{"imap", "smtp"}
 	ctx.Data["MailUploadMaxFiles"] = min(mail_service.MaxAttachmentCount, setting.Attachment.MaxFiles)
 	ctx.Data["MailUploadMaxSize"] = setting.Attachment.MaxSize
 	ctx.Resp.Header().Set("Cache-Control", "no-store")
@@ -44,27 +43,56 @@ func mailFailure(ctx *context.Context, err error) {
 	ctx.Flash.Error("邮件操作未完成，请检查配置及服务状态后重试")
 	ctx.Redirect(mailURL(""))
 }
-func MailAccounts(ctx *context.Context) {
+func mailAccountsURL(ctx *context.Context) string {
+	dest := mailURL("/accounts")
+	if back := mailReturnURL(ctx); back != "" {
+		dest = mailURLWithParam(dest, "return_to", back)
+	}
+	return dest
+}
+
+func mailRenderAccounts(ctx *context.Context, account *mail_model.Account, status int) {
 	mailData(ctx, "邮箱设置")
 	ctx.Data["MailReturnURL"] = mailReturnURL(ctx)
 	ctx.Data["PageIsSettingsMailAccounts"] = true
-	accounts, err := mail_service.Accounts(ctx, ctx.Doer.ID)
-	if err != nil {
-		ctx.HTTPError(http.StatusInternalServerError, "读取邮箱设置失败")
-		return
+	accountsURL := mailAccountsURL(ctx)
+	ctx.Data["MailAccountsURL"] = accountsURL
+	ctx.Data["MailAccountNewURL"] = mailURLWithParam(accountsURL, "configure", "true")
+	ctx.Data["MailAccount"] = account
+	if account == nil {
+		accounts, err := mail_service.Accounts(ctx, ctx.Doer.ID)
+		if err != nil {
+			ctx.HTTPError(http.StatusInternalServerError, "读取邮箱设置失败")
+			return
+		}
+		ctx.Data["MailAccounts"] = accounts
 	}
-	ctx.Data["MailAccounts"] = accounts
-	a := &mail_model.Account{Provider: "custom", IMAPPort: 993, SMTPPort: 465, IMAPSecurity: "tls", SMTPSecurity: "tls", IntervalMinutes: 5}
+	page := templates.TplName("user/settings/mail_accounts")
+	if ctx.Req.Header.Get(mailWorkspaceHeader) == "1" {
+		ctx.Data["MailSettingsPartial"] = true
+		page = "user/settings/mail_accounts_panel"
+	}
+	ctx.Resp.Header().Set("Cache-Control", "private, no-store")
+	ctx.Resp.Header().Add("Vary", mailWorkspaceHeader)
+	ctx.HTML(status, page)
+}
+
+func MailAccounts(ctx *context.Context) {
+	var a *mail_model.Account
 	if id := ctx.FormInt64("id"); id > 0 {
+		var err error
 		a, err = mail_service.Account(ctx, ctx.Doer.ID, id)
 		if err != nil {
 			ctx.NotFound()
 			return
 		}
+	} else if ctx.FormBool("configure") {
+		a = &mail_model.Account{Provider: "custom", IMAPPort: 993, SMTPPort: 465, IMAPSecurity: "tls", SMTPSecurity: "tls", IntervalMinutes: 5}
 	}
-	ctx.Data["MailAccount"] = a
-	ctx.HTML(http.StatusOK, templates.TplName("user/settings/mail_accounts"))
+	ctx.Data["MailOpenProtocol"] = ctx.FormTrim("protocol")
+	mailRenderAccounts(ctx, a, http.StatusOK)
 }
+
 func mailAccountInput(ctx *context.Context) mail_service.AccountInput {
 	return mail_service.AccountInput{Account: mail_model.Account{ID: ctx.FormInt64("id"), Revision: ctx.FormInt64("revision"), Name: ctx.FormTrim("name"), Address: ctx.FormTrim("address"), Provider: ctx.FormTrim("provider"), IMAPHost: ctx.FormTrim("imap_host"), IMAPPort: ctx.FormInt("imap_port"), IMAPSecurity: ctx.FormTrim("imap_security"), IMAPUsername: ctx.FormTrim("imap_username"), IMAPEnabled: ctx.FormBool("imap_enabled"), SMTPHost: ctx.FormTrim("smtp_host"), SMTPPort: ctx.FormInt("smtp_port"), SMTPSecurity: ctx.FormTrim("smtp_security"), SMTPUsername: ctx.FormTrim("smtp_username"), SMTPEnabled: ctx.FormBool("smtp_enabled"), AutoReceive: ctx.FormBool("auto_receive"), IntervalMinutes: ctx.FormInt("interval_minutes")}, IMAPPassword: ctx.FormString("imap_password"), SMTPPassword: ctx.FormString("smtp_password")}
 }
@@ -76,34 +104,35 @@ func MailAccountSave(ctx *context.Context) {
 			return
 		}
 	}
-	a, err := mail_service.SaveAccount(ctx, ctx.Doer.ID, in)
+	_, err := mail_service.SaveAccount(ctx, ctx.Doer.ID, in)
 	if err != nil {
-		// Validation messages are fixed text produced by the service. Cipher/database
-		// errors use a generic response and passwords are never put into template data.
-		mailData(ctx, "邮箱设置")
-		ctx.Data["MailReturnURL"] = mailReturnURL(ctx)
-		ctx.Data["PageIsSettingsMailAccounts"] = true
-		ctx.Data["MailAccount"] = &in.Account
-		ctx.Data["MailAccounts"], _ = mail_service.Accounts(ctx, ctx.Doer.ID)
+		// Do not echo credentials, service errors or remote server responses.
 		ctx.Data["MailError"] = "保存失败，请核对必填项、频率及授权码；若配置已更新或正在收件，请刷新后重试"
-		ctx.HTML(http.StatusBadRequest, templates.TplName("user/settings/mail_accounts"))
+		ctx.Data["MailShowProtocolFields"] = true
+		mailRenderAccounts(ctx, &in.Account, http.StatusBadRequest)
 		return
 	}
-	ctx.Flash.Success("邮箱设置已保存；密码不会回显，留空时保留原凭据")
-	dest := mailURL("/accounts?id=" + strconv.FormatInt(a.ID, 10))
-	if back := mailReturnURL(ctx); back != "" {
-		dest = mailURLWithParam(dest, "return_to", back)
+	const saved = "邮箱设置已保存"
+	if ctx.Req.Header.Get(mailWorkspaceHeader) == "1" {
+		ctx.Data["MailAccountSaved"] = true
+		ctx.Flash.Success(saved, true)
+		mailRenderAccounts(ctx, nil, http.StatusOK)
+		return
 	}
-	ctx.Redirect(dest)
+	ctx.Flash.Success(saved)
+	ctx.Redirect(mailAccountsURL(ctx))
 }
+
 func MailAccountTest(ctx *context.Context) {
 	id := ctx.PathParamInt64("id")
-	if _, err := mail_service.Account(ctx, ctx.Doer.ID, id); err != nil {
+	a, err := mail_service.Account(ctx, ctx.Doer.ID, id)
+	if err != nil {
 		ctx.NotFound()
 		return
 	}
-	var err error
-	switch ctx.FormTrim("protocol") {
+	partial := ctx.Req.Header.Get(mailWorkspaceHeader) == "1"
+	protocol := ctx.FormTrim("protocol")
+	switch protocol {
 	case "imap":
 		err = mail_service.TestIMAP(ctx, ctx.Doer.ID, id)
 	case "smtp":
@@ -113,16 +142,19 @@ func MailAccountTest(ctx *context.Context) {
 		return
 	}
 	if err != nil {
-		ctx.Flash.Error("连接测试失败，请检查服务器、加密方式、授权码及网络")
+		ctx.Flash.Error("连接测试失败，请检查服务器、加密方式、授权码及网络", partial)
 	} else {
-		ctx.Flash.Success("连接及认证测试成功")
+		ctx.Flash.Success("连接及认证测试成功", partial)
 	}
-	dest := mailURL("/accounts?id=" + strconv.FormatInt(id, 10))
-	if back := mailReturnURL(ctx); back != "" {
-		dest = mailURLWithParam(dest, "return_to", back)
+	if partial {
+		ctx.Data["MailOpenProtocol"] = protocol
+		mailRenderAccounts(ctx, a, http.StatusOK)
+		return
 	}
-	ctx.Redirect(dest)
+	dest := mailURLWithParam(mailAccountsURL(ctx), "id", strconv.FormatInt(id, 10))
+	ctx.Redirect(mailURLWithParam(dest, "protocol", protocol))
 }
+
 func MailReceive(ctx *context.Context) {
 	id := ctx.FormInt64("account_id")
 	if _, err := mail_service.Account(ctx, ctx.Doer.ID, id); err != nil {

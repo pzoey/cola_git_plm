@@ -1,0 +1,52 @@
+<section class="odm-mail-settings-content" data-mail-settings-panel{{if .MailAccountSaved}} data-mail-settings-saved{{end}}>
+	{{$a := .MailAccount}}
+	<header class="odm-mail-dialog-head">
+		<h3 id="mail-settings-heading" tabindex="-1">{{if $a}}{{if $a.ID}}配置邮箱{{else}}新增邮箱{{end}}{{else}}邮箱设置{{end}}</h3>
+		{{if .MailSettingsPartial}}
+			<button type="button" class="ui small basic icon button" data-mail-settings-close aria-label="关闭">{{svg "octicon-x" 16}}</button>
+		{{else}}
+			<a class="ui small basic button" href="{{if .MailReturnURL}}{{.MailReturnURL}}{{else}}{{AppSubUrl}}/user/settings/mail{{end}}">返回邮件工作台</a>
+		{{end}}
+	</header>
+	<div class="odm-mail-dialog-body">
+		{{template "base/alert" .}}
+		<p class="odm-mail-error" role="alert" data-mail-settings-error{{if not .MailError}} hidden{{end}}>{{.MailError}}</p>
+		{{if $a}}
+			{{template "user/settings/mail_account_form" .}}
+		{{else}}
+			<div class="odm-mail-settings-accounts">
+				{{range .MailAccounts}}
+					<div class="odm-mail-account">
+						<div class="odm-mail-settings-account-info">
+							<strong>{{.Name}}</strong>
+							<span>{{.Address}}</span>
+							<p class="help">{{if .AutoReceive}}自动收件：每 {{.IntervalMinutes}} 分钟{{else}}自动收件已暂停{{end}} · {{if .LastReceiveUnix}}最近收件：{{.LastReceiveTime.Format "2006-01-02 15:04 MST"}}{{else}}尚未收件{{end}}</p>
+							{{if .LastResult}}<p class="help">{{.LastResult}}</p>{{end}}
+						</div>
+						<div class="odm-mail-actions">
+							{{if .IMAPEnabled}}
+								<form method="post" action="{{AppSubUrl}}/user/settings/mail/receive" class="ignore-dirty" data-mail-settings-receive>
+									{{$.CsrfTokenHtml}}
+									{{if $.MailReturnURL}}<input type="hidden" name="return_to" value="{{$.MailReturnURL}}">{{end}}
+									<input type="hidden" name="account_id" value="{{.ID}}">
+									<button class="ui small basic button" type="submit">立即收取</button>
+								</form>
+							{{end}}
+							<a class="ui small button" data-mail-settings-nav href="{{$.MailAccountsURL}}{{if $.MailReturnURL}}&amp;{{else}}?{{end}}id={{.ID}}" aria-label="配置 {{.Name}}">配置</a>
+						</div>
+					</div>
+				{{else}}
+					<p class="odm-mail-empty">还没有配置邮箱。</p>
+				{{end}}
+			</div>
+		{{end}}
+	</div>
+	<footer class="odm-mail-dialog-foot">
+		{{if $a}}
+			<a class="ui small basic button" href="{{.MailAccountsURL}}" data-mail-settings-nav>返回邮箱列表</a>
+			<button class="ui small primary button" type="submit" form="mail-account-edit">保存邮箱设置</button>
+		{{else}}
+			<a class="ui small primary button" href="{{.MailAccountNewURL}}" data-mail-settings-nav>{{svg "octicon-plus" 16}} 新增邮箱</a>
+		{{end}}
+	</footer>
+</section>

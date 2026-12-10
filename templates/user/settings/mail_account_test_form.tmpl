@@ -1,0 +1,5 @@
+<form id="mail-account-test-{{.Protocol}}" method="post" action="{{AppSubUrl}}/user/settings/mail/accounts/{{.Ctx.MailAccount.ID}}/test" data-mail-settings-test class="ignore-dirty">
+	{{.Ctx.CsrfTokenHtml}}
+	{{if .Ctx.MailReturnURL}}<input type="hidden" name="return_to" value="{{.Ctx.MailReturnURL}}">{{end}}
+	<input type="hidden" name="protocol" value="{{.Protocol}}">
+</form>

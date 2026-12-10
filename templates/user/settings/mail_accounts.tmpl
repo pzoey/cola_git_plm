@@ -1,50 +1,8 @@
 {{template "base/head" .}}
-{{template "odm/components/content_width_style" .}}
-{{template "odm/components/page_header" .}}
-<main class="page-content odm-page odm-standard-list"><div class="ui container odm-mail">
-{{template "user/settings/mail_styles" .}}
-{{template "base/alert" .}}
-<header class="odm-mail-head"><h1>邮箱设置</h1><a class="ui button" href="{{AppSubUrl}}/user/settings/mail/accounts{{with .MailReturnURL}}?return_to={{QueryEscape .}}{{end}}">新增邮箱</a></header>
-{{if .MailReturnURL}}<a class="ui small basic button" href="{{.MailReturnURL}}">返回邮件工作台</a>
-{{else}}<a class="ui small basic button" href="{{AppSubUrl}}/user/settings/mail">返回邮件工作台</a>{{end}}
-{{if .MailError}}<div class="ui negative message" role="alert">{{.MailError}}</div>{{end}}
-<section class="odm-mail-card" aria-label="已配置的邮箱">
-{{range .MailAccounts}}
-<div class="odm-mail-account">
-<div><strong>{{.Name}}</strong> · {{.Address}}<p class="help">{{if .AutoReceive}}自动收件：每 {{.IntervalMinutes}} 分钟{{else}}自动收件已暂停{{end}} · {{if .LastReceiveUnix}}最近收件：{{.LastReceiveTime.Format "2006-01-02 15:04 MST"}}{{else}}尚未收件{{end}}<br>{{.LastResult}}</p></div>
-<div class="odm-mail-actions"><a class="ui small button" href="{{AppSubUrl}}/user/settings/mail/accounts?id={{.ID}}{{with $.MailReturnURL}}&amp;return_to={{QueryEscape .}}{{end}}">编辑</a>{{if .IMAPEnabled}}<form method="post" action="{{AppSubUrl}}/user/settings/mail/receive">{{$.CsrfTokenHtml}}{{if $.MailReturnURL}}<input type="hidden" name="return_to" value="{{$.MailReturnURL}}">{{end}}<input type="hidden" name="account_id" value="{{.ID}}"><button class="ui small button" type="submit">立即收取</button></form>{{end}}</div>
-</div>
-{{else}}<p class="help">尚未配置邮箱，请填写下方信息。</p>{{end}}
-</section>
-{{$a := .MailAccount}}
-<form class="ui form" method="post" action="{{AppSubUrl}}/user/settings/mail/accounts" autocomplete="off">
-{{if .MailReturnURL}}<input type="hidden" name="return_to" value="{{.MailReturnURL}}">{{end}}
-<input type="hidden" name="id" value="{{$a.ID}}"><input type="hidden" name="revision" value="{{$a.Revision}}">
-<section class="odm-mail-card"><h2>{{if $a.ID}}编辑邮箱{{else}}新增邮箱{{end}}</h2>
-<div class="odm-mail-grid">
-<div class="required field"><label for="mail-name">邮箱名称</label><input id="mail-name" name="name" value="{{$a.Name}}" required maxlength="100"></div>
-<div class="required field"><label for="mail-address">邮箱地址</label><input id="mail-address" type="email" name="address" value="{{$a.Address}}" required maxlength="254"></div>
-<div class="field"><label for="mail-provider">邮箱类型</label><select id="mail-provider" name="provider"><option value="tencent" {{if eq $a.Provider "tencent"}}selected{{end}}>腾讯企业邮箱</option><option value="aliyun" {{if eq $a.Provider "aliyun"}}selected{{end}}>阿里企业邮箱</option><option value="personal" {{if eq $a.Provider "personal"}}selected{{end}}>个人邮箱</option><option value="custom" {{if eq $a.Provider "custom"}}selected{{end}}>自定义邮箱</option></select></div>
-<div class="field"><label for="mail-frequency">自动收件频率</label><select id="mail-frequency" name="interval_minutes">{{range $n := .MailIntervals}}<option value="{{$n}}" {{if eq $a.IntervalMinutes $n}}selected{{end}}>{{$n}} 分钟</option>{{end}}</select></div>
-</div>
-<label class="checkbox-label"><input type="checkbox" name="auto_receive" value="true" {{if $a.AutoReceive}}checked{{end}}>启用自动收件（取消勾选后暂停）</label>
-<p class="help">自动收件由服务器持续执行，不需要保持浏览器打开。更换邮箱地址或 IMAP 服务器、端口、用户名后，将重新扫描收件箱。</p>
-</section>
-<div class="odm-mail-grid">
-<section class="odm-mail-card"><h2>IMAP 收件</h2><label class="checkbox-label"><input type="checkbox" name="imap_enabled" value="true" {{if $a.IMAPEnabled}}checked{{end}}>启用 IMAP</label>
-<div class="field"><label for="imap-host">服务器地址</label><input id="imap-host" name="imap_host" value="{{$a.IMAPHost}}" maxlength="253" placeholder="由邮箱服务商提供"></div>
-<div class="odm-mail-grid"><div class="field"><label for="imap-port">端口</label><input id="imap-port" type="number" name="imap_port" value="{{$a.IMAPPort}}" min="1" max="65535"></div><div class="field"><label for="imap-security">加密方式</label><select id="imap-security" name="imap_security"><option value="tls" {{if eq $a.IMAPSecurity "tls"}}selected{{end}}>SSL/TLS</option><option value="starttls" {{if eq $a.IMAPSecurity "starttls"}}selected{{end}}>STARTTLS</option></select></div></div>
-<div class="field"><label for="imap-user">邮箱用户名</label><input id="imap-user" name="imap_username" value="{{$a.IMAPUsername}}" maxlength="254" autocomplete="off"></div>
-<div class="field"><label for="imap-password">密码或授权码</label><input id="imap-password" type="password" name="imap_password" autocomplete="new-password" placeholder="{{if $a.ID}}留空保留原凭据{{else}}填写收件密码或授权码{{end}}" maxlength="4096"></div>
-</section>
-<section class="odm-mail-card"><h2>SMTP 发件</h2><label class="checkbox-label"><input type="checkbox" name="smtp_enabled" value="true" {{if $a.SMTPEnabled}}checked{{end}}>启用 SMTP</label>
-<div class="field"><label for="smtp-host">服务器地址</label><input id="smtp-host" name="smtp_host" value="{{$a.SMTPHost}}" maxlength="253" placeholder="由邮箱服务商提供"></div>
-<div class="odm-mail-grid"><div class="field"><label for="smtp-port">端口</label><input id="smtp-port" type="number" name="smtp_port" value="{{$a.SMTPPort}}" min="1" max="65535"></div><div class="field"><label for="smtp-security">加密方式</label><select id="smtp-security" name="smtp_security"><option value="tls" {{if eq $a.SMTPSecurity "tls"}}selected{{end}}>SSL/TLS</option><option value="starttls" {{if eq $a.SMTPSecurity "starttls"}}selected{{end}}>STARTTLS</option></select></div></div>
-<div class="field"><label for="smtp-user">SMTP 用户名</label><input id="smtp-user" name="smtp_username" value="{{$a.SMTPUsername}}" maxlength="254" autocomplete="off"></div>
-<div class="field"><label for="smtp-password">密码或授权码</label><input id="smtp-password" type="password" name="smtp_password" autocomplete="new-password" placeholder="{{if $a.ID}}留空保留原凭据{{else}}单独填写发件密码或授权码{{end}}" maxlength="4096"></div>
-</section></div>
-<div class="odm-mail-actions"><button class="ui primary button" type="submit">保存邮箱设置</button><a class="ui button" href="{{AppSubUrl}}/user/settings/mail">返回邮件</a></div>
-</form>
-{{if $a.ID}}<section class="odm-mail-card"><h2>连接测试</h2><p class="help">先保存配置再测试。测试只验证连接和认证，不发送邮件。</p><div class="odm-mail-actions">{{range $protocol := .MailProtocols}}<form method="post" action="{{AppSubUrl}}/user/settings/mail/accounts/{{$a.ID}}/test"><input type="hidden" name="protocol" value="{{$protocol}}">{{$.CsrfTokenHtml}}{{if $.MailReturnURL}}<input type="hidden" name="return_to" value="{{$.MailReturnURL}}">{{end}}<button class="ui button" type="submit">测试 {{$protocol}} 连接</button></form>{{end}}</div></section>{{end}}
-<details class="odm-mail-card"><summary>常用服务器配置参考</summary><p class="help">以下仅为常用配置建议。企业专属域、地区和服务商套餐可能不同，请以邮箱管理后台提供的配置为准。</p><div class="odm-mail-table"><table><thead><tr><th>类型</th><th>IMAP</th><th>SMTP</th><th>加密</th></tr></thead><tbody><tr><td>腾讯企业邮箱</td><td>imap.exmail.qq.com:993</td><td>smtp.exmail.qq.com:465</td><td>SSL/TLS</td></tr><tr><td>阿里企业邮箱</td><td>imap.qiye.aliyun.com:993</td><td>smtp.qiye.aliyun.com:465</td><td>SSL/TLS</td></tr><tr><td>个人／自定义邮箱</td><td colspan="3">查阅服务商 IMAP/SMTP 设置；部分邮箱须先开启协议并生成授权码。</td></tr></tbody></table></div></details>
-</div></main>{{template "base/footer" .}}
+<main class="page-content odm-page">
+	<div class="odm-mail odm-mail-settings-page">
+		{{template "user/settings/mail_styles" .}}
+		{{template "user/settings/mail_accounts_panel" .}}
+	</div>
+</main>
+{{template "base/footer" .}}

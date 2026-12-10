@@ -1,4 +1,5 @@
 import {ExclusiveFetch, POST} from '../modules/fetch.ts';
+import {initMailSettingsDialog, revealInvalidMailSetting} from './mail-settings-dialog.ts';
 import {getMailAIHistory, renderMailAIVersions} from './mail-ai-history.ts';
 import type {MailAIHistory} from './mail-ai-history.ts';
 
@@ -20,6 +21,8 @@ type MailLeadRecommendations = {
 
 
 export function initODMMailWorkspace() {
+  // The standalone settings route uses the same progressively disclosed form.
+  document.querySelector('.odm-mail-settings-page')?.addEventListener('invalid', revealInvalidMailSetting, true);
   const root = document.querySelector<HTMLElement>('#mail-workarea');
   const notice = root?.querySelector<HTMLElement>('#mail-workspace-status');
   if (!root || !notice) return;
@@ -53,6 +56,11 @@ export function initODMMailWorkspace() {
       }));
     } catch { /* Navigation still works without storage. */ }
   }
+  initMailSettingsDialog(area, workspacePath, {
+    refresh: () => void navigate(new URL(window.location.href), 'history'),
+    keepPosition: rememberPosition,
+  });
+
   function closeCompose() {
     if (composeSubmitting) return;
     if (composeDirty && !window.confirm('关闭后，未保存的修改会丢失。确定关闭？')) return;

@@ -9,6 +9,7 @@
 			<a class="ui small primary button" href="{{.MailComposeURL}}" data-mail-compose>{{svg "octicon-plus" 16}} 撰写邮件</a>
 		</header>
 		{{template "user/settings/mail_workspace" .}}
+		<dialog class="odm-mail-lead-dialog odm-mail-dialog odm-mail-settings-dialog" aria-labelledby="mail-settings-heading" data-mail-settings-dialog></dialog>
 		<dialog class="odm-mail-lead-dialog odm-mail-compose-dialog" aria-labelledby="mail-compose-heading" data-mail-compose-dialog></dialog>
 		<dialog class="odm-mail-lead-dialog odm-mail-dialog" aria-labelledby="mail-ai-heading" data-mail-ai-dialog></dialog>
 	</div>

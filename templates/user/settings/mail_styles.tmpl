@@ -184,4 +184,37 @@
   .odm-mail .odm-mail-workspace-settings { border-top: 0; padding-top: 0; }
   .odm-mail-linked { border: 0; padding-inline-start: 0; }
 }
+
+.odm-mail-settings-page { width: min(705px, 100%); }
+.odm-mail-settings-page .odm-mail-settings-content { border: 1px solid var(--color-secondary); border-radius: 10px; overflow: hidden; }
+.odm-mail .odm-mail-settings-dialog { width: min(675px, calc(100vw - 24px)); }
+.odm-mail-settings-content .odm-mail-dialog-head h3:focus { outline: none; }
+.odm-mail-settings-content .odm-mail-error[hidden] { display: none; }
+.odm-mail-settings-content .odm-mail-account { align-items: center; gap: 10px; padding-block: 12px; border-bottom: 1px solid var(--color-secondary); }
+.odm-mail-settings-content .odm-mail-account:first-child { padding-top: 0; }
+.odm-mail-settings-content .odm-mail-account:last-child { padding-bottom: 0; border-bottom: 0; }
+.odm-mail-settings-account-info { min-width: 0; overflow-wrap: anywhere; }
+.odm-mail-settings-account-info > span { display: block; color: var(--color-text-light); }
+.odm-mail-settings-account-info .help { margin-bottom: 0; }
+.odm-mail-settings-content .odm-mail-actions { gap: 8px; }
+.odm-mail-settings-content .odm-mail-actions form { margin: 0; }
+.odm-mail-settings-content .ui.form select { font-size: inherit; }
+.odm-mail-settings-content .odm-mail-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.odm-mail-settings-protocols { display: grid; gap: 8px; margin-top: 14px; }
+.odm-mail-settings-protocol { border: 1px solid var(--color-secondary); border-radius: 8px; }
+.odm-mail-settings-protocol > summary { display: flex; justify-content: space-between; gap: 8px; align-items: center; cursor: pointer; padding: 10px 12px; list-style: none; }
+.odm-mail-settings-protocol > summary::-webkit-details-marker { display: none; }
+.odm-mail-settings-protocol > summary small { margin-inline-start: 5px; color: var(--color-text-light); }
+.odm-mail-settings-expand { color: var(--color-primary); font-weight: 600; }
+.odm-mail-settings-protocol:not([open]) .odm-mail-settings-expand span:last-child,
+.odm-mail-settings-protocol[open] .odm-mail-settings-expand span:first-child { display: none; }
+.odm-mail-settings-fields { border-top: 1px solid var(--color-secondary); padding: 12px; }
+.odm-mail-settings-fields .checkbox-label { margin-bottom: 10px; }
+.odm-mail-settings-fields .odm-mail-settings-test.ui.button { margin-top: 7px; }
+.odm-mail-settings-help { margin-top: 12px; color: var(--color-text-light); }
+.odm-mail-settings-help > summary { cursor: pointer; font-size: calc(12 * var(--odm-px, 1px)); }
+@media (max-width: 480px) {
+  .odm-mail-settings-content .odm-mail-grid { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .odm-mail-settings-content .odm-mail-account { align-items: flex-start; flex-direction: column; }
+}
 </style>
