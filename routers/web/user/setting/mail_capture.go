@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
+	"strings"
 
 	mail_model "gitea.dev/models/mail"
 	"gitea.dev/services/context"
@@ -51,6 +52,12 @@ func publishMailCapture(ctx *context.Context, message *mail_model.Message, opts 
 	ctx.Data["MailCaptureAttachments"] = attachments
 	ctx.Data["MailCaptureToken"] = uuid.NewString()
 	ctx.Data["MailCaptureMaxRunes"] = odm_service.LeadMailCaptureMaxRunes
+	if nav, _ := ctx.Data["MenuNav"].(*odm_service.Navigation); nav != nil &&
+		nav.HasPerm("odm:mail:demand-extract") && odm_service.MailDemandAIEnabled(ctx, ctx.Doer) {
+		ctx.Data["MailCanExtractDemand"] = strings.TrimSpace(message.TextBody) != ""
+		ctx.Data["MailDemandMaxRunes"] = odm_service.MailDemandMaxRunes
+	}
+
 	ctx.Data["MailPageURL"] = links[leadID]
 	return true
 }
@@ -74,6 +81,7 @@ func MailCaptureLead(ctx *context.Context) {
 	err := odm_service.CaptureMailToLead(ctx, ctx.Doer, messageID, leadID, odm_service.LeadMailCaptureInput{
 		Content: ctx.FormString("content"), ContentKind: ctx.FormTrim("content_kind"),
 		AttachmentIDs: ids, RequestToken: ctx.FormTrim("request_token"),
+		AIPreviewToken: ctx.FormTrim("ai_preview_token"),
 	})
 	if err != nil {
 		mailCaptureFailure(ctx, messageID, leadID, err)
@@ -98,7 +106,8 @@ func mailCaptureFailure(ctx *context.Context, messageID, leadID int64, err error
 	case errors.Is(err, odm_service.ErrLeadCaptureDenied):
 		status, message = http.StatusForbidden, err.Error()
 	case errors.Is(err, odm_service.ErrLeadCaptureEmpty), errors.Is(err, odm_service.ErrLeadCaptureText),
-		errors.Is(err, odm_service.ErrLeadCaptureFiles), errors.Is(err, odm_service.ErrLeadCaptureExists), errors.Is(err, odm_service.ErrLeadCaptureToken):
+		errors.Is(err, odm_service.ErrLeadCaptureFiles), errors.Is(err, odm_service.ErrLeadCaptureExists),
+		errors.Is(err, odm_service.ErrLeadCaptureToken), errors.Is(err, odm_service.ErrMailDemandExpired):
 		message = err.Error()
 	default:
 		status = http.StatusInternalServerError
@@ -109,4 +118,37 @@ func mailCaptureFailure(ctx *context.Context, messageID, leadID int64, err error
 	}
 	ctx.Flash.Error(message)
 	ctx.Redirect(mailCaptureURL(mailWorkspaceOptions(ctx), messageID, leadID))
+}
+
+// MailPreviewDemand only generates a preview. The separate capture form is
+// still the only route that can add follow-up text or attachments.
+func MailPreviewDemand(ctx *context.Context) {
+	ctx.Resp.Header().Set("Cache-Control", "private, no-store")
+	nav, _ := ctx.Data["MenuNav"].(*odm_service.Navigation)
+	if nav == nil || !nav.Can("lead") {
+		ctx.NotFound()
+		return
+	}
+	out, err := odm_service.PreviewMailDemand(ctx, ctx.Doer, ctx.PathParamInt64("id"), ctx.PathParamInt64("lead_id"), ctx.FormTrim("request_token"))
+	if err == nil {
+		ctx.JSON(http.StatusOK, out)
+		return
+	}
+	status, message := http.StatusBadGateway, "AI 暂不可用，请稍后重试或手工整理"
+	switch {
+	case errors.Is(err, mail_service.ErrNotFound):
+		ctx.NotFound()
+		return
+	case errors.Is(err, odm_service.ErrMailDemandDisabled), errors.Is(err, odm_service.ErrLeadCaptureDenied):
+		status, message = http.StatusForbidden, err.Error()
+	case errors.Is(err, odm_service.ErrLeadCaptureToken):
+		status, message = http.StatusBadRequest, err.Error()
+	case errors.Is(err, odm_service.ErrMailDemandNoText):
+		status, message = http.StatusUnprocessableEntity, err.Error()
+	case errors.Is(err, odm_service.ErrMailDemandResponse):
+		message = err.Error()
+	case errors.Is(err, odm_service.ErrAIAssistantBusy):
+		status, message = http.StatusTooManyRequests, "AI 服务繁忙，请稍后重试"
+	}
+	ctx.JSON(status, map[string]string{"message": message})
 }

@@ -1,6 +1,9 @@
 import {ExclusiveFetch, POST} from '../modules/fetch.ts';
 
 const workspaceHeader = {'X-ColaFlow-Mail-Workspace': '1'};
+type MailDemandItem = {requirement: string, evidence: string};
+type MailDemandDraft = {requirements: MailDemandItem[], token: string};
+
 
 export function initODMMailWorkspace() {
   const root = document.querySelector<HTMLElement>('#mail-workarea');
@@ -66,6 +69,88 @@ export function initODMMailWorkspace() {
       submit.disabled = false;
     }
     error.hidden = false;
+  }
+
+  const demandDrafts = new WeakMap<HTMLFormElement, MailDemandDraft>();
+
+  async function previewMailDemand(button: HTMLButtonElement, form: HTMLFormElement) {
+    const status = form.querySelector<HTMLElement>('[data-mail-demand-status]');
+    const preview = form.querySelector<HTMLElement>('[data-mail-demand-preview]');
+    const items = form.querySelector<HTMLOListElement>('[data-mail-demand-items]');
+    const apply = form.querySelector<HTMLButtonElement>('button[data-mail-demand-apply]');
+    const url = button.dataset.mailDemandUrl;
+    if (!status || !preview || !items || !apply || !url || button.disabled) return;
+    const data = new FormData();
+    const fields = new FormData(form);
+    for (const name of ['_csrf', 'request_token']) {
+      const value = fields.get(name);
+      if (typeof value === 'string') data.set(name, value);
+    }
+    button.disabled = true;
+    status.hidden = false;
+    status.textContent = '正在提取需求…';
+    preview.hidden = true;
+    demandDrafts.delete(form);
+    items.replaceChildren();
+    try {
+      const resp = await POST(url, {headers: {Accept: 'application/json'}, data, cache: 'no-store', redirect: 'error'});
+      const result = await resp.json() as {requirements?: MailDemandItem[], token?: string, truncated?: boolean, message?: string};
+      if (!resp.ok || !Array.isArray(result.requirements)) {
+        status.textContent = result.message || '未能提取需求，可继续手工填写。';
+        return;
+      }
+      const limit = result.truncated ? '（仅分析了正文前段）' : '';
+      if (!result.requirements.length) {
+        status.textContent = `未提取到明确的客户需求${limit}。`;
+        return;
+      }
+      if (!result.token) {
+        status.textContent = '没有可用的预览，请重新提取。';
+        return;
+      }
+      for (const row of result.requirements) {
+        const item = document.createElement('li');
+        const title = document.createElement('strong');
+        const evidence = document.createElement('p');
+        title.textContent = row.requirement;
+        evidence.className = 'help';
+        evidence.textContent = `依据：${row.evidence}`;
+        item.append(title, evidence);
+        items.append(item);
+      }
+      demandDrafts.set(form, {requirements: result.requirements, token: result.token});
+      status.textContent = `提取了 ${result.requirements.length} 条需求${limit}。请先核对原文。`;
+      preview.hidden = false;
+      apply.disabled = false;
+    } catch {
+      status.textContent = '未能提取需求，可继续手工填写。';
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  function applyMailDemand(button: HTMLButtonElement, form: HTMLFormElement) {
+    const draft = demandDrafts.get(form);
+    const field = form.querySelector<HTMLTextAreaElement>('#mail-capture-content');
+    const kind = form.querySelector<HTMLSelectElement>('#mail-capture-kind');
+    const option = kind?.querySelector<HTMLOptionElement>('option[value="ai_extract"]');
+    const token = form.querySelector<HTMLInputElement>('input[name="ai_preview_token"]');
+    const status = form.querySelector<HTMLElement>('[data-mail-demand-status]');
+    if (!draft || !field || !kind || !option || !token || !status) return;
+    const bullets = draft.requirements.map((item) => `• ${item.requirement}`).join('\n');
+    const existing = field.value.trimEnd();
+    const combined = existing ? `${existing}\n\n${bullets}` : bullets;
+    if (field.maxLength >= 0 && combined.length > field.maxLength) {
+      status.textContent = '追加后会超过文字上限，请先精简跟进文字。';
+      return;
+    }
+    field.value = combined;
+    option.hidden = false;
+    option.disabled = false;
+    kind.value = 'ai_extract';
+    token.value = draft.token;
+    button.disabled = true;
+    status.textContent = '已追加到跟进文字。你可先修改，点击「确认归入线索」才会保存。';
   }
 
   showLeadPicker(area);
@@ -179,6 +264,13 @@ export function initODMMailWorkspace() {
   area.addEventListener('click', (event) => {
     if (!(event.target instanceof Element) || event.defaultPrevented || event.button !== 0
         || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const demandButton = event.target.closest<HTMLButtonElement>('button[data-mail-demand-url], button[data-mail-demand-apply]');
+    const captureForm = demandButton?.closest<HTMLFormElement>('form[data-mail-capture]');
+    if (demandButton && captureForm) {
+      if (demandButton.hasAttribute('data-mail-demand-url')) void previewMailDemand(demandButton, captureForm);
+      else applyMailDemand(demandButton, captureForm);
+      return;
+    }
     const link = event.target.closest<HTMLAnchorElement>('a[data-mail-nav]');
     if (!link) return;
     const url = new URL(link.href);

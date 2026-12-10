@@ -12,11 +12,29 @@
 			{{.CsrfTokenHtml}}
 			{{template "user/settings/mail_view_fields" .}}
 			<input type="hidden" name="request_token" value="{{.MailCaptureToken}}">
+			{{if and .MailCanExtractDemand ($.MenuNav.HasPerm "odm:mail:demand-extract")}}
+				<input type="hidden" name="ai_preview_token" value="">
+				<section class="odm-mail-demand" aria-labelledby="mail-demand-heading">
+					<h4 id="mail-demand-heading">AI 提取客户需求</h4>
+					<p class="help">点击后会将这封邮件的纯文本正文（最多前 {{.MailDemandMaxRunes}} 字）交给站点配置的 AI。不会发送附件或其他邮件。</p>
+					<button class="ui small basic button" type="button" data-mail-demand-url="{{AppSubUrl}}/user/settings/mail/messages/{{.MailMessage.ID}}/leads/{{.MailCaptureLead.ID}}/ai/extract-demand">提取需求</button>
+					<p class="help" role="status" data-mail-demand-status hidden></p>
+					<div data-mail-demand-preview hidden>
+						<ol data-mail-demand-items></ol>
+						<button type="button" class="ui small button" data-mail-demand-apply>追加到跟进文字</button>
+					</div>
+				</section>
+			{{end}}
+
 			<div class="field">
 				<label for="mail-capture-kind">文字类型</label>
 				<select name="content_kind" id="mail-capture-kind">
 					<option value="note">整理说明</option>
 					<option value="excerpt">原文摘录</option>
+					{{if and .MailCanExtractDemand ($.MenuNav.HasPerm "odm:mail:demand-extract")}}
+						<option value="ai_extract" hidden disabled>AI 提取（人工确认）</option>
+					{{end}}
+
 				</select>
 			</div>
 			<div class="field">

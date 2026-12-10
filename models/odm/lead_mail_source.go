@@ -12,8 +12,9 @@ import (
 )
 
 const (
-	LeadMailExcerpt = "excerpt"
-	LeadMailNote    = "note"
+	LeadMailExcerpt   = "excerpt"
+	LeadMailNote      = "note"
+	LeadMailAIExtract = "ai_extract"
 )
 
 // LeadMailSource is provenance for one confirmed capture, not a second note.

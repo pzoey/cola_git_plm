@@ -1076,6 +1076,7 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 			m.Post("/messages/{id}/leads", odm.ReqPerm("odm:mail:lead-link"), user_setting.MailLeadLink)
 			m.Post("/messages/{id}/leads/{lead_id}/unlink", odm.ReqPerm("odm:mail:lead-link"), user_setting.MailLeadUnlink)
 			m.Post("/messages/{id}/leads/{lead_id}/capture", odm.ReqPerm("odm:mail:lead-capture"), user_setting.MailCaptureLead)
+			m.Post("/messages/{id}/leads/{lead_id}/ai/extract-demand", odm.ReqPerm("odm:mail:lead-capture"), odm.ReqPerm("odm:mail:demand-extract"), user_setting.MailPreviewDemand)
 			m.Post("/messages/{id}/process-status", user_setting.MailConversionRetired)
 			m.Get("/messages/{id}/to-requirement", user_setting.MailConversionRetired)
 			m.Post("/messages/{id}/to-requirement", user_setting.MailConversionRetired)

@@ -366,10 +366,14 @@ func requestAIAssistantCompletion(ctx context.Context, service *odm_model.AIServ
 	const maxAIResponse = 1 << 20
 	raw, readErr := io.ReadAll(io.LimitReader(resp.Body, maxAIResponse+1))
 	if len(raw) > maxAIResponse {
-		audit.ResponsePayload = redactAILeadLog(string(raw[:maxAIResponse]), apiKey)
+		if audit != nil {
+			audit.ResponsePayload = redactAILeadLog(string(raw[:maxAIResponse]), apiKey)
+		}
 		return nil, fmt.Errorf("TokenHub HTTP %d：响应超过 1 MiB，已截断", resp.StatusCode)
 	}
-	audit.ResponsePayload = redactAILeadLog(string(raw), apiKey)
+	if audit != nil {
+		audit.ResponsePayload = redactAILeadLog(string(raw), apiKey)
+	}
 	if readErr != nil {
 		return nil, fmt.Errorf("TokenHub HTTP %d：响应读取中断", resp.StatusCode)
 	}

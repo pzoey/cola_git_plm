@@ -262,7 +262,7 @@
 							{{range .Followups}}
 								{{$author := printf "用户 #%d" .CreatedBy}}{{if .CreatedByName}}{{$author = .CreatedByName}}{{end}}
 								{{$kind := ""}}{{if $.LeadMailSourceKinds}}{{$kind = index $.LeadMailSourceKinds .ID}}{{end}}
-								{{$source := ""}}{{if eq $kind "excerpt"}}{{$source = "邮件原文摘录"}}{{else if eq $kind "note"}}{{$source = "邮件整理说明"}}{{end}}
+								{{$source := ""}}{{if eq $kind "excerpt"}}{{$source = "邮件原文摘录"}}{{else if eq $kind "note"}}{{$source = "邮件整理说明"}}{{else if eq $kind "ai_extract"}}{{$source = "邮件 AI 提取（人工确认）"}}{{end}}
 								{{template "odm/components/followup_item" (dict "Time" (DateUtils.AbsoluteShort .CreatedAt) "Author" $author "Type" $source "Content" .Content)}}
 							{{else}}
 								<div class="odm-empty"><div class="odm-empty-title">暂无跟进记录</div></div>

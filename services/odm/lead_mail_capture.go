@@ -36,10 +36,11 @@ var (
 const LeadMailCaptureMaxRunes = 8000
 
 type LeadMailCaptureInput struct {
-	Content       string
-	ContentKind   string
-	AttachmentIDs []int64
-	RequestToken  string
+	Content        string
+	ContentKind    string
+	AttachmentIDs  []int64
+	RequestToken   string
+	AIPreviewToken string
 }
 
 func captureMailTarget(ctx context.Context, doer *user_model.User, messageID, leadID int64) (*mail_model.Message, *odm_model.Lead, error) {
@@ -193,7 +194,7 @@ func CaptureMailToLead(ctx context.Context, doer *user_model.User, messageID, le
 		return ErrLeadCaptureFiles
 	}
 	if content != "" && (!utf8.ValidString(content) || utf8.RuneCountInString(content) > LeadMailCaptureMaxRunes ||
-		(input.ContentKind != odm_model.LeadMailNote && input.ContentKind != odm_model.LeadMailExcerpt)) {
+		(input.ContentKind != odm_model.LeadMailNote && input.ContentKind != odm_model.LeadMailExcerpt && input.ContentKind != odm_model.LeadMailAIExtract)) {
 		return ErrLeadCaptureText
 	}
 
@@ -234,6 +235,19 @@ func CaptureMailToLead(ctx context.Context, doer *user_model.User, messageID, le
 		}
 		if content == "" && len(files) == 0 {
 			return ErrLeadCaptureExists
+		}
+		if content != "" && input.ContentKind == odm_model.LeadMailAIExtract {
+			draft, err := verifyMailDemandDraft(input.AIPreviewToken, doer.ID, messageID, leadID, token.String())
+			if err != nil {
+				return err
+			}
+			claimed, err := odm_model.ClaimAIDraft(tx, draft.AuditID, "mail", messageID, doer.ID, mailDemandScenario, "confirmed")
+			if err != nil {
+				return err
+			}
+			if !claimed {
+				return ErrMailDemandExpired
+			}
 		}
 		if content != "" {
 			note, err := insertLeadFollowup(tx, doer.ID, leadID, content)
