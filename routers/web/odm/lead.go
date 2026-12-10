@@ -224,12 +224,13 @@ const (
 	leadTabTasks        = "tasks"
 	leadTabProfile      = "profile"
 	leadTabFollowups    = "followups"
+	leadTabAttachments  = "attachments"
 	leadTabOrders       = "orders"
 )
 
 func normalizeLeadTab(tab string) string {
 	switch tab {
-	case leadTabProduct, leadTabRequirements, leadTabTasks, leadTabProfile, leadTabFollowups, leadTabOrders:
+	case leadTabProduct, leadTabRequirements, leadTabTasks, leadTabProfile, leadTabFollowups, leadTabAttachments, leadTabOrders:
 		return tab
 	default:
 		return leadTabProfile
@@ -328,7 +329,29 @@ func renderLeadDetail(ctx *context.Context, status int, tab string) {
 				}
 			}
 		}
+		kinds, err := odm_model.LeadMailFollowupKinds(ctx, id, followups)
+		if err != nil {
+			ctx.ServerErrorAuto(err)
+			return
+		}
 		ctx.Data["Followups"] = followups
+		ctx.Data["LeadMailSourceKinds"] = kinds
+		activeTotal = total
+	case leadTabAttachments:
+		files, total, err := odm_model.ListLeadAttachments(ctx, id, page, pageSize)
+		if err != nil {
+			ctx.ServerErrorAuto(err)
+			return
+		}
+		type leadFileView struct {
+			*odm_model.LeadAttachment
+			UploaderName string
+		}
+		items := make([]leadFileView, 0, len(files))
+		for _, file := range files {
+			items = append(items, leadFileView{LeadAttachment: file, UploaderName: "来自邮件"})
+		}
+		ctx.Data["LeadAttachments"] = items
 		activeTotal = total
 	case leadTabOrders:
 		if err := prepareLeadOrderEntry(ctx, view.Lead); err != nil {

@@ -67,6 +67,7 @@ var (
 	UserMailContactMatch            = define("user:mail:contact:match", "Matched mail {message_id} to customer contact {contact_id} for user {scope}.")
 	UserMailLeadLink                = define("user:mail:lead:link", "Linked mail {message_id} to lead {lead_id} for user {scope}.")
 	UserMailLeadUnlink              = define("user:mail:lead:unlink", "Unlinked mail {message_id} from lead {lead_id} for user {scope}.")
+	UserMailLeadCapture             = define("user:mail:lead:capture", "Captured selected mail {message_id} content into lead {lead_id} for user {scope} (source {capture_id}).")
 	UserImpersonationExit           = define("user:impersonation:exit", "User {actor} stopped impersonating user {scope}.")
 	UserCreate                      = define("user:create", "Created user {scope}.")
 	UserDelete                      = define("user:delete", "Deleted user {scope}.")

@@ -29,6 +29,12 @@
 			{{range $v.LeadLinks}}
 				<li>
 					<a href="{{AppSubUrl}}/odm/leads/{{.ID}}">{{.LeadCode}} {{.Name}}</a>
+					<div class="odm-mail-actions">
+					{{if and $.MailCaptureLinks ($.MenuNav.HasPerm "odm:mail:lead-capture")}}
+						{{with index $.MailCaptureLinks .ID}}
+							<a class="ui tiny button" href="{{.}}" aria-haspopup="dialog" data-mail-nav data-mail-capture-open>归入线索</a>
+						{{end}}
+					{{end}}
 					{{if $.MenuNav.HasPerm "odm:mail:lead-link"}}
 						<form method="post" action="{{AppSubUrl}}/user/settings/mail/messages/{{$m.ID}}/leads/{{.ID}}/unlink">
 							{{$.CsrfTokenHtml}}
@@ -36,6 +42,7 @@
 							<button type="submit" class="ui tiny basic button">解除关联</button>
 						</form>
 					{{end}}
+					</div>
 				</li>
 			{{else}}<li class="help">尚未关联线索。</li>{{end}}
 		</ul>
@@ -73,3 +80,4 @@
 		</div>
 	</dialog>
 {{end}}
+{{template "user/settings/mail_capture" .}}

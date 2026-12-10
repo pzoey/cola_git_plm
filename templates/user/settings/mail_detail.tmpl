@@ -32,8 +32,8 @@
 		{{if $m.HTMLBody}}
 			<p class="help">外部图片已屏蔽，内嵌图片仅自己可见。</p>
 			<iframe class="odm-mail-frame" title="邮件 HTML 正文" sandbox="allow-same-origin" referrerpolicy="no-referrer" src="{{AppSubUrl}}/user/settings/mail/messages/{{$m.ID}}/html"></iframe>
-			<details><summary>查看纯文本</summary><pre>{{$m.TextBody}}</pre></details>
-		{{else}}<pre>{{$m.TextBody}}</pre>{{end}}
+			<details><summary>查看纯文本</summary><pre data-mail-plain-text>{{$m.TextBody}}</pre></details>
+		{{else}}<pre data-mail-plain-text>{{$m.TextBody}}</pre>{{end}}
 	</section>
 	<section class="odm-mail-reader-attachments" aria-label="邮件附件">
 		<h3>附件（{{len .MailAttachments}}）</h3>

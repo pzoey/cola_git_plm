@@ -24,6 +24,50 @@ export function initODMMailWorkspace() {
     });
   }
 
+  function selectedMailExcerpt() {
+    const selection = window.getSelection();
+    if (!selection?.anchorNode || !selection.focusNode || selection.isCollapsed) return '';
+    const text = area.querySelector<HTMLElement>('[data-mail-plain-text]');
+    if (!text?.contains(selection.anchorNode) || !text.contains(selection.focusNode)) return '';
+    return selection.toString().trim();
+  }
+
+  // Keep the explicitly selected text long enough to open the modal. Never
+  // put it in the URL, browser history or storage.
+  const excerpts = new WeakMap<HTMLAnchorElement, string>();
+  area.addEventListener('pointerdown', (event) => {
+    const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[data-mail-capture-open]') : null;
+    if (link) excerpts.set(link, selectedMailExcerpt());
+  });
+
+  async function saveCapture(form: HTMLFormElement) {
+    const error = form.querySelector<HTMLElement>('[data-mail-capture-error]');
+    const submit = form.querySelector<HTMLButtonElement>('button[type="submit"]');
+    if (!error || !submit || submit.disabled) return;
+    error.hidden = true;
+    const data = new FormData(form);
+    submit.disabled = true;
+    try {
+      const resp = await POST(form.action, {
+        headers: {...workspaceHeader, Accept: 'application/json'}, data, cache: 'no-store', redirect: 'error',
+      });
+      const result = await resp.json() as {message?: string, url?: string};
+      if (resp.ok && result.url) {
+        const url = new URL(result.url, window.location.href);
+        if (url.origin === window.location.origin && url.pathname === workspacePath) {
+          window.location.assign(url.href);
+          return;
+        }
+      }
+      error.textContent = result.message || '未能归入线索，请重试。';
+    } catch {
+      error.textContent = '未能归入线索，请重试。';
+    } finally {
+      submit.disabled = false;
+    }
+    error.hidden = false;
+  }
+
   showLeadPicker(area);
 
   const announce = (text: string, url?: URL) => {
@@ -68,7 +112,7 @@ export function initODMMailWorkspace() {
     }
   }
 
-  async function navigate(url: URL, mode: 'click' | 'row' | 'history') {
+  async function navigate(url: URL, mode: 'click' | 'row' | 'history', excerpt = '') {
     const old = area.querySelector<HTMLElement>('#mail-workspace');
     if (!old) return;
     const version = ++navigation;
@@ -115,6 +159,14 @@ export function initODMMailWorkspace() {
           } else if (mode === 'click') {
             next.querySelector<HTMLElement>('#mail-list-heading')?.focus({preventScroll: true});
           }
+          if (excerpt) {
+            const field = next.querySelector<HTMLTextAreaElement>('#mail-capture-content');
+            const kind = next.querySelector<HTMLSelectElement>('#mail-capture-kind');
+            if (field && kind) {
+              field.value = excerpt.length <= field.maxLength ? excerpt : excerpt.slice(0, field.maxLength);
+              kind.value = 'excerpt';
+            }
+          }
           showLeadPicker(next);
         });
     } catch {
@@ -132,7 +184,9 @@ export function initODMMailWorkspace() {
     const url = new URL(link.href);
     if (url.origin !== window.location.origin || url.pathname !== workspacePath) return;
     event.preventDefault();
-    void navigate(url, link.hasAttribute('data-mail-row') ? 'row' : 'click');
+    const excerpt = link.hasAttribute('data-mail-capture-open') ? (excerpts.get(link) ?? selectedMailExcerpt()) : '';
+    excerpts.delete(link);
+    void navigate(url, link.hasAttribute('data-mail-row') ? 'row' : 'click', excerpt);
   });
 
   area.addEventListener('submit', (event) => {
@@ -145,6 +199,9 @@ export function initODMMailWorkspace() {
       }
       event.preventDefault();
       void navigate(url, 'click');
+    } else if (form.hasAttribute('data-mail-capture')) {
+      event.preventDefault();
+      void saveCapture(form);
     } else if (form.hasAttribute('data-mail-read')) {
       event.preventDefault();
       void markRead(form);

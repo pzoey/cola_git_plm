@@ -44,6 +44,10 @@ func publishMailRelations(ctx *context.Context, m *mail_model.Message, opts mail
 		ctx.Data["MailBusinessError"] = true
 		return
 	}
+	if showLinks && view.Matched && view.Customer != nil && nav.HasPerm("odm:mail:lead-capture") &&
+		publishMailCapture(ctx, m, opts, view) {
+		return
+	}
 	if !canLink || !view.Matched || view.Customer == nil {
 		return
 	}

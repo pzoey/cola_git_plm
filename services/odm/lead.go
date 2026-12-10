@@ -643,11 +643,16 @@ func AppendLeadFollowup(ctx context.Context, doer *user_model.User, leadID int64
 	if !allowed {
 		return fmt.Errorf("只有线索负责人、所属机会点负责人及该团队成员可以添加跟进记录")
 	}
-	record := &odm_model.LeadFollowup{LeadID: lead.ID, Content: content, CreatedBy: doer.ID, ConversionRate: -1}
+	_, err = insertLeadFollowup(ctx, doer.ID, lead.ID, content)
+	return err
+}
+
+func insertLeadFollowup(ctx context.Context, actorID, leadID int64, content string) (*odm_model.LeadFollowup, error) {
+	record := &odm_model.LeadFollowup{LeadID: leadID, Content: content, CreatedBy: actorID, ConversionRate: -1}
 	if _, err := db.GetEngine(ctx).Insert(record); err != nil {
-		return fmt.Errorf("保存线索跟进记录失败：%w", err)
+		return nil, fmt.Errorf("保存线索跟进记录失败：%w", err)
 	}
-	return nil
+	return record, nil
 }
 
 func DeleteLead(ctx context.Context, doer *user_model.User, id int64) error {
@@ -655,6 +660,7 @@ func DeleteLead(ctx context.Context, doer *user_model.User, id int64) error {
 		return err
 	}
 	var productID int64
+	var leadMailObjects []string
 	err := db.WithTx(ctx, func(ctx context.Context) error {
 		if _, err := db.GetEngine(ctx).ID(id).SetExpr("id", "id").NoAutoTime().Update(new(odm_model.Lead)); err != nil {
 			return err
@@ -679,6 +685,10 @@ func DeleteLead(ctx context.Context, doer *user_model.User, id int64) error {
 		if err := odm_model.DeleteRequirementLeadsByLead(ctx, id); err != nil {
 			return err
 		}
+		leadMailObjects, err = deleteLeadMailCaptures(ctx, id)
+		if err != nil {
+			return err
+		}
 		if err := mail_model.DeleteLeadLinks(ctx, id); err != nil {
 			return err
 		}
@@ -693,6 +703,7 @@ func DeleteLead(ctx context.Context, doer *user_model.User, id int64) error {
 		return nil
 	})
 	if err == nil {
+		cleanLeadMailObjects(leadMailObjects)
 		syncProductGitAccessAfterChange(ctx, productID)
 	}
 	return err

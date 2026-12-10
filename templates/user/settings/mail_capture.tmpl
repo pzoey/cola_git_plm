@@ -1,0 +1,40 @@
+{{if .MailCaptureUnavailable}}
+	<p class="ui warning message" role="alert">暂时不能归入该线索。请确认邮件仍与它关联，且你有权添加跟进记录。</p>
+{{end}}
+{{if and .MailCaptureLead ($.MenuNav.HasPerm "odm:mail:lead-capture")}}
+	<dialog open class="odm-mail-lead-dialog" aria-labelledby="mail-capture-title" data-mail-lead-picker>
+		<header class="odm-mail-head">
+			<h3 id="mail-capture-title">归入线索：{{.MailCaptureLead.Name}}</h3>
+			<a class="ui small basic button" href="{{.MailCurrentURL}}" data-mail-lead-close>取消</a>
+		</header>
+		<p class="ui message">有权查看该线索的人员可以看到你确认保存的文字和附件。原邮件仍只在你的邮箱里。</p>
+		<form class="ui form" method="post" action="{{AppSubUrl}}/user/settings/mail/messages/{{.MailMessage.ID}}/leads/{{.MailCaptureLead.ID}}/capture" data-mail-capture>
+			{{.CsrfTokenHtml}}
+			{{template "user/settings/mail_view_fields" .}}
+			<input type="hidden" name="request_token" value="{{.MailCaptureToken}}">
+			<div class="field">
+				<label for="mail-capture-kind">文字类型</label>
+				<select name="content_kind" id="mail-capture-kind">
+					<option value="note">整理说明</option>
+					<option value="excerpt">原文摘录</option>
+				</select>
+			</div>
+			<div class="field">
+				<label for="mail-capture-content">保存到跟进记录的文字</label>
+				<textarea name="content" id="mail-capture-content" rows="6" maxlength="{{.MailCaptureMaxRunes}}" placeholder="粘贴或整理本次需要记录的文字，也可以只保存附件"></textarea>
+			</div>
+			{{if .MailCaptureAttachments}}
+				<fieldset class="odm-mail-capture-files">
+					<legend>选择要保存的附件</legend>
+					{{range .MailCaptureAttachments}}
+						<label class="checkbox-label"><input type="checkbox" name="attachment_ids" value="{{.ID}}"><span>{{.Name}} · {{FormatByteSize .Size}}</span></label>
+					{{end}}
+				</fieldset>
+			{{else}}
+				<p class="help">没有可添加的附件。已归入这条线索的附件不重复添加。</p>
+			{{end}}
+			<p class="ui negative message" role="alert" data-mail-capture-error hidden></p>
+			<button type="submit" class="ui primary button">确认归入线索</button>
+		</form>
+	</dialog>
+{{end}}
