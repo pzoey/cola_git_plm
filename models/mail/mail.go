@@ -12,35 +12,35 @@ import (
 )
 
 type Account struct {
-	ID                int64  `xorm:"pk autoincr"`
-	UserID            int64  `xorm:"NOT NULL INDEX"`
-	Name              string `xorm:"VARCHAR(100) NOT NULL"`
-	Address           string `xorm:"VARCHAR(254) NOT NULL"`
-	Provider          string `xorm:"VARCHAR(20) NOT NULL"`
-	IMAPHost          string `xorm:"VARCHAR(253)"`
-	IMAPPort          int
-	IMAPSecurity      string `xorm:"VARCHAR(16)"`
-	IMAPUsername      string `xorm:"VARCHAR(254)"`
-	IMAPEnabled       bool
-	SMTPHost          string `xorm:"VARCHAR(253)"`
-	SMTPPort          int
-	SMTPSecurity      string `xorm:"VARCHAR(16)"`
-	SMTPUsername      string `xorm:"VARCHAR(254)"`
-	SMTPEnabled       bool
-	AutoReceive       bool
+	ID                   int64  `xorm:"pk autoincr"`
+	UserID               int64  `xorm:"NOT NULL INDEX"`
+	Name                 string `xorm:"VARCHAR(100) NOT NULL"`
+	Address              string `xorm:"VARCHAR(254) NOT NULL"`
+	Provider             string `xorm:"VARCHAR(20) NOT NULL"`
+	IMAPHost             string `xorm:"VARCHAR(253)"`
+	IMAPPort             int
+	IMAPSecurity         string `xorm:"VARCHAR(16)"`
+	IMAPUsername         string `xorm:"VARCHAR(254)"`
+	IMAPEnabled          bool
+	SMTPHost             string `xorm:"VARCHAR(253)"`
+	SMTPPort             int
+	SMTPSecurity         string `xorm:"VARCHAR(16)"`
+	SMTPUsername         string `xorm:"VARCHAR(254)"`
+	SMTPEnabled          bool
+	AutoReceive          bool
 	AutoRequirementSince *time.Time `xorm:"DATETIME"`
-	IntervalMinutes   int    `xorm:"NOT NULL DEFAULT 5"`
-	SyncKey           string `xorm:"VARCHAR(36) NOT NULL"`
-	UIDValidity       int64
-	LastUID           int64
-	LastReceiveUnix   int64
-	LastResult        string `xorm:"VARCHAR(500)"`
-	NextReceiveUnix   int64  `xorm:"INDEX"`
-	ReceiveLeaseUntil int64
-	ReceiveLeaseToken string    `xorm:"VARCHAR(36)"`
-	Revision          int64     `xorm:"NOT NULL DEFAULT 0"`
-	CreatedAt         time.Time `xorm:"created"`
-	UpdatedAt         time.Time `xorm:"updated"`
+	IntervalMinutes      int        `xorm:"NOT NULL DEFAULT 5"`
+	SyncKey              string     `xorm:"VARCHAR(36) NOT NULL"`
+	UIDValidity          int64
+	LastUID              int64
+	LastReceiveUnix      int64
+	LastResult           string `xorm:"VARCHAR(500)"`
+	NextReceiveUnix      int64  `xorm:"INDEX"`
+	ReceiveLeaseUntil    int64
+	ReceiveLeaseToken    string    `xorm:"VARCHAR(36)"`
+	Revision             int64     `xorm:"NOT NULL DEFAULT 0"`
+	CreatedAt            time.Time `xorm:"created"`
+	UpdatedAt            time.Time `xorm:"updated"`
 }
 
 func (Account) TableName() string { return "odm_mail_account" }
@@ -53,6 +53,9 @@ type Credential struct {
 
 func (Credential) TableName() string { return "odm_mail_credential" }
 
+// MessageReferenceColumn is the column created by migration 476 for ReferenceIDs.
+const MessageReferenceColumn = "reference_i_ds"
+
 type Message struct {
 	ID        int64 `xorm:"pk autoincr"`
 	UserID    int64 `xorm:"NOT NULL INDEX"`
@@ -64,7 +67,7 @@ type Message struct {
 	MessageID        string `xorm:"TEXT"`
 	ReplyTo          string `xorm:"TEXT"`
 	InReplyTo        string `xorm:"TEXT"`
-	ReferenceIDs     string `xorm:"TEXT"`
+	ReferenceIDs     string `xorm:"'reference_i_ds' TEXT"`
 	FromAddress      string `xorm:"TEXT"`
 	ToAddresses      string `xorm:"TEXT"`
 	CcAddresses      string `xorm:"TEXT"`

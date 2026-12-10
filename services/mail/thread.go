@@ -76,7 +76,7 @@ func RelatedMail(ctx context.Context, userID int64, m *mail_model.Message) ([]*m
 		link := builder.Or(builder.In("message_id", keys))
 		for _, id := range keys {
 			like := "%" + mailLikeLiteral.Replace(id) + "%"
-			link = link.Or(builder.Expr("in_reply_to LIKE ? ESCAPE '!' OR reference_ids LIKE ? ESCAPE '!'", like, like))
+			link = link.Or(builder.Expr("in_reply_to LIKE ? ESCAPE '!' OR "+mail_model.MessageReferenceColumn+" LIKE ? ESCAPE '!'", like, like))
 		}
 		// A broad database collation can produce approximate matches;
 		// validate exact identifier intersection before adding any row.
