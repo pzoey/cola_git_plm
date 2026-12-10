@@ -6,6 +6,7 @@ package setting
 import (
 	"errors"
 	"net/http"
+	netmail "net/mail"
 	"net/url"
 	"strconv"
 	"strings"
@@ -50,8 +51,12 @@ func mailReturnURL(ctx *context.Context) string {
 	folder := normalizeMailWorkspaceFolder(q.Get("folder"))
 	query := []rune(strings.TrimSpace(q.Get("q")))
 	opts := mail_service.ListOptions{
-		AccountID: number("account_id"), Direction: folder, Query: string(query[:min(len(query), 200)]),
-		Unread: folder == "in" && q.Get("unread") == "true", Page: int(min(100000, max(1, number("page")))),
+		AccountID:      number("account_id"),
+		Direction:      folder,
+		Query:          string(query[:min(len(query), 200)]),
+		Unread:         folder == "in" && q.Get("unread") == "true",
+		HasAttachments: folder != mailDraftFolder && q.Get("has_attachments") == "true",
+		Page:           int(min(100000, max(1, number("page")))),
 	}
 	if folder == mailDraftFolder && number("draft_id") > 0 {
 		return mailURLWithParam(mailWorkspaceURL(opts, 0), "draft_id", strconv.FormatInt(number("draft_id"), 10))
@@ -61,7 +66,7 @@ func mailReturnURL(ctx *context.Context) string {
 
 type mailWorkspaceRow struct {
 	mail_service.MessageRow
-	URL string
+	URL, SenderName string
 }
 
 type mailWorkspaceFolder struct {
@@ -82,11 +87,12 @@ func mailWorkspaceOptions(ctx *context.Context) mail_service.ListOptions {
 	folder := normalizeMailWorkspaceFolder(ctx.FormTrim("folder"))
 	query := []rune(ctx.FormTrim("q"))
 	return mail_service.ListOptions{
-		AccountID: max(0, ctx.FormInt64("account_id")),
-		Direction: folder,
-		Query:     string(query[:min(len(query), 200)]),
-		Unread:    folder == "in" && ctx.FormBool("unread"),
-		Page:      min(100000, max(1, ctx.FormInt("page"))),
+		AccountID:      max(0, ctx.FormInt64("account_id")),
+		Direction:      folder,
+		Query:          string(query[:min(len(query), 200)]),
+		Unread:         folder == "in" && ctx.FormBool("unread"),
+		HasAttachments: folder != mailDraftFolder && ctx.FormBool("has_attachments"),
+		Page:           min(100000, max(1, ctx.FormInt("page"))),
 	}
 }
 
@@ -112,10 +118,20 @@ func mailWorkspaceURL(opts mail_service.ListOptions, messageID int64) string {
 	} else if messageID > 0 {
 		query.Set("message_id", strconv.FormatInt(messageID, 10))
 	}
+	if opts.HasAttachments {
+		query.Set("has_attachments", "true")
+	}
 	if len(query) == 0 {
 		return mailURL("")
 	}
 	return mailURL("?" + query.Encode())
+}
+
+func mailAddressDisplay(raw string) (name, address string) {
+	if parsed, err := netmail.ParseAddress(raw); err == nil && parsed.Name != "" {
+		return parsed.Name, parsed.Address
+	}
+	return raw, ""
 }
 
 func MailList(ctx *context.Context) {
@@ -137,6 +153,9 @@ func MailList(ctx *context.Context) {
 	accountFilter.AccountID = 0
 	ctx.Data["MailAllAccountsURL"] = mailWorkspaceURL(accountFilter, 0)
 	for _, account := range accounts {
+		if account.ID == opts.AccountID || len(accounts) == 1 {
+			ctx.Data["MailActiveAccount"] = account
+		}
 		accountFound = accountFound || account.ID == opts.AccountID
 		accountFilter.AccountID = account.ID
 		accountLinks = append(accountLinks, mailWorkspaceAccount{Account: account, URL: mailWorkspaceURL(accountFilter, 0)})
@@ -146,7 +165,10 @@ func MailList(ctx *context.Context) {
 		return
 	}
 
-	if messageID > 0 {
+	var selected *mail_model.Message
+	if opts.Direction == mailDraftFolder {
+		messageID = 0
+	} else if messageID > 0 {
 		m, err := mail_service.Message(ctx, ctx.Doer.ID, messageID)
 		if errors.Is(err, mail_service.ErrNotFound) {
 			ctx.NotFound()
@@ -168,6 +190,19 @@ func MailList(ctx *context.Context) {
 			return
 		}
 		ctx.Data["MailMessage"] = m
+		selected = m
+		senderName, senderAddress := mailAddressDisplay(m.FromAddress)
+		ctx.Data["MailSenderName"] = senderName
+		ctx.Data["MailSenderAddress"] = senderAddress
+		words := strings.Fields(senderName)
+		mark := "邮"
+		if len(words) > 0 {
+			mark = string([]rune(words[0])[0])
+			if len(words) > 1 {
+				mark += string([]rune(words[len(words)-1])[0])
+			}
+		}
+		ctx.Data["MailSenderInitials"] = strings.ToUpper(mark)
 		if draftID := mail_service.LatestReplyDraft(ctx, m); draftID > 0 {
 			ctx.Data["MailResumeReplyURL"] = mailURLWithParam(mailURL("/compose?draft_id="+strconv.FormatInt(draftID, 10)), "return_to", mailWorkspaceURL(opts, m.ID))
 		}
@@ -232,7 +267,8 @@ func MailList(ctx *context.Context) {
 		hasNext = int64(opts.Page)*20 < total
 		rowLinks := make([]mailWorkspaceRow, 0, len(rows))
 		for _, row := range rows {
-			rowLinks = append(rowLinks, mailWorkspaceRow{MessageRow: row, URL: mailWorkspaceURL(opts, row.ID)})
+			sender, _ := mailAddressDisplay(row.FromAddress)
+			rowLinks = append(rowLinks, mailWorkspaceRow{MessageRow: row, URL: mailWorkspaceURL(opts, row.ID), SenderName: sender})
 		}
 		ctx.Data["MailRows"] = rowLinks
 	}
@@ -268,8 +304,24 @@ func MailList(ctx *context.Context) {
 		}
 	}
 	ctx.Data["MailFolders"] = folders
-	folderFilter.Direction = opts.Direction
-	ctx.Data["MailClearURL"] = mailWorkspaceURL(folderFilter, 0)
+	clearSearch := opts
+	clearSearch.Query, clearSearch.Page = "", 1
+	ctx.Data["MailClearURL"] = mailWorkspaceURL(clearSearch, 0)
+	visible := opts
+	visible.Page, visible.Unread, visible.HasAttachments = 1, false, false
+	ctx.Data["MailAllFilterURL"] = mailWorkspaceURL(visible, messageID)
+	visible.Unread = true
+	unreadID := int64(0)
+	if selected != nil && !selected.IsRead {
+		unreadID = messageID
+	}
+	ctx.Data["MailUnreadFilterURL"] = mailWorkspaceURL(visible, unreadID)
+	visible.Unread, visible.HasAttachments = false, true
+	fileID := int64(0)
+	if selected != nil && selected.HasAttachments {
+		fileID = messageID
+	}
+	ctx.Data["MailFilesFilterURL"] = mailWorkspaceURL(visible, fileID)
 
 	if opts.Page > 1 {
 		previous := opts

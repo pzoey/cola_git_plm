@@ -1,0 +1,35 @@
+{{$m := .MailMessage}}
+<dialog class="odm-mail-lead-dialog odm-mail-dialog" aria-labelledby="mail-more-heading" data-mail-more>
+	<header class="odm-mail-dialog-head">
+		<div><h3 id="mail-more-heading">邮件操作</h3><p>{{$m.Subject}}</p></div>
+		<button type="button" class="ui small basic icon button" aria-label="关闭" data-mail-dialog-close>{{svg "octicon-x" 16}}</button>
+	</header>
+	<div class="odm-mail-dialog-body odm-mail-action-list">
+		{{if .MailResumeReplyURL}}<a class="ui small basic button" href="{{.MailReplyURL}}" data-mail-compose>{{svg "octicon-reply" 16}} 另写回复</a>{{end}}
+		<a class="ui small basic button" href="{{.MailReplyAllURL}}" data-mail-compose>{{svg "octicon-reply" 16}} 全部回复</a>
+		<a class="ui small basic button" href="{{.MailForwardURL}}" data-mail-compose>{{svg "octicon-paper-airplane" 16}} 转发</a>
+		{{if eq $m.Direction "in"}}
+			<form method="post" action="{{AppSubUrl}}/user/settings/mail/messages/{{$m.ID}}/read" class="ignore-dirty" data-mail-read="{{$m.ID}}">
+				{{.CsrfTokenHtml}}{{template "user/settings/mail_view_fields" .}}
+				<input type="hidden" name="read" value="{{if $m.IsRead}}false{{else}}true{{end}}">
+				<button type="submit" class="ui small basic button">{{if $m.IsRead}}标记未读{{else}}标记已读{{end}}</button>
+			</form>
+		{{end}}
+		{{if and $.MenuNav ($.MenuNav.HasPerm "odm:mail:organize")}}
+			<form method="post" action="{{AppSubUrl}}/user/settings/mail/messages/{{$m.ID}}/organize" class="odm-mail-action-list ignore-dirty" aria-label="本地邮件整理">
+				{{.CsrfTokenHtml}}{{template "user/settings/mail_view_fields" .}}
+				<button type="submit" name="mail_op" value="{{if $m.Starred}}unstar{{else}}star{{end}}" class="ui small basic button">{{svg "octicon-star" 16}} {{if $m.Starred}}取消星标{{else}}标为星标{{end}}</button>
+				{{if $m.Trashed}}
+					<button type="submit" name="mail_op" value="restore" class="ui small basic button">{{svg "octicon-inbox" 16}} 从废纸篓恢复</button>
+				{{else}}
+					<button type="submit" name="mail_op" value="{{if $m.Archived}}unarchive{{else}}archive{{end}}" class="ui small basic button">{{svg "octicon-archive" 16}} {{if $m.Archived}}取消归档{{else}}归档{{end}}</button>
+					<button type="submit" name="mail_op" value="trash" class="ui small basic button">{{svg "octicon-trash" 16}} 移到废纸篓</button>
+				{{end}}
+			</form>
+		{{end}}
+		{{if and .MailLeadPickerOpenURL ($.MenuNav.HasPerm "odm:mail:lead-link")}}
+			<a class="ui small basic button" href="{{.MailLeadPickerOpenURL}}" data-mail-nav>{{svg "octicon-link" 16}} 管理关联线索</a>
+		{{end}}
+	</div>
+	<footer class="odm-mail-dialog-foot"><button type="button" class="ui small basic button" data-mail-dialog-close>关闭</button></footer>
+</dialog>

@@ -1,18 +1,16 @@
 {{template "base/head" .}}
-{{template "odm/components/content_width_style" .}}
-{{template "odm/components/page_header" .}}
-<main class="page-content odm-page odm-standard-list">
-	<div class="ui container odm-mail odm-mail-workarea" id="mail-workarea">
+<main class="page-content odm-page odm-mail-workbench-page">
+	<div class="odm-mail odm-mail-workarea" id="mail-workarea">
 		{{template "user/settings/mail_styles" .}}
 		{{template "base/alert" .}}
 		<p class="odm-mail-notice" id="mail-workspace-status" role="status" hidden></p>
-		<header class="ui top attached header flex-left-right odm-page-head odm-mail-page-head">
-			<h1 class="odm-page-head-title">邮件工作台</h1>
+		<header class="odm-mail-page-head">
+			<div><h1>邮件工作台</h1><p>收发客户邮件，在原信上关联线索、核对需求。</p></div>
 			<a class="ui small primary button" href="{{.MailComposeURL}}" data-mail-compose>{{svg "octicon-plus" 16}} 撰写邮件</a>
 		</header>
 		{{template "user/settings/mail_workspace" .}}
 		<dialog class="odm-mail-lead-dialog odm-mail-compose-dialog" aria-labelledby="mail-compose-heading" data-mail-compose-dialog></dialog>
-		<dialog class="odm-mail-lead-dialog" aria-labelledby="mail-ai-heading" data-mail-ai-dialog></dialog>
+		<dialog class="odm-mail-lead-dialog odm-mail-dialog" aria-labelledby="mail-ai-heading" data-mail-ai-dialog></dialog>
 	</div>
 </main>
 {{template "base/footer" .}}

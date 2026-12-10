@@ -1,0 +1,57 @@
+{{$m := .MailMessage}}
+{{$read := and .MailReaderAIEnabled .MailReaderAIHasText ($.MenuNav.HasPerm "odm:mail:ai-read")}}
+{{$demand := and .MailDemandAvailable ($.MenuNav.HasPerm "odm:mail:demand-extract")}}
+{{if or $read $demand}}
+<template data-mail-ai-template>
+	<header class="odm-mail-dialog-head">
+		<div><h3 id="mail-ai-heading">AI 结果</h3><p>{{$m.Subject}}</p></div>
+		<button type="button" class="ui small basic icon button" aria-label="关闭" data-mail-dialog-close>{{svg "octicon-x" 16}}</button>
+	</header>
+	<div class="odm-mail-filters odm-mail-ai-tabs" aria-label="AI 结果类型">
+		{{if $read}}
+			<button type="button" data-mail-ai-tab="summarize" aria-pressed="true" aria-controls="mail-ai-reading-panel">摘要</button>
+			<button type="button" data-mail-ai-tab="translate" aria-pressed="false" aria-controls="mail-ai-reading-panel">翻译</button>
+		{{end}}
+		{{if $demand}}<button type="button" data-mail-ai-tab="demand" aria-pressed="{{if $read}}false{{else}}true{{end}}" aria-controls="mail-ai-demand-panel">需求提取</button>{{end}}
+	</div>
+	{{if $read}}
+		<form id="mail-ai-reading-panel" method="post" action="{{AppSubUrl}}/user/settings/mail/messages/{{$m.ID}}/ai" class="ui form ignore-dirty" data-mail-ai-preview>
+			{{.CsrfTokenHtml}}
+			<input type="hidden" data-mail-ai-kind value="summarize">
+			<div class="odm-mail-dialog-body">
+				<select aria-label="历史结果（最近 20 版）" data-mail-ai-version hidden></select>
+				<p class="odm-mail-note" data-mail-ai-status role="status" aria-live="polite">暂无结果。生成后保留在原邮件，不会修改线索或发送邮件。</p>
+				<div class="odm-mail-ai-result" data-mail-ai-result hidden><h4 data-mail-ai-title></h4><pre data-mail-ai-text></pre></div>
+				<details class="help"><summary>发送给 AI 的内容</summary>仅在点击生成时发送原邮件纯文本前 {{.MailReaderAIMaxRunes}} 字，不发送附件。</details>
+			</div>
+			<footer class="odm-mail-dialog-foot">
+				<button type="button" class="ui small basic button" data-mail-dialog-close>关闭</button>
+				<button type="submit" class="ui small primary button" data-mail-ai-generate>生成摘要</button>
+			</footer>
+		</form>
+	{{end}}
+	{{if $demand}}
+		<form id="mail-ai-demand-panel" class="ui form ignore-dirty" data-mail-demand-form{{if $read}} hidden{{end}}>
+			{{.CsrfTokenHtml}}<input type="hidden" name="request_token" value="{{.MailDemandRequestToken}}">
+			<div class="odm-mail-dialog-body">
+				<div class="field"><label for="mail-ai-demand-lead">目标线索</label>
+					<select id="mail-ai-demand-lead" data-mail-demand-target>
+						{{range $lead := .MailBusiness.LeadLinks}}{{with index $.MailCaptureLinks $lead.ID}}
+							<option value="{{.}}" data-mail-demand-endpoint="{{AppSubUrl}}/user/settings/mail/messages/{{$m.ID}}/leads/{{$lead.ID}}/ai/extract-demand">{{$lead.Name}} · {{$lead.LeadCode}}</option>
+						{{end}}{{end}}
+					</select>
+				</div>
+				<select aria-label="需求提取历史（最近 20 版）" data-mail-demand-version hidden></select>
+				<p class="odm-mail-note" role="status" data-mail-demand-status>暂无结果。只在你点击提取时处理原邮件的纯文本。</p>
+				<div data-mail-demand-preview hidden><ol class="odm-mail-ai-items" data-mail-demand-items></ol></div>
+				<details class="help"><summary>发送给 AI 的内容</summary>仅在点击提取时发送原邮件纯文本前 {{.MailDemandMaxRunes}} 字，不发送附件；所选线索用于限定结果及归入权限。</details>
+			</div>
+			<footer class="odm-mail-dialog-foot">
+				<button type="button" class="ui small basic button" data-mail-dialog-close>关闭</button>
+				<button type="button" class="ui small primary button" data-mail-demand-generate>提取需求</button>
+				<button type="button" class="ui small primary button" data-mail-demand-apply hidden>选中项归入线索</button>
+			</footer>
+		</form>
+	{{end}}
+</template>
+{{end}}

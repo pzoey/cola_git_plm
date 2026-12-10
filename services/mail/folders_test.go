@@ -71,3 +71,27 @@ func TestParseRetainsMessageReferences(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "<r@example.test> <p@example.test>", parsed.Message.ReferenceIDs)
 }
+
+func TestMailAttachmentFilterRespectsMailboxAndKeyword(t *testing.T) {
+	a := mailEnv(t)
+	ctx := t.Context()
+	add := func(owner, account int64, subject string, files []File) {
+		t.Helper()
+		m := &mail_model.Message{AccountID: account, UserID: owner, UniqueKey: subject,
+			Direction: "in", Status: "received", Subject: subject}
+		require.NoError(t, persistMessage(ctx, m, files, nil))
+	}
+	files := []File{{Name: "brief.txt", MIMEType: "text/plain", Data: []byte("sample")}}
+	add(a.UserID, a.ID, "inquiry file", files)
+	add(a.UserID, a.ID, "inquiry plain", nil)
+	add(a.UserID, a.ID, "other file", files)
+	add(a.UserID, a.ID+100, "inquiry elsewhere", files)
+	add(a.UserID+100, a.ID, "inquiry other user", files)
+	rows, count, err := Messages(ctx, a.UserID, ListOptions{
+		AccountID: a.ID, Direction: "in", Query: "inquiry", HasAttachments: true,
+	})
+	require.NoError(t, err)
+	require.Equal(t, int64(1), count)
+	require.Len(t, rows, 1)
+	require.Equal(t, "inquiry file", rows[0].Subject)
+}

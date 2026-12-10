@@ -4,7 +4,7 @@
 		{{$unread := and (eq .Direction "in") (not .IsRead)}}
 		<a href="{{.URL}}" data-mail-nav data-mail-row="{{.ID}}" class="odm-mail-workspace-row{{if $unread}} odm-mail-unread{{end}}"{{if and $selected (eq $selected.ID .ID)}} aria-current="true"{{end}}>
 			<span class="odm-mail-sender">
-				{{if eq .Direction "out"}}{{.ToAddresses}}{{else}}{{.FromAddress}}{{end}}
+				{{if eq .Direction "out"}}{{.ToAddresses}}{{else}}{{.SenderName}}{{end}}
 				<small>{{if eq .Direction "out"}}{{if .SentAt.IsZero}}{{.CreatedAt.Format "01-02 15:04"}}{{else}}{{.SentAt.Format "01-02 15:04"}}{{end}}{{else}}{{.ReceivedAt.Format "01-02 15:04"}}{{end}}</small>
 			</span>
 			<span class="odm-mail-subject">{{if .Subject}}{{.Subject}}{{else}}（无主题）{{end}}</span>
@@ -16,6 +16,6 @@
 			</span>
 		</a>
 	{{else}}
-		<p class="odm-mail-empty">{{if not .MailAccounts}}尚未配置邮箱。{{else if or .MailFilter.Query .MailFilter.Unread}}没有符合条件的邮件。{{else if gt .MailFilter.Page 1}}当前页没有邮件，可返回上一页。{{else}}这里暂时没有邮件。{{end}}</p>
+		<p class="odm-mail-empty">{{if not .MailAccounts}}尚未配置邮箱。{{else if or .MailFilter.Query .MailFilter.Unread .MailFilter.HasAttachments}}没有符合条件的邮件。{{else if gt .MailFilter.Page 1}}当前页没有邮件，可返回上一页。{{else}}这里暂时没有邮件。{{end}}</p>
 	{{end}}
 </div>

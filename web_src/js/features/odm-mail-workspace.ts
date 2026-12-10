@@ -5,6 +5,7 @@ import type {MailAIHistory} from './mail-ai-history.ts';
 const workspaceHeader = {'X-ColaFlow-Mail-Workspace': '1'};
 type MailDemandItem = {requirement: string, evidence: string};
 type MailDemandDraft = {requirements: MailDemandItem[], token: string, request?: string};
+type CaptureSeed = {content: string, kind: 'note' | 'excerpt' | 'ai_extract', token?: string, request?: string};
 type MailDemandResult = {requirements?: MailDemandItem[], token?: string, truncated?: boolean, message?: string};
 type MailReaderResult = {text?: string, truncated?: boolean, message?: string, errorMessage?: string};
 type MailLeadSuggestion = {lead_id: string, lead_code: string, name: string, reason: string, evidence: string};
@@ -99,34 +100,43 @@ export function initODMMailWorkspace() {
     }
   }
 
+  function activateMailAITab(tab: HTMLButtonElement) {
+    if (!aiDialog) return;
+    const reader = aiDialog.querySelector<HTMLFormElement>('form[data-mail-ai-preview]');
+    const demand = aiDialog.querySelector<HTMLFormElement>('form[data-mail-demand-form]');
+    const kind = reader?.querySelector<HTMLInputElement>('[data-mail-ai-kind]');
+    const mode = tab.dataset.mailAiTab;
+    if (mode !== 'demand' && kind?.value !== mode && reader?.querySelector<HTMLButtonElement>('[data-mail-ai-generate]')?.disabled) return;
+    for (const item of aiDialog.querySelectorAll<HTMLButtonElement>('[data-mail-ai-tab]')) {
+      item.setAttribute('aria-pressed', String(item === tab));
+    }
+    if (reader) reader.hidden = mode === 'demand';
+    if (demand) demand.hidden = mode !== 'demand';
+    if (mode === 'demand') {
+      const generate = demand?.querySelector<HTMLButtonElement>('[data-mail-demand-generate]');
+      if (generate && demand) void previewMailDemand(generate, demand, 'history');
+    } else if (reader && kind && mode) {
+      kind.value = mode;
+      void previewMailReaderAI(reader, 'history');
+    }
+  }
+
   function openMailAI() {
-    if (!aiDialog || aiDialog.open) return;
+    if (!aiDialog || aiDialog.open || typeof aiDialog.showModal !== 'function') return;
     const content = area.querySelector<HTMLTemplateElement>('template[data-mail-ai-template]');
     if (!content) return;
-    // Move the active form back into the message's template on close, so
-    // reopening it does not discard the preview or mount a second form.
-    const header = document.createElement('header');
-    header.className = 'odm-mail-head';
-    const heading = document.createElement('h3');
-    heading.id = 'mail-ai-heading';
-    heading.textContent = 'AI 结果';
-    const close = document.createElement('button');
-    close.type = 'button';
-    close.className = 'ui small basic button';
-    close.textContent = '关闭';
-    close.addEventListener('click', () => aiDialog.close());
-    header.append(heading, close);
-    aiDialog.replaceChildren(header, content.content);
+    aiDialog.replaceChildren(content.content);
     aiDialog.addEventListener('close', () => {
+      // A message change removes the old template. Do not reattach it to the
+      // new message or keep any unsubmitted text as global state.
       if (aiDialog.open) return;
-      for (const child of Array.from(aiDialog.childNodes).slice(1)) content.content.append(child);
+      content.content.append(...Array.from(aiDialog.childNodes));
       aiDialog.replaceChildren();
     }, {once: true});
     aiDialog.showModal();
-    const form = aiDialog.querySelector<HTMLFormElement>('form[data-mail-ai-preview]');
-    if (form) void previewMailReaderAI(form, 'history');
+    const tab = aiDialog.querySelector<HTMLButtonElement>('[data-mail-ai-tab][aria-pressed="true"]');
+    if (tab) activateMailAITab(tab);
   }
-
 
   function showLeadPicker(container: HTMLElement) {
     const picker = container.querySelector<HTMLDialogElement>('dialog[data-mail-lead-picker]');
@@ -134,9 +144,6 @@ export function initODMMailWorkspace() {
     if (!picker || !close || typeof picker.showModal !== 'function') return;
     picker.removeAttribute('open');
     picker.showModal();
-    const demand = picker.querySelector<HTMLButtonElement>('[data-mail-demand-url]');
-    const demandForm = demand?.closest<HTMLFormElement>('form[data-mail-capture]');
-    if (demand && demandForm) void previewMailDemand(demand, demandForm, 'history');
     const recommend = picker.querySelector<HTMLButtonElement>('[data-mail-lead-recommend-url]');
     const recommendForm = recommend?.closest<HTMLFormElement>('form[data-mail-lead-recommend]');
     if (recommend && recommendForm) void previewMailLeadSuggestions(recommend, recommendForm, 'history');
@@ -191,7 +198,7 @@ export function initODMMailWorkspace() {
   }
 
   async function previewMailReaderAI(form: HTMLFormElement, source: 'history' | 'generate', id = '') {
-    const kind = form.querySelector<HTMLSelectElement>('[data-mail-ai-kind]');
+    const kind = form.querySelector<HTMLInputElement>('[data-mail-ai-kind]');
     const version = form.querySelector<HTMLSelectElement>('[data-mail-ai-version]');
     const generate = form.querySelector<HTMLButtonElement>('[data-mail-ai-generate]');
     const url = form.getAttribute('action');
@@ -209,7 +216,7 @@ export function initODMMailWorkspace() {
     if (source === 'history' && !id) {
       preview.hidden = true;
       version.hidden = true;
-      generate.textContent = '生成';
+      generate.textContent = action === 'translate' ? '翻译成中文' : '生成摘要';
     }
     try {
       let result: MailReaderResult | undefined;
@@ -226,7 +233,7 @@ export function initODMMailWorkspace() {
       try {
         const history = await getMailAIHistory<MailReaderResult>(url, {action, result_id: id});
         renderMailAIVersions(version, history.versions, history.selected_id);
-        generate.textContent = history.versions.length ? '重新生成' : '生成';
+        generate.textContent = history.versions.length ? '重新生成' : (action === 'translate' ? '翻译成中文' : '生成摘要');
         result = history.result ?? result;
       } catch {
         if (source === 'history') throw new Error(fallback);
@@ -339,9 +346,11 @@ export function initODMMailWorkspace() {
     const list = form.querySelector<HTMLOListElement>('[data-mail-demand-items]');
     const apply = form.querySelector<HTMLButtonElement>('button[data-mail-demand-apply]');
     const version = form.querySelector<HTMLSelectElement>('[data-mail-demand-version]');
-    const url = button.dataset.mailDemandUrl;
-    if (!status || !preview || !list || !apply || !version || !url || button.disabled) return;
-    button.disabled = version.disabled = true;
+    const target = form.querySelector<HTMLSelectElement>('[data-mail-demand-target]');
+    const url = target?.selectedOptions[0]?.dataset.mailDemandEndpoint;
+    if (!status || !preview || !list || !apply || !version || !url || !target || button.disabled) return;
+    button.disabled = version.disabled = target.disabled = true;
+    apply.hidden = true;
     status.hidden = false;
     status.textContent = source === 'history' ? '正在读取需求历史…' : '正在提取需求…';
     preview.hidden = true;
@@ -413,53 +422,34 @@ export function initODMMailWorkspace() {
         list.append(item);
       }
       if (result.token) {
-        demandDrafts.set(form, {requirements: result.requirements, token: result.token, request: history?.request_token});
+        demandDrafts.set(form, {requirements: result.requirements, token: result.token, request: history?.request_token || form.querySelector<HTMLInputElement>('[name=request_token]')?.value});
       }
       status.textContent = history?.confirmed
         ? '这版已归入线索，仍可查看原文和提取结果。'
         : `已保存 ${result.requirements.length} 条需求${limit}。核对后勾选需要归入的内容。`;
       preview.hidden = false;
-      apply.disabled = !result.token;
+      apply.hidden = !result.token;
     } catch {
       status.textContent = source === 'history' ? '历史需求暂不可用，可继续手工填写。' : '未能提取需求，可继续手工填写。';
     } finally {
-      button.disabled = version.disabled = false;
+      button.disabled = version.disabled = target.disabled = false;
     }
   }
 
-  function applyMailDemand(button: HTMLButtonElement, form: HTMLFormElement) {
+  function openDemandCapture(form: HTMLFormElement) {
     const draft = demandDrafts.get(form);
-    const field = form.querySelector<HTMLTextAreaElement>('#mail-capture-content');
-    const kind = form.querySelector<HTMLSelectElement>('#mail-capture-kind');
-    const option = kind?.querySelector<HTMLOptionElement>('option[value="ai_extract"]');
-    const token = form.querySelector<HTMLInputElement>('input[name="ai_preview_token"]');
-    const status = form.querySelector<HTMLElement>('[data-mail-demand-status]');
-    if (!draft || !field || !kind || !option || !token || !status) return;
-    const request = form.querySelector<HTMLInputElement>('input[name="request_token"]');
-    if (kind.value === 'ai_extract' && token.value && field.value.trim()) {
-      status.textContent = '已使用一版 AI 内容。如需换版本，请先清空跟进文字。';
+    const target = form.querySelector<HTMLSelectElement>('[data-mail-demand-target]');
+    const notice = form.querySelector<HTMLElement>('[data-mail-demand-status]');
+    if (!draft || !target?.value || !notice) return;
+    const picks = Array.from(form.querySelectorAll<HTMLInputElement>('[data-mail-demand-pick]'));
+    const content = draft.requirements.filter((_, index) => picks[index]?.checked).map((item) => `• ${item.requirement}`).join('\n');
+    if (!content) {
+      notice.textContent = '请勾选要归入的需求。';
       return;
     }
-    const picks = [...form.querySelectorAll<HTMLInputElement>('[data-mail-demand-pick]')];
-    const bullets = draft.requirements.filter((_, index) => picks[index]?.checked).map((item) => `• ${item.requirement}`).join('\n');
-    if (!bullets) {
-      status.textContent = '请勾选要归入的需求。';
-      return;
-    }
-    const existing = field.value.trimEnd();
-    const combined = existing ? `${existing}\n\n${bullets}` : bullets;
-    if (field.maxLength >= 0 && combined.length > field.maxLength) {
-      status.textContent = '追加后会超过文字上限，请先精简跟进文字。';
-      return;
-    }
-    field.value = combined;
-    option.hidden = false;
-    option.disabled = false;
-    kind.value = 'ai_extract';
-    token.value = draft.token;
-    if (request && draft.request) request.value = draft.request;
-    button.disabled = true;
-    status.textContent = '已追加到跟进文字。你可先修改，点击「确认归入线索」才会保存。';
+    const url = new URL(target.value, window.location.href);
+    if (url.origin !== window.location.origin || url.pathname !== workspacePath) return;
+    void navigate(url, 'click', {content, kind: 'ai_extract', token: draft.token, request: draft.request});
   }
 
   showLeadPicker(area);
@@ -508,7 +498,7 @@ export function initODMMailWorkspace() {
     }
   }
 
-  async function navigate(url: URL, mode: 'click' | 'row' | 'history', excerpt = '') {
+  async function navigate(url: URL, mode: 'click' | 'row' | 'history', seed?: CaptureSeed) {
     const old = area.querySelector<HTMLElement>('#mail-workspace');
     if (!old) return;
     const version = ++navigation;
@@ -518,6 +508,7 @@ export function initODMMailWorkspace() {
       && oldURL.searchParams.get('folder') === url.searchParams.get('folder')
       && oldURL.searchParams.get('q') === url.searchParams.get('q')
       && oldURL.searchParams.get('unread') === url.searchParams.get('unread')
+      && oldURL.searchParams.get('has_attachments') === url.searchParams.get('has_attachments')
       && oldURL.searchParams.get('page') === url.searchParams.get('page');
     old.setAttribute('aria-busy', 'true');
     announce('正在加载…');
@@ -525,6 +516,7 @@ export function initODMMailWorkspace() {
       const response = fetchWorkspace.request(url.href, {headers: workspaceHeader, cache: 'no-store'});
       response.onResponseError(() => announce('未能加载邮件。', url));
       await response.fetchText((body) => {
+        if (version !== navigation) return;
         const template = document.createElement('template');
         template.innerHTML = body;
         const next = template.content.firstElementChild;
@@ -538,6 +530,7 @@ export function initODMMailWorkspace() {
           announce('邮件地址无效。', url);
           return;
         }
+        if (aiDialog?.open) aiDialog.close();
         old.replaceWith(next);
         const compose = area.querySelector<HTMLAnchorElement>('.odm-mail-page-head a[data-mail-compose]');
         if (compose && next.dataset.mailComposeUrl) compose.href = next.dataset.mailComposeUrl;
@@ -557,12 +550,19 @@ export function initODMMailWorkspace() {
         } else if (mode === 'click') {
           next.querySelector<HTMLElement>('#mail-list-heading')?.focus({preventScroll: true});
         }
-        if (excerpt) {
+        if (seed && target.searchParams.get('message_id') === url.searchParams.get('message_id')
+            && target.searchParams.get('capture_lead_id') === url.searchParams.get('capture_lead_id')) {
           const field = next.querySelector<HTMLTextAreaElement>('#mail-capture-content');
-          const kind = next.querySelector<HTMLSelectElement>('#mail-capture-kind');
-          if (field && kind) {
-            field.value = excerpt.length <= field.maxLength ? excerpt : excerpt.slice(0, field.maxLength);
-            kind.value = 'excerpt';
+          const kind = next.querySelector<HTMLInputElement>('#mail-capture-kind');
+          const token = next.querySelector<HTMLInputElement>('form[data-mail-capture] [name=ai_preview_token]');
+          const request = next.querySelector<HTMLInputElement>('form[data-mail-capture] [name=request_token]');
+          if (field && kind && token && request) {
+            field.value = field.maxLength >= 0 ? seed.content.slice(0, field.maxLength) : seed.content;
+            kind.value = seed.kind;
+            if (seed.token && seed.request) {
+              token.value = seed.token;
+              request.value = seed.request;
+            }
           }
         }
         showLeadPicker(next);
@@ -577,6 +577,21 @@ export function initODMMailWorkspace() {
   area.addEventListener('click', (event) => {
     if (!(event.target instanceof Element) || event.defaultPrevented || event.button !== 0
         || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const modalClose = event.target.closest('[data-mail-dialog-close]');
+    if (modalClose) {
+      modalClose.closest('dialog')?.close();
+      return;
+    }
+    if (event.target.closest('[data-mail-more-open]')) {
+      const more = area.querySelector<HTMLDialogElement>('dialog[data-mail-more]');
+      if (more && !more.open && typeof more.showModal === 'function') more.showModal();
+      return;
+    }
+    const tab = event.target.closest<HTMLButtonElement>('button[data-mail-ai-tab]');
+    if (tab) {
+      activateMailAITab(tab);
+      return;
+    }
     if (event.target.closest('[data-mail-compose-close]') && composeDialog?.contains(event.target)) {
       event.preventDefault();
       closeCompose();
@@ -587,6 +602,7 @@ export function initODMMailWorkspace() {
       const url = new URL(compose.href);
       if (url.origin === window.location.origin && url.pathname === composePath) {
         event.preventDefault();
+        compose.closest<HTMLDialogElement>('dialog[data-mail-more]')?.close();
         rememberPosition();
         void openCompose(url);
         return;
@@ -602,36 +618,57 @@ export function initODMMailWorkspace() {
       void previewMailLeadSuggestions(recommendButton, recommendForm);
       return;
     }
-    const demandButton = event.target.closest<HTMLButtonElement>('button[data-mail-demand-url], button[data-mail-demand-apply]');
-    const captureForm = demandButton?.closest<HTMLFormElement>('form[data-mail-capture]');
-    if (demandButton && captureForm) {
-      if (demandButton.hasAttribute('data-mail-demand-url')) void previewMailDemand(demandButton, captureForm);
-      else applyMailDemand(demandButton, captureForm);
+    const demandButton = event.target.closest<HTMLButtonElement>('button[data-mail-demand-generate], button[data-mail-demand-apply]');
+    const demandForm = demandButton?.closest<HTMLFormElement>('form[data-mail-demand-form]');
+    if (demandButton && demandForm) {
+      if (demandButton.hasAttribute('data-mail-demand-generate')) void previewMailDemand(demandButton, demandForm);
+      else openDemandCapture(demandForm);
       return;
     }
     const link = event.target.closest<HTMLAnchorElement>('a[data-mail-nav]');
     if (!link) return;
     const url = new URL(link.href);
-    if (link.hasAttribute('data-mail-ai-capture')) aiDialog?.close();
     if (url.origin !== window.location.origin || url.pathname !== workspacePath) return;
     event.preventDefault();
     const excerpt = link.hasAttribute('data-mail-capture-open') ? (excerpts.get(link) ?? selectedMailExcerpt()) : '';
     excerpts.delete(link);
-    void navigate(url, link.hasAttribute('data-mail-row') ? 'row' : 'click', excerpt);
+    void navigate(url, link.hasAttribute('data-mail-row') ? 'row' : 'click', excerpt ? {content: excerpt, kind: 'excerpt'} : undefined);
+  });
+
+  area.addEventListener('input', (event) => {
+    const field = event.target;
+    if (!(field instanceof HTMLTextAreaElement) || field.id !== 'mail-capture-content') return;
+    const kind = field.form?.querySelector<HTMLInputElement>('#mail-capture-kind');
+    // A selected excerpt is only exact until manually edited.
+    if (kind?.value === 'excerpt') kind.value = 'note';
   });
 
   area.addEventListener('change', (event) => {
     const input = event.target;
     if (input instanceof HTMLSelectElement) {
       const reader = input.closest<HTMLFormElement>('form[data-mail-ai-preview]');
-      if (reader) {
-        void previewMailReaderAI(reader, 'history', input.hasAttribute('data-mail-ai-version') ? input.value : '');
+      if (reader && input.hasAttribute('data-mail-ai-version')) {
+        void previewMailReaderAI(reader, 'history', input.value);
         return;
       }
-      if (input.hasAttribute('data-mail-demand-version')) {
+      if (input.hasAttribute('data-mail-demand-version') || input.hasAttribute('data-mail-demand-target')) {
+        const form = input.closest<HTMLFormElement>('form[data-mail-demand-form]');
+        const button = form?.querySelector<HTMLButtonElement>('[data-mail-demand-generate]');
+        if (form && button) void previewMailDemand(button, form, 'history', input.hasAttribute('data-mail-demand-version') ? input.value : '');
+        return;
+      }
+      if (input.hasAttribute('data-mail-capture-target')) {
         const form = input.closest<HTMLFormElement>('form[data-mail-capture]');
-        const button = form?.querySelector<HTMLButtonElement>('[data-mail-demand-url]');
-        if (form && button) void previewMailDemand(button, form, 'history', input.value);
+        const field = form?.querySelector<HTMLTextAreaElement>('#mail-capture-content');
+        const kind = form?.querySelector<HTMLInputElement>('#mail-capture-kind');
+        const previous = Array.from(input.options).find((option) => option.defaultSelected);
+        const url = new URL(input.value, window.location.href);
+        if (url.origin !== window.location.origin || url.pathname !== workspacePath) return;
+        if (previous) input.value = previous.value;
+        if (kind?.value === 'ai_extract' && field?.value.trim() && !window.confirm('这版 AI 需求对应原线索。切换后需重新核对目标线索的结果，继续吗？')) return;
+        const note: CaptureSeed | undefined = field?.value && (kind?.value === 'note' || kind?.value === 'excerpt')
+          ? {content: field.value, kind: kind.value} : undefined;
+        void navigate(url, 'click', note);
         return;
       }
       if (input.hasAttribute('data-mail-lead-version')) {
@@ -650,7 +687,9 @@ export function initODMMailWorkspace() {
   area.addEventListener('submit', (event) => {
     const form = event.target;
     if (!(form instanceof HTMLFormElement)) return;
-    if (form.hasAttribute('data-mail-search')) {
+    if (form.hasAttribute('data-mail-demand-form')) {
+      event.preventDefault();
+    } else if (form.hasAttribute('data-mail-search')) {
       const url = new URL(form.action);
       for (const [field, value] of new FormData(form)) {
         if (typeof value === 'string' && value) url.searchParams.set(field, value);

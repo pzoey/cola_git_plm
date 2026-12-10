@@ -104,11 +104,11 @@ func ChangeProcessStatus(ctx context.Context, userID, id int64, status string) e
 }
 
 type ListOptions struct {
-	AccountID        int64
-	Direction, Query string
-	ProcessStatus    string
-	Unread           bool
-	Page             int
+	AccountID              int64
+	Direction, Query       string
+	ProcessStatus          string
+	Unread, HasAttachments bool
+	Page                   int
 }
 type MessageRow struct {
 	*mail_model.Message
@@ -138,6 +138,9 @@ func Messages(ctx context.Context, userID int64, opts ListOptions) ([]MessageRow
 	}
 	if opts.Unread {
 		where = where.And(builder.Eq{"is_read": false})
+	}
+	if opts.HasAttachments {
+		where = where.And(builder.Eq{"has_attachments": true})
 	}
 	if q := strings.TrimSpace(opts.Query); q != "" {
 		q = string([]rune(q)[:min(len([]rune(q)), 200)])

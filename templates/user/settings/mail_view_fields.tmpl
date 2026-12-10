@@ -3,3 +3,4 @@
 <input type="hidden" name="q" value="{{.MailFilter.Query}}">
 <input type="hidden" name="page" value="{{.MailFilter.Page}}">
 {{if .MailFilter.Unread}}<input type="hidden" name="unread" value="true">{{end}}
+{{if .MailFilter.HasAttachments}}<input type="hidden" name="has_attachments" value="true">{{end}}

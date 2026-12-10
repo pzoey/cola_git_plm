@@ -39,6 +39,10 @@ func publishMailCapture(ctx *context.Context, message *mail_model.Message, opts 
 	canExtract := nav != nil && nav.HasPerm("odm:mail:demand-extract") &&
 		len(links) > 0 && strings.TrimSpace(message.TextBody) != "" && odm_service.MailDemandAIEnabled(ctx, ctx.Doer)
 	ctx.Data["MailDemandAvailable"] = canExtract
+	if canExtract {
+		ctx.Data["MailDemandRequestToken"] = uuid.NewString()
+		ctx.Data["MailDemandMaxRunes"] = odm_service.MailDemandMaxRunes
+	}
 	leadID := ctx.FormInt64("capture_lead_id")
 	if leadID <= 0 {
 		return false
@@ -56,10 +60,6 @@ func publishMailCapture(ctx *context.Context, message *mail_model.Message, opts 
 	ctx.Data["MailCaptureAttachments"] = attachments
 	ctx.Data["MailCaptureToken"] = uuid.NewString()
 	ctx.Data["MailCaptureMaxRunes"] = odm_service.LeadMailCaptureMaxRunes
-	if canExtract {
-		ctx.Data["MailCanExtractDemand"] = true
-		ctx.Data["MailDemandMaxRunes"] = odm_service.MailDemandMaxRunes
-	}
 
 	ctx.Data["MailPageURL"] = links[leadID]
 	return true

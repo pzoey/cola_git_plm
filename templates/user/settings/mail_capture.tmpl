@@ -2,58 +2,42 @@
 	<p class="ui warning message" role="alert">暂时不能归入该线索。请确认邮件仍与它关联，且你有权添加跟进记录。</p>
 {{end}}
 {{if and .MailCaptureLead ($.MenuNav.HasPerm "odm:mail:lead-capture")}}
-	<dialog open class="odm-mail-lead-dialog" aria-labelledby="mail-capture-title" data-mail-lead-picker>
-		<header class="odm-mail-head">
-			<h3 id="mail-capture-title">归入线索：{{.MailCaptureLead.Name}}</h3>
-			<a class="ui small basic button" href="{{.MailCurrentURL}}" data-mail-lead-close>取消</a>
+	<dialog open class="odm-mail-lead-dialog odm-mail-dialog" aria-labelledby="mail-capture-title" data-mail-lead-picker>
+		<header class="odm-mail-dialog-head">
+			<div><h3 id="mail-capture-title">归入线索</h3><p>把已核对的内容写入跟进记录，原邮件不会更改。</p></div>
+			<a class="ui small basic icon button" href="{{.MailCurrentURL}}" data-mail-lead-close data-mail-nav aria-label="关闭">{{svg "octicon-x" 16}}</a>
 		</header>
-		<p class="ui message">有权查看该线索的人员可以看到你确认保存的文字和附件。原邮件仍只在你的邮箱里。</p>
-		<form class="ui form" method="post" action="{{AppSubUrl}}/user/settings/mail/messages/{{.MailMessage.ID}}/leads/{{.MailCaptureLead.ID}}/capture" data-mail-capture>
-			{{.CsrfTokenHtml}}
-			{{template "user/settings/mail_view_fields" .}}
+		<form class="ui form" method="post" action="{{AppSubUrl}}/user/settings/mail/messages/{{.MailMessage.ID}}/leads/{{.MailCaptureLead.ID}}/capture" data-mail-capture data-mail-capture-lead="{{.MailCaptureLead.ID}}">
+			{{.CsrfTokenHtml}}{{template "user/settings/mail_view_fields" .}}
 			<input type="hidden" name="request_token" value="{{.MailCaptureToken}}">
-			{{if and .MailCanExtractDemand ($.MenuNav.HasPerm "odm:mail:demand-extract")}}
-				<input type="hidden" name="ai_preview_token" value="">
-				<section class="odm-mail-demand" aria-labelledby="mail-demand-heading">
-					<h4 id="mail-demand-heading">AI 提取客户需求</h4>
-					<p class="help">点击后会将这封邮件的纯文本正文（最多前 {{.MailDemandMaxRunes}} 字）交给站点配置的 AI。不会发送附件或其他邮件。</p>
-					<button class="ui small basic button" type="button" data-mail-demand-url="{{AppSubUrl}}/user/settings/mail/messages/{{.MailMessage.ID}}/leads/{{.MailCaptureLead.ID}}/ai/extract-demand">提取需求</button>
-					<select aria-label="需求提取历史（最近 20 版）" data-mail-demand-version hidden></select>
-					<p class="help" role="status" data-mail-demand-status hidden></p>
-					<div data-mail-demand-preview hidden>
-						<ol data-mail-demand-items></ol>
-						<button type="button" class="ui small button" data-mail-demand-apply>追加到跟进文字</button>
-					</div>
-				</section>
-			{{end}}
-
-			<div class="field">
-				<label for="mail-capture-kind">文字类型</label>
-				<select name="content_kind" id="mail-capture-kind">
-					<option value="note">整理说明</option>
-					<option value="excerpt">原文摘录</option>
-					{{if and .MailCanExtractDemand ($.MenuNav.HasPerm "odm:mail:demand-extract")}}
-						<option value="ai_extract" hidden disabled>AI 提取（人工确认）</option>
-					{{end}}
-
-				</select>
+			<input type="hidden" name="ai_preview_token" value="">
+			<input type="hidden" name="content_kind" id="mail-capture-kind" value="note">
+			<div class="odm-mail-dialog-body">
+				<div class="field"><label for="mail-capture-target">目标线索</label>
+					<select id="mail-capture-target" data-mail-capture-target>
+						{{range $lead := .MailBusiness.LeadLinks}}{{with index $.MailCaptureLinks $lead.ID}}
+							<option value="{{.}}"{{if eq $lead.ID $.MailCaptureLead.ID}} selected{{end}}>{{$lead.Name}} · {{$lead.LeadCode}}</option>
+						{{end}}{{end}}
+					</select>
+				</div>
+				<div class="field">
+					<label for="mail-capture-content">跟进内容</label>
+					<textarea name="content" id="mail-capture-content" rows="6" maxlength="{{.MailCaptureMaxRunes}}" placeholder="填写跟进内容，或从 AI 结果中勾选已核对的需求"></textarea>
+				</div>
+				{{if .MailCaptureAttachments}}
+					<fieldset class="odm-mail-capture-files"><legend>随跟进归入的附件</legend>
+						{{range .MailCaptureAttachments}}
+							<label class="checkbox-label"><input type="checkbox" name="attachment_ids" value="{{.ID}}"><span>{{.Name}} · {{FormatByteSize .Size}}</span></label>
+						{{end}}
+					</fieldset>
+				{{end}}
+				<p class="odm-mail-note">确认后写入跟进记录及所选附件，线索相关人可查看；不创建工作事项。</p>
+				<p class="ui negative message" role="alert" data-mail-capture-error hidden></p>
 			</div>
-			<div class="field">
-				<label for="mail-capture-content">保存到跟进记录的文字</label>
-				<textarea name="content" id="mail-capture-content" rows="6" maxlength="{{.MailCaptureMaxRunes}}" placeholder="粘贴或整理本次需要记录的文字，也可以只保存附件"></textarea>
-			</div>
-			{{if .MailCaptureAttachments}}
-				<fieldset class="odm-mail-capture-files">
-					<legend>选择要保存的附件</legend>
-					{{range .MailCaptureAttachments}}
-						<label class="checkbox-label"><input type="checkbox" name="attachment_ids" value="{{.ID}}"><span>{{.Name}} · {{FormatByteSize .Size}}</span></label>
-					{{end}}
-				</fieldset>
-			{{else}}
-				<p class="help">没有可添加的附件。已归入这条线索的附件不重复添加。</p>
-			{{end}}
-			<p class="ui negative message" role="alert" data-mail-capture-error hidden></p>
-			<button type="submit" class="ui primary button">确认归入线索</button>
+			<footer class="odm-mail-dialog-foot">
+				<a class="ui small basic button" href="{{.MailCurrentURL}}" data-mail-lead-close data-mail-nav>取消</a>
+				<button type="submit" class="ui small primary button">{{svg "octicon-check" 16}} 确认归入</button>
+			</footer>
 		</form>
 	</dialog>
 {{end}}

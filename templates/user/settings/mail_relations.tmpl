@@ -1,63 +1,71 @@
 {{$m := .MailMessage}}
 {{$v := .MailBusiness}}
 <div class="odm-mail-business-bar">
-<section class="odm-mail-business-item" aria-labelledby="mail-contact-heading">
-	<strong id="mail-contact-heading">客户</strong>
-	<p><span class="ui label">{{if $v.Matched}}已匹配{{else}}未匹配{{end}}</span>
-		{{if $v.Contact}}<strong>{{$v.Contact.Name}}</strong> · {{$v.Customer.CustomerName}}{{end}}
-	</p>
-	{{if .MailBusinessError}}
-		<p class="help" role="alert">暂时无法读取邮件关联，请刷新后重试。</p>
-	{{else if and $v.Contact (not $v.Matched) ($.MenuNav.HasPerm "odm:mail:contact-match")}}
-		<form method="post" action="{{AppSubUrl}}/user/settings/mail/messages/{{$m.ID}}/contact-match">
-			{{.CsrfTokenHtml}}
-			{{template "user/settings/mail_view_fields" .}}
-			<input type="hidden" name="contact_id" value="{{$v.Contact.ID}}">
-			<p class="help">确认后不可更换联系人。</p>
-			<button type="submit" class="ui small primary button">确认匹配</button>
-		</form>
-	{{end}}
-</section>
-{{if and $v.Matched $v.Customer ($.MenuNav.Can "lead")}}
-	<section class="odm-mail-business-item" aria-labelledby="mail-linked-leads-heading">
-		<header class="odm-mail-head">
-			<strong id="mail-linked-leads-heading">关联线索</strong>
-			{{if and .MailLeadPickerOpenURL ($.MenuNav.HasPerm "odm:mail:lead-link")}}
-				<a class="ui small button" href="{{.MailLeadPickerOpenURL}}" aria-haspopup="dialog" data-mail-nav>添加关联</a>
-			{{end}}
-		</header>
-		{{if eq (len $v.LeadLinks) 1}}
-			{{range $v.LeadLinks}}
-				<a class="ui mini label" href="{{AppSubUrl}}/odm/leads/{{.ID}}">{{.Name}}</a>
-				{{if and $.MailCaptureLinks ($.MenuNav.HasPerm "odm:mail:lead-capture")}}{{with index $.MailCaptureLinks .ID}}
-					<a class="ui small basic button" href="{{.}}" aria-haspopup="dialog" data-mail-nav data-mail-capture-open>归入线索</a>
-				{{end}}{{end}}
+	<section class="odm-mail-business-item" aria-labelledby="mail-contact-heading">
+		<strong id="mail-contact-heading">客户</strong>
+		{{if .MailBusinessError}}
+			<span class="help" role="alert">暂时无法读取业务关联</span>
+		{{else if and $v.Matched $v.Customer}}
+			<span class="odm-mail-business-tag" {{if $v.Contact}}title="已匹配联系人：{{$v.Contact.Name}}"{{end}}>{{$v.Customer.CustomerName}}</span>
+		{{else}}
+			<span class="ui mini label">未匹配</span>
+			{{if and $v.Contact ($.MenuNav.HasPerm "odm:mail:contact-match")}}
+				<form method="post" action="{{AppSubUrl}}/user/settings/mail/messages/{{$m.ID}}/contact-match">
+					{{.CsrfTokenHtml}}{{template "user/settings/mail_view_fields" .}}
+					<input type="hidden" name="contact_id" value="{{$v.Contact.ID}}">
+					<button type="submit" class="ui small basic button" title="确认后不可更换联系人">确认匹配 {{$v.Contact.Name}}</button>
+				</form>
 			{{end}}
 		{{end}}
-		{{if $v.LeadLinks}}<details class="odm-mail-business-links"><summary>已关联 {{len $v.LeadLinks}} 条</summary>
-		<ul class="odm-mail-lead-links">
-			{{range $v.LeadLinks}}
-				<li>
-					<a href="{{AppSubUrl}}/odm/leads/{{.ID}}">{{.LeadCode}} {{.Name}}</a>
-					<div class="odm-mail-actions">
-					{{if and $.MailCaptureLinks ($.MenuNav.HasPerm "odm:mail:lead-capture")}}
-						{{with index $.MailCaptureLinks .ID}}
-							<a class="ui tiny button" href="{{.}}" aria-haspopup="dialog" data-mail-nav data-mail-capture-open>归入线索</a>
-						{{end}}
-					{{end}}
-					{{if $.MenuNav.HasPerm "odm:mail:lead-link"}}
-						<form method="post" action="{{AppSubUrl}}/user/settings/mail/messages/{{$m.ID}}/leads/{{.ID}}/unlink">
-							{{$.CsrfTokenHtml}}
-							{{template "user/settings/mail_view_fields" $}}
-							<button type="submit" class="ui tiny basic button">解除关联</button>
-						</form>
-					{{end}}
-					</div>
-				</li>
-			{{end}}
-		</ul></details>{{else}}<span class="help">未关联</span>{{end}}
 	</section>
-{{end}}
+	{{if and $v.Matched $v.Customer ($.MenuNav.Can "lead")}}
+		<section class="odm-mail-business-item odm-mail-linked" aria-labelledby="mail-linked-leads-heading">
+			<strong id="mail-linked-leads-heading">线索</strong>
+			{{if eq (len $v.LeadLinks) 1}}
+				{{range $v.LeadLinks}}<a class="odm-mail-business-tag" href="{{AppSubUrl}}/odm/leads/{{.ID}}" title="{{.LeadCode}}">{{.Name}}</a>{{end}}
+			{{else if not $v.LeadLinks}}<span class="ui mini label">未关联</span>{{end}}
+			{{if $v.LeadLinks}}
+				<details class="odm-mail-business-links">
+					<summary>{{if gt (len $v.LeadLinks) 1}}{{len $v.LeadLinks}} 条已关联{{else}}管理{{end}}</summary>
+					<ul class="odm-mail-lead-links">
+						{{range $v.LeadLinks}}
+							<li>
+								<a href="{{AppSubUrl}}/odm/leads/{{.ID}}">{{.LeadCode}} {{.Name}}</a>
+								<div class="odm-mail-actions">
+									{{if and $.MailCaptureLinks ($.MenuNav.HasPerm "odm:mail:lead-capture")}}{{with index $.MailCaptureLinks .ID}}
+										<a class="ui small basic button" href="{{.}}" aria-haspopup="dialog" data-mail-nav data-mail-capture-open>归入线索</a>
+									{{end}}{{end}}
+									{{if $.MenuNav.HasPerm "odm:mail:lead-link"}}
+										<form method="post" action="{{AppSubUrl}}/user/settings/mail/messages/{{$m.ID}}/leads/{{.ID}}/unlink">
+											{{$.CsrfTokenHtml}}{{template "user/settings/mail_view_fields" $}}
+											<button type="submit" class="ui small basic button">解除关联</button>
+										</form>
+									{{end}}
+								</div>
+							</li>
+						{{end}}
+						{{if and .MailLeadPickerOpenURL ($.MenuNav.HasPerm "odm:mail:lead-link")}}<li><a href="{{.MailLeadPickerOpenURL}}" data-mail-nav>添加关联</a></li>{{end}}
+					</ul>
+				</details>
+			{{end}}
+		</section>
+		<div class="odm-mail-business-actions">
+			{{if and (eq (len .MailCaptureLinks) 1) ($.MenuNav.HasPerm "odm:mail:lead-capture")}}
+				{{range .MailCaptureLinks}}<a class="ui small basic button" href="{{.}}" aria-haspopup="dialog" data-mail-nav data-mail-capture-open>{{svg "octicon-link" 16}} 归入线索</a>{{end}}
+			{{else if and (gt (len .MailCaptureLinks) 1) ($.MenuNav.HasPerm "odm:mail:lead-capture")}}
+				<details class="odm-mail-business-links">
+					<summary class="ui small basic button">{{svg "octicon-link" 16}} 归入线索</summary>
+					<ul class="odm-mail-lead-links">
+						{{range $lead := $v.LeadLinks}}{{with index $.MailCaptureLinks $lead.ID}}
+							<li><a href="{{.}}" data-mail-nav data-mail-capture-open>{{$lead.Name}}</a></li>
+						{{end}}{{end}}
+					</ul>
+				</details>
+			{{else if and .MailLeadPickerOpenURL ($.MenuNav.HasPerm "odm:mail:lead-link")}}
+				<a class="ui small basic button" href="{{.MailLeadPickerOpenURL}}" aria-haspopup="dialog" data-mail-nav>添加关联</a>
+			{{end}}
+		</div>
+	{{end}}
 </div>
 {{if and .MailLeadPicker ($.MenuNav.HasPerm "odm:mail:lead-link")}}
 	<dialog open class="odm-mail-lead-dialog" aria-labelledby="mail-lead-dialog-title" data-mail-lead-picker>

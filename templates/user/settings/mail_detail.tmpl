@@ -10,44 +10,13 @@
 				{{if .MailResumeReplyURL}}
 					<a class="ui small primary button" href="{{.MailResumeReplyURL}}" data-mail-compose>继续回复草稿</a>
 				{{else}}
-					<a class="ui small primary button" href="{{.MailReplyURL}}" data-mail-compose>回复</a>
+					<a class="ui small primary button" href="{{.MailReplyURL}}" data-mail-compose>{{svg "octicon-reply" 15}} 回复</a>
 				{{end}}
 				{{if or .MailDemandAvailable (and .MailReaderAIEnabled .MailReaderAIHasText ($.MenuNav.HasPerm "odm:mail:ai-read"))}}
-					<button type="button" class="ui small basic button" data-mail-ai-open>AI 结果</button>
+					<button type="button" class="ui small basic button odm-mail-ai-entry" data-mail-ai-open>{{svg "octicon-sparkle-fill" 15}} AI 结果</button>
 				{{end}}
-				<details class="odm-mail-overflow">
-					<summary class="ui small basic button">更多</summary>
-					<div class="odm-mail-overflow-actions">
-						{{if .MailResumeReplyURL}}<a class="ui small basic button" href="{{.MailReplyURL}}" data-mail-compose>另写回复</a>{{end}}
-						<a class="ui small basic button" href="{{.MailReplyAllURL}}" data-mail-compose>全部回复</a>
-						<a class="ui small basic button" href="{{.MailForwardURL}}" data-mail-compose>转发</a>
-						{{if eq $m.Direction "in"}}
-							<form method="post" action="{{AppSubUrl}}/user/settings/mail/messages/{{$m.ID}}/read" class="ignore-dirty" data-mail-read="{{$m.ID}}">
-								{{.CsrfTokenHtml}}
-								<input type="hidden" name="account_id" value="{{.MailFilter.AccountID}}">
-								<input type="hidden" name="folder" value="{{.MailFilter.Direction}}">
-								<input type="hidden" name="q" value="{{.MailFilter.Query}}">
-								<input type="hidden" name="page" value="{{.MailFilter.Page}}">
-								{{if .MailFilter.Unread}}<input type="hidden" name="unread" value="true">{{end}}
-								<input type="hidden" name="read" value="{{if $m.IsRead}}false{{else}}true{{end}}">
-								<button type="submit" class="ui small basic button">{{if $m.IsRead}}标记未读{{else}}标记已读{{end}}</button>
-							</form>
-						{{end}}
-					{{if and $.MenuNav ($.MenuNav.HasPerm "odm:mail:organize")}}
-						<form method="post" action="{{AppSubUrl}}/user/settings/mail/messages/{{$m.ID}}/organize" class="odm-mail-actions ignore-dirty" aria-label="本地邮件整理">
-							{{.CsrfTokenHtml}}
-							{{template "user/settings/mail_view_fields" .}}
-							<button type="submit" name="mail_op" value="{{if $m.Starred}}unstar{{else}}star{{end}}" class="ui small basic button">{{if $m.Starred}}取消星标{{else}}加星标{{end}}</button>
-							{{if $m.Trashed}}
-								<button type="submit" name="mail_op" value="restore" class="ui small basic button">从废纸篓恢复</button>
-							{{else}}
-								<button type="submit" name="mail_op" value="{{if $m.Archived}}unarchive{{else}}archive{{end}}" class="ui small basic button">{{if $m.Archived}}取消归档{{else}}归档{{end}}</button>
-								<button type="submit" name="mail_op" value="trash" class="ui small basic button">移入废纸篓</button>
-							{{end}}
-						</form>
-					{{end}}
-					</div>
-				</details>
+				<button type="button" class="ui small basic icon button" data-mail-more-open aria-label="更多操作" title="更多操作">{{svg "octicon-kebab-horizontal" 16}}</button>
+				{{template "user/settings/mail_more" .}}
 			</div>
 		</div>
 		<header class="odm-mail-head">
@@ -55,7 +24,9 @@
 			{{if eq $m.Direction "out"}}{{template "user/settings/mail_status" $m.Status}}{{end}}
 		</header>
 		<div class="odm-mail-read-meta">
-			<strong>{{$m.FromAddress}}</strong>
+			<span class="odm-mail-initials" aria-hidden="true">{{.MailSenderInitials}}</span>
+			<strong>{{.MailSenderName}}</strong>
+			{{with .MailSenderAddress}}<span class="odm-mail-sender-email">&lt;{{.}}&gt;</span>{{end}}
 			{{if $m.SentAt.IsZero}}{{if eq $m.Direction "in"}}<time>{{$m.ReceivedAt.Format "01-02 15:04"}}</time>{{end}}{{else}}<time>{{$m.SentAt.Format "01-02 15:04"}}</time>{{end}}
 			{{if .MailAttachments}}<a href="#mail-reader-files">{{svg "octicon-paperclip" 16}} {{len .MailAttachments}} 个附件</a>{{end}}
 			<details class="odm-mail-read-addresses"><summary>邮件详情</summary>
@@ -67,33 +38,7 @@
 		</div>
 		{{if $m.ErrorMessage}}<p class="odm-mail-error" role="alert">{{$m.ErrorMessage}}</p>{{end}}
 		{{if .MailBusiness}}{{template "user/settings/mail_relations" .}}{{end}}
-		<template data-mail-ai-template>
-			{{if and .MailReaderAIEnabled .MailReaderAIHasText ($.MenuNav.HasPerm "odm:mail:ai-read")}}
-				<form method="post" action="{{AppSubUrl}}/user/settings/mail/messages/{{$m.ID}}/ai" class="ui form ignore-dirty" data-mail-ai-preview>
-					{{.CsrfTokenHtml}}
-					<div class="odm-mail-actions">
-						<label for="mail-ai-kind">操作</label>
-						<select id="mail-ai-kind" data-mail-ai-kind>
-							<option value="summarize">摘要</option>
-							<option value="translate">中文翻译</option>
-						</select>
-						<select aria-label="历史结果（最近 20 版）" data-mail-ai-version hidden></select>
-						<button type="submit" class="ui small primary button" data-mail-ai-generate>生成</button>
-					</div>
-					<p class="help">只有点击生成才将当前邮件的纯文本前 {{.MailReaderAIMaxRunes}} 字发送给 AI，不发送附件。结果仅保存在当前邮箱。</p>
-					<p class="help" data-mail-ai-status role="status" aria-live="polite"></p>
-					<div class="odm-mail-card" data-mail-ai-result hidden><h3 data-mail-ai-title></h3><pre data-mail-ai-text></pre></div>
-				</form>
-			{{end}}
-			{{if and .MailDemandAvailable ($.MenuNav.HasPerm "odm:mail:demand-extract")}}
-				<div class="odm-mail-actions">
-					<strong>需求提取</strong>
-					{{range $lead := .MailBusiness.LeadLinks}}{{with index $.MailCaptureLinks $lead.ID}}
-						<a class="ui small basic button" href="{{.}}" data-mail-nav data-mail-ai-capture>{{$lead.Name}}</a>
-					{{end}}{{end}}
-				</div>
-			{{end}}
-		</template>
+		{{template "user/settings/mail_ai_panel" .}}
 	</div>
 	<div class="odm-mail-reader-scroll">
 	<section class="odm-mail-reader-body" aria-label="邮件正文">
@@ -103,12 +48,16 @@
 			<details><summary>查看纯文本</summary><pre data-mail-plain-text>{{$m.TextBody}}</pre></details>
 		{{else}}<pre data-mail-plain-text>{{$m.TextBody}}</pre>{{end}}
 	</section>
-	<section class="odm-mail-reader-attachments" id="mail-reader-files" aria-label="邮件附件">
-		<h3>附件（{{len .MailAttachments}}）</h3>
-		{{range .MailAttachments}}
-			<p><a href="{{AppSubUrl}}/user/settings/mail/messages/{{$m.ID}}/attachments/{{.ID}}">{{.Name}}</a> · {{.Size}} 字节{{if .IsInline}} · 内嵌附件{{end}}</p>
-		{{else}}<p class="help">无附件。</p>{{end}}
-	</section>
+	{{if .MailAttachments}}
+		<section class="odm-mail-reader-attachments" id="mail-reader-files" aria-label="邮件附件">
+			<h3>附件 <span class="ui mini label">{{len .MailAttachments}}</span></h3>
+			<div class="odm-mail-attachment-list">{{range .MailAttachments}}
+				<a class="odm-mail-attachment-chip" href="{{AppSubUrl}}/user/settings/mail/messages/{{$m.ID}}/attachments/{{.ID}}">
+					{{svg "octicon-paperclip" 17}} <span><strong>{{.Name}}</strong><small>{{FormatByteSize .Size}}{{if .IsInline}} · 内嵌附件{{end}}</small></span>
+				</a>
+			{{end}}</div>
+		</section>
+	{{end}}
 	{{if or .MailThreadRows .MailThreadUnavailable}}
 		<section class="odm-mail-reader-attachments" aria-labelledby="mail-thread-heading">
 			<h3 id="mail-thread-heading">同一会话</h3>
