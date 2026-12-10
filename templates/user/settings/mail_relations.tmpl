@@ -1,0 +1,75 @@
+{{$m := .MailMessage}}
+{{$v := .MailBusiness}}
+<section class="odm-mail-reader-attachments" aria-labelledby="mail-contact-heading">
+	<h3 id="mail-contact-heading">客户联系人</h3>
+	<p><span class="ui label">{{if $v.Matched}}已匹配{{else}}未匹配{{end}}</span>
+		{{if $v.Contact}}<strong>{{$v.Contact.Name}}</strong> · {{$v.Customer.CustomerName}}{{end}}
+	</p>
+	{{if .MailBusinessError}}
+		<p class="help" role="alert">暂时无法读取邮件关联，请刷新后重试。</p>
+	{{else if and $v.Contact (not $v.Matched) ($.MenuNav.HasPerm "odm:mail:contact-match")}}
+		<form method="post" action="{{AppSubUrl}}/user/settings/mail/messages/{{$m.ID}}/contact-match">
+			{{.CsrfTokenHtml}}
+			{{template "user/settings/mail_view_fields" .}}
+			<input type="hidden" name="contact_id" value="{{$v.Contact.ID}}">
+			<p class="help">确认后不可更换联系人。</p>
+			<button type="submit" class="ui small primary button">确认匹配</button>
+		</form>
+	{{end}}
+</section>
+{{if and $v.Matched $v.Customer ($.MenuNav.Can "lead")}}
+	<section class="odm-mail-reader-attachments" aria-labelledby="mail-linked-leads-heading">
+		<header class="odm-mail-head">
+			<h3 id="mail-linked-leads-heading">关联线索</h3>
+			{{if and .MailLeadPickerOpenURL ($.MenuNav.HasPerm "odm:mail:lead-link")}}
+				<a class="ui small button" href="{{.MailLeadPickerOpenURL}}" aria-haspopup="dialog" data-mail-nav>添加关联</a>
+			{{end}}
+		</header>
+		<ul class="odm-mail-lead-links">
+			{{range $v.LeadLinks}}
+				<li>
+					<a href="{{AppSubUrl}}/odm/leads/{{.ID}}">{{.LeadCode}} {{.Name}}</a>
+					{{if $.MenuNav.HasPerm "odm:mail:lead-link"}}
+						<form method="post" action="{{AppSubUrl}}/user/settings/mail/messages/{{$m.ID}}/leads/{{.ID}}/unlink">
+							{{$.CsrfTokenHtml}}
+							{{template "user/settings/mail_view_fields" $}}
+							<button type="submit" class="ui tiny basic button">解除关联</button>
+						</form>
+					{{end}}
+				</li>
+			{{else}}<li class="help">尚未关联线索。</li>{{end}}
+		</ul>
+	</section>
+{{end}}
+{{if and .MailLeadPicker ($.MenuNav.HasPerm "odm:mail:lead-link")}}
+	<dialog open class="odm-mail-lead-dialog" aria-labelledby="mail-lead-dialog-title" data-mail-lead-picker>
+		<header class="odm-mail-head">
+			<h3 id="mail-lead-dialog-title">关联 {{$v.Customer.CustomerName}} 的线索</h3>
+			<a class="ui small basic button" href="{{.MailCurrentURL}}" data-mail-lead-close>关闭</a>
+		</header>
+		<form method="get" action="{{AppSubUrl}}/user/settings/mail" role="search" class="odm-mail-actions ui form ignore-dirty">
+			{{template "user/settings/mail_view_fields" .}}
+			<input type="hidden" name="message_id" value="{{$m.ID}}">
+			<input type="hidden" name="lead_picker" value="true">
+			<input name="lead_q" maxlength="120" value="{{.MailLeadQuery}}" placeholder="线索编号或名称" aria-label="搜索线索">
+			<button type="submit" class="ui small button">搜索</button>
+		</form>
+		<form method="post" action="{{AppSubUrl}}/user/settings/mail/messages/{{$m.ID}}/leads" class="ui form">
+			{{.CsrfTokenHtml}}
+			{{template "user/settings/mail_view_fields" .}}
+			<div class="odm-mail-lead-choices">
+				{{range .MailLeadRows}}
+					<label class="checkbox-label"><input type="checkbox" name="lead_ids" value="{{.ID}}"><span>{{.LeadCode}} {{.Name}}</span></label>
+				{{else}}<p class="help">没有可关联的线索。</p>{{end}}
+			</div>
+			{{if .MailLeadRows}}<button type="submit" class="ui small primary button">确认关联</button>{{end}}
+		</form>
+		<div class="odm-mail-pager">
+			<span>第 {{.MailLeadPage}} 页</span>
+			<div class="odm-mail-actions">
+				{{if .MailLeadPrevious}}<a class="ui small basic button" href="{{.MailLeadPrevious}}">上一页</a>{{end}}
+				{{if .MailLeadNext}}<a class="ui small basic button" href="{{.MailLeadNext}}">下一页</a>{{end}}
+			</div>
+		</div>
+	</dialog>
+{{end}}

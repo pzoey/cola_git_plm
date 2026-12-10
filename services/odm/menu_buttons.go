@@ -58,6 +58,10 @@ func init() {
 		menuButton{"owner-change", "变更机会点负责人"},
 		menuButton{"export", "导出机会点"},
 	)
+	registerMenuButtons("mail",
+		menuButton{"contact-match", "确认邮件匹配的客户联系人"},
+		menuButton{"lead-link", "关联或解除邮件线索"},
+	)
 	registerMenuButtons("lead",
 		menuButton{"add", "新建线索"},
 		menuButton{"edit", "编辑线索"},

@@ -1,4 +1,4 @@
-<div id="mail-workspace" data-mail-url="{{.MailCurrentURL}}" class="odm-mail-workspace{{if .MailMessage}} odm-mail-workspace-reading{{end}}">
+<div id="mail-workspace" data-mail-url="{{if .MailPageURL}}{{.MailPageURL}}{{else}}{{.MailCurrentURL}}{{end}}" class="odm-mail-workspace{{if .MailMessage}} odm-mail-workspace-reading{{end}}">
 	<aside class="odm-mail-workspace-accounts" aria-label="邮箱与文件夹">
 		<h1>邮件</h1>
 		<a class="ui primary button" href="{{.MailComposeURL}}">撰写邮件</a>

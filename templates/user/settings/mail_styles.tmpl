@@ -45,4 +45,12 @@
   .odm-mail-workspace-reading .odm-mail-workspace-reader { display: block; overflow: visible; }
   .odm-mail-workspace-back { display: inline-flex !important; margin-bottom: 12px !important; }
 }
+
+.odm-mail-lead-links { padding: 0; list-style: none; }
+.odm-mail-lead-links li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 5px 0; }
+.odm-mail-lead-dialog { width: min(660px, calc(100vw - 28px)); max-height: calc(100dvh - 36px); overflow: auto; padding: 16px; border: 1px solid var(--color-secondary); border-radius: 8px; background: var(--color-box-body); color: var(--color-text); }
+.odm-mail-lead-dialog[open]:not(:modal) { position: static; margin: 12px 0; }
+.odm-mail-lead-dialog::backdrop { background: var(--color-overlay-backdrop); }
+.odm-mail-lead-dialog .odm-mail-actions input[name="lead_q"] { flex: 1; min-width: 140px; }
+.odm-mail-lead-choices { margin: 12px 0; }
 </style>

@@ -14,12 +14,12 @@ import (
 
 // CustomerContact is an external contact person of one customer. It is not a
 // system user: owners and team members are internal staff, contacts are the
-// customer's own people. Email is stored lower-case and is unique per customer.
+// customer's own people. Email is stored lower-case and is globally unique.
 type CustomerContact struct {
 	ID         int64  `xorm:"pk autoincr"`
-	CustomerID int64  `xorm:"NOT NULL INDEX UNIQUE(customer_email)"`
+	CustomerID int64  `xorm:"NOT NULL INDEX"`
 	Name       string `xorm:"VARCHAR(100) NOT NULL"`
-	Email      string `xorm:"VARCHAR(255) NOT NULL UNIQUE(customer_email)"`
+	Email      string `xorm:"VARCHAR(255) NOT NULL UNIQUE(email)"`
 	Phone      string `xorm:"VARCHAR(50) NOT NULL DEFAULT ''"`
 	Title      string `xorm:"VARCHAR(100) NOT NULL DEFAULT ''"`
 	Remark     string `xorm:"VARCHAR(500) NOT NULL DEFAULT ''"`
@@ -101,7 +101,7 @@ func LoadPrimaryContacts(ctx context.Context, customers []*Customer) error {
 
 // CustomerContactEmailExists is a case-insensitive check; excludeID skips the
 // contact being edited.
-func CustomerContactEmailExists(ctx context.Context, customerID int64, email string, excludeID int64) (bool, error) {
-	return db.GetEngine(ctx).Where("customer_id = ? AND email = ? AND id <> ?",
-		customerID, strings.ToLower(strings.TrimSpace(email)), excludeID).Exist(new(CustomerContact))
+func CustomerContactEmailExists(ctx context.Context, email string, excludeID int64) (bool, error) {
+	return db.GetEngine(ctx).Where("email = ? AND id <> ?",
+		strings.ToLower(strings.TrimSpace(email)), excludeID).Exist(new(CustomerContact))
 }

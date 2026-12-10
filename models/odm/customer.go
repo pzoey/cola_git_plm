@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"gitea.dev/models/db"
+	mail_model "gitea.dev/models/mail"
 
 	"xorm.io/builder"
 )
@@ -246,6 +247,16 @@ func DeleteCustomer(ctx context.Context, id int64) error {
 		return fmt.Errorf("客户ID不正确")
 	}
 	return db.WithTx(ctx, func(ctx context.Context) error {
+		if _, err := GetCustomerByIDForUpdate(ctx, id); err != nil {
+			return err
+		}
+		used, err := mail_model.CustomerHasMatchedMail(ctx, id)
+		if err != nil {
+			return err
+		}
+		if used {
+			return fmt.Errorf("该客户的联系人已匹配邮件，不能删除客户")
+		}
 		affected, err := db.GetEngine(ctx).ID(id).Delete(new(Customer))
 		if err != nil {
 			return fmt.Errorf("DeleteCustomer: %w", err)

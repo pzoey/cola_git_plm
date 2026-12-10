@@ -81,6 +81,10 @@ type Message struct {
 	RawUUID          string    `xorm:"VARCHAR(36)"`
 	CreatedAt        time.Time `xorm:"created"`
 	UpdatedAt        time.Time `xorm:"updated"`
+
+	CustomerContactID  *int64     `xorm:"INDEX"`
+	ContactConfirmedBy int64      `xorm:"NOT NULL DEFAULT 0"`
+	ContactConfirmedAt *time.Time `xorm:"DATETIME"`
 }
 
 func (Message) TableName() string { return "odm_mail_message" }

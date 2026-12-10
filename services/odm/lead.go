@@ -11,6 +11,7 @@ import (
 	"unicode/utf8"
 
 	"gitea.dev/models/db"
+	mail_model "gitea.dev/models/mail"
 	odm_model "gitea.dev/models/odm"
 	user_model "gitea.dev/models/user"
 )
@@ -519,6 +520,13 @@ func updateLead(ctx context.Context, doer *user_model.User, id int64, input Lead
 		return err
 	}
 	if input.CustomerID != lead.CustomerID {
+		linkedByMail, err := mail_model.LeadHasMailLinks(ctx, id)
+		if err != nil {
+			return err
+		}
+		if linkedByMail {
+			return fmt.Errorf("线索已关联邮件，不能改到其他客户；请先解除邮件与线索的关联")
+		}
 		// Requirement links require the same customer on both sides.
 		linkedIDs, err := odm_model.ListRequirementIDsByLead(ctx, id)
 		if err != nil {
@@ -648,6 +656,9 @@ func DeleteLead(ctx context.Context, doer *user_model.User, id int64) error {
 	}
 	var productID int64
 	err := db.WithTx(ctx, func(ctx context.Context) error {
+		if _, err := db.GetEngine(ctx).ID(id).SetExpr("id", "id").NoAutoTime().Update(new(odm_model.Lead)); err != nil {
+			return err
+		}
 		lead, err := GetReadableLead(ctx, doer, id)
 		if err != nil {
 			return err
@@ -666,6 +677,9 @@ func DeleteLead(ctx context.Context, doer *user_model.User, id int64) error {
 			return fmt.Errorf("删除线索进展失败：%w", err)
 		}
 		if err := odm_model.DeleteRequirementLeadsByLead(ctx, id); err != nil {
+			return err
+		}
+		if err := mail_model.DeleteLeadLinks(ctx, id); err != nil {
 			return err
 		}
 		affected, err := db.GetEngine(ctx).ID(id).Delete(new(odm_model.Lead))

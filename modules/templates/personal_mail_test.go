@@ -24,7 +24,7 @@ func TestPersonalMailTemplates(t *testing.T) {
 	for _, page := range []string{"mail_accounts", "mail_list", "mail_detail", "mail_compose"} {
 		t.Run(page, func(t *testing.T) {
 			tmpl := template.New("page").Funcs(newFuncMapWebPage())
-			names := []string{page, "mail_styles", "mail_nav", "mail_status", "mail_workspace", "mail_rows"}
+			names := []string{page, "mail_styles", "mail_nav", "mail_status", "mail_workspace", "mail_rows", "mail_relations", "mail_view_fields"}
 			if page != "mail_detail" {
 				names = append(names, "mail_detail")
 			}

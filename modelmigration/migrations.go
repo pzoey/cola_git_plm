@@ -550,6 +550,7 @@ func prepareMigrationTasks() []*migration {
 		newMigration(470, "Track pending ODM engineering repo and branch initialization", v30.AddODMEngineeringReservations),
 		newMigration(471, "Add ODM planning scheme business snapshots", v30.AddODMProductSchemeSnapshots),
 		newMigration(472, "Track ODM product copy scheme and history", v30.AddODMProductCopyOrigin),
+		newMigration(473, "Require globally unique contact emails and add ODM mail links", v30.AddODMMailContactAndLeadLinks),
 	}
 	return preparedMigrations
 }

@@ -1,0 +1,5 @@
+<input type="hidden" name="account_id" value="{{.MailFilter.AccountID}}">
+<input type="hidden" name="folder" value="{{.MailFilter.Direction}}">
+<input type="hidden" name="q" value="{{.MailFilter.Query}}">
+<input type="hidden" name="page" value="{{.MailFilter.Page}}">
+{{if .MailFilter.Unread}}<input type="hidden" name="unread" value="true">{{end}}

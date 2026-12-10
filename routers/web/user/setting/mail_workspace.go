@@ -118,6 +118,7 @@ func MailList(ctx *context.Context) {
 		}
 		ctx.Data["MailMessage"] = m
 		ctx.Data["MailAttachments"] = attachments
+		publishMailRelations(ctx, m, opts)
 	}
 
 	rows, total, err := mail_service.Messages(ctx, ctx.Doer.ID, opts)

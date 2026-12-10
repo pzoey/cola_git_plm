@@ -12,6 +12,20 @@ export function initODMMailWorkspace() {
   const workspacePath = window.location.pathname;
   let navigation = 0;
 
+  function showLeadPicker(container: HTMLElement) {
+    const picker = container.querySelector<HTMLDialogElement>('dialog[data-mail-lead-picker]');
+    const close = picker?.querySelector<HTMLAnchorElement>('[data-mail-lead-close]');
+    if (!picker || !close || typeof picker.showModal !== 'function') return;
+    picker.removeAttribute('open');
+    picker.showModal();
+    picker.addEventListener('cancel', (event) => {
+      event.preventDefault();
+      window.location.assign(close.href);
+    });
+  }
+
+  showLeadPicker(area);
+
   const announce = (text: string, url?: URL) => {
     status.textContent = text;
     status.hidden = !text;
@@ -101,6 +115,7 @@ export function initODMMailWorkspace() {
           } else if (mode === 'click') {
             next.querySelector<HTMLElement>('#mail-list-heading')?.focus({preventScroll: true});
           }
+          showLeadPicker(next);
         });
     } catch {
       if (version === navigation) announce('未能加载邮件，请重试。', url);

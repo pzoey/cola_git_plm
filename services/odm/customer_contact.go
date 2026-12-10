@@ -11,6 +11,7 @@ import (
 	"unicode/utf8"
 
 	"gitea.dev/models/db"
+	mail_model "gitea.dev/models/mail"
 	odm_model "gitea.dev/models/odm"
 	user_model "gitea.dev/models/user"
 	"gitea.dev/modules/validation"
@@ -19,7 +20,7 @@ import (
 var ErrCustomerContactPermission = errors.New("无权维护该客户的联系人")
 
 // CustomerContactInput is one external contact of a customer. Email is
-// required and unique within the customer, ignoring case.
+// required and unique across all customers, ignoring case.
 type CustomerContactInput struct {
 	Name, Email, Phone, Title, Remark string
 	IsPrimary                         bool
@@ -84,7 +85,7 @@ func PrimaryCustomerContact(ctx context.Context, customerID int64) (*odm_model.C
 }
 
 func customerContactEmailTaken() error {
-	return fmt.Errorf("该客户下已有相同邮箱的联系人")
+	return fmt.Errorf("该邮箱已被其他客户联系人使用")
 }
 
 func clearPrimaryContacts(ctx context.Context, customerID, exceptID int64) error {
@@ -106,7 +107,7 @@ func CreateCustomerContact(ctx context.Context, actor *user_model.User, customer
 		if _, err := odm_model.GetCustomerByIDForUpdate(ctx, customerID); err != nil {
 			return err
 		}
-		taken, err := odm_model.CustomerContactEmailExists(ctx, customerID, input.Email, 0)
+		taken, err := odm_model.CustomerContactEmailExists(ctx, input.Email, 0)
 		if err != nil {
 			return err
 		}
@@ -140,7 +141,7 @@ func CreateCustomerContact(ctx context.Context, actor *user_model.User, customer
 		return nil
 	})
 	if err != nil && insertAttempted {
-		if taken, checkErr := odm_model.CustomerContactEmailExists(ctx, customerID, input.Email, 0); checkErr == nil && taken {
+		if taken, checkErr := odm_model.CustomerContactEmailExists(ctx, input.Email, 0); checkErr == nil && taken {
 			return nil, customerContactEmailTaken()
 		}
 	}
@@ -166,7 +167,7 @@ func UpdateCustomerContact(ctx context.Context, actor *user_model.User, customer
 		if err != nil {
 			return err
 		}
-		taken, err := odm_model.CustomerContactEmailExists(ctx, customerID, input.Email, contactID)
+		taken, err := odm_model.CustomerContactEmailExists(ctx, input.Email, contactID)
 		if err != nil {
 			return err
 		}
@@ -188,7 +189,7 @@ func UpdateCustomerContact(ctx context.Context, actor *user_model.User, customer
 		return err
 	})
 	if err != nil && updateAttempted {
-		if taken, checkErr := odm_model.CustomerContactEmailExists(ctx, customerID, input.Email, contactID); checkErr == nil && taken {
+		if taken, checkErr := odm_model.CustomerContactEmailExists(ctx, input.Email, contactID); checkErr == nil && taken {
 			return customerContactEmailTaken()
 		}
 	}
@@ -232,6 +233,13 @@ func DeleteCustomerContact(ctx context.Context, actor *user_model.User, customer
 		contact, err := odm_model.GetCustomerContact(ctx, customerID, contactID)
 		if err != nil {
 			return err
+		}
+		used, err := mail_model.ContactHasMatchedMail(ctx, contactID)
+		if err != nil {
+			return err
+		}
+		if used {
+			return fmt.Errorf("该联系人已匹配邮件，不能删除")
 		}
 		if _, err := db.GetEngine(ctx).ID(contactID).Delete(new(odm_model.CustomerContact)); err != nil {
 			return err

@@ -181,6 +181,7 @@ func ApplyRoleDefaultMenus(ctx context.Context, doer *user_model.User) (*RoleDef
 // record to someone else. By default only highRiskButtonRoles get them; every
 // other button goes to each built-in role that holds the button's page.
 var highRiskButtonPerms = map[string]bool{
+	"odm:mail:contact-match":      true,
 	"odm:lead:delete":             true,
 	"odm:task:release":            true,
 	"odm:customer:owner-change":   true,

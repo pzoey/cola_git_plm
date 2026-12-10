@@ -41,4 +41,5 @@
 			<p><a href="{{AppSubUrl}}/user/settings/mail/messages/{{$m.ID}}/attachments/{{.ID}}">{{.Name}}</a> · {{.Size}} 字节{{if .IsInline}} · 内嵌附件{{end}}</p>
 		{{else}}<p class="help">无附件。</p>{{end}}
 	</section>
+{{if .MailBusiness}}{{template "user/settings/mail_relations" .}}{{end}}
 </article>
