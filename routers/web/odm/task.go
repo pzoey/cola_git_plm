@@ -284,9 +284,17 @@ func loadTaskFormOptions(ctx *context.Context) error {
 		return err
 	}
 
+	// Product links of the opportunities already filtered by the data scope
+	// (T33 ORG-03), instead of a separate team-membership SQL.
 	links := make([]*odm_model.ProjectProduct, 0)
-	if err := db.GetEngine(ctx).Where("project_id IN (SELECT pt.project_id FROM odm_project_team pt INNER JOIN odm_project_team_member pm ON pm.project_team_id = pt.id WHERE pm.user_id = ?)", ctx.Doer.ID).Find(&links); err != nil {
-		return err
+	if len(projects) > 0 {
+		projectIDs := make([]int64, 0, len(projects))
+		for _, project := range projects {
+			projectIDs = append(projectIDs, project.ID)
+		}
+		if err := db.GetEngine(ctx).In("project_id", projectIDs).Find(&links); err != nil {
+			return err
+		}
 	}
 	productProjects := map[int64][]int64{}
 	for _, link := range links {

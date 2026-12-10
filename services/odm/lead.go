@@ -623,7 +623,7 @@ func CanAddLeadFollowup(ctx context.Context, doer *user_model.User, lead *odm_mo
 	if err != nil || owner {
 		return owner, err
 	}
-	return projectTeamCanRead(ctx, doer, lead.ProjectID)
+	return isProjectTeamMember(ctx, doer, lead.ProjectID)
 }
 
 // AppendLeadFollowup stores only the note, author and time.

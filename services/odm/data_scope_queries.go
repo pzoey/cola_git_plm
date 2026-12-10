@@ -21,7 +21,6 @@ func ListLeadsForUser(ctx context.Context, doer *user_model.User, opts odm_model
 		return nil, 0, err
 	}
 	opts.Scope = scope
-	opts.UserID = 0
 	return odm_model.ListLeads(ctx, opts)
 }
 

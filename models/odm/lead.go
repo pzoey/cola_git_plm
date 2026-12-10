@@ -184,19 +184,14 @@ type LeadListOptions struct {
 	RequirementID int64
 	ProjectID     int64
 	OwnerID       int64
-	UserID        int64
 	// Scope is the unified data permission condition built by
-	// services/odm.DataScopeCond. When it is set, UserID no longer restricts
-	// the query: the scope already contains the caller's identity.
+	// services/odm.DataScopeCond (T33 ORG-03: the former UserID team filter
+	// was removed; reads go through the configured scope only).
 	Scope    builder.Cond
 	Page     int
 	PageSize int
 	// ListSpec is the column header filter and sort of the list page.
 	ListSpec
-}
-
-func leadVisibilitySQL() string {
-	return "(owner_id = ? OR created_by = ? OR (project_id > 0 AND project_id IN (SELECT pt.project_id FROM odm_project_team pt INNER JOIN odm_project_team_member pm ON pm.project_team_id = pt.id WHERE pm.user_id = ?)))"
 }
 
 func applyLeadListFilters(countQuery, listQuery db.Engine, opts LeadListOptions) (db.Engine, db.Engine) {
@@ -230,11 +225,6 @@ func applyLeadListFilters(countQuery, listQuery db.Engine, opts LeadListOptions)
 	if opts.OwnerID > 0 {
 		countQuery = countQuery.Where("owner_id = ?", opts.OwnerID)
 		listQuery = listQuery.Where("owner_id = ?", opts.OwnerID)
-	}
-	if opts.UserID > 0 {
-		visibility := leadVisibilitySQL()
-		countQuery = countQuery.Where(visibility, opts.UserID, opts.UserID, opts.UserID)
-		listQuery = listQuery.Where(visibility, opts.UserID, opts.UserID, opts.UserID)
 	}
 	if opts.Scope != nil {
 		countQuery = countQuery.Where(opts.Scope)

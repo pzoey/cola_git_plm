@@ -55,8 +55,41 @@ var defaultDataRightVisibility = map[string]string{
 	"project_task":    odm_model.DataVisibilityTeam,
 	"product":         odm_model.DataVisibilityAll,
 	"product_version": odm_model.DataVisibilityTeam,
-	"material":        odm_model.DataVisibilityAll,
-	"supplier":        odm_model.DataVisibilityDepartment,
+	// material and supplier are base data (T33 D4): always visible, no seed.
+}
+
+// DataVisibilityChoice is one selectable scope on the data right page.
+type DataVisibilityChoice struct {
+	Value string
+	Name  string
+}
+
+// SupportedDataVisibilities lists the scopes an object can really apply:
+// management and all always, team and department only when the object has
+// that relation. Base data has no selectable scope (T33 D4).
+func SupportedDataVisibilities(code string) []DataVisibilityChoice {
+	if IsBaseDataObject(code) {
+		return nil
+	}
+	rule := dataScopeRules[code]
+	choices := make([]DataVisibilityChoice, 0, 4)
+	for _, visibility := range odm_model.DataVisibilityOptions {
+		if (visibility == odm_model.DataVisibilityTeam && rule.Team == nil) ||
+			(visibility == odm_model.DataVisibilityDepartment && rule.Department == nil) {
+			continue
+		}
+		choices = append(choices, DataVisibilityChoice{Value: visibility, Name: odm_model.DataVisibilityName(visibility)})
+	}
+	return choices
+}
+
+func dataVisibilitySupported(code, visibility string) bool {
+	for _, choice := range SupportedDataVisibilities(code) {
+		if choice.Value == visibility {
+			return true
+		}
+	}
+	return false
 }
 
 // DataRightConfigView is one row of the admin data right page. Sub objects show
@@ -76,6 +109,11 @@ type DataRightConfigView struct {
 	Visibility     string
 	VisibilityName string
 	Enabled        bool
+
+	// BaseData rows are fixed to all users and show no form (T33 D4).
+	BaseData bool
+	// Choices are the scopes the object supports.
+	Choices []DataVisibilityChoice
 
 	UpdatedBy     int64
 	UpdatedByName string
@@ -138,6 +176,10 @@ func ListDataRightConfigs(ctx context.Context) (*DataRightConfigPage, error) {
 		switch object.ObjectType {
 		case odm_model.BusinessObjectTypeMain:
 			applyDataRightConfig(view, configByCode[object.Code], names)
+			view.BaseData, view.Choices = IsBaseDataObject(object.Code), SupportedDataVisibilities(object.Code)
+			if view.BaseData {
+				view.Visibility, view.VisibilityName = odm_model.DataVisibilityAll, "全员可见（基础资料）"
+			}
 			page.Main = append(page.Main, view)
 		case odm_model.BusinessObjectTypeSub:
 			// A sub object never owns a row: it always shows the main object's
@@ -146,6 +188,9 @@ func ListDataRightConfigs(ctx context.Context) (*DataRightConfigPage, error) {
 			if parent := object.ParentObjectCode; parent != "" {
 				view.ConfigObjectCode = parent
 				applyDataRightConfig(view, configByCode[parent], names)
+				if IsBaseDataObject(parent) {
+					view.BaseData, view.Visibility, view.VisibilityName, view.Enabled = true, odm_model.DataVisibilityAll, "全员可见（基础资料）", true
+				}
 			}
 			page.Sub = append(page.Sub, view)
 		}
@@ -217,6 +262,12 @@ func UpdateDataRightConfig(ctx context.Context, actor *user_model.User, id int64
 		}
 		if object.ObjectType != odm_model.BusinessObjectTypeMain || !object.Registered {
 			return fmt.Errorf("只能配置已注册的主业务对象: %w", util.ErrInvalidArgument)
+		}
+		if IsBaseDataObject(config.ObjectCode) {
+			return fmt.Errorf("物料、供应商等基础资料固定全员可见，不提供可选范围: %w", util.ErrInvalidArgument)
+		}
+		if !dataVisibilitySupported(config.ObjectCode, visibility) {
+			return fmt.Errorf("该业务对象没有对应的团队或部门归属，不支持所选可见范围: %w", util.ErrInvalidArgument)
 		}
 
 		before := map[string]any{"visibility": config.Visibility, "enabled": config.Enabled}

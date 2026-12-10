@@ -300,23 +300,9 @@ func ListProjects(ctx context.Context, keyword, status, stage string, page, page
 	return projects, total, nil
 }
 
-// ListProjectsForUser applies membership filtering before pagination and counting.
-func ListProjectsForUser(ctx context.Context, userID int64, keyword, status, stage string, page, pageSize int, customerIDs ...int64) ([]*Project, int64, error) {
-	if userID <= 0 {
-		return []*Project{}, 0, nil
-	}
-	return ListProjectsScoped(ctx, ProjectTeamScopeCond(userID), keyword, status, stage, page, pageSize, customerIDs...)
-}
-
-// ProjectTeamScopeCond is the legacy team-visible condition of a user. New
-// callers should use services/odm.DataScopeCond and pass the result to the
-// Scoped query helpers.
-func ProjectTeamScopeCond(userID int64) builder.Cond {
-	return builder.In("id", builder.Select("odm_project_team.project_id").
-		From("odm_project_team").
-		InnerJoin("odm_project_team_member", "odm_project_team_member.project_team_id = odm_project_team.id").
-		Where(builder.Eq{"odm_project_team_member.user_id": userID}))
-}
+// T33 ORG-03: the team-only helpers (ListProjectsForUser, ProjectTeamScopeCond,
+// CountProjectsForUser, SumOrdersForUser, ListRecentProjectLogsForUser) were
+// removed; callers pass services/odm.DataScopeCond to the Scoped helpers.
 
 // ListProjectsScoped lists projects with the caller's data permission
 // condition applied before counting and paging. A nil scope means unrestricted.
@@ -367,14 +353,6 @@ func ListProjectsWithSpec(ctx context.Context, scope builder.Cond, keyword, stat
 	return projects, total, err
 }
 
-// CountProjectsForUser counts only current team-visible projects.
-func CountProjectsForUser(ctx context.Context, userID int64, status string) (int64, error) {
-	if userID <= 0 {
-		return 0, nil
-	}
-	return CountProjectsScoped(ctx, ProjectTeamScopeCond(userID), status)
-}
-
 // CountProjectsScoped is the dashboard/statistic entry that respects the
 // caller's data permission scope.
 func CountProjectsScoped(ctx context.Context, scope builder.Cond, status string) (int64, error) {
@@ -386,14 +364,6 @@ func CountProjectsScoped(ctx context.Context, scope builder.Cond, status string)
 		q = q.And("project_status = ?", status)
 	}
 	return q.Count(new(Project))
-}
-
-// SumOrdersForUser excludes orders from projects outside the current team.
-func SumOrdersForUser(ctx context.Context, userID int64) (int64, int64, error) {
-	if userID <= 0 {
-		return 0, 0, nil
-	}
-	return SumOrdersScoped(ctx, ProjectTeamScopeCond(userID))
 }
 
 // SumOrdersScoped sums orders whose project is inside the caller's scope.
@@ -409,15 +379,6 @@ func SumOrdersScoped(ctx context.Context, projectScope builder.Cond) (int64, int
 	}
 	_, err := q.Get(t)
 	return t.Count, t.Amount, err
-}
-
-// ListRecentProjectLogsForUser prevents dashboard log disclosure.
-func ListRecentProjectLogsForUser(ctx context.Context, userID int64, limit int) ([]*ProjectLog, error) {
-	logs := make([]*ProjectLog, 0)
-	if userID <= 0 {
-		return logs, nil
-	}
-	return ListRecentProjectLogsScoped(ctx, ProjectTeamScopeCond(userID), limit)
 }
 
 // ListRecentProjectLogsScoped lists recent logs of projects inside the scope.

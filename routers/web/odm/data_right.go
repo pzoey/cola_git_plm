@@ -27,7 +27,6 @@ func AdminDataRightList(ctx *context.Context) {
 	ctx.Data["Title"] = "数据权限配置"
 	ctx.Data["MainObjects"] = page.Main
 	ctx.Data["SubObjects"] = page.Sub
-	ctx.Data["Visibilities"] = dataVisibilityOptions()
 	ctx.Data["PageIsAdminODMDataRights"] = true
 
 	ctx.HTML(http.StatusOK, tplAdminDataRightList)
@@ -47,24 +46,11 @@ func AdminDataRightSave(ctx *context.Context) {
 	enabled := ctx.FormBool("enabled")
 
 	if err := odm_service.UpdateDataRightConfig(ctx, ctx.Doer, id, visibility, enabled); err != nil {
-		ctx.Flash.Error(err.Error(), true)
+		ctx.Flash.Error(err.Error())
 		ctx.Redirect(setting.AppSubURL + "/-/admin/odm/data-rights")
 		return
 	}
 
 	ctx.Flash.Success("数据权限配置已保存")
 	ctx.Redirect(setting.AppSubURL + "/-/admin/odm/data-rights")
-}
-
-type dataVisibilityOption struct {
-	Value string
-	Name  string
-}
-
-func dataVisibilityOptions() []dataVisibilityOption {
-	options := make([]dataVisibilityOption, 0, 4)
-	for _, visibility := range odm_service.DataVisibilityOptions() {
-		options = append(options, dataVisibilityOption{Value: visibility, Name: odm_service.DataVisibilityName(visibility)})
-	}
-	return options
 }

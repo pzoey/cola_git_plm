@@ -116,7 +116,7 @@ func ensureLeadProductProject(ctx context.Context, doer *user_model.User, projec
 		return err
 	}
 	if !scope.SystemAdmin {
-		ok, err := projectTeamCanRead(ctx, doer, projectID)
+		ok, err := isProjectTeamMember(ctx, doer, projectID)
 		if err != nil {
 			return err
 		}

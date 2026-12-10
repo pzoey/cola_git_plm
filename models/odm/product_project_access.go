@@ -63,6 +63,19 @@ func ProductsForProjectUsers(users *builder.Builder) builder.Cond {
 	return productProjectScope(builder.In("odm_project_team_member.user_id", users), builder.In("created_by", users))
 }
 
+// ProductsForOpportunityOwners is the ownership of products (T33 ORG-03): a
+// product belongs to the owner of the opportunity of its approved lead, or to
+// its creator while it has none.
+func ProductsForOpportunityOwners(users *builder.Builder) builder.Cond {
+	owned := builder.Select("odm_lead.product_id").From("odm_lead").
+		InnerJoin("odm_project", "odm_project.id = odm_lead.project_id").
+		Where(builder.And(productLeadLinks(), builder.In("odm_project.owner_id", users)))
+	return builder.Or(
+		builder.In("id", owned),
+		builder.And(builder.NotIn("id", productsWithProject()), builder.In("created_by", users)),
+	)
+}
+
 // ListProductProjectAccessUserIDs returns the business identities for the
 // technical Git mapping. Inactive account filtering is done by the caller.
 func ListProductProjectAccessUserIDs(ctx context.Context, product *Product) ([]int64, error) {

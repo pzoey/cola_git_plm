@@ -11,7 +11,7 @@
 
 	<div class="ui attached segment">
 		<div style="margin-bottom:16px;color:var(--color-text-light-2);">
-			数据可见范围是互斥的访问策略，不是用户等级：管理层可见、团队成员可见、部门可见、全员可见。系统管理员始终拥有完整访问权限。修改立即生效；子业务对象不单独配置，始终继承所属主对象的可见范围。
+			数据可见范围是互斥的访问策略，不是用户等级：管理层可见、团队成员可见、部门可见、全员可见。系统管理员始终拥有完整访问权限。修改立即生效；子业务对象不单独配置，始终继承所属主对象的可见范围。每个对象只列出它实际支持的范围：没有团队关系的不提供「团队成员可见」，没有归属人的不提供「部门可见」；物料、供应商、分类等基础资料固定全员可见。
 		</div>
 
 		<table class="ui celled table">
@@ -34,13 +34,15 @@
 						<div class="tw-text-secondary" style="font-size:12px;">{{.ObjectCode}}</div>
 					</td>
 					<td><span class="ui basic label">主业务对象</span></td>
-					{{if gt .ID 0}}
+					{{if .BaseData}}
+					<td colspan="5"><span class="ui basic label">全员可见（基础资料）</span> <span class="tw-text-secondary">无归属人，不纳入上下级继承和组织共享，不提供可选范围</span></td>
+					{{else if gt .ID 0}}
 					<td colspan="5" style="padding:0;">
 						<form class="ui form" method="post" action="{{AppSubUrl}}/-/admin/odm/data-rights/{{.ID}}">
 							<div class="flex-text-block" style="gap:10px;padding:8px;flex-wrap:wrap;">
 								<select name="visibility" class="ui dropdown" style="min-width:150px;">
 									{{$selected := .Visibility}}
-									{{range $.Visibilities}}
+									{{range .Choices}}
 									<option value="{{.Value}}" {{if eq .Value $selected}}selected{{end}}>{{.Name}}</option>
 									{{end}}
 								</select>

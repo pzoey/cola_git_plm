@@ -118,37 +118,9 @@ func IsProductRepository(ctx context.Context, repoID int64) (bool, error) {
 	return product != nil, nil
 }
 
-// UserCanReadProduct checks the opportunity-team boundary, not the legacy mapping.
-func UserCanReadProduct(ctx context.Context, userID, productID int64) (bool, error) {
-	if userID <= 0 || productID <= 0 {
-		return false, nil
-	}
-	return db.GetEngine(ctx).ID(productID).Where(ProductProjectScope(userID)).Exist(new(Product))
-}
-
-// UserCanReadProductVersion applies the same business boundary to all schemes.
-func UserCanReadProductVersion(ctx context.Context, userID, versionID int64) (bool, error) {
-	if userID <= 0 || versionID <= 0 {
-		return false, nil
-	}
-	products := builder.Select("id").From("odm_product").Where(ProductProjectScope(userID))
-	return db.GetEngine(ctx).ID(versionID).In("product_id", products).Exist(new(ProductVersion))
-}
-
-// ListProducts returns filtered and paginated products visible to the user.
-func ListProducts(
-	ctx context.Context,
-	userID int64,
-	keyword string,
-	page int,
-	pageSize int,
-	sortOrder string,
-) ([]*Product, int64, error) {
-	if userID <= 0 {
-		return []*Product{}, 0, nil
-	}
-	return ListProductsScoped(ctx, ProductProjectScope(userID), keyword, page, pageSize, sortOrder)
-}
+// T33 ORG-03: UserCanReadProduct, UserCanReadProductVersion, ListProducts and
+// CountReadableProducts were team-only read checks without callers; reads go
+// through services/odm.DataScopeCond and the Scoped helpers.
 
 // ListProductsScoped lists products with the caller's data permission
 // condition. A nil scope means unrestricted.
@@ -287,14 +259,6 @@ func ListDerivedProducts(
 	}
 
 	return products, nil
-}
-
-// CountReadableProducts counts products visible to the user, optionally filtered by status.
-func CountReadableProducts(ctx context.Context, userID int64, status string) (int64, error) {
-	if userID <= 0 {
-		return 0, nil
-	}
-	return CountProductsScoped(ctx, ProductProjectScope(userID), status)
 }
 
 // CountProductsScoped counts products inside the caller's data permission

@@ -11,6 +11,7 @@ import (
 	"sort"
 	"strings"
 
+	mail_model "gitea.dev/models/mail"
 	odm_model "gitea.dev/models/odm"
 	user_model "gitea.dev/models/user"
 )
@@ -46,6 +47,11 @@ type BusinessObjectDefinition struct {
 
 	// Model is an instance of the Go model, used to derive model and table names.
 	Model any
+
+	// Ownership declares who owns the rows (T33 ORG-03); set by
+	// SetBusinessObjectOwnership for main objects. Sub objects follow their
+	// main object.
+	Ownership *BusinessObjectOwnership
 
 	ModelName string
 	TableName string
@@ -217,6 +223,8 @@ func ValidateBusinessObjectRegistry() error {
 		}
 	}
 
+	errs = append(errs, validateBusinessObjectOwnerships(byCode)...)
+
 	if len(errs) == 0 {
 		return nil
 	}
@@ -290,6 +298,7 @@ func init() {
 	registerMainObject("digital_employee", "数字员工", "AI 数字员工及其交互记录的业务主体", new(odm_model.DigitalEmployee), 210, "")
 	registerMainObject("department", "部门", "组织架构中的部门", new(odm_model.Department), 220, "")
 	registerMainObject("organization_employee", "组织员工", "组织架构中的员工档案", new(odm_model.OrganizationEmployee), 230, "")
+	registerMainObject("mail_message", "邮件", "用户邮箱中的邮件，归属邮箱所有者", new(mail_model.Message), 240, "")
 
 	// 子业务对象必须声明所属主对象，数据权限随主对象。
 	registerSubObject("customer_team_member", "客户团队成员", "客户团队成员关系", new(odm_model.CustomerTeamMember), 310, "customer")
@@ -364,6 +373,11 @@ func init() {
 	} {
 		SetBusinessObjectCapability(code, false, true)
 	}
+}
+
+// Ownership declarations (T33 ORG-03) run after every object is registered.
+func init() {
+	declareBusinessObjectOwnerships()
 }
 
 // SetBusinessObjectCapability declares the approval and change history support of

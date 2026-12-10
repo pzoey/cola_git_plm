@@ -80,7 +80,7 @@ var dataScopeRules = map[string]dataScopeRule{
 		Team: func(_ context.Context, env *dataScopeEnv) (builder.Cond, error) {
 			return customerTeamCond(env.userID), nil
 		},
-		Department: unassignedOrDepartmentUsersRule("owner_id"),
+		Department: ownerDepartmentRule("customer"),
 	},
 	"brand": {
 		Team: func(_ context.Context, env *dataScopeEnv) (builder.Cond, error) {
@@ -98,23 +98,23 @@ var dataScopeRules = map[string]dataScopeRule{
 		Team: func(_ context.Context, env *dataScopeEnv) (builder.Cond, error) {
 			return projectTeamCond(env.userID), nil
 		},
-		Department: unassignedOrDepartmentUsersRule("owner_id"),
+		Department: ownerDepartmentRule("project"),
 	},
 	"lead": {
 		Team:       func(_ context.Context, env *dataScopeEnv) (builder.Cond, error) { return leadTeamCond(env.userID), nil },
-		Department: unassignedOrDepartmentUsersRule("owner_id"),
+		Department: ownerDepartmentRule("lead"),
 	},
 	"requirement": {
 		Team: func(_ context.Context, env *dataScopeEnv) (builder.Cond, error) {
 			return requirementTeamCond(env.userID), nil
 		},
-		Department: unassignedOrDepartmentUsersRule("owner_id"),
+		Department: ownerDepartmentRule("requirement"),
 	},
 	"project_task": {
 		Team: func(_ context.Context, env *dataScopeEnv) (builder.Cond, error) {
 			return projectTaskTeamCond(env.userID), nil
 		},
-		Department: unassignedOrDepartmentUsersRule("assignee_id"),
+		Department: ownerDepartmentRule("project_task"),
 	},
 	"product":         productDataScopeRule("product"),
 	"product_version": productDataScopeRule("product_version"),
@@ -122,11 +122,11 @@ var dataScopeRules = map[string]dataScopeRule{
 	"product_release": productDataScopeRule("product_release"),
 	"commit_workspace": {
 		Team:       productDataScopeRule("commit_workspace").Team,
-		Department: unassignedOrDepartmentUsersRule("owner_user_id"),
+		Department: ownerDepartmentRule("commit_workspace"),
 	},
 	"material_inquiry": {
 		// 询价没有独立团队关系，团队范围保持不支持；部门范围按发起人的部门归属判断。
-		Department: unassignedOrDepartmentUsersRule("created_by"),
+		Department: ownerDepartmentRule("material_inquiry"),
 	},
 }
 
@@ -239,6 +239,14 @@ func ResolveDataScope(ctx context.Context, doer *user_model.User, objectCode str
 		scope.Inherited = true
 	}
 	scope.ConfigObjectCode = configCode
+
+	// T33 D4: owner-less master data (material, supplier, category) is always
+	// visible to everyone; a stored configuration is ignored.
+	if IsBaseDataObject(configCode) {
+		scope.Unrestricted = true
+		scope.Source = "基础资料全员可见"
+		return scope, nil
+	}
 
 	config, err := odm_model.GetDataRightConfigByObjectCode(ctx, configCode)
 	if err != nil {
@@ -515,14 +523,6 @@ func unassignedOrDepartmentUsers(ctx context.Context, env *dataScopeEnv, column 
 		return nil, err
 	}
 	return builder.Or(builder.Eq{column: 0}, inDepartments), nil
-}
-
-// unassignedOrDepartmentUsersRule adapts unassignedOrDepartmentUsers to the
-// rule table shape.
-func unassignedOrDepartmentUsersRule(column string) func(ctx context.Context, env *dataScopeEnv) (builder.Cond, error) {
-	return func(ctx context.Context, env *dataScopeEnv) (builder.Cond, error) {
-		return unassignedOrDepartmentUsers(ctx, env, column)
-	}
 }
 
 // customerTeamCustomerIDsCond selects the customer IDs of the teams the user

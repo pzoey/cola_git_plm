@@ -12,10 +12,11 @@ import (
 	user_model "gitea.dev/models/user"
 )
 
-// projectTeamCanRead is the team-level primitive kept for the registered
-// "project_team" resolver. The resolver must not call CanReadProject, because
-// CanReadProject already goes through the configured scope and would recurse.
-func projectTeamCanRead(ctx context.Context, doer *user_model.User, projectID int64) (bool, error) {
+// isProjectTeamMember is a WRITE rule (T33 ORG-03): adding a lead followup
+// and binding a product on a lead require membership of the opportunity team.
+// It is not a read check; reads use CanReadData / DataScopeCond, so inherited
+// or shared read access never widens these writes.
+func isProjectTeamMember(ctx context.Context, doer *user_model.User, projectID int64) (bool, error) {
 	if doer == nil || doer.ID <= 0 || projectID <= 0 {
 		return false, nil
 	}

@@ -851,7 +851,9 @@ func ListProjectTasks(
 	if opts.DataScope != nil {
 		cond = cond.And(opts.DataScope)
 	} else {
-		cond = cond.And(odm_model.ProjectTeamScopeCond(opts.UserID))
+		// Callers without a resolved scope get the project_task team rule of
+		// the unified data scope (T33 ORG-03), never a separate team SQL.
+		cond = cond.And(projectTaskTeamCond(opts.UserID))
 	}
 	if opts.ListSpec.Filter != nil {
 		cond = cond.And(opts.ListSpec.Filter)
