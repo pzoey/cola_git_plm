@@ -75,11 +75,13 @@ export function initODMMailWorkspace() {
     if (!(submitter instanceof HTMLButtonElement) || submitter.disabled) return;
     const action = submitter.value;
     if (action !== 'translate' && action !== 'summarize') return;
+    // Named controls called "action" shadow the form.action property.
+    const url = form.getAttribute('action');
     const notice = form.querySelector<HTMLElement>('[data-mail-ai-status]');
     const preview = form.querySelector<HTMLElement>('[data-mail-ai-result]');
     const title = form.querySelector<HTMLElement>('[data-mail-ai-title]');
     const text = form.querySelector<HTMLElement>('[data-mail-ai-text]');
-    if (!notice || !preview || !title || !text) return;
+    if (!url || !notice || !preview || !title || !text) return;
     const buttons = form.querySelectorAll<HTMLButtonElement>('button[name="action"]');
     const data = new FormData(form);
     data.set('action', action);
@@ -90,7 +92,7 @@ export function initODMMailWorkspace() {
     text.textContent = '';
     notice.textContent = translating ? '正在翻译…' : '正在生成摘要…';
     try {
-      const resp = await POST(form.action, {headers: {Accept: 'application/json'}, data, cache: 'no-store', redirect: 'error'});
+      const resp = await POST(url, {headers: {Accept: 'application/json'}, data, cache: 'no-store', redirect: 'error'});
       const result = await resp.json() as {text?: string, truncated?: boolean, message?: string, errorMessage?: string};
       if (!form.isConnected) return;
       if (!resp.ok || typeof result.text !== 'string' || !result.text.trim()) {
