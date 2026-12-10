@@ -5,7 +5,7 @@
 		{{if .MailSettingsPartial}}
 			<button type="button" class="ui small basic icon button" data-mail-settings-close aria-label="关闭">{{svg "octicon-x" 16}}</button>
 		{{else}}
-			<a class="ui small basic button" href="{{if .MailReturnURL}}{{.MailReturnURL}}{{else}}{{AppSubUrl}}/user/settings/mail{{end}}">返回邮件工作台</a>
+			<a class="ui small basic button" href="{{.MailSettingsBackURL}}">返回邮件工作台</a>
 		{{end}}
 	</header>
 	<div class="odm-mail-dialog-body">
@@ -15,7 +15,7 @@
 			{{template "user/settings/mail_account_form" .}}
 		{{else}}
 			<div class="odm-mail-settings-accounts">
-				{{range .MailAccounts}}
+				{{range .MailAccountSettingsRows}}
 					<div class="odm-mail-account">
 						<div class="odm-mail-settings-account-info">
 							<strong>{{.Name}}</strong>
@@ -32,7 +32,7 @@
 									<button class="ui small basic button" type="submit">立即收取</button>
 								</form>
 							{{end}}
-							<a class="ui small button" data-mail-settings-nav href="{{$.MailAccountsURL}}{{if $.MailReturnURL}}&amp;{{else}}?{{end}}id={{.ID}}" aria-label="配置 {{.Name}}">配置</a>
+							<a class="ui small button" data-mail-settings-nav href="{{.ConfigureURL}}" aria-label="配置 {{.Name}}">配置</a>
 						</div>
 					</div>
 				{{else}}

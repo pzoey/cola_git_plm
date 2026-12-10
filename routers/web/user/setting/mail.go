@@ -51,9 +51,20 @@ func mailAccountsURL(ctx *context.Context) string {
 	return dest
 }
 
+type mailAccountSettingsRow struct {
+	*mail_model.Account
+	ConfigureURL string
+}
+
 func mailRenderAccounts(ctx *context.Context, account *mail_model.Account, status int) {
 	mailData(ctx, "邮箱设置")
-	ctx.Data["MailReturnURL"] = mailReturnURL(ctx)
+	returnURL := mailReturnURL(ctx)
+	ctx.Data["MailReturnURL"] = returnURL
+	backURL := returnURL
+	if backURL == "" {
+		backURL = mailURL("")
+	}
+	ctx.Data["MailSettingsBackURL"] = backURL
 	ctx.Data["PageIsSettingsMailAccounts"] = true
 	accountsURL := mailAccountsURL(ctx)
 	ctx.Data["MailAccountsURL"] = accountsURL
@@ -65,7 +76,14 @@ func mailRenderAccounts(ctx *context.Context, account *mail_model.Account, statu
 			ctx.HTTPError(http.StatusInternalServerError, "读取邮箱设置失败")
 			return
 		}
-		ctx.Data["MailAccounts"] = accounts
+		rows := make([]mailAccountSettingsRow, 0, len(accounts))
+		for _, a := range accounts {
+			rows = append(rows, mailAccountSettingsRow{
+				Account:      a,
+				ConfigureURL: mailURLWithParam(accountsURL, "id", strconv.FormatInt(a.ID, 10)),
+			})
+		}
+		ctx.Data["MailAccountSettingsRows"] = rows
 	}
 	page := templates.TplName("user/settings/mail_accounts")
 	if ctx.Req.Header.Get(mailWorkspaceHeader) == "1" {
