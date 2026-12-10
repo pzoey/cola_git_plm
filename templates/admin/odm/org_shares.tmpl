@@ -20,7 +20,7 @@
 							<td>{{.TargetName}}</td>
 							<td>{{range $i, $name := .ObjectNames}}{{if $i}}、{{end}}{{$name}}{{end}}</td>
 							<td><span class="ui tiny {{if .Enabled}}green{{else}}grey{{end}} basic label">{{if .Enabled}}启用{{else}}停用{{end}}</span></td>
-							<td>{{.UpdatedName}}<div class="odm-org-share-muted">{{DateUtils.FullTime .UpdatedAt}}</div></td>
+							<td>{{.UpdatedName}}<div class="odm-org-share-muted">{{.UpdatedAt.Format "2006-01-02 15:04"}}</div></td>
 							{{if $.OrgShareCanManage}}
 							<td class="odm-org-share-actions">
 								<button type="button" class="odm-grid-icon show-modal" data-modal="#org-share-edit-{{.ID}}" aria-label="编辑共享规则 {{.Name}}" title="编辑共享规则">{{svg "octicon-pencil" 16}}</button>
