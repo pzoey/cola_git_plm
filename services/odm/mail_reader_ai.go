@@ -179,6 +179,13 @@ func decodeMailReaderAI(raw []byte, maxRunes int) (string, string, error) {
 // mailAICompletionContent accepts only a single completed text result and
 // extracts numeric usage without retaining any provider content.
 func mailAICompletionContent(raw []byte) (string, string, bool) {
+	content, usage, issue := inspectMailAICompletion(raw)
+	return content, usage, issue == ""
+}
+
+// Explanations are fixed strings. No model text, unsupported status value or
+// decoder internals may leak into the privacy-limited mail AI audit log.
+func inspectMailAICompletion(raw []byte) (content, usage, issue string) {
 	var response struct {
 		Choices []struct {
 			FinishReason string `json:"finish_reason"`
@@ -190,26 +197,42 @@ func mailAICompletionContent(raw []byte) (string, string, bool) {
 		Usage json.RawMessage `json:"usage"`
 	}
 	if json.Unmarshal(raw, &response) != nil {
-		return "", "", false
+		return "", "", "上游返回无法解析"
 	}
-	usage := mailAIUsage(response.Usage)
+	usage = mailAIUsage(response.Usage)
 	if len(response.Choices) != 1 {
-		return "", usage, false
+		return "", usage, "上游未返回一条有效回复"
 	}
 	choice := response.Choices[0]
-	if len(choice.Message.ToolCalls) > 0 || (choice.FinishReason != "" && choice.FinishReason != "stop") {
-		return "", usage, false
+	if len(choice.Message.ToolCalls) > 0 {
+		return "", usage, "返回了意外的工具调用"
 	}
-	content := strings.TrimSpace(choice.Message.Content)
-	// Some compatible providers wrap JSON in a single Markdown fence.
-	if inner, ok := strings.CutPrefix(content, "```json"); ok {
-		plain, fenced := strings.CutSuffix(strings.TrimSpace(inner), "```")
+	switch choice.FinishReason {
+	case "", "stop":
+	case "length":
+		return "", usage, "模型输出达到长度上限"
+	case "content_filter":
+		return "", usage, "模型响应被上游内容筛选中止"
+	default:
+		return "", usage, "模型未正常结束"
+	}
+	content = strings.TrimSpace(choice.Message.Content)
+	if content == "" {
+		return "", usage, "模型没有返回正文"
+	}
+	// Compatible providers sometimes wrap a JSON object in a single fence.
+	if lower := strings.ToLower(content); strings.HasPrefix(lower, "```json") || strings.HasPrefix(lower, "```\n") || strings.HasPrefix(lower, "```\r\n") {
+		prefixLen := 3
+		if strings.HasPrefix(lower, "```json") {
+			prefixLen = len("```json")
+		}
+		plain, fenced := strings.CutSuffix(strings.TrimSpace(content[prefixLen:]), "```")
 		if !fenced {
-			return "", usage, false
+			return "", usage, "JSON 代码块未闭合"
 		}
 		content = strings.TrimSpace(plain)
 	}
-	return content, usage, true
+	return content, usage, ""
 }
 
 // Retain numeric usage in the standard shape for administrators' usage queries.
