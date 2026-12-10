@@ -6,6 +6,9 @@
 				<span class="odm-mail-mailbox">{{.MailFolderName}}</span>
 				{{if eq $m.Direction "in"}}<span class="ui mini label" data-mail-reader-unread{{if $m.IsRead}} hidden{{end}}>未读</span>{{end}}
 			</div>
+			{{if .MailReadOnly}}
+			<div class="odm-mail-actions"><span class="ui small basic label">{{svg "octicon-eye" 14}} 只读</span></div>
+			{{else}}
 			<div class="odm-mail-actions">
 				{{if .MailResumeReplyURL}}
 					<a class="ui small primary button" href="{{.MailResumeReplyURL}}" data-mail-compose>继续回复草稿</a>
@@ -18,6 +21,7 @@
 				<button type="button" class="ui small basic icon button" data-mail-more-open aria-label="更多操作" title="更多操作">{{svg "octicon-kebab-horizontal" 16}}</button>
 				{{template "user/settings/mail_more" .}}
 			</div>
+			{{end}}
 		</div>
 		<header class="odm-mail-head">
 			<h2 class="odm-mail-subject" id="mail-reader-heading" tabindex="-1">{{if $m.Subject}}{{$m.Subject}}{{else}}（无主题）{{end}}</h2>
@@ -44,7 +48,7 @@
 	<section class="odm-mail-reader-body" aria-label="邮件正文">
 		{{if $m.HTMLBody}}
 			<p class="help">外部图片已屏蔽，内嵌图片仅自己可见。</p>
-			<iframe class="odm-mail-frame" title="邮件 HTML 正文" sandbox="allow-same-origin" referrerpolicy="no-referrer" src="{{AppSubUrl}}/user/settings/mail/messages/{{$m.ID}}/html"></iframe>
+			<iframe class="odm-mail-frame" title="邮件 HTML 正文" sandbox="allow-same-origin" referrerpolicy="no-referrer" src="{{AppSubUrl}}/user/settings/mail/messages/{{$m.ID}}/html{{if $.MailReadOnly}}?mailbox={{$.MailFilter.MailboxUserID}}{{end}}"></iframe>
 			<details><summary>查看纯文本</summary><pre data-mail-plain-text>{{$m.TextBody}}</pre></details>
 		{{else}}<pre data-mail-plain-text>{{$m.TextBody}}</pre>{{end}}
 	</section>
@@ -52,7 +56,7 @@
 		<section class="odm-mail-reader-attachments" id="mail-reader-files" aria-label="邮件附件">
 			<h3>附件 <span class="ui mini label">{{len .MailAttachments}}</span></h3>
 			<div class="odm-mail-attachment-list">{{range .MailAttachments}}
-				<a class="odm-mail-attachment-chip" href="{{AppSubUrl}}/user/settings/mail/messages/{{$m.ID}}/attachments/{{.ID}}">
+				<a class="odm-mail-attachment-chip" href="{{AppSubUrl}}/user/settings/mail/messages/{{$m.ID}}/attachments/{{.ID}}{{if $.MailReadOnly}}?mailbox={{$.MailFilter.MailboxUserID}}{{end}}">
 					{{svg "octicon-paperclip" 17}} <span><strong>{{.Name}}</strong><small>{{FormatByteSize .Size}}{{if .IsInline}} · 内嵌附件{{end}}</small></span>
 				</a>
 			{{end}}</div>

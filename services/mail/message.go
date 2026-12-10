@@ -109,6 +109,10 @@ type ListOptions struct {
 	ProcessStatus          string
 	Unread, HasAttachments bool
 	Page                   int
+	// MailboxUserID is the mailbox browsed read-only by a superior (T33
+	// ORG-05); 0 is the viewer's own mailbox. Only the web workspace URLs use
+	// it; every query still takes the owner explicitly.
+	MailboxUserID int64
 }
 type MessageRow struct {
 	*mail_model.Message

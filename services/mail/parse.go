@@ -82,6 +82,17 @@ func Parse(raw []byte) (*Parsed, error) {
 // event handlers. CID images are rewritten to authenticated routes AFTER parsing,
 // then a second policy only allows this application's attachment path.
 func SafeHTML(body string, messageID int64, attachments []*mail_model.Attachment) template.HTML {
+	return SafeHTMLInMailbox(body, messageID, attachments, 0)
+}
+
+// SafeHTMLInMailbox is SafeHTML for a mailbox browsed read-only by a superior
+// (T33 ORG-05): inline image links carry the mailbox owner so the attachment
+// route checks the browse right instead of the viewer's own mailbox.
+func SafeHTMLInMailbox(body string, messageID int64, attachments []*mail_model.Attachment, mailboxUserID int64) template.HTML {
+	inlineQuery := "?inline=1"
+	if mailboxUserID > 0 {
+		inlineQuery += fmt.Sprintf("&mailbox=%d", mailboxUserID)
+	}
 	root, err := html.Parse(strings.NewReader(body))
 	if err != nil {
 		return ""
@@ -104,7 +115,7 @@ func SafeHTML(body string, messageID int64, attachments []*mail_model.Attachment
 			n.Attr = nil
 			if strings.HasPrefix(strings.ToLower(src), "cid:") {
 				if a := cids[strings.Trim(src[4:], "<>")]; a != nil {
-					n.Attr = []html.Attribute{{Key: "src", Val: fmt.Sprintf("%s/user/settings/mail/messages/%d/attachments/%d?inline=1", setting.AppSubURL, messageID, a.ID)}, {Key: "alt", Val: a.Name}}
+					n.Attr = []html.Attribute{{Key: "src", Val: fmt.Sprintf("%s/user/settings/mail/messages/%d/attachments/%d%s", setting.AppSubURL, messageID, a.ID, inlineQuery)}, {Key: "alt", Val: a.Name}}
 				}
 			}
 		}

@@ -196,13 +196,17 @@ func MailReceive(ctx *context.Context) {
 	ctx.Redirect(dest)
 }
 func MailHTML(ctx *context.Context) {
+	owner, readOnly, ok := mailboxOwner(ctx)
+	if !ok {
+		return
+	}
 	id := ctx.PathParamInt64("id")
-	m, err := mail_service.Message(ctx, ctx.Doer.ID, id)
+	m, err := mail_service.Message(ctx, owner, id)
 	if err != nil {
 		ctx.NotFound()
 		return
 	}
-	attachments, err := mail_service.Attachments(ctx, ctx.Doer.ID, id)
+	attachments, err := mail_service.Attachments(ctx, owner, id)
 	if err != nil {
 		ctx.HTTPError(http.StatusInternalServerError, "读取正文失败")
 		return
@@ -212,10 +216,14 @@ func MailHTML(ctx *context.Context) {
 	ctx.Resp.Header().Set("Content-Security-Policy", "default-src 'none'; img-src 'self'; base-uri 'none'; form-action 'none'; sandbox")
 	ctx.Resp.Header().Set("X-Content-Type-Options", "nosniff")
 	ctx.Resp.Header().Set("Referrer-Policy", "no-referrer")
-	_, _ = fmt.Fprint(ctx.Resp, "<!doctype html><html><head><meta charset=\"utf-8\"></head><body>", mail_service.SafeHTML(m.HTMLBody, id, attachments), "</body></html>")
+	_, _ = fmt.Fprint(ctx.Resp, "<!doctype html><html><head><meta charset=\"utf-8\"></head><body>", mailSafeHTML(m.HTMLBody, id, attachments, owner, readOnly), "</body></html>")
 }
 func MailDownload(ctx *context.Context) {
-	a, err := mail_service.Attachment(ctx, ctx.Doer.ID, ctx.PathParamInt64("id"), ctx.PathParamInt64("attachment_id"))
+	owner, _, ok := mailboxOwner(ctx)
+	if !ok {
+		return
+	}
+	a, err := mail_service.Attachment(ctx, owner, ctx.PathParamInt64("id"), ctx.PathParamInt64("attachment_id"))
 	if err != nil {
 		ctx.NotFound()
 		return

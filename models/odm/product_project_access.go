@@ -57,6 +57,18 @@ func ProductProjectScope(userID int64) builder.Cond {
 	return productProjectScope(builder.Eq{"odm_project_team_member.user_id": userID}, builder.Eq{"created_by": userID})
 }
 
+// ProductProjectScopeForUsers is ProductProjectScope for a set of users: the
+// viewer and the subordinates (T33 ORG-05).
+func ProductProjectScopeForUsers(userIDs []int64) builder.Cond {
+	if len(userIDs) == 0 {
+		return builder.Expr("1 = 0")
+	}
+	if len(userIDs) == 1 {
+		return ProductProjectScope(userIDs[0])
+	}
+	return productProjectScope(builder.In("odm_project_team_member.user_id", userIDs), builder.In("created_by", userIDs))
+}
+
 // ProductsForProjectUsers applies the department scope using project members,
 // not old product team members.
 func ProductsForProjectUsers(users *builder.Builder) builder.Cond {

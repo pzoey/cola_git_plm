@@ -1,5 +1,15 @@
 <div id="mail-workspace" data-mail-url="{{if .MailPageURL}}{{.MailPageURL}}{{else}}{{.MailCurrentURL}}{{end}}" data-mail-compose-url="{{.MailComposeURL}}" class="odm-mail-workspace{{if or .MailMessage .MailDraft}} odm-mail-workspace-reading{{end}}">
 	<aside class="odm-mail-workspace-accounts" aria-label="邮箱与文件夹">
+		{{if .MailMailboxes}}
+			<details class="odm-mail-account-menu odm-mail-mailbox-menu"{{if .MailReadOnly}} open{{end}}>
+				<summary>{{svg "octicon-people" 16}} 邮箱：{{if .MailReadOnly}}{{.MailBrowseOwnerName}}{{else}}我的邮箱{{end}}</summary>
+				<nav class="odm-mail-workspace-nav" aria-label="切换邮箱所有者">
+					{{range .MailMailboxes}}
+						<a href="{{.URL}}" data-mail-nav{{if .Current}} aria-current="true"{{end}}>{{.Name}}{{if .Shared}}<small>共享</small>{{else if ne .UserID $.SignedUserID}}<small>下属</small>{{end}}</a>
+					{{end}}
+				</nav>
+			</details>
+		{{end}}
 		<div class="odm-mail-folder-account">
 			<div class="odm-mail-folder-title">{{svg "octicon-mail" 16}} <strong>{{with .MailActiveAccount}}{{.Name}}{{else}}全部邮箱{{end}}</strong></div>
 			{{with .MailActiveAccount}}<span class="odm-mail-folder-address">{{.Address}}</span>{{end}}
@@ -22,7 +32,7 @@
 				</a>
 			{{end}}
 		</nav>
-		{{if eq .MailFilter.Direction "in"}}
+		{{if and (eq .MailFilter.Direction "in") (not .MailReadOnly)}}
 			{{range .MailAccounts}}
 				{{if and .IMAPEnabled (or (not $.MailFilter.AccountID) (eq $.MailFilter.AccountID .ID))}}
 					<form method="post" action="{{AppSubUrl}}/user/settings/mail/receive" class="ignore-dirty">
@@ -41,11 +51,13 @@
 	</aside>
 	<section class="odm-mail-workspace-list" aria-labelledby="mail-list-heading">
 		<div class="odm-mail-workspace-list-head">
+			{{if .MailReadOnly}}<p class="odm-mail-readonly-notice" role="note">{{svg "octicon-eye" 14}} 正在只读浏览 {{.MailBrowseOwnerName}} 的邮箱：不能回复、收取、整理、关联线索或使用 AI，草稿和 AI 结果不显示。</p>{{end}}
 			<header class="odm-mail-head">
 				<h2 id="mail-list-heading" tabindex="-1">{{.MailFolderName}}</h2>
 				{{if ne .MailFilter.Direction "draft"}}<span class="help">{{.MailTotal}} 封</span>{{end}}
 			</header>
 			<form method="get" action="{{AppSubUrl}}/user/settings/mail" class="ui form ignore-dirty" data-mail-search role="search">
+				{{if .MailReadOnly}}<input type="hidden" name="mailbox" value="{{.MailFilter.MailboxUserID}}">{{end}}
 				{{if .MailFilter.AccountID}}<input type="hidden" name="account_id" value="{{.MailFilter.AccountID}}">{{end}}
 				<input type="hidden" name="folder" value="{{.MailFilter.Direction}}">
 				{{if .MailFilter.Unread}}<input type="hidden" name="unread" value="true">{{end}}

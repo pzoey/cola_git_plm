@@ -1095,7 +1095,7 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 			m.Post("/messages/{id}/to-followup", user_setting.MailConversionRetired)
 			m.Get("/messages/{id}/html", user_setting.MailHTML)
 			m.Get("/messages/{id}/attachments/{attachment_id}", user_setting.MailDownload)
-		})
+		}, user_setting.MailMailboxGuard) // T33 ORG-05: another mailbox is read-only
 		m.Get("", user_setting.Profile)
 		m.Post("", user_setting.ProfilePost)
 		m.Post("/update_preferences", user_setting.UpdatePreferences)

@@ -76,6 +76,8 @@
 .odm-mail-reader-attachments p, .odm-mail-reader-actions { overflow-wrap: anywhere; }
 .odm-mail-workspace .odm-mail-frame { height: clamp(280px, 52dvh, 620px); }
 .odm-mail-notice { margin: 0 0 6px; color: var(--color-text-light); }
+.odm-mail-readonly-notice { display: flex; gap: 6px; align-items: flex-start; margin: 0 0 8px; padding: 6px 9px; border: 1px solid var(--color-warning-border); border-radius: var(--border-radius); background: var(--color-warning-bg); color: var(--color-warning-text); font-size: calc(12 * var(--odm-px, 1px)); }
+.odm-mail-mailbox-menu { margin-bottom: 8px; }
 @media (max-width: 880px) {
   .odm-mail-workspace { height: auto; min-height: 0; grid-template-columns: minmax(0, 1fr); }
   .odm-mail-workspace-accounts { flex-direction: row; flex-wrap: wrap; align-items: center; border-inline-end: 0; border-bottom: 1px solid var(--color-secondary); }

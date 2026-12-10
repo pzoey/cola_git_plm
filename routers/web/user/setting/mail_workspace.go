@@ -93,11 +93,15 @@ func mailWorkspaceOptions(ctx *context.Context) mail_service.ListOptions {
 		Unread:         folder == "in" && ctx.FormBool("unread"),
 		HasAttachments: folder != mailDraftFolder && ctx.FormBool("has_attachments"),
 		Page:           min(100000, max(1, ctx.FormInt("page"))),
+		MailboxUserID:  requestedMailbox(ctx),
 	}
 }
 
 func mailWorkspaceURL(opts mail_service.ListOptions, messageID int64) string {
 	query := url.Values{}
+	if opts.MailboxUserID > 0 {
+		query.Set(mailboxParam, strconv.FormatInt(opts.MailboxUserID, 10))
+	}
 	if opts.AccountID > 0 {
 		query.Set("account_id", strconv.FormatInt(opts.AccountID, 10))
 	}
@@ -138,13 +142,26 @@ func MailList(ctx *context.Context) {
 	mailData(ctx, "邮件")
 	ctx.Resp.Header().Add("Vary", mailWorkspaceHeader)
 	ctx.Resp.Header().Set("Cache-Control", "private, no-store")
-	accounts, err := mail_service.Accounts(ctx, ctx.Doer.ID)
+	owner, readOnly, ok := mailboxOwner(ctx)
+	if !ok {
+		return
+	}
+	accounts, err := mail_service.Accounts(ctx, owner)
 	if err != nil {
 		ctx.HTTPError(http.StatusInternalServerError, "读取邮箱失败")
 		return
 	}
 
 	opts := mailWorkspaceOptions(ctx)
+	if !readOnly {
+		opts.MailboxUserID = 0
+	} else if opts.Direction == mailDraftFolder {
+		// Drafts are private to their author (D6): never browsable.
+		ctx.NotFound()
+		return
+	}
+	ctx.Data["MailReadOnly"] = readOnly
+	publishMailboxes(ctx, owner)
 	messageID := ctx.FormInt64("message_id")
 	accountFound := opts.AccountID == 0
 	accountLinks := make([]mailWorkspaceAccount, 0, len(accounts))
@@ -169,7 +186,7 @@ func MailList(ctx *context.Context) {
 	if opts.Direction == mailDraftFolder {
 		messageID = 0
 	} else if messageID > 0 {
-		m, err := mail_service.Message(ctx, ctx.Doer.ID, messageID)
+		m, err := mail_service.Message(ctx, owner, messageID)
 		if errors.Is(err, mail_service.ErrNotFound) {
 			ctx.NotFound()
 			return
@@ -181,10 +198,10 @@ func MailList(ctx *context.Context) {
 		if !mail_service.FolderContains(m, opts.Direction) || (opts.AccountID > 0 && opts.AccountID != m.AccountID) {
 			// An old detail link or a hand-edited URL still opens the message in
 			// its actual account/folder, but only after ownership was checked.
-			ctx.Redirect(mailWorkspaceURL(mail_service.ListOptions{AccountID: m.AccountID, Direction: mail_service.PrimaryFolder(m)}, m.ID))
+			ctx.Redirect(mailWorkspaceURL(mail_service.ListOptions{AccountID: m.AccountID, Direction: mail_service.PrimaryFolder(m), MailboxUserID: opts.MailboxUserID}, m.ID))
 			return
 		}
-		attachments, err := mail_service.Attachments(ctx, ctx.Doer.ID, m.ID)
+		attachments, err := mail_service.Attachments(ctx, owner, m.ID)
 		if err != nil {
 			ctx.HTTPError(http.StatusInternalServerError, "读取邮件附件失败")
 			return
@@ -203,27 +220,32 @@ func MailList(ctx *context.Context) {
 			}
 		}
 		ctx.Data["MailSenderInitials"] = strings.ToUpper(mark)
-		if draftID := mail_service.LatestReplyDraft(ctx, m); draftID > 0 {
-			ctx.Data["MailResumeReplyURL"] = mailURLWithParam(mailURL("/compose?draft_id="+strconv.FormatInt(draftID, 10)), "return_to", mailWorkspaceURL(opts, m.ID))
+		if !readOnly {
+			if draftID := mail_service.LatestReplyDraft(ctx, m); draftID > 0 {
+				ctx.Data["MailResumeReplyURL"] = mailURLWithParam(mailURL("/compose?draft_id="+strconv.FormatInt(draftID, 10)), "return_to", mailWorkspaceURL(opts, m.ID))
+			}
 		}
 		ctx.Data["MailAttachments"] = attachments
-		if nav, _ := ctx.Data["MenuNav"].(*odm_service.Navigation); nav != nil &&
+		if nav, _ := ctx.Data["MenuNav"].(*odm_service.Navigation); !readOnly && nav != nil &&
 			nav.Can("mail") && nav.HasPerm("odm:mail:ai-read") && odm_service.MailReaderAIEnabled(ctx, ctx.Doer) {
 			ctx.Data["MailReaderAIEnabled"] = true
 			ctx.Data["MailReaderAIHasText"] = strings.TrimSpace(m.TextBody) != ""
 			ctx.Data["MailReaderAIMaxRunes"] = odm_service.MailReaderAIMaxRunes
 		}
-		if thread, err := mail_service.RelatedMail(ctx, ctx.Doer.ID, m); err == nil {
+		if thread, err := mail_service.RelatedMail(ctx, owner, m); err == nil {
 			threadRows := make([]mailThreadRow, 0, len(thread))
 			for _, row := range thread {
-				view := mail_service.ListOptions{AccountID: row.AccountID, Direction: mail_service.PrimaryFolder(row)}
+				view := mail_service.ListOptions{AccountID: row.AccountID, Direction: mail_service.PrimaryFolder(row), MailboxUserID: opts.MailboxUserID}
 				threadRows = append(threadRows, mailThreadRow{Message: row, URL: mailWorkspaceURL(view, row.ID)})
 			}
 			ctx.Data["MailThreadRows"] = threadRows
 		} else {
 			ctx.Data["MailThreadUnavailable"] = true
 		}
-		publishMailRelations(ctx, m, opts)
+		if !readOnly {
+			// Lead relations carry link, capture and AI actions: own mailbox only.
+			publishMailRelations(ctx, m, opts)
+		}
 	}
 
 	currentURL := mailWorkspaceURL(opts, messageID)
@@ -258,7 +280,7 @@ func MailList(ctx *context.Context) {
 		}
 		ctx.Data["MailDraftURLs"] = urls
 	} else {
-		rows, count, err := mail_service.Messages(ctx, ctx.Doer.ID, opts)
+		rows, count, err := mail_service.Messages(ctx, owner, opts)
 		if err != nil {
 			ctx.HTTPError(http.StatusInternalServerError, "读取邮件列表失败")
 			return
@@ -279,22 +301,35 @@ func MailList(ctx *context.Context) {
 	ctx.Data["MailListURL"] = mailWorkspaceURL(opts, 0)
 	ctx.Data["MailCurrentURL"] = currentURL
 	composeURL := mailURL("/compose")
-	if opts.AccountID > 0 {
+	if readOnly {
+		// Compose always works on the viewer's own accounts.
+		ctx.Data["MailComposeURL"] = composeURL
+	} else if opts.AccountID > 0 {
 		composeURL = mailURLWithParam(composeURL, "account_id", strconv.FormatInt(opts.AccountID, 10))
 	}
-	ctx.Data["MailComposeURL"] = mailURLWithParam(composeURL, "return_to", currentURL)
-	ctx.Data["MailSettingsURL"] = mailURLWithParam(mailURL("/accounts"), "return_to", currentURL)
-	if messageID > 0 {
+	if !readOnly {
+		ctx.Data["MailComposeURL"] = mailURLWithParam(composeURL, "return_to", currentURL)
+	}
+	ctx.Data["MailSettingsURL"] = mailURL("/accounts")
+	if !readOnly {
+		ctx.Data["MailSettingsURL"] = mailURLWithParam(mailURL("/accounts"), "return_to", currentURL)
+	}
+	if messageID > 0 && !readOnly {
 		replyURL := mailURLWithParam(mailURL("/compose?source_id="+strconv.FormatInt(messageID, 10)), "return_to", currentURL)
 		ctx.Data["MailReplyURL"] = mailURLWithParam(replyURL, "mode", "reply")
 		ctx.Data["MailReplyAllURL"] = mailURLWithParam(replyURL, "mode", "reply-all")
 		ctx.Data["MailForwardURL"] = mailURLWithParam(replyURL, "mode", "forward")
 	}
 
-	folderFilter := mail_service.ListOptions{AccountID: opts.AccountID}
+	folderFilter := mail_service.ListOptions{AccountID: opts.AccountID, MailboxUserID: opts.MailboxUserID}
 	folders := []mailWorkspaceFolder{
 		{Code: "in", Label: "收件箱"}, {Code: mailDraftFolder, Label: "草稿"}, {Code: "out", Label: "已发送"}, {Code: "starred", Label: "星标"},
 		{Code: "archive", Label: "归档"}, {Code: "trash", Label: "废纸篓"},
+	}
+	if readOnly {
+		// Local folders group the mail itself and are shown read-only; the
+		// private drafts are not (D6).
+		folders = append(folders[:1], folders[2:]...)
 	}
 	for i := range folders {
 		folderFilter.Direction = folders[i].Code
@@ -344,12 +379,20 @@ func MailList(ctx *context.Context) {
 // MailDetail preserves historical links, including links in the run log. GET is
 // read-only; the workspace marks a message read only after the user opens it.
 func MailDetail(ctx *context.Context) {
-	m, err := mail_service.Message(ctx, ctx.Doer.ID, ctx.PathParamInt64("id"))
+	owner, readOnly, ok := mailboxOwner(ctx)
+	if !ok {
+		return
+	}
+	m, err := mail_service.Message(ctx, owner, ctx.PathParamInt64("id"))
 	if err != nil {
 		ctx.NotFound()
 		return
 	}
-	ctx.Redirect(mailWorkspaceURL(mail_service.ListOptions{AccountID: m.AccountID, Direction: mail_service.PrimaryFolder(m)}, m.ID))
+	view := mail_service.ListOptions{AccountID: m.AccountID, Direction: mail_service.PrimaryFolder(m)}
+	if readOnly {
+		view.MailboxUserID = owner
+	}
+	ctx.Redirect(mailWorkspaceURL(view, m.ID))
 }
 
 func MailRead(ctx *context.Context) {

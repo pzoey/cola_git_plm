@@ -28,6 +28,11 @@ import (
 //  6. department：按业务对象归属人的部门（含下级部门）过滤。
 //  7. all：一般业务对象对已登录的组织用户可见；产品相关对象仍受所属机会点边界约束。
 //
+// T33 ORG-05：team 与 department 范围按「本人 ∪ 下属（部门负责人上下级，见
+// org_scope.go）各自的原有范围 ∪ 组织共享规则直接授予的来源范围」计算。
+// management、all、系统管理员与基础资料的判断不变，也不被继承；未审批记录
+// 仍只对发起人本人可见（scopeWithApproval 只看当前用户）。写操作不放宽。
+//
 // 列表、详情、搜索、统计、附件与 API 入口都必须经过 CanReadData /
 // EnsureCanReadData / DataScopeCond，不允许先全量查询再在 Go 里逐条过滤。
 
@@ -58,13 +63,34 @@ type DataScope struct {
 
 	// Source explains the decision for logs and the admin page.
 	Source string
+
+	env *dataScopeEnv
 }
 
 // dataScopeEnv caches per-request lookups shared by the rule functions.
 type dataScopeEnv struct {
-	userID     int64
+	userID int64
+	// org is the viewer's organization context (subordinates, T33 ORG-05).
+	org        *orgViewer
 	deptIDs    []int64
 	deptLoaded bool
+}
+
+func newDataScopeEnv(ctx context.Context, userID int64) (*dataScopeEnv, error) {
+	org, err := loadOrgViewer(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	return &dataScopeEnv{userID: userID, org: org}, nil
+}
+
+// users is the viewer followed by every subordinate: the team rules apply to
+// each of them (the viewer's scope is the union of their own scopes).
+func (env *dataScopeEnv) users() []int64 {
+	if env.org == nil {
+		return []int64{env.userID}
+	}
+	return env.org.userIDs()
 }
 
 // dataScopeRule is the SQL-level translation of the team and department scopes
@@ -78,13 +104,13 @@ type dataScopeRule struct {
 var dataScopeRules = map[string]dataScopeRule{
 	"customer": {
 		Team: func(_ context.Context, env *dataScopeEnv) (builder.Cond, error) {
-			return customerTeamCond(env.userID), nil
+			return customerTeamCond(env.users()), nil
 		},
 		Department: ownerDepartmentRule("customer"),
 	},
 	"brand": {
 		Team: func(_ context.Context, env *dataScopeEnv) (builder.Cond, error) {
-			return builder.In("customer_id", customerTeamCustomerIDsCond(env.userID)), nil
+			return builder.In("customer_id", customerTeamCustomerIDsCond(env.users())), nil
 		},
 		Department: func(ctx context.Context, env *dataScopeEnv) (builder.Cond, error) {
 			ownerCond, err := unassignedOrDepartmentUsers(ctx, env, "owner_id")
@@ -96,23 +122,25 @@ var dataScopeRules = map[string]dataScopeRule{
 	},
 	"project": {
 		Team: func(_ context.Context, env *dataScopeEnv) (builder.Cond, error) {
-			return projectTeamCond(env.userID), nil
+			return projectTeamCond(env.users(), env.userID), nil
 		},
 		Department: ownerDepartmentRule("project"),
 	},
 	"lead": {
-		Team:       func(_ context.Context, env *dataScopeEnv) (builder.Cond, error) { return leadTeamCond(env.userID), nil },
+		Team: func(_ context.Context, env *dataScopeEnv) (builder.Cond, error) {
+			return leadTeamCond(env.users(), env.userID), nil
+		},
 		Department: ownerDepartmentRule("lead"),
 	},
 	"requirement": {
 		Team: func(_ context.Context, env *dataScopeEnv) (builder.Cond, error) {
-			return requirementTeamCond(env.userID), nil
+			return requirementTeamCond(env.users(), env.userID), nil
 		},
 		Department: ownerDepartmentRule("requirement"),
 	},
 	"project_task": {
 		Team: func(_ context.Context, env *dataScopeEnv) (builder.Cond, error) {
-			return projectTaskTeamCond(env.userID), nil
+			return projectTaskTeamCondFor(env.users(), env.userID), nil
 		},
 		Department: ownerDepartmentRule("project_task"),
 	},
@@ -310,12 +338,12 @@ func (scope *DataScope) Cond(ctx context.Context, doer *user_model.User) (builde
 		return builder.Expr("1 = 0"), nil
 	}
 	rule := dataScopeRules[scope.ConfigObjectCode]
-	env := &dataScopeEnv{userID: doer.ID}
+	env, err := scope.environment(ctx, doer)
+	if err != nil {
+		return nil, err
+	}
 
-	var (
-		cond builder.Cond
-		err  error
-	)
+	var cond builder.Cond
 	switch scope.Visibility {
 	case odm_model.DataVisibilityTeam:
 		if rule.Team == nil {
@@ -333,7 +361,47 @@ func (scope *DataScope) Cond(ctx context.Context, doer *user_model.User) (builde
 	if err != nil {
 		return nil, err
 	}
+	// T33 ORG-04/05: rows shared by an enabled organization share rule.
+	shared, err := env.org.sharedCond(ctx, scope.ConfigObjectCode)
+	if err != nil {
+		return nil, err
+	}
+	if shared != nil {
+		cond = builder.Or(cond, shared)
+	}
 	return cond, nil
+}
+
+// environment loads the viewer's organization context once per scope.
+func (scope *DataScope) environment(ctx context.Context, doer *user_model.User) (*dataScopeEnv, error) {
+	if scope.env != nil {
+		return scope.env, nil
+	}
+	env, err := newDataScopeEnv(ctx, doer.ID)
+	if err != nil {
+		return nil, err
+	}
+	scope.env = env
+	return env, nil
+}
+
+// productBoundary is the opportunity boundary of products for scopes other
+// than team: the opportunity teams of the viewer and the subordinates, plus
+// the products shared to the viewer (T33 ORG-05).
+func (scope *DataScope) productBoundary(ctx context.Context, doer *user_model.User) (builder.Cond, error) {
+	env, err := scope.environment(ctx, doer)
+	if err != nil {
+		return nil, err
+	}
+	boundary := odm_model.ProductProjectScopeForUsers(env.users())
+	shared, err := env.org.sharedCond(ctx, "product")
+	if err != nil {
+		return nil, err
+	}
+	if shared != nil {
+		boundary = builder.Or(boundary, shared)
+	}
+	return boundary, nil
 }
 
 // DataScopeCond is the entry point used by every list, search, statistic and
@@ -356,7 +424,9 @@ func DataScopeCond(ctx context.Context, doer *user_model.User, objectCode string
 		switch objectCode {
 		case "product":
 			if scope.Visibility != odm_model.DataVisibilityTeam {
-				boundary = odm_model.ProductProjectScope(doer.ID)
+				if boundary, err = scope.productBoundary(ctx, doer); err != nil {
+					return nil, err
+				}
 			}
 		case "product_version":
 			parent, err := DataScopeCond(ctx, doer, "product")
@@ -454,40 +524,29 @@ func EnsureCanReadData(ctx context.Context, doer *user_model.User, objectCode st
 
 // ---- SQL fragments shared by the rule functions ----
 
+// departmentSubtree is the department scope of the viewer: the subtree of
+// the viewer's main department united with the subtrees of the subordinates'
+// main departments (T33 ORG-05). The walk is bounded and cycle safe.
 func (env *dataScopeEnv) departmentSubtree(ctx context.Context) ([]int64, error) {
 	if env.deptLoaded {
 		return env.deptIDs, nil
 	}
 	env.deptLoaded = true
-
-	org := new(odm_model.UserOrg)
-	exists, err := db.GetEngine(ctx).Where("user_id = ?", env.userID).Get(org)
+	org := env.org
+	if org == nil {
+		var err error
+		if org, err = loadOrgViewer(ctx, env.userID); err != nil {
+			return nil, err
+		}
+		env.org = org
+	}
+	roots := append([]int64{org.ownDepartment}, org.subordinateDepartments...)
+	ids, err := departmentDescendants(ctx, roots)
 	if err != nil {
-		return nil, fmt.Errorf("读取用户部门关系失败: %w", err)
+		return nil, err
 	}
-	if !exists || org.DepartmentID <= 0 {
+	if len(ids) == 0 {
 		return nil, nil
-	}
-
-	ids := []int64{org.DepartmentID}
-	seen := map[int64]bool{org.DepartmentID: true}
-	frontier := []int64{org.DepartmentID}
-	// 部门层级很浅；限制轮次同时防止脏数据形成环。
-	for round := 0; round < 16 && len(frontier) > 0; round++ {
-		children := make([]*odm_model.Department, 0, len(frontier))
-		if err := db.GetEngine(ctx).Select("id").Where(builder.In("parent_id", frontier)).Find(&children); err != nil {
-			return nil, fmt.Errorf("读取下级部门失败: %w", err)
-		}
-		next := make([]int64, 0, len(children))
-		for _, child := range children {
-			if seen[child.ID] {
-				continue
-			}
-			seen[child.ID] = true
-			ids = append(ids, child.ID)
-			next = append(next, child.ID)
-		}
-		frontier = next
 	}
 	env.deptIDs = ids
 	return ids, nil
@@ -527,25 +586,28 @@ func unassignedOrDepartmentUsers(ctx context.Context, env *dataScopeEnv, column 
 
 // customerTeamCustomerIDsCond selects the customer IDs of the teams the user
 // belongs to.
-func customerTeamCustomerIDsCond(userID int64) *builder.Builder {
-	return builder.Select("customer_id").From("odm_customer_team_member").Where(builder.Eq{"user_id": userID})
+func customerTeamCustomerIDsCond(userIDs []int64) *builder.Builder {
+	return builder.Select("customer_id").From("odm_customer_team_member").Where(builder.In("user_id", userIDs))
 }
 
-func customerTeamCond(userID int64) builder.Cond {
-	return builder.In("id", customerTeamCustomerIDsCond(userID))
+func customerTeamCond(userIDs []int64) builder.Cond {
+	return builder.In("id", customerTeamCustomerIDsCond(userIDs))
 }
 
-func projectTeamProjectIDsCond(userID int64) *builder.Builder {
+// projectTeamProjectIDsCond selects the projects whose team has one of
+// userIDs. An unapproved project is only reached through its owner when the
+// owner is the viewer: the initiator visibility is not inherited (T33 D5).
+func projectTeamProjectIDsCond(userIDs []int64, viewerID int64) *builder.Builder {
 	return builder.Select("odm_project_team.project_id").
 		From("odm_project_team").
 		InnerJoin("odm_project_team_member", "odm_project_team_member.project_team_id = odm_project_team.id").
 		InnerJoin("odm_project", "odm_project.id = odm_project_team.project_id").
-		Where(builder.Eq{"odm_project_team_member.user_id": userID}).
-		And(builder.Or(builder.Eq{"odm_project.is_approved": true}, builder.Eq{"odm_project.owner_id": userID}))
+		Where(builder.In("odm_project_team_member.user_id", userIDs)).
+		And(builder.Or(builder.Eq{"odm_project.is_approved": true}, builder.Eq{"odm_project.owner_id": viewerID}))
 }
 
-func projectTeamCond(userID int64) builder.Cond {
-	return builder.In("id", projectTeamProjectIDsCond(userID))
+func projectTeamCond(userIDs []int64, viewerID int64) builder.Cond {
+	return builder.In("id", projectTeamProjectIDsCond(userIDs, viewerID))
 }
 
 func scopedProductVersions(products builder.Cond) *builder.Builder {
@@ -569,7 +631,7 @@ func productScopeRelation(code string, products builder.Cond) builder.Cond {
 func productDataScopeRule(code string) dataScopeRule {
 	return dataScopeRule{
 		Team: func(_ context.Context, env *dataScopeEnv) (builder.Cond, error) {
-			return productScopeRelation(code, odm_model.ProductProjectScope(env.userID)), nil
+			return productScopeRelation(code, odm_model.ProductProjectScopeForUsers(env.users())), nil
 		},
 		Department: func(ctx context.Context, env *dataScopeEnv) (builder.Cond, error) {
 			users, err := env.departmentUserIDsCond(ctx)
@@ -581,53 +643,59 @@ func productDataScopeRule(code string) dataScopeRule {
 	}
 }
 
-func leadTeamCond(userID int64) builder.Cond {
+func leadTeamCond(userIDs []int64, viewerID int64) builder.Cond {
 	return builder.Or(
-		builder.Eq{"owner_id": userID},
-		builder.Eq{"created_by": userID},
+		builder.In("owner_id", userIDs),
+		builder.In("created_by", userIDs),
 		builder.And(
 			builder.Gt{"project_id": 0},
-			builder.In("project_id", projectTeamProjectIDsCond(userID)),
+			builder.In("project_id", projectTeamProjectIDsCond(userIDs, viewerID)),
 		),
 	)
 }
 
-func requirementTeamCond(userID int64) builder.Cond {
+func requirementTeamCond(userIDs []int64, viewerID int64) builder.Cond {
 	return builder.Or(
 		builder.And(
 			builder.Eq{"project_id": 0},
-			builder.Or(builder.Eq{"owner_id": userID}, builder.Eq{"created_by": userID}),
+			builder.Or(builder.In("owner_id", userIDs), builder.In("created_by", userIDs)),
 		),
 		builder.And(
 			builder.Gt{"project_id": 0},
-			builder.In("project_id", projectTeamProjectIDsCond(userID)),
+			builder.In("project_id", projectTeamProjectIDsCond(userIDs, viewerID)),
 		),
 	)
 }
 
+// projectTaskTeamCond is the team rule of one user without subordinates,
+// kept for callers that have no resolved scope.
 func projectTaskTeamCond(userID int64) builder.Cond {
+	return projectTaskTeamCondFor([]int64{userID}, userID)
+}
+
+func projectTaskTeamCondFor(userIDs []int64, viewerID int64) builder.Cond {
 	return builder.Or(
-		builder.And(builder.Gt{"project_id": 0}, builder.In("project_id", projectTeamProjectIDsCond(userID))),
+		builder.And(builder.Gt{"project_id": 0}, builder.In("project_id", projectTeamProjectIDsCond(userIDs, viewerID))),
 		builder.And(
 			builder.Gt{"lead_id": 0},
-			builder.In("lead_id", builder.Select("id").From("odm_lead").Where(leadTeamCond(userID))),
+			builder.In("lead_id", builder.Select("id").From("odm_lead").Where(leadTeamCond(userIDs, viewerID))),
 		),
 		builder.And(
 			builder.Eq{"project_id": 0, "lead_id": 0, "work_item_id": 0},
 			builder.Gt{"product_version_id": 0},
-			builder.In("product_version_id", scopedProductVersions(odm_model.ProductProjectScope(userID))),
+			builder.In("product_version_id", scopedProductVersions(odm_model.ProductProjectScopeForUsers(userIDs))),
 		),
 		// T04: a task belongs to a requirement; whoever may read the
 		// requirement in team scope sees its tasks (action items).
 		builder.And(
 			builder.Gt{"work_item_id": 0},
-			builder.In("work_item_id", builder.Select("id").From("odm_work_item").Where(requirementTeamCond(userID))),
+			builder.In("work_item_id", builder.Select("id").From("odm_work_item").Where(requirementTeamCond(userIDs, viewerID))),
 		),
 		builder.And(
 			builder.Eq{"project_id": 0},
 			builder.Eq{"lead_id": 0},
 			builder.Eq{"product_version_id": 0},
-			builder.Or(builder.Eq{"assignee_id": userID}, builder.Eq{"initiator_id": userID}),
+			builder.Or(builder.In("assignee_id", userIDs), builder.In("initiator_id", userIDs)),
 		),
 	)
 }
