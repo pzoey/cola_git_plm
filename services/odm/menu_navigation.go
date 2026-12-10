@@ -26,8 +26,8 @@ const (
 // logo already renders it and it is not repeated as a navigation item.
 const MenuCodeWorkbench = "workbench"
 
-// MenuCodeMail is the personal mail page. It is reached from the avatar menu,
-// so the top navigation leaves it out; its grant and route guard are unchanged.
+// MenuCodeMail is the mail workspace under Sales. It keeps its original grant
+// and route but supplies its own mailbox sidebar and reading layout.
 const MenuCodeMail = "mail"
 
 // MenuCodeProductionAssistant is the「美源车间」mobile entry opened from the
@@ -182,27 +182,27 @@ func (n *Navigation) HasPerm(perms string) bool {
 	return n.perms[perms]
 }
 
-// TopGroups returns the groups for the top navigation: the same tree as Groups
-// without the pages that live in the avatar menu, and without groups left
-// empty by that. Groups itself is not changed.
+// TopGroups returns the granted groups without the standalone workshop entry
+// or groups left empty by that. Groups itself is not changed.
 func (n *Navigation) TopGroups() []*NavigationNode {
 	if n == nil {
 		return nil
 	}
 	n.Load()
-	return withoutAvatarMenuNodes(n.Groups)
+	return withoutWorkshopMenu(n.Groups)
 }
 
 // SideGroup returns the group that owns the current page, for the left side
 // menu (T16). A sub group of a primary root group qualifies, so the workbench
-// (a direct child of「业务应用」), the mail page and the「美源车间」entry never
-// get a side menu. The「系统管理」dropdown is the exception: its pages under
+// (a direct child of「业务应用」) and the「美源车间」entry never get a side menu.
+// The mail workspace keeps its own layout even though it belongs to Sales.
+// The「系统管理」dropdown is the exception: its pages under
 // /odm (not /-/admin, which already use the admin layout sidebar) also get
 // this side menu, with the current page marked Active. It returns nil when
 // the current page is not inside such a group or the account holds no page of
 // it. The children are already filtered by the grants.
 func (n *Navigation) SideGroup() *NavigationNode {
-	if n == nil || n.ActiveCode == "" {
+	if n == nil || n.ActiveCode == "" || n.ActiveCode == MenuCodeMail {
 		return nil
 	}
 	for _, root := range n.TopGroups() {
@@ -247,17 +247,17 @@ func (n *Navigation) IsActive(code string) bool {
 	return n != nil && code != "" && n.ActiveCode == code
 }
 
-func withoutAvatarMenuNodes(nodes []*NavigationNode) []*NavigationNode {
+func withoutWorkshopMenu(nodes []*NavigationNode) []*NavigationNode {
 	kept := make([]*NavigationNode, 0, len(nodes))
 	for _, node := range nodes {
-		if node.Code == MenuCodeMail || node.Code == MenuCodeProductionAssistant {
+		if node.Code == MenuCodeProductionAssistant {
 			continue
 		}
 		if !node.IsGroup {
 			kept = append(kept, node)
 			continue
 		}
-		children := withoutAvatarMenuNodes(node.Children)
+		children := withoutWorkshopMenu(node.Children)
 		if len(children) == 0 {
 			continue
 		}

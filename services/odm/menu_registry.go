@@ -283,12 +283,13 @@ func init() {
 	registerMenuPage("workbench", "工作台", "business", "/odm", "octicon-home", "odm/index", "个人工作台与待办概览。", 11)
 	// The business pages are grouped into top bar dropdowns. Codes and paths stay
 	// unchanged, so the stored role grants keep pointing at the same pages.
-	registerMenuSubGroup("business_sales", "销售管理", "business", "octicon-organization", "客户、品牌、机会点、线索与订单。", 12)
+	registerMenuSubGroup("business_sales", "销售管理", "business", "octicon-organization", "客户、品牌、机会点、线索、订单与邮件。", 12)
 	registerMenuPage("customer", "客户库", "business_sales", "/odm/customers", "octicon-organization", "odm/customer_list", "客户档案、归属与客户团队。", 13)
 	registerMenuPage("brand", "品牌管理", "business_sales", "/odm/brands", "octicon-tag", "odm/brand_list", "客户下属品牌档案。", 14)
 	registerMenuPage("project", "机会点管理", "business_sales", "/odm/projects", "octicon-graph", "odm/project_list", "机会点阶段、订单与回款。", 15)
 	registerMenuPage("lead", "线索管理", "business_sales", "/odm/leads", "octicon-light-bulb", "odm/lead_list", "销售线索登记与跟进。", 16)
 	registerMenuPage("order", "订单管理", "business_sales", "/odm/orders", "octicon-credit-card", "odm/order_list", "查看已有订单及明细入口。", 17)
+	registerMenuPage(MenuCodeMail, "邮件管理", "business_sales", "/user/settings/mail", "octicon-mail", "user/settings/mail", "业务邮件工作台。", 31)
 	registerMenuSubGroup("business_work", "工作事项与任务", "business", "octicon-checklist", "工作事项、工作任务与审批。", 17)
 	registerMenuPage("requirement", "工作事项", "business_work", "/odm/work-items", "octicon-checklist", "odm/requirement_list", "工作事项登记、跟进与转化。", 18)
 	registerMenuPage("task", "工作任务", "business_work", "/odm/tasks", "octicon-tasklist", "odm/task_list", "工作任务分派与完成情况。", 19)
@@ -304,9 +305,6 @@ func init() {
 	// role can be granted it; the PLM top bar leaves it out (see TopGroups).
 	registerMenuPage(MenuCodeProductionAssistant, "美源车间", "business", ProductionAssistantPath, "octicon-package-dependencies", "odm/workshop/home", "钉钉「美源车间」移动端入口，不在 PLM 导航中显示。", 24)
 	registerMenuPage("packing", "装箱管理", "business_work", "/odm/packing", "octicon-package", "odm/packing_management", "查询与维护装箱记录、订单选项和容器容量。", 24)
-
-	registerMenuGroup("personal", "个人中心", "octicon-person", "个人账号相关功能。", 30, MenuNavDropdown)
-	registerMenuPage("mail", "邮件管理", "personal", "/user/settings/mail", "octicon-mail", "user/settings/mail", "个人邮箱设置与管理。", 31)
 
 	registerMenuGroup("system", "系统管理", "octicon-gear", "组织、角色、权限、业务配置与系统设置。", 90, MenuNavDropdown)
 	registerMenuPage("admin_dashboard", "管理后台", "system", "/-/admin", "octicon-dashboard", "admin/dashboard", "管理后台概览。", 91)
