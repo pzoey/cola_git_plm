@@ -325,49 +325,49 @@ export function initODMMailWorkspace() {
     old.setAttribute('aria-busy', 'true');
     announce('正在加载…');
     try {
-      await fetchWorkspace.request(url.href, {headers: workspaceHeader, cache: 'no-store'})
-        .onResponseError(() => announce('未能加载邮件。', url))
-        .fetchText((body) => {
-          const template = document.createElement('template');
-          template.innerHTML = body;
-          const next = template.content.firstElementChild;
-          if (!(next instanceof HTMLElement) || next.id !== 'mail-workspace' || !next.dataset.mailUrl) {
-            // Sign-in redirects and non-workspace responses are handled by normal navigation.
-            window.location.assign(url.href);
-            return;
+      const response = fetchWorkspace.request(url.href, {headers: workspaceHeader, cache: 'no-store'});
+      response.onResponseError(() => announce('未能加载邮件。', url));
+      await response.fetchText((body) => {
+        const template = document.createElement('template');
+        template.innerHTML = body;
+        const next = template.content.firstElementChild;
+        if (!(next instanceof HTMLElement) || next.id !== 'mail-workspace' || !next.dataset.mailUrl) {
+          // Sign-in redirects and non-workspace responses are handled by normal navigation.
+          window.location.assign(url.href);
+          return;
+        }
+        const target = new URL(next.dataset.mailUrl, window.location.href);
+        if (target.origin !== window.location.origin || target.pathname !== workspacePath) {
+          announce('邮件地址无效。', url);
+          return;
+        }
+        old.replaceWith(next);
+        if (mode === 'history') {
+          if (target.href !== window.location.href) history.replaceState(null, '', target);
+        } else if (target.href !== window.location.href) {
+          history.pushState(null, '', target);
+        }
+        if (keepRowsPosition) {
+          next.querySelector('#mail-workspace-rows')?.scrollTo({top: scrollTop});
+        }
+        announce('');
+        if (mode === 'row') {
+          next.querySelector<HTMLElement>('#mail-reader-heading')?.focus({preventScroll: true});
+          const form = next.querySelector<HTMLFormElement>('form[data-mail-read]');
+          if (form?.querySelector<HTMLInputElement>('input[name="read"]')?.value === 'true') void markRead(form);
+        } else if (mode === 'click') {
+          next.querySelector<HTMLElement>('#mail-list-heading')?.focus({preventScroll: true});
+        }
+        if (excerpt) {
+          const field = next.querySelector<HTMLTextAreaElement>('#mail-capture-content');
+          const kind = next.querySelector<HTMLSelectElement>('#mail-capture-kind');
+          if (field && kind) {
+            field.value = excerpt.length <= field.maxLength ? excerpt : excerpt.slice(0, field.maxLength);
+            kind.value = 'excerpt';
           }
-          const target = new URL(next.dataset.mailUrl, window.location.href);
-          if (target.origin !== window.location.origin || target.pathname !== workspacePath) {
-            announce('邮件地址无效。', url);
-            return;
-          }
-          old.replaceWith(next);
-          if (mode === 'history') {
-            if (target.href !== window.location.href) history.replaceState(null, '', target);
-          } else if (target.href !== window.location.href) {
-            history.pushState(null, '', target);
-          }
-          if (keepRowsPosition) {
-            next.querySelector('#mail-workspace-rows')?.scrollTo({top: scrollTop});
-          }
-          announce('');
-          if (mode === 'row') {
-            next.querySelector<HTMLElement>('#mail-reader-heading')?.focus({preventScroll: true});
-            const form = next.querySelector<HTMLFormElement>('form[data-mail-read]');
-            if (form?.querySelector<HTMLInputElement>('input[name="read"]')?.value === 'true') void markRead(form);
-          } else if (mode === 'click') {
-            next.querySelector<HTMLElement>('#mail-list-heading')?.focus({preventScroll: true});
-          }
-          if (excerpt) {
-            const field = next.querySelector<HTMLTextAreaElement>('#mail-capture-content');
-            const kind = next.querySelector<HTMLSelectElement>('#mail-capture-kind');
-            if (field && kind) {
-              field.value = excerpt.length <= field.maxLength ? excerpt : excerpt.slice(0, field.maxLength);
-              kind.value = 'excerpt';
-            }
-          }
-          showLeadPicker(next);
-        });
+        }
+        showLeadPicker(next);
+      });
     } catch {
       if (version === navigation) announce('未能加载邮件，请重试。', url);
     } finally {
