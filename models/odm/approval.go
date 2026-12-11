@@ -24,6 +24,14 @@ const (
 	ApprovalTaskStatusApproved  = "approved"
 	ApprovalTaskStatusReturned  = "returned"
 	ApprovalTaskStatusCancelled = "cancelled"
+	// ApprovalTaskStatusWaitingAddSign pauses a normal task while the person it
+	// asked for an add-sign opinion (加签) has not answered (APR-03).
+	ApprovalTaskStatusWaitingAddSign = "waiting_add_sign"
+
+	// Task kinds. A normal task is a flow node approver; an add-sign task only
+	// gives an opinion back to its parent task and never decides the node.
+	ApprovalTaskKindNormal  = "normal"
+	ApprovalTaskKindAddSign = "add_sign"
 
 	// Execution status tracks the post-approval business initialisation. It is
 	// separate from the approval decision so a failed side effect can be retried
@@ -114,6 +122,13 @@ type ApprovalInstance struct {
 	ExecutionError  string     `xorm:"TEXT"`
 	DecidedAt       *time.Time `xorm:"index"`
 
+	// BusinessSnapshotJSON freezes what the submitter sent for approval: the
+	// business fields, extension fields, sub tables and attachment list at
+	// submit time (APR-01). The detail page renders it instead of the live row.
+	// Version 0 means the instance was submitted before snapshots existed.
+	BusinessSnapshotJSON    string `xorm:"LONGTEXT"`
+	BusinessSnapshotVersion int    `xorm:"NOT NULL DEFAULT 0"`
+
 	CreatedAt time.Time `xorm:"created"`
 	UpdatedAt time.Time `xorm:"updated"`
 }
@@ -135,6 +150,13 @@ type ApprovalTask struct {
 	Status    string `xorm:"VARCHAR(20) NOT NULL INDEX"`
 	Comment   string `xorm:"VARCHAR(2000)"`
 	DecidedAt *time.Time
+
+	// TaskKind is normal for a flow node approver and add_sign for an opinion
+	// asked by ParentTaskID. AssignmentVersion grows on every transfer, add-sign
+	// and resume, so a page rendered before the change cannot act on the task.
+	TaskKind          string `xorm:"VARCHAR(20) NOT NULL DEFAULT 'normal'"`
+	ParentTaskID      int64  `xorm:"NOT NULL DEFAULT 0 INDEX"`
+	AssignmentVersion int    `xorm:"NOT NULL DEFAULT 0"`
 
 	CreatedAt time.Time `xorm:"created"`
 	UpdatedAt time.Time `xorm:"updated"`
@@ -374,6 +396,7 @@ func ListApprovalInstances(ctx context.Context, opts ApprovalInstanceListOptions
 
 	items := make([]*ApprovalInstance, 0, opts.PageSize)
 	if err := listQuery.
+		Omit("business_snapshot_json").
 		OrderBy("id DESC").
 		Limit(opts.PageSize, (opts.Page-1)*opts.PageSize).
 		Find(&items); err != nil {
@@ -508,6 +531,26 @@ func UpdateApprovalInstanceProgress(ctx context.Context, item *ApprovalInstance)
 	return nil
 }
 
+// UpdateApprovalInstanceSnapshot stores the frozen submission snapshot of one
+// instance. It runs in the submit transaction after the business row and its
+// sub records are written, so the snapshot is what the submitter sent.
+func UpdateApprovalInstanceSnapshot(ctx context.Context, id int64, raw string, version int) error {
+	if id <= 0 {
+		return fmt.Errorf("审批实例 ID 不正确")
+	}
+	affected, err := db.GetEngine(ctx).ID(id).
+		Cols("business_snapshot_json", "business_snapshot_version").
+		NoAutoTime().
+		Update(&ApprovalInstance{BusinessSnapshotJSON: raw, BusinessSnapshotVersion: version})
+	if err != nil {
+		return fmt.Errorf("保存送审快照失败: %w", err)
+	}
+	if affected == 0 {
+		return fmt.Errorf("审批实例不存在")
+	}
+	return nil
+}
+
 // UpdateApprovalInstanceExecution saves the post-approval initialisation state.
 func UpdateApprovalInstanceExecution(ctx context.Context, id int64, status, message string) error {
 	affected, err := db.GetEngine(ctx).ID(id).
@@ -531,6 +574,9 @@ func CreateApprovalTask(ctx context.Context, item *ApprovalTask) error {
 	if item == nil {
 		return fmt.Errorf("审批任务不能为空")
 	}
+	if item.TaskKind == "" {
+		item.TaskKind = ApprovalTaskKindNormal
+	}
 	if _, err := db.GetEngine(ctx).Insert(item); err != nil {
 		return fmt.Errorf("CreateApprovalTask: %w", err)
 	}
@@ -541,6 +587,11 @@ func CreateApprovalTask(ctx context.Context, item *ApprovalTask) error {
 func CreateApprovalTasks(ctx context.Context, items []*ApprovalTask) error {
 	if len(items) == 0 {
 		return nil
+	}
+	for _, item := range items {
+		if item != nil && item.TaskKind == "" {
+			item.TaskKind = ApprovalTaskKindNormal
+		}
 	}
 	if _, err := db.GetEngine(ctx).Insert(items); err != nil {
 		return fmt.Errorf("创建审批任务失败: %w", err)

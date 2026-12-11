@@ -215,9 +215,13 @@ func CreateBusinessWithApproval(ctx context.Context, req ApprovalCreateRequest) 
 			return err
 		}
 		if req.AfterCreate != nil {
-			return req.AfterCreate(ctx, businessID, true)
+			if err := req.AfterCreate(ctx, businessID, true); err != nil {
+				return err
+			}
 		}
-		return nil
+		// The snapshot is taken last, so it holds the sub records AfterCreate
+		// writes (leads, BOM lines, generated action items).
+		return captureApprovalBusinessSnapshot(ctx, instance)
 	})
 	if err != nil {
 		if existing, dupErr := existingApprovalInstance(ctx, submitKey); dupErr == nil && existing != nil {
@@ -300,7 +304,9 @@ func SubmitExistingBusinessForApproval(ctx context.Context, actor *user_model.Us
 			return err
 		}
 		result.InstanceID = instance.ID
-		return nil
+		// A resubmit freezes the record as it is now, after the edits made
+		// while it was returned.
+		return captureApprovalBusinessSnapshot(ctx, instance)
 	})
 	if err != nil {
 		return nil, err

@@ -558,6 +558,7 @@ func prepareMigrationTasks() []*migration {
 		newMigration(478, "Add ODM organization pending changes and drop non-main department members", v30.AddODMOrgPendingChanges),
 		newMigration(479, "Add ODM organization share rules", v30.AddODMOrgShareRules),
 		newMigration(480, "Add ODM handover records", v30.AddODMHandoverRecords),
+		newMigration(481, "Add ODM approval submission snapshot and task kind", v30.AddODMApprovalSnapshotAndTaskKind),
 	}
 	return preparedMigrations
 }

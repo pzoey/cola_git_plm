@@ -26,6 +26,9 @@ type ApprovalBusinessAdapter struct {
 	// Finalize runs the post-approval business initialisation. It must be
 	// idempotent because a failed execution can be retried.
 	Finalize func(ctx context.Context, instance *odm_model.ApprovalInstance) error
+	// BuildSnapshot freezes the submitted document of one record (APR-01). It
+	// runs in the submit transaction after the row and its sub records exist.
+	BuildSnapshot approvalSnapshotBuilder
 }
 
 var approvalBusinessAdapters = map[string]*ApprovalBusinessAdapter{}
@@ -156,10 +159,10 @@ func BuildApprovalSubmitKey(businessType, token string) string {
 }
 
 func init() {
-	RegisterApprovalAdapter(&ApprovalBusinessAdapter{Code: "customer", OwnerColumn: "owner_id"})
+	RegisterApprovalAdapter(&ApprovalBusinessAdapter{Code: "customer", OwnerColumn: "owner_id", BuildSnapshot: buildCustomerApprovalSnapshot})
 	RegisterApprovalAdapter(&ApprovalBusinessAdapter{Code: "lead", OwnerColumn: "owner_id"})
 	RegisterApprovalAdapter(&ApprovalBusinessAdapter{Code: "project", OwnerColumn: "owner_id"})
-	RegisterApprovalAdapter(&ApprovalBusinessAdapter{Code: "requirement", OwnerColumn: "owner_id"})
+	RegisterApprovalAdapter(&ApprovalBusinessAdapter{Code: "requirement", OwnerColumn: "owner_id", BuildSnapshot: buildRequirementApprovalSnapshot})
 	RegisterApprovalAdapter(&ApprovalBusinessAdapter{Code: "project_task", OwnerColumn: "assignee_id"})
 	RegisterApprovalAdapter(&ApprovalBusinessAdapter{Code: "brand"})
 	RegisterApprovalAdapter(&ApprovalBusinessAdapter{Code: "supplier"})
