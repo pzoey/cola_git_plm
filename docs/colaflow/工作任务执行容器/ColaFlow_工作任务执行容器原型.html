@@ -44,10 +44,9 @@ button{font-weight:630;color:var(--ink);background:white;border:1px solid var(--
   <div class="layout">
     <div class="stack">
       <section class="card" aria-labelledby="quote-title">
-        <div class="between section-name"><h2 id="quote-title">物料询价</h2><span id="inquiry-status" class="badge"></span></div>
-        <div class="notice" id="before-start">范围由工作事项确认。发起后，在原询价表单中维护供应商和报价。</div>
+        <div class="between section-name"><h2 id="quote-title">供应商报价</h2><button type="button" id="sample" hidden>载入示例报价</button></div>
+        <div class="notice" id="before-release">正式下达后，可在本任务中登记和比较报价。</div>
         <div id="quote-panel" hidden>
-          <div class="between"><span class="muted" id="inquiry-code">RFQ-2026-0173</span><button type="button" id="sample" hidden>载入示例报价</button></div>
           <form id="quote-form" hidden>
             <div class="form">
               <label>供应商<select id="supplier" required><option>恒信包材</option><option>嘉和注塑</option></select></label>
@@ -69,8 +68,7 @@ button{font-weight:630;color:var(--ink);background:white;border:1px solid var(--
       <dl class="side-rows">
         <div><dt>物料</dt><dd>MAT-00318 · 5 mL 唇釉管</dd></div>
         <div><dt>来源 BOM</dt><dd>水光唇釉 · 春季方案，用量 1 支</dd></div>
-        <div><dt>完成标准</dt><dd>保存供应商报价，选定有效单价并完成询价。</dd></div>
-        <div><dt>业务表单</dt><dd>供应商与报价、报价对比、有效单价</dd></div>
+        <div><dt>完成标准</dt><dd>登记供应商报价，选择采用的报价，提交任务结果。</dd></div>
       </dl>
     </aside>
   </div>
@@ -88,38 +86,33 @@ const $ = id => document.getElementById(id);
 const escapeText = value => String(value).replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const stages = ['计划中', '待处理', '进行中', '已完成'];
 let stage = 1;
-let inquiryDone = false;
 let quoteRows = [];
-let effective = null;
+let selectedQuoteID = null;
 let result = '';
 let records = ['工作事项审批通过，已正式下达给王宁。'];
 const isHandler = () => $('viewer').value === 'handler';
+const canEditTask = () => isHandler() && (stage === 1 || stage === 2);
 
 function render() {
-  const canWriteQuotes = isHandler() && stage === 2 && !inquiryDone;
-  const label = ['正式下达（演示）', '发起询价', inquiryDone ? '完成任务' : '完成询价', '已完成'][stage];
+  const canWriteQuotes = canEditTask();
   $('task-state').textContent = stages[stage];
   $('task-state').className = 'badge ' + (stage === 0 ? 'planned' : stage === 3 ? 'done' : '');
   $('progress').innerHTML = stages.map((name, index) => (
     '<li class="' + (index < stage ? 'done' : index === stage ? 'current' : '') + '"' +
     (index === stage ? ' aria-current="step"' : '') + '>' + escapeText(name) + '</li>'
   )).join('');
-  $('inquiry-status').textContent = stage < 2 ? '尚未发起' : inquiryDone ? '询价已完成' : '询价中';
-  $('inquiry-status').className = inquiryDone ? 'badge done' : 'badge';
-  $('before-start').hidden = stage >= 2;
-  $('quote-panel').hidden = stage < 2;
+  $('before-release').hidden = stage !== 0;
+  $('quote-panel').hidden = stage === 0;
   $('quote-form').hidden = !canWriteQuotes;
   $('sample').hidden = !canWriteQuotes || quoteRows.length > 0;
-  $('result-label').hidden = !(isHandler() && stage === 2 && inquiryDone);
-  $('next').textContent = label;
+  $('result-label').hidden = !canWriteQuotes;
+  $('next').textContent = stage === 0 ? '正式下达（演示）' : '完成任务';
   $('next').hidden = !isHandler() || stage === 3;
-  $('next').disabled = stage === 2 && !inquiryDone && effective === null;
-  $('guidance').textContent = !isHandler() ? '当前账号可查阅任务及询价记录。' :
+  $('next').disabled = canWriteQuotes && selectedQuoteID === null;
+  $('guidance').textContent = stage === 3 ? '任务结果：' + result :
+    !isHandler() ? '当前账号可查阅任务及已保存的报价。' :
     stage === 0 ? '任务仍在计划中。真实系统由有下达权限的人正式下达。' :
-    stage === 1 ? '发起时优先复用该物料正在进行的询价记录。' :
-    stage === 3 ? '任务结果：' + result :
-    inquiryDone ? '询价已完成，提交任务结果即可办结。' :
-    effective === null ? '登记报价并选定有效单价后，可完成询价。' : '已选有效单价，可以完成询价。';
+    selectedQuoteID === null ? '保存并选择一条有效报价后，即可完成任务。' : '完成任务时保存采用的报价和任务结果。';
   renderQuotes(canWriteQuotes);
   $('history').innerHTML = records.map(entry => '<li>' + escapeText(entry) + '</li>').join('');
 }
@@ -134,8 +127,8 @@ function renderQuotes(canWrite) {
   const rows = [...latest.values()].map(row =>
     '<tr><td>' + escapeText(row.supplier) + '</td><td>' + escapeText(row.price) +
     ' CNY / 支</td><td>' + escapeText(row.date) + '</td><td>' + escapeText(row.valid) +
-    '</td><td>' + (row.id === effective ? '<span class="success">有效单价</span>' : canWrite
-      ? '<button type="button" data-quote="' + row.id + '">设为有效单价</button>' : '—') + '</td></tr>'
+    '</td><td>' + (row.id === selectedQuoteID ? '<span class="success">' + (stage === 3 ? '已采用' : '拟采用') + '</span>' :
+      canWrite ? '<button type="button" data-quote="' + row.id + '">采用此报价</button>' : '—') + '</td></tr>'
   ).join('');
   $('quote-table').innerHTML = '<table><thead><tr><th>供应商</th><th>最新报价</th><th>报价日期</th><th>有效期至</th><th>选价</th></tr></thead><tbody>' + rows + '</tbody></table>';
 }
@@ -146,14 +139,15 @@ function flash(message, error = false) {
 }
 
 function saveQuote(supplier, price, date, valid) {
-  if (quoteRows.find(row => row.id === effective)?.supplier === supplier) effective = null;
+  if (quoteRows.find(row => row.id === selectedQuoteID)?.supplier === supplier) selectedQuoteID = null;
   quoteRows.push({id:quoteRows.length + 1, supplier, price, date, valid});
+  stage = 2;
   records.push('登记 ' + supplier + ' 报价 ' + price + ' CNY / 支。');
 }
 
 $('quote-form').addEventListener('submit', event => {
   event.preventDefault();
-  if (!isHandler() || stage !== 2 || inquiryDone) return;
+  if (!canEditTask()) return;
   if ($('valid-to').value < $('quote-date').value) {
     flash('有效期不可早于报价日期。', true);
     return;
@@ -165,7 +159,7 @@ $('quote-form').addEventListener('submit', event => {
 });
 
 $('sample').addEventListener('click', () => {
-  if (!isHandler() || stage !== 2 || inquiryDone || quoteRows.length) return;
+  if (!canEditTask() || quoteRows.length) return;
   saveQuote('恒信包材', '0.82', '2026-12-11', '2027-01-15');
   saveQuote('嘉和注塑', '0.88', '2026-12-11', '2027-01-20');
   flash('已载入两份演示报价。');
@@ -174,12 +168,11 @@ $('sample').addEventListener('click', () => {
 
 $('quote-table').addEventListener('click', event => {
   const button = event.target.closest('[data-quote]');
-  if (!button || !isHandler() || stage !== 2 || inquiryDone) return;
+  if (!button || !canEditTask()) return;
   const row = quoteRows.find(quote => quote.id === Number(button.dataset.quote));
   if (!row) return;
-  effective = row.id;
-  records.push('选定 ' + row.supplier + ' 的报价为有效单价。');
-  flash('已选定有效单价。');
+  selectedQuoteID = row.id;
+  flash('已选择 ' + row.supplier + ' 的报价，完成任务时生效。');
   render();
 });
 
@@ -188,21 +181,22 @@ $('next').addEventListener('click', () => {
   if (stage === 0) {
     stage = 1;
     records.push('工作事项审批通过，由事项负责人正式下达任务。');
-  } else if (stage === 1) {
-    stage = 2;
-    records.push('由王宁从工作任务发起询价。');
-  } else if (stage === 2 && !inquiryDone && effective !== null) {
-    inquiryDone = true;
-    records.push('询价记录完成，有效报价已留存。');
-  } else if (stage === 2 && inquiryDone) {
-    result = $('result').value.trim();
-    if (!result) {
+  } else if (canEditTask() && selectedQuoteID !== null) {
+    if ($('unit-price').value.trim()) {
+      flash('请先保存正在录入的报价，或者清空未保存的金额。', true);
+      $('unit-price').focus();
+      return;
+    }
+    const note = $('result').value.trim();
+    if (!note) {
       flash('请填写任务结果。', true);
       $('result').focus();
       return;
     }
+    const quote = quoteRows.find(row => row.id === selectedQuoteID);
+    result = note;
     stage = 3;
-    records.push('工作任务已完成，保留关联询价及有效报价。');
+    records.push('工作任务已完成，采用 ' + quote.supplier + ' 的报价 ' + quote.price + ' CNY / 支。');
   }
   flash('');
   render();
@@ -211,12 +205,12 @@ $('next').addEventListener('click', () => {
 $('viewer').addEventListener('change', () => {flash(''); render();});
 $('reset').addEventListener('click', () => {
   stage = 0;
-  inquiryDone = false;
   quoteRows = [];
-  effective = null;
+  selectedQuoteID = null;
   result = '';
   records = ['工作事项已登记，任务仍在计划中。'];
   $('result').value = '';
+  $('unit-price').value = '';
   $('viewer').value = 'handler';
   flash('');
   render();
