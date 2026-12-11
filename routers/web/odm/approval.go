@@ -230,25 +230,57 @@ func MyApprovalDetail(ctx *context.Context) {
 	ctx.HTML(http.StatusOK, tplMyApprovalDetail)
 }
 
-// MyApprovalDecide approves or returns one task of the current user.
+// MyApprovalDecide runs one action of the current user on one task: approve,
+// return, transfer or add-sign. Any other action value is refused; nothing
+// defaults to approve.
 func MyApprovalDecide(ctx *context.Context) {
 	taskID := ctx.PathParamInt64("id")
-	approve := ctx.FormString("action") != "return"
-
-	_, err := odm_service.DecideApprovalTask(ctx, odm_service.ApprovalDecisionInput{
-		TaskID:  taskID,
-		Comment: ctx.FormTrim("comment"),
-		Actor:   ctx.Doer,
-		TraceID: ctx.FormString("trace_id"),
-	}, approve)
-	if err != nil {
-		ctx.Flash.Error(err.Error(), true)
-	} else if approve {
-		ctx.Flash.Success("已通过该审批节点")
-	} else {
+	action := ctx.FormTrim("action")
+	input := odm_service.ApprovalActionInput{
+		TaskID:       taskID,
+		Action:       action,
+		Comment:      ctx.FormTrim("comment"),
+		TargetUserID: ctx.FormInt64("target_user_id"),
+		RequestID:    ctx.FormTrim("request_id"),
+		Actor:        ctx.Doer,
+		TraceID:      ctx.FormString("trace_id"),
+	}
+	if raw := ctx.FormTrim("assignment_version"); raw != "" {
+		version, err := strconv.Atoi(raw)
+		if err != nil {
+			ctx.Flash.Error("审批任务版本不正确，请刷新页面后再操作")
+			ctx.Redirect(approvalTaskReturnURL(ctx, taskID))
+			return
+		}
+		input.ExpectedVersion, input.HasExpectedVersion = version, true
+	}
+	result, err := odm_service.ExecuteApprovalAction(ctx, input)
+	switch {
+	case err != nil:
+		ctx.Flash.Error(err.Error())
+		ctx.Redirect(approvalTaskReturnURL(ctx, taskID))
+		return
+	case result.Duplicate:
+		ctx.Flash.Info("该操作已经提交过，无需重复提交")
+	case action == odm_service.ApprovalUserActionApprove:
+		ctx.Flash.Success("已同意")
+	case action == odm_service.ApprovalUserActionReturn:
 		ctx.Flash.Info("已退回，发起人可修改后重新提交")
+	case action == odm_service.ApprovalUserActionTransfer:
+		ctx.Flash.Success("已转办，任务已交给 " + result.TargetUser.DisplayName())
+	case action == odm_service.ApprovalUserActionAddSign:
+		ctx.Flash.Success("已发起加签，等待 " + result.TargetUser.DisplayName() + " 给出意见")
 	}
 	ctx.Redirect(setting.AppSubURL + "/-/approvals")
+}
+
+// approvalTaskReturnURL sends a failed action back to the detail page of the
+// task's instance, so the user sees the message next to the document.
+func approvalTaskReturnURL(ctx *context.Context, taskID int64) string {
+	if task, err := odm_model.GetApprovalTaskByID(ctx, taskID); err == nil {
+		return fmt.Sprintf("%s/-/approvals/%d", setting.AppSubURL, task.InstanceID)
+	}
+	return setting.AppSubURL + "/-/approvals"
 }
 
 // MyApprovalResubmit re-enters a returned submission with the same business
@@ -265,7 +297,7 @@ func MyApprovalResubmit(ctx *context.Context) {
 		odm_service.NewApprovalTraceID(), ctx.FormString("submit_token"), instance.ID,
 	)
 	if err != nil {
-		ctx.Flash.Error(err.Error(), true)
+		ctx.Flash.Error(err.Error())
 	} else {
 		reportApprovalResult(ctx, "已重新提交审批", result)
 	}
@@ -287,7 +319,7 @@ func MyApprovalWithdraw(ctx *context.Context) {
 	}
 	_, err = odm_service.WithdrawApproval(ctx, ctx.Doer, instance.ID, ctx.FormTrim("comment"))
 	if err != nil {
-		ctx.Flash.Error(err.Error(), true)
+		ctx.Flash.Error(err.Error())
 	} else {
 		ctx.Flash.Success("已撤回审批，可修改后重新提交")
 	}
@@ -382,16 +414,20 @@ func AdminApprovalDecide(ctx *context.Context) {
 	traceID := ctx.FormString("trace_id")
 
 	var err error
-	if ctx.FormString("action") == "return" {
+	switch ctx.FormTrim("action") {
+	case odm_service.ApprovalUserActionReturn:
 		_, err = odm_service.AdminReturnApproval(ctx, ctx.Doer, instanceID, comment, traceID)
-	} else {
+	case odm_service.ApprovalUserActionApprove:
 		_, err = odm_service.AdminApproveApproval(ctx, ctx.Doer, instanceID, comment, traceID)
+	default:
+		err = odm_service.ErrApprovalUnknownAction
 	}
 	if err != nil {
-		ctx.Flash.Error(err.Error(), true)
-	} else {
-		ctx.Flash.Success("管理员操作已完成")
+		ctx.Flash.Error(err.Error())
+		ctx.Redirect(fmt.Sprintf("%s/-/admin/odm/approvals/%d", setting.AppSubURL, instanceID))
+		return
 	}
+	ctx.Flash.Success("管理员操作已完成")
 	ctx.Redirect(setting.AppSubURL + "/-/admin/odm/approvals")
 }
 

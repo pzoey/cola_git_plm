@@ -161,6 +161,29 @@ func notifyApprovalPending(ctx context.Context, instanceID int64) {
 	sendApprovalNotification(ctx, instance, assigneeIDs, content)
 }
 
+// notifyApprovalAddSign tells the add-sign person that an opinion is asked.
+func notifyApprovalAddSign(ctx context.Context, instance *odm_model.ApprovalInstance, userID int64) {
+	if instance == nil || userID <= 0 {
+		return
+	}
+	content := fmt.Sprintf("【ColaFlow】审批加签：%s「%s」第 %d 级请你给出加签意见。%s",
+		approvalObjectDisplayName(instance.BusinessType), approvalDisplayTitle(instance), instance.CurrentStep,
+		approvalInstanceLink(instance.ID))
+	sendApprovalNotification(ctx, instance, []int64{userID}, content)
+}
+
+// notifyApprovalAddSignAnswered tells the approver that the add-sign opinion
+// is back and the task waits for the decision again.
+func notifyApprovalAddSignAnswered(ctx context.Context, instance *odm_model.ApprovalInstance, userID int64) {
+	if instance == nil || userID <= 0 {
+		return
+	}
+	content := fmt.Sprintf("【ColaFlow】加签意见已返回：%s「%s」第 %d 级等待你继续审批。%s",
+		approvalObjectDisplayName(instance.BusinessType), approvalDisplayTitle(instance), instance.CurrentStep,
+		approvalInstanceLink(instance.ID))
+	sendApprovalNotification(ctx, instance, []int64{userID}, content)
+}
+
 // notifyApprovalResult tells the initiator how the approval ended.
 func notifyApprovalResult(ctx context.Context, instance *odm_model.ApprovalInstance) {
 	if instance == nil || instance.InitiatedBy <= 0 {

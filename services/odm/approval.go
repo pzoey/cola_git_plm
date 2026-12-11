@@ -324,7 +324,7 @@ func WithdrawApproval(ctx context.Context, actor *user_model.User, instanceID in
 		return nil, err
 	}
 	comment = strings.TrimSpace(comment)
-	if len([]rune(comment)) > 500 {
+	if len([]rune(comment)) > ApprovalCommentMaxRunes {
 		return nil, errors.New("撤回说明最多 500 字")
 	}
 	var instance *odm_model.ApprovalInstance
@@ -341,17 +341,10 @@ func WithdrawApproval(ctx context.Context, actor *user_model.User, instanceID in
 		}
 		instance = locked
 		now := time.Now()
-		tasks, err := odm_model.ListApprovalTasksByInstance(ctx, locked.ID)
-		if err != nil {
+		// Every open task leaves the inbox: pending approvers, approvers waiting
+		// for an add-sign opinion and the add-sign persons themselves.
+		if err := odm_model.CloseOpenApprovalTasks(ctx, locked.ID, "", odm_model.ApprovalTaskStatusCancelled, comment, 0); err != nil {
 			return err
-		}
-		for _, task := range tasks {
-			if task.Status != odm_model.ApprovalTaskStatusPending {
-				continue
-			}
-			if _, err := odm_model.DecideApprovalTask(ctx, task.ID, odm_model.ApprovalTaskStatusCancelled, comment); err != nil {
-				return err
-			}
 		}
 		if err := odm_model.CreateApprovalRecord(ctx, &odm_model.ApprovalRecord{
 			InstanceID:       locked.ID,
@@ -493,91 +486,36 @@ func existingApprovalInstance(ctx context.Context, key string) (*odm_model.Appro
 
 // DecideApprovalTask records one approver decision: approve advances the flow
 // once every assignee of the step approved, return ends the instance at once.
+// It is the approve/return entry of ExecuteApprovalAction, kept for callers
+// that only decide.
 func DecideApprovalTask(ctx context.Context, input ApprovalDecisionInput, approve bool) (*odm_model.ApprovalInstance, error) {
-	if err := requireApprovalActor(input.Actor); err != nil {
-		return nil, err
+	action := ApprovalUserActionApprove
+	if !approve {
+		action = ApprovalUserActionReturn
 	}
-	task, err := odm_model.GetApprovalTaskByID(ctx, input.TaskID)
-	if err != nil {
-		return nil, err
-	}
-	if task.AssigneeID != input.Actor.ID {
-		return nil, ErrApprovalNotAssignee
-	}
-	comment := strings.TrimSpace(input.Comment)
-	if !approve && comment == "" {
-		return nil, ErrApprovalCommentRequired
-	}
-	if len([]rune(comment)) > 500 {
-		return nil, errors.New("审批意见最多 500 字")
-	}
-
-	var instance *odm_model.ApprovalInstance
-	err = db.WithTx(ctx, func(ctx context.Context) error {
-		locked, err := odm_model.LockApprovalInstance(ctx, task.InstanceID)
-		if err != nil {
-			return err
-		}
-		instance = locked
-		if locked.Status != odm_model.ApprovalInstanceStatusPending {
-			return ErrApprovalInstanceFinished
-		}
-		if locked.CurrentStep != task.StepIndex {
-			return ErrApprovalStepChanged
-		}
-		status := odm_model.ApprovalTaskStatusApproved
-		action := odm_model.ApprovalActionApprove
-		if !approve {
-			status = odm_model.ApprovalTaskStatusReturned
-			action = odm_model.ApprovalActionReturn
-		}
-		decided, err := odm_model.DecideApprovalTask(ctx, task.ID, status, comment)
-		if err != nil {
-			return err
-		}
-		if !decided {
-			// A second click on the same button: the first one already decided.
-			return nil
-		}
-		if err := odm_model.CreateApprovalRecord(ctx, &odm_model.ApprovalRecord{
-			InstanceID:       locked.ID,
-			TaskID:           task.ID,
-			StepIndex:        task.StepIndex,
-			Action:           action,
-			OperatorID:       input.Actor.ID,
-			OperatorName:     input.Actor.Name,
-			Comment:          comment,
-			ActionRequestKey: fmt.Sprintf("task:%d:%s", task.ID, action),
-		}); err != nil {
-			return err
-		}
-		return advanceApprovalInstance(ctx, locked, approve, input)
+	result, err := ExecuteApprovalAction(ctx, ApprovalActionInput{
+		TaskID:  input.TaskID,
+		Action:  action,
+		Comment: input.Comment,
+		Actor:   input.Actor,
+		TraceID: input.TraceID,
 	})
 	if err != nil {
 		return nil, err
 	}
-	afterApprovalDecision(ctx, instance)
-	return instance, nil
+	return result.Instance, nil
 }
 
-// advanceApprovalInstance moves the instance to the next step or finishes it.
-// The caller holds the instance row lock.
-func advanceApprovalInstance(ctx context.Context, instance *odm_model.ApprovalInstance, approve bool, input ApprovalDecisionInput) error {
+// advanceApprovalInstance moves the instance to the next step or finishes it
+// after an approval. The step waits while any of its tasks is still pending
+// or waiting for an add-sign opinion. The caller holds the instance row lock.
+func advanceApprovalInstance(ctx context.Context, instance *odm_model.ApprovalInstance, actor *user_model.User) error {
 	now := time.Now()
-	if !approve {
-		instance.Status = odm_model.ApprovalInstanceStatusReturned
-		instance.DecidedAt = &now
-		if err := odm_model.UpdateApprovalInstanceProgress(ctx, instance); err != nil {
-			return err
-		}
-		return releaseApprovalSubmission(ctx, instance)
-	}
-
-	pending, err := odm_model.CountPendingApprovalTasks(ctx, instance.ID, instance.CurrentStep)
+	open, err := odm_model.CountPendingApprovalTasks(ctx, instance.ID, instance.CurrentStep)
 	if err != nil {
 		return err
 	}
-	if pending > 0 {
+	if open > 0 {
 		return nil
 	}
 
@@ -597,8 +535,8 @@ func advanceApprovalInstance(ctx context.Context, instance *odm_model.ApprovalIn
 			InstanceID:       instance.ID,
 			StepIndex:        instance.CurrentStep,
 			Action:           odm_model.ApprovalActionSubmit,
-			OperatorID:       input.Actor.ID,
-			OperatorName:     input.Actor.Name,
+			OperatorID:       actor.ID,
+			OperatorName:     actor.Name,
 			Detail:           fmt.Sprintf("进入第 %d 级审批", instance.CurrentStep),
 			ActionRequestKey: approvalSystemEventKey(instance.ID, instance.CurrentStep, "enter"),
 		})
@@ -610,7 +548,7 @@ func advanceApprovalInstance(ctx context.Context, instance *odm_model.ApprovalIn
 	if err := odm_model.UpdateApprovalInstanceProgress(ctx, instance); err != nil {
 		return err
 	}
-	return markBusinessRecordApproved(ctx, instance.BusinessType, instance.BusinessID, input.Actor.ID, instance.TraceID)
+	return markBusinessRecordApproved(ctx, instance.BusinessType, instance.BusinessID, actor.ID, instance.TraceID)
 }
 
 // AdminApproveApproval lets an administrator approve a running instance without
@@ -632,6 +570,9 @@ func adminDecideApproval(ctx context.Context, actor *user_model.User, instanceID
 	if comment == "" {
 		return nil, ErrApprovalCommentRequired
 	}
+	if len([]rune(comment)) > ApprovalCommentMaxRunes {
+		return nil, ErrApprovalCommentTooLong
+	}
 	var instance *odm_model.ApprovalInstance
 	err := db.WithTx(ctx, func(ctx context.Context) error {
 		locked, err := odm_model.LockApprovalInstance(ctx, instanceID)
@@ -649,19 +590,14 @@ func adminDecideApproval(ctx context.Context, actor *user_model.User, instanceID
 			action = odm_model.ApprovalActionAdminReturn
 			status = odm_model.ApprovalTaskStatusReturned
 		}
-		// Every task of the running step is closed by the administrator, so the
-		// step never stays half decided.
-		tasks, err := odm_model.ListApprovalTasksByInstance(ctx, locked.ID)
-		if err != nil {
+		// Every open task of the running step is closed by the administrator, so
+		// the step never stays half decided. An open add-sign opinion is no
+		// longer needed and is cancelled; normal tasks take the decision.
+		if err := odm_model.CloseOpenApprovalTasks(ctx, locked.ID, odm_model.ApprovalTaskKindAddSign, odm_model.ApprovalTaskStatusCancelled, "", 0); err != nil {
 			return err
 		}
-		for _, task := range tasks {
-			if task.Status != odm_model.ApprovalTaskStatusPending {
-				continue
-			}
-			if _, err := odm_model.DecideApprovalTask(ctx, task.ID, status, comment); err != nil {
-				return err
-			}
+		if err := odm_model.CloseOpenApprovalTasks(ctx, locked.ID, odm_model.ApprovalTaskKindNormal, status, comment, 0); err != nil {
+			return err
 		}
 		if err := odm_model.CreateApprovalRecord(ctx, &odm_model.ApprovalRecord{
 			InstanceID:       locked.ID,
@@ -787,8 +723,10 @@ func RetryFailedApprovalExecutions(ctx context.Context, limit int) (int, error) 
 }
 
 // GetApprovalInstanceForUser loads an instance only for its initiator or one of
-// its approvers. Any other caller gets an error, so a detail page never leaks a
-// business title across users.
+// its participants: a current or former approver, an add-sign person, or
+// somebody who transferred a task away (read only once the task left them).
+// Any other caller gets an error, so a detail page never leaks a business
+// title across users.
 func GetApprovalInstanceForUser(ctx context.Context, doer *user_model.User, instanceID int64) (*odm_model.ApprovalInstance, error) {
 	if doer == nil || doer.ID <= 0 {
 		return nil, errors.New("需要登录后才能查看审批")
@@ -803,14 +741,12 @@ func GetApprovalInstanceForUser(ctx context.Context, doer *user_model.User, inst
 	if instance.InitiatedBy == doer.ID {
 		return instance, nil
 	}
-	tasks, err := odm_model.ListApprovalTasksByInstance(ctx, instance.ID)
+	ok, err := odm_model.IsApprovalParticipant(ctx, instance.ID, doer.ID)
 	if err != nil {
 		return nil, err
 	}
-	for _, task := range tasks {
-		if task.AssigneeID == doer.ID {
-			return instance, nil
-		}
+	if ok {
+		return instance, nil
 	}
 	return nil, errors.New("无权查看该审批")
 }

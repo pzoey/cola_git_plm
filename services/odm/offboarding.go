@@ -97,9 +97,10 @@ type OffboardingResult struct {
 }
 
 func listPendingApprovals(ctx context.Context, userID int64) ([]*OffboardingApproval, error) {
-	tasks := make([]*odm_model.ApprovalTask, 0, 8)
-	if err := db.GetEngine(ctx).Where("assignee_id = ? AND status = ?", userID, odm_model.ApprovalTaskStatusPending).
-		Asc("id").Find(&tasks); err != nil {
+	// Only tasks of running instances at their current step: a task left
+	// pending by an old return is not work to hand over (APR-02).
+	tasks, err := odm_model.ListOpenApprovalTasksOfUser(ctx, userID)
+	if err != nil {
 		return nil, err
 	}
 	result := make([]*OffboardingApproval, 0, len(tasks))

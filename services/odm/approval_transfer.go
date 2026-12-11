@@ -6,18 +6,19 @@ package odm
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 
-	"gitea.dev/models/db"
 	odm_model "gitea.dev/models/odm"
 	user_model "gitea.dev/models/user"
 	"gitea.dev/modules/log"
 )
 
-// Approval reassignment (转办, T33 ORG-07, D9). Only inside the resignation
-// handover and only by an enterprise administrator: the assignee of an open
-// odm_approval_task changes to the receiver and a 「转办」 row is written to
+// Approval reassignment in the resignation handover (转办, T33 ORG-07, D9).
+// Only by an enterprise administrator; an approver's own transfer (APR-02)
+// shares reassignApprovalTask but not this permission. The assignee of an
+// open odm_approval_task changes to the receiver and a 「转办」 row is written to
 // odm_approval_record. Comments, decided tasks, the current step and the
 // instance status are kept; nothing is approved automatically. It runs in the
 // handover transaction, so any failure rolls the whole handover back.
@@ -75,7 +76,9 @@ func approvalStepRoleCode(ctx context.Context, instance *odm_model.ApprovalInsta
 
 // transferApprovalTasks reassigns the selected open tasks of fromID to the
 // receiver inside the caller's transaction and returns the instances to
-// notify after commit.
+// notify after commit. Only an enterprise administrator may do it, only in a
+// handover. Each task is moved by the shared primitive reassignApprovalTask:
+// the instance is locked first and the task read again under the lock.
 func transferApprovalTasks(ctx context.Context, actor *user_model.User, fromID int64, receiver *user_model.User, taskIDs []int64, kindLabel string) ([]int64, error) {
 	if len(taskIDs) == 0 {
 		return nil, nil
@@ -97,7 +100,6 @@ func transferApprovalTasks(ctx context.Context, actor *user_model.User, fromID i
 	if u, err := user_model.GetUserByID(ctx, fromID); err == nil {
 		from = u.DisplayName()
 	}
-	e := db.GetEngine(ctx)
 	seen := map[int64]bool{}
 	instances := make([]int64, 0, len(taskIDs))
 	for _, taskID := range taskIDs {
@@ -105,16 +107,20 @@ func transferApprovalTasks(ctx context.Context, actor *user_model.User, fromID i
 			continue
 		}
 		seen[taskID] = true
-		task, err := odm_model.GetApprovalTaskByID(ctx, taskID)
+		first, err := odm_model.GetApprovalTaskByID(ctx, taskID)
 		if err != nil {
 			return nil, invalidOrg("所选审批任务不存在，请刷新预览")
 		}
-		if task.AssigneeID != fromID || task.Status != odm_model.ApprovalTaskStatusPending {
-			return nil, invalidOrg(fmt.Sprintf("审批任务 #%d 已处理或已不属于当事人，本次交接已整体回滚，请刷新预览", task.ID))
-		}
-		instance, err := odm_model.LockApprovalInstance(ctx, task.InstanceID)
+		instance, err := odm_model.LockApprovalInstance(ctx, first.InstanceID)
 		if err != nil {
 			return nil, err
+		}
+		task, err := odm_model.GetApprovalTaskByID(ctx, first.ID)
+		if err != nil {
+			return nil, invalidOrg("所选审批任务不存在，请刷新预览")
+		}
+		if task.AssigneeID != fromID || (task.Status != odm_model.ApprovalTaskStatusPending && task.Status != odm_model.ApprovalTaskStatusWaitingAddSign) {
+			return nil, invalidOrg(fmt.Sprintf("审批任务 #%d 已处理或已不属于当事人，本次交接已整体回滚，请刷新预览", task.ID))
 		}
 		title := strings.TrimSpace(instance.BusinessTitle)
 		if title == "" {
@@ -123,43 +129,15 @@ func transferApprovalTasks(ctx context.Context, actor *user_model.User, fromID i
 		if instance.Status != odm_model.ApprovalInstanceStatusPending || instance.CurrentStep != task.StepIndex {
 			return nil, invalidOrg(fmt.Sprintf("审批「%s」已推进或结束，本次交接已整体回滚，请刷新预览", title))
 		}
-		roleCode, err := approvalStepRoleCode(ctx, instance, task.StepIndex)
-		if err != nil {
-			return nil, err
-		}
-		if roleCode != "" {
-			holds, err := odm_model.UserHoldsRoleCode(ctx, receiver.ID, roleCode)
-			if err != nil {
-				return nil, err
-			}
-			if !holds {
-				return nil, invalidOrg(fmt.Sprintf("审批「%s」第 %d 级是角色节点，接收人未持有该角色，不能转办", title, task.StepIndex))
-			}
-		}
-		onStep, err := e.Where("instance_id = ? AND step_index = ? AND assignee_id = ?", task.InstanceID, task.StepIndex, receiver.ID).
-			Exist(new(odm_model.ApprovalTask))
-		if err != nil {
-			return nil, err
-		}
-		if onStep {
-			return nil, invalidOrg(fmt.Sprintf("接收人已是审批「%s」第 %d 级的审批人，不能转办", title, task.StepIndex))
-		}
-		affected, err := e.Table(new(odm_model.ApprovalTask)).
-			Where("id = ? AND assignee_id = ? AND status = ? AND assignment_version = ?", task.ID, fromID, odm_model.ApprovalTaskStatusPending, task.AssignmentVersion).
-			Update(map[string]any{"assignee_id": receiver.ID, "assignee_name": receiver.DisplayName(), "assignment_version": task.AssignmentVersion + 1})
-		if err != nil {
-			return nil, err
-		}
-		if affected != 1 {
-			return nil, invalidOrg(fmt.Sprintf("审批「%s」在办理过程中被处理，本次交接已整体回滚，请刷新预览", title))
-		}
 		detail := fmt.Sprintf("%s交接：第 %d 级（%s）由 %s 转办给 %s", kindLabel, task.StepIndex, task.StepName, from, receiver.DisplayName())
-		if err := odm_model.CreateApprovalRecord(ctx, &odm_model.ApprovalRecord{
-			InstanceID: instance.ID, TaskID: task.ID, StepIndex: task.StepIndex,
-			Action: odm_model.ApprovalActionTransfer, OperatorID: actor.ID, OperatorName: actor.Name,
-			Comment: detail, Detail: detail, FromUserID: fromID, ToUserID: receiver.ID,
-			ActionRequestKey: fmt.Sprintf("task:%d:transfer:v%d", task.ID, task.AssignmentVersion+1),
+		if err := reassignApprovalTask(ctx, approvalReassignArgs{
+			instance: instance, task: task, fromID: fromID, receiver: receiver, operator: actor,
+			comment: detail, detail: detail,
 		}); err != nil {
+			var rule *approvalRuleError
+			if errors.As(err, &rule) {
+				return nil, invalidOrg(rule.msg)
+			}
 			return nil, err
 		}
 		instances = append(instances, instance.ID)

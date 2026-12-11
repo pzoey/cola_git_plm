@@ -77,6 +77,23 @@ var (
 	ErrApprovalCommentRequired = errors.New("退回必须填写原因")
 	// ErrApprovalStepChanged is returned when a task of an earlier step is used.
 	ErrApprovalStepChanged = errors.New("该步骤已处理完毕")
+	// ErrApprovalTaskChanged is returned when the task was transferred, sent
+	// for an add-sign opinion or decided after the page was rendered.
+	ErrApprovalTaskChanged = errors.New("该审批任务已被转办、加签或处理，请刷新页面后再操作")
+	// ErrApprovalWaitingAddSign is returned while the task waits for the
+	// add-sign opinion it asked for.
+	ErrApprovalWaitingAddSign = errors.New("该审批任务正在等待加签意见，收到意见后才能继续办理")
+	// ErrApprovalUnknownAction rejects an action outside the fixed list.
+	ErrApprovalUnknownAction = errors.New("不支持的审批操作")
+	// ErrApprovalTransferReasonRequired and ErrApprovalAddSignReasonRequired
+	// are returned when a transfer or an add-sign has no reason.
+	ErrApprovalTransferReasonRequired = errors.New("转办必须填写原因")
+	ErrApprovalAddSignReasonRequired  = errors.New("加签必须填写原因")
+	// ErrApprovalCommentTooLong caps every approval opinion and reason.
+	ErrApprovalCommentTooLong = errors.New("审批意见最多 500 字")
+	// ErrApprovalRequestReused is returned when one request id is sent again
+	// for a different task or action.
+	ErrApprovalRequestReused = errors.New("该提交已用于其他审批操作，请刷新页面后再操作")
 )
 
 // ParseApprovalFlowSpec decodes and checks the stored document structure.

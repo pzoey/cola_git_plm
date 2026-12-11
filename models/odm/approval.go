@@ -52,6 +52,12 @@ const (
 	// ApprovalActionTransfer (转办) moves an open task to another approver in
 	// the handover flow (T33 ORG-07). Comments and the flow status stay.
 	ApprovalActionTransfer = "transfer"
+	// ApprovalActionAddSign (加签) asks one more person for an opinion on an
+	// open task; the person answers with agree or disagree and the task goes
+	// back to its approver, who still decides (APR-03).
+	ApprovalActionAddSign         = "add_sign"
+	ApprovalActionAddSignAgree    = "add_sign_agree"
+	ApprovalActionAddSignDisagree = "add_sign_disagree"
 	// ApprovalActionNotifyFailed records a notification that could not be
 	// delivered. It never rolls the business transaction back.
 	ApprovalActionNotifyFailed = "notify_failed"
@@ -611,14 +617,20 @@ func CreateApprovalTasks(ctx context.Context, items []*ApprovalTask) error {
 	return nil
 }
 
-// CountPendingApprovalTasks counts the open tasks of one step. The step only
-// advances when this reaches zero (全员会签).
+// approvalOpenTaskStatuses are the statuses that keep a step from advancing:
+// a pending task and a normal task waiting for its add-sign opinion.
+var approvalOpenTaskStatuses = []string{ApprovalTaskStatusPending, ApprovalTaskStatusWaitingAddSign}
+
+// CountPendingApprovalTasks counts the open tasks of one step: pending tasks
+// and tasks waiting for an add-sign opinion. The step only advances when this
+// reaches zero (全员会签).
 func CountPendingApprovalTasks(ctx context.Context, instanceID int64, stepIndex int) (int64, error) {
 	if instanceID <= 0 {
 		return 0, fmt.Errorf("审批实例 ID 不正确")
 	}
 	return db.GetEngine(ctx).
-		Where("instance_id = ? AND step_index = ? AND status = ?", instanceID, stepIndex, ApprovalTaskStatusPending).
+		Where("instance_id = ? AND step_index = ?", instanceID, stepIndex).
+		In("status", approvalOpenTaskStatuses).
 		Count(new(ApprovalTask))
 }
 
@@ -664,6 +676,63 @@ func DecideApprovalTask(ctx context.Context, taskID int64, status, comment strin
 	return affected > 0, nil
 }
 
+// ApprovalTaskExpect is the state a caller read before changing a task. The
+// update only applies when the row still has it, so a concurrent transfer,
+// add-sign or decision makes the second writer fail instead of overwriting.
+type ApprovalTaskExpect struct {
+	TaskID     int64
+	AssigneeID int64
+	Status     string
+	Version    int
+}
+
+// UpdateApprovalTaskIfCurrent applies changes to one task when it still has
+// the expected assignee, status and assignment version (compare and set).
+func UpdateApprovalTaskIfCurrent(ctx context.Context, expect ApprovalTaskExpect, changes map[string]any) (bool, error) {
+	if expect.TaskID <= 0 || len(changes) == 0 {
+		return false, fmt.Errorf("审批任务更新参数不正确")
+	}
+	changes["updated_at"] = time.Now()
+	affected, err := db.GetEngine(ctx).Table(new(ApprovalTask)).
+		Where("id = ? AND assignee_id = ? AND status = ? AND assignment_version = ?",
+			expect.TaskID, expect.AssigneeID, expect.Status, expect.Version).
+		Update(changes)
+	if err != nil {
+		return false, fmt.Errorf("更新审批任务失败: %w", err)
+	}
+	return affected == 1, nil
+}
+
+// CloseOpenApprovalTasks closes the open tasks of one instance (pending and
+// waiting for an add-sign opinion) with one status. kind limits the close to
+// normal or add-sign tasks; an empty kind closes both. exceptTaskID keeps the
+// task the caller already decided.
+func CloseOpenApprovalTasks(ctx context.Context, instanceID int64, kind, status, comment string, exceptTaskID int64) error {
+	if instanceID <= 0 {
+		return fmt.Errorf("审批实例 ID 不正确")
+	}
+	now := time.Now()
+	sess := db.GetEngine(ctx).Table(new(ApprovalTask)).
+		Where("instance_id = ? AND id <> ?", instanceID, exceptTaskID).
+		In("status", approvalOpenTaskStatuses)
+	if kind != "" {
+		sess = sess.And("task_kind = ?", kind)
+	}
+	changes := map[string]any{"status": status, "decided_at": now, "updated_at": now}
+	if comment != "" {
+		changes["comment"] = comment
+	}
+	if _, err := sess.Update(changes); err != nil {
+		return fmt.Errorf("关闭审批任务失败: %w", err)
+	}
+	return nil
+}
+
+// approvalTaskActionableCond keeps only the tasks a user can act on now: the
+// instance is still running and the task belongs to its current step. Older
+// rows left pending by a return before APR-02 never reach an inbox again.
+const approvalTaskActionableCond = "EXISTS (SELECT 1 FROM odm_approval_instance WHERE odm_approval_instance.id = odm_approval_task.instance_id AND odm_approval_instance.status = ? AND odm_approval_instance.current_step = odm_approval_task.step_index)"
+
 // ListApprovalTasksForUser returns the running tasks assigned to one account.
 func ListApprovalTasksForUser(ctx context.Context, userID int64, limit int) ([]*ApprovalTask, error) {
 	if userID <= 0 {
@@ -675,6 +744,7 @@ func ListApprovalTasksForUser(ctx context.Context, userID int64, limit int) ([]*
 	items := make([]*ApprovalTask, 0, limit)
 	if err := db.GetEngine(ctx).
 		Where("assignee_id = ? AND status = ?", userID, ApprovalTaskStatusPending).
+		And(approvalTaskActionableCond, ApprovalInstanceStatusPending).
 		OrderBy("id DESC").
 		Limit(limit).
 		Find(&items); err != nil {
@@ -702,6 +772,7 @@ func ListApprovalTasksForUserPage(ctx context.Context, userID int64, page, pageS
 	items := make([]*ApprovalTask, 0, pageSize)
 	if err := db.GetEngine(ctx).
 		Where("assignee_id = ? AND status = ?", userID, ApprovalTaskStatusPending).
+		And(approvalTaskActionableCond, ApprovalInstanceStatusPending).
 		OrderBy("id DESC").
 		Limit(pageSize, (page-1)*pageSize).
 		Find(&items); err != nil {
@@ -710,14 +781,93 @@ func ListApprovalTasksForUserPage(ctx context.Context, userID int64, page, pageS
 	return items, total, nil
 }
 
-// CountApprovalTasksForUser counts the running tasks of one account for the badge.
+// CountApprovalTasksForUser counts the running tasks of one account for the
+// badge. A task waiting for an add-sign opinion is not counted: its holder
+// cannot act until the opinion is back.
 func CountApprovalTasksForUser(ctx context.Context, userID int64) (int64, error) {
 	if userID <= 0 {
 		return 0, nil
 	}
 	return db.GetEngine(ctx).
 		Where("assignee_id = ? AND status = ?", userID, ApprovalTaskStatusPending).
+		And(approvalTaskActionableCond, ApprovalInstanceStatusPending).
 		Count(new(ApprovalTask))
+}
+
+// ListOpenApprovalTasksOfUser returns every task one account still holds on a
+// running instance: pending ones and ones waiting for an add-sign opinion.
+// The resignation handover moves exactly these.
+func ListOpenApprovalTasksOfUser(ctx context.Context, userID int64) ([]*ApprovalTask, error) {
+	items := make([]*ApprovalTask, 0, 8)
+	if userID <= 0 {
+		return items, nil
+	}
+	if err := db.GetEngine(ctx).
+		Where("assignee_id = ?", userID).
+		In("status", approvalOpenTaskStatuses).
+		And(approvalTaskActionableCond, ApprovalInstanceStatusPending).
+		Asc("id").
+		Find(&items); err != nil {
+		return nil, fmt.Errorf("查询待办审批任务失败: %w", err)
+	}
+	return items, nil
+}
+
+// ListApprovalInstancesHandledBy returns the instances one account took part
+// in as an approver or add-sign person, or transferred away, newest first.
+// It backs the 「已办理」 list and the read-only access of former handlers.
+func ListApprovalInstancesHandledBy(ctx context.Context, userID int64, page, pageSize int) ([]*ApprovalInstance, int64, error) {
+	if userID <= 0 {
+		return nil, 0, fmt.Errorf("用户 ID 不正确")
+	}
+	if page <= 0 {
+		page = 1
+	}
+	if pageSize <= 0 {
+		pageSize = 20
+	}
+	cond := "(id IN (SELECT instance_id FROM odm_approval_task WHERE assignee_id = ? AND status IN (?, ?)) OR " +
+		"id IN (SELECT instance_id FROM odm_approval_record WHERE (operator_id = ? OR from_user_id = ?) AND action NOT IN (?, ?, ?)))"
+	args := []any{
+		userID, ApprovalTaskStatusApproved, ApprovalTaskStatusReturned,
+		userID, userID, ApprovalActionSubmit, ApprovalActionWithdraw, ApprovalActionNotifyFailed,
+	}
+	total, err := db.GetEngine(ctx).Table("odm_approval_instance").Where(cond, args...).Count(new(ApprovalInstance))
+	if err != nil {
+		return nil, 0, fmt.Errorf("统计已办理审批失败: %w", err)
+	}
+	items := make([]*ApprovalInstance, 0, pageSize)
+	if err := db.GetEngine(ctx).Table("odm_approval_instance").Where(cond, args...).
+		Omit("business_snapshot_json").
+		OrderBy("updated_at DESC, id DESC").
+		Limit(pageSize, (page-1)*pageSize).
+		Find(&items); err != nil {
+		return nil, 0, fmt.Errorf("查询已办理审批失败: %w", err)
+	}
+	return items, total, nil
+}
+
+// IsApprovalParticipant reports whether one account ever held a task of the
+// instance or appears in its records as operator or transfer source.
+func IsApprovalParticipant(ctx context.Context, instanceID, userID int64) (bool, error) {
+	if instanceID <= 0 || userID <= 0 {
+		return false, nil
+	}
+	has, err := db.GetEngine(ctx).Where("instance_id = ? AND assignee_id = ?", instanceID, userID).Exist(new(ApprovalTask))
+	if err != nil || has {
+		return has, err
+	}
+	return db.GetEngine(ctx).
+		Where("instance_id = ? AND (operator_id = ? OR from_user_id = ?)", instanceID, userID, userID).
+		Exist(new(ApprovalRecord))
+}
+
+// HasApprovalTransferFrom reports whether a task was ever transferred away
+// from one account, so a transfer back to it can be refused as a loop.
+func HasApprovalTransferFrom(ctx context.Context, taskID, userID int64) (bool, error) {
+	return db.GetEngine(ctx).
+		Where("task_id = ? AND action = ? AND from_user_id = ?", taskID, ApprovalActionTransfer, userID).
+		Exist(new(ApprovalRecord))
 }
 
 // approvalRecordAutoSeq keeps fallback request keys distinct inside one process.
