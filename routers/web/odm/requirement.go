@@ -139,6 +139,14 @@ func RequirementCreate(ctx *context.Context) {
 	}
 	if err == nil {
 		input.OwnerID = ownerID
+		// The registration page requires the expected completion date and an
+		// owner from the lead's opportunity team, as the lead draft does.
+		// Other callers of CreateRequirement keep their own rules.
+		if input.LeadID > 0 {
+			err = odm_service.ValidateRegisteredRequirement(ctx, input)
+		}
+	}
+	if err == nil {
 		item, err = odm_service.SaveRequirementContent(ctx, ctx.Doer, 0, input, files, removeIDs)
 	}
 	if err != nil {

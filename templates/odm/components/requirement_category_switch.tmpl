@@ -1,0 +1,46 @@
+{{/* Client switch of requirement_category_fields: choosing a category shows
+     only that category's 「发起字段」 and 「任务计划」, enables the chosen blocks and
+     disables the others, so only the chosen category is submitted and the
+     other inputs stay as typed. The empty hints follow the blocks that were
+     really rendered for the chosen category. Include once per page, after the
+     form. No parameters.
+     Hooks: data-odm-category-select (the category select), -hint, -name,
+     -ext-card, -process-card, -ext-empty, -process-empty, -ext, -process and
+     -reload (a button only needed without script; it is hidden here). A page
+     without the select (change work item, category fixed) is left as rendered. */}}
+<script nonce="{{ctx.CspScriptNonce}}">
+(function(){
+	const select=document.querySelector('[data-odm-category-select]');
+	if(!select)return;
+	const reload=document.querySelector('[data-odm-category-reload]');
+	if(reload)reload.hidden=true;
+	const hint=document.querySelector('[data-odm-category-hint]');
+	const nameLabel=document.querySelector('[data-odm-category-name]');
+	const groups=[
+		{card:document.querySelector('[data-odm-category-ext-card]'),attr:'data-odm-category-ext',empty:document.querySelector('[data-odm-category-ext-empty]')},
+		{card:document.querySelector('[data-odm-category-process-card]'),attr:'data-odm-category-process',empty:document.querySelector('[data-odm-category-process-empty]')}
+	];
+	const sync=function(){
+		const chosen=select.value;
+		groups.forEach(function(group){
+			if(!group.card)return;
+			let shown=false;
+			group.card.querySelectorAll('['+group.attr+']').forEach(function(section){
+				const active=chosen!==''&&section.getAttribute(group.attr)===chosen;
+				section.disabled=!active;
+				section.hidden=!active;
+				shown=shown||active;
+			});
+			group.card.hidden=chosen==='';
+			if(group.empty)group.empty.hidden=chosen===''||shown;
+		});
+		if(hint)hint.hidden=chosen!=='';
+		if(nameLabel){
+			const option=select.options[select.selectedIndex];
+			nameLabel.textContent=chosen!==''&&option?option.textContent.trim()+' · ':'';
+		}
+	};
+	select.addEventListener('change',sync);
+	sync();
+})();
+</script>

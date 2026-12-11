@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"time"
 
+	odm_model "gitea.dev/models/odm"
 	"gitea.dev/modules/setting"
 	"gitea.dev/modules/templates"
 	"gitea.dev/services/context"
@@ -91,6 +92,7 @@ func AdminUIKit(ctx *context.Context) {
 		{"Index": 2, "Title": "客户需求与商务条款", "State": "current"},
 		{"Index": 3, "Title": "首批工作事项", "State": "pending"},
 	}
+	ctx.Data["UIKitCategoryExt"], ctx.Data["UIKitCategoryProcess"], ctx.Data["UIKitPeople"] = uiKitCategoryFields(day(0).Format("2006-01-02"))
 
 	ctx.HTML(http.StatusOK, tplAdminUIKit)
 }
@@ -142,4 +144,33 @@ func uiKitApprovalShell(submitted string) *approvalShellView {
 			ApproveConfirm: "示例：确认同意？", ReturnConfirm: "示例：确认退回？",
 		},
 	}
+}
+
+// uiKitCategoryFields is the fixed sample of requirement_category_fields:
+// two categories, each with one initiation field and one planned action item.
+func uiKitCategoryFields(today string) ([]*odm_service.RequirementExtFormSection, []*odm_service.ProcessFormSection, []odm_service.ProjectTeamPerson) {
+	ext := []*odm_service.RequirementExtFormSection{
+		{CategoryID: 1, CategoryName: "示例分类 A", SchemaVersion: 1, Fields: []*odm_service.SchemaFormField{
+			{Key: "sample_note", Name: "ext.1.sample_note", ID: "odm-ui-kit-ext-note", Label: "示例发起字段", Control: "text", MaxLength: 100, Required: true},
+		}},
+		{CategoryID: 2, CategoryName: "示例分类 B", SchemaVersion: 1, Fields: []*odm_service.SchemaFormField{
+			{Key: "sample_date", Name: "ext.2.sample_date", ID: "odm-ui-kit-ext-date", Label: "示例日期字段", Control: "date"},
+		}},
+	}
+	taskTypes := []*odm_model.TaskType{{ID: 1, Name: "示例任务分类"}}
+	process := []*odm_service.ProcessFormSection{
+		{CategoryID: 1, TemplateID: 1, Version: 1, Name: "示例模板 A", TaskTypes: taskTypes, ManualLimit: 3, NextManualIndex: 1, Today: today,
+			Rows: []*odm_service.ProcessFormRow{
+				{Key: "sample_a1", Include: true, Title: "确认样品包装方案", TaskTypeName: "示例任务分类", SortOrder: 10, StartDate: today, DueDate: today, Conditions: []string{"示例启动条件"}},
+			}},
+		{CategoryID: 2, TemplateID: 2, Version: 1, Name: "示例模板 B", TaskTypes: taskTypes, ManualLimit: 3, NextManualIndex: 1, Today: today,
+			Rows: []*odm_service.ProcessFormRow{
+				{Key: "sample_b1", Include: true, Title: "提交报价单", TaskTypeName: "示例任务分类", SortOrder: 10, StartDate: today, DueDate: today},
+			}},
+	}
+	people := []odm_service.ProjectTeamPerson{
+		{ID: 1, Name: "张三", Login: "zhangsan", IsOwner: true, Available: true},
+		{ID: 2, Name: "李四", Login: "lisi", Available: true},
+	}
+	return ext, process, people
 }

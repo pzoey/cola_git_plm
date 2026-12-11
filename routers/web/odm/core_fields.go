@@ -324,12 +324,15 @@ func renderRequirementFields(ctx *context.Context, item *odm_model.ProjectRequir
 					ctx.ServerErrorAuto(err)
 					return
 				}
+				people, err := odm_service.ListProjectTeamPeople(ctx, project, false)
+				if err != nil {
+					ctx.ServerErrorAuto(err)
+					return
+				}
+				// The owner list is the opportunity team, as in the lead draft;
+				// action item assignees are offered once the opportunity is effective.
+				ctx.Data["OwnerTeamPeople"] = people
 				if project.IsApproved {
-					people, err := odm_service.ListProjectTeamPeople(ctx, project, false)
-					if err != nil {
-						ctx.ServerErrorAuto(err)
-						return
-					}
 					ctx.Data["ProcessTeamPeople"] = people
 				}
 			}

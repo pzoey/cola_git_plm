@@ -26,6 +26,7 @@
 			<a href="#odm-ui-kit-empty">空状态</a>
 			<a href="#odm-ui-kit-approval">审批</a>
 			<a href="#odm-ui-kit-steps">步骤导航</a>
+			<a href="#odm-ui-kit-category">分类内容</a>
 		</nav>
 	</div>
 
@@ -232,6 +233,23 @@
 	<div class="ui attached segment">
 		<p class="odm-approval-hint">多步表单的步骤导航样板（创建线索三步草稿）：第 1 步已完成可跳回，第 2 步为当前步骤，第 3 步未开始。</p>
 		{{template "odm/components/step_nav" (dict "Steps" .UIKitSteps "Label" "示例步骤")}}
+	</div>
+
+	<h4 class="ui top attached header" id="odm-ui-kit-category">分类内容：requirement_category_fields 与 requirement_category_switch</h4>
+	<div class="ui attached segment odm-project-new-page">
+		<p class="odm-approval-hint">登记工作事项和线索草稿首批工作事项共用：选择分类后立即显示该分类的发起字段和任务计划，未选分类的内容被禁用并隐藏，不会提交。下方为写死的两个示例分类。</p>
+		<form class="ui form odm-project-new-form ignore-dirty" method="get" action="#odm-ui-kit-category">
+			<div class="required field">
+				<label for="odm-ui-kit-category-select">工作事项分类</label>
+				<select id="odm-ui-kit-category-select" data-odm-category-select>
+					<option value="">请选择工作事项分类</option>
+					<option value="1">示例分类 A</option>
+					<option value="2">示例分类 B</option>
+				</select>
+			</div>
+			{{template "odm/components/requirement_category_fields" (dict "Mode" "register" "Part" "all" "SelectedID" 0 "SelectedName" "" "ExtSections" .UIKitCategoryExt "ExtLoadError" "" "ProcessSections" .UIKitCategoryProcess "ProcessLoadError" "" "People" .UIKitPeople "SourceHeritage" nil)}}
+		</form>
+		{{template "odm/components/requirement_category_switch"}}
 	</div>
 </div>
 <style>
