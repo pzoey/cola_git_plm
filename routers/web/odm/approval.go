@@ -36,18 +36,19 @@ type approvalTaskView struct {
 	DecidedAtText string
 }
 
-// myApprovalTaskRow pairs a pending task with its instance so the list page
-// never has to look a title up from the template.
-type myApprovalTaskRow struct {
+// myApprovalListRow is one row in the active tab. Only pending rows have a
+// specific actionable task; the other tabs list whole approval instances.
+type myApprovalListRow struct {
 	Task       *odm_model.ApprovalTask
 	Instance   *odm_model.ApprovalInstance
 	ObjectName string
+	URL        string
 }
 
-// myApprovalInstanceRow pairs a submitted instance with its object name.
-type myApprovalInstanceRow struct {
-	Instance   *odm_model.ApprovalInstance
-	ObjectName string
+type myApprovalTab struct {
+	Code  string
+	Label string
+	URL   string
 }
 
 // approvalInstanceView is the shared detail payload of both the approver page
@@ -120,72 +121,121 @@ func attachRequirementApprovalHeritage(ctx *context.Context, view *approvalInsta
 /* "我的审批"：普通审批人入口，不要求站点管理员身份。                  */
 /* ------------------------------------------------------------------ */
 
-// MyApprovalList renders the pending tasks of the current user plus the
-// submissions started by the current user.
+const myApprovalListPath = "/-/approvals"
+
+func normalizeMyApprovalTab(tab string) string {
+	switch tab {
+	case "submitted", "handled":
+		return tab
+	default:
+		return "pending"
+	}
+}
+
+// myApprovalListQuery carries only the personal list view, never an arbitrary
+// return URL. Both a tab link and the detail page can reuse it.
+func myApprovalListQuery(tab string, page, limit int) url.Values {
+	query := url.Values{"tab": {normalizeMyApprovalTab(tab)}}
+	if page > 1 {
+		query.Set("page", strconv.Itoa(page))
+	}
+	if validListPageSize(limit) {
+		query.Set("limit", strconv.Itoa(limit))
+	}
+	return query
+}
+
+func myApprovalListURL(tab string, page, limit int) string {
+	return setting.AppSubURL + myApprovalListPath + "?" + myApprovalListQuery(tab, page, limit).Encode()
+}
+
+// MyApprovalList queries only the selected view. Each view keeps its existing
+// access filter and uses the same page-size preference and pager.
 func MyApprovalList(ctx *context.Context) {
-	page := listPageNum(ctx, "page")
-	pendingPage := listPageNum(ctx, "pending_page")
-	pageSize := resolveListPageSize(ctx, "my_approval")
+	tab := normalizeMyApprovalTab(ctx.FormTrim("tab"))
+	page, pageSize := listPageNum(ctx, "page"), resolveListPageSize(ctx, "my_approval")
+	limit := ctx.FormInt("limit")
 
-	tasks, pendingTotal, err := odm_model.ListApprovalTasksForUserPage(ctx, ctx.Doer.ID, pendingPage, pageSize)
-	if err != nil {
-		ctx.ServerErrorAuto(err)
-		return
-	}
-	submitted, total, err := odm_model.ListApprovalInstances(ctx, odm_model.ApprovalInstanceListOptions{
-		InitiatedBy: ctx.Doer.ID,
-		Page:        page,
-		PageSize:    pageSize,
-	})
-	if err != nil {
-		ctx.ServerErrorAuto(err)
-		return
-	}
-	// 「已办理」: instances the user approved, returned, gave an add-sign
-	// opinion on or transferred away; read only.
-	handledPage := listPageNum(ctx, "handled_page")
-	handled, handledTotal, err := odm_model.ListApprovalInstancesHandledBy(ctx, ctx.Doer.ID, handledPage, pageSize)
-	if err != nil {
-		ctx.ServerErrorAuto(err)
-		return
-	}
-
-	taskViews := make([]myApprovalTaskRow, 0, len(tasks))
-	objectNames := odm_service.ApprovalObjectNameMap()
-	for _, task := range tasks {
-		instance, err := odm_model.GetApprovalInstanceByID(ctx, task.InstanceID)
-		if err != nil {
-			continue
-		}
-		taskViews = append(taskViews, myApprovalTaskRow{Task: task, Instance: instance, ObjectName: approvalObjectName(instance.BusinessType)})
-	}
-
-	submittedRows := make([]myApprovalInstanceRow, 0, len(submitted))
-	for _, item := range submitted {
-		name := objectNames[item.BusinessType]
+	rows := make([]myApprovalListRow, 0, pageSize)
+	names := odm_service.ApprovalObjectNameMap()
+	appendRow := func(instance *odm_model.ApprovalInstance, task *odm_model.ApprovalTask) {
+		name := names[instance.BusinessType]
 		if name == "" {
-			name = item.BusinessType
+			name = instance.BusinessType
 		}
-		submittedRows = append(submittedRows, myApprovalInstanceRow{Instance: item, ObjectName: name})
+		rows = append(rows, myApprovalListRow{Task: task, Instance: instance, ObjectName: name})
 	}
 
-	handledRows := make([]myApprovalInstanceRow, 0, len(handled))
-	for _, item := range handled {
-		handledRows = append(handledRows, myApprovalInstanceRow{Instance: item, ObjectName: approvalObjectName(item.BusinessType)})
+	var total int64
+	var pendingCount int64
+	switch tab {
+	case "submitted":
+		items, count, err := odm_model.ListApprovalInstances(ctx, odm_model.ApprovalInstanceListOptions{
+			InitiatedBy: ctx.Doer.ID,
+			Page:        page,
+			PageSize:    pageSize,
+		})
+		if err != nil {
+			ctx.ServerErrorAuto(err)
+			return
+		}
+		total = count
+		for _, item := range items {
+			appendRow(item, nil)
+		}
+	case "handled":
+		// Approved, returned, gave an add-sign opinion on, or transferred away.
+		items, count, err := odm_model.ListApprovalInstancesHandledBy(ctx, ctx.Doer.ID, page, pageSize)
+		if err != nil {
+			ctx.ServerErrorAuto(err)
+			return
+		}
+		total = count
+		for _, item := range items {
+			appendRow(item, nil)
+		}
+	default:
+		tasks, count, err := odm_model.ListApprovalTasksForUserPage(ctx, ctx.Doer.ID, page, pageSize)
+		if err != nil {
+			ctx.ServerErrorAuto(err)
+			return
+		}
+		total, pendingCount = count, count
+		for _, task := range tasks {
+			instance, err := odm_model.GetApprovalInstanceByID(ctx, task.InstanceID)
+			if err != nil {
+				continue
+			}
+			appendRow(instance, task)
+		}
+	}
+	if tab != "pending" {
+		pendingCount = odm_service.ApprovalPendingCount(ctx, ctx.Doer.ID)
 	}
 
-	ctx.Data["PendingPager"] = newListPager(ctx, "my_approval", "pending_page", pendingTotal, pendingPage, pageSize)
-	ctx.Data["HandledPager"] = newListPager(ctx, "my_approval", "handled_page", handledTotal, handledPage, pageSize)
-	ctx.Data["Handled"] = handledRows
-	ctx.Data["HandledTotal"] = handledTotal
-	ctx.Data["SubmittedPager"] = newListPager(ctx, "my_approval", "page", total, page, pageSize)
+	pager := publishListPager(ctx, "my_approval", total, page, pageSize)
+	if page > pager.TotalPages {
+		ctx.Redirect(myApprovalListURL(tab, pager.TotalPages, limit))
+		return
+	}
+	for i := range rows {
+		query := myApprovalListQuery(tab, page, limit)
+		if rows[i].Task != nil {
+			query.Set("task", strconv.FormatInt(rows[i].Task.ID, 10))
+		}
+		rows[i].URL = fmt.Sprintf("%s%s/%d?%s", setting.AppSubURL, myApprovalListPath, rows[i].Instance.ID, query.Encode())
+	}
 
 	ctx.Data["Title"] = "我的审批"
 	ctx.Data["PageIsODMApprovals"] = true
-	ctx.Data["Tasks"] = taskViews
-	ctx.Data["Submitted"] = submittedRows
-	ctx.Data["SubmittedTotal"] = total
-	ctx.Data["PendingCount"] = pendingTotal
+	ctx.Data["ApprovalTab"] = tab
+	ctx.Data["ApprovalTabs"] = []myApprovalTab{
+		{Code: "pending", Label: "待我审批", URL: myApprovalListURL("pending", 1, limit)},
+		{Code: "submitted", Label: "我发起的", URL: myApprovalListURL("submitted", 1, limit)},
+		{Code: "handled", Label: "我已办理", URL: myApprovalListURL("handled", 1, limit)},
+	}
+	ctx.Data["ApprovalRows"] = rows
+	ctx.Data["PendingCount"] = pendingCount
 	ctx.HTML(http.StatusOK, tplMyApprovalList)
 }
 
@@ -225,6 +275,9 @@ func MyApprovalDetail(ctx *context.Context) {
 		task = odm_service.ApprovalCurrentTaskOf(instance, tasks, ctx.Doer.ID)
 	}
 	shell := buildApprovalShell(ctx, view, false)
+	if tab := ctx.FormTrim("tab"); tab != "" {
+		shell.BackURL = myApprovalListURL(tab, listPageNum(ctx, "page"), ctx.FormInt("limit"))
+	}
 	fillApprovalShellDocument(shell, instance)
 	fillApprovalShellActions(shell, instance, task, ctx.Doer.ID)
 	actions := &shell.Actions

@@ -82,6 +82,8 @@
 
 ### 审批（APR-04）
 
+「我的审批」列表（`/-/approvals`）采用并列页签「待我审批」「我发起的」「我已办理」，下方只渲染选中页签的 ODM 列表表格、空状态和公共分页。用 GET 参数 `tab` 确定视图，默认待我审批；切换页签从第一页开始，翻页和调整每页条数保留当前页签。从列表进入详情时，详情的「我的审批」链接返回原页签和页码。后台的审批实例管理不使用这三个个人范围。
+
 审批详情（`/-/approvals/{id}`、`/-/admin/odm/approvals/{id}`）统一为三段式：审批头 → 只读送审单据 → 底部吸附操作区，不再用详情的 75/25 分栏和侧栏表单。数据由 `routers/web/odm/approval_shell.go` 的 `approvalShellView` 整理好，模板不再判断权限：按钮只按服务端 `odm_service.ApprovalAllowedActions` 的结果渲染。单据只从提交时冻结的送审快照渲染，不读当前业务数据；渲染器按 `(document_type, schema_version)` 白名单选择（`odm_service.ApprovalSnapshotRenderer`，目前只有 `business_sections` v1 → `sections_v1`），未登记的格式只提示，不猜测。
 
 | 组件 | 用途 | 参数 / 上下文 | 引用写法 | 当前引用页面 |
