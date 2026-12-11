@@ -128,7 +128,14 @@ func captureApprovalBusinessSnapshot(ctx context.Context, instance *odm_model.Ap
 			return err
 		}
 	}
-	snapshot, err := adapter.BuildSnapshot(ctx, instance.BusinessID)
+	var snapshot *ApprovalSnapshot
+	var err error
+	if flow := codeFlowOf(instance); flow != nil && flow.BuildSnapshot != nil {
+		// A code-generated sheet (T34) freezes the whole submission.
+		snapshot, err = flow.BuildSnapshot(ctx, instance)
+	} else {
+		snapshot, err = adapter.BuildSnapshot(ctx, instance.BusinessID)
+	}
 	if err != nil {
 		return fmt.Errorf("生成送审快照失败: %w", err)
 	}

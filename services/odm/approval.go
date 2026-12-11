@@ -268,6 +268,9 @@ func SubmitExistingBusinessForApproval(ctx context.Context, actor *user_model.Us
 	if parent.BusinessType != businessType || parent.BusinessID != businessID {
 		return nil, errors.New("重新提交必须关联同一条业务记录的原审批")
 	}
+	if parent.FlowKind != "" {
+		return nil, errApprovalCodeFlowResubmit
+	}
 	if parent.InitiatedBy != actor.ID {
 		return nil, errors.New("只有原提交人可以重新提交审批")
 	}
@@ -380,18 +383,32 @@ type createApprovalInstanceArgs struct {
 	traceID          string
 	submitKey        string
 	parentInstanceID int64
+	// steps and flowKind create a code-generated instance (T34): the steps
+	// are used as given and flow is not read.
+	steps    []ApprovalStepSnapshot
+	flowKind string
 }
 
 // createApprovalInstance freezes the approvers and creates the instance with the
 // tasks of the first step. It must be called inside the business transaction.
 func createApprovalInstance(ctx context.Context, args createApprovalInstanceArgs) (*odm_model.ApprovalInstance, error) {
-	spec, err := ParseApprovalFlowSpec(args.flow.DefinitionJSON)
-	if err != nil {
-		return nil, err
-	}
-	steps, err := BuildApprovalSnapshot(ctx, spec, args.businessType, args.initiator.ID, args.businessID)
-	if err != nil {
-		return nil, err
+	steps := args.steps
+	var definitionID int64
+	var definitionVersion int
+	if args.flowKind == "" {
+		if args.flow == nil {
+			return nil, errors.New("缺少审批流程")
+		}
+		spec, err := ParseApprovalFlowSpec(args.flow.DefinitionJSON)
+		if err != nil {
+			return nil, err
+		}
+		if steps, err = BuildApprovalSnapshot(ctx, spec, args.businessType, args.initiator.ID, args.businessID); err != nil {
+			return nil, err
+		}
+		definitionID, definitionVersion = args.flow.ID, args.flow.Version
+	} else if len(steps) == 0 {
+		return nil, errors.New("审批节点不能为空")
 	}
 	rawSnapshot, err := encodeApprovalSnapshot(steps)
 	if err != nil {
@@ -406,8 +423,9 @@ func createApprovalInstance(ctx context.Context, args createApprovalInstanceArgs
 		BusinessType:      args.businessType,
 		BusinessID:        args.businessID,
 		BusinessTitle:     title,
-		DefinitionID:      args.flow.ID,
-		DefinitionVersion: args.flow.Version,
+		DefinitionID:      definitionID,
+		DefinitionVersion: definitionVersion,
+		FlowKind:          args.flowKind,
 		ApproverSnapshot:  rawSnapshot,
 		Status:            odm_model.ApprovalInstanceStatusPending,
 		CurrentStep:       1,
@@ -449,6 +467,14 @@ func createApprovalStepTasks(ctx context.Context, instance *odm_model.ApprovalIn
 	if step == nil {
 		return fmt.Errorf("审批流程缺少第 %d 级节点", stepIndex)
 	}
+	// A code-generated flow may adjust the frozen assignees of the step on a
+	// copy; the stored snapshot is not changed.
+	resolved := *step
+	resolved.Assignees = append([]ApprovalAssignee(nil), step.Assignees...)
+	if err := resolveCodeFlowStep(ctx, instance, &resolved); err != nil {
+		return err
+	}
+	step = &resolved
 	if len(step.Assignees) == 0 {
 		return fmt.Errorf("第 %d 级审批没有审批人", stepIndex)
 	}
@@ -466,6 +492,7 @@ func createApprovalStepTasks(ctx context.Context, instance *odm_model.ApprovalIn
 			AssigneeID:   assignee.UserID,
 			AssigneeName: assignee.UserName,
 			Status:       odm_model.ApprovalTaskStatusPending,
+			StepKind:     step.Kind,
 		})
 	}
 	return odm_model.CreateApprovalTasks(ctx, tasks)
@@ -548,7 +575,10 @@ func advanceApprovalInstance(ctx context.Context, instance *odm_model.ApprovalIn
 	if err := odm_model.UpdateApprovalInstanceProgress(ctx, instance); err != nil {
 		return err
 	}
-	return markBusinessRecordApproved(ctx, instance.BusinessType, instance.BusinessID, actor.ID, instance.TraceID)
+	if err := markBusinessRecordApproved(ctx, instance.BusinessType, instance.BusinessID, actor.ID, instance.TraceID); err != nil {
+		return err
+	}
+	return applyCodeFlowApproved(ctx, instance, actor.ID)
 }
 
 // AdminApproveApproval lets an administrator approve a running instance without
@@ -582,6 +612,9 @@ func adminDecideApproval(ctx context.Context, actor *user_model.User, instanceID
 		instance = locked
 		if locked.Status != odm_model.ApprovalInstanceStatusPending {
 			return ErrApprovalInstanceFinished
+		}
+		if approve && locked.FlowKind != "" {
+			return errApprovalAdminApproveRefused
 		}
 		now := time.Now()
 		action := odm_model.ApprovalActionAdminApprove

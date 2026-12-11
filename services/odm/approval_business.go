@@ -120,9 +120,11 @@ func releaseApprovalSubmission(ctx context.Context, instance *odm_model.Approval
 		return nil
 	}
 	if adapter := ApprovalBusinessAdapterOf(instance.BusinessType); adapter != nil && adapter.ReleaseSubmission != nil {
-		return adapter.ReleaseSubmission(ctx, instance)
+		if err := adapter.ReleaseSubmission(ctx, instance); err != nil {
+			return err
+		}
 	}
-	return nil
+	return releaseCodeFlow(ctx, instance)
 }
 
 // approvalSystemEventKey is the request key of a record the flow writes by

@@ -84,6 +84,10 @@ type ProjectRequirement struct {
 	UpdatedBy             int64     `xorm:"NOT NULL DEFAULT 0"`
 	CreatedAt             time.Time `xorm:"created"`
 	UpdatedAt             time.Time `xorm:"updated"`
+
+	// LeadReviewInstanceID is the lead review round that created this initial
+	// work item (T34, v485); 0 for work items registered on their own.
+	LeadReviewInstanceID int64 `xorm:"NOT NULL DEFAULT 0 INDEX"`
 }
 
 func (ProjectRequirement) TableName() string { return "odm_work_item" }

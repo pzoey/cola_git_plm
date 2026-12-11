@@ -62,6 +62,9 @@ type ApprovalStepSnapshot struct {
 	StepIndex int                `json:"step_index"`
 	StepName  string             `json:"step_name"`
 	Assignees []ApprovalAssignee `json:"assignees"`
+	// Kind is acknowledge or approve on a code-generated step (T34); empty
+	// on definition-based steps.
+	Kind string `json:"kind,omitempty"`
 }
 
 var (

@@ -94,7 +94,8 @@ func approvalRequestKey(requestID string) (string, error) {
 func approvalRecordMatchesAction(record *odm_model.ApprovalRecord, action string) bool {
 	switch action {
 	case ApprovalUserActionApprove:
-		return record.Action == odm_model.ApprovalActionApprove || record.Action == odm_model.ApprovalActionAddSignAgree
+		return record.Action == odm_model.ApprovalActionApprove || record.Action == odm_model.ApprovalActionAddSignAgree ||
+			record.Action == odm_model.ApprovalActionAcknowledge
 	case ApprovalUserActionReturn:
 		return record.Action == odm_model.ApprovalActionReturn || record.Action == odm_model.ApprovalActionAddSignDisagree
 	case ApprovalUserActionTransfer:
@@ -198,6 +199,9 @@ func ExecuteApprovalAction(ctx context.Context, input ApprovalActionInput) (*App
 		}
 		if input.HasExpectedVersion && input.ExpectedVersion != task.AssignmentVersion {
 			return ErrApprovalTaskChanged
+		}
+		if err := checkCodeFlowAction(ctx, locked, task, action, input.Actor); err != nil {
+			return err
 		}
 
 		stepBefore := locked.CurrentStep
@@ -333,7 +337,12 @@ func (a *approvalTaskAction) approve(ctx context.Context) error {
 	if err := a.decide(ctx, odm_model.ApprovalTaskStatusApproved); err != nil {
 		return err
 	}
-	if err := a.record(ctx, odm_model.ApprovalActionApprove, "", 0, 0); err != nil {
+	// T34: approving an acknowledge step is recorded as 「知悉并确认」.
+	recordAction, detail := odm_model.ApprovalActionApprove, ""
+	if a.task.StepKind == odm_model.ApprovalStepKindAcknowledge {
+		recordAction, detail = odm_model.ApprovalActionAcknowledge, "知悉并确认"
+	}
+	if err := a.record(ctx, recordAction, detail, 0, 0); err != nil {
 		return err
 	}
 	return advanceApprovalInstance(ctx, a.instance, a.actor)
@@ -549,6 +558,14 @@ func ApprovalAllowedActions(instance *odm_model.ApprovalInstance, task *odm_mode
 		return nil
 	}
 	if task.TaskKind == odm_model.ApprovalTaskKindAddSign {
+		return []string{ApprovalUserActionApprove, ApprovalUserActionReturn}
+	}
+	// T34: a lead review has no user transfer or add-sign; its team
+	// acknowledge step only offers 「知悉并确认」.
+	if instance.FlowKind == odm_model.ApprovalFlowKindLeadReview {
+		if task.StepKind == odm_model.ApprovalStepKindAcknowledge {
+			return []string{ApprovalUserActionApprove}
+		}
 		return []string{ApprovalUserActionApprove, ApprovalUserActionReturn}
 	}
 	return []string{ApprovalUserActionApprove, ApprovalUserActionReturn, ApprovalUserActionTransfer, ApprovalUserActionAddSign}
