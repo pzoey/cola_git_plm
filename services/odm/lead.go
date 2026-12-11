@@ -467,6 +467,9 @@ func UpdateLead(ctx context.Context, doer *user_model.User, id int64, input Lead
 	if err != nil {
 		return err
 	}
+	if err := ensureLeadReviewSettled(ctx, previous); err != nil {
+		return err
+	}
 	err = db.WithTx(ctx, func(tx context.Context) error {
 		// Serialize first binding and edits so two requests cannot each
 		// bind the same previously unbound lead to a different repository.

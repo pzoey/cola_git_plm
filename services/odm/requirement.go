@@ -361,6 +361,11 @@ func applyLeadToNewRequirement(ctx context.Context, input *RequirementInput) err
 		}
 		return fmt.Errorf("所选线索无效：%w", err)
 	}
+	// T34: an unapproved lead under lead review gets its initial work items
+	// from its draft only.
+	if err := ensureLeadReviewSettled(ctx, lead); err != nil {
+		return err
+	}
 	if lead.CustomerID <= 0 {
 		return fmt.Errorf("所选线索没有客户，不能登记工作事项")
 	}

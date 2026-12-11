@@ -356,6 +356,16 @@ func LeadEdit(ctx *context.Context) {
 		ctx.NotFound()
 		return
 	}
+	// T34: an unapproved lead under lead review is edited in its draft.
+	if odm_service.IsLeadInReview(ctx, view.Lead) {
+		if draft, err := odm_model.GetLeadDraftByLeadID(ctx, id); err == nil && draft != nil && draft.CreatedBy == ctx.Doer.ID {
+			ctx.Redirect(leadDraftPath(draft.ID, odm_service.LeadDraftStepBasics))
+			return
+		}
+		ctx.Flash.Error("线索评审通过前不能直接编辑线索")
+		ctx.Redirect(leadPath(id))
+		return
+	}
 	input := odm_service.LeadInput{
 		Name:                view.Name,
 		CustomerID:          view.CustomerID,

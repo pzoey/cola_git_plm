@@ -366,6 +366,8 @@ func init() {
 		BuildSnapshot:    buildLeadReviewSnapshot,
 		ValidateDecision: validateLeadReviewDecision,
 		ResolveStep:      resolveLeadReviewStep,
+		ApplyApproved:    applyLeadReviewApproved,
+		Release:          releaseLeadReview,
 	})
 }
 
@@ -668,5 +670,104 @@ func resolveLeadReviewStep(ctx context.Context, instance *odm_model.ApprovalInst
 		return err
 	}
 	step.Assignees = []ApprovalAssignee{{UserID: user.ID, UserName: user.DisplayName()}}
+	return nil
+}
+
+// errLeadReviewNotSettled refuses ordinary writes on a lead whose lead
+// review has not been approved: it is maintained through its lead draft.
+var errLeadReviewNotSettled = errors.New("线索评审通过前，线索和首批工作事项只能在线索草稿中修改，评审中的内容已锁定")
+
+// ensureLeadReviewSettled refuses ordinary writes on an unapproved T34
+// lead. Leads created before T34 are not affected.
+func ensureLeadReviewSettled(ctx context.Context, lead *odm_model.Lead) error {
+	if lead == nil || lead.IsApproved {
+		return nil
+	}
+	latest, err := odm_model.GetLatestApprovalInstanceByBusiness(ctx, "lead", lead.ID)
+	if err != nil {
+		return err
+	}
+	if latest != nil && latest.FlowKind == odm_model.ApprovalFlowKindLeadReview {
+		return errLeadReviewNotSettled
+	}
+	return nil
+}
+
+// IsLeadInReview reports whether the lead is an unapproved T34 lead; the
+// pages send its writes to the lead draft.
+func IsLeadInReview(ctx context.Context, lead *odm_model.Lead) bool {
+	return ensureLeadReviewSettled(ctx, lead) != nil
+}
+
+// applyLeadReviewApproved makes the whole sheet effective in the decision
+// transaction, after the lead row was approved: every initial work item of
+// the round is approved and records its T05 effective event, and the draft
+// is closed.
+func applyLeadReviewApproved(ctx context.Context, instance *odm_model.ApprovalInstance, operatorID int64) error {
+	items, err := ListLeadReviewRequirements(ctx, instance.ID)
+	if err != nil {
+		return err
+	}
+	for _, item := range items {
+		if item.IsApproved {
+			continue
+		}
+		if _, err := db.GetEngine(ctx).Exec("UPDATE odm_work_item SET is_approved = ? WHERE id = ?", true, item.ID); err != nil {
+			return fmt.Errorf("工作事项生效失败：%w", err)
+		}
+		if err := emitRequirementEffective(ctx, item.ID, operatorID, instance.TraceID); err != nil {
+			return err
+		}
+	}
+	draft, err := odm_model.GetLeadDraftByLeadID(ctx, instance.BusinessID)
+	if err != nil {
+		return err
+	}
+	if draft != nil {
+		return odm_model.SetLeadDraftState(ctx, draft.ID, odm_model.LeadDraftStatusApproved, 0)
+	}
+	return nil
+}
+
+// releaseLeadReview releases a returned or withdrawn round: the unapproved
+// initial work items it generated are removed with their planned action
+// items, and the draft becomes editable again with its payload kept. The
+// lead stays unapproved and is rewritten from the draft on resubmit.
+func releaseLeadReview(ctx context.Context, instance *odm_model.ApprovalInstance) error {
+	items, err := ListLeadReviewRequirements(ctx, instance.ID)
+	if err != nil {
+		return err
+	}
+	ids := make([]int64, 0, len(items))
+	for _, item := range items {
+		if !item.IsApproved {
+			ids = append(ids, item.ID)
+		}
+	}
+	if len(ids) > 0 {
+		e := db.GetEngine(ctx)
+		if _, err := e.In("work_item_id", ids).Delete(new(odm_model.ProjectTask)); err != nil {
+			return fmt.Errorf("释放本轮工作任务失败：%w", err)
+		}
+		if _, err := e.In("work_item_id", ids).Delete(new(odm_model.RequirementProcessItem)); err != nil {
+			return fmt.Errorf("释放本轮任务计划失败：%w", err)
+		}
+		if _, err := e.In("work_item_id", ids).Delete(new(odm_model.RequirementProcessInstance)); err != nil {
+			return fmt.Errorf("释放本轮任务计划失败：%w", err)
+		}
+		if _, err := e.In("work_item_id", ids).Delete(new(odm_model.RequirementLead)); err != nil {
+			return fmt.Errorf("释放本轮工作事项关联失败：%w", err)
+		}
+		if _, err := e.In("id", ids).Where("is_approved = ?", false).Delete(new(odm_model.ProjectRequirement)); err != nil {
+			return fmt.Errorf("释放本轮工作事项失败：%w", err)
+		}
+	}
+	draft, err := odm_model.GetLeadDraftByLeadID(ctx, instance.BusinessID)
+	if err != nil {
+		return err
+	}
+	if draft != nil && draft.Status == odm_model.LeadDraftStatusSubmitted {
+		return odm_model.SetLeadDraftState(ctx, draft.ID, odm_model.LeadDraftStatusDraft, 0)
+	}
 	return nil
 }

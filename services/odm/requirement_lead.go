@@ -113,7 +113,11 @@ func recordRequirementLinkChange(ctx context.Context, doer *user_model.User, req
 // requirement row is locked first, so concurrent writers cannot add two links.
 func LinkRequirementToLead(ctx context.Context, doer *user_model.User, requirementID, leadID int64) error {
 	return db.WithTx(ctx, func(ctx context.Context) error {
-		if _, _, err := loadLinkPair(ctx, doer, requirementID, leadID); err != nil {
+		_, lead, err := loadLinkPair(ctx, doer, requirementID, leadID)
+		if err != nil {
+			return err
+		}
+		if err := ensureLeadReviewSettled(ctx, lead); err != nil {
 			return err
 		}
 		if err := odm_model.LockRequirementForOwnership(ctx, requirementID); err != nil {
