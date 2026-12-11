@@ -121,7 +121,12 @@ func captureApprovalBusinessSnapshot(ctx context.Context, instance *odm_model.Ap
 	}
 	adapter := ApprovalBusinessAdapterOf(instance.BusinessType)
 	if adapter == nil || adapter.BuildSnapshot == nil {
-		return missingApprovalSnapshotBuilder(instance.BusinessType)
+		return fmt.Errorf("业务对象 %s 未登记送审快照，不能提交审批", instance.BusinessType)
+	}
+	if adapter.ValidateSubmission != nil {
+		if err := adapter.ValidateSubmission(ctx, instance.BusinessID); err != nil {
+			return err
+		}
 	}
 	snapshot, err := adapter.BuildSnapshot(ctx, instance.BusinessID)
 	if err != nil {
@@ -146,11 +151,6 @@ func captureApprovalBusinessSnapshot(ctx context.Context, instance *odm_model.Ap
 	instance.BusinessSnapshotVersion = snapshot.SchemaVersion
 	return odm_model.UpdateApprovalInstanceSnapshot(ctx, instance.ID, instance.BusinessSnapshotJSON, instance.BusinessSnapshotVersion)
 }
-
-// missingApprovalSnapshotBuilder decides what a submit of an object without
-// a snapshot builder does. Until every approval object has a builder the
-// instance is stored without a snapshot (version 0).
-func missingApprovalSnapshotBuilder(string) error { return nil }
 
 // DecodeApprovalBusinessSnapshot reads the stored envelope. It returns nil and
 // no error for an instance submitted before snapshots existed.

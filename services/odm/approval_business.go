@@ -29,6 +29,16 @@ type ApprovalBusinessAdapter struct {
 	// BuildSnapshot freezes the submitted document of one record (APR-01). It
 	// runs in the submit transaction after the row and its sub records exist.
 	BuildSnapshot approvalSnapshotBuilder
+	// ValidateSubmission refuses a submit whose record is not ready for approval.
+	// It runs in the submit transaction before the snapshot is taken.
+	ValidateSubmission func(ctx context.Context, businessID int64) error
+	// ApplyApproved makes the record effective in the decision transaction,
+	// after is_approved is set: the project review event, the requirement
+	// effective event. It must not call outside services.
+	ApplyApproved func(ctx context.Context, businessID, operatorID int64, traceID string) error
+	// ReleaseSubmission undoes what a running submission reserved when the
+	// instance is returned or withdrawn. The record itself stays unapproved.
+	ReleaseSubmission func(ctx context.Context, instance *odm_model.ApprovalInstance) error
 }
 
 var approvalBusinessAdapters = map[string]*ApprovalBusinessAdapter{}
@@ -85,7 +95,7 @@ func approvalTableName(code string) (string, error) {
 // markBusinessRecordApproved flips is_approved for one record. It is the only
 // writer of that column, so no request payload can approve a record. It runs
 // in the approval decision transaction; a requirement taking effect records
-// its T05 event in the same transaction.
+// its T05 event in the same transaction through the adapter ApplyApproved hook.
 func markBusinessRecordApproved(ctx context.Context, businessType string, businessID, operatorID int64, traceID string) error {
 	table, err := approvalTableName(businessType)
 	if err != nil {
@@ -97,11 +107,20 @@ func markBusinessRecordApproved(ctx context.Context, businessType string, busine
 	if _, err := db.GetEngine(ctx).Exec("UPDATE "+table+" SET is_approved = ? WHERE id = ?", true, businessID); err != nil {
 		return fmt.Errorf("更新业务对象审批状态失败: %w", err)
 	}
-	if businessType == "project" {
-		return enqueueProjectReview(ctx, businessID, traceID)
+	if adapter := ApprovalBusinessAdapterOf(businessType); adapter != nil && adapter.ApplyApproved != nil {
+		return adapter.ApplyApproved(ctx, businessID, operatorID, traceID)
 	}
-	if businessType == "requirement" {
-		return emitRequirementEffective(ctx, businessID, operatorID, traceID)
+	return nil
+}
+
+// releaseApprovalSubmission runs the release hook of a returned or withdrawn
+// instance inside its decision transaction.
+func releaseApprovalSubmission(ctx context.Context, instance *odm_model.ApprovalInstance) error {
+	if instance == nil {
+		return nil
+	}
+	if adapter := ApprovalBusinessAdapterOf(instance.BusinessType); adapter != nil && adapter.ReleaseSubmission != nil {
+		return adapter.ReleaseSubmission(ctx, instance)
 	}
 	return nil
 }
@@ -160,13 +179,21 @@ func BuildApprovalSubmitKey(businessType, token string) string {
 
 func init() {
 	RegisterApprovalAdapter(&ApprovalBusinessAdapter{Code: "customer", OwnerColumn: "owner_id", BuildSnapshot: buildCustomerApprovalSnapshot})
-	RegisterApprovalAdapter(&ApprovalBusinessAdapter{Code: "lead", OwnerColumn: "owner_id"})
-	RegisterApprovalAdapter(&ApprovalBusinessAdapter{Code: "project", OwnerColumn: "owner_id"})
-	RegisterApprovalAdapter(&ApprovalBusinessAdapter{Code: "requirement", OwnerColumn: "owner_id", BuildSnapshot: buildRequirementApprovalSnapshot})
-	RegisterApprovalAdapter(&ApprovalBusinessAdapter{Code: "project_task", OwnerColumn: "assignee_id"})
-	RegisterApprovalAdapter(&ApprovalBusinessAdapter{Code: "brand"})
-	RegisterApprovalAdapter(&ApprovalBusinessAdapter{Code: "supplier"})
-	RegisterApprovalAdapter(&ApprovalBusinessAdapter{Code: "material"})
+	RegisterApprovalAdapter(&ApprovalBusinessAdapter{Code: "lead", OwnerColumn: "owner_id", BuildSnapshot: buildLeadApprovalSnapshot})
+	RegisterApprovalAdapter(&ApprovalBusinessAdapter{
+		Code: "project", OwnerColumn: "owner_id", BuildSnapshot: buildProjectApprovalSnapshot,
+		ApplyApproved: func(ctx context.Context, businessID, _ int64, traceID string) error {
+			return enqueueProjectReview(ctx, businessID, traceID)
+		},
+	})
+	RegisterApprovalAdapter(&ApprovalBusinessAdapter{
+		Code: "requirement", OwnerColumn: "owner_id", BuildSnapshot: buildRequirementApprovalSnapshot,
+		ApplyApproved: emitRequirementEffective,
+	})
+	RegisterApprovalAdapter(&ApprovalBusinessAdapter{Code: "project_task", OwnerColumn: "assignee_id", BuildSnapshot: buildProjectTaskApprovalSnapshot})
+	RegisterApprovalAdapter(&ApprovalBusinessAdapter{Code: "brand", BuildSnapshot: buildBrandApprovalSnapshot})
+	RegisterApprovalAdapter(&ApprovalBusinessAdapter{Code: "supplier", BuildSnapshot: buildSupplierApprovalSnapshot})
+	RegisterApprovalAdapter(&ApprovalBusinessAdapter{Code: "material", BuildSnapshot: buildMaterialApprovalSnapshot})
 	RegisterApprovalAdapter(&ApprovalBusinessAdapter{Code: "material_inquiry"})
 	RegisterApprovalAdapter(&ApprovalBusinessAdapter{Code: "product_release"})
 }

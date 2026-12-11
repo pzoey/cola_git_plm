@@ -366,7 +366,10 @@ func WithdrawApproval(ctx context.Context, actor *user_model.User, instanceID in
 		}
 		locked.Status = odm_model.ApprovalInstanceStatusCancelled
 		locked.DecidedAt = &now
-		return odm_model.UpdateApprovalInstanceProgress(ctx, locked)
+		if err := odm_model.UpdateApprovalInstanceProgress(ctx, locked); err != nil {
+			return err
+		}
+		return releaseApprovalSubmission(ctx, locked)
 	})
 	if err != nil {
 		return nil, err
@@ -561,7 +564,10 @@ func advanceApprovalInstance(ctx context.Context, instance *odm_model.ApprovalIn
 	if !approve {
 		instance.Status = odm_model.ApprovalInstanceStatusReturned
 		instance.DecidedAt = &now
-		return odm_model.UpdateApprovalInstanceProgress(ctx, instance)
+		if err := odm_model.UpdateApprovalInstanceProgress(ctx, instance); err != nil {
+			return err
+		}
+		return releaseApprovalSubmission(ctx, instance)
 	}
 
 	pending, err := odm_model.CountPendingApprovalTasks(ctx, instance.ID, instance.CurrentStep)
@@ -667,7 +673,10 @@ func adminDecideApproval(ctx context.Context, actor *user_model.User, instanceID
 		if !approve {
 			locked.Status = odm_model.ApprovalInstanceStatusReturned
 			locked.DecidedAt = &now
-			return odm_model.UpdateApprovalInstanceProgress(ctx, locked)
+			if err := odm_model.UpdateApprovalInstanceProgress(ctx, locked); err != nil {
+				return err
+			}
+			return releaseApprovalSubmission(ctx, locked)
 		}
 		steps, err := DecodeApprovalSnapshot(locked.ApproverSnapshot)
 		if err != nil {
