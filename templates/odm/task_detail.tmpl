@@ -28,7 +28,7 @@
 					{{if and .CanComplete ($.MenuNav.HasPerm "odm:task:complete")}}
 					{{if .TaskCompletion}}
 					<a class="ui primary button" href="#odm-task-complete">完成任务</a>
-					{{else if and (gt .Task.MaterialInquiryID 0) (not .TaskInquiryReady)}}
+					{{else if and .Task.RequiresMaterialInquiry (not .TaskInquiryReady)}}
 					<button class="ui disabled button" type="button" disabled title="{{.TaskInquiryStateLabel}}">完成任务</button>
 					<span class="text grey">{{.TaskInquiryStateLabel}}</span>
 					{{else}}
@@ -105,7 +105,15 @@
 							<dl class="odm-task-summary">
 								<div><dt>物料</dt><dd><a href="{{AppSubUrl}}/odm/materials/{{.MaterialID}}">{{if .MaterialName}}{{.MaterialName}}{{else if .MaterialCode}}{{.MaterialCode}}{{else}}物料 #{{.MaterialID}}{{end}}</a>{{if .MaterialCode}}<div class="odm-task-cell-detail">{{.MaterialCode}}</div>{{end}}</dd></div>
 								<div><dt>BOM 明细</dt><dd>{{range .Lines}}<div>{{if .VersionReadable}}<a href="{{AppSubUrl}}/odm/products/{{.ProductID}}?version_id={{.VersionID}}&amp;tab=bom{{if and (not .Removed) .BOMID}}#odm-bom-line-{{.BOMID}}{{end}}">{{.VersionLabel}}</a> · 用量 {{.Quantity}} {{.Unit}}{{else}}无权查看的方案{{end}}{{if .Removed}} · 该明细已被后续工程变更移除{{end}}</div>{{else}}未找到关联的 BOM 明细{{end}}</dd></div>
-								<div><dt>关联询价单</dt><dd>{{with .Inquiry}}<a class="ui small button" href="{{AppSubUrl}}/odm/inquiries/{{.ID}}?from=task&amp;task_id={{$.Task.ID}}">打开关联询价单 {{.InquiryCode}}</a> <span class="ui basic label">{{.StatusLabel}}</span>{{else}}{{if gt $.Task.MaterialInquiryID 0}}关联的询价单无法读取{{else}}未关联询价单{{end}}{{end}}{{if $.TaskInquiryStateLabel}}<div class="odm-task-cell-detail">{{$.TaskInquiryStateLabel}}</div>{{end}}</dd></div>
+								<div><dt>关联询价单</dt><dd>
+									{{with .Inquiry}}<a class="ui small button" href="{{AppSubUrl}}/odm/inquiries/{{.ID}}?from=task&amp;task_id={{$.Task.ID}}">打开关联询价单 {{.InquiryCode}}</a> <span class="ui basic label">{{.StatusLabel}}</span>
+									{{else if and $.CanStartTaskInquiry ($.MenuNav.HasPerm "odm:material:inquiry-quote")}}
+										<form method="post" action="{{AppSubUrl}}/odm/tasks/{{$.Task.ID}}/inquiry/start">
+											{{$.CsrfTokenHtml}}<button class="ui small primary button" type="submit">发起询价</button>
+										</form>
+									{{end}}
+									{{if $.TaskInquiryStateLabel}}<div class="odm-task-cell-detail">{{$.TaskInquiryStateLabel}}</div>{{end}}
+								</dd></div>
 							</dl>
 						</section>
 						{{end}}

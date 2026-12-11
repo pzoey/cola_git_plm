@@ -110,6 +110,13 @@ func (ProjectTask) TableName() string {
 	return "odm_project_task"
 }
 
+// RequiresMaterialInquiry identifies a task generated from an inquiry source.
+// The material source is retained for older tasks split by material.
+func (task *ProjectTask) RequiresMaterialInquiry() bool {
+	return task.MaterialInquiryID > 0 || (task.RequirementID > 0 && task.ProcessInstanceID > 0 && task.SourceID > 0 &&
+		(task.SourceObject == InquiryTaskSourceObject || task.SourceObject == "material"))
+}
+
 // ProjectTaskIssue links one Gitea Issue to one ODM project task.
 // An Issue can belong to only one task.
 type ProjectTaskIssue struct {

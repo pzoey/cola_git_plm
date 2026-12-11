@@ -41,20 +41,23 @@ const processTestTemplateBOM = `{
   ]
 }`
 
-// TestProcessGenerateSplitsByMaterial covers T09 after t114u: three
-// configuration versions of the lead's product each use the same five
-// materials; choosing all fifteen BOM lines gives five inquiry tasks, one
-// per material, each listing its three lines and referring to a new
-// processing inquiry. Another requirement's task of the same material
-// refers to the same inquiry, and a task completes only after the inquiry
-// is completed with an effective unit price.
-func TestProcessGenerateSplitsByMaterial(t *testing.T) {
+func TestBOMTaskStartsMaterialInquiry(t *testing.T) {
 	env := setupProcessTestEnv(t)
 	ctx := t.Context()
 	publishTaskTestSchema(t, env.taskTestEnv, schemaFillBOMJSON)
 	publishProcessTestTemplate(t, env, processTestTemplateBOM)
 	lead := createFillTestLead(t, env, "询价线索", "", env.Version.ID)
-	require.Equal(t, env.Product.ID, lead.ProductID)
+	_, err := db.GetEngine(ctx).ID(lead.ID).Cols("product_id", "is_approved").Update(&odm_model.Lead{ProductID: env.Product.ID, IsApproved: true})
+	require.NoError(t, err)
+	lead.ProductID = env.Product.ID
+	definition, err := odm_model.GetEnabledApprovalDefinition(ctx, "requirement")
+	require.NoError(t, err)
+	if definition == nil {
+		require.NoError(t, odm_model.CreateApprovalDefinition(ctx, &odm_model.ApprovalDefinition{
+			Code: "t09_requirement", BusinessObjectCode: "requirement", Name: "工作事项审批", Enabled: true, Version: 1,
+			DefinitionJSON: fmt.Sprintf(`{"steps":[{"name":"确认","approver":{"type":"user","user_ids":[%d]}}]}`, env.Doer.ID),
+		}))
+	}
 
 	versions := []*odm_model.ProductVersion{
 		env.Version,
@@ -72,22 +75,20 @@ func TestProcessGenerateSplitsByMaterial(t *testing.T) {
 		materials = append(materials, material)
 	}
 	bomIDs := make([]int64, 0, 15)
-	firstVersionOf := map[int64]int64{}
+	lineByID := map[int64]*odm_model.BOM{}
 	for _, version := range versions {
 		for _, material := range materials {
 			line := &odm_model.BOM{ProductVersionID: version.ID, MaterialID: material.ID, Quantity: "2", Unit: "个"}
 			_, err := db.GetEngine(ctx).Insert(line)
 			require.NoError(t, err)
 			bomIDs = append(bomIDs, line.ID)
-			if _, ok := firstVersionOf[material.ID]; !ok {
-				firstVersionOf[material.ID] = version.ID
-			}
+			lineByID[line.ID] = line
 		}
 	}
 
 	// A line of another product cannot be chosen under this lead.
 	other := &odm_model.BOM{ProductVersionID: env.Version2.ID, MaterialID: materials[0].ID, Quantity: "1", Unit: "个"}
-	_, err := db.GetEngine(ctx).Insert(other)
+	_, err = db.GetEngine(ctx).Insert(other)
 	require.NoError(t, err)
 	_, err = CreateRequirement(ctx, RequirementInput{
 		OwnerID: env.Doer.ID, CreatedBy: env.Doer.ID, Title: "越界明细", RequirementTypeID: env.Category.ID,
@@ -114,53 +115,50 @@ func TestProcessGenerateSplitsByMaterial(t *testing.T) {
 
 	tasks, err := ListRequirementTasks(ctx, env.Doer, requirement)
 	require.NoError(t, err)
-	require.Len(t, tasks, 5, "one inquiry task per material")
-	byMaterial := map[int64]bool{}
-	names := map[int64]string{}
-	for _, material := range materials {
-		names[material.ID] = material.MaterialName
-	}
+	require.Len(t, tasks, 15, "one planned task per selected BOM line")
+	byLine := make(map[int64]*RequirementTaskItem)
 	for _, task := range tasks {
-		require.Equal(t, FillObjectMaterial, task.SourceObject)
-		require.NotEmpty(t, names[task.SourceID])
-		assert.False(t, byMaterial[task.SourceID], "a material is not split twice")
-		byMaterial[task.SourceID] = true
-		assert.Equal(t, "物料询价-"+names[task.SourceID], task.TaskTitle)
-		assert.Equal(t, task.SourceID, extNumber(t, task.ExtJSON, "material_id"))
-		assert.Equal(t, firstVersionOf[task.SourceID], extNumber(t, task.ExtJSON, "version_id"), "single-value fields take the line with the lowest BOM ID")
-		assert.NotEmpty(t, decodeRequirementExt(task.ExtJSON)["quantity"])
+		require.Equal(t, FillObjectBOM, task.SourceObject)
+		line := lineByID[task.SourceID]
+		require.NotNil(t, line)
+		assert.Nil(t, byLine[task.SourceID])
+		byLine[task.SourceID] = task
+		assert.Equal(t, line.MaterialID, extNumber(t, task.ExtJSON, "material_id"))
+		assert.Equal(t, line.ProductVersionID, extNumber(t, task.ExtJSON, "version_id"))
 		assert.Equal(t, odm_model.ProjectTaskStatusPlanned, task.TaskStatus)
+		assert.Zero(t, task.MaterialInquiryID)
 		view := GetTaskSourceMaterial(ctx, env.Doer, task.ProjectTask)
 		require.NotNil(t, view)
-		assert.Equal(t, task.SourceID, view.MaterialID)
-		assert.Len(t, view.Lines, 3, "the task lists every chosen line of its material")
-		require.NotZero(t, task.MaterialInquiryID, "generation links an inquiry")
-		require.NotNil(t, view.Inquiry)
-		assert.Equal(t, task.SourceID, view.Inquiry.MaterialID)
-		assert.Equal(t, odm_model.MaterialInquiryProcessing, view.Inquiry.Status)
+		assert.Len(t, view.Lines, 1)
+		assert.Nil(t, view.Inquiry)
 	}
+
+	firstTask := byLine[bomIDs[0]]
+	otherTask := byLine[bomIDs[len(materials)]]
+	require.Equal(t, lineByID[firstTask.SourceID].MaterialID, lineByID[otherTask.SourceID].MaterialID)
+	_, err = StartTaskMaterialInquiry(ctx, env.Doer, firstTask.ID)
+	require.ErrorContains(t, err, "正式下达")
 	material, err := odm_model.GetMaterialByID(ctx, materials[0].ID)
 	require.NoError(t, err)
-	assert.Equal(t, odm_model.MaterialInquiryProcessing, material.InquiryStatus, "the material follows its inquiry")
-	firstTask := findMaterialTask(t, tasks, materials[0].ID)
-
-	// Another requirement may quote the same material: the row is not
-	// blocked, shows the inquiry it will refer to, and its task refers to it.
-	options, err = ListLeadInquiryBOM(ctx, env.Doer, lead, nil, true)
+	assert.Equal(t, odm_model.MaterialInquiryPending, material.InquiryStatus)
+	instance, err := odm_model.GetPendingApprovalInstanceByBusiness(ctx, "requirement", requirement.ID)
 	require.NoError(t, err)
-	for _, row := range options.Rows {
-		assert.NotZero(t, row.InquiryID)
-		assert.False(t, row.Checked, "materials being quoted are not preselected")
+	require.NotNil(t, instance)
+	_, err = AdminApproveApproval(ctx, env.Doer, instance.ID, "确认本次询价", "")
+	require.NoError(t, err)
+	for _, task := range []*RequirementTaskItem{firstTask, otherTask} {
+		require.NoError(t, ReleaseProjectTask(ctx, env.Doer, task.ID))
 	}
-	second, err := CreateRequirement(ctx, RequirementInput{
-		OwnerID: env.Doer.ID, CreatedBy: env.Doer.ID, Title: "再次询价", RequirementTypeID: env.Category.ID,
-		LeadID: lead.ID, BOMIDs: []int64{bomIDs[0]}, Process: processSelectionFor(t, env),
-	})
+	require.ErrorContains(t, CompleteProjectTaskBy(ctx, nil, firstTask.ID), "请先从本任务发起询价")
+	inquiryID, err := StartTaskMaterialInquiry(ctx, env.Doer, firstTask.ID)
 	require.NoError(t, err)
-	secondTasks, err := ListRequirementTasks(ctx, env.Doer, second)
+	require.NotZero(t, inquiryID)
+	reused, err := StartTaskMaterialInquiry(ctx, env.Doer, firstTask.ID)
 	require.NoError(t, err)
-	require.Len(t, secondTasks, 1)
-	assert.Equal(t, firstTask.MaterialInquiryID, secondTasks[0].MaterialInquiryID, "both tasks refer to the same inquiry")
+	assert.Equal(t, inquiryID, reused)
+	reused, err = StartTaskMaterialInquiry(ctx, env.Doer, otherTask.ID)
+	require.NoError(t, err)
+	assert.Equal(t, inquiryID, reused)
 	count, err := db.GetEngine(ctx).Where("material_id = ? AND status = ?", materials[0].ID, odm_model.MaterialInquiryProcessing).Count(new(odm_model.MaterialInquiry))
 	require.NoError(t, err)
 	assert.EqualValues(t, 1, count)
@@ -174,10 +172,7 @@ func TestProcessGenerateSplitsByMaterial(t *testing.T) {
 
 	// The task completes only after the inquiry has an effective price and
 	// is completed.
-	_, err = db.GetEngine(ctx).ID(firstTask.ID).Cols("task_status").Update(&odm_model.ProjectTask{TaskStatus: odm_model.ProjectTaskStatusPending})
-	require.NoError(t, err)
 	require.ErrorContains(t, CompleteProjectTaskBy(ctx, nil, firstTask.ID), "尚未完成或未选定有效单价")
-	inquiryID := firstTask.MaterialInquiryID
 	require.NoError(t, AddInquirySupplier(ctx, env.Doer, inquiryID, supplier.ID))
 	require.ErrorContains(t, ChangeInquiryStatus(ctx, env.Doer, inquiryID, odm_model.MaterialInquiryCompleted), "请先选定有效单价")
 	require.NoError(t, RecordMaterialQuote(ctx, env.Doer, inquiryID, supplier.ID, MaterialQuoteInput{Price: "1.5", Currency: "CNY", QuoteDate: "2026-11-27"}, nil))
@@ -191,20 +186,9 @@ func TestProcessGenerateSplitsByMaterial(t *testing.T) {
 	assert.Equal(t, odm_model.MaterialInquiryCompleted, material.InquiryStatus)
 	require.NoError(t, CompleteProjectTaskBy(ctx, nil, firstTask.ID))
 	// Completing the inquiry does not complete the other referring task.
-	otherTask, err := GetProjectTaskByID(ctx, secondTasks[0].ID)
+	savedTask, err := GetProjectTaskByID(ctx, otherTask.ID)
 	require.NoError(t, err)
-	assert.Equal(t, odm_model.ProjectTaskStatusPlanned, otherTask.TaskStatus)
-}
-
-func findMaterialTask(t *testing.T, tasks []*RequirementTaskItem, materialID int64) *RequirementTaskItem {
-	t.Helper()
-	for _, task := range tasks {
-		if task.SourceID == materialID {
-			return task
-		}
-	}
-	t.Fatalf("no task for material %d", materialID)
-	return nil
+	assert.Equal(t, odm_model.ProjectTaskStatusInProgress, savedTask.TaskStatus)
 }
 
 // TestRequirementBOMPathCatalog keeps requirement.lead.product_version as the

@@ -79,6 +79,13 @@ func assignTaskPageData(ctx *context.Context, detail *odm_service.ProjectTaskDet
 	sourceMaterial := odm_service.GetTaskSourceMaterial(ctx, ctx.Doer, detail.Task)
 	ctx.Data["TaskSourceMaterial"] = sourceMaterial
 	assignTaskInquiryState(ctx, detail.Task, sourceMaterial)
+	if sourceMaterial != nil && detail.Task.RequiresMaterialInquiry() && detail.Task.MaterialInquiryID == 0 &&
+		detail.Task.IsApproved && detail.Task.AssigneeID == ctx.Doer.ID &&
+		detail.Requirement != nil && detail.Requirement.Status != odm_model.RequirementStatusClosed &&
+		(detail.Task.TaskStatus == odm_model.ProjectTaskStatusPending || detail.Task.TaskStatus == odm_model.ProjectTaskStatusInProgress) {
+		approved, _ := odm_service.IsRequirementApprovedForRelease(ctx, detail.Requirement)
+		ctx.Data["CanStartTaskInquiry"] = approved
+	}
 	ctx.Data["TaskCategoryName"] = detail.CategoryName
 	ctx.Data["TaskExt"] = detail.Ext
 	ctx.Data["IsTaskPlanned"] = detail.Task.TaskStatus == odm_model.ProjectTaskStatusPlanned
@@ -106,17 +113,18 @@ func assignTaskPageData(ctx *context.Context, detail *odm_service.ProjectTaskDet
 }
 
 // assignTaskInquiryState sets the display-only inquiry state of a task.
-// TaskInquiryReady mirrors ensureTaskInquiryCompleted; the server check on
-// completion is unchanged. The key is always set so the template can rely on it.
+// TaskInquiryReady mirrors ensureTaskInquiryCompleted; it gates task completion.
 func assignTaskInquiryState(ctx *context.Context, task *odm_model.ProjectTask, view *odm_service.TaskSourceMaterialView) {
 	ready := false
 	label := ""
-	if task != nil && task.MaterialInquiryID > 0 {
+	if task != nil && task.RequiresMaterialInquiry() {
 		var inquiry *odm_model.MaterialInquiry
 		if view != nil {
 			inquiry = view.Inquiry
 		}
 		switch {
+		case task.MaterialInquiryID == 0:
+			label = "请先从本任务发起询价并完成报价"
 		case inquiry == nil:
 			label = "关联的询价单无法读取"
 		case inquiry.Status == odm_model.MaterialInquiryCompleted && inquiry.EffectiveQuoteID > 0:
@@ -134,6 +142,22 @@ func assignTaskInquiryState(ctx *context.Context, task *odm_model.ProjectTask, v
 	}
 	ctx.Data["TaskInquiryReady"] = ready
 	ctx.Data["TaskInquiryStateLabel"] = label
+}
+
+func TaskStartMaterialInquiry(ctx *context.Context) {
+	taskID := ctx.PathParamInt64("id")
+	task, err := odm_service.GetProjectTaskByID(ctx, taskID)
+	if err != nil || odm_service.EnsureCanReadProjectTask(ctx, ctx.Doer, task) != nil {
+		ctx.NotFound()
+		return
+	}
+	inquiryID, err := odm_service.StartTaskMaterialInquiry(ctx, ctx.Doer, taskID)
+	if err != nil {
+		ctx.Flash.Error(err.Error())
+		ctx.Redirect(taskDetailPath(taskID))
+		return
+	}
+	ctx.Redirect(inquiryDetailURL(inquiryID, inquiryReturnQuery{From: inquiryReturnTask, TaskID: taskID}))
 }
 
 // assignTaskProcessData adds the T07 action item data: the template source,
@@ -159,7 +183,8 @@ func assignTaskProcessData(ctx *context.Context, detail *odm_service.ProjectTask
 	// The completion form shows requirement values, so it is rendered only
 	// for a doer who may complete the task and read its requirement.
 	canComplete, _ := ctx.Data["CanComplete"].(bool)
-	if canComplete && odm_service.HasProcessCompletion(cfg) {
+	inquiryReady, _ := ctx.Data["TaskInquiryReady"].(bool)
+	if canComplete && (!detail.Task.RequiresMaterialInquiry() || inquiryReady) && odm_service.HasProcessCompletion(cfg) {
 		posted, _ := ctx.Data["TaskCompletionPosted"].(url.Values)
 		failure, _ := ctx.Data["TaskCompletionError"].(*odm_service.TaskCompletionError)
 		form, err := odm_service.BuildTaskCompletionForm(ctx, detail.Task, detail.Requirement, posted, failure)

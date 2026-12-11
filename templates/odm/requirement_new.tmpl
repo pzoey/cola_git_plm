@@ -270,7 +270,7 @@
 							<td>{{if .MaterialName}}{{.MaterialName}}{{else}}物料 #{{.MaterialID}}{{end}}{{if .MaterialCode}}<div class="odm-project-new-help">{{.MaterialCode}}</div>{{end}}</td>
 							<td>{{or .StockSummary "—"}}</td>
 							<td>{{.Quantity}} {{.Unit}}</td>
-							<td>{{if .InquiryStatusLabel}}{{.InquiryStatusLabel}}{{else}}—{{end}}{{if .InquiryID}}<div class="odm-project-new-help">将关联已有询价单 <a href="{{AppSubUrl}}/odm/inquiries/{{.InquiryID}}">{{.InquiryCode}}</a></div>{{end}}</td>
+							<td>{{if .InquiryStatusLabel}}{{.InquiryStatusLabel}}{{else}}—{{end}}{{if .InquiryID}}<div class="odm-project-new-help">任务发起时可复用 <a href="{{AppSubUrl}}/odm/inquiries/{{.InquiryID}}">{{.InquiryCode}}</a></div>{{end}}</td>
 						</tr>
 					{{end}}
 					</tbody>

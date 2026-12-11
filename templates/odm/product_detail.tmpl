@@ -250,7 +250,6 @@
 										<button type="button" class="ui small primary button" data-action="bom-create">{{svg "octicon-plus"}} 新增物料</button>
 									{{end}}
 									{{if and .EngineeringBranchReady .CanWriteVersion .CanWriteCode ($.MenuNav.HasPerm "odm:product:material-add")}}<a class="ui small basic button" href="{{$base}}/materials/new?version_id={{.CurrentVersionID}}">添加物料</a>{{end}}
-									{{if and .EngineeringBranchReady .CanWriteVersion .CanWriteCode ($.MenuNav.HasPerm "odm:product:inquiry-add")}}<a class="ui small basic button" href="{{$base}}/inquiries/new?version_id={{.CurrentVersionID}}">发起询价</a>{{end}}
 								</div>
 							</div>
 							{{if .PlanningBOM}}<p class="text grey">草稿可直接维护物料清单，确认方案时锁定。</p>{{end}}

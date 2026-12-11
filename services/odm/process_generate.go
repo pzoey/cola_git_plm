@@ -537,20 +537,6 @@ func generateRequirementProcess(ctx context.Context, initiator *user_model.User,
 			if source.Object == FillObjectLead && source.ID > 0 && task.LeadID == 0 {
 				task.LeadID = source.ID
 			}
-			// T09: an inquiry task of a BOM line refers to the processing
-			// inquiry of the line's material, or to a new one created here;
-			// lines of the same material share that inquiry.
-			if source.Object == FillObjectBOM && source.ID > 0 {
-				materialID, err := requirementBOMLineMaterialID(ctx, requirement.ID, source.ID)
-				if err != nil {
-					return fmt.Errorf("生成行动项「%s」失败：%w", item.Title, err)
-				}
-				inquiryID, err := linkTaskMaterialInquiry(ctx, initiator, materialID, task.TaskTitle)
-				if err != nil {
-					return fmt.Errorf("生成行动项「%s」失败：%w", item.Title, err)
-				}
-				task.MaterialInquiryID = inquiryID
-			}
 			if item.Config != nil {
 				data, err := json.Marshal(item.Config)
 				if err != nil {

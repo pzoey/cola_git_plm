@@ -139,7 +139,6 @@ func init() {
 		menuButton{"release-create", "发起正式发布"},
 		menuButton{"release-approve", "审批正式发布"},
 		menuButton{"material-add", "产品页添加物料"},
-		menuButton{"inquiry-add", "产品页发起询价"},
 		menuButton{"export", "导出产品"},
 	)
 	registerMenuButtons("material",
@@ -150,8 +149,7 @@ func init() {
 		menuButton{"delete", "删除物料"},
 		menuButton{"album-edit", "上传和维护相册"},
 		menuButton{"album-delete", "删除相册图片或视频"},
-		menuButton{"inquiry-add", "发起询价"},
-		menuButton{"inquiry-quote", "维护询价供应商与报价"},
+		menuButton{"inquiry-quote", "从工作任务发起询价、维护供应商与报价"},
 		menuButton{"inquiry-close", "完成或重新开启询价"},
 		menuButton{"export", "导出物料"},
 		menuButton{"import", "导入物料"},

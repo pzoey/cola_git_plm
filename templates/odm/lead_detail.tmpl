@@ -50,7 +50,7 @@
 						{{if and .ProductPlan.Bound .ProductPlan.CanRead}}
 						<div>
 							{{if and .ProductPlan.CanCreateConfig ($.MenuNav.HasPerm "odm:product:add")}}<a class="ui button" href="{{AppSubUrl}}/odm/products/new?mode=upgrade&amp;product_id={{.ProductPlan.ProductID}}">{{svg "octicon-plus"}} 新建方案</a>{{end}}
-							{{if $.MenuNav.HasPerm "odm:requirement:add"}}<a class="ui button" href="{{AppSubUrl}}/odm/work-items/new?lead_id={{.Lead.ID}}&amp;inquiry=1">{{svg "octicon-checklist"}} 发起物料询价</a>{{end}}
+							{{if $.MenuNav.HasPerm "odm:requirement:add"}}<a class="ui button" href="{{AppSubUrl}}/odm/work-items/new?lead_id={{.Lead.ID}}&amp;inquiry=1">{{svg "octicon-checklist"}} 登记询价工作事项</a>{{end}}
 							<a class="ui button" href="{{AppSubUrl}}/odm/products/{{.ProductPlan.ProductID}}">{{svg "octicon-package"}} 打开产品</a>
 						</div>
 						{{end}}

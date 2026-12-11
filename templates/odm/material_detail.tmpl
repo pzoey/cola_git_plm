@@ -12,8 +12,6 @@
 		<div class="ui top attached header flex-left-right odm-page-head">
 			<h1 class="odm-page-head-title">{{.Material.MaterialName}}</h1>
 			<div class="odm-page-head-actions">
-				{{with .MaterialOpenInquiry}}<a class="ui primary button" href="{{AppSubUrl}}/odm/inquiries/{{.ID}}">继续询价</a>{{end}}
-				{{if $.MenuNav.HasPerm "odm:material:inquiry-add"}}<a class="ui {{if not .MaterialOpenInquiry}}primary {{end}}button" href="{{AppSubUrl}}/odm/materials/{{.Material.ID}}/inquiries/new">发起询价</a>{{end}}
 				{{if $.MenuNav.HasPerm "odm:material:edit"}}<a class="ui button" href="{{AppSubUrl}}/odm/materials/{{.Material.ID}}/edit">维护物料</a>{{end}}
 				{{if $.MenuNav.HasPerm "odm:material:status"}}
 					<form class="tw-inline" method="post" action="{{AppSubUrl}}/odm/materials/{{.Material.ID}}/status" data-odm-confirm="{{if eq .Material.Status "enabled"}}确定停用该物料吗？停用后不能再加入 BOM。{{else}}确定启用该物料吗？{{end}}">
