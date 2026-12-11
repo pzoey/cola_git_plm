@@ -295,14 +295,6 @@
 							<option value="other" {{if eq $source "other"}}selected{{end}}>其他</option>
 						</select>
 					</div>
-					<div class="field">
-						<label for="odm-requirement-product-version">产品方案（可选）</label>
-						<select id="odm-requirement-product-version" name="product_version_id">
-							<option value="0">暂不选择</option>
-							{{range .ProductVersions}}<option value="{{.ID}}" {{if eq $.Form.ProductVersionID .ID}}selected{{end}}>{{if .ProductName}}{{.ProductName}} · {{end}}{{or .VersionName .VersionCode "未命名方案"}}</option>{{end}}
-						</select>
-						<div class="odm-project-new-help">仅在工作事项需要指定方案时选择；新登记不默认沿用历史方案。可在线索详情「方案清单」查看。</div>
-					</div>
 				</div>
 				<div class="field">
 					<label for="odm-requirement-expected-result">预期结果</label>
