@@ -9,6 +9,7 @@ import (
 
 	odm_model "gitea.dev/models/odm"
 	user_model "gitea.dev/models/user"
+	"gitea.dev/modules/log"
 	"gitea.dev/modules/setting"
 	"gitea.dev/services/context"
 	odm_service "gitea.dev/services/odm"
@@ -271,4 +272,23 @@ func fillApprovalShellActions(shell *approvalShellView, instance *odm_model.Appr
 		a.ApproveConfirm, a.ReturnConfirm = "确认同意本级审批？", "确认退回？本轮审批结束，申请人修改后可重新提交。"
 	}
 	a.Any = a.Approve || a.Return || a.Transfer || a.AddSign || a.Notice != ""
+}
+
+// fillApprovalShellDocument reads the frozen submission snapshot. The page
+// renders the document from the snapshot only, never from today's business
+// row; an instance without one shows 「历史审批无送审快照」.
+func fillApprovalShellDocument(shell *approvalShellView, instance *odm_model.ApprovalInstance) {
+	snapshot, err := odm_service.DecodeApprovalBusinessSnapshot(instance)
+	if err != nil {
+		log.Error("approval instance %d: %v", instance.ID, err)
+		shell.SnapshotError = "送审快照无法读取，请联系管理员。"
+		return
+	}
+	shell.Snapshot = snapshot
+	if snapshot != nil {
+		shell.Renderer = odm_service.ApprovalSnapshotRenderer(snapshot)
+		if shell.Renderer == "" {
+			shell.SnapshotError = fmt.Sprintf("送审快照格式（%s v%d）暂不支持展示。", snapshot.DocumentType, snapshot.SchemaVersion)
+		}
+	}
 }

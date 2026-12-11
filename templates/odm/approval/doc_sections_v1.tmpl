@@ -1,0 +1,55 @@
+{{/* 送审单据渲染器 sections_v1（document_type=business_sections，schema_version=1）。
+参数是 odm_service.ApprovalSnapshot。只读：字段网格、明细表与附件清单都来自提交时的快照。
+附件只记录 uuid、名称与大小，文件版本待 FILE-01 补齐。 */}}
+{{$doc := .Document}}
+<div class="odm-approval-doc-head">
+	<h3>{{if $doc.Title}}{{$doc.Title}}{{else}}—{{end}}</h3>
+	{{if $doc.Code}}<span>{{$doc.Code}}</span>{{end}}
+	{{if $doc.Subtitle}}<span>{{$doc.Subtitle}}</span>{{end}}
+	{{if .CapturedAt}}<span>送审时间 {{.CapturedAt}}</span>{{end}}
+</div>
+{{range $doc.Sections}}
+<section class="odm-approval-section">
+	{{if .Title}}<h4>{{.Title}}</h4>{{end}}
+	{{if .Fields}}
+	<dl class="odm-approval-fields">
+		{{range .Fields}}
+		<div{{if .Wide}} class="is-wide"{{end}}>
+			<dt>{{.Label}}</dt>
+			<dd{{if not .Value}} class="is-empty"{{end}}>{{if not .Value}}—{{else if .Link}}<a href="{{.Link}}">{{.Value}}</a>{{else}}{{.Value}}{{end}}</dd>
+		</div>
+		{{end}}
+	</dl>
+	{{end}}
+	{{with .Table}}
+	<div class="odm-approval-table">
+		<table class="ui very basic compact table">
+			<thead>
+				<tr>{{range .Columns}}<th>{{.}}</th>{{end}}</tr>
+			</thead>
+			<tbody>
+				{{range .Rows}}
+				<tr>{{range .}}<td>{{if .}}{{.}}{{else}}—{{end}}</td>{{end}}</tr>
+				{{else}}
+				<tr><td colspan="{{len .Columns}}" class="center aligned">无明细</td></tr>
+				{{end}}
+			</tbody>
+		</table>
+		{{if .Truncated}}<div class="odm-approval-hint">明细较多，快照只保留了前面的行。</div>{{end}}
+	</div>
+	{{end}}
+</section>
+{{end}}
+<section class="odm-approval-section">
+	<h4>附件{{if .Attachments}}（{{len .Attachments}}）{{end}}</h4>
+	{{if .Attachments}}
+	<ul class="odm-approval-files">
+		{{range .Attachments}}
+		<li><span>{{.Name}}</span><small>{{FormatByteSize .Size}}{{if .Source}} · {{.Source}}{{end}}</small></li>
+		{{end}}
+	</ul>
+	<div class="odm-approval-hint">附件清单为送审时的名称与大小，不含文件版本。</div>
+	{{else}}
+	<div class="odm-approval-hint">送审时没有附件。</div>
+	{{end}}
+</section>

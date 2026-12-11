@@ -1,0 +1,14 @@
+{{/* 只读送审单据（APR-04）。参数是 approvalShellView：Snapshot、Renderer、SnapshotError、BusinessURL。
+渲染器按 (document_type, schema_version) 白名单选择（odm_service.ApprovalSnapshotRenderer），
+未登记的格式只提示，不猜测；没有快照的历史审批显示「历史审批无送审快照」。 */}}
+{{if .SnapshotError}}
+<div class="odm-approval-empty" role="status">{{.SnapshotError}}</div>
+{{else if not .Snapshot}}
+<div class="odm-approval-empty" role="status">
+	历史审批无送审快照。{{if .BusinessURL}}<a href="{{.BusinessURL}}">查看当前业务详情</a>（当前数据可能已在审批后变化）。{{end}}
+</div>
+{{else if eq .Renderer "sections_v1"}}
+{{template "odm/approval/doc_sections_v1" .Snapshot}}
+{{else}}
+<div class="odm-approval-empty" role="status">送审快照格式暂不支持展示。</div>
+{{end}}

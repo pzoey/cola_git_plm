@@ -14,14 +14,9 @@
 		<section class="odm-approval-card" aria-labelledby="odm-approval-doc-title">
 			<div class="odm-approval-doc-top">
 				<h2 id="odm-approval-doc-title">送审单据</h2>
-				<span class="odm-approval-readonly">{{svg "octicon-lock" 14}} 只读，审批中不能修改</span>
+				<span class="odm-approval-readonly">{{svg "octicon-lock" 14}} 提交时的只读快照，审批中不能修改{{if $shell.BusinessURL}} · <a href="{{$shell.BusinessURL}}">查看业务详情</a>{{end}}</span>
 			</div>
 			<div class="odm-approval-doc-main">
-				<div class="odm-approval-doc-head">
-					<h3>{{$shell.Title}}</h3>
-					<span>{{.ObjectName}} · 审批号 #{{.Instance.ID}}</span>
-					{{if $shell.BusinessURL}}<a href="{{$shell.BusinessURL}}">查看业务详情</a>{{end}}
-				</div>
 				{{if .Instance.ExecutionError}}
 				<div class="ui warning message">
 					<div class="header">审批已通过，但业务生效失败</div>
@@ -29,6 +24,7 @@
 					<div class="odm-approval-hint">可由管理员重试生效，审批结论不受影响。</div>
 				</div>
 				{{end}}
+				{{template "odm/components/approval_document" $shell}}
 				{{template "odm/approval/requirement_heritage" .}}
 			</div>
 		</section>

@@ -152,6 +152,24 @@ func captureApprovalBusinessSnapshot(ctx context.Context, instance *odm_model.Ap
 	return odm_model.UpdateApprovalInstanceSnapshot(ctx, instance.ID, instance.BusinessSnapshotJSON, instance.BusinessSnapshotVersion)
 }
 
+// ApprovalSnapshotRendererSectionsV1 is the only registered page renderer: it
+// draws document sections, field grids, tables and the attachment list.
+const ApprovalSnapshotRendererSectionsV1 = "sections_v1"
+
+// ApprovalSnapshotRenderer maps (document_type, schema_version) to a renderer of
+// the whitelist. An unknown pair returns "" and the page shows a notice
+// instead of guessing, so a newer or foreign envelope is never mis-drawn.
+func ApprovalSnapshotRenderer(snapshot *ApprovalSnapshot) string {
+	if snapshot == nil {
+		return ""
+	}
+	switch {
+	case snapshot.DocumentType == ApprovalSnapshotDocumentSections && snapshot.SchemaVersion == ApprovalSnapshotSchemaVersion:
+		return ApprovalSnapshotRendererSectionsV1
+	}
+	return ""
+}
+
 // DecodeApprovalBusinessSnapshot reads the stored envelope. It returns nil and
 // no error for an instance submitted before snapshots existed.
 func DecodeApprovalBusinessSnapshot(instance *odm_model.ApprovalInstance) (*ApprovalSnapshot, error) {

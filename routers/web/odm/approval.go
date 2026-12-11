@@ -76,22 +76,8 @@ func loadApprovalInstanceDetail(ctx *context.Context, instance *odm_model.Approv
 		return nil, err
 	}
 	view := &approvalInstanceView{Instance: instance, Steps: steps, Records: records}
-	// The route already verified approval-instance access. Show the team
-	// being reviewed, not today's team on historical approvals.
-	if instance.BusinessType == "project" && instance.BusinessID > 0 &&
-		(instance.Status == odm_model.ApprovalInstanceStatusPending || instance.Status == odm_model.ApprovalInstanceStatusReturned) {
-		project, err := odm_model.GetProjectByID(ctx, instance.BusinessID)
-		if err != nil && !strings.Contains(err.Error(), "机会点不存在") {
-			return nil, err
-		}
-		if err == nil {
-			people, err := odm_service.ListProjectTeamPeople(ctx, project, false)
-			if err != nil {
-				return nil, err
-			}
-			ctx.Data["ApprovalProjectTeamPeople"] = people
-		}
-	}
+	// The project team of the submission is part of the frozen snapshot; the
+	// page no longer reads today's team.
 	for _, task := range tasks {
 		mine := task.Status == odm_model.ApprovalTaskStatusPending && doerID > 0 && task.AssigneeID == doerID
 		decidedAt := ""
@@ -239,6 +225,7 @@ func MyApprovalDetail(ctx *context.Context) {
 		task = odm_service.ApprovalCurrentTaskOf(instance, tasks, ctx.Doer.ID)
 	}
 	shell := buildApprovalShell(ctx, view, false)
+	fillApprovalShellDocument(shell, instance)
 	fillApprovalShellActions(shell, instance, task, ctx.Doer.ID)
 	actions := &shell.Actions
 	if instance.InitiatedBy == ctx.Doer.ID {
@@ -424,6 +411,7 @@ func AdminApprovalDetail(ctx *context.Context) {
 		return
 	}
 	shell := buildApprovalShell(ctx, view, true)
+	fillApprovalShellDocument(shell, instance)
 	if instance.Status == odm_model.ApprovalInstanceStatusPending {
 		// The administrator override decides the whole current step; it never
 		// transfers or adds a signer.
