@@ -1,8 +1,10 @@
 {{template "base/head" .}}
 {{template "odm/components/page_header" .}}
-{{/* T34 initial work item editor of a lead draft. The category fields and
-     the action items of the category template are rendered on the server;
-     changing the category reloads the page with that category's fields. */}}
+{{/* T34 initial work item editor of a lead draft.
+     every enabled category's fields and action items are rendered; the
+     inline script shows only the chosen category, so switching shows them at
+     once and keeps the other inputs. Without script, 「按所选分类加载字段」
+     reloads the page with that category. */}}
 <main role="main" aria-label="首批工作事项" class="page-content odm-page odm-project-new-page odm-lead-draft-page">
 	<div class="ui container odm-requirement-new-container">
 		{{template "base/alert" .}}
@@ -29,11 +31,11 @@
 				<div class="odm-project-new-grid">
 					<div class="required field">
 						<label for="odm-lead-item-type">工作事项分类 <span class="odm-project-new-required">*</span></label>
-						<select id="odm-lead-item-type" name="requirement_type_id">
+						<select id="odm-lead-item-type" name="requirement_type_id" data-lead-item-category>
 							<option value="">选择分类</option>
 							{{range .RequirementTypes}}<option value="{{.ID}}" {{if eq .ID $.Item.RequirementTypeID}}selected{{end}}>{{.Name}}</option>{{end}}
 						</select>
-						<button class="ui mini basic button odm-lead-item-reload" type="submit" name="action" value="reload">按所选分类加载字段</button>
+						<button class="ui mini basic button odm-lead-item-reload" type="submit" name="action" value="reload" data-lead-item-reload>按所选分类加载字段</button>
 					</div>
 					<div class="required field">
 						<label for="odm-lead-item-title">标题 <span class="odm-project-new-required">*</span></label>
@@ -71,22 +73,22 @@
 				</div>
 			</section>
 
-			{{if .SelectedType}}
-			<section class="odm-project-new-card" aria-labelledby="odm-lead-item-ext">
-				<h2 id="odm-lead-item-ext">{{svg "octicon-list-unordered" 16}} {{.SelectedType.Name}} · 发起字段</h2>
+			<p class="ui info message" data-lead-item-category-hint {{if .SelectedType}}hidden{{end}}>选择工作事项分类后，会立即显示该分类的发起字段和任务计划。</p>
+			<section class="odm-project-new-card" aria-labelledby="odm-lead-item-ext" data-lead-item-ext-card {{if not .SelectedType}}hidden{{end}}>
+				<h2 id="odm-lead-item-ext">{{svg "octicon-list-unordered" 16}} <span data-lead-item-category-name>{{if .SelectedType}}{{.SelectedType.Name}} · {{end}}</span>发起字段</h2>
 				{{range .ExtSections}}
-				<fieldset class="odm-requirement-ext-section">
+				<fieldset class="odm-requirement-ext-section" data-requirement-ext-category="{{.CategoryID}}" {{if ne .CategoryID $.Item.RequirementTypeID}}disabled hidden{{end}}>
 					{{if .LoadError}}<p class="ui warning message" role="alert">部分字段暂时无法显示，请联系管理员</p>{{else}}{{template "odm/schema/form_fields" (dict "Fields" .Fields)}}{{end}}
 				</fieldset>
-				{{else}}
-				<p class="odm-project-new-help">该分类没有需要填写的发起字段。</p>
 				{{end}}
+				<p class="odm-project-new-help" data-lead-item-ext-empty hidden>该分类没有需要填写的发起字段。</p>
 				<p class="odm-project-new-help">草稿不保存附件类字段的文件，需要附件时请在评审通过后到工作事项中上传。</p>
 			</section>
-			<section class="odm-project-new-card" aria-labelledby="odm-lead-item-process">
+			<section class="odm-project-new-card" aria-labelledby="odm-lead-item-process" data-lead-item-process-card {{if not .SelectedType}}hidden{{end}}>
 				<h2 id="odm-lead-item-process">{{svg "octicon-tasklist" 16}} 任务计划</h2>
 				<p class="odm-project-new-help">提交评审时按勾选的计划生成「计划中」的工作任务；评审通过前不能下达。负责人从机会点可用团队人员中选择。</p>
 				{{range .ProcessSections}}
+				<fieldset class="odm-requirement-ext-section" data-requirement-process-category="{{.CategoryID}}" {{if ne .CategoryID $.Item.RequirementTypeID}}disabled hidden{{end}}>
 				<input type="hidden" name="process.template_id" value="{{.TemplateID}}">
 				<div class="odm-requirement-process-table-wrap">
 				<table class="ui very basic compact table odm-requirement-process-table">
@@ -109,13 +111,10 @@
 					</tbody>
 				</table>
 				</div>
-				{{else}}
-				<p class="odm-project-new-help">该分类没有启用的任务模板。</p>
+				</fieldset>
 				{{end}}
+				<p class="odm-project-new-help" data-lead-item-process-empty hidden>该分类没有启用的任务模板。</p>
 			</section>
-			{{else}}
-			<p class="ui info message">选择工作事项分类后点击「按所选分类加载字段」，再填写该分类的发起字段和任务计划。</p>
-			{{end}}
 
 			<div class="odm-lead-draft-actions">
 				<a class="ui button" href="{{AppSubUrl}}/odm/leads/drafts/{{.Draft.ID}}?step=3">取消</a>
@@ -128,4 +127,44 @@
 .odm-lead-draft-page .odm-lead-draft-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin:12px 0}
 .odm-lead-draft-page .odm-lead-item-reload{margin-top:6px!important}
 </style>
+<script nonce="{{ctx.CspScriptNonce}}">
+(function(){
+	// Same mechanism as the work item registration page: every category's
+	// block is rendered, only the chosen one is enabled and shown, so the
+	// other inputs stay as typed. The reload button is only needed without
+	// script.
+	const select=document.querySelector('[data-lead-item-category]');
+	if(!select)return;
+	const reload=document.querySelector('[data-lead-item-reload]');
+	if(reload)reload.hidden=true;
+	const hint=document.querySelector('[data-lead-item-category-hint]');
+	const nameLabel=document.querySelector('[data-lead-item-category-name]');
+	const groups=[
+		{card:document.querySelector('[data-lead-item-ext-card]'),attr:'data-requirement-ext-category',empty:document.querySelector('[data-lead-item-ext-empty]')},
+		{card:document.querySelector('[data-lead-item-process-card]'),attr:'data-requirement-process-category',empty:document.querySelector('[data-lead-item-process-empty]')}
+	];
+	const sync=function(){
+		const chosen=select.value;
+		groups.forEach(function(group){
+			if(!group.card)return;
+			let shown=false;
+			group.card.querySelectorAll('['+group.attr+']').forEach(function(section){
+				const active=chosen!==''&&section.getAttribute(group.attr)===chosen;
+				section.disabled=!active;
+				section.hidden=!active;
+				shown=shown||active;
+			});
+			group.card.hidden=chosen==='';
+			if(group.empty)group.empty.hidden=chosen===''||shown;
+		});
+		if(hint)hint.hidden=chosen!=='';
+		if(nameLabel){
+			const option=select.options[select.selectedIndex];
+			nameLabel.textContent=chosen!==''&&option?option.textContent.trim()+' · ':'';
+		}
+	};
+	select.addEventListener('change',sync);
+	sync();
+})();
+</script>
 {{template "base/footer" .}}

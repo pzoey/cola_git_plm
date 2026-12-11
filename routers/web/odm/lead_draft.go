@@ -402,7 +402,7 @@ func LeadDraftItemSave(ctx *context.Context) {
 		Description: ctx.FormTrim("description"),
 	}
 	previousType := ctx.FormInt64("previous_requirement_type_id")
-	if ctx.FormTrim("action") == "reload" || (previousType > 0 && previousType != item.RequirementTypeID) {
+	if ctx.FormTrim("action") == "reload" {
 		// A new category starts with its own fields and action items.
 		if previousType == item.RequirementTypeID {
 			item.Form = leadDraftItemForm(posted, item.RequirementTypeID)
@@ -497,29 +497,32 @@ func renderLeadDraftItem(ctx *context.Context, view *odm_service.LeadDraftView, 
 		ctx.Flash.Error(saveErr.Error(), true)
 		errors.As(saveErr, &fieldErrs)
 	}
-	if selected != nil {
-		var posted url.Values
-		var postedProcess *odm_service.RequirementProcessSelection
-		if len(item.Form) > 0 {
-			posted = item.FormValues()
-			postedProcess = odm_service.ReadRequirementProcessSelection(posted)
-		}
-		fill := &odm_service.SchemaFillContext{Doer: ctx.Doer, Requirement: &odm_model.ProjectRequirement{
-			CustomerID: view.Project.CustomerID, ProjectID: view.Project.ID, Title: item.Title,
-			OwnerID: item.OwnerID, CreatedBy: ctx.Doer.ID,
-		}}
-		sections, err := odm_service.RequirementExtFormsForNew(ctx, []*odm_model.RequirementType{selected}, selected.ID, posted, fieldErrs, fill)
-		if err != nil {
-			ctx.ServerErrorAuto(err)
-			return
-		}
-		processSections, err := odm_service.BuildRequirementProcessForm(ctx, []*odm_model.RequirementType{selected}, postedProcess)
-		if err != nil {
-			ctx.ServerErrorAuto(err)
-			return
-		}
-		odm_service.FillProcessAssigneeDefaults(processSections, people, ctx.Doer.ID, item.OwnerID)
-		ctx.Data["ExtSections"], ctx.Data["ProcessSections"] = sections, processSections
+	// Every enabled category is rendered; the page shows only the chosen one
+	// and switches on the client, as the work item registration page does.
+	var posted url.Values
+	var postedProcess *odm_service.RequirementProcessSelection
+	if len(item.Form) > 0 {
+		posted = item.FormValues()
+		postedProcess = odm_service.ReadRequirementProcessSelection(posted)
+	}
+	fill := &odm_service.SchemaFillContext{Doer: ctx.Doer, Requirement: &odm_model.ProjectRequirement{
+		CustomerID: view.Project.CustomerID, ProjectID: view.Project.ID, Title: item.Title,
+		OwnerID: item.OwnerID, CreatedBy: ctx.Doer.ID,
+	}}
+	sections, err := odm_service.RequirementExtFormsForNew(ctx, active, item.RequirementTypeID, posted, fieldErrs, fill)
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+	processSections, err := odm_service.BuildRequirementProcessForm(ctx, active, postedProcess)
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+	odm_service.FillProcessAssigneeDefaults(processSections, people, ctx.Doer.ID, item.OwnerID)
+	ctx.Data["ExtSections"], ctx.Data["ProcessSections"] = sections, processSections
+	if posted != nil {
+		ctx.Data["ItemFormPosted"] = true
 	}
 	ctx.Data["Title"] = "首批工作事项"
 	ctx.Data["PageIsODMLeads"] = true
