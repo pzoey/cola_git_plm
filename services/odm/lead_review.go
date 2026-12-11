@@ -362,8 +362,10 @@ func requirementLockedByLeadReview(ctx context.Context, requirementID int64) (bo
 
 func init() {
 	registerApprovalCodeFlow(odm_model.ApprovalFlowKindLeadReview, &approvalCodeFlow{
-		Label:         "线索评审",
-		BuildSnapshot: buildLeadReviewSnapshot,
+		Label:            "线索评审",
+		BuildSnapshot:    buildLeadReviewSnapshot,
+		ValidateDecision: validateLeadReviewDecision,
+		ResolveStep:      resolveLeadReviewStep,
 	})
 }
 
@@ -462,4 +464,209 @@ func buildLeadReviewSnapshot(ctx context.Context, instance *odm_model.ApprovalIn
 	}
 	snapshot.addSection(&ApprovalSnapshotSection{Title: "首批工作事项", Table: table})
 	return snapshot, nil
+}
+
+// leadReviewUserAvailable reports whether the person can still act: an
+// active, login-enabled individual account whose employment is active.
+func leadReviewUserAvailable(ctx context.Context, userID int64) (bool, error) {
+	user, err := user_model.GetUserByID(ctx, userID)
+	if err != nil {
+		if user_model.IsErrUserNotExist(err) {
+			return false, nil
+		}
+		return false, err
+	}
+	if !user.IsIndividual() || !user.IsActive || user.ProhibitLogin {
+		return false, nil
+	}
+	org, err := getUserOrg(ctx, userID)
+	if err != nil {
+		return false, err
+	}
+	return org.EmploymentStatus == orgActive, nil
+}
+
+// leadReviewHandovers maps each person whose task of the instance was moved
+// to the receiver. User transfer is closed for lead review, so every
+// transfer record comes from the resignation handover.
+func leadReviewHandovers(ctx context.Context, instanceID int64) (func(int64) int64, error) {
+	records, err := odm_model.ListApprovalRecordsByInstance(ctx, instanceID)
+	if err != nil {
+		return nil, err
+	}
+	moved := map[int64]int64{}
+	for _, record := range records {
+		if record.Action == odm_model.ApprovalActionTransfer && record.FromUserID > 0 && record.ToUserID > 0 {
+			moved[record.FromUserID] = record.ToUserID
+		}
+	}
+	return func(id int64) int64 {
+		for i := 0; i < 10; i++ {
+			next, ok := moved[id]
+			if !ok || next == id {
+				break
+			}
+			id = next
+		}
+		return id
+	}, nil
+}
+
+// leadReviewFrozen returns the frozen team members and owner of a round.
+func leadReviewFrozen(instance *odm_model.ApprovalInstance) ([]int64, int64, error) {
+	steps, err := DecodeApprovalSnapshot(instance.ApproverSnapshot)
+	if err != nil {
+		return nil, 0, err
+	}
+	var members []int64
+	var owner int64
+	for _, step := range steps {
+		for _, assignee := range step.Assignees {
+			if step.Kind == odm_model.ApprovalStepKindApprove {
+				owner = assignee.UserID
+			} else {
+				members = append(members, assignee.UserID)
+			}
+		}
+	}
+	return members, owner, nil
+}
+
+// leadReviewRosterDrift compares today's opportunity team and owner with the
+// frozen roster of the round. A person who left through the resignation
+// handover is not a change: their open task went to the successor, who may
+// act on it, and the successor replacing them in the team is expected. Any
+// other change returns the reason; "" means no change.
+func leadReviewRosterDrift(ctx context.Context, instance *odm_model.ApprovalInstance) (string, error) {
+	members, frozenOwner, err := leadReviewFrozen(instance)
+	if err != nil {
+		return "", err
+	}
+	handedTo, err := leadReviewHandovers(ctx, instance.ID)
+	if err != nil {
+		return "", err
+	}
+	lead, err := odm_model.GetLeadByID(ctx, instance.BusinessID)
+	if err != nil {
+		return "", err
+	}
+	project, err := odm_model.GetProjectByID(ctx, lead.ProjectID)
+	if err != nil {
+		return "", err
+	}
+	people, err := ListProjectTeamPeople(ctx, project, false)
+	if err != nil {
+		return "", err
+	}
+	current := map[int64]string{}
+	for _, person := range people {
+		current[person.ID] = person.Name
+	}
+	expected := map[int64]bool{}
+	for _, id := range members {
+		expected[handedTo(id)] = true
+	}
+	reasons := make([]string, 0)
+	leavers := 0
+	for id := range expected {
+		if _, ok := current[id]; ok {
+			continue
+		}
+		available, err := leadReviewUserAvailable(ctx, id)
+		if err != nil {
+			return "", err
+		}
+		if !available {
+			// Left the company after acting: the successor replaced them.
+			leavers++
+			continue
+		}
+		name := fmt.Sprintf("#%d", id)
+		if u, err := user_model.GetUserByID(ctx, id); err == nil {
+			name = u.DisplayName()
+		}
+		reasons = append(reasons, fmt.Sprintf("%s已不在机会点团队", name))
+	}
+	joined := make([]string, 0)
+	for id, name := range current {
+		if !expected[id] {
+			joined = append(joined, name)
+		}
+	}
+	if len(joined) > leavers {
+		reasons = append(reasons, fmt.Sprintf("机会点团队新增了%s", strings.Join(joined, "、")))
+	}
+	expectedOwner := handedTo(frozenOwner)
+	if project.OwnerID != expectedOwner {
+		available, err := leadReviewUserAvailable(ctx, expectedOwner)
+		if err != nil {
+			return "", err
+		}
+		if available {
+			reasons = append(reasons, "机会点负责人已变更")
+		}
+	}
+	return strings.Join(reasons, "；"), nil
+}
+
+// validateLeadReviewDecision runs under the instance lock before an approve
+// or return of a lead review task. It never checks how the actor got the
+// task, so a successor who received it through the resignation handover can
+// act; it only stops an approval when the team or the owner changed since
+// the submit (outside the resignation handover). A return is always allowed.
+func validateLeadReviewDecision(ctx context.Context, instance *odm_model.ApprovalInstance, task *odm_model.ApprovalTask, action string, actor *user_model.User) error {
+	if action != ApprovalUserActionApprove {
+		return nil
+	}
+	drift, err := leadReviewRosterDrift(ctx, instance)
+	if err != nil {
+		return err
+	}
+	if drift != "" {
+		return approvalRule("机会点团队与提交线索评审时不一致：%s。请联系申请人撤回本轮评审，按最新团队重新提交；已确认的记录保留在本轮", drift)
+	}
+	return nil
+}
+
+// resolveLeadReviewStep picks the approver of the owner step when it is
+// created: the frozen owner, or the person the frozen owner's work was handed
+// over to on resignation (their team task's receiver, else the opportunity's
+// current owner).
+func resolveLeadReviewStep(ctx context.Context, instance *odm_model.ApprovalInstance, step *ApprovalStepSnapshot) error {
+	if step.Kind != odm_model.ApprovalStepKindApprove || len(step.Assignees) != 1 {
+		return nil
+	}
+	frozen := step.Assignees[0].UserID
+	available, err := leadReviewUserAvailable(ctx, frozen)
+	if err != nil || available {
+		return err
+	}
+	handedTo, err := leadReviewHandovers(ctx, instance.ID)
+	if err != nil {
+		return err
+	}
+	successor := handedTo(frozen)
+	if successor == frozen {
+		lead, err := odm_model.GetLeadByID(ctx, instance.BusinessID)
+		if err != nil {
+			return err
+		}
+		project, err := odm_model.GetProjectByID(ctx, lead.ProjectID)
+		if err != nil {
+			return err
+		}
+		successor = project.OwnerID
+	}
+	if successor <= 0 || successor == frozen {
+		return nil
+	}
+	if ok, err := leadReviewUserAvailable(ctx, successor); err != nil || !ok {
+		return err
+	}
+	user, err := user_model.GetUserByID(ctx, successor)
+	if err != nil {
+		return err
+	}
+	step.Assignees = []ApprovalAssignee{{UserID: user.ID, UserName: user.DisplayName()}}
+	return nil
 }

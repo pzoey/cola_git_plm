@@ -287,7 +287,18 @@ func MyApprovalDetail(ctx *context.Context) {
 		actions.ResubmitURL = fmt.Sprintf("%s/-/approvals/%d/resubmit", setting.AppSubURL, instance.ID)
 		actions.CanWithdraw = instance.Status == odm_model.ApprovalInstanceStatusPending
 		actions.WithdrawURL = fmt.Sprintf("%s/-/approvals/%d/withdraw", setting.AppSubURL, instance.ID)
+		if instance.FlowKind == odm_model.ApprovalFlowKindLeadReview {
+			// T34: a lead review is resubmitted from its lead draft.
+			actions.WithdrawLabel = "撤回本轮评审"
+			if actions.CanResubmit {
+				actions.CanResubmit = false
+				if draft, err := odm_model.GetLeadDraftByLeadID(ctx, instance.BusinessID); err == nil && draft != nil && draft.CreatedBy == ctx.Doer.ID {
+					actions.ResubmitLink = leadDraftPath(draft.ID, odm_service.LeadDraftStepBasics)
+				}
+			}
+		}
 		actions.Any = actions.Any || actions.CanResubmit || actions.CanWithdraw
+		actions.Any = actions.Any || actions.ResubmitLink != ""
 	}
 
 	ctx.Data["Title"] = "审批详情"
@@ -478,6 +489,11 @@ func AdminApprovalDetail(ctx *context.Context) {
 			ApproveConfirm: "确认以管理员身份通过当前节点？当前节点的全部待办（含加签）会关闭。",
 			ReturnConfirm:  "确认以管理员身份退回？本轮审批立即结束。",
 			Notice:         "管理员通过会关闭当前节点的全部待办并进入下一节点；若已是最后节点，则整单审批通过。管理员退回会立即结束本轮审批。操作均留痕。",
+		}
+		if instance.FlowKind != "" {
+			// T34: a lead review cannot be approved by an administrator.
+			shell.Actions.Approve, shell.Actions.ApproveLabel = false, ""
+			shell.Actions.Notice = "线索评审只能由团队确认和机会点负责人审批，管理员不能直接通过；管理员退回会立即结束本轮评审并释放生成的首批工作事项。操作均留痕。"
 		}
 	}
 

@@ -166,6 +166,7 @@ func renderLeadDraft(ctx *context.Context, view *odm_service.LeadDraftView, step
 	ctx.Data["Issues"] = issues
 	ctx.Data["Editable"] = view.Draft.ID == 0 || view.Draft.Status == odm_model.LeadDraftStatusDraft
 	ctx.Data["StaleDays"] = odm_model.LeadDraftStaleDays
+	ctx.Data["SubmitEnabled"] = step == odm_service.LeadDraftStepItems && view.Draft.ID > 0
 	status := http.StatusOK
 	if len(issues) > 0 {
 		status = http.StatusUnprocessableEntity
@@ -323,10 +324,17 @@ func LeadDraftSave(ctx *context.Context) {
 	ctx.Redirect(leadDraftPath(draft.ID, target))
 }
 
-// leadDraftSubmit is filled by the lead review submit (T34.2).
-var leadDraftSubmit = func(ctx *context.Context, view *odm_service.LeadDraftView) {
-	ctx.Flash.Success("草稿已保存")
-	ctx.Redirect(leadDraftPath(view.Draft.ID, odm_service.LeadDraftStepItems))
+// leadDraftSubmit submits the saved draft for lead review (T34.2) and opens
+// the review sheet.
+func leadDraftSubmit(ctx *context.Context, view *odm_service.LeadDraftView) {
+	result, err := odm_service.SubmitLeadDraft(ctx, ctx.Doer, view.Draft.ID, view.Draft.Version)
+	if err != nil {
+		ctx.Flash.Error(err.Error(), true)
+		renderLeadDraft(ctx, view, odm_service.LeadDraftStepItems, nil)
+		return
+	}
+	ctx.Flash.Success("线索评审已提交，等待机会点团队知悉并确认，再由机会点负责人审批")
+	ctx.Redirect(fmt.Sprintf("%s/-/approvals/%d", setting.AppSubURL, result.InstanceID))
 }
 
 // LeadDraftDelete removes a draft that was never submitted.

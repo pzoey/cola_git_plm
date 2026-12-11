@@ -145,12 +145,14 @@ func notifyApprovalPending(ctx context.Context, instanceID int64) {
 	}
 	assigneeIDs := make([]int64, 0, len(tasks))
 	stepName := ""
+	stepKind := ""
 	for _, task := range tasks {
 		if task.StepIndex != instance.CurrentStep || task.Status != odm_model.ApprovalTaskStatusPending {
 			continue
 		}
 		assigneeIDs = append(assigneeIDs, task.AssigneeID)
 		stepName = task.StepName
+		stepKind = task.StepKind
 	}
 	if len(assigneeIDs) == 0 {
 		return
@@ -158,6 +160,15 @@ func notifyApprovalPending(ctx context.Context, instanceID int64) {
 	content := fmt.Sprintf("【ColaFlow】审批待办：%s「%s」等待你在第 %d 级（%s）审批。%s",
 		approvalObjectDisplayName(instance.BusinessType), approvalDisplayTitle(instance), instance.CurrentStep, stepName,
 		approvalInstanceLink(instance.ID))
+	// T34: the lead review steps are worded by their step kind.
+	switch {
+	case stepKind == odm_model.ApprovalStepKindAcknowledge:
+		content = fmt.Sprintf("【ColaFlow】线索评审待确认：线索「%s」已提交评审，请你查看送审内容并「知悉并确认」（第 %d 级 %s）。%s",
+			approvalDisplayTitle(instance), instance.CurrentStep, stepName, approvalInstanceLink(instance.ID))
+	case instance.FlowKind == odm_model.ApprovalFlowKindLeadReview:
+		content = fmt.Sprintf("【ColaFlow】线索评审待审批：线索「%s」团队已全部确认，等待你作为机会点负责人同意或退回（第 %d 级 %s）。%s",
+			approvalDisplayTitle(instance), instance.CurrentStep, stepName, approvalInstanceLink(instance.ID))
+	}
 	sendApprovalNotification(ctx, instance, assigneeIDs, content)
 }
 
@@ -196,6 +207,13 @@ func notifyApprovalResult(ctx context.Context, instance *odm_model.ApprovalInsta
 	content := fmt.Sprintf("【ColaFlow】审批%s：%s「%s」。%s",
 		verdict, approvalObjectDisplayName(instance.BusinessType), approvalDisplayTitle(instance),
 		approvalInstanceLink(instance.ID))
+	if instance.FlowKind == odm_model.ApprovalFlowKindLeadReview {
+		detail := "线索和首批工作事项已生效"
+		if instance.Status == odm_model.ApprovalInstanceStatusReturned {
+			detail = "本轮生成的首批工作事项已释放，草稿保留，可修改后重新提交"
+		}
+		content = fmt.Sprintf("【ColaFlow】线索评审%s：线索「%s」，%s。%s", verdict, approvalDisplayTitle(instance), detail, approvalInstanceLink(instance.ID))
+	}
 	sendApprovalNotification(ctx, instance, []int64{instance.InitiatedBy}, content)
 }
 

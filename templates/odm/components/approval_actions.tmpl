@@ -76,9 +76,15 @@
 		<button class="ui primary button" type="submit">重新提交审批</button>
 	</form>
 	{{end}}
+	{{if $a.ResubmitLink}}
+	<div class="odm-approval-more">
+		<p class="odm-approval-hint">本轮线索评审已{{if $a.Withdrawn}}撤回{{else}}退回{{end}}，本轮生成的首批工作事项已释放，草稿保留。请在线索草稿中修改后重新提交，将按最新团队重新确认。</p>
+		<a class="ui primary button" href="{{$a.ResubmitLink}}">到线索草稿修改并重新提交</a>
+	</div>
+	{{end}}
 	{{if $a.CanWithdraw}}
 	<details class="odm-approval-more">
-		<summary>撤回本次审批</summary>
+		<summary>{{or $a.WithdrawLabel "撤回本次审批"}}</summary>
 		<form class="ui form" method="post" action="{{$a.WithdrawURL}}">
 			{{$csrf}}
 			<p class="odm-approval-hint">撤回后本轮审批结束，业务记录仍未生效，全部待办（含加签）会关闭。修改后可重新提交。</p>

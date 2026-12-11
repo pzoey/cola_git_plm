@@ -86,6 +86,11 @@ type approvalShellActions struct {
 	ResubmitURL    string
 	CanWithdraw    bool
 	WithdrawURL    string
+	// ResubmitLink replaces the resubmit form with a link to the business
+	// page (T34 lead review: the lead draft). WithdrawLabel renames the
+	// withdraw section.
+	ResubmitLink  string
+	WithdrawLabel string
 }
 
 func approvalInstanceStatusView(status string) (string, string) {
@@ -125,6 +130,8 @@ func approvalRecordActionText(action string) string {
 	switch action {
 	case odm_model.ApprovalActionSubmit:
 		return "提交"
+	case odm_model.ApprovalActionAcknowledge:
+		return "知悉并确认"
 	case odm_model.ApprovalActionApprove:
 		return "同意"
 	case odm_model.ApprovalActionReturn:
@@ -270,6 +277,19 @@ func fillApprovalShellActions(shell *approvalShellView, instance *odm_model.Appr
 	} else {
 		a.ApproveLabel, a.ReturnLabel = "同意", "不同意 · 退回"
 		a.ApproveConfirm, a.ReturnConfirm = "确认同意本级审批？", "确认退回？本轮审批结束，申请人修改后可重新提交。"
+	}
+	// T34 lead review: the team step is 「知悉并确认」 only; the owner step
+	// approves or returns the whole sheet.
+	if task != nil && task.StepKind == odm_model.ApprovalStepKindAcknowledge {
+		a.ApproveLabel = "知悉并确认"
+		a.ApproveConfirm = "确认已查看本次线索评审的送审内容并知悉？"
+		if a.Notice == "" && a.Approve {
+			a.Notice = "团队确认只需「知悉并确认」，不能退回；如有意见请联系申请人撤回修改后重新提交。"
+		}
+	} else if instance != nil && instance.FlowKind == odm_model.ApprovalFlowKindLeadReview {
+		a.ApproveLabel, a.ReturnLabel = "同意", "退回"
+		a.ApproveConfirm = "确认同意？线索和首批工作事项将一起生效。"
+		a.ReturnConfirm = "确认退回？本轮线索评审结束，生成的首批工作事项会释放，草稿保留，申请人修改后可重新提交。"
 	}
 	a.Any = a.Approve || a.Return || a.Transfer || a.AddSign || a.Notice != ""
 }
