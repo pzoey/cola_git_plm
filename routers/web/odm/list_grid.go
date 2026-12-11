@@ -48,7 +48,7 @@ type listToolbar struct {
 	Noun         string
 	Placeholder  string
 	NewURL       string
-	EditURL      string // with {id}
+	EditURL      string // with __odm_edit_id__
 	ImportURL    string
 	SearchSelect *listToolbarSelect
 	ModalActions []listToolbarModal
@@ -86,7 +86,9 @@ func publishListToolbar(ctx *context.Context, spec listToolbarSpec, grid *odm_se
 		if p == "" {
 			p = spec.Path + "/{id}/edit"
 		}
-		tb.EditURL = setting.AppSubURL + p
+		// html/template URL-escapes braces in data-odm-edit-url. Use a
+		// path-safe token until the browser inserts the selected record ID.
+		tb.EditURL = setting.AppSubURL + strings.Replace(p, "{id}", "__odm_edit_id__", 1)
 	}
 	if spec.ImportPath != "" && permAllowed(ctx, "odm:"+spec.Code+":import") {
 		tb.ImportURL = setting.AppSubURL + spec.ImportPath

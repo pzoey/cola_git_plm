@@ -20,7 +20,7 @@ data attributes instead and this script binds them by delegation:
 - data-odm-linked-grid: a source row link loads the related HTML panel with the same URL
   as a full-page request and keeps browser history.
 - data-odm-edit-one="<form id>" (odm/components/list_toolbar): enabled while exactly one row
-  is ticked; opens data-odm-edit-url ({id} replaced) in the dialog[data-odm-edit-dialog]
+  is ticked; opens data-odm-edit-url (__odm_edit_id__ replaced) in the dialog[data-odm-edit-dialog]
   iframe. The first loaded page records its post form action; when a later load no longer
   has that form (the save redirected), the dialog closes and the list reloads */}}
 <script nonce="{{ctx.CspScriptNonce}}">
@@ -355,7 +355,7 @@ data attributes instead and this script binds them by delegation:
 			if (opener) {
 				const ids = tickedIds(opener.getAttribute('data-odm-edit-one'));
 				if (opener.disabled || ids.length !== 1) return;
-				const url = opener.getAttribute('data-odm-edit-url').replace('{id}', encodeURIComponent(ids[0]));
+				const url = opener.getAttribute('data-odm-edit-url').replace('__odm_edit_id__', encodeURIComponent(ids[0]));
 				const dialog = opener.closest('.odm-grid-toolbar')?.nextElementSibling;
 				if (dialog && !dialog.matches('dialog[data-odm-edit-dialog]')) return;
 				const frame = dialog && dialog.querySelector('iframe[data-odm-edit-frame]');

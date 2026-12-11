@@ -4,10 +4,8 @@ import (
 	"net/http"
 	"strconv"
 
-	"gitea.dev/models/db"
 	odm_model "gitea.dev/models/odm"
 	user_model "gitea.dev/models/user"
-	"gitea.dev/modules/optional"
 	"gitea.dev/modules/setting"
 	"gitea.dev/modules/templates"
 	"gitea.dev/services/context"
@@ -162,9 +160,6 @@ func categoryListURL() string {
 
 // CategoryNew renders the category creation page.
 func CategoryNew(ctx *context.Context) {
-	if !loadCategoryOwnerUsers(ctx, 0) {
-		return
-	}
 	ctx.Data["Title"] = "新增分类"
 	ctx.Data["PageIsODMCategories"] = true
 	ctx.HTML(http.StatusOK, tplCategoryEdit)
@@ -184,7 +179,7 @@ func CategoryEdit(ctx *context.Context) {
 		return
 	}
 
-	if !loadCategoryOwnerUsers(ctx, category.MaterialOwnerID) {
+	if !publishCategoryOwner(ctx, category.MaterialOwnerID) {
 		return
 	}
 
@@ -195,23 +190,21 @@ func CategoryEdit(ctx *context.Context) {
 	ctx.HTML(http.StatusOK, tplCategoryEdit)
 }
 
-func loadCategoryOwnerUsers(ctx *context.Context, selectedOwnerID int64) bool {
-	users, _, err := user_model.SearchUsers(ctx, user_model.SearchUserOptions{
-		ListOptions:     db.ListOptions{Page: 0},
-		Types:           []user_model.UserType{user_model.UserTypeIndividual},
-		Actor:           ctx.Doer,
-		IsActive:        optional.Some(true),
-		IsProhibitLogin: optional.Some(false),
-	})
-	if err != nil {
+// The picker searches and pages remotely; only the existing selection is
+// needed when rendering the form. Keep an invalid historical selection visible
+// until the editor deliberately removes or replaces it.
+func publishCategoryOwner(ctx *context.Context, id int64) bool {
+	if id <= 0 {
+		return true
+	}
+	owner, err := user_model.GetUserByID(ctx, id)
+	if err != nil && !user_model.IsErrUserNotExist(err) {
 		ctx.ServerErrorAuto(err)
 		return false
 	}
-	ctx.Data["CategoryUsers"] = users
-	available := selectedOwnerID == 0
-	for _, user := range users {
-		available = available || user.ID == selectedOwnerID
+	if owner == nil || !owner.IsIndividual() || !owner.IsActive || owner.ProhibitLogin {
+		owner = &user_model.User{ID: id, Name: "原负责人不可用（#" + strconv.FormatInt(id, 10) + "），请移除或重新分配"}
 	}
-	ctx.Data["CategoryOwnerUnavailable"] = !available
+	ctx.Data["CategoryOwnerSelected"] = []*user_model.User{owner}
 	return true
 }

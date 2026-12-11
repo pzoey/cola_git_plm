@@ -75,15 +75,7 @@
                 <div class="help">分类类型仅作历史兼容保留，创建后不可修改。启用中的分类可供产品和物料共同选用，不再按类型隔离。</div>
             </div>
 
-			<div class="field">
-				<label>物料分类负责人</label>
-				<select name="material_owner_id" data-person-picker-select>
-					<option value="0" {{if or (not .Category) (eq .Category.MaterialOwnerID 0)}}selected{{end}}>待配置</option>
-					{{if .CategoryOwnerUnavailable}}<option value="{{.Category.MaterialOwnerID}}" selected>原选择人员不可用，请重新分配（#{{.Category.MaterialOwnerID}}）</option>{{end}}
-					{{range .CategoryUsers}}<option value="{{.ID}}" {{if and $.Category (eq $.Category.MaterialOwnerID .ID)}}selected{{end}}>{{if .FullName}}{{.FullName}} · {{end}}{{.Name}}</option>{{end}}
-				</select>
-				<div class="help">未配置时，物料相关单据仍可正常使用，页面显示“待配置”。</div>
-			</div>
+			{{template "odm/components/person_picker_dialog" (dict "ID" "odm-category-owner" "Label" "物料分类负责人" "FieldName" "material_owner_id" "Single" true "Selected" .CategoryOwnerSelected "Hint" "可暂不配置；未配置时显示「待配置」，不影响物料单据使用。")}}
 
 			<div class="field">
 				<label>分类说明</label>
@@ -103,5 +95,4 @@
 </div>
 </main>
 
-{{template "odm/components/person_picker_selects" (dict "ID" "odm-category-scoped-person")}}
 {{template "base/footer" .}}
