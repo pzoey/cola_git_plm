@@ -1,7 +1,67 @@
-{{/* Generic form hints and errors. Inline so it works without a frontend rebuild. */}}
+{{/* Shared form hints, errors and optional layout. Use ui form odm-form
+     odm-form-layout for the grouped, responsive form layout. */}}
 <style>
 .odm-form .odm-form-hint,.odm-form-hint{margin:0 0 12px;color:var(--color-text-light-2);font-size:calc(12 * var(--odm-px));line-height:1.5}
 .odm-form .field .odm-form-hint{margin:6px 0 0}
 .odm-form .odm-form-error,.odm-form-error{margin:0 0 12px}
 .odm-form .field.error input,.odm-form .field.error select,.odm-form .field.error textarea{border-color:var(--color-red)}
+
+.ui.form.odm-form-layout {
+	font-size: calc(14 * var(--odm-px));
+}
+.odm-form-layout .odm-form-section + .odm-form-section,
+.odm-form-layout .odm-form-actions {
+	margin-top: calc(18 * var(--odm-px));
+	padding-top: calc(16 * var(--odm-px));
+	border-top: 1px solid var(--color-secondary);
+}
+.odm-form-layout .odm-form-section-title {
+	margin: 0 0 calc(12 * var(--odm-px));
+	font-size: calc(15 * var(--odm-px));
+	line-height: 1.4;
+	font-weight: var(--font-weight-semibold);
+	color: var(--color-text);
+}
+.odm-form-layout .odm-form-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(200 * var(--odm-px))), 1fr));
+}
+.odm-form-layout :is(.odm-form-grid, .odm-schema-form) {
+	gap: calc(12 * var(--odm-px)) calc(16 * var(--odm-px));
+	align-items: start;
+}
+.odm-form-layout .odm-form-grid + :is(.odm-form-grid, .odm-schema-form) {
+	margin-top: calc(12 * var(--odm-px));
+}
+.ui.form.odm-form-layout :is(.odm-form-grid, .odm-schema-form) > .field {
+	min-width: 0;
+	margin: 0;
+}
+.odm-form-layout .field > :is(input:not([type="checkbox"], [type="radio"]), select) {
+	box-sizing: border-box;
+	width: 100%;
+	min-width: 0;
+	min-height: calc(34 * var(--odm-px));
+}
+.odm-form-layout .field > select {
+	display: block;
+	padding: calc(6 * var(--odm-px)) calc(10 * var(--odm-px));
+	font: inherit;
+	border-radius: 0.28571429rem;
+}
+.odm-form-layout .odm-form-actions {
+	display: flex;
+	justify-content: flex-end;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: calc(8 * var(--odm-px));
+}
+.odm-form-layout .odm-form-actions .ui.button {
+	margin: 0;
+}
+@media (max-width: 767.98px) {
+	.odm-form-layout :is(.odm-form-grid, .odm-schema-form) {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
 </style>

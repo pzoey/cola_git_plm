@@ -127,19 +127,26 @@
 		<div class="ui attached segment odm-page-head-desc">
 			<p class="odm-page-desc">表单页同样使用细线框页头，右侧保留返回链接。</p>
 		</div>
-		<form class="ui form odm-form odm-detail-followup-form" method="get" action="{{AppSubUrl}}/-/admin/odm/ui-kit">
+		<form class="ui form odm-form odm-form-layout ignore-dirty" method="get" action="{{AppSubUrl}}/-/admin/odm/ui-kit">
 			{{template "odm/components/form_alerts" (dict "Error" .UIKitFormError "Hint" "示例提示：提交失败时，错误显示在表单顶部。")}}
-			<div class="required field error">
-				<label for="odm-ui-kit-content">进展内容</label>
-				<textarea id="odm-ui-kit-content" rows="2" placeholder="示例错误状态"></textarea>
+			<section class="odm-form-section" aria-labelledby="odm-ui-kit-form-section">
+				<h2 class="odm-form-section-title" id="odm-ui-kit-form-section">基本信息</h2>
+				<div class="odm-form-grid">
+					<div class="required field error">
+						<label for="odm-ui-kit-content">进展内容</label>
+						<textarea id="odm-ui-kit-content" rows="2" placeholder="示例错误状态"></textarea>
+					</div>
+					<div class="field">
+						<label for="odm-ui-kit-next">下一步计划</label>
+						<input id="odm-ui-kit-next" type="text" placeholder="示例输入">
+						<p class="odm-form-hint">字段下方的提示文字。</p>
+					</div>
+				</div>
+			</section>
+			<div class="odm-form-actions">
+				<button class="ui button" type="button">取消</button>
+				<button class="ui primary button" type="button">保存</button>
 			</div>
-			<div class="field">
-				<label for="odm-ui-kit-next">下一步计划</label>
-				<input id="odm-ui-kit-next" type="text" placeholder="示例输入">
-				<p class="odm-form-hint">字段下方的提示文字。</p>
-			</div>
-			<button class="ui primary button" type="button">保存</button>
-			<button class="ui button" type="button">取消</button>
 		</form>
 	</div>
 

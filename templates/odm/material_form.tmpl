@@ -1,41 +1,185 @@
 {{template "base/head" .}}
 {{template "odm/components/page_header" .}}
-<main class="page-content odm-page odm-engineering-page"><div class="ui container">{{template "base/alert" .}}
- <div class="ui top attached header flex-left-right odm-page-head">
-  <h1 class="odm-page-head-title">{{if .Workspace}}添加物料{{else if .Material}}维护物料{{else}}物料录入{{end}}</h1>
-  <div class="odm-page-head-actions">
-   <a class="odm-project-back-link" href="{{if .Workspace}}{{AppSubUrl}}/odm/products/{{.ProductID}}?version_id={{.CurrentVersionID}}{{else}}{{AppSubUrl}}/odm/materials{{end}}">{{svg "octicon-arrow-left"}} 返回</a>
-  </div>
- </div>
- {{if .Workspace}}
- <div class="ui attached segment odm-page-head-desc">
-  <p class="odm-page-desc">建档操作先进入当前工程变更待提交清单，提交成功后生成独立物料档案。</p>
- </div>
- {{end}}
- <section class="ui segment odm-panel">
- <form class="ui form ignore-dirty" method="get" action="{{.FormAction}}">
-  {{if .Workspace}}<input type="hidden" name="version_id" value="{{.CurrentVersionID}}">{{end}}
-  <div class="field"><label for="material-category">物料分类</label><select id="material-category" name="category_id" data-odm-autosubmit="request" required><option value="">请选择分类</option>{{range .Categories}}<option value="{{.ID}}" {{if eq $.SelectedCategoryID .ID}}selected{{end}}>{{.Name}}</option>{{end}}</select>{{if .SelectedCategoryID}}<div class="help">物料分类负责人：{{if and .MaterialCategoryOwner .MaterialCategoryOwner.Configured}}{{.MaterialCategoryOwner.DisplayName}}{{else}}待配置{{end}}。未配置负责人时仍可继续维护物料。</div>{{end}}</div>
-  <noscript><button class="ui button" type="submit">加载分类字段</button></noscript>
- </form><div class="ui divider"></div>
- <form data-ai-form-title="物料" class="ui form" method="post" enctype="multipart/form-data" action="{{.FormAction}}">
-  {{.CsrfTokenHtml}}<input type="hidden" name="category_id" value="{{.SelectedCategoryID}}">
-  {{if .Workspace}}{{template "odm/workspace_expectation" .}}<input type="hidden" name="version_id" value="{{.CurrentVersionID}}">{{end}}
-  <div class="two fields"><div class="required field"><label>物料编码</label><input name="material_code" maxlength="100" value="{{if .Material}}{{.Material.MaterialCode}}{{end}}" required {{if .Material}}readonly{{end}}></div><div class="required field"><label>物料名称</label><input name="material_name" maxlength="255" value="{{if .Material}}{{.Material.MaterialName}}{{end}}" required></div></div>
-  <div class="two fields"><div class="field"><label>规格</label><input name="specification" maxlength="500" value="{{if .Material}}{{.Material.Specification}}{{end}}"></div><div class="field"><label>型号</label><input name="model" maxlength="255" value="{{if .Material}}{{.Material.Model}}{{end}}"></div></div>
-  <div class="three fields"><div class="required field"><label for="material-unit">单位</label><select id="material-unit" name="unit" required><option value="">请选择</option>{{range .MaterialMeasurements.Units}}<option value="{{.Value}}"{{if and $.Material (eq $.Material.Unit .Value)}} selected{{end}}>{{.Label}}</option>{{end}}</select></div><div class="field"><label>品牌</label><input name="brand" maxlength="255" value="{{if .Material}}{{.Material.Brand}}{{end}}"></div><div class="field"><label>制造商</label><input name="manufacturer" maxlength="255" value="{{if .Material}}{{.Material.Manufacturer}}{{end}}"></div></div>
-  <div class="two fields"><div class="field"><label>默认供应商（可在询价时另选）</label><select name="supplier_id"><option value="0">未指定</option>{{range .Suppliers}}<option value="{{.ID}}" {{if and $.Material (eq $.Material.SupplierID .ID)}}selected{{end}}>{{.SupplierName}}</option>{{end}}</select></div><div class="field"><label>供应商物料编码</label><input name="supplier_material_code" maxlength="100" value="{{if .Material}}{{.Material.SupplierMaterialCode}}{{end}}"></div></div>
-  {{if $.MenuNav.HasPerm "odm:material:purchase-price"}}
-  <h4 class="ui dividing header">采购信息</h4>
-  <div class="three fields"><div class="field"><label for="material-purchase-price">采购价格</label><input id="material-purchase-price" type="number" step="0.000001" min="0" name="purchase_price" value="{{if .Material}}{{.Material.PurchasePrice}}{{end}}"></div><div class="field"><label for="material-currency">币种</label><select id="material-currency" name="currency" required><option value="">请选择</option>{{$currency := "CNY"}}{{if .Material}}{{$currency = .Material.Currency}}{{end}}{{range .MaterialMeasurements.Currencies}}<option value="{{.Value}}"{{if eq $currency .Value}} selected{{end}}>{{.Value}} · {{.Label}}</option>{{end}}</select></div><div class="field"><label for="material-min-qty">最小采购量</label><input id="material-min-qty" type="number" step="0.000001" min="0" name="min_purchase_qty" value="{{if .Material}}{{.Material.MinPurchaseQty}}{{end}}"></div></div>
-  <div class="two fields"><div class="field"><label for="material-shelf-life">保质期（天）</label><input id="material-shelf-life" type="number" min="0" name="shelf_life_days" value="{{if .Material}}{{.Material.ShelfLifeDays}}{{end}}"></div><div class="field"><label for="material-storage">贮存条件</label><input id="material-storage" name="storage_condition" maxlength="500" value="{{if .Material}}{{.Material.StorageCondition}}{{end}}"></div></div>
-  {{end}}
-  {{if .MaterialUseSchema}}
-  {{if .MaterialExtSection.LoadError}}<div class="ui warning message" role="alert">部分字段暂时无法显示，请联系管理员</div>{{else}}{{template "odm/schema/form_fields" (dict "Fields" .MaterialExtSection.Fields)}}{{end}}
-  {{end}}
-  <div class="field"><label>备注说明</label><textarea name="remark" rows="3">{{if .Material}}{{.Material.Remark}}{{end}}</textarea></div>
-  <div class="two fields"><div class="field"><label>物料图片（支持多张）</label><input type="file" name="images" multiple accept="image/png,image/jpeg,image/gif,image/webp"></div><div class="field"><label>物料附件</label><input type="file" name="attachments" multiple></div></div>
-  {{range .MaterialFiles}}<div class="field"><label><input type="checkbox" name="remove_attachment_ids" value="{{.ID}}"> 保存时移除：{{.Name}}</label><a href="{{AppSubUrl}}/odm/material-files/{{.ID}}">下载</a></div>{{end}}
-  <button class="ui primary button" type="submit">{{if .Workspace}}加入待提交清单{{else}}保存物料{{end}}</button>
- </form></section>
-</div></main>{{template "base/footer" .}}
+{{template "odm/components/form_style" .}}
+
+{{$backURL := print (AppSubUrl) "/odm/materials"}}
+{{if .Workspace}}{{$backURL = print (AppSubUrl) "/odm/products/" .ProductID "?version_id=" .CurrentVersionID}}{{end}}
+
+<main class="page-content odm-page" aria-labelledby="material-form-title">
+	<div class="ui container">
+		{{template "base/alert" .}}
+		<div class="ui top attached header flex-left-right odm-page-head">
+			<h1 class="odm-page-head-title" id="material-form-title">{{if .Workspace}}添加物料{{else if .Material}}维护物料{{else}}物料录入{{end}}</h1>
+			<div class="odm-page-head-actions">
+				<a class="odm-project-back-link" href="{{$backURL}}">{{svg "octicon-arrow-left"}} 返回</a>
+			</div>
+		</div>
+		<div class="ui attached segment odm-page-head-desc">
+			<p class="odm-page-desc">{{if .Workspace}}建档操作先进入当前工程变更待提交清单，提交成功后生成独立物料档案。{{else if .Material}}物料编码创建后不可修改。{{else}}先选物料分类，再填写物料资料。{{end}}</p>
+		</div>
+
+		<section class="ui segment odm-panel" aria-label="物料资料">
+			<form class="ui form odm-form odm-form-layout ignore-dirty" method="get" action="{{.FormAction}}">
+				{{if .Workspace}}<input type="hidden" name="version_id" value="{{.CurrentVersionID}}">{{end}}
+				<div class="odm-form-grid">
+					<div class="required field">
+						<label for="material-category">物料分类</label>
+						<select id="material-category" name="category_id" data-odm-autosubmit="request" required>
+							<option value="">请选择分类</option>
+							{{range .Categories}}<option value="{{.ID}}" {{if eq $.SelectedCategoryID .ID}}selected{{end}}>{{.Name}}</option>{{end}}
+						</select>
+					</div>
+					{{if .SelectedCategoryID}}
+						<div class="field">
+							<label>物料分类负责人</label>
+							<div class="odm-form-static">{{if and .MaterialCategoryOwner .MaterialCategoryOwner.Configured}}{{.MaterialCategoryOwner.DisplayName}}{{else}}待配置{{end}}</div>
+							<p class="odm-form-hint">未配置负责人时仍可继续维护物料。</p>
+						</div>
+					{{end}}
+				</div>
+				<noscript><button class="ui button" type="submit">加载分类字段</button></noscript>
+			</form>
+
+			<div class="ui divider"></div>
+
+			<form data-ai-form-title="物料" class="ui form odm-form odm-form-layout" method="post" enctype="multipart/form-data" action="{{.FormAction}}">
+				{{.CsrfTokenHtml}}
+				<input type="hidden" name="category_id" value="{{.SelectedCategoryID}}">
+				{{if .Workspace}}
+					{{template "odm/workspace_expectation" .}}
+					<input type="hidden" name="version_id" value="{{.CurrentVersionID}}">
+				{{end}}
+
+				<section class="odm-form-section" aria-labelledby="material-base-title">
+					<h2 class="odm-form-section-title" id="material-base-title">基本信息</h2>
+					<div class="odm-form-grid">
+						<div class="required field">
+							<label for="material-code">物料编码</label>
+							<input id="material-code" type="text" name="material_code" maxlength="100" value="{{if .Material}}{{.Material.MaterialCode}}{{end}}" required {{if .Material}}readonly{{end}}>
+						</div>
+						<div class="required field">
+							<label for="material-name">物料名称</label>
+							<input id="material-name" type="text" name="material_name" maxlength="255" value="{{if .Material}}{{.Material.MaterialName}}{{end}}" required>
+						</div>
+						<div class="required field">
+							<label for="material-unit">单位</label>
+							<select id="material-unit" name="unit" required>
+								<option value="">请选择</option>
+								{{range .MaterialMeasurements.Units}}<option value="{{.Value}}"{{if and $.Material (eq $.Material.Unit .Value)}} selected{{end}}>{{.Label}}</option>{{end}}
+							</select>
+						</div>
+					</div>
+					<div class="odm-form-grid">
+						<div class="field">
+							<label for="material-specification">规格</label>
+							<input id="material-specification" type="text" name="specification" maxlength="500" value="{{if .Material}}{{.Material.Specification}}{{end}}">
+						</div>
+						<div class="field">
+							<label for="material-model">型号</label>
+							<input id="material-model" type="text" name="model" maxlength="255" value="{{if .Material}}{{.Material.Model}}{{end}}">
+						</div>
+					</div>
+					<div class="odm-form-grid">
+						<div class="field">
+							<label for="material-brand">品牌</label>
+							<input id="material-brand" type="text" name="brand" maxlength="255" value="{{if .Material}}{{.Material.Brand}}{{end}}">
+						</div>
+						<div class="field">
+							<label for="material-manufacturer">制造商</label>
+							<input id="material-manufacturer" type="text" name="manufacturer" maxlength="255" value="{{if .Material}}{{.Material.Manufacturer}}{{end}}">
+						</div>
+					</div>
+					{{if .MaterialUseSchema}}
+						{{if .MaterialExtSection.LoadError}}
+							<div class="ui warning message" role="alert">部分字段暂时无法显示，请联系管理员</div>
+						{{else}}
+							{{template "odm/schema/form_fields" (dict "Fields" .MaterialExtSection.Fields)}}
+						{{end}}
+					{{end}}
+				</section>
+
+				<section class="odm-form-section" aria-labelledby="material-purchase-title">
+					<h2 class="odm-form-section-title" id="material-purchase-title">采购信息</h2>
+					<div class="odm-form-grid">
+						<div class="field">
+							<label for="material-supplier">默认供应商</label>
+							<select id="material-supplier" name="supplier_id" aria-describedby="material-supplier-hint">
+								<option value="0">未指定</option>
+								{{range .Suppliers}}<option value="{{.ID}}" {{if and $.Material (eq $.Material.SupplierID .ID)}}selected{{end}}>{{.SupplierName}}</option>{{end}}
+							</select>
+							<p class="odm-form-hint" id="material-supplier-hint">可在询价时另选。</p>
+						</div>
+						<div class="field">
+							<label for="material-supplier-code">供应商物料编码</label>
+							<input id="material-supplier-code" type="text" name="supplier_material_code" maxlength="100" value="{{if .Material}}{{.Material.SupplierMaterialCode}}{{end}}">
+						</div>
+					</div>
+					{{if $.MenuNav.HasPerm "odm:material:purchase-price"}}
+						<div class="odm-form-grid">
+							<div class="field">
+								<label for="material-purchase-price">采购价格</label>
+								<input id="material-purchase-price" type="number" step="0.000001" min="0" name="purchase_price" value="{{if .Material}}{{.Material.PurchasePrice}}{{end}}">
+							</div>
+							<div class="required field">
+								<label for="material-currency">币种</label>
+								<select id="material-currency" name="currency" required>
+									<option value="">请选择</option>
+									{{$currency := "CNY"}}{{if .Material}}{{$currency = .Material.Currency}}{{end}}
+									{{range .MaterialMeasurements.Currencies}}<option value="{{.Value}}"{{if eq $currency .Value}} selected{{end}}>{{.Value}} · {{.Label}}</option>{{end}}
+								</select>
+							</div>
+							<div class="field">
+								<label for="material-min-qty">最小采购量</label>
+								<input id="material-min-qty" type="number" step="0.000001" min="0" name="min_purchase_qty" value="{{if .Material}}{{.Material.MinPurchaseQty}}{{end}}">
+							</div>
+						</div>
+						<div class="odm-form-grid">
+							<div class="field">
+								<label for="material-shelf-life">保质期（天）</label>
+								<input id="material-shelf-life" type="number" min="0" name="shelf_life_days" value="{{if .Material}}{{.Material.ShelfLifeDays}}{{end}}">
+							</div>
+							<div class="field">
+								<label for="material-storage">贮存条件</label>
+								<input id="material-storage" type="text" name="storage_condition" maxlength="500" value="{{if .Material}}{{.Material.StorageCondition}}{{end}}">
+							</div>
+						</div>
+					{{end}}
+				</section>
+
+				<section class="odm-form-section" aria-labelledby="material-files-title">
+					<h2 class="odm-form-section-title" id="material-files-title">备注与附件</h2>
+					<div class="field">
+						<label for="material-remark">备注说明</label>
+						<textarea id="material-remark" name="remark" rows="3">{{if .Material}}{{.Material.Remark}}{{end}}</textarea>
+					</div>
+					<div class="odm-form-grid">
+						<div class="field">
+							<label for="material-images">物料图片（支持多张）</label>
+							<input id="material-images" type="file" name="images" multiple accept="image/png,image/jpeg,image/gif,image/webp">
+						</div>
+						<div class="field">
+							<label for="material-attachments">物料附件</label>
+							<input id="material-attachments" type="file" name="attachments" multiple>
+						</div>
+					</div>
+					{{if .MaterialFiles}}
+						<div class="ui relaxed divided list">
+							{{range .MaterialFiles}}
+								<div class="item">
+									<label><input type="checkbox" name="remove_attachment_ids" value="{{.ID}}"> 保存时移除：{{.Name}}</label>
+									<a href="{{AppSubUrl}}/odm/material-files/{{.ID}}">下载</a>
+								</div>
+							{{end}}
+						</div>
+					{{end}}
+				</section>
+
+				<div class="odm-form-actions">
+					<a class="ui button" href="{{$backURL}}">取消</a>
+					<button class="ui primary button" type="submit">{{if .Workspace}}加入待提交清单{{else}}保存物料{{end}}</button>
+				</div>
+			</form>
+		</section>
+	</div>
+</main>
+{{template "base/footer" .}}
