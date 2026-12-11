@@ -277,6 +277,9 @@ func CompleteProjectTaskWithFields(ctx context.Context, doer *user_model.User, t
 	if err != nil {
 		return err
 	}
+	if TaskExecutionAction(cfg) != "" {
+		return fmt.Errorf("该任务需先办理对应业务操作")
+	}
 	if !HasProcessCompletion(cfg) {
 		return CompleteProjectTaskBy(ctx, doer, taskID)
 	}

@@ -44,3 +44,20 @@
 | 不同对象类型存在相同记录 ID，或关联任务对当前账号不可见 | 查询按对象编码和记录 ID 精确匹配，并按已有数据权限过滤。 |
 | 一条业务操作回写到对应任务 | 任务详情和单据侧栏显示同一结果及状态。同一单据上的其他任务按各自规则流转。 |
 | 历史任务缺少明确业务引用 | 原任务详情可打开，读取历史状态、配置和办理记录。 |
+
+## 五、开发落点与验收配置
+
+已实现并等待本机验收。此改动不会重发库里已发布的配置。需要开启目标及动作时，在「行动项模板」基于生效版本发布新版本；旧模板及历史任务保持原有办理行为。新行动项不填写 `task_type`。例：
+
+```json
+{
+  "key": "confirm_customer_goal",
+  "title": "确认客户目标",
+  "target": {"object": "lead", "source": "requirement.lead", "action": "lead.followup"},
+  "complete_requirement_fields": ["confirmed_scope"]
+}
+```
+
+- `target` 缺省指向本工作事项。支持的对象及默认来源：`requirement` → `requirement`，`lead` → `requirement.lead`，`project` → `requirement.project`，`product` → `requirement.lead.product`，`product_version` → `requirement.product_version`。用事项扩展字段中已保存的单条记录 ID 时，写 `source: "requirement.field"` 并指定 `field`。来源为空或越权时不生成，不临时猜测对象。
+- `action` 只允许已接入的单据动作：`lead.followup`、`requirement.followup`；省略时仍是按行动项规则填写结果、回填事项和完成。不是任意业务 API 分发器，不添加新单据。
+- 建议验收：同一事项的两个行动项分别指向线索和事项，核对来源相同、办理对象不同；用无权限账号打开单据确认不露任务；办结一条，确认业务跟进、任务状态和事项回填一起保存，其他任务未变；填写无效结果时全部回滚。

@@ -277,7 +277,7 @@ func init() {
 	registerMainObject("lead", "线索", "销售线索及其跟进记录的业务主体", new(odm_model.Lead), 30, "lead_scope")
 	registerMainObject("project", "机会点", "销售机会点，承载订单、里程碑和任务", new(odm_model.Project), 40, "project_team")
 	registerMainObject("requirement", "工作事项", "组织内部办理的工作事项及其跟进、确认记录", new(odm_model.ProjectRequirement), 50, "requirement_scope")
-	registerMainObject("project_task", "工作任务", "机会点或线索下的工作任务", new(odm_model.ProjectTask), 60, "")
+	registerMainObject("project_task", "工作任务", "由工作事项安排、引用具体业务记录的工作任务", new(odm_model.ProjectTask), 60, "")
 	registerMainObject("product", "产品", "产品主对象，对应唯一的工程仓库", new(odm_model.Product), 70, "product_team")
 	registerMainObject("product_version", "产品版本", "产品研发版本及其派生关系", new(odm_model.ProductVersion), 80, "product_version_team")
 	registerMainObject("product_release", "产品发布", "产品正式发布版本", new(odm_model.ProductRelease), 90, "")

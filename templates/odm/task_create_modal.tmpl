@@ -11,37 +11,19 @@
 		<input type="hidden" name="requirement_id" value="{{.Requirement.ID}}">
 		<input type="hidden" name="lock_requirement" value="1">
 		<input type="hidden" name="submit_token" value="{{.RequirementTaskApprovalSubmitToken}}">
-		<div class="required field">
-			<label>任务标题</label>
-			<input type="text" name="task_title" maxlength="255" placeholder="输入工作任务标题" required>
-		</div>
 		<div class="two fields">
 			<div class="required field">
-				<label>任务分类</label>
-				<select name="task_type_id" required data-requirement-task-category>
-					{{range .RequirementTaskTypes}}
-						<option value="{{.ID}}">{{.Name}}</option>
-					{{end}}
+				<label for="odm-task-action-key">行动项</label>
+				<select id="odm-task-action-key" name="action_key" required>
+					<option value="">请选择工作事项配置的行动项</option>
+					{{range .RequirementTaskDefinitions}}<option value="{{.Key}}">{{.Title}}</option>{{end}}
 				</select>
 			</div>
 			<div class="field">
-				<label>截止日期</label>
-				<input type="date" name="due_at">
+				<label for="odm-task-due-date">截止日期</label>
+				<input id="odm-task-due-date" type="date" name="due_at">
 			</div>
 		</div>
-		{{if .RequirementTaskExtSections}}
-			<div class="odm-task-dialog-ext" data-requirement-task-ext>
-				{{range .RequirementTaskExtSections}}
-					<fieldset data-requirement-task-ext-category="{{.CategoryID}}" {{if ne .CategoryID $.RequirementTaskDefaultTypeID}}hidden disabled{{end}}>
-						{{if .LoadError}}
-							<div class="ui warning message" role="alert">任务扩展字段加载失败，请联系管理员</div>
-						{{else}}
-							{{template "odm/schema/form_fields" (dict "Fields" .Fields)}}
-						{{end}}
-					</fieldset>
-				{{end}}
-			</div>
-		{{end}}
 		{{template "odm/components/person_picker_dialog" (dict "ID" "odm-work-item-task-assignee" "Label" "处理人" "FieldName" "assignee_name" "ByName" true "Single" true "Required" true "SelectedName" .RequirementTaskDefaultAssignee)}}
 		<div class="field">
 			<label>任务说明</label>
@@ -73,20 +55,8 @@
 	if(!dialog)return;
 	const open=document.querySelector('[data-open-requirement-task-dialog]');
 	const closeButtons=dialog.querySelectorAll('[data-close-requirement-task-dialog]');
-	const category=dialog.querySelector('[data-requirement-task-category]');
-	const sections=dialog.querySelectorAll('[data-requirement-task-ext-category]');
-	function syncSections(){
-		if(!category)return;
-		sections.forEach(function(section){
-			const active=section.getAttribute('data-requirement-task-ext-category')===category.value;
-			section.hidden=!active;
-			section.disabled=!active;
-		});
-	}
-	if(open)open.addEventListener('click',function(){dialog.showModal();syncSections();});
+	if(open)open.addEventListener('click',function(){dialog.showModal();});
 	closeButtons.forEach(function(button){button.addEventListener('click',function(){dialog.close();});});
-	if(category)category.addEventListener('change',syncSections);
 	dialog.addEventListener('click',function(event){if(event.target===dialog)dialog.close();});
-	syncSections();
 })();
 </script>

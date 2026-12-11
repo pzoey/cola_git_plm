@@ -142,7 +142,7 @@ var schemaReservedKeys = map[string][]string{
 	odm_model.SchemaObjectTask: {
 		"id", "task_code", "task_title", "description", "work_goal", "acceptance_criteria", "result_text",
 		"task_type", "task_type_id", "requirement_id", "project_id", "lead_id", "product_id", "product_version_id",
-		"branch_name", "business_type", "business_id", "initiator_id", "assignee_id", "task_status",
+		"branch_name", "business_type", "business_id", "execution_object", "execution_id", "initiator_id", "assignee_id", "task_status",
 		"workflow_instance_id", "started_at", "due_at", "completed_at", "is_approved", "created_at", "updated_at",
 		"ext_json", "schema_version", "priority", "approval_status", "released_at", "released_by",
 	},

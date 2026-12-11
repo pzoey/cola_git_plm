@@ -50,13 +50,13 @@
 
 					{{if .SelectedConfig}}{{if .SelectedConfig.Items}}
 						<table class="ui very basic compact table">
-							<thead><tr><th>#</th><th>行动项</th><th>任务分类</th><th>默认负责人</th><th>计划</th><th>启动条件</th><th>完成必填</th></tr></thead>
+							<thead><tr><th>#</th><th>行动项</th><th>办理对象</th><th>默认负责人</th><th>计划</th><th>启动条件</th><th>完成必填</th></tr></thead>
 							<tbody>
 								{{range $i, $item := .SelectedConfig.Items}}
 									<tr>
 										<td>{{$item.SortOrder}}</td>
 										<td><strong>{{$item.Title}}</strong><div class="odm-schema-help"><code>{{$item.Key}}</code>{{if $item.SuggestedRole}} · 建议角色：{{$item.SuggestedRole}}{{end}}</div></td>
-										<td>{{$item.TaskTypeName}} <code class="tw-text-xs">{{$item.TaskType}}</code></td>
+										<td>{{with $item.Target}}<code>{{.Object}}</code>{{with .Action}}<div>{{.}}</div>{{end}}{{else if $item.TaskType}}{{$item.TaskTypeName}} <code class="tw-text-xs">{{$item.TaskType}}</code>{{else}}本工作事项{{end}}</td>
 										<td>{{if eq $item.Assignee "creator"}}需求创建人{{else if eq $item.Assignee "user"}}指定用户 #{{$item.AssigneeUserID}}{{else}}需求负责人{{end}}</td>
 										<td>+{{$item.StartOffsetDays}} 天开始 / +{{$item.DueOffsetDays}} 天截止</td>
 										<td>{{range $j, $c := $item.StartConditions}}{{if $j}}，且 {{end}}{{$c.Text}}{{else}}—{{end}}</td>
@@ -89,7 +89,7 @@
 								<label for="odm-process-json">模板 JSON（草稿）</label>
 								<textarea id="odm-process-json" class="odm-schema-editor" name="config_json" rows="24" spellcheck="false">{{.EditorJSON}}</textarea>
 								<div class="odm-schema-help">
-									每个行动项：<code>key</code>、<code>title</code>、<code>task_type</code>（任务分类编码）、可选 <code>work_goal</code>、<code>acceptance_criteria</code>、<code>suggested_role</code>、<code>assignee</code>（requirement_owner / creator / user，user 需 <code>assignee_user_id</code>）、<code>start_offset_days</code>、<code>due_offset_days</code>、
+									每个行动项：<code>key</code>、<code>title</code>、可选 <code>target</code>（办理对象与动作；不填则引用本工作事项），新行动项不填 <code>task_type</code>。其他字段：可选 <code>work_goal</code>、<code>acceptance_criteria</code>、<code>suggested_role</code>、<code>assignee</code>（requirement_owner / creator / user，user 需 <code>assignee_user_id</code>）、<code>start_offset_days</code>、<code>due_offset_days</code>、
 									<code>start_conditions</code>（<code>{"field":"键","operator":"运算符","value":值}</code>，多个条件同时满足）、<code>complete_task_fields</code>、<code>complete_requirement_fields</code>（字段键数组）。顺序按数组顺序。保存时补全字段名称、来源和类型快照。
 									可选顶层 <code>"initiation":{"fields":[{"key":"...","required":true}]}</code>：决定需求登记（发起）填写哪些扩展字段、顺序与是否必填；行动项回填的执行结果字段不得列入；Schema 全局 required 中的字段必须列入发起并标为必填。不写 initiation 时按整份 Schema 登记。
 									当工作事项 Schema 同时有 <code>needs_purchase_check</code>（布尔）和 <code>purchase_status</code>（单选）时，字段目录含只读判定 <code>purchase_check_satisfied</code>（采购核查已满足），只能用于启动条件，例如 <code>{"field":"purchase_check_satisfied","operator":"eq","value":true}</code>。

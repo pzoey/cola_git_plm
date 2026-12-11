@@ -111,7 +111,7 @@
 			</table>
 			</div>
 			{{if $locked}}<div class="odm-requirement-skip-summary" data-process-skip-summary role="status" aria-live="polite"></div>{{end}}
-			{{if $manual}}
+			{{if and $manual (gt .ManualLimit 0)}}
 			<button type="button" class="ui small basic button" data-process-add {{if ge .ManualCount .ManualLimit}}disabled{{end}}>+ 添加工作任务</button>
 			<span class="odm-project-new-help">最多可手工添加 {{.ManualLimit}} 项，填写标题和任务分类后生成。</span>
 			<template data-process-manual-template>

@@ -79,6 +79,15 @@ func (s *RequirementProcessSelection) Item(key string) *RequirementProcessItemIn
 	return nil
 }
 
+func processUsesActionDefinitions(cfg *ProcessTemplateConfig) bool {
+	for _, item := range cfg.Items {
+		if item != nil && (item.Target != nil || item.TaskType == "") {
+			return true
+		}
+	}
+	return false
+}
+
 // processManualIndex returns N of a manual row key "manual_N", or 0 when the
 // key is not a manual key. Rows are added and removed on the page, so the
 // indexes need not be contiguous.
@@ -113,16 +122,16 @@ func ReadRequirementProcessSelection(form url.Values) *RequirementProcessSelecti
 		typeID, _ := strconv.ParseInt(strings.TrimSpace(form.Get("process.type."+key)), 10, 64)
 		assigneeID, _ := strconv.ParseInt(strings.TrimSpace(form.Get("process.assignee_id."+key)), 10, 64)
 		item := &RequirementProcessItemInput{
-			Key:          key,
-			Manual:       strings.HasPrefix(key, "manual_"),
-			Include:      form.Get("process.include."+key) != "",
-			Title:        strings.TrimSpace(form.Get("process.title." + key)),
-			TaskTypeID:   typeID,
-			AssigneeID:   assigneeID,
-			StartDate:    strings.TrimSpace(form.Get("process.start." + key)),
-			DueDate:      strings.TrimSpace(form.Get("process.due." + key)),
-			SortOrder:    order,
-			SkipReason:   strings.TrimSpace(form.Get("process.skip_reason." + key)),
+			Key:        key,
+			Manual:     strings.HasPrefix(key, "manual_"),
+			Include:    form.Get("process.include."+key) != "",
+			Title:      strings.TrimSpace(form.Get("process.title." + key)),
+			TaskTypeID: typeID,
+			AssigneeID: assigneeID,
+			StartDate:  strings.TrimSpace(form.Get("process.start." + key)),
+			DueDate:    strings.TrimSpace(form.Get("process.due." + key)),
+			SortOrder:  order,
+			SkipReason: strings.TrimSpace(form.Get("process.skip_reason." + key)),
 		}
 		if item.Manual && form.Has("process.title."+key) {
 			// A new manual row has a title input. An inherited manual row
@@ -215,6 +224,9 @@ func BuildRequirementProcessForm(ctx context.Context, types []*odm_model.Require
 			CategoryID: typ.ID, TemplateID: tpl.ID, Version: tpl.Version, Name: tpl.Name, TaskTypes: enabledTypes,
 			ManualLimit: ProcessManualLimit, NextManualIndex: 1, Today: today.Format("2006-01-02"),
 		}
+		if processUsesActionDefinitions(cfg) {
+			section.ManualLimit = 0
+		}
 		usePosted := posted != nil && posted.TemplateID == tpl.ID
 		for _, item := range cfg.Items {
 			row := &ProcessFormRow{
@@ -295,6 +307,9 @@ func BuildChangeRequirementProcessForm(ctx context.Context, source *odm_model.Pr
 		CategoryID: source.RequirementTypeID, TemplateID: inherited.Template.ID, Version: inherited.Template.Version,
 		Name: inherited.Template.Name, TaskTypes: enabledTypes,
 		ManualLimit: ProcessManualLimit, NextManualIndex: 1, Today: today.Format("2006-01-02"),
+	}
+	if processUsesActionDefinitions(cfg) {
+		section.ManualLimit = 0
 	}
 	usePosted := posted != nil && posted.TemplateID == inherited.Template.ID
 	snapshotKeys := map[string]bool{}
@@ -550,7 +565,8 @@ func generateRequirementProcess(ctx context.Context, initiator *user_model.User,
 				Fill:               fill,
 				// The parent work item is the approval boundary for generated
 				// action items; do not create a second approval per task.
-				SkipApproval: true,
+				SkipApproval:        true,
+				UseActionDefinition: item.Config != nil,
 			}
 			if item.UseStoredTaskSchema {
 				taskOpts.UseSchemaVersion = true
@@ -614,15 +630,20 @@ func resolveProcessItems(
 			item.DueDate = today.AddDate(0, 0, tplItem.DueOffsetDays).Format("2006-01-02")
 		}
 		item.AssigneeID = input.AssigneeID
-		taskDoc, taskVersion, err := activeTaskSchema(ctx, tplItem.TaskTypeID)
-		if err != nil {
-			return nil, fmt.Errorf("行动项「%s」：%w", tplItem.Title, err)
+		var taskDoc *SchemaDocument
+		var taskVersion int
+		if tplItem.TaskTypeID > 0 {
+			var err error
+			taskDoc, taskVersion, err = activeTaskSchema(ctx, tplItem.TaskTypeID)
+			if err != nil {
+				return nil, fmt.Errorf("行动项「%s」：%w", tplItem.Title, err)
+			}
 		}
 		if err := checkProcessItemSchemas(tplItem, reqDoc, taskDoc); err != nil {
 			return nil, fmt.Errorf("行动项「%s」的配置有误，请联系管理员：%w", tplItem.Title, fieldConfigError(err))
 		}
 		item.Config = &ProcessTaskConfig{
-			TemplateVersion: tpl.Version, ItemKey: tplItem.Key, Title: tplItem.Title,
+			TemplateVersion: tpl.Version, ItemKey: tplItem.Key, Title: tplItem.Title, Target: tplItem.Target,
 			RequirementSchemaVersion: requirement.SchemaVersion, TaskSchemaVersion: taskVersion,
 			StartConditions: tplItem.StartConditions, CompleteTaskFields: tplItem.CompleteTaskFields,
 			CompleteRequirementFields: tplItem.CompleteRequirementFields,
@@ -633,6 +654,9 @@ func resolveProcessItems(
 	for _, input := range sel.Items {
 		if !input.Manual || !input.Include {
 			continue
+		}
+		if processUsesActionDefinitions(cfg) {
+			return nil, fmt.Errorf("请从工作事项配置的行动项安排任务")
 		}
 		manualCount++
 		if manualCount > ProcessManualLimit {
@@ -771,7 +795,7 @@ func resolveChangeProcessItems(
 			item.Config = &copied
 		} else if tplItem != nil {
 			item.Config = &ProcessTaskConfig{
-				TemplateVersion: tpl.Version, ItemKey: snap.Key, Title: title,
+				TemplateVersion: tpl.Version, ItemKey: snap.Key, Title: title, Target: tplItem.Target,
 				RequirementSchemaVersion: requirement.SchemaVersion, TaskSchemaVersion: taskVersion,
 				StartConditions: tplItem.StartConditions, CompleteTaskFields: tplItem.CompleteTaskFields,
 				CompleteRequirementFields: tplItem.CompleteRequirementFields,
@@ -791,6 +815,9 @@ func resolveChangeProcessItems(
 		}
 		if seen[input.Key] {
 			continue
+		}
+		if processUsesActionDefinitions(cfg) {
+			return nil, nil, fmt.Errorf("请从工作事项配置的行动项安排任务")
 		}
 		manualCount++
 		if manualCount > ProcessManualLimit {
@@ -1004,7 +1031,7 @@ func sourcesForProcessItem(ctx context.Context, fill *SchemaFillContext, item *P
 				return nil, fmt.Errorf("行动项「%s」的配置有误，请联系管理员：%w", item.Title, fieldConfigError(fmt.Errorf("task schema v%d: %w", item.Config.TaskSchemaVersion, err)))
 			}
 		}
-	} else {
+	} else if item.TaskTypeID > 0 {
 		doc, _, err = activeTaskSchema(ctx, item.TaskTypeID)
 		if err != nil {
 			return nil, fmt.Errorf("行动项「%s」：%w", item.Title, err)

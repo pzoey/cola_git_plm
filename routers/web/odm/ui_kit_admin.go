@@ -63,6 +63,9 @@ func AdminUIKit(ctx *context.Context) {
 		ModalActions: []listToolbarModal{{Target: "#odm-ui-kit-list-dialog", Label: "示例弹窗", Icon: "octicon-plus"}},
 	}
 	page := max(ctx.FormInt("page"), 1)
+	ctx.Data["ExampleBusinessExecutionTasks"] = []odm_service.BusinessTaskSideRow{
+		{Title: "确认客户目标", Status: "待处理", Assignee: "张三"},
+	}
 	ctx.Data["ListPager"] = newListPager(ctx, "ui_kit", "page", 45, page, resolveListPageSize(ctx, "ui_kit"))
 
 	ctx.Data["UIKitTodos"] = []*odm_service.TodoItemView{

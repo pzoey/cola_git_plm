@@ -325,6 +325,7 @@ func renderLeadDetail(ctx *context.Context, status int, tab string) {
 	ctx.Data["Title"] = view.Name
 	ctx.Data["PageIsODMLeads"] = true
 	ctx.Data["Lead"] = view
+	assignBusinessExecutionTasks(ctx, odm_service.TaskExecutionRef{Object: "lead", ID: id})
 	ctx.Data["ActiveTab"] = tab
 	ctx.Data["ProductPlan"] = plan
 	ctx.Data["LeadProductMatchable"] = view.Lead.IsApproved && odm_model.IsLeadEffectiveStatus(view.Lead.Status) && view.Lead.ProductID == 0

@@ -247,6 +247,7 @@ func RequirementDetail(ctx *context.Context) {
 	ctx.Data["Title"] = item.Title
 	ctx.Data["PageIsODMRequirements"] = true
 	ctx.Data["Requirement"] = item
+	assignBusinessExecutionTasks(ctx, odm_service.TaskExecutionRef{Object: "requirement", ID: item.ID})
 	ctx.Data["Customer"] = customer
 	ctx.Data["Project"] = project
 	ctx.Data["RequirementFollowupTypes"] = followupTypes

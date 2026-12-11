@@ -21,7 +21,7 @@ import (
 // T07 action item templates (PRD §26.2–26.5, SDD §26.1–26.6).
 //
 // A template version belongs to one requirement category and lists action
-// items. Each item names a task category, a default assignee rule (with a
+// items. Each item names a target, a default assignee rule (with a
 // free-text suggested role), plan offsets in days, its order, start
 // conditions on requirement fields and two groups of completion fields (task
 // fields and requirement fields). The administrator writes the items as JSON;
@@ -105,15 +105,16 @@ func (r *ProcessFieldRef) UnmarshalJSON(data []byte) error {
 
 // ProcessItem is one action item of a template version.
 type ProcessItem struct {
-	Key                string `json:"key"`
-	Title              string `json:"title"`
-	TaskType           string `json:"task_type"`
-	TaskTypeID         int64  `json:"task_type_id,omitempty"`
-	TaskTypeName       string `json:"task_type_name,omitempty"`
-	TaskSchemaVersion  int    `json:"task_schema_version,omitempty"`
-	WorkGoal           string `json:"work_goal,omitempty"`
-	AcceptanceCriteria string `json:"acceptance_criteria,omitempty"`
-	SuggestedRole      string `json:"suggested_role,omitempty"`
+	Key                string             `json:"key"`
+	Title              string             `json:"title"`
+	TaskType           string             `json:"task_type,omitempty"`
+	Target             *ProcessTaskTarget `json:"target,omitempty"`
+	TaskTypeID         int64              `json:"task_type_id,omitempty"`
+	TaskTypeName       string             `json:"task_type_name,omitempty"`
+	TaskSchemaVersion  int                `json:"task_schema_version,omitempty"`
+	WorkGoal           string             `json:"work_goal,omitempty"`
+	AcceptanceCriteria string             `json:"acceptance_criteria,omitempty"`
+	SuggestedRole      string             `json:"suggested_role,omitempty"`
 	// Assignee is the default assignee rule; AssigneeUserID is used by the
 	// "user" rule. The creator may still change the assignee per requirement.
 	Assignee                  string              `json:"assignee,omitempty"`
@@ -205,6 +206,7 @@ func (c *ProcessTemplateConfig) Item(key string) *ProcessItem {
 // and completion configuration it executes with, independent of later
 // template versions (SDD §26.5).
 type ProcessTaskConfig struct {
+	Target                    *ProcessTaskTarget  `json:"target,omitempty"`
 	TemplateVersion           int                 `json:"template_version"`
 	ItemKey                   string              `json:"item_key"`
 	Title                     string              `json:"title"`
@@ -247,7 +249,7 @@ const EmptyProcessTemplateJSON = `{
 
 // NormalizeProcessTemplateConfig parses the authored JSON and checks every
 // item against the field catalogs (SDD §26.2–26.3): the task category exists
-// and is enabled, condition fields exist in the requirement category catalog
+// and is enabled if configured for a legacy item; condition fields exist in the requirement category catalog
 // with a whitelisted operator and a valid value, completion fields exist in
 // the task or requirement catalog and are editable. It returns the
 // normalized config and the requirement schema version it was checked
@@ -431,24 +433,50 @@ func normalizeProcessItem(ctx context.Context, requirementCatalog *FieldCatalog,
 		errs = append(errs, label+"的建议角色不能超过 100 字")
 	}
 
-	// Task category and its catalog (active schema version).
+	// New action definitions have no independent task category. A task
+	// category remains readable for historical templates/snapshots.
 	var taskCatalog *FieldCatalog
 	item.TaskType = strings.TrimSpace(item.TaskType)
-	taskType, err := odm_model.GetTaskTypeByCode(ctx, item.TaskType)
-	switch {
-	case err != nil:
-		errs = append(errs, label+"读取任务分类失败："+err.Error())
-	case taskType == nil:
-		errs = append(errs, fmt.Sprintf("%s的任务分类 %q 不存在", label, item.TaskType))
-	case !taskType.Enabled:
-		errs = append(errs, fmt.Sprintf("%s的任务分类 %q 已停用", label, item.TaskType))
-	default:
-		item.TaskTypeID, item.TaskTypeName = taskType.ID, taskType.Name
-		taskCatalog, err = GetFieldCatalog(ctx, odm_model.SchemaObjectTask, taskType.ID, 0)
-		if err != nil {
-			errs = append(errs, label+"读取任务分类字段目录失败："+err.Error())
-		} else {
-			item.TaskSchemaVersion = taskCatalog.SchemaVersion
+	target, targetErr := normalizeProcessTaskTarget(item.Target)
+	if targetErr != nil {
+		errs = append(errs, label+"："+targetErr.Error())
+	} else if target.Field != "" {
+		field := requirementCatalog.Field(target.Field)
+		if field == nil || field.Source != FieldSourceExtension ||
+			(field.Type != SchemaControlNumber && field.Type != SchemaControlText && field.Type != SchemaControlSelect) {
+			errs = append(errs, label+"的目标字段须是事项 Schema 中存放单条记录 ID 的字段")
+		}
+	}
+	if targetErr == nil && (item.Target != nil || item.TaskType == "") {
+		item.Target = target
+	}
+	if targetErr == nil && target.Action != "" && item.TaskType != "" {
+		errs = append(errs, label+"使用单据办理动作时不应再填写独立任务分类")
+	}
+	if item.TaskType == "" {
+		item.TaskTypeID, item.TaskTypeName, item.TaskSchemaVersion = 0, "", 0
+		taskCatalog = &FieldCatalog{
+			ObjectType:   odm_model.SchemaObjectTask,
+			CategoryName: "行动项",
+			Fields:       []*FieldCatalogEntry{{Key: "result_text", Label: "执行结果", Type: SchemaControlTextarea, Source: FieldSourceCommon}},
+		}
+	} else {
+		taskType, err := odm_model.GetTaskTypeByCode(ctx, item.TaskType)
+		switch {
+		case err != nil:
+			errs = append(errs, label+"读取任务分类失败："+err.Error())
+		case taskType == nil:
+			errs = append(errs, fmt.Sprintf("%s的任务分类 %q 不存在", label, item.TaskType))
+		case !taskType.Enabled:
+			errs = append(errs, fmt.Sprintf("%s的任务分类 %q 已停用", label, item.TaskType))
+		default:
+			item.TaskTypeID, item.TaskTypeName = taskType.ID, taskType.Name
+			taskCatalog, err = GetFieldCatalog(ctx, odm_model.SchemaObjectTask, taskType.ID, 0)
+			if err != nil {
+				errs = append(errs, label+"读取任务分类字段目录失败："+err.Error())
+			} else {
+				item.TaskSchemaVersion = taskCatalog.SchemaVersion
+			}
 		}
 	}
 

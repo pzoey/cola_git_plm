@@ -114,6 +114,11 @@
 				{{template "odm/components/side_row" (dict "Label" "客户" "Value" "示例客户 A")}}
 				{{template "odm/components/side_row" (dict "Label" "预计金额" "Value" "￥120,000（60%）")}}
 				{{template "odm/components/side_row" (dict "Label" "产品品类" "Value" "" "Empty" "未填写")}}
+				{{template "odm/components/business_tasks_sidebar" .ExampleBusinessExecutionTasks}}
+				<details class="ui segment">
+					<summary>任务内复用业务跟进表单字段（样板）</summary>
+					<div class="ui form odm-form">{{template "odm/components/lead_followup_fields" (dict "Posted" nil)}}</div>
+				</details>
 			</div>
 		</div>
 	</div>

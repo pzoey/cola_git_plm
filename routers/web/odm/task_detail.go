@@ -74,7 +74,9 @@ func assignTaskPageData(ctx *context.Context, detail *odm_service.ProjectTaskDet
 	// assignee or an administrator who can read the task's requirement.
 	ctx.Data["CanComplete"] = detail.CanComplete &&
 		odm_service.CanCompleteProjectTask(ctx, ctx.Doer, detail.Task, detail.Requirement)
-	ctx.Data["TaskRequirement"] = detail.Requirement
+	if odm_service.CanReadExecutionRequirement(ctx, ctx.Doer, detail.Requirement) {
+		ctx.Data["TaskRequirement"] = detail.Requirement
+	}
 	// T09: the material and BOM lines a material inquiry task was generated from.
 	sourceMaterial := odm_service.GetTaskSourceMaterial(ctx, ctx.Doer, detail.Task)
 	ctx.Data["TaskSourceMaterial"] = sourceMaterial
@@ -100,6 +102,7 @@ func assignTaskPageData(ctx *context.Context, detail *odm_service.ProjectTaskDet
 	}
 	ctx.Data["ActiveTab"] = tab
 	assignTaskProcessData(ctx, detail)
+	assignTaskExecution(ctx, detail)
 	ctx.Data["WorkspaceHistory"] = []odm_service.WorkspaceHistoryItem{}
 	if ctx.Data["IssueTitle"] == nil {
 		ctx.Data["IssueTitle"] = ""
@@ -490,9 +493,26 @@ func TaskComplete(ctx *context.Context) {
 	// requirement and complete in one transaction; others use the existing
 	// rules.
 	form := requirementPostedForm(ctx)
-	if err := odm_service.CompleteProjectTaskWithFields(ctx, ctx.Doer, detail.Task.ID, form); err != nil {
+	cfg, err := odm_service.ParseProcessTaskConfig(detail.Task.ProcessConfigJSON)
+	if err == nil {
+		action := odm_service.TaskExecutionAction(cfg)
+		if action == odm_service.TaskActionRequirementFollowup && !hasPerm(ctx, "odm:requirement:followup-add") {
+			renderPermNoAccess(ctx, "odm:requirement:followup-add")
+			return
+		}
+		if action != "" {
+			err = odm_service.CompleteTaskExecution(ctx, ctx.Doer, detail.Task.ID, form)
+		} else {
+			err = odm_service.CompleteProjectTaskWithFields(ctx, ctx.Doer, detail.Task.ID, form)
+		}
+	}
+	if err != nil {
 		var failure *odm_service.TaskCompletionError
-		if errors.As(err, &failure) {
+		if odm_service.TaskExecutionAction(cfg) != "" || errors.As(err, &failure) {
+			ctx.Data["TaskExecutionPosted"] = form
+			if failure == nil {
+				errors.As(err, &failure)
+			}
 			ctx.Data["ErrorMsg"] = err.Error()
 			ctx.Data["TaskCompletionError"] = failure
 			ctx.Data["TaskCompletionPosted"] = form

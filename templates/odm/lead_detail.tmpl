@@ -250,12 +250,8 @@
 						{{if .CanAddLeadFollowup}}
 						<form class="ui form odm-form odm-requirement-followup-form" method="post" action="{{AppSubUrl}}/odm/leads/{{.Lead.ID}}/followups">
 							{{.CsrfTokenHtml}}
-							<div class="required field">
-								<label for="odm-lead-followup-content">跟进内容</label>
-								<textarea id="odm-lead-followup-content" name="content" rows="4" required placeholder="记录客户反馈、沟通情况或想同步给团队的消息"></textarea>
-							</div>
+							{{template "odm/components/lead_followup_fields" .}}
 							<button class="ui primary button" type="submit">添加记录</button>
-
 						</form>
 						{{end}}
 						<div class="tw-mt-4">
@@ -342,6 +338,7 @@
 			</div>
 
 			<aside class="odm-layout-side">
+				{{template "odm/components/business_tasks_sidebar" .BusinessExecutionTasks}}
 				<section class="ui segment odm-panel odm-requirement-panel">
 					<div class="odm-panel-header"><h2 class="odm-panel-title">线索概览</h2></div>
 					{{$planTotal := "—"}}{{if .ProductPlan.CanRead}}{{$planTotal = printf "%d" .ProductPlan.Total}}{{end}}

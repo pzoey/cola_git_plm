@@ -1,0 +1,42 @@
+{{template "odm/components/form_alerts" (dict "Error" .ErrorMsg "Hint" "记录客户沟通内容及后续行动。提交失败时，错误会显示在本页顶部，并回到跟进页签。")}}
+{{$typeID := ""}}{{with .Posted}}{{$typeID = .Get "followup_type_id"}}{{end}}
+{{$status := .Requirement.Status}}{{with .Posted}}{{with .Get "status_after"}}{{$status = .}}{{end}}{{end}}
+<div class="two fields">
+	<div class="required field">
+		<label>跟进类型</label>
+		<select name="followup_type_id" required>
+			<option value="">请选择跟进类型</option>
+			{{range .RequirementFollowupTypes}}<option value="{{.ID}}" {{if eq (printf "%d" .ID) $typeID}}selected{{end}}>{{.Name}}</option>{{end}}
+		</select>
+	</div>
+	<div class="field">
+		<label>跟进时间</label>
+		<input type="datetime-local" name="contacted_at" value="{{with .Posted}}{{.Get "contacted_at"}}{{end}}">
+	</div>
+</div>
+<div class="two fields">
+	<div class="field">
+		<label>联系人</label>
+		<input name="contact_person" value="{{with .Posted}}{{.Get "contact_person"}}{{end}}" placeholder="客户联系人（选填）">
+	</div>
+	<div class="required field">
+		<label>跟进后状态</label>
+		<select name="status_after" required>
+			{{if eq .Requirement.Status "closed"}}
+				<option value="closed" selected>已关闭（当前状态）</option>
+			{{else}}
+				<option value="open" {{if eq $status "open"}}selected{{end}}>待跟进</option>
+				<option value="in_progress" {{if eq $status "in_progress"}}selected{{end}}>处理中</option>
+				<option value="closed" {{if eq $status "closed"}}selected{{end}}>已关闭</option>
+			{{end}}
+		</select>
+	</div>
+</div>
+<div class="required field">
+	<label>沟通内容</label>
+	<textarea name="content" rows="3" required placeholder="记录本次沟通的重点和结论">{{with .Posted}}{{.Get "content"}}{{end}}</textarea>
+</div>
+<div class="field">
+	<label>下一步计划</label>
+	<textarea name="next_step" rows="2" placeholder="后续行动或待确认事项（选填）">{{with .Posted}}{{.Get "next_step"}}{{end}}</textarea>
+</div>

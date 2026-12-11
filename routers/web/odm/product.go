@@ -98,6 +98,11 @@ func ProductDetail(ctx *context.Context) {
 	ctx.Data["ProductExtView"] = odm_service.ProductExtForDisplay(ctx, detail.Product)
 	ctx.Data["RelatedProducts"] = detail.RelatedProducts
 	ctx.Data["CurrentVersion"] = currentVersion
+	refs := []odm_service.TaskExecutionRef{{Object: "product", ID: productID}}
+	if currentVersion != nil {
+		refs = append(refs, odm_service.TaskExecutionRef{Object: "product_version", ID: currentVersion.ID})
+	}
+	assignBusinessExecutionTasks(ctx, refs...)
 	ctx.Data["CurrentVersionID"] = int64(0)
 	ctx.Data["ActiveTab"] = activeTab
 	ctx.Data["CanWriteCode"] = canWriteCode
@@ -144,14 +149,6 @@ func ProductDetail(ctx *context.Context) {
 			return
 		}
 		ctx.Data["CanWriteVersion"] = canUsePlanTeam
-		if canUsePlanTeam {
-			tasks, err := odm_service.ProductWorkbenchTasks(ctx, ctx.Doer, currentVersion.ID)
-			if err != nil {
-				ctx.ServerErrorAuto(err)
-				return
-			}
-			ctx.Data["BranchTasks"] = tasks
-		}
 		if activeTab == "info" {
 			ctx.Data["SchemeCanConfirm"] = canUsePlanTeam && !currentVersion.HasBranch() &&
 				(currentVersion.VersionStatus == odm_model.ProductVersionStatusDraft || currentVersion.VersionStatus == odm_model.ProductVersionStatusDiscussing)

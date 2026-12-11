@@ -563,6 +563,7 @@ func prepareMigrationTasks() []*migration {
 		newMigration(483, "Add ODM lead review demand fields", v30.AddODMLeadReviewDemandFields),
 		newMigration(484, "Add ODM lead drafts", v30.AddODMLeadDrafts),
 		newMigration(485, "Add ODM lead review flow kind, step kind and work item round", v30.AddODMLeadReviewFlowKind),
+		newMigration(486, "Add ODM task execution references", v30.AddODMTaskExecutionReferences),
 	}
 	return preparedMigrations
 }

@@ -427,9 +427,7 @@
 			</div>
 
 			<aside class="odm-layout-side" aria-label="方案协作">
-				{{if .CanWriteVersion}}
-					{{template "odm/product_work_tasks" (dict "Tasks" .BranchTasks)}}
-				{{end}}
+				{{template "odm/components/business_tasks_sidebar" .BusinessExecutionTasks}}
 				{{if .CurrentVersion}}
 					<section class="ui segment odm-panel">
 						<div class="odm-panel-header">

@@ -173,8 +173,8 @@
 
 				{{if eq .ActiveTab "tasks"}}
 				<div class="ui bottom attached segment" id="odm-requirement-tasks">
-					{{if and .CanAddRequirementTask ($.MenuNav.HasPerm "odm:task:add")}}{{if .RequirementTaskTypes}}{{template "odm/task_create_modal" .}}{{end}}{{end}}
-					<div class="odm-panel-header"><h2 class="odm-panel-title" id="odm-requirement-tasks-title">工作任务</h2>{{if and .CanAddRequirementTask ($.MenuNav.HasPerm "odm:task:add")}}{{if .RequirementTaskTypes}}<button class="ui primary button" type="button" data-open-requirement-task-dialog>{{svg "octicon-plus"}} 添加工作任务</button>{{else}}<span class="text grey tw-text-sm">当前工作事项分类尚未配置可用的任务分类</span>{{end}}{{end}}</div>
+					{{if and .CanAddRequirementTask ($.MenuNav.HasPerm "odm:task:add")}}{{if .RequirementTaskDefinitions}}{{template "odm/task_create_modal" .}}{{end}}{{end}}
+					<div class="odm-panel-header"><h2 class="odm-panel-title" id="odm-requirement-tasks-title">工作任务</h2>{{if and .CanAddRequirementTask ($.MenuNav.HasPerm "odm:task:add")}}{{if .RequirementTaskDefinitions}}<button class="ui primary button" type="button" data-open-requirement-task-dialog>{{svg "octicon-plus"}} 添加工作任务</button>{{else}}<span class="text grey tw-text-sm">当前工作事项尚未配置可用的行动项</span>{{end}}{{end}}</div>
 					<p class="text grey tw-text-sm">手工添加的工作任务先提交「工作任务」审批；审批通过后保持「计划中」，不会进入处理人的待办。确认负责人、时间及启动条件后，再「正式下达」进入处理人的待办。模板自动生成的任务不重复发起工作任务审批。</p>
 					{{if .RequirementTasks}}
 						<div class="odm-table-wrap">
@@ -303,49 +303,10 @@
 						</div>
 					</div>
 					{{if $.MenuNav.HasPerm "odm:requirement:followup-add"}}<form class="ui form odm-form odm-requirement-followup-form" method="post" action="{{AppSubUrl}}/odm/work-items/{{.Requirement.ID}}/followups">
-						{{.CsrfTokenHtml}}
-						{{template "odm/components/form_alerts" (dict "Error" .ErrorMsg "Hint" "记录客户沟通内容及后续行动。提交失败时，错误会显示在本页顶部，并回到跟进页签。")}}
-						<div class="two fields">
-							<div class="required field">
-								<label>跟进类型</label>
-								<select name="followup_type_id" required>
-									<option value="">请选择跟进类型</option>
-									{{range .RequirementFollowupTypes}}<option value="{{.ID}}">{{.Name}}</option>{{end}}
-								</select>
-							</div>
-							<div class="field">
-								<label>跟进时间</label>
-								<input type="datetime-local" name="contacted_at">
-							</div>
-						</div>
-						<div class="two fields">
-							<div class="field">
-								<label>联系人</label>
-								<input name="contact_person" placeholder="客户联系人（选填）">
-							</div>
-							<div class="required field">
-								<label>跟进后状态</label>
-								<select name="status_after" required>
-									{{if eq .Requirement.Status "closed"}}
-										<option value="closed" selected>已关闭（当前状态）</option>
-									{{else}}
-										<option value="open" {{if eq .Requirement.Status "open"}}selected{{end}}>待跟进</option>
-										<option value="in_progress" {{if eq .Requirement.Status "in_progress"}}selected{{end}}>处理中</option>
-										<option value="closed">已关闭</option>
-									{{end}}
-								</select>
-							</div>
-						</div>
-						<div class="required field">
-							<label>沟通内容</label>
-							<textarea name="content" rows="3" required placeholder="记录本次沟通的重点和结论"></textarea>
-						</div>
-						<div class="field">
-							<label>下一步计划</label>
-							<textarea name="next_step" rows="2" placeholder="后续行动或待确认事项（选填）"></textarea>
-						</div>
-						<button class="ui primary button" type="submit">记录跟进</button>
-					</form>{{end}}
+							{{.CsrfTokenHtml}}
+							{{template "odm/components/requirement_followup_fields" .}}
+							<button class="ui primary button" type="submit">记录跟进</button>
+						</form>{{end}}
 
 					<div class="tw-mt-3">
 						{{range .Followups}}
@@ -395,6 +356,7 @@
 			</div>
 
 			<aside class="odm-layout-side">
+				{{template "odm/components/business_tasks_sidebar" .BusinessExecutionTasks}}
 				<section class="ui segment odm-panel odm-requirement-panel" aria-labelledby="odm-requirement-ownership-title">
 					<div class="odm-panel-header"><h2 class="odm-panel-title" id="odm-requirement-ownership-title">归属信息</h2></div>
 					<div class="odm-requirement-side-row">

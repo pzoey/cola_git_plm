@@ -151,6 +151,7 @@ func ProjectDetail(ctx *context.Context) {
 	ctx.Data["Title"] = detail.Project.ProjectName
 	ctx.Data["PageIsODMProjects"] = true
 	ctx.Data["Project"] = detail.Project
+	assignBusinessExecutionTasks(ctx, odm_service.TaskExecutionRef{Object: "project", ID: projectID})
 	ctx.Data["ActiveTab"] = tab
 	ctx.Data["Orders"] = detail.Orders
 	ctx.Data["Products"] = detail.Products

@@ -75,6 +75,11 @@ type ProjectTask struct {
 	ProductVersionID int64  `xorm:"NOT NULL DEFAULT 0 INDEX(task_version_status)"`
 	BranchName       string `xorm:"VARCHAR(255)"`
 
+	// ExecutionObject/ID are the concrete business record this task handles,
+	// separate from the owning work item and the generation source.
+	ExecutionObject string `xorm:"VARCHAR(40) NOT NULL DEFAULT '' INDEX(task_execution)"`
+	ExecutionID     int64  `xorm:"NOT NULL DEFAULT 0 INDEX(task_execution)"`
+
 	BusinessType string `xorm:"VARCHAR(50) NOT NULL INDEX"`
 	BusinessID   int64  `xorm:"NOT NULL DEFAULT 0 INDEX"`
 

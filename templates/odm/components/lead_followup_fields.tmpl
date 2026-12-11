@@ -1,0 +1,4 @@
+<div class="required field">
+	<label for="odm-lead-followup-content">跟进内容</label>
+	<textarea id="odm-lead-followup-content" name="content" rows="4" required placeholder="记录客户反馈、沟通情况或想同步给团队的消息">{{with .Posted}}{{.Get "content"}}{{end}}</textarea>
+</div>

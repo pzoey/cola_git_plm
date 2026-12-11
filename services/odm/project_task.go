@@ -57,7 +57,8 @@ type createProjectTaskOptions struct {
 	// SkipApproval is reserved for action items generated from an already
 	// approved work item. Manual task creation must use the public
 	// CreateProjectTaskWithExt path and always runs the project_task flow.
-	SkipApproval bool
+	SkipApproval        bool
+	UseActionDefinition bool
 }
 
 func createProjectTask(
@@ -84,11 +85,17 @@ func createProjectTask(
 	if task.TaskTitle == "" {
 		return fmt.Errorf("任务标题不能为空")
 	}
-	category, err := resolveNewTaskCategory(ctx, task.TaskTypeID, task.TaskType)
-	if err != nil {
-		return err
+	if opts.UseActionDefinition && task.TaskTypeID == 0 {
+		// The legacy code stays populated for existing status/list readers;
+		// there is no category or category Schema behind this task.
+		task.TaskType = odm_model.ProjectTaskTypeWork
+	} else {
+		category, err := resolveNewTaskCategory(ctx, task.TaskTypeID, task.TaskType)
+		if err != nil {
+			return err
+		}
+		task.TaskTypeID, task.TaskType = category.ID, category.Code
 	}
-	task.TaskTypeID, task.TaskType = category.ID, category.Code
 	if task.InitiatorID <= 0 {
 		task.InitiatorID = doer.ID
 	}
@@ -109,19 +116,33 @@ func createProjectTask(
 		return err
 	}
 
+	cfg, err := ParseProcessTaskConfig(task.ProcessConfigJSON)
+	if err != nil {
+		return err
+	}
+	var target *ProcessTaskTarget
+	if cfg != nil {
+		target = cfg.Target
+	}
+	execution, err := resolveTaskExecution(ctx, doer, requirement, target, task)
+	if err != nil {
+		return err
+	}
+	task.ExecutionObject, task.ExecutionID = execution.Object, execution.ID
+
 	var doc *SchemaDocument
 	var version int
 	if opts.UseSchemaVersion {
 		version = opts.SchemaVersion
 		doc = opts.SchemaDoc
 		if version > 0 && doc == nil {
-			doc, _, err = LoadSchemaDocument(ctx, odm_model.SchemaObjectTask, category.ID, version)
+			doc, _, err = LoadSchemaDocument(ctx, odm_model.SchemaObjectTask, task.TaskTypeID, version)
 			if err != nil {
 				return fmt.Errorf("读取任务分类 Schema 失败：%w", err)
 			}
 		}
-	} else {
-		doc, version, err = activeTaskSchema(ctx, category.ID)
+	} else if task.TaskTypeID > 0 {
+		doc, version, err = activeTaskSchema(ctx, task.TaskTypeID)
 		if err != nil {
 			return err
 		}
@@ -144,7 +165,7 @@ func createProjectTask(
 	if (task.SourceObject == FillObjectLead || task.SourceObject == FillObjectBOM) && task.SourceID > 0 {
 		fill.Pinned = &SchemaFillSourceRef{Object: task.SourceObject, ID: task.SourceID}
 	}
-	ext, err := buildTaskExt(ctx, fill, doc, category.ID, extForm, opts.DeferExtValidation)
+	ext, err := buildTaskExt(ctx, fill, doc, task.TaskTypeID, extForm, opts.DeferExtValidation)
 	if err != nil {
 		return err
 	}
@@ -610,6 +631,10 @@ func CompleteProjectTaskBy(
 	doer *user_model.User,
 	taskID int64,
 ) error {
+	return completeProjectTaskBy(ctx, doer, taskID, false)
+}
+
+func completeProjectTaskBy(ctx context.Context, doer *user_model.User, taskID int64, hasBusinessAction bool) error {
 	err := db.WithTx(ctx, func(ctx context.Context) error {
 		task, err := GetProjectTaskByID(ctx, taskID)
 		if err != nil {
@@ -632,6 +657,8 @@ func CompleteProjectTaskBy(
 		// CompleteProjectTaskWithFields.
 		if cfg, err := ParseProcessTaskConfig(task.ProcessConfigJSON); err != nil {
 			return err
+		} else if TaskExecutionAction(cfg) != "" && !hasBusinessAction {
+			return fmt.Errorf("该任务需先办理对应业务操作")
 		} else if HasProcessCompletion(cfg) {
 			return fmt.Errorf("该任务配置了完成必填字段，请在任务详情页填写后完成")
 		}

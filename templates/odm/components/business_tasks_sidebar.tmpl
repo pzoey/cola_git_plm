@@ -1,0 +1,15 @@
+{{if .}}
+<section class="ui segment odm-panel" aria-label="关联工作任务">
+	<div class="odm-panel-header"><h2 class="odm-panel-title">关联工作任务</h2></div>
+	{{range .}}
+	<div class="odm-detail-side-row">
+		<div class="odm-detail-side-label">{{.Status}}</div>
+		<div class="odm-detail-side-value">
+			{{if .ID}}<a href="{{AppSubUrl}}/odm/tasks/{{.ID}}">{{.Title}}</a>{{else}}{{.Title}}{{end}}
+			<div class="text grey tw-text-xs">处理人：{{if .Assignee}}{{.Assignee}}{{else}}未指派{{end}}</div>
+			{{if .RequirementID}}<div class="text grey tw-text-xs">来源：<a href="{{AppSubUrl}}/odm/work-items/{{.RequirementID}}">{{.Requirement}}</a></div>{{end}}
+		</div>
+	</div>
+	{{end}}
+</section>
+{{end}}
