@@ -161,10 +161,11 @@ func SubmitLeadDraft(ctx context.Context, doer *user_model.User, draftID int64, 
 			return err
 		}
 		result.InstanceID = instance.ID
+		trusted := withLeadReviewTrusted(ctx, lead.ID, instance.ID)
 		// The initial work items are written after the instance, so the
 		// internal reads of the unapproved lead see this submission.
 		for _, item := range payload.Items {
-			if _, err := createLeadReviewRequirement(ctx, initiator, lead, item, instance.ID); err != nil {
+			if _, err := createLeadReviewRequirement(trusted, initiator, lead, item, instance.ID); err != nil {
 				return fmt.Errorf("工作事项「%s」：%w", leadDraftItemLabel(item), err)
 			}
 		}
@@ -770,4 +771,50 @@ func releaseLeadReview(ctx context.Context, instance *odm_model.ApprovalInstance
 		return odm_model.SetLeadDraftState(ctx, draft.ID, odm_model.LeadDraftStatusDraft, 0)
 	}
 	return nil
+}
+
+// leadReviewTrustedKey marks the transaction of a lead review submission.
+// Inside it the lead and the initial work items of that submission are
+// unapproved and have no approval instance of their own, so the ordinary
+// read checks (approval visibility) would hide them from the applicant.
+// The submission already checked the draft, the opportunity and the team,
+// so its internal reads load those records directly.
+type leadReviewTrustedKey struct{}
+
+type leadReviewTrustedScope struct {
+	leadID     int64
+	instanceID int64
+}
+
+func withLeadReviewTrusted(ctx context.Context, leadID, instanceID int64) context.Context {
+	return context.WithValue(ctx, leadReviewTrustedKey{}, &leadReviewTrustedScope{leadID: leadID, instanceID: instanceID})
+}
+
+func leadReviewTrustedOf(ctx context.Context) *leadReviewTrustedScope {
+	scope, _ := ctx.Value(leadReviewTrustedKey{}).(*leadReviewTrustedScope)
+	return scope
+}
+
+// leadReviewTrustsRequirement reports whether the requirement is an initial
+// work item of the lead review submission running in this transaction.
+func leadReviewTrustsRequirement(ctx context.Context, requirement *odm_model.ProjectRequirement) bool {
+	scope := leadReviewTrustedOf(ctx)
+	return scope != nil && requirement != nil && scope.instanceID > 0 && requirement.LeadReviewInstanceID == scope.instanceID
+}
+
+// leadReviewTrustsLead reports whether the lead is the one of the lead
+// review submission running in this transaction.
+func leadReviewTrustsLead(ctx context.Context, leadID int64) bool {
+	scope := leadReviewTrustedOf(ctx)
+	return scope != nil && leadID > 0 && scope.leadID == leadID
+}
+
+// getLeadForFill reads a lead for schema defaults: with the reader's
+// permission normally, directly for the lead of a trusted lead review
+// submission.
+func getLeadForFill(ctx context.Context, doer *user_model.User, id int64) (*odm_model.Lead, error) {
+	if leadReviewTrustsLead(ctx, id) {
+		return odm_model.GetLeadByID(ctx, id)
+	}
+	return GetReadableLead(ctx, doer, id)
 }

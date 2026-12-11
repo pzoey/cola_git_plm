@@ -34,8 +34,12 @@ func loadTaskRequirement(ctx context.Context, doer *user_model.User, requirement
 	if err != nil {
 		return nil, fmt.Errorf("所选工作事项不存在")
 	}
-	if err := EnsureCanReadRequirement(ctx, doer, requirement); err != nil {
-		return nil, fmt.Errorf("无权访问所选工作事项")
+	// T34: the lead review submission reads the initial work item it just
+	// wrote in the same transaction; ordinary callers keep the read check.
+	if !leadReviewTrustsRequirement(ctx, requirement) {
+		if err := EnsureCanReadRequirement(ctx, doer, requirement); err != nil {
+			return nil, fmt.Errorf("无权访问所选工作事项")
+		}
 	}
 	if requirement.Status == odm_model.RequirementStatusClosed {
 		return nil, fmt.Errorf("需求已关闭，不能再添加任务")
@@ -50,7 +54,7 @@ func ensureTaskMatchesRequirement(ctx context.Context, doer *user_model.User, ta
 		return fmt.Errorf("任务所属机会点必须与需求一致")
 	}
 	if task.LeadID > 0 {
-		lead, err := GetReadableLead(ctx, doer, task.LeadID)
+		lead, err := getLeadForFill(ctx, doer, task.LeadID)
 		if err != nil {
 			return fmt.Errorf("关联线索无效：%w", err)
 		}

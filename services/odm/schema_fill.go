@@ -764,7 +764,7 @@ func listFillLeads(ctx context.Context, fill *SchemaFillContext) ([]*odm_model.L
 		if fill.Pinned.ID <= 0 {
 			return nil, nil
 		}
-		lead, err := GetReadableLead(ctx, fill.Doer, fill.Pinned.ID)
+		lead, err := getLeadForFill(ctx, fill.Doer, fill.Pinned.ID)
 		if err != nil {
 			if isFillPermissionError(err) {
 				return nil, fmt.Errorf("无权读取来源线索")
@@ -790,7 +790,7 @@ func listFillLeads(ctx context.Context, fill *SchemaFillContext) ([]*odm_model.L
 		return nil
 	}
 	if fill.Lead != nil {
-		lead, err := GetReadableLead(ctx, fill.Doer, fill.Lead.ID)
+		lead, err := getLeadForFill(ctx, fill.Doer, fill.Lead.ID)
 		if err := add(lead, err); err != nil {
 			return nil, err
 		}
@@ -801,7 +801,7 @@ func listFillLeads(ctx context.Context, fill *SchemaFillContext) ([]*odm_model.L
 			return nil, err
 		}
 		for _, id := range ids {
-			lead, err := GetReadableLead(ctx, fill.Doer, id)
+			lead, err := getLeadForFill(ctx, fill.Doer, id)
 			if err := add(lead, err); err != nil {
 				return nil, err
 			}

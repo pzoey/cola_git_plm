@@ -1126,7 +1126,7 @@ func applyLeadToTask(ctx context.Context, doer *user_model.User, task *odm_model
 	if task == nil || task.LeadID <= 0 {
 		return nil
 	}
-	lead, err := GetReadableLead(ctx, doer, task.LeadID)
+	lead, err := getLeadForFill(ctx, doer, task.LeadID)
 	if err != nil {
 		return fmt.Errorf("关联线索无效：%w", err)
 	}
@@ -1157,7 +1157,7 @@ func validateProjectTaskRelations(
 		return fmt.Errorf("任务至少需要关联线索、机会点或产品之一")
 	}
 	if leadID > 0 {
-		if _, err := GetReadableLead(ctx, doer, leadID); err != nil {
+		if _, err := getLeadForFill(ctx, doer, leadID); err != nil {
 			return fmt.Errorf("关联线索无效：%w", err)
 		}
 	}
