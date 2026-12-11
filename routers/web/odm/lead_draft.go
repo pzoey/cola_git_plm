@@ -521,9 +521,6 @@ func renderLeadDraftItem(ctx *context.Context, view *odm_service.LeadDraftView, 
 	}
 	odm_service.FillProcessAssigneeDefaults(processSections, people, ctx.Doer.ID, item.OwnerID)
 	ctx.Data["ExtSections"], ctx.Data["ProcessSections"] = sections, processSections
-	if posted != nil {
-		ctx.Data["ItemFormPosted"] = true
-	}
 	ctx.Data["Title"] = "首批工作事项"
 	ctx.Data["PageIsODMLeads"] = true
 	ctx.Data["Draft"], ctx.Data["Payload"], ctx.Data["Project"] = view.Draft, view.Payload, view.Project
