@@ -454,11 +454,85 @@ func reassignApprovalTask(ctx context.Context, args approvalReassignArgs) error 
 	})
 }
 
-// addSign and answerAddSign are completed by the add-sign rules (APR-03).
-func (a *approvalTaskAction) addSign(context.Context) error {
-	return errors.New("加签暂未开放")
+// addSign (加签) asks one more person for an opinion on a normal task
+// (APR-03). The first version allows one person at a time and no nesting:
+// the task waits (waiting_add_sign) until the add-sign person answers, the
+// add-sign person can neither transfer nor add-sign again, and the step never
+// advances while the opinion is open. The add-sign person must be active,
+// allowed to sign in and not already a handler of this step.
+func (a *approvalTaskAction) addSign(ctx context.Context) error {
+	target := a.target
+	onStep, err := db.GetEngine(ctx).
+		Where("instance_id = ? AND step_index = ? AND assignee_id = ?", a.task.InstanceID, a.task.StepIndex, target.ID).
+		Exist(new(odm_model.ApprovalTask))
+	if err != nil {
+		return err
+	}
+	if onStep {
+		return approvalRule("%s 已是本级办理人，不能加签", target.DisplayName())
+	}
+	open, err := db.GetEngine(ctx).
+		Where("parent_task_id = ? AND status = ?", a.task.ID, odm_model.ApprovalTaskStatusPending).
+		Exist(new(odm_model.ApprovalTask))
+	if err != nil {
+		return err
+	}
+	if open {
+		return ErrApprovalWaitingAddSign
+	}
+	ok, err := odm_model.UpdateApprovalTaskIfCurrent(ctx, a.expect(), map[string]any{
+		"status": odm_model.ApprovalTaskStatusWaitingAddSign, "assignment_version": a.task.AssignmentVersion + 1,
+	})
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return ErrApprovalTaskChanged
+	}
+	if err := odm_model.CreateApprovalTask(ctx, &odm_model.ApprovalTask{
+		InstanceID:   a.task.InstanceID,
+		StepIndex:    a.task.StepIndex,
+		StepName:     a.task.StepName,
+		AssigneeID:   target.ID,
+		AssigneeName: target.DisplayName(),
+		Status:       odm_model.ApprovalTaskStatusPending,
+		TaskKind:     odm_model.ApprovalTaskKindAddSign,
+		ParentTaskID: a.task.ID,
+	}); err != nil {
+		return err
+	}
+	detail := fmt.Sprintf("第 %d 级（%s）请 %s 给出加签意见", a.task.StepIndex, a.task.StepName, target.DisplayName())
+	return a.record(ctx, odm_model.ApprovalActionAddSign, detail, a.actor.ID, target.ID)
 }
 
-func (a *approvalTaskAction) answerAddSign(context.Context, bool) error {
-	return errors.New("加签暂未开放")
+// answerAddSign records the add-sign person's agree or disagree and hands the
+// task back to the approver who asked, who then approves or returns. A
+// disagree never returns the instance by itself.
+func (a *approvalTaskAction) answerAddSign(ctx context.Context, agree bool) error {
+	parent, err := odm_model.GetApprovalTaskByID(ctx, a.task.ParentTaskID)
+	if err != nil {
+		return err
+	}
+	if parent.InstanceID != a.task.InstanceID || parent.Status != odm_model.ApprovalTaskStatusWaitingAddSign {
+		return ErrApprovalTaskChanged
+	}
+	status, action, verdict := odm_model.ApprovalTaskStatusApproved, odm_model.ApprovalActionAddSignAgree, "同意"
+	if !agree {
+		status, action, verdict = odm_model.ApprovalTaskStatusReturned, odm_model.ApprovalActionAddSignDisagree, "不同意"
+	}
+	if err := a.decide(ctx, status); err != nil {
+		return err
+	}
+	ok, err := odm_model.UpdateApprovalTaskIfCurrent(ctx, odm_model.ApprovalTaskExpect{
+		TaskID: parent.ID, AssigneeID: parent.AssigneeID, Status: parent.Status, Version: parent.AssignmentVersion,
+	}, map[string]any{"status": odm_model.ApprovalTaskStatusPending, "assignment_version": parent.AssignmentVersion + 1})
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return ErrApprovalTaskChanged
+	}
+	a.resumedUserID = parent.AssigneeID
+	detail := fmt.Sprintf("加签意见：%s，已交回 %s 继续审批", verdict, parent.AssigneeName)
+	return a.record(ctx, action, detail, a.actor.ID, parent.AssigneeID)
 }
