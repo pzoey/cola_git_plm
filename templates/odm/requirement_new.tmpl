@@ -166,14 +166,6 @@
 				<h2 id="odm-requirement-new-basic">{{svg "octicon-gear" 16}} 基本信息</h2>
 				<div class="odm-project-new-grid">
 					<div class="field">
- <label>产品方案（可选）</label>
- <select name="product_version_id">
- <option value="0">暂不选择</option>
- {{range .ProductVersions}}<option value="{{.ID}}" {{if eq $.Form.ProductVersionID .ID}}selected{{end}}>{{if .ProductName}}{{.ProductName}} · {{end}}{{or .VersionName .VersionCode "未命名方案"}}</option>{{end}}
- {{if and .IsEdit .Requirement.ProductVersionID (not .HasRequirementVersionOption)}}<option value="{{.Requirement.ProductVersionID}}" {{if eq .Form.ProductVersionID .Requirement.ProductVersionID}}selected{{end}}>保留原方案 #{{.Requirement.ProductVersionID}}</option>{{end}}
- </select><div class="odm-project-new-help">仅在工作事项需要指定方案时选择；新登记不默认沿用历史方案。可在线索详情「方案清单」查看。</div>
- </div>
-					<div class="field">
 						<label for="odm-requirement-priority">优先级</label>
 						<select id="odm-requirement-priority" name="priority">
 							{{$priority := .Form.Priority}}{{if not $priority}}{{$priority = "normal"}}{{end}}
@@ -211,8 +203,8 @@
 					<input id="odm-requirement-title" name="title" value="{{.Form.Title}}" type="text" maxlength="255" required placeholder="简要描述客户希望解决的问题或目标">
 				</div>
 				<div class="field">
-					<label for="odm-requirement-description">工作事项描述</label>
-					{{template "odm/requirement_editor" .}}
+					<label for="odm-requirement-description">说明</label>
+					<textarea id="odm-requirement-description" name="description" rows="3">{{.Form.Description}}</textarea>
 				</div>
 				<div data-requirement-ext-card {{if not .RequirementExtSections}}{{if not .RequirementExtLoadError}}hidden{{end}}{{end}}>
 				{{if .RequirementExtLoadError}}<p class="ui warning message" role="alert">部分字段暂时无法显示，请联系管理员</p>{{end}}
@@ -305,8 +297,8 @@
 					<textarea id="odm-requirement-acceptance-criteria" name="acceptance_criteria" rows="3" placeholder="描述可观察、可确认的验收条件">{{.Form.AcceptanceCriteria}}</textarea>
 				</div>
 				<div class="field">
-					<label for="odm-requirement-description">工作事项描述</label>
-					{{template "odm/requirement_editor" .}}
+					<label for="odm-requirement-description">说明</label>
+					<textarea id="odm-requirement-description" name="description" rows="3">{{.Form.Description}}</textarea>
 				</div>
 			</section>
 
@@ -314,58 +306,8 @@
 			{{$categoryReady := or (not .IsChangeRequirement) .SelectedSourceRequirement}}
 			{{if $categoryReady}}{{template "odm/components/requirement_category_fields" (dict "Mode" $categoryMode "Part" "ext" "SelectedID" .Form.RequirementTypeID "SelectedName" $typeName "ExtSections" .RequirementExtSections "ExtLoadError" .RequirementExtLoadError "ProcessSections" .RequirementProcessSections "ProcessLoadError" .ChangeProcessLoadError "People" .ProcessTeamPeople "SourceHeritage" .SourceRequirementHeritage)}}{{end}}
 
-			{{if and (not .IsEdit) .InquiryBOM}}
-			<section class="odm-project-new-card" aria-labelledby="odm-requirement-new-bom" data-dirty-group="BOM 选择">
-				<h2 id="odm-requirement-new-bom">{{svg "octicon-package" 16}} 待询价 BOM 明细</h2>
-				<p class="odm-project-new-help">勾选需要询价的 BOM 明细，范围为所属线索的关联产品中你有权查看的方案。保存后，询价任务计划按勾选的 BOM 明细逐条生成任务：每条明细一个任务，标题为「任务标题-物料名（方案）」；其余任务按原计划生成。任务只关联物料询价单：物料已有进行中的询价单时关联该询价单，没有时自动新建一张，同一物料的多条明细共用这一张询价单；报价在询价单中录入。不勾选则不拆分。</p>
-				{{if .InquiryBOM.Rows}}
-				<div class="odm-requirement-process-table-wrap">
-				<table class="ui very basic compact table">
-					<thead><tr><th>询价</th><th>方案</th><th>图片</th><th>物料</th><th>库存合计</th><th>用量</th><th>物料询价状态</th></tr></thead>
-					<tbody>
-					{{range .InquiryBOM.Rows}}
-						<tr>
-							<td><input type="checkbox" name="inquiry_bom_ids" value="{{.BOMID}}" aria-label="询价 {{.MaterialName}}" {{if .Checked}}checked{{end}}></td>
-							<td>{{.VersionLabel}}</td>
-							<td>{{template "odm/material_thumb" dict "CoverID" .CoverID "Name" .MaterialName}}</td>
-							<td>{{if .MaterialName}}{{.MaterialName}}{{else}}物料 #{{.MaterialID}}{{end}}{{if .MaterialCode}}<div class="odm-project-new-help">{{.MaterialCode}}</div>{{end}}</td>
-							<td>{{or .StockSummary "—"}}</td>
-							<td>{{.Quantity}} {{.Unit}}</td>
-							<td>{{if .InquiryStatusLabel}}{{.InquiryStatusLabel}}{{else}}—{{end}}{{if .InquiryID}}<div class="odm-project-new-help">任务发起时可复用 <a href="{{AppSubUrl}}/odm/inquiries/{{.InquiryID}}">{{.InquiryCode}}</a></div>{{end}}</td>
-						</tr>
-					{{end}}
-					</tbody>
-				</table>
-				</div>
-				{{else}}
-				<p class="odm-project-new-help">{{.InquiryBOM.EmptyText}}</p>
-				{{end}}
-			</section>
-			{{end}}
-
 			{{if $categoryReady}}{{template "odm/components/requirement_category_fields" (dict "Mode" $categoryMode "Part" "process" "SelectedID" .Form.RequirementTypeID "SelectedName" $typeName "ExtSections" .RequirementExtSections "ExtLoadError" .RequirementExtLoadError "ProcessSections" .RequirementProcessSections "ProcessLoadError" .ChangeProcessLoadError "People" .ProcessTeamPeople "SourceHeritage" .SourceRequirementHeritage)}}{{end}}
 			{{end}}
-
-            <section class="odm-project-new-card" aria-labelledby="odm-requirement-attachments-title" data-dirty-group="附件">
-                <h2 id="odm-requirement-attachments-title">工作事项附件</h2>
-                {{if .RequirementAttachments}}
-                <ul class="odm-requirement-file-list">
-                    {{range .RequirementAttachments}}
-                    <li><span><a href="{{AppSubUrl}}/odm/work-items/{{$.Requirement.ID}}/attachments/{{.ID}}">{{.Name}}</a> · {{FormatByteSize .Size}}<br><small>{{.UploaderName}} · {{DateUtils.AbsoluteShort .CreatedAt}}</small></span><label><input type="checkbox" name="remove_attachment_ids" value="{{.ID}}"> 保存时移除</label></li>
-                    {{end}}
-                </ul>
-                {{end}}
-                {{if .RequirementAttachmentEnabled}}
-                <div class="field">
-                    <label for="odm-requirement-files">添加附件（可多选）</label>
-                    <input id="odm-requirement-files" type="file" name="attachments" multiple accept="{{.RequirementAttachmentTypes}}" data-requirement-files data-max-files="{{.RequirementAttachmentMaxFiles}}" data-max-size-mb="{{.RequirementAttachmentMaxSize}}"{{if .ReselectRequirementFiles}} data-reselect="1"{{end}}>
-                    <div class="odm-project-new-help">每条工作事项最多 {{.RequirementAttachmentMaxFiles}} 个附件；{{if lt .RequirementAttachmentMaxSize 0}}单个文件大小不限。{{else}}单个文件大小限制 {{.RequirementAttachmentMaxSize}} MB。{{end}}允许类型：{{.RequirementAttachmentTypes}}</div>
-                    <p data-requirement-file-status role="status">{{if .ReselectRequirementFiles}}请重新选择附件。{{else}}选择附件后保存工作事项。{{end}}</p>
-                    <ul class="odm-requirement-file-list" data-pending-requirement-files></ul>
-                </div>
-                {{else}}<p class="odm-project-new-help">系统已关闭新附件上传，已保存附件仍可下载。</p>{{end}}
-                {{if .ReselectRequirementFiles}}<p class="ui warning message" role="alert">{{if .IsEdit}}本次保存未成功，刚才选择的 {{len .ReselectRequirementFileNames}} 个新附件没有上传：{{range $i, $name := .ReselectRequirementFileNames}}{{if $i}}、{{end}}{{$name}}{{end}}。请重新选择。已保存的附件保持不变。{{else}}本次登记没有保存，刚才选择的 {{len .ReselectRequirementFileNames}} 个附件没有上传：{{range $i, $name := .ReselectRequirementFileNames}}{{if $i}}、{{end}}{{$name}}{{end}}。浏览器无法自动带回已选文件，请在下方重新选择后再保存。{{end}}</p>{{end}}
-            </section>
 
 			{{end}}
 
@@ -376,7 +318,6 @@
 		</form>
 	</div>
 </main>
-{{if and (not .IsEdit) .InquiryBOM}}{{template "odm/material_media_preview" .}}{{end}}
 
 <style>
 .odm-requirement-new-page .odm-requirement-new-container{max-width:min(1040px,100%)}
@@ -426,7 +367,6 @@
 	const snapshot=function(){
 		const state=new Map();
 		if(!form)return state;
-		const editor=document.getElementById('odm-requirement-rich-editor');
 		Array.prototype.forEach.call(form.elements,function(el){
 			if(!el.name||skipNames.has(el.name))return;
 			const type=(el.type||'').toLowerCase();
@@ -440,8 +380,6 @@
 				value=files.length+':'+files.join('/');
 			}else if(el.tagName==='SELECT'&&el.multiple){
 				value=Array.prototype.map.call(el.selectedOptions,function(option){return option.value;}).join(',');
-			}else if(el.name==='description'&&editor&&!editor.hidden){
-				value=editor.innerHTML;
 			}else{
 				value=el.value;
 			}
@@ -450,8 +388,6 @@
 		});
 		return state;
 	};
-	// Registered after the description editor's DOMContentLoaded handler,
-	// so the rich editor and the description format are already set up.
 	let baseline=null;
 	document.addEventListener('DOMContentLoaded',function(){
 		baseline=snapshot();
