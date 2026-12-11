@@ -560,6 +560,8 @@ func prepareMigrationTasks() []*migration {
 		newMigration(480, "Add ODM handover records", v30.AddODMHandoverRecords),
 		newMigration(481, "Add ODM approval submission snapshot and task kind", v30.AddODMApprovalSnapshotAndTaskKind),
 		newMigration(482, "Replace ODM approval record action key with a request key", v30.ReplaceODMApprovalRecordActionKey),
+		newMigration(483, "Add ODM lead review demand fields", v30.AddODMLeadReviewDemandFields),
+		newMigration(484, "Add ODM lead drafts", v30.AddODMLeadDrafts),
 	}
 	return preparedMigrations
 }

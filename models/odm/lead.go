@@ -150,6 +150,15 @@ type Lead struct {
 	BusinessChallenge    string `xorm:"TEXT"`
 	WhyChooseUs          string `xorm:"TEXT"`
 	DecisionProcess      string `xorm:"TEXT"`
+
+	// T34 customer demand and commercial term notes (v483), entered on the
+	// lead creation page and frozen in the lead review snapshot.
+	CustomerDemand           string     `xorm:"TEXT"`
+	CustomerTargetLaunchDate *time.Time `xorm:"DATETIME"`
+	CustomerConstraints      string     `xorm:"TEXT"`
+	ReferenceNote            string     `xorm:"TEXT"`
+	TargetPriceNote          string     `xorm:"TEXT"`
+	QuantityNote             string     `xorm:"TEXT"`
 }
 
 func (Lead) TableName() string { return "odm_lead" }
