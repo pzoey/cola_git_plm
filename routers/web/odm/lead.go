@@ -172,51 +172,6 @@ func renderLeadFields(ctx *context.Context, item *odm_model.Lead, input odm_serv
 	ctx.HTML(http.StatusOK, tplLeadNew)
 }
 
-func LeadNew(ctx *context.Context) {
-	input := odm_service.LeadInput{OwnerID: ctx.Doer.ID}
-	// Customer, brand and legacy requirement/product query parameters are
-	// ignored; the create form starts from the opportunity when one is given.
-	if projectID := ctx.FormInt64("project_id"); projectID > 0 {
-		if !requireProjectMembership(ctx, projectID) {
-			return
-		}
-		project, err := odm_model.GetProjectByID(ctx, projectID)
-		if err != nil {
-			ctx.NotFound()
-			return
-		}
-		input.ProjectID = project.ID
-		input.CustomerID = project.CustomerID
-		input.BrandID = project.BrandID
-		ctx.Data["ProjectLocked"] = true
-	}
-	renderLeadFields(ctx, nil, input, ctx.Doer.Name)
-}
-
-func LeadCreate(ctx *context.Context) {
-	input := readLeadFields(ctx)
-	if input.ProjectID > 0 && !requireProjectMembership(ctx, input.ProjectID) {
-		return
-	}
-	ownerName := ctx.FormTrim("owner_name")
-	ownerID, err := odm_service.ResolveBusinessOwner(ctx, ownerName, ctx.Doer.ID, 0)
-	var item *odm_model.Lead
-	if err == nil {
-		input.OwnerID = ownerID
-		item, err = odm_service.CreateLead(ctx, ctx.Doer, input)
-	}
-	if err != nil {
-		ctx.Data["ErrorMsg"] = err.Error()
-		if ctx.FormString("lock_project") == "1" {
-			ctx.Data["ProjectLocked"] = true
-		}
-		renderLeadFields(ctx, nil, input, ownerName)
-		return
-	}
-	reportApprovalStatus(ctx, "线索已创建", item.IsApproved)
-	ctx.Redirect(leadPath(item.ID))
-}
-
 // Lead detail tabs (PRD/SDD §24.7).
 const (
 	leadTabProduct      = "product"

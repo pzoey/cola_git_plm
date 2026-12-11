@@ -140,7 +140,7 @@
 				<div class="ui bottom attached segment" id="project-leads">
 					<div class="odm-panel-header">
 						<div><h3 class="odm-panel-title">线索清单</h3><div class="odm-project-panel-hint">机会点下的直接业务对象。每条线索跟进一款产品，可先登记线索再关联产品；工作事项和任务从线索发起</div></div>
-						{{if $.MenuNav.HasPerm "odm:lead:add"}}<a class="ui primary button" href="{{AppSubUrl}}/odm/leads/new?project_id={{.Project.ID}}">{{svg "octicon-plus"}} 新建线索</a>{{end}}
+						{{if $.MenuNav.HasPerm "odm:lead:add"}}<a class="ui primary button" href="{{AppSubUrl}}/odm/leads/new?project_id={{.Project.ID}}">{{svg "octicon-plus"}} 新建线索</a> <a class="ui basic button" href="{{AppSubUrl}}/odm/leads/drafts">我的线索草稿</a>{{end}}
 					</div>
 					{{if .Leads}}
 						<div class="odm-table-wrap">

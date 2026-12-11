@@ -1,0 +1,131 @@
+{{template "base/head" .}}
+{{template "odm/components/page_header" .}}
+{{/* T34 initial work item editor of a lead draft. The category fields and
+     the action items of the category template are rendered on the server;
+     changing the category reloads the page with that category's fields. */}}
+<main role="main" aria-label="首批工作事项" class="page-content odm-page odm-project-new-page odm-lead-draft-page">
+	<div class="ui container odm-requirement-new-container">
+		{{template "base/alert" .}}
+		<div class="ui top attached header flex-left-right odm-page-head">
+			<h1 class="odm-page-head-title">{{if .IsNewItem}}添加首批工作事项{{else}}编辑首批工作事项{{end}}</h1>
+			<div class="odm-page-head-actions">
+				<a class="odm-project-back-link" href="{{AppSubUrl}}/odm/leads/drafts/{{.Draft.ID}}?step=3">{{svg "octicon-arrow-left"}} 返回草稿</a>
+			</div>
+		</div>
+		<div class="ui attached segment odm-page-head-desc">
+			<p class="odm-page-desc">「{{if .Payload.Name}}{{.Payload.Name}}{{else}}未命名线索{{end}}」的首批工作事项，只保存在草稿中。提交线索评审时按工作事项的现有规则校验分类字段和任务计划；不受线索业务阶段限制。</p>
+		</div>
+		{{if .Issues}}
+		<div class="ui negative message odm-form-error" role="alert">
+			<ul>{{range .Issues}}<li>{{.Message}}</li>{{end}}</ul>
+		</div>
+		{{end}}
+		<form class="ui form odm-project-new-form" method="post" action="{{.FormAction}}">
+			{{.CsrfTokenHtml}}
+			<input type="hidden" name="version" value="{{.Draft.Version}}">
+			<input type="hidden" name="previous_requirement_type_id" value="{{.Item.RequirementTypeID}}">
+			<section class="odm-project-new-card" aria-labelledby="odm-lead-item-basics">
+				<h2 id="odm-lead-item-basics">{{svg "octicon-info" 16}} 基本信息</h2>
+				<div class="odm-project-new-grid">
+					<div class="required field">
+						<label for="odm-lead-item-type">工作事项分类 <span class="odm-project-new-required">*</span></label>
+						<select id="odm-lead-item-type" name="requirement_type_id">
+							<option value="">选择分类</option>
+							{{range .RequirementTypes}}<option value="{{.ID}}" {{if eq .ID $.Item.RequirementTypeID}}selected{{end}}>{{.Name}}</option>{{end}}
+						</select>
+						<button class="ui mini basic button odm-lead-item-reload" type="submit" name="action" value="reload">按所选分类加载字段</button>
+					</div>
+					<div class="required field">
+						<label for="odm-lead-item-title">标题 <span class="odm-project-new-required">*</span></label>
+						<input id="odm-lead-item-title" type="text" name="title" value="{{.Item.Title}}" maxlength="255">
+					</div>
+					<div class="required field">
+						<label for="odm-lead-item-owner">负责人 <span class="odm-project-new-required">*</span></label>
+						<select id="odm-lead-item-owner" name="owner_id">
+							<option value="">从机会点团队中选择</option>
+							{{range .TeamPeople}}{{if .Available}}<option value="{{.ID}}" {{if eq .ID $.Item.OwnerID}}selected{{end}}>{{.Name}}</option>{{end}}{{end}}
+						</select>
+					</div>
+					<div class="required field">
+						<label for="odm-lead-item-due">期望完成日期 <span class="odm-project-new-required">*</span></label>
+						<input id="odm-lead-item-due" type="date" name="expected_completion_date" value="{{.Item.ExpectedCompletionDate}}">
+					</div>
+					<div class="field">
+						<label for="odm-lead-item-priority">优先级</label>
+						<select id="odm-lead-item-priority" name="priority">
+							{{range .RequirementPriorities}}<option value="{{.Value}}" {{if eq .Value $.Item.Priority}}selected{{end}}>{{.Label}}</option>{{end}}
+						</select>
+					</div>
+				</div>
+				<div class="field">
+					<label for="odm-lead-item-output">预期产出</label>
+					<textarea id="odm-lead-item-output" name="expected_result" rows="2">{{.Item.ExpectedResult}}</textarea>
+				</div>
+				<div class="field">
+					<label for="odm-lead-item-accept">验收标准</label>
+					<textarea id="odm-lead-item-accept" name="acceptance_criteria" rows="2">{{.Item.AcceptanceCriteria}}</textarea>
+				</div>
+				<div class="field">
+					<label for="odm-lead-item-desc">说明</label>
+					<textarea id="odm-lead-item-desc" name="description" rows="3">{{.Item.Description}}</textarea>
+				</div>
+			</section>
+
+			{{if .SelectedType}}
+			<section class="odm-project-new-card" aria-labelledby="odm-lead-item-ext">
+				<h2 id="odm-lead-item-ext">{{svg "octicon-list-unordered" 16}} {{.SelectedType.Name}} · 发起字段</h2>
+				{{range .ExtSections}}
+				<fieldset class="odm-requirement-ext-section">
+					{{if .LoadError}}<p class="ui warning message" role="alert">部分字段暂时无法显示，请联系管理员</p>{{else}}{{template "odm/schema/form_fields" (dict "Fields" .Fields)}}{{end}}
+				</fieldset>
+				{{else}}
+				<p class="odm-project-new-help">该分类没有需要填写的发起字段。</p>
+				{{end}}
+				<p class="odm-project-new-help">草稿不保存附件类字段的文件，需要附件时请在评审通过后到工作事项中上传。</p>
+			</section>
+			<section class="odm-project-new-card" aria-labelledby="odm-lead-item-process">
+				<h2 id="odm-lead-item-process">{{svg "octicon-tasklist" 16}} 任务计划</h2>
+				<p class="odm-project-new-help">提交评审时按勾选的计划生成「计划中」的工作任务；评审通过前不能下达。负责人从机会点可用团队人员中选择。</p>
+				{{range .ProcessSections}}
+				<input type="hidden" name="process.template_id" value="{{.TemplateID}}">
+				<div class="odm-requirement-process-table-wrap">
+				<table class="ui very basic compact table odm-requirement-process-table">
+					<thead><tr><th>生成</th><th>顺序</th><th>任务名称</th><th>负责人</th><th>计划开始</th><th>计划截止</th></tr></thead>
+					<tbody>
+					{{range .Rows}}{{if not .Manual}}
+					<tr>
+						<td><input type="hidden" name="process.keys" value="{{.Key}}"><input type="checkbox" name="process.include.{{.Key}}" value="1" aria-label="生成 {{.Title}}" {{if .Include}}checked{{end}}></td>
+						<td><input type="number" name="process.order.{{.Key}}" value="{{.SortOrder}}" min="0" max="9999" step="1" aria-label="顺序"></td>
+						<td><strong>{{.Title}}</strong><div class="odm-project-new-help">{{.TaskTypeName}}</div></td>
+						<td><select name="process.assignee_id.{{.Key}}" aria-label="行动项负责人">
+							<option value="">选择团队人员</option>
+							{{$selectedID := .AssigneeID}}
+							{{range $.TeamPeople}}{{if .Available}}<option value="{{.ID}}" {{if eq .ID $selectedID}}selected{{end}}>{{.Name}}</option>{{end}}{{end}}
+						</select></td>
+						<td><input type="date" name="process.start.{{.Key}}" value="{{.StartDate}}" aria-label="计划开始"></td>
+						<td><input type="date" name="process.due.{{.Key}}" value="{{.DueDate}}" aria-label="计划截止"></td>
+					</tr>
+					{{end}}{{end}}
+					</tbody>
+				</table>
+				</div>
+				{{else}}
+				<p class="odm-project-new-help">该分类没有启用的任务模板。</p>
+				{{end}}
+			</section>
+			{{else}}
+			<p class="ui info message">选择工作事项分类后点击「按所选分类加载字段」，再填写该分类的发起字段和任务计划。</p>
+			{{end}}
+
+			<div class="odm-lead-draft-actions">
+				<a class="ui button" href="{{AppSubUrl}}/odm/leads/drafts/{{.Draft.ID}}?step=3">取消</a>
+				<button class="ui primary button" type="submit" name="action" value="save">保存到草稿</button>
+			</div>
+		</form>
+	</div>
+</main>
+<style>
+.odm-lead-draft-page .odm-lead-draft-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin:12px 0}
+.odm-lead-draft-page .odm-lead-item-reload{margin-top:6px!important}
+</style>
+{{template "base/footer" .}}

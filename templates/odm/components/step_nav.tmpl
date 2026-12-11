@@ -1,0 +1,28 @@
+{{/* Step navigation of a multi-step form (T34 lead creation).
+     Pass (dict "Steps" .Steps "Label" "创建步骤"). Each step is a map with
+     Index, Title, State (done / current / pending) and optional Href; a step
+     with Href is a link, the current step is marked aria-current. */}}
+<nav class="odm-step-nav" aria-label="{{or .Label "步骤"}}">
+	<ol class="odm-step-nav-list">
+		{{range .Steps}}
+		<li class="odm-step-nav-item is-{{.State}}" {{if eq .State "current"}}aria-current="step"{{end}}>
+			{{if .Href}}<a class="odm-step-nav-link" href="{{.Href}}">{{else}}<span class="odm-step-nav-link">{{end}}
+				<span class="odm-step-nav-index" aria-hidden="true">{{if eq .State "done"}}✓{{else}}{{.Index}}{{end}}</span>
+				<span class="odm-step-nav-title">{{.Title}}</span>
+			{{if .Href}}</a>{{else}}</span>{{end}}
+		</li>
+		{{end}}
+	</ol>
+</nav>
+<style>
+.odm-step-nav{margin:0 0 12px}
+.odm-step-nav-list{display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0;list-style:none}
+.odm-step-nav-item{flex:1 1 160px;min-width:0}
+.odm-step-nav-link{display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--color-secondary);border-radius:6px;background:var(--color-box-body);color:var(--color-text-light);font-size:calc(13 * var(--odm-px));text-decoration:none}
+a.odm-step-nav-link:hover{border-color:var(--color-primary);color:var(--color-text)}
+.odm-step-nav-index{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;flex:0 0 22px;border:1px solid var(--color-secondary);border-radius:50%;font-size:calc(12 * var(--odm-px))}
+.odm-step-nav-item.is-current .odm-step-nav-link{border-color:var(--color-primary);color:var(--color-text);font-weight:600}
+.odm-step-nav-item.is-current .odm-step-nav-index{border-color:var(--color-primary);background:var(--color-primary);color:var(--color-primary-contrast)}
+.odm-step-nav-item.is-done .odm-step-nav-index{border-color:var(--color-green);color:var(--color-green)}
+.odm-step-nav-title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+</style>

@@ -86,6 +86,11 @@ func AdminUIKit(ctx *context.Context) {
 	ctx.Data["UIKitFollowupTime"] = day(-1)
 	ctx.Data["UIKitFormError"] = "示例错误：请填写进展内容。"
 	ctx.Data["UIKitApprovalShell"] = uiKitApprovalShell(day(-1).Format("2006-01-02 15:04"))
+	ctx.Data["UIKitSteps"] = []map[string]any{
+		{"Index": 1, "Title": "基本信息", "State": "done", "Href": "#odm-ui-kit-steps"},
+		{"Index": 2, "Title": "客户需求与商务条款", "State": "current"},
+		{"Index": 3, "Title": "首批工作事项", "State": "pending"},
+	}
 
 	ctx.HTML(http.StatusOK, tplAdminUIKit)
 }

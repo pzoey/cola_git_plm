@@ -246,7 +246,7 @@
 
 				{{if eq .ActiveTab "leads"}}
 				<div class="ui bottom attached segment" id="odm-requirement-leads">
-					<div class="odm-panel-header"><h2 class="odm-panel-title" id="odm-requirement-leads-title">所属线索</h2>{{if and (not .Leads) ($.MenuNav.HasPerm "odm:lead:add")}}<a href="{{AppSubUrl}}/odm/leads/new?requirement_id={{.Requirement.ID}}">新建线索并归属</a>{{end}}</div>
+					<div class="odm-panel-header"><h2 class="odm-panel-title" id="odm-requirement-leads-title">所属线索</h2></div>
 					{{if .Leads}}
 						<div class="odm-table-wrap">
 							<table class="ui very basic table">

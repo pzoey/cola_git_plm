@@ -1,0 +1,230 @@
+{{template "base/head" .}}
+{{template "odm/components/page_header" .}}
+{{/* T34 lead creation: three steps saved as a private draft; the lead and
+     its initial work items are only written when the draft is submitted for
+     lead review. No script: every step is a plain form post. */}}
+<main role="main" aria-label="创建线索" class="page-content odm-page odm-project-new-page odm-lead-draft-page">
+	<div class="ui container odm-requirement-new-container">
+		{{template "base/alert" .}}
+		<div class="ui top attached header flex-left-right odm-page-head">
+			<h1 class="odm-page-head-title">创建线索</h1>
+			<div class="odm-page-head-actions">
+				<a class="odm-project-back-link" href="{{if .Project}}{{AppSubUrl}}/odm/projects/{{.Project.ID}}{{else}}{{AppSubUrl}}/odm/leads{{end}}">{{svg "octicon-arrow-left"}} 返回</a>
+			</div>
+		</div>
+		<div class="ui attached segment odm-page-head-desc">
+			<p class="odm-page-desc">按三步填写线索：基本信息、客户需求与商务条款、首批工作事项（至少 1 项）。内容随时保存为草稿，只有你本人可见。提交后由机会点团队逐人「知悉并确认」，再由机会点负责人审批；通过后线索和首批工作事项一起生效。线索创建不需要也不预填业务阶段。</p>
+		</div>
+
+		{{if .DraftStart}}
+		<section class="odm-project-new-card" aria-labelledby="odm-lead-draft-start">
+			<h2 id="odm-lead-draft-start">{{svg "octicon-organization" 16}} 选择所属机会点</h2>
+			<form class="ui form" method="get" action="{{AppSubUrl}}/odm/leads/new">
+				<div class="required field">
+					<label for="odm-lead-draft-project">所属机会点 <span class="odm-project-new-required">*</span></label>
+					<select id="odm-lead-draft-project" name="project_id" required>
+						<option value="">选择已生效的机会点</option>
+						{{range .Projects}}<option value="{{.ID}}">{{.ProjectName}}（{{.ProjectCode}}）</option>{{end}}
+					</select>
+					<div class="odm-project-new-help">客户和品牌随机会点带入；评审团队为该机会点的团队成员和负责人。</div>
+				</div>
+				<button class="ui primary button" type="submit">开始填写</button>
+			</form>
+		</section>
+		<section class="odm-project-new-card" aria-labelledby="odm-lead-draft-mine">
+			<h2 id="odm-lead-draft-mine">{{svg "octicon-file" 16}} 我的线索草稿</h2>
+			{{if .Drafts}}
+			<table class="ui very basic compact table">
+				<thead><tr><th>线索名称</th><th>机会点</th><th>状态</th><th>最后保存</th></tr></thead>
+				<tbody>
+				{{range .Drafts}}
+				<tr>
+					<td><a href="{{AppSubUrl}}/odm/leads/drafts/{{.Draft.ID}}">{{if .Draft.Title}}{{.Draft.Title}}{{else}}未命名草稿 #{{.Draft.ID}}{{end}}</a></td>
+					<td>{{if .Project}}{{.Project.ProjectName}}{{else}}—{{end}}</td>
+					<td>{{if eq .Draft.Status "submitted"}}评审中{{else if .Draft.LeadID}}已退回或撤回，待重新提交{{else}}草稿{{end}}</td>
+					<td>{{DateUtils.AbsoluteShort .Draft.UpdatedAt}}{{if .Draft.IsStale}}<span class="odm-lead-draft-stale">超过 30 天未更新</span>{{end}}</td>
+				</tr>
+				{{end}}
+				</tbody>
+			</table>
+			{{else}}
+			<p class="odm-project-new-help">暂无草稿。</p>
+			{{end}}
+		</section>
+		{{else}}
+
+		{{template "odm/components/step_nav" (dict "Steps" .Steps "Label" "创建线索步骤")}}
+		{{if .Draft.IsStale}}<p class="ui warning message odm-lead-draft-stale-msg" role="status">该草稿已超过 {{.StaleDays}} 天未更新，请确认内容仍然有效。草稿不会被自动删除。</p>{{end}}
+		{{if eq .Draft.Status "submitted"}}<p class="ui info message" role="status">线索评审办理中，草稿只读。{{if .DraftLead}}<a href="{{AppSubUrl}}/odm/leads/{{.DraftLead.ID}}">查看线索</a>{{end}}</p>{{end}}
+		{{if and .DraftLead (eq .Draft.Status "draft")}}<p class="ui warning message" role="status">上一轮线索评审已退回或撤回。修改后重新提交，将按最新团队重新确认并生成首批工作事项。</p>{{end}}
+		{{if .Issues}}
+		<div class="ui negative message odm-form-error" role="alert">
+			<p>请先处理以下问题：</p>
+			<ul>{{range .Issues}}<li>{{.Message}}</li>{{end}}</ul>
+		</div>
+		{{end}}
+
+		<form class="ui form odm-project-new-form" method="post" action="{{if .Draft.ID}}{{AppSubUrl}}/odm/leads/drafts/{{.Draft.ID}}{{else}}{{AppSubUrl}}/odm/leads/drafts{{end}}" id="odm-lead-draft-form">
+			{{.CsrfTokenHtml}}
+			<input type="hidden" name="step" value="{{.Step}}">
+			<input type="hidden" name="version" value="{{.Draft.Version}}">
+			{{if not .Draft.ID}}<input type="hidden" name="project_id" value="{{.Project.ID}}">{{end}}
+			<fieldset class="odm-lead-draft-fieldset" {{if not .Editable}}disabled{{end}}>
+
+			{{if eq .Step 1}}
+			<section class="odm-project-new-card" aria-labelledby="odm-lead-draft-basics">
+				<h2 id="odm-lead-draft-basics">{{svg "octicon-info" 16}} 基本信息</h2>
+				<div class="odm-project-new-grid">
+					<div class="field">
+						<label>所属机会点</label>
+						<input type="text" value="{{.Project.ProjectName}}（{{.Project.ProjectCode}}）" readonly>
+					</div>
+					<div class="field">
+						<label>客户</label>
+						<input type="text" value="{{if .Customer}}{{.Customer.CustomerName}}{{else}}—{{end}}" readonly>
+					</div>
+					<div class="required field">
+						<label for="odm-lead-draft-name">线索名称 <span class="odm-project-new-required">*</span></label>
+						<input id="odm-lead-draft-name" type="text" name="name" value="{{.Payload.Name}}" maxlength="255" placeholder="例如某客户某系列产品的年度意向">
+					</div>
+					<div class="required field">
+						<label for="odm-lead-draft-owner">线索负责人 <span class="odm-project-new-required">*</span></label>
+						<select id="odm-lead-draft-owner" name="owner_id">
+							<option value="">从机会点团队中选择</option>
+							{{range .TeamPeople}}{{if .Available}}<option value="{{.ID}}" {{if eq .ID $.Payload.OwnerID}}selected{{end}}>{{.Name}}{{if .IsOwner}}（机会点负责人）{{end}}</option>{{end}}{{end}}
+						</select>
+					</div>
+					<div class="required field">
+						<label for="odm-lead-draft-category">产品品类 <span class="odm-project-new-required">*</span></label>
+						<select id="odm-lead-draft-category" name="product_category">
+							<option value="">选择产品品类</option>
+							{{range .ProductCategories}}<option value="{{.}}" {{if eq . $.Payload.ProductCategory}}selected{{end}}>{{.}}</option>{{end}}
+						</select>
+					</div>
+				</div>
+			</section>
+			{{else if eq .Step 2}}
+			<section class="odm-project-new-card" aria-labelledby="odm-lead-draft-demand">
+				<h2 id="odm-lead-draft-demand">{{svg "octicon-comment-discussion" 16}} 客户需求</h2>
+				<div class="required field">
+					<label for="odm-lead-draft-goal">客户需求 <span class="odm-project-new-required">*</span></label>
+					<textarea id="odm-lead-draft-goal" name="customer_demand" rows="4" maxlength="5000" placeholder="客户希望达成的目标与核心诉求">{{.Payload.CustomerDemand}}</textarea>
+				</div>
+				<div class="odm-project-new-grid">
+					<div class="field">
+						<label for="odm-lead-draft-market">目标市场</label>
+						<input id="odm-lead-draft-market" type="text" name="target_market" value="{{.Payload.TargetMarket}}" maxlength="255">
+					</div>
+					<div class="field">
+						<label for="odm-lead-draft-launch">客户目标上市日期</label>
+						<input id="odm-lead-draft-launch" type="date" name="customer_target_launch_date" value="{{.Payload.CustomerTargetLaunchDate}}">
+					</div>
+				</div>
+				<div class="field">
+					<label for="odm-lead-draft-scenario">使用场景</label>
+					<textarea id="odm-lead-draft-scenario" name="usage_scenario" rows="3" maxlength="5000">{{.Payload.UsageScenario}}</textarea>
+				</div>
+				<div class="field">
+					<label for="odm-lead-draft-constraints">约束条件</label>
+					<textarea id="odm-lead-draft-constraints" name="customer_constraints" rows="3" maxlength="5000" placeholder="法规、配方、包材、交期等限制">{{.Payload.CustomerConstraints}}</textarea>
+				</div>
+				<div class="field">
+					<label for="odm-lead-draft-reference">参考说明</label>
+					<textarea id="odm-lead-draft-reference" name="reference_note" rows="3" maxlength="5000" placeholder="对标产品、参考样品或资料">{{.Payload.ReferenceNote}}</textarea>
+				</div>
+			</section>
+			<section class="odm-project-new-card" aria-labelledby="odm-lead-draft-terms">
+				<h2 id="odm-lead-draft-terms">{{svg "octicon-briefcase" 16}} 商务条款</h2>
+				<p class="odm-project-new-help">商务条款按文字保存，随送审内容一起冻结在评审单中。</p>
+				<div class="odm-project-new-grid">
+					<div class="field">
+						<label for="odm-lead-draft-price">目标价格说明</label>
+						<textarea id="odm-lead-draft-price" name="target_price_note" rows="2" maxlength="2000">{{.Payload.TargetPriceNote}}</textarea>
+					</div>
+					<div class="field">
+						<label for="odm-lead-draft-qty">数量说明</label>
+						<textarea id="odm-lead-draft-qty" name="quantity_note" rows="2" maxlength="2000">{{.Payload.QuantityNote}}</textarea>
+					</div>
+					<div class="field">
+						<label for="odm-lead-draft-amount">预计金额（元）</label>
+						<input id="odm-lead-draft-amount" type="text" inputmode="decimal" name="expected_amount" value="{{.Payload.ExpectedAmount}}">
+					</div>
+					<div class="field">
+						<label for="odm-lead-draft-close">预计成交时间</label>
+						<input id="odm-lead-draft-close" type="date" name="expected_close_at" value="{{.Payload.ExpectedCloseAt}}">
+					</div>
+				</div>
+			</section>
+			{{else}}
+			<section class="odm-project-new-card" aria-labelledby="odm-lead-draft-items">
+				<h2 id="odm-lead-draft-items">{{svg "octicon-tasklist" 16}} 首批工作事项</h2>
+				<p class="odm-project-new-help">至少 1 项。每项按所选分类的现有「发起」字段和任务模板填写；提交评审时生成「待评审」的工作事项和计划中的工作任务，评审通过后随线索一起生效，退回或撤回时释放本轮生成的事项，草稿保留。</p>
+				{{if .ItemRows}}
+				<table class="ui very basic compact table">
+					<thead><tr><th>标题</th><th>分类</th><th>负责人</th><th>期望完成</th><th>计划任务</th><th></th></tr></thead>
+					<tbody>
+					{{range .ItemRows}}
+					<tr>
+						<td>{{if $.Editable}}<a href="{{.Href}}">{{.Item.Title}}</a>{{else}}{{.Item.Title}}{{end}}</td>
+						<td>{{or .CategoryName "—"}}</td>
+						<td>{{or .OwnerName "—"}}</td>
+						<td>{{or .Item.ExpectedCompletionDate "—"}}</td>
+						<td>{{.ProcessCount}} 项</td>
+						<td>{{if $.Editable}}<button class="ui mini basic button" type="submit" form="odm-lead-draft-item-delete-{{.Item.Key}}">移除</button>{{end}}</td>
+					</tr>
+					{{end}}
+					</tbody>
+				</table>
+				{{else}}
+				<p class="odm-project-new-help">尚未添加工作事项。</p>
+				{{end}}
+				{{if and .Editable .Draft.ID}}<a class="ui small basic button" href="{{AppSubUrl}}/odm/leads/drafts/{{.Draft.ID}}/items/new">{{svg "octicon-plus" 14}} 添加工作事项</a>{{end}}
+			</section>
+			{{if .Preview}}
+			<section class="odm-project-new-card" aria-labelledby="odm-lead-draft-review">
+				<h2 id="odm-lead-draft-review">{{svg "octicon-people" 16}} 评审安排</h2>
+				<p class="odm-project-new-help">提交时按当前机会点团队固化名单：第 1 级「团队确认」由团队成员（含负责人，按人去重）逐人知悉并确认；第 2 级「负责人审批」由机会点负责人{{if .Preview.OwnerName}}「{{.Preview.OwnerName}}」{{end}}同意或退回。申请人本人在团队中时同样需要确认和审批。</p>
+				<ul class="odm-lead-draft-team">
+					{{range .Preview.Team}}<li>{{.Name}}{{if .IsOwner}}（负责人）{{end}}{{if not .Available}} · <span class="odm-lead-draft-warn">无法办理</span>{{end}}</li>{{end}}
+				</ul>
+				{{if .Preview.Unavailable}}<p class="ui warning message">以下人员当前无法办理，提交前请先调整机会点团队：{{range $i, $p := .Preview.Unavailable}}{{if $i}}、{{end}}{{$p.Name}}{{end}}</p>{{end}}
+			</section>
+			{{end}}
+			{{end}}
+
+			</fieldset>
+			{{if .Editable}}
+			<div class="odm-lead-draft-actions">
+				{{if gt .Step 1}}<button class="ui button" type="submit" name="action" value="prev">上一步</button>{{end}}
+				<button class="ui button" type="submit" name="action" value="save">保存草稿</button>
+				{{if lt .Step 3}}<button class="ui primary button" type="submit" name="action" value="next">下一步</button>{{end}}
+				{{if and (eq .Step 3) .Draft.ID .SubmitEnabled}}<button class="ui primary button" type="submit" name="action" value="submit">提交线索评审</button>{{end}}
+			</div>
+			{{end}}
+		</form>
+		{{if and .Editable (eq .Step 3)}}
+		{{range .ItemRows}}
+		<form id="odm-lead-draft-item-delete-{{.Item.Key}}" method="post" action="{{AppSubUrl}}/odm/leads/drafts/{{$.Draft.ID}}/items/{{.Item.Key}}/delete" hidden>
+			{{$.CsrfTokenHtml}}
+			<input type="hidden" name="version" value="{{$.Draft.Version}}">
+		</form>
+		{{end}}
+		{{end}}
+		{{if and .Draft.ID (eq .Draft.Status "draft") (not .Draft.LeadID)}}
+		<form class="odm-lead-draft-delete" method="post" action="{{AppSubUrl}}/odm/leads/drafts/{{.Draft.ID}}/delete">
+			{{.CsrfTokenHtml}}
+			<button class="ui mini basic red button" type="submit">删除草稿</button>
+		</form>
+		{{end}}
+		{{end}}
+	</div>
+</main>
+<style>
+.odm-lead-draft-page .odm-lead-draft-fieldset{margin:0;padding:0;border:0;min-width:0}
+.odm-lead-draft-page .odm-lead-draft-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin:12px 0}
+.odm-lead-draft-page .odm-lead-draft-delete{display:flex;justify-content:flex-end;margin:4px 0 16px}
+.odm-lead-draft-page .odm-lead-draft-team{display:flex;flex-wrap:wrap;gap:6px 14px;margin:0;padding:0;list-style:none;font-size:calc(13 * var(--odm-px))}
+.odm-lead-draft-page .odm-lead-draft-warn,.odm-lead-draft-page .odm-lead-draft-stale{color:var(--color-warning-text)}
+.odm-lead-draft-page .odm-lead-draft-stale{margin-left:6px;font-size:calc(12 * var(--odm-px))}
+</style>
+{{template "base/footer" .}}

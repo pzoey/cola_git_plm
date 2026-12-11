@@ -79,6 +79,7 @@
 | `calendar` | 服务端渲染的月历和当月事件列表 | `Title`；`View` 为 `*odm_service.CalendarView`；`NavBase` 为带 `?` 或 `&` 结尾的当前地址，组件在后面拼 `cal=YYYY-MM`；可选 `Empty`。不传 `View` 显示「暂无日历数据」 | `{{template "odm/components/calendar" (dict "Title" "日程" "View" .DetailCalendar "NavBase" .CalendarNavBase)}}` | 工作台、线索详情、工作事项详情 |
 | `schema/form_fields` | 分类 Schema 扩展字段表单（物料、产品、产品版本、工作事项、任务共用）。九种控件；数字字段有单位时在输入框右侧显示；`url` 渲染 `type="url"` 输入框 | `Fields` 为 `[]*odm_service.SchemaFormField`，可选 `Disabled` | `{{template "odm/schema/form_fields" (dict "Fields" .ProductExtSection.Fields)}}` | 新建/编辑产品与版本、派生、升级、物料表单、工作事项、任务 |
 | `schema/value` | 扩展字段详情值：普通值直接输出（数字已带单位），`url` 字段输出 `target="_blank" rel="noopener noreferrer"` 链接。空值由调用方显示「未填写」 | `*odm_service.CatalogExtValue` 或 `*odm_service.RequirementExtValue`（`Value`、`Link`） | `{{if .Value}}{{template "odm/schema/value" .}}{{else}}未填写{{end}}` | 产品详情（主档、当前版本、正式发布快照）、物料详情、工作事项详情、任务详情 |
+| `step_nav` | 多步表单的步骤导航（T34 线索创建）：已完成步骤打勾，当前步骤高亮并带 `aria-current="step"`，可跳转的步骤渲染为链接。样式写在组件内联 `<style>`，只用主题变量 | `Steps` 为步骤列表，每项含 `Index`、`Title`、`State`（`done` / `current` / `pending`）和可选 `Href`（含 `AppSubUrl`）；可选 `Label`（导航的无障碍名称） | `{{template "odm/components/step_nav" (dict "Steps" .Steps "Label" "创建线索步骤")}}` | 创建线索（三步草稿）、组件样板 |
 
 ### 审批（APR-04）
 

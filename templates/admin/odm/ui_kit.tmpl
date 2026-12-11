@@ -25,6 +25,7 @@
 			<a href="#odm-ui-kit-followup">跟进</a>
 			<a href="#odm-ui-kit-empty">空状态</a>
 			<a href="#odm-ui-kit-approval">审批</a>
+			<a href="#odm-ui-kit-steps">步骤导航</a>
 		</nav>
 	</div>
 
@@ -225,6 +226,12 @@
 			</section>
 			{{template "odm/components/approval_actions" (dict "Actions" $shell.Actions "Csrf" .CsrfTokenHtml)}}
 		</div>
+	</div>
+
+	<h4 class="ui top attached header" id="odm-ui-kit-steps">步骤导航：step_nav</h4>
+	<div class="ui attached segment">
+		<p class="odm-approval-hint">多步表单的步骤导航样板（创建线索三步草稿）：第 1 步已完成可跳回，第 2 步为当前步骤，第 3 步未开始。</p>
+		{{template "odm/components/step_nav" (dict "Steps" .UIKitSteps "Label" "示例步骤")}}
 	</div>
 </div>
 <style>
