@@ -354,13 +354,14 @@ func WithdrawApproval(ctx context.Context, actor *user_model.User, instanceID in
 			}
 		}
 		if err := odm_model.CreateApprovalRecord(ctx, &odm_model.ApprovalRecord{
-			InstanceID:   locked.ID,
-			StepIndex:    locked.CurrentStep,
-			Action:       odm_model.ApprovalActionWithdraw,
-			OperatorID:   actor.ID,
-			OperatorName: actor.Name,
-			Comment:      comment,
-			Detail:       "发起人撤回",
+			InstanceID:       locked.ID,
+			StepIndex:        locked.CurrentStep,
+			Action:           odm_model.ApprovalActionWithdraw,
+			OperatorID:       actor.ID,
+			OperatorName:     actor.Name,
+			Comment:          comment,
+			Detail:           "发起人撤回",
+			ActionRequestKey: approvalSystemEventKey(locked.ID, locked.CurrentStep, "withdraw"),
 		}); err != nil {
 			return err
 		}
@@ -430,12 +431,13 @@ func createApprovalInstance(ctx context.Context, args createApprovalInstanceArgs
 		return nil, err
 	}
 	if err := odm_model.CreateApprovalRecord(ctx, &odm_model.ApprovalRecord{
-		InstanceID:   instance.ID,
-		StepIndex:    1,
-		Action:       odm_model.ApprovalActionSubmit,
-		OperatorID:   args.initiator.ID,
-		OperatorName: args.initiator.Name,
-		Detail:       fmt.Sprintf("提交审批，共 %d 级", len(steps)),
+		InstanceID:       instance.ID,
+		StepIndex:        1,
+		Action:           odm_model.ApprovalActionSubmit,
+		OperatorID:       args.initiator.ID,
+		OperatorName:     args.initiator.Name,
+		Detail:           fmt.Sprintf("提交审批，共 %d 级", len(steps)),
+		ActionRequestKey: approvalSystemEventKey(instance.ID, 1, "submit"),
 	}); err != nil {
 		return nil, err
 	}
@@ -538,13 +540,14 @@ func DecideApprovalTask(ctx context.Context, input ApprovalDecisionInput, approv
 			return nil
 		}
 		if err := odm_model.CreateApprovalRecord(ctx, &odm_model.ApprovalRecord{
-			InstanceID:   locked.ID,
-			TaskID:       task.ID,
-			StepIndex:    task.StepIndex,
-			Action:       action,
-			OperatorID:   input.Actor.ID,
-			OperatorName: input.Actor.Name,
-			Comment:      comment,
+			InstanceID:       locked.ID,
+			TaskID:           task.ID,
+			StepIndex:        task.StepIndex,
+			Action:           action,
+			OperatorID:       input.Actor.ID,
+			OperatorName:     input.Actor.Name,
+			Comment:          comment,
+			ActionRequestKey: fmt.Sprintf("task:%d:%s", task.ID, action),
 		}); err != nil {
 			return err
 		}
@@ -591,12 +594,13 @@ func advanceApprovalInstance(ctx context.Context, instance *odm_model.ApprovalIn
 			return err
 		}
 		return odm_model.CreateApprovalRecord(ctx, &odm_model.ApprovalRecord{
-			InstanceID:   instance.ID,
-			StepIndex:    instance.CurrentStep,
-			Action:       odm_model.ApprovalActionSubmit,
-			OperatorID:   input.Actor.ID,
-			OperatorName: input.Actor.Name,
-			Detail:       fmt.Sprintf("进入第 %d 级审批", instance.CurrentStep),
+			InstanceID:       instance.ID,
+			StepIndex:        instance.CurrentStep,
+			Action:           odm_model.ApprovalActionSubmit,
+			OperatorID:       input.Actor.ID,
+			OperatorName:     input.Actor.Name,
+			Detail:           fmt.Sprintf("进入第 %d 级审批", instance.CurrentStep),
+			ActionRequestKey: approvalSystemEventKey(instance.ID, instance.CurrentStep, "enter"),
 		})
 	}
 
@@ -660,13 +664,14 @@ func adminDecideApproval(ctx context.Context, actor *user_model.User, instanceID
 			}
 		}
 		if err := odm_model.CreateApprovalRecord(ctx, &odm_model.ApprovalRecord{
-			InstanceID:   locked.ID,
-			StepIndex:    locked.CurrentStep,
-			Action:       action,
-			OperatorID:   actor.ID,
-			OperatorName: actor.Name,
-			Comment:      comment,
-			Detail:       "管理员操作",
+			InstanceID:       locked.ID,
+			StepIndex:        locked.CurrentStep,
+			Action:           action,
+			OperatorID:       actor.ID,
+			OperatorName:     actor.Name,
+			Comment:          comment,
+			Detail:           "管理员操作",
+			ActionRequestKey: approvalSystemEventKey(locked.ID, locked.CurrentStep, action),
 		}); err != nil {
 			return err
 		}

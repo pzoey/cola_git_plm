@@ -559,6 +559,7 @@ func prepareMigrationTasks() []*migration {
 		newMigration(479, "Add ODM organization share rules", v30.AddODMOrgShareRules),
 		newMigration(480, "Add ODM handover records", v30.AddODMHandoverRecords),
 		newMigration(481, "Add ODM approval submission snapshot and task kind", v30.AddODMApprovalSnapshotAndTaskKind),
+		newMigration(482, "Replace ODM approval record action key with a request key", v30.ReplaceODMApprovalRecordActionKey),
 	}
 	return preparedMigrations
 }

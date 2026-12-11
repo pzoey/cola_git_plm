@@ -7,6 +7,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"gitea.dev/models/db"
@@ -164,19 +165,30 @@ type ApprovalTask struct {
 
 func (ApprovalTask) TableName() string { return "odm_approval_task" }
 
-// ApprovalRecord is the append-only audit trail of an instance.
+// ApprovalRecord is the append-only audit trail of an instance. Each row has
+// its own request key; the old per-operator unique key is gone (v482).
 type ApprovalRecord struct {
 	ID int64 `xorm:"pk autoincr"`
 
-	InstanceID int64 `xorm:"NOT NULL DEFAULT 0 UNIQUE(approval_record_action) INDEX"`
-	TaskID     int64 `xorm:"NOT NULL DEFAULT 0 UNIQUE(approval_record_action)"`
+	InstanceID int64 `xorm:"NOT NULL DEFAULT 0 INDEX"`
+	TaskID     int64 `xorm:"NOT NULL DEFAULT 0"`
 	StepIndex  int   `xorm:"NOT NULL DEFAULT 0"`
 
-	Action       string `xorm:"VARCHAR(30) NOT NULL UNIQUE(approval_record_action)"`
-	OperatorID   int64  `xorm:"NOT NULL DEFAULT 0 UNIQUE(approval_record_action)"`
+	Action       string `xorm:"VARCHAR(30) NOT NULL"`
+	OperatorID   int64  `xorm:"NOT NULL DEFAULT 0"`
 	OperatorName string `xorm:"VARCHAR(255)"`
 	Comment      string `xorm:"VARCHAR(2000)"`
 	Detail       string `xorm:"VARCHAR(2000)"`
+
+	// ActionRequestKey makes one request or one system event a single record
+	// (APR-02). A user action carries its request id ("req:..."), a system
+	// event a key built from the instance, step and action ("inst:..."); rows
+	// written before v482 carry "legacy:<id>".
+	ActionRequestKey string `xorm:"VARCHAR(200) UNIQUE"`
+	// FromUserID and ToUserID are the source and target of a transfer or an
+	// add-sign, so loops and historical participants can be checked.
+	FromUserID int64 `xorm:"NOT NULL DEFAULT 0"`
+	ToUserID   int64 `xorm:"NOT NULL DEFAULT 0"`
 
 	CreatedAt time.Time `xorm:"created"`
 }
@@ -708,14 +720,45 @@ func CountApprovalTasksForUser(ctx context.Context, userID int64) (int64, error)
 		Count(new(ApprovalTask))
 }
 
+// approvalRecordAutoSeq keeps fallback request keys distinct inside one process.
+var approvalRecordAutoSeq atomic.Int64
+
+// CreateApprovalRecord appends one record. A caller should pass an explicit
+// ActionRequestKey; a record without one gets a unique fallback key, so it is
+// always stored but never deduplicated.
 func CreateApprovalRecord(ctx context.Context, item *ApprovalRecord) error {
 	if item == nil {
 		return fmt.Errorf("审批记录不能为空")
+	}
+	item.ActionRequestKey = strings.TrimSpace(item.ActionRequestKey)
+	if item.ActionRequestKey == "" {
+		item.ActionRequestKey = fmt.Sprintf("auto:%d:%s:%d:%d", item.InstanceID, item.Action, time.Now().UnixNano(), approvalRecordAutoSeq.Add(1))
+	}
+	if len(item.ActionRequestKey) > 200 {
+		return fmt.Errorf("审批记录请求键过长")
 	}
 	if _, err := db.GetEngine(ctx).Insert(item); err != nil {
 		return fmt.Errorf("CreateApprovalRecord: %w", err)
 	}
 	return nil
+}
+
+// GetApprovalRecordByRequestKey returns the record written for one request
+// key, or nil. A repeated request is answered from it instead of acting twice.
+func GetApprovalRecordByRequestKey(ctx context.Context, key string) (*ApprovalRecord, error) {
+	key = strings.TrimSpace(key)
+	if key == "" {
+		return nil, nil
+	}
+	item := new(ApprovalRecord)
+	has, err := db.GetEngine(ctx).Where("action_request_key = ?", key).Get(item)
+	if err != nil {
+		return nil, fmt.Errorf("查询审批记录失败: %w", err)
+	}
+	if !has {
+		return nil, nil
+	}
+	return item, nil
 }
 
 func ListApprovalRecordsByInstance(ctx context.Context, instanceID int64) ([]*ApprovalRecord, error) {

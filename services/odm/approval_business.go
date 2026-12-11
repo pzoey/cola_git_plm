@@ -125,6 +125,13 @@ func releaseApprovalSubmission(ctx context.Context, instance *odm_model.Approval
 	return nil
 }
 
+// approvalSystemEventKey is the request key of a record the flow writes by
+// itself (submit, entering a step, withdraw, an administrator step decision).
+// The instance lock plus the step make it unique.
+func approvalSystemEventKey(instanceID int64, stepIndex int, action string) string {
+	return fmt.Sprintf("inst:%d:step:%d:%s", instanceID, stepIndex, action)
+}
+
 // RunApprovalFinalizer executes the post-approval initialisation of one
 // instance. It only runs when the decision is approved and the execution has not
 // succeeded yet, so a retry can never repeat a completed step.

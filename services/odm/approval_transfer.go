@@ -144,18 +144,9 @@ func transferApprovalTasks(ctx context.Context, actor *user_model.User, fromID i
 		if onStep {
 			return nil, invalidOrg(fmt.Sprintf("接收人已是审批「%s」第 %d 级的审批人，不能转办", title, task.StepIndex))
 		}
-		// odm_approval_record is unique per instance, task, action and operator.
-		again, err := e.Where("instance_id = ? AND task_id = ? AND action = ? AND operator_id = ?",
-			task.InstanceID, task.ID, odm_model.ApprovalActionTransfer, actor.ID).Exist(new(odm_model.ApprovalRecord))
-		if err != nil {
-			return nil, err
-		}
-		if again {
-			return nil, invalidOrg(fmt.Sprintf("审批「%s」的这条任务你已转办过一次，请由其他企业管理员办理", title))
-		}
 		affected, err := e.Table(new(odm_model.ApprovalTask)).
-			Where("id = ? AND assignee_id = ? AND status = ?", task.ID, fromID, odm_model.ApprovalTaskStatusPending).
-			Update(map[string]any{"assignee_id": receiver.ID, "assignee_name": receiver.DisplayName()})
+			Where("id = ? AND assignee_id = ? AND status = ? AND assignment_version = ?", task.ID, fromID, odm_model.ApprovalTaskStatusPending, task.AssignmentVersion).
+			Update(map[string]any{"assignee_id": receiver.ID, "assignee_name": receiver.DisplayName(), "assignment_version": task.AssignmentVersion + 1})
 		if err != nil {
 			return nil, err
 		}
@@ -166,7 +157,8 @@ func transferApprovalTasks(ctx context.Context, actor *user_model.User, fromID i
 		if err := odm_model.CreateApprovalRecord(ctx, &odm_model.ApprovalRecord{
 			InstanceID: instance.ID, TaskID: task.ID, StepIndex: task.StepIndex,
 			Action: odm_model.ApprovalActionTransfer, OperatorID: actor.ID, OperatorName: actor.Name,
-			Comment: detail, Detail: detail,
+			Comment: detail, Detail: detail, FromUserID: fromID, ToUserID: receiver.ID,
+			ActionRequestKey: fmt.Sprintf("task:%d:transfer:v%d", task.ID, task.AssignmentVersion+1),
 		}); err != nil {
 			return nil, err
 		}
