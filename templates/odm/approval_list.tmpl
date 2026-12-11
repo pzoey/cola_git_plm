@@ -9,7 +9,7 @@
 			<h1 class="odm-page-head-title" id="odm-approval-list-title">我的审批</h1>
 		</div>
 		<div class="ui attached segment odm-page-head-desc">
-			<p class="odm-page-desc">待处理的审批节点，以及我发起的提交。</p>
+			<p class="odm-page-desc">待处理的审批节点（含加签意见）、我发起的提交，以及我办理过的审批。</p>
 		</div>
 
 		<h4 class="ui top attached header">
@@ -36,10 +36,11 @@
 						<td>{{.Instance.BusinessTitle}}</td>
 						<td>
 							{{if .Task.StepName}}{{.Task.StepName}}{{else}}第 {{.Task.StepIndex}} 步{{end}}
+							{{if eq .Task.TaskKind "add_sign"}}<span class="ui orange basic tiny label">加签意见</span>{{end}}
 							<div class="text grey tw-text-sm">第 {{.Task.StepIndex}} 步</div>
 						</td>
 						<td>{{DateUtils.AbsoluteShort .Instance.CreatedAt}}</td>
-						<td><a class="ui tiny primary button" href="{{AppSubUrl}}/-/approvals/{{.Instance.ID}}">处理</a></td>
+						<td><a class="ui tiny primary button" href="{{AppSubUrl}}/-/approvals/{{.Instance.ID}}?task={{.Task.ID}}">处理</a></td>
 					</tr>
 					{{else}}
 					<tr><td colspan="6" class="center aligned">暂无待处理审批。</td></tr>
@@ -85,6 +86,42 @@
 			</table>
 		</div>
 		{{template "odm/components/list_pagination" (dict "Pager" .SubmittedPager "Label" "我发起的分页")}}
+
+		<h4 class="ui top attached header" style="margin-top:24px;">我已办理{{if .HandledTotal}} <span class="ui basic label">{{.HandledTotal}}</span>{{end}}</h4>
+		<div class="ui attached segment">
+			<table class="ui very basic table">
+				<thead>
+					<tr>
+						<th style="width:80px;">审批号</th>
+						<th style="width:140px;">业务对象</th>
+						<th>标题</th>
+						<th style="width:150px;">状态</th>
+						<th style="width:150px;">最近更新</th>
+						<th style="width:80px;">操作</th>
+					</tr>
+				</thead>
+				<tbody>
+					{{range .Handled}}
+					<tr>
+						<td>#{{.Instance.ID}}</td>
+						<td>{{.ObjectName}}</td>
+						<td>{{.Instance.BusinessTitle}}</td>
+						<td>
+							{{if eq .Instance.Status "pending"}}<span class="ui blue label">审批中</span>
+							{{else if eq .Instance.Status "approved"}}<span class="ui green label">已通过</span>
+							{{else if eq .Instance.Status "returned"}}<span class="ui orange label">已退回</span>
+							{{else}}<span class="ui grey label">已取消</span>{{end}}
+						</td>
+						<td>{{DateUtils.AbsoluteShort .Instance.UpdatedAt}}</td>
+						<td><a class="ui tiny button" href="{{AppSubUrl}}/-/approvals/{{.Instance.ID}}">查看</a></td>
+					</tr>
+					{{else}}
+					<tr><td colspan="6" class="center aligned">还没有办理过审批。</td></tr>
+					{{end}}
+				</tbody>
+			</table>
+		</div>
+		{{template "odm/components/list_pagination" (dict "Pager" .HandledPager "Label" "我已办理分页")}}
 	</div>
 </main>
 

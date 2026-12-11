@@ -1,0 +1,65 @@
+{{/* 工作事项审批的补充信息（性质、来源、模板继承与跳过项），由 attachRequirementApprovalHeritage 读取。
+参数是页面根上下文：.RequirementHeritage、.Detail.BusinessURL。 */}}
+{{if .RequirementHeritage}}
+<section class="odm-approval-section" aria-label="工作事项补充信息">
+<h4>工作事项补充信息</h4>
+<div>
+	<p>
+		<strong>工作事项性质</strong>
+		{{.RequirementHeritage.NatureLabel}}
+		{{if .RequirementHeritage.DetailURL}}
+			· <a href="{{.RequirementHeritage.DetailURL}}">查看工作事项详情</a>
+		{{else if .Detail.BusinessURL}}
+			· <a href="{{.Detail.BusinessURL}}">查看工作事项详情</a>
+		{{end}}
+	</p>
+	<p><strong>标题</strong> {{if .RequirementHeritage.Title}}{{.RequirementHeritage.Title}}{{else}}—{{end}}</p>
+	{{if .RequirementHeritage.Description}}
+	<div>
+		<strong>描述</strong>
+		<div class="tw-mt-1" style="white-space:pre-wrap;">{{.RequirementHeritage.Description}}</div>
+	</div>
+	{{end}}
+	{{if .RequirementHeritage.IsChange}}
+	<p>
+		<strong>原工作事项</strong>
+		{{if and .RequirementHeritage.Source .RequirementHeritage.Source.Readable}}
+			<a href="{{.RequirementHeritage.Source.URL}}">{{if .RequirementHeritage.Source.RequirementCode}}{{.RequirementHeritage.Source.RequirementCode}} · {{end}}{{.RequirementHeritage.Source.Title}}</a>
+		{{else if .RequirementHeritage.Source}}
+			{{if .RequirementHeritage.Source.RequirementCode}}{{.RequirementHeritage.Source.RequirementCode}} · {{end}}{{.RequirementHeritage.Source.Title}}{{if .RequirementHeritage.Source.UnavailableText}}（{{.RequirementHeritage.Source.UnavailableText}}）{{end}}
+		{{else}}
+			未关联原工作事项
+		{{end}}
+	</p>
+	<p>
+		<strong>继承配置</strong>
+		行动项模板 {{if .RequirementHeritage.TemplateVersion}}v{{.RequirementHeritage.TemplateVersion}}{{else}}未保存{{end}}{{if .RequirementHeritage.TemplateName}} · {{.RequirementHeritage.TemplateName}}{{end}}
+	</p>
+	<div>
+		<strong>跳过行动项</strong>
+		{{if .RequirementHeritage.Skipped}}
+		<ul>
+		{{range .RequirementHeritage.Skipped}}
+			<li>{{if .Title}}{{.Title}}{{else}}{{.Key}}{{end}}{{if .Reason}}：{{.Reason}}{{end}}</li>
+		{{end}}
+		</ul>
+		{{else}}
+		<span class="text grey">无跳过行动项</span>
+		{{end}}
+	</div>
+	<div class="tw-mt-2">
+		<strong>本次保留项</strong>
+		{{if .RequirementHeritage.Kept}}
+		<ul>
+		{{range .RequirementHeritage.Kept}}
+			<li>{{if .Title}}{{.Title}}{{else}}{{.Key}}{{end}}</li>
+		{{end}}
+		</ul>
+		{{else}}
+		<span class="text grey">无保留行动项</span>
+		{{end}}
+	</div>
+	{{end}}
+</div>
+</section>
+{{end}}

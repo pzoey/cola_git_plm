@@ -1,0 +1,45 @@
+{{/* 通用审批头（APR-04）。参数是 approvalShellView：Eyebrow、BackURL、InstanceID、
+Title、StatusText、StatusTone、Meta、Nodes、History、HistoryOpen。
+流转记录用 <details> 展开，不需要脚本。 */}}
+<section class="odm-approval-card odm-approval-head" aria-labelledby="odm-approval-title">
+	<div class="odm-approval-eyebrow">
+		<a href="{{.BackURL}}">{{.Eyebrow}}</a><span aria-hidden="true">/</span><span>审批详情 #{{.InstanceID}}</span>
+	</div>
+	<div class="odm-approval-title">
+		<h1 id="odm-approval-title">{{.Title}}</h1>
+		<span class="odm-approval-tag is-{{.StatusTone}}">{{.StatusText}}</span>
+	</div>
+	{{if .Meta}}
+	<dl class="odm-approval-meta">
+		{{range .Meta}}<div><dt>{{.Label}}</dt><dd>{{if .Value}}{{.Value}}{{else}}—{{end}}</dd></div>{{end}}
+	</dl>
+	{{end}}
+	<ol class="odm-approval-nodes" aria-label="审批流程">
+		{{range $i, $node := .Nodes}}
+		<li class="odm-approval-node is-{{$node.State}}"{{if eq $node.State "current"}} aria-current="step"{{end}}>
+			<span class="odm-approval-node-dot" aria-hidden="true">{{if eq $node.State "done"}}✓{{else if eq $node.State "stopped"}}!{{else}}{{$i}}{{end}}</span>
+			<span class="odm-approval-node-body">
+				<span class="odm-approval-node-title">{{$node.Title}}</span>
+				{{if $node.People}}<span class="odm-approval-node-people">{{$node.People}}</span>{{end}}
+				<span class="odm-approval-node-state">{{$node.StateText}}</span>
+			</span>
+		</li>
+		{{end}}
+	</ol>
+	<details class="odm-approval-history"{{if .HistoryOpen}} open{{end}}>
+		<summary>流转记录（{{len .History}}）</summary>
+		<ol class="odm-approval-history-list">
+			{{range .History}}
+			<li>
+				<span class="odm-approval-history-time">{{.Time}}</span>
+				<span class="odm-approval-history-text">
+					<strong>{{.ActionText}}</strong>{{if .Operator}} · {{.Operator}}{{end}}{{if .Detail}} · {{.Detail}}{{end}}
+					{{if .Comment}}<p>{{.Comment}}</p>{{end}}
+				</span>
+			</li>
+			{{else}}
+			<li><span class="odm-approval-history-time">—</span><span class="odm-approval-history-text">暂无流转记录。</span></li>
+			{{end}}
+		</ol>
+	</details>
+</section>

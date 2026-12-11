@@ -30,8 +30,7 @@ const (
 // approvalTaskView decorates one task with the display fields of the page.
 type approvalTaskView struct {
 	Task *odm_model.ApprovalTask
-	// Mine marks a pending task of the current user, so the page only renders
-	// the decision buttons the request is allowed to use.
+	// Mine marks a pending task of the current user.
 	Mine bool
 	// DecidedAtText is preformatted so the template never formats a pointer.
 	DecidedAtText string
@@ -59,12 +58,10 @@ type approvalInstanceView struct {
 	Steps       []odm_service.ApprovalStepSnapshot
 	Tasks       []approvalTaskView
 	Records     []*odm_model.ApprovalRecord
-	CanDecide   bool
-	CanReturn   bool
 }
 
 // loadApprovalInstanceDetail assembles the instance, its frozen steps, tasks
-// and audit records. The caller decides whether CanDecide is set.
+// and audit records. The action area is built by approvalShellActions.
 func loadApprovalInstanceDetail(ctx *context.Context, instance *odm_model.ApprovalInstance, doerID int64) (*approvalInstanceView, error) {
 	steps, err := odm_service.DecodeApprovalSnapshot(instance.ApproverSnapshot)
 	if err != nil {
@@ -102,12 +99,7 @@ func loadApprovalInstanceDetail(ctx *context.Context, instance *odm_model.Approv
 			decidedAt = task.DecidedAt.Format("2006-01-02 15:04")
 		}
 		view.Tasks = append(view.Tasks, approvalTaskView{Task: task, Mine: mine, DecidedAtText: decidedAt})
-		if mine {
-			view.CanDecide = true
-			view.CanReturn = true
-		}
 	}
-	ctx.Data["RecordRows"], ctx.Data["RecordPager"] = paginateList(ctx, "approval_detail", "record_page", view.Records)
 	return view, nil
 }
 
@@ -163,6 +155,14 @@ func MyApprovalList(ctx *context.Context) {
 		ctx.ServerErrorAuto(err)
 		return
 	}
+	// 「已办理」: instances the user approved, returned, gave an add-sign
+	// opinion on or transferred away; read only.
+	handledPage := listPageNum(ctx, "handled_page")
+	handled, handledTotal, err := odm_model.ListApprovalInstancesHandledBy(ctx, ctx.Doer.ID, handledPage, pageSize)
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
 
 	taskViews := make([]myApprovalTaskRow, 0, len(tasks))
 	objectNames := odm_service.ApprovalObjectNameMap()
@@ -183,7 +183,15 @@ func MyApprovalList(ctx *context.Context) {
 		submittedRows = append(submittedRows, myApprovalInstanceRow{Instance: item, ObjectName: name})
 	}
 
+	handledRows := make([]myApprovalInstanceRow, 0, len(handled))
+	for _, item := range handled {
+		handledRows = append(handledRows, myApprovalInstanceRow{Instance: item, ObjectName: approvalObjectName(item.BusinessType)})
+	}
+
 	ctx.Data["PendingPager"] = newListPager(ctx, "my_approval", "pending_page", pendingTotal, pendingPage, pageSize)
+	ctx.Data["HandledPager"] = newListPager(ctx, "my_approval", "handled_page", handledTotal, handledPage, pageSize)
+	ctx.Data["Handled"] = handledRows
+	ctx.Data["HandledTotal"] = handledTotal
 	ctx.Data["SubmittedPager"] = newListPager(ctx, "my_approval", "page", total, page, pageSize)
 
 	ctx.Data["Title"] = "我的审批"
@@ -196,7 +204,9 @@ func MyApprovalList(ctx *context.Context) {
 }
 
 // MyApprovalDetail renders one instance for its initiator or one of its
-// approvers. Any other user gets a 404 so the page does not leak titles.
+// participants. Any other user gets a 404 so the page does not leak titles.
+// The action area acts on the current user's open task of the current step,
+// or on ?task=<id> when it names one of the user's own tasks.
 func MyApprovalDetail(ctx *context.Context) {
 	instance, err := odm_service.GetApprovalInstanceForUser(ctx, ctx.Doer, ctx.PathParamInt64("id"))
 	if err != nil {
@@ -208,6 +218,37 @@ func MyApprovalDetail(ctx *context.Context) {
 		ctx.ServerErrorAuto(err)
 		return
 	}
+	if !attachRequirementApprovalHeritage(ctx, view, instance) {
+		return
+	}
+
+	tasks := make([]*odm_model.ApprovalTask, 0, len(view.Tasks))
+	for _, row := range view.Tasks {
+		tasks = append(tasks, row.Task)
+	}
+	var task *odm_model.ApprovalTask
+	if wanted := ctx.FormInt64("task"); wanted > 0 {
+		for _, item := range tasks {
+			if item.ID == wanted && item.AssigneeID == ctx.Doer.ID {
+				task = item
+				break
+			}
+		}
+	}
+	if task == nil {
+		task = odm_service.ApprovalCurrentTaskOf(instance, tasks, ctx.Doer.ID)
+	}
+	shell := buildApprovalShell(ctx, view, false)
+	fillApprovalShellActions(shell, instance, task, ctx.Doer.ID)
+	actions := &shell.Actions
+	if instance.InitiatedBy == ctx.Doer.ID {
+		actions.CanResubmit = instance.Status == odm_model.ApprovalInstanceStatusReturned || instance.Status == odm_model.ApprovalInstanceStatusCancelled
+		actions.Withdrawn = instance.Status == odm_model.ApprovalInstanceStatusCancelled
+		actions.ResubmitURL = fmt.Sprintf("%s/-/approvals/%d/resubmit", setting.AppSubURL, instance.ID)
+		actions.CanWithdraw = instance.Status == odm_model.ApprovalInstanceStatusPending
+		actions.WithdrawURL = fmt.Sprintf("%s/-/approvals/%d/withdraw", setting.AppSubURL, instance.ID)
+		actions.Any = actions.Any || actions.CanResubmit || actions.CanWithdraw
+	}
 
 	ctx.Data["Title"] = "审批详情"
 	ctx.Data["PageIsODMApprovals"] = true
@@ -215,18 +256,7 @@ func MyApprovalDetail(ctx *context.Context) {
 	ctx.Data["Detail"] = view
 	ctx.Data["AdminView"] = false
 	ctx.Data["ObjectName"] = approvalObjectName(instance.BusinessType)
-	ctx.Data["CanResubmit"] = (instance.Status == odm_model.ApprovalInstanceStatusReturned || instance.Status == odm_model.ApprovalInstanceStatusCancelled) && instance.InitiatedBy == ctx.Doer.ID
-	ctx.Data["CanWithdraw"] = instance.Status == odm_model.ApprovalInstanceStatusPending && instance.InitiatedBy == ctx.Doer.ID
-	ctx.Data["TraceID"] = odm_service.NewApprovalTraceID()
-	if !attachRequirementApprovalHeritage(ctx, view, instance) {
-		return
-	}
-	for _, row := range view.Tasks {
-		if row.Mine {
-			ctx.Data["MyTaskID"] = row.Task.ID
-			break
-		}
-	}
+	ctx.Data["ApprovalShell"] = shell
 	ctx.HTML(http.StatusOK, tplMyApprovalDetail)
 }
 
@@ -390,8 +420,25 @@ func AdminApprovalDetail(ctx *context.Context) {
 		ctx.ServerErrorAuto(err)
 		return
 	}
-	view.CanDecide = instance.Status == odm_model.ApprovalInstanceStatusPending
-	view.CanReturn = view.CanDecide
+	if !attachRequirementApprovalHeritage(ctx, view, instance) {
+		return
+	}
+	shell := buildApprovalShell(ctx, view, true)
+	if instance.Status == odm_model.ApprovalInstanceStatusPending {
+		// The administrator override decides the whole current step; it never
+		// transfers or adds a signer.
+		shell.Actions = approvalShellActions{
+			Any: true, Admin: true, Approve: true, Return: true,
+			CurrentNode:    fmt.Sprintf("第 %d 级", instance.CurrentStep),
+			FormAction:     fmt.Sprintf("%s/-/admin/odm/approvals/%d/decide", setting.AppSubURL, instance.ID),
+			TraceID:        odm_service.NewApprovalTraceID(),
+			ApproveLabel:   "管理员通过",
+			ReturnLabel:    "管理员退回",
+			ApproveConfirm: "确认以管理员身份通过当前节点？当前节点的全部待办（含加签）会关闭。",
+			ReturnConfirm:  "确认以管理员身份退回？本轮审批立即结束。",
+			Notice:         "管理员通过会关闭当前节点的全部待办并进入下一节点；若已是最后节点，则整单审批通过。管理员退回会立即结束本轮审批。操作均留痕。",
+		}
+	}
 
 	ctx.Data["Title"] = "审批详情"
 	ctx.Data["PageIsAdminODMApprovals"] = true
@@ -399,10 +446,7 @@ func AdminApprovalDetail(ctx *context.Context) {
 	ctx.Data["Detail"] = view
 	ctx.Data["AdminView"] = true
 	ctx.Data["ObjectName"] = approvalObjectName(instance.BusinessType)
-	ctx.Data["TraceID"] = odm_service.NewApprovalTraceID()
-	if !attachRequirementApprovalHeritage(ctx, view, instance) {
-		return
-	}
+	ctx.Data["ApprovalShell"] = shell
 	ctx.HTML(http.StatusOK, tplMyApprovalDetail)
 }
 

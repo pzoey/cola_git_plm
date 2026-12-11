@@ -1,270 +1,42 @@
 {{template "base/head" .}}
 {{template "odm/components/page_header" .}}
-{{template "odm/components/detail_shell_style" .}}
+{{template "odm/components/approval_shell_style" .}}
 
-<main class="page-content odm-page odm-standard-detail" aria-labelledby="odm-approval-detail-title">
-	<div class="ui container" >
+{{/* 通用审批三段式（APR-04）：审批头（状态、节点、流转记录）→ 只读送审单据 → 底部审批操作。
+页面只读，不提供业务编辑入口；按钮只按 ApprovalShell.Actions 渲染。 */}}
+{{$shell := .ApprovalShell}}
+<main class="page-content odm-page odm-approval-page" aria-labelledby="odm-approval-title">
+	<div class="ui container odm-approval-shell">
 		{{template "base/alert" .}}
 
-<div class="odm-detail-top">
-		<div class="ui top attached header flex-left-right odm-page-head">
-			<h1 class="odm-page-head-title" id="odm-approval-detail-title">{{.Instance.BusinessTitle}}</h1>
-			<div class="odm-page-head-actions">
-				{{if .AdminView}}
-					<a class="odm-project-back-link" href="{{AppSubUrl}}/-/admin/odm/approvals">{{svg "octicon-arrow-left"}} 返回审批管理</a>
-				{{else}}
-					<a class="odm-project-back-link" href="{{AppSubUrl}}/-/approvals">{{svg "octicon-arrow-left"}} 返回我的审批</a>
-				{{end}}
-			</div>
-		</div>
-		<div class="ui attached segment odm-page-head-desc">
-			<p class="odm-page-desc">{{.ObjectName}} · 审批号 #{{.Instance.ID}} · 流程 v{{.Instance.DefinitionVersion}}</p>
-		</div>
+		{{template "odm/components/approval_header" $shell}}
 
-		<div class="ui segment">
-			<div class="ui four statistics">
-				<div class="statistic">
-					<div class="value">{{if eq .Instance.Status "pending"}}审批中{{else if eq .Instance.Status "approved"}}已通过{{else if eq .Instance.Status "returned"}}已退回{{else}}已取消{{end}}</div>
-					<div class="label">审批状态</div>
-				</div>
-				<div class="statistic">
-					<div class="value">{{.Instance.CurrentStep}}</div>
-					<div class="label">当前节点</div>
-				</div>
-				<div class="statistic">
-					<div class="value">{{DateUtils.AbsoluteShort .Instance.CreatedAt}}</div>
-					<div class="label">提交时间</div>
-				</div>
-				<div class="statistic">
-					<div class="value">{{if eq .Instance.ExecutionStatus "succeeded"}}成功{{else if eq .Instance.ExecutionStatus "failed"}}失败{{else if eq .Instance.ExecutionStatus "running"}}执行中{{else}}待执行{{end}}</div>
-					<div class="label">业务生效</div>
-				</div>
+		<section class="odm-approval-card" aria-labelledby="odm-approval-doc-title">
+			<div class="odm-approval-doc-top">
+				<h2 id="odm-approval-doc-title">送审单据</h2>
+				<span class="odm-approval-readonly">{{svg "octicon-lock" 14}} 只读，审批中不能修改</span>
 			</div>
-			{{if .Instance.ExecutionError}}
+			<div class="odm-approval-doc-main">
+				<div class="odm-approval-doc-head">
+					<h3>{{$shell.Title}}</h3>
+					<span>{{.ObjectName}} · 审批号 #{{.Instance.ID}}</span>
+					{{if $shell.BusinessURL}}<a href="{{$shell.BusinessURL}}">查看业务详情</a>{{end}}
+				</div>
+				{{if .Instance.ExecutionError}}
 				<div class="ui warning message">
 					<div class="header">审批已通过，但业务生效失败</div>
-					<pre style="white-space:pre-wrap;">{{.Instance.ExecutionError}}</pre>
-					<div class="text grey tw-text-sm">可由管理员重试生效，审批结论不受影响。</div>
+					<pre class="odm-approval-pre">{{.Instance.ExecutionError}}</pre>
+					<div class="odm-approval-hint">可由管理员重试生效，审批结论不受影响。</div>
 				</div>
-			{{end}}
-		</div>
-</div>
-<div class="odm-layout odm-detail-grid">
-<div class="odm-layout-main" data-odm-detail-tabs>
-<nav class="ui top attached tabular menu stackable odm-tab-menu" data-odm-detail-tablist aria-label="详情导航">
-<a class="item" href="#approval-profile">详细资料</a>
-<a class="item" href="#approval-steps">审批节点</a>
-<a class="item" href="#approval-records">审批记录</a>
-</nav>
-<div id="approval-profile" class="odm-detail-pane ui bottom attached segment" data-odm-detail-panel>
-<h2 class="odm-panel-title">审批资料</h2>
-	<p>{{.ObjectName}} · 审批号 #{{.Instance.ID}} · 流程 v{{.Instance.DefinitionVersion}}</p>
-	{{if .Detail.BusinessURL}}<p><a href="{{.Detail.BusinessURL}}">查看业务详情</a></p>{{end}}
-		{{if .RequirementHeritage}}
-		<h4 class="ui top attached header">工作事项摘要</h4>
-		<div class="ui attached segment">
-			<p>
-				<strong>工作事项性质</strong>
-				{{.RequirementHeritage.NatureLabel}}
-				{{if .RequirementHeritage.DetailURL}}
-					· <a href="{{.RequirementHeritage.DetailURL}}">查看工作事项详情</a>
-				{{else if .Detail.BusinessURL}}
-					· <a href="{{.Detail.BusinessURL}}">查看工作事项详情</a>
 				{{end}}
-			</p>
-			<p><strong>标题</strong> {{if .RequirementHeritage.Title}}{{.RequirementHeritage.Title}}{{else}}—{{end}}</p>
-			{{if .RequirementHeritage.Description}}
-			<div>
-				<strong>描述</strong>
-				<div class="tw-mt-1" style="white-space:pre-wrap;">{{.RequirementHeritage.Description}}</div>
+				{{template "odm/approval/requirement_heritage" .}}
 			</div>
-			{{end}}
-			{{if .RequirementHeritage.IsChange}}
-			<p>
-				<strong>原工作事项</strong>
-				{{if and .RequirementHeritage.Source .RequirementHeritage.Source.Readable}}
-					<a href="{{.RequirementHeritage.Source.URL}}">{{if .RequirementHeritage.Source.RequirementCode}}{{.RequirementHeritage.Source.RequirementCode}} · {{end}}{{.RequirementHeritage.Source.Title}}</a>
-				{{else if .RequirementHeritage.Source}}
-					{{if .RequirementHeritage.Source.RequirementCode}}{{.RequirementHeritage.Source.RequirementCode}} · {{end}}{{.RequirementHeritage.Source.Title}}{{if .RequirementHeritage.Source.UnavailableText}}（{{.RequirementHeritage.Source.UnavailableText}}）{{end}}
-				{{else}}
-					未关联原工作事项
-				{{end}}
-			</p>
-			<p>
-				<strong>继承配置</strong>
-				行动项模板 {{if .RequirementHeritage.TemplateVersion}}v{{.RequirementHeritage.TemplateVersion}}{{else}}未保存{{end}}{{if .RequirementHeritage.TemplateName}} · {{.RequirementHeritage.TemplateName}}{{end}}
-			</p>
-			<div>
-				<strong>跳过行动项</strong>
-				{{if .RequirementHeritage.Skipped}}
-				<ul>
-				{{range .RequirementHeritage.Skipped}}
-					<li>{{if .Title}}{{.Title}}{{else}}{{.Key}}{{end}}{{if .Reason}}：{{.Reason}}{{end}}</li>
-				{{end}}
-				</ul>
-				{{else}}
-				<span class="text grey">无跳过行动项</span>
-				{{end}}
-			</div>
-			<div class="tw-mt-2">
-				<strong>本次保留项</strong>
-				{{if .RequirementHeritage.Kept}}
-				<ul>
-				{{range .RequirementHeritage.Kept}}
-					<li>{{if .Title}}{{.Title}}{{else}}{{.Key}}{{end}}</li>
-				{{end}}
-				</ul>
-				{{else}}
-				<span class="text grey">无保留行动项</span>
-				{{end}}
-			</div>
-			{{end}}
-		</div>
+		</section>
+
+		{{if $shell.Actions.Any}}
+		{{template "odm/components/approval_actions" (dict "Actions" $shell.Actions "Csrf" .CsrfTokenHtml)}}
 		{{end}}
-</div>
-<div id="approval-steps" class="odm-detail-pane ui bottom attached segment" data-odm-detail-panel>
-		<h4 class="ui top attached header">审批节点</h4>
-		<div class="ui attached segment">
-			{{range .Detail.Steps}}
-			<div style="margin-bottom:16px;">
-				<strong>第 {{.StepIndex}} 步</strong>
-				{{if .StepName}}· {{.StepName}}{{end}}
-				<div class="text grey tw-text-sm">
-					审批人：
-					{{range $i, $a := .Assignees}}{{if $i}}、{{end}}{{$a.UserName}}{{else}}（未解析）{{end}}
-				</div>
-				<table class="ui very basic compact table" style="margin-top:8px;">
-					<thead>
-						<tr>
-							<th style="width:180px;">审批人</th>
-							<th style="width:110px;">结果</th>
-							<th>意见</th>
-							<th style="width:150px;">处理时间</th>
-						</tr>
-					</thead>
-					<tbody>
-						{{$step := .}}
-						{{range $.Detail.Tasks}}
-							{{if eq .Task.StepIndex $step.StepIndex}}
-							<tr>
-								<td>{{.Task.AssigneeName}}</td>
-								<td>
-									{{if eq .Task.Status "pending"}}<span class="ui grey label">待处理</span>
-									{{else if eq .Task.Status "approved"}}<span class="ui green label">已通过</span>
-									{{else}}<span class="ui orange label">已退回</span>{{end}}
-								</td>
-								<td>{{.Task.Comment}}</td>
-						<td>{{if .DecidedAtText}}{{.DecidedAtText}}{{else}}—{{end}}</td>
-							</tr>
-							{{end}}
-						{{end}}
-					</tbody>
-				</table>
-			</div>
-			{{else}}
-			<p class="text grey">该审批没有可读的节点快照。</p>
-			{{end}}
-		</div>
-</div>
-<div id="approval-records" class="odm-detail-pane ui bottom attached segment" data-odm-detail-panel>
-		<h4 class="ui top attached header" style="margin-top:24px;">审批记录</h4>
-		<div class="ui attached segment">
-			<table class="ui very basic table">
-				<thead>
-					<tr>
-						<th style="width:150px;">操作</th>
-						<th style="width:160px;">操作人</th>
-						<th>说明</th>
-						<th style="width:160px;">时间</th>
-					</tr>
-				</thead>
-				<tbody>
-					{{range .RecordRows}}
-					<tr>
-						<td>
-							{{if eq .Action "submit"}}提交
-							{{else if eq .Action "approve"}}通过
-							{{else if eq .Action "return"}}退回
-							{{else if eq .Action "admin_approve"}}管理员通过
-							{{else if eq .Action "admin_return"}}管理员退回
-							{{else if eq .Action "notify_failed"}}通知失败
-							{{else if eq .Action "withdraw"}}撤回
-							{{else if eq .Action "transfer"}}转办
-							{{else}}{{.Action}}{{end}}
-						</td>
-						<td>{{if .OperatorName}}{{.OperatorName}}{{else}}—{{end}}</td>
-						<td>{{.Comment}}</td>
-						<td>{{DateUtils.AbsoluteShort .CreatedAt}}</td>
-					</tr>
-					{{else}}
-					<tr><td colspan="4" class="center aligned">暂无记录。</td></tr>
-					{{end}}
-				</tbody>
-			</table>
-			{{template "odm/components/list_pagination" (dict "Pager" .RecordPager "Label" "审批记录分页")}}
-		</div>
-</div>
-</div>
-<aside class="odm-layout-side" aria-label="相关业务">
-		{{if .ApprovalProjectTeamPeople}}
-		<h4 class="ui top attached header">机会点团队人员</h4>
-		<div class="ui attached segment">
-			<ul class="ui list">
-				{{range .ApprovalProjectTeamPeople}}<li>{{.Name}}{{if .IsOwner}}（机会点负责人）{{end}}</li>{{end}}
-			</ul>
-		</div>
-		{{end}}
-		{{if .Detail.CanDecide}}
-		<h4 class="ui top attached header">处理</h4>
-		<div class="ui attached segment">
-			<form class="ui form" method="post"
-				action="{{if .AdminView}}{{AppSubUrl}}/-/admin/odm/approvals/{{.Instance.ID}}/decide{{else}}{{AppSubUrl}}/-/approvals/tasks/{{.MyTaskID}}/decide{{end}}">
-				{{.CsrfTokenHtml}}
-				<input type="hidden" name="trace_id" value="{{.TraceID}}">
-				<div class="field">
-					<label>审批意见</label>
-					<textarea name="comment" rows="3" maxlength="500" placeholder="退回时请说明需要修改的内容，必填"></textarea>
-				</div>
-				<div class="flex-text-block">
-					<button class="ui primary button" type="submit" name="action" value="approve">通过</button>
-					<button class="ui orange button" type="submit" name="action" value="return">退回</button>
-				</div>
-				{{if .AdminView}}
-				<div class="ui warning message" style="margin-top:12px;">
-					管理员通过会关闭当前节点的全部待办并进入下一节点；若已是最后节点，则整单审批通过。管理员退回会立即结束本轮审批。操作均留痕。
-				</div>
-				{{end}}
-			</form>
-		</div>
-		{{else if .CanResubmit}}
-		<h4 class="ui top attached header">重新提交</h4>
-		<div class="ui attached segment">
-			<div class="text grey" style="margin-bottom:12px;">该审批已被{{if eq .Instance.Status "cancelled"}}撤回{{else}}退回{{end}}。修改业务数据后可重新提交，新审批会关联本次记录。</div>
-			<form class="ui form" method="post" action="{{AppSubUrl}}/-/approvals/{{.Instance.ID}}/resubmit">
-				{{.CsrfTokenHtml}}
-				<input type="hidden" name="submit_token" value="{{.TraceID}}">
-				<button class="ui primary button" type="submit">重新提交审批</button>
-			</form>
-		</div>
-		{{end}}
-		{{if and .CanWithdraw (not .AdminView)}}
-		<h4 class="ui top attached header">撤回</h4>
-		<div class="ui attached segment">
-			<div class="text grey" style="margin-bottom:12px;">撤回后本轮审批结束，业务记录仍未生效，审批人待办会关闭。修改后可重新提交，形成新的审批轮次。</div>
-			<form class="ui form" method="post" action="{{AppSubUrl}}/-/approvals/{{.Instance.ID}}/withdraw">
-				{{.CsrfTokenHtml}}
-				<div class="field">
-					<label>撤回说明（选填）</label>
-					<textarea name="comment" rows="2" maxlength="500" placeholder="可选，说明撤回原因"></textarea>
-				</div>
-				<button class="ui button" type="submit" data-odm-confirm="确认撤回本次审批？撤回后可修改业务数据并重新提交。">撤回审批</button>
-			</form>
-		</div>
-		{{end}}
-</aside>
-</div>
 	</div>
 </main>
 
-{{template "odm/components/detail_local_tabs" .}}
 {{template "base/footer" .}}

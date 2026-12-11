@@ -1,0 +1,93 @@
+{{/* 通用审批操作区（APR-04），吸附在页面底部。参数：Actions（approvalShellActions）、Csrf。
+按钮只按服务端给出的 allowed_actions 渲染：同意 / 退回（加签人看到的是「同意意见」/「不同意」）、
+转办、加签；退回、转办、加签必须填写原因，同意选填，上限 500 字。
+转办与加签各自一张表单，放在 <details> 里，人员用 odm/components/person_picker_dialog 单选。
+每张表单带 request_id 与 assignment_version，重复提交只生效一次，页面过期会提示刷新。 */}}
+{{$a := .Actions}}
+{{$csrf := .Csrf}}
+<section class="odm-approval-footer" aria-label="审批操作">
+	<div class="odm-approval-foot-top">
+		<h3>审批操作</h3>
+		{{if $a.CurrentNode}}<small>当前节点：{{$a.CurrentNode}}</small>{{end}}
+	</div>
+	{{if $a.Notice}}<p class="odm-approval-notice">{{$a.Notice}}</p>{{end}}
+	{{if or $a.Approve $a.Return}}
+	<form class="ui form odm-approval-action-row" method="post" action="{{$a.FormAction}}">
+		{{$csrf}}
+		<input type="hidden" name="trace_id" value="{{$a.TraceID}}">
+		{{if not $a.Admin}}
+		<input type="hidden" name="request_id" value="{{$a.RequestID}}-decide">
+		<input type="hidden" name="assignment_version" value="{{$a.Version}}">
+		{{end}}
+		<div class="field odm-approval-opinion">
+			<label for="odm-approval-opinion">{{if $a.AddSignTask}}加签意见{{else}}审批意见{{end}}</label>
+			<textarea id="odm-approval-opinion" name="comment" rows="3" maxlength="500" required placeholder="{{if $a.Admin}}管理员操作须填写说明{{else if $a.AddSignTask}}同意时选填，不同意时必填{{else}}同意时选填，退回时必填{{end}}"></textarea>
+			<div class="odm-approval-hint">{{if $a.AddSignTask}}你的意见会交回原审批人，由其决定同意或退回。{{else}}如需修改业务单据，请退回申请人。{{end}}最多 500 字。</div>
+		</div>
+		<div class="odm-approval-buttons">
+			{{if $a.Return}}<button class="ui red button" type="submit" name="action" value="return" data-odm-confirm="{{$a.ReturnConfirm}}">{{$a.ReturnLabel}}</button>{{end}}
+			{{if $a.Approve}}<button class="ui primary button" type="submit" name="action" value="approve"{{if not $a.Admin}} formnovalidate{{end}} data-odm-confirm="{{$a.ApproveConfirm}}">{{$a.ApproveLabel}}</button>{{end}}
+		</div>
+	</form>
+	{{end}}
+	{{if $a.Transfer}}
+	<details class="odm-approval-more">
+		<summary>转办给其他人</summary>
+		<form class="ui form" method="post" action="{{$a.FormAction}}">
+			{{$csrf}}
+			<input type="hidden" name="action" value="transfer">
+			<input type="hidden" name="trace_id" value="{{$a.TraceID}}">
+			<input type="hidden" name="request_id" value="{{$a.RequestID}}-transfer">
+			<input type="hidden" name="assignment_version" value="{{$a.Version}}">
+			<p class="odm-approval-hint">转办后任务交给接收人，你不再处理本级。角色节点只能转给持有该角色的人；不能转回曾经转出该任务的人。</p>
+			{{template "odm/components/person_picker_dialog" (dict "ID" "odm-approval-transfer" "Title" "选择转办接收人" "Label" "接收人" "FieldName" "target_user_id" "Single" true "Required" true)}}
+			<div class="field">
+				<label for="odm-approval-transfer-reason">转办原因</label>
+				<textarea id="odm-approval-transfer-reason" name="comment" rows="2" maxlength="500" required placeholder="必填，最多 500 字"></textarea>
+			</div>
+			<button class="ui button" type="submit" data-odm-confirm="确认把本级审批转办给所选人员？">确认转办</button>
+		</form>
+	</details>
+	{{end}}
+	{{if $a.AddSign}}
+	<details class="odm-approval-more">
+		<summary>加签征求意见</summary>
+		<form class="ui form" method="post" action="{{$a.FormAction}}">
+			{{$csrf}}
+			<input type="hidden" name="action" value="add_sign">
+			<input type="hidden" name="trace_id" value="{{$a.TraceID}}">
+			<input type="hidden" name="request_id" value="{{$a.RequestID}}-add-sign">
+			<input type="hidden" name="assignment_version" value="{{$a.Version}}">
+			<p class="odm-approval-hint">加签人给出同意或不同意的意见后，任务回到你这里，仍由你决定同意或退回。一次只能加签一人，加签人不能再转办或加签。</p>
+			{{template "odm/components/person_picker_dialog" (dict "ID" "odm-approval-add-sign" "Title" "选择加签人" "Label" "加签人" "FieldName" "target_user_id" "Single" true "Required" true)}}
+			<div class="field">
+				<label for="odm-approval-add-sign-reason">加签原因</label>
+				<textarea id="odm-approval-add-sign-reason" name="comment" rows="2" maxlength="500" required placeholder="必填，最多 500 字"></textarea>
+			</div>
+			<button class="ui button" type="submit" data-odm-confirm="确认请所选人员给出加签意见？等待期间本任务暂停。">确认加签</button>
+		</form>
+	</details>
+	{{end}}
+	{{if $a.CanResubmit}}
+	<form class="ui form odm-approval-more" method="post" action="{{$a.ResubmitURL}}">
+		{{$csrf}}
+		<input type="hidden" name="submit_token" value="{{$a.TraceID}}">
+		<p class="odm-approval-hint">该审批已被{{if $a.Withdrawn}}撤回{{else}}退回{{end}}。修改业务数据后可重新提交，新审批会关联本次记录并重新冻结送审快照。</p>
+		<button class="ui primary button" type="submit">重新提交审批</button>
+	</form>
+	{{end}}
+	{{if $a.CanWithdraw}}
+	<details class="odm-approval-more">
+		<summary>撤回本次审批</summary>
+		<form class="ui form" method="post" action="{{$a.WithdrawURL}}">
+			{{$csrf}}
+			<p class="odm-approval-hint">撤回后本轮审批结束，业务记录仍未生效，全部待办（含加签）会关闭。修改后可重新提交。</p>
+			<div class="field">
+				<label for="odm-approval-withdraw-reason">撤回说明（选填）</label>
+				<textarea id="odm-approval-withdraw-reason" name="comment" rows="2" maxlength="500" placeholder="可选，最多 500 字"></textarea>
+			</div>
+			<button class="ui button" type="submit" data-odm-confirm="确认撤回本次审批？撤回后可修改业务数据并重新提交。">撤回审批</button>
+		</form>
+	</details>
+	{{end}}
+</section>

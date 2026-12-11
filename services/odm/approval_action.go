@@ -536,3 +536,44 @@ func (a *approvalTaskAction) answerAddSign(ctx context.Context, agree bool) erro
 	detail := fmt.Sprintf("加签意见：%s，已交回 %s 继续审批", verdict, parent.AssigneeName)
 	return a.record(ctx, action, detail, a.actor.ID, parent.AssigneeID)
 }
+
+// ApprovalAllowedActions lists what one account may do on one task right now
+// (allowed_actions). The page renders only these buttons; ExecuteApprovalAction
+// checks the same rules again under the lock.
+func ApprovalAllowedActions(instance *odm_model.ApprovalInstance, task *odm_model.ApprovalTask, actorID int64) []string {
+	if instance == nil || task == nil || actorID <= 0 || task.AssigneeID != actorID {
+		return nil
+	}
+	if instance.Status != odm_model.ApprovalInstanceStatusPending || instance.CurrentStep != task.StepIndex ||
+		task.InstanceID != instance.ID || task.Status != odm_model.ApprovalTaskStatusPending {
+		return nil
+	}
+	if task.TaskKind == odm_model.ApprovalTaskKindAddSign {
+		return []string{ApprovalUserActionApprove, ApprovalUserActionReturn}
+	}
+	return []string{ApprovalUserActionApprove, ApprovalUserActionReturn, ApprovalUserActionTransfer, ApprovalUserActionAddSign}
+}
+
+// ApprovalCurrentTaskOf picks the task of one account the detail page acts on:
+// its open task of the current step, a pending one before one waiting for an
+// add-sign opinion. It returns nil when the account has nothing open.
+func ApprovalCurrentTaskOf(instance *odm_model.ApprovalInstance, tasks []*odm_model.ApprovalTask, actorID int64) *odm_model.ApprovalTask {
+	if instance == nil || actorID <= 0 || instance.Status != odm_model.ApprovalInstanceStatusPending {
+		return nil
+	}
+	var waiting *odm_model.ApprovalTask
+	for _, task := range tasks {
+		if task.AssigneeID != actorID || task.StepIndex != instance.CurrentStep {
+			continue
+		}
+		switch task.Status {
+		case odm_model.ApprovalTaskStatusPending:
+			return task
+		case odm_model.ApprovalTaskStatusWaitingAddSign:
+			if waiting == nil {
+				waiting = task
+			}
+		}
+	}
+	return waiting
+}
