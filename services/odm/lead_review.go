@@ -1,0 +1,465 @@
+// Copyright 2026 The Gitea Authors. All rights reserved.
+// SPDX-License-Identifier: MIT
+
+package odm
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+
+	"gitea.dev/models/db"
+	odm_model "gitea.dev/models/odm"
+	user_model "gitea.dev/models/user"
+)
+
+// T34 lead review. Submitting a lead draft writes the lead and its initial
+// work items (all unapproved) and starts one code-generated approval
+// instance of the generic engine: step 1 「团队确认」 (acknowledge, every
+// person of the opportunity team), step 2 「负责人审批」 (approve, the
+// opportunity owner). There is no flow definition and no separate review
+// table.
+
+const (
+	leadReviewStepAcknowledge = "团队确认"
+	leadReviewStepApprove     = "负责人审批"
+)
+
+// LeadReviewSubmitResult is the outcome of a submitted draft.
+type LeadReviewSubmitResult struct {
+	LeadID     int64
+	InstanceID int64
+}
+
+// leadReviewRoster is the frozen team of one submission.
+type leadReviewRoster struct {
+	Members []ApprovalAssignee
+	Owner   ApprovalAssignee
+}
+
+// buildLeadReviewRoster reads the opportunity team and refuses people who
+// cannot act; nobody is skipped automatically.
+func buildLeadReviewRoster(ctx context.Context, project *odm_model.Project) (*leadReviewRoster, error) {
+	if project == nil || project.OwnerID <= 0 {
+		return nil, errors.New("机会点没有有效负责人，不能提交线索评审")
+	}
+	people, err := ListProjectTeamPeople(ctx, project, false)
+	if err != nil {
+		return nil, err
+	}
+	roster := &leadReviewRoster{}
+	blocked := make([]string, 0)
+	seen := map[int64]bool{}
+	for _, person := range people {
+		if seen[person.ID] {
+			continue
+		}
+		seen[person.ID] = true
+		if !person.Available {
+			label := person.Name
+			if person.IsOwner {
+				label += "（负责人）"
+			}
+			blocked = append(blocked, label)
+			continue
+		}
+		assignee := ApprovalAssignee{UserID: person.ID, UserName: person.Name}
+		roster.Members = append(roster.Members, assignee)
+		if person.IsOwner {
+			roster.Owner = assignee
+		}
+	}
+	if len(blocked) > 0 {
+		return nil, fmt.Errorf("以下人员当前无法办理线索评审，请先调整机会点团队后再提交：%s", strings.Join(blocked, "、"))
+	}
+	if roster.Owner.UserID <= 0 {
+		return nil, errors.New("机会点没有有效负责人，不能提交线索评审")
+	}
+	return roster, nil
+}
+
+func (r *leadReviewRoster) steps() []ApprovalStepSnapshot {
+	return []ApprovalStepSnapshot{
+		{StepIndex: 1, StepName: leadReviewStepAcknowledge, Kind: odm_model.ApprovalStepKindAcknowledge, Assignees: append([]ApprovalAssignee(nil), r.Members...)},
+		{StepIndex: 2, StepName: leadReviewStepApprove, Kind: odm_model.ApprovalStepKindApprove, Assignees: []ApprovalAssignee{r.Owner}},
+	}
+}
+
+// SubmitLeadDraft submits the user's draft for lead review. The draft must
+// still be at expectedVersion. Everything is written in one transaction.
+func SubmitLeadDraft(ctx context.Context, doer *user_model.User, draftID int64, expectedVersion int) (*LeadReviewSubmitResult, error) {
+	if err := requireApprovalActor(doer); err != nil {
+		return nil, err
+	}
+	view, err := GetLeadDraftForUser(ctx, doer, draftID)
+	if err != nil {
+		return nil, err
+	}
+	draft, payload := view.Draft, view.Payload
+	if draft.Status != odm_model.LeadDraftStatusDraft {
+		return nil, errors.New("该草稿已提交线索评审或已通过，不能重复提交")
+	}
+	if draft.Version != expectedVersion {
+		return nil, odm_model.ErrLeadDraftVersionConflict
+	}
+	project, err := ensureLeadDraftProject(ctx, doer, draft.ProjectID)
+	if err != nil {
+		return nil, err
+	}
+	if !project.IsApproved {
+		return nil, errors.New("所属机会点尚未生效，不能提交线索评审")
+	}
+	if issues := ValidateLeadDraft(ctx, project, payload); len(issues) > 0 {
+		msgs := make([]string, 0, len(issues))
+		for _, issue := range issues {
+			msgs = append(msgs, issue.Message)
+		}
+		return nil, errors.New(strings.Join(msgs, "；"))
+	}
+	roster, err := buildLeadReviewRoster(ctx, project)
+	if err != nil {
+		return nil, err
+	}
+	initiator, err := approvalInitiatorOf(ctx, doer.ID)
+	if err != nil {
+		return nil, err
+	}
+	launchAt, err := optionalLeadDate(payload.CustomerTargetLaunchDate, "客户目标上市日期")
+	if err != nil {
+		return nil, err
+	}
+	closeAt, err := optionalLeadDate(payload.ExpectedCloseAt, "预计成交时间")
+	if err != nil {
+		return nil, err
+	}
+	amountFen, err := ParseYuanToFen(payload.ExpectedAmount)
+	if err != nil {
+		return nil, err
+	}
+
+	result := &LeadReviewSubmitResult{}
+	err = db.WithTx(ctx, func(ctx context.Context) error {
+		lead, parentID, err := storeLeadReviewLead(ctx, initiator, draft, project, payload, launchAt, closeAt, amountFen)
+		if err != nil {
+			return err
+		}
+		result.LeadID = lead.ID
+		instance, err := createApprovalInstance(ctx, createApprovalInstanceArgs{
+			businessType:     "lead",
+			businessID:       lead.ID,
+			businessTitle:    lead.Name,
+			initiator:        initiator,
+			traceID:          NewApprovalTraceID(),
+			submitKey:        fmt.Sprintf("lead_review:draft:%d:v%d", draft.ID, draft.Version),
+			parentInstanceID: parentID,
+			steps:            roster.steps(),
+			flowKind:         odm_model.ApprovalFlowKindLeadReview,
+		})
+		if err != nil {
+			return err
+		}
+		result.InstanceID = instance.ID
+		// The initial work items are written after the instance, so the
+		// internal reads of the unapproved lead see this submission.
+		for _, item := range payload.Items {
+			if _, err := createLeadReviewRequirement(ctx, initiator, lead, item, instance.ID); err != nil {
+				return fmt.Errorf("工作事项「%s」：%w", leadDraftItemLabel(item), err)
+			}
+		}
+		if err := captureApprovalBusinessSnapshot(ctx, instance); err != nil {
+			return err
+		}
+		return odm_model.MarkLeadDraftSubmitted(ctx, draft.ID, draft.Version, lead.ID)
+	})
+	if err != nil {
+		return nil, err
+	}
+	notifyApprovalPending(ctx, result.InstanceID)
+	KickBusinessEventDispatch()
+	return result, nil
+}
+
+func optionalLeadDate(value, label string) (*time.Time, error) {
+	if strings.TrimSpace(value) == "" {
+		return nil, nil
+	}
+	parsed, err := ParseDate(value)
+	if err != nil {
+		return nil, fmt.Errorf("%s格式不正确，请使用 YYYY-MM-DD", label)
+	}
+	return &parsed, nil
+}
+
+// storeLeadReviewLead writes the unapproved lead of the draft: a new lead on
+// the first submit, the same lead on a resubmit after return or withdraw. It
+// returns the previous round of a resubmitted lead.
+func storeLeadReviewLead(ctx context.Context, initiator *user_model.User, draft *odm_model.LeadDraft, project *odm_model.Project, p *LeadDraftPayload, launchAt, closeAt *time.Time, amountFen int64) (*odm_model.Lead, int64, error) {
+	if draft.LeadID <= 0 {
+		lead := &odm_model.Lead{
+			LeadCode: fmt.Sprintf("LEAD-%d", time.Now().UnixNano()),
+			Name:     p.Name, CustomerID: project.CustomerID, ProjectID: project.ID, BrandID: project.BrandID,
+			ProductCategory: p.ProductCategory, OwnerID: p.OwnerID, Status: odm_model.LeadStatusOpen,
+			ExpectedAmountFen: amountFen, ExpectedCloseAt: closeAt,
+			IsApproved: false, CreatedBy: initiator.ID,
+		}
+		applyLeadReviewDemand(lead, p, launchAt)
+		if _, err := db.GetEngine(ctx).Insert(lead); err != nil {
+			return nil, 0, fmt.Errorf("创建线索失败：%w", err)
+		}
+		return lead, 0, nil
+	}
+	lead, err := odm_model.GetLeadByID(ctx, draft.LeadID)
+	if err != nil {
+		return nil, 0, err
+	}
+	if lead.IsApproved {
+		return nil, 0, errors.New("该线索已生效，不能再次提交线索评审")
+	}
+	if lead.ProjectID != project.ID {
+		return nil, 0, errors.New("重新提交不能更换所属机会点")
+	}
+	if pending, err := odm_model.GetPendingApprovalInstanceByBusiness(ctx, "lead", lead.ID); err != nil {
+		return nil, 0, err
+	} else if pending != nil {
+		return nil, 0, errors.New("该线索已在评审中，请等待评审结果")
+	}
+	parent, err := odm_model.GetLatestApprovalInstanceByBusiness(ctx, "lead", lead.ID)
+	if err != nil {
+		return nil, 0, err
+	}
+	var parentID int64
+	if parent != nil {
+		if parent.InitiatedBy != initiator.ID {
+			return nil, 0, errors.New("只有原提交人可以重新提交线索评审")
+		}
+		parentID = parent.ID
+	}
+	lead.Name, lead.ProductCategory, lead.OwnerID = p.Name, p.ProductCategory, p.OwnerID
+	lead.CustomerID, lead.BrandID = project.CustomerID, project.BrandID
+	lead.ExpectedAmountFen, lead.ExpectedCloseAt = amountFen, closeAt
+	applyLeadReviewDemand(lead, p, launchAt)
+	if _, err := db.GetEngine(ctx).ID(lead.ID).Cols(
+		"name", "product_category", "owner_id", "customer_id", "brand_id", "expected_amount_fen", "expected_close_at",
+		"target_market", "usage_scenario", "customer_demand", "customer_target_launch_date", "customer_constraints",
+		"reference_note", "target_price_note", "quantity_note",
+	).Update(lead); err != nil {
+		return nil, 0, fmt.Errorf("更新线索失败：%w", err)
+	}
+	return lead, parentID, nil
+}
+
+func applyLeadReviewDemand(lead *odm_model.Lead, p *LeadDraftPayload, launchAt *time.Time) {
+	lead.TargetMarket, lead.UsageScenario = p.TargetMarket, p.UsageScenario
+	lead.CustomerDemand, lead.CustomerTargetLaunchDate = p.CustomerDemand, launchAt
+	lead.CustomerConstraints, lead.ReferenceNote = p.CustomerConstraints, p.ReferenceNote
+	lead.TargetPriceNote, lead.QuantityNote = p.TargetPriceNote, p.QuantityNote
+}
+
+// createLeadReviewRequirement writes one unapproved initial work item of a
+// lead review round with the work item rules of CreateRequirement (category,
+// schema version, template initiation fields, action items), without its own
+// approval flow and without the lead stage check: the lead review sheet
+// covers it. CreateRequirement is not changed.
+func createLeadReviewRequirement(ctx context.Context, initiator *user_model.User, lead *odm_model.Lead, item *LeadDraftItem, instanceID int64) (*odm_model.ProjectRequirement, error) {
+	input := item.RequirementInput(initiator.ID)
+	input.CustomerID, input.ProjectID, input.LeadID = lead.CustomerID, lead.ProjectID, lead.ID
+	if err := normalizeRequirementDescription(&input); err != nil {
+		return nil, err
+	}
+	if _, err := resolveNewRequirementCategory(ctx, &input); err != nil {
+		return nil, err
+	}
+	if err := validateRequirementInput(ctx, input, 0, 0); err != nil {
+		return nil, err
+	}
+	priority, expectedAt, err := normalizeRequirementCommon(input, "")
+	if err != nil {
+		return nil, err
+	}
+	schemaDoc, schemaVersion, err := activeRequirementSchema(ctx, input.RequirementTypeID)
+	if err != nil {
+		return nil, err
+	}
+	fill := &SchemaFillContext{Doer: initiator, Lead: lead, Requirement: &odm_model.ProjectRequirement{
+		CustomerID: input.CustomerID, ProjectID: input.ProjectID,
+		Title: input.Title, OwnerID: input.OwnerID, CreatedBy: input.CreatedBy,
+	}}
+	usedTemplate, err := odm_model.GetActiveRequirementProcessTemplate(ctx, input.RequirementTypeID)
+	if err != nil {
+		return nil, err
+	}
+	initiation, err := requirementTemplateInitiation(usedTemplate, schemaVersion)
+	if err != nil {
+		return nil, err
+	}
+	var extJSON string
+	if initiation != nil {
+		if input.Process != nil && input.Process.TemplateID > 0 && input.Process.TemplateID != usedTemplate.ID {
+			return nil, errors.New("该工作事项分类的任务模板已更新，请重新编辑该事项后再提交")
+		}
+		extJSON, err = buildRequirementInitiationExt(ctx, fill, schemaDoc, initiation, input.RequirementTypeID, input)
+	} else {
+		extJSON, err = buildRequirementExt(ctx, fill, schemaDoc, input.RequirementTypeID, input)
+	}
+	if err != nil {
+		return nil, err
+	}
+	requirement := &odm_model.ProjectRequirement{
+		RequirementCode: fmt.Sprintf("REQ-%d", time.Now().UnixNano()),
+		CustomerID:      input.CustomerID, ProjectID: input.ProjectID,
+		Title: input.Title, Description: strings.TrimSpace(input.Description), DescriptionFormat: input.DescriptionFormat,
+		ExpectedResult: strings.TrimSpace(input.ExpectedResult), AcceptanceCriteria: strings.TrimSpace(input.AcceptanceCriteria),
+		RequirementType: input.RequirementType, RequirementTypeID: input.RequirementTypeID,
+		SchemaVersion: schemaVersion, ExtJSON: extJSON, Nature: odm_model.RequirementNatureNew,
+		Priority: priority, ExpectedCompletionAt: expectedAt,
+		OwnerID: input.OwnerID, Status: odm_model.RequirementStatusOpen,
+		InternalReviewStatus: "not_started", CustomerConfirmStatus: "unconfirmed",
+		SourceType: odm_model.RequirementSourceManual,
+		IsApproved: false, CreatedBy: input.CreatedBy, LeadReviewInstanceID: instanceID,
+	}
+	if _, err := db.GetEngine(ctx).Insert(requirement); err != nil {
+		return nil, fmt.Errorf("创建工作事项失败：%w", err)
+	}
+	if _, err := odm_model.InsertRequirementLead(ctx, requirement.ID, lead.ID, initiator.ID); err != nil {
+		return nil, err
+	}
+	if input.Process != nil {
+		if err := generateRequirementProcess(ctx, initiator, requirement, input.Process); err != nil {
+			return nil, err
+		}
+	}
+	return requirement, nil
+}
+
+// ListLeadReviewRequirements returns the initial work items of one round.
+func ListLeadReviewRequirements(ctx context.Context, instanceID int64) ([]*odm_model.ProjectRequirement, error) {
+	items := make([]*odm_model.ProjectRequirement, 0)
+	if instanceID <= 0 {
+		return items, nil
+	}
+	if err := db.GetEngine(ctx).Where("lead_review_instance_id = ?", instanceID).Asc("id").Find(&items); err != nil {
+		return nil, fmt.Errorf("读取线索评审工作事项失败：%w", err)
+	}
+	return items, nil
+}
+
+// requirementLockedByLeadReview reports whether the work item belongs to a
+// lead review round that is still running.
+func requirementLockedByLeadReview(ctx context.Context, requirementID int64) (bool, error) {
+	var instanceID int64
+	has, err := db.GetEngine(ctx).Table("odm_work_item").Where("id = ?", requirementID).Cols("lead_review_instance_id").Get(&instanceID)
+	if err != nil || !has || instanceID <= 0 {
+		return false, err
+	}
+	instance, err := odm_model.GetApprovalInstanceByID(ctx, instanceID)
+	if err != nil {
+		return false, nil
+	}
+	return instance.Status == odm_model.ApprovalInstanceStatusPending, nil
+}
+
+func init() {
+	registerApprovalCodeFlow(odm_model.ApprovalFlowKindLeadReview, &approvalCodeFlow{
+		Label:         "线索评审",
+		BuildSnapshot: buildLeadReviewSnapshot,
+	})
+}
+
+// buildLeadReviewSnapshot freezes the whole lead review sheet: the lead, the
+// customer demand and commercial terms (as text), the frozen team and the
+// initial work items of this round.
+func buildLeadReviewSnapshot(ctx context.Context, instance *odm_model.ApprovalInstance) (*ApprovalSnapshot, error) {
+	lead, err := odm_model.GetLeadByID(ctx, instance.BusinessID)
+	if err != nil {
+		return nil, err
+	}
+	snapshot := newApprovalSnapshot("lead", lead.ID)
+	snapshot.Document.Title, snapshot.Document.Code = lead.Name, lead.LeadCode
+	names := map[int64]string{}
+	nameOf := func(id int64) string {
+		if id <= 0 {
+			return ""
+		}
+		if name, ok := names[id]; ok {
+			return name
+		}
+		name := fmt.Sprintf("#%d", id)
+		if u, err := user_model.GetUserByID(ctx, id); err == nil {
+			name = u.DisplayName()
+		}
+		names[id] = name
+		return name
+	}
+	projectName, customerName := "", ""
+	if project, err := odm_model.GetProjectByID(ctx, lead.ProjectID); err == nil {
+		projectName = project.ProjectName + "（" + project.ProjectCode + "）"
+	}
+	if customer, err := odm_model.GetCustomerByID(ctx, lead.CustomerID); err == nil {
+		customerName = customer.CustomerName
+		snapshot.Document.Subtitle = customerName
+	}
+	dateText := func(t *time.Time) string {
+		if t == nil || t.IsZero() {
+			return ""
+		}
+		return t.Format("2006-01-02")
+	}
+	amount := ""
+	if lead.ExpectedAmountFen > 0 {
+		amount = fmt.Sprintf("￥%.2f", float64(lead.ExpectedAmountFen)/100)
+	}
+	snapshot.addSection(&ApprovalSnapshotSection{Title: "基本信息", Fields: []*ApprovalSnapshotField{
+		{Label: "线索名称", Value: lead.Name}, {Label: "所属机会点", Value: projectName},
+		{Label: "客户", Value: customerName}, {Label: "线索负责人", Value: nameOf(lead.OwnerID)},
+		{Label: "产品品类", Value: lead.ProductCategory}, {Label: "申请人", Value: nameOf(instance.InitiatedBy)},
+	}})
+	snapshot.addSection(&ApprovalSnapshotSection{Title: "客户需求", Fields: []*ApprovalSnapshotField{
+		{Label: "客户需求", Value: lead.CustomerDemand, Wide: true},
+		{Label: "目标市场", Value: lead.TargetMarket}, {Label: "客户目标上市日期", Value: dateText(lead.CustomerTargetLaunchDate)},
+		{Label: "使用场景", Value: lead.UsageScenario, Wide: true},
+		{Label: "约束条件", Value: lead.CustomerConstraints, Wide: true},
+		{Label: "参考说明", Value: lead.ReferenceNote, Wide: true},
+	}})
+	snapshot.addSection(&ApprovalSnapshotSection{Title: "商务条款", Fields: []*ApprovalSnapshotField{
+		{Label: "目标价格说明", Value: lead.TargetPriceNote, Wide: true},
+		{Label: "数量说明", Value: lead.QuantityNote, Wide: true},
+		{Label: "预计金额", Value: amount}, {Label: "预计成交时间", Value: dateText(lead.ExpectedCloseAt)},
+	}})
+	steps, err := DecodeApprovalSnapshot(instance.ApproverSnapshot)
+	if err != nil {
+		return nil, err
+	}
+	team := &ApprovalSnapshotTable{Columns: []string{"人员", "办理"}}
+	for _, step := range steps {
+		for _, assignee := range step.Assignees {
+			role := "知悉并确认"
+			if step.Kind == odm_model.ApprovalStepKindApprove {
+				role = "负责人审批"
+			}
+			team.Rows = append(team.Rows, []string{assignee.UserName, role})
+		}
+	}
+	snapshot.addSection(&ApprovalSnapshotSection{Title: "评审团队（提交时固化）", Table: team})
+	items, err := ListLeadReviewRequirements(ctx, instance.ID)
+	if err != nil {
+		return nil, err
+	}
+	table := &ApprovalSnapshotTable{Columns: []string{"编号", "标题", "分类", "负责人", "期望完成", "计划任务"}}
+	for _, item := range items {
+		tasks, err := db.GetEngine(ctx).Where("work_item_id = ?", item.ID).Count(new(odm_model.ProjectTask))
+		if err != nil {
+			return nil, err
+		}
+		expected := ""
+		if !item.ExpectedCompletionAt.IsZero() {
+			expected = item.ExpectedCompletionAt.Format("2006-01-02")
+		}
+		table.Rows = append(table.Rows, []string{
+			item.RequirementCode, item.Title, item.RequirementType, nameOf(item.OwnerID), expected, fmt.Sprintf("%d 项", tasks),
+		})
+	}
+	snapshot.addSection(&ApprovalSnapshotSection{Title: "首批工作事项", Table: table})
+	return snapshot, nil
+}

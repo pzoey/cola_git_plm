@@ -162,3 +162,18 @@ func DeleteLeadDraft(ctx context.Context, id, userID int64) error {
 	}
 	return nil
 }
+
+// MarkLeadDraftSubmitted moves a draft that is still at expectedVersion and
+// in the draft status to submitted and records its lead.
+func MarkLeadDraftSubmitted(ctx context.Context, id int64, expectedVersion int, leadID int64) error {
+	affected, err := db.GetEngine(ctx).Table(new(LeadDraft)).
+		Where("id = ? AND version = ? AND status = ?", id, expectedVersion, LeadDraftStatusDraft).
+		Update(map[string]any{"status": LeadDraftStatusSubmitted, "lead_id": leadID, "updated_at": time.Now()})
+	if err != nil {
+		return fmt.Errorf("更新线索草稿状态失败: %w", err)
+	}
+	if affected == 0 {
+		return ErrLeadDraftVersionConflict
+	}
+	return nil
+}

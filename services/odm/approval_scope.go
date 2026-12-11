@@ -137,6 +137,16 @@ func EnsureBusinessWritable(ctx context.Context, objectCode string, objectID int
 	if pending != nil {
 		return ErrBusinessPendingApproval
 	}
+	// T34: an initial work item is locked while its lead review round runs.
+	if objectCode == "requirement" {
+		locked, err := requirementLockedByLeadReview(ctx, objectID)
+		if err != nil {
+			return err
+		}
+		if locked {
+			return ErrBusinessPendingApproval
+		}
+	}
 	return nil
 }
 
