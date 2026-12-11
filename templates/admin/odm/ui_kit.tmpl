@@ -8,6 +8,7 @@
 {{template "odm/components/form_style" .}}
 {{template "odm/components/detail_blocks_style" .}}
 {{template "odm/detail_compact_style" .}}
+{{template "odm/components/approval_shell_style" .}}
 <div class="admin-setting-content odm-ui-kit">
 	<h4 class="ui top attached header">ODM 组件样板</h4>
 	<div class="ui attached segment">
@@ -23,6 +24,7 @@
 			<a href="#odm-ui-kit-attachment">附件</a>
 			<a href="#odm-ui-kit-followup">跟进</a>
 			<a href="#odm-ui-kit-empty">空状态</a>
+			<a href="#odm-ui-kit-approval">审批</a>
 		</nav>
 	</div>
 
@@ -200,6 +202,22 @@
 		</div>
 		{{template "odm/components/todo_list" (dict "Title" "空待办" "EmptyTitle" "暂无待办" "EmptyDesc" "待办为空时的说明。")}}
 		{{template "odm/components/calendar" (dict "Title" "无日历数据")}}
+	</div>
+
+	<h4 class="ui top attached header" id="odm-ui-kit-approval">审批：approval_shell_style、approval_header、approval_document、approval_actions</h4>
+	<div class="ui attached segment">
+		<p class="odm-approval-hint">三段式审批页样板：审批头 → 只读送审单据（sections_v1）→ 底部操作区。示例表单只指向本页锚点，不对接审批接口。下方另有「历史审批无送审快照」的空状态。</p>
+		{{$shell := .UIKitApprovalShell}}
+		<div class="odm-approval-shell">
+			{{template "odm/components/approval_header" $shell}}
+			<section class="odm-approval-card" aria-label="示例送审单据">
+				<div class="odm-approval-doc-main">{{template "odm/components/approval_document" $shell}}</div>
+			</section>
+			<section class="odm-approval-card" aria-label="无快照示例">
+				{{template "odm/components/approval_document" (dict "Snapshot" nil)}}
+			</section>
+			{{template "odm/components/approval_actions" (dict "Actions" $shell.Actions "Csrf" .CsrfTokenHtml)}}
+		</div>
 	</div>
 </div>
 <style>

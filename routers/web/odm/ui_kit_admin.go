@@ -85,6 +85,56 @@ func AdminUIKit(ctx *context.Context) {
 	}
 	ctx.Data["UIKitFollowupTime"] = day(-1)
 	ctx.Data["UIKitFormError"] = "示例错误：请填写进展内容。"
+	ctx.Data["UIKitApprovalShell"] = uiKitApprovalShell(day(-1).Format("2006-01-02 15:04"))
 
 	ctx.HTML(http.StatusOK, tplAdminUIKit)
+}
+
+// uiKitApprovalShell is the fixed sample of the three-part approval page:
+// a header on its second step, a sections_v1 document and the action area
+// of a normal approver (approve, return, transfer, add-sign).
+func uiKitApprovalShell(submitted string) *approvalShellView {
+	return &approvalShellView{
+		InstanceID: 1, Eyebrow: "我的审批", BackURL: "#odm-ui-kit-approval",
+		Title: "示例机会点立项", StatusText: "审批中", StatusTone: "pending",
+		Meta: []approvalShellMeta{
+			{Label: "业务对象", Value: "机会点"}, {Label: "发起人", Value: "张三"},
+			{Label: "提交时间", Value: submitted}, {Label: "流程版本", Value: "v2"},
+		},
+		Nodes: []approvalShellNode{
+			{Title: "发起", People: "张三", State: "done", StateText: submitted},
+			{Title: "部门负责人", People: "李四", State: "done", StateText: "已同意"},
+			{Title: "总经理", People: "王五", State: "current", StateText: "审批中"},
+		},
+		History: []approvalShellHistory{
+			{Time: submitted, ActionText: "提交", Operator: "张三"},
+			{Time: submitted, ActionText: "同意", Operator: "李四", Comment: "示例意见：同意立项。"},
+		},
+		HistoryOpen: true,
+		Renderer:    odm_service.ApprovalSnapshotRendererSectionsV1,
+		Snapshot: &odm_service.ApprovalSnapshot{
+			DocumentType: odm_service.ApprovalSnapshotDocumentSections, SchemaVersion: odm_service.ApprovalSnapshotSchemaVersion,
+			CapturedAt: submitted,
+			Document: odm_service.ApprovalSnapshotDocument{
+				Title: "示例机会点立项", Code: "PRJ-0001", Subtitle: "示例客户 A",
+				Sections: []*odm_service.ApprovalSnapshotSection{
+					{Title: "基本信息", Fields: []*odm_service.ApprovalSnapshotField{
+						{Label: "客户", Value: "示例客户 A"}, {Label: "预计金额", Value: "￥120,000.00"},
+						{Label: "产品品类", Value: ""}, {Label: "说明", Value: "示例说明：样品阶段，需确认包装。", Wide: true},
+					}},
+					{Title: "团队", Table: &odm_service.ApprovalSnapshotTable{
+						Columns: []string{"成员", "角色"},
+						Rows:    [][]string{{"张三", "负责人"}, {"李四", "成员"}},
+					}},
+				},
+			},
+			Attachments: []*odm_service.ApprovalSnapshotAttachment{{ID: 1, UUID: "sample", Name: "示例规格书.pdf", Size: 245760}},
+		},
+		Actions: approvalShellActions{
+			Any: true, Approve: true, Return: true, Transfer: true, AddSign: true,
+			CurrentNode: "总经理", FormAction: "#odm-ui-kit-approval", TraceID: "sample", RequestID: "sample", Version: 1,
+			ApproveLabel: "同意", ReturnLabel: "不同意 · 退回",
+			ApproveConfirm: "示例：确认同意？", ReturnConfirm: "示例：确认退回？",
+		},
+	}
 }

@@ -80,6 +80,18 @@
 | `schema/form_fields` | 分类 Schema 扩展字段表单（物料、产品、产品版本、工作事项、任务共用）。九种控件；数字字段有单位时在输入框右侧显示；`url` 渲染 `type="url"` 输入框 | `Fields` 为 `[]*odm_service.SchemaFormField`，可选 `Disabled` | `{{template "odm/schema/form_fields" (dict "Fields" .ProductExtSection.Fields)}}` | 新建/编辑产品与版本、派生、升级、物料表单、工作事项、任务 |
 | `schema/value` | 扩展字段详情值：普通值直接输出（数字已带单位），`url` 字段输出 `target="_blank" rel="noopener noreferrer"` 链接。空值由调用方显示「未填写」 | `*odm_service.CatalogExtValue` 或 `*odm_service.RequirementExtValue`（`Value`、`Link`） | `{{if .Value}}{{template "odm/schema/value" .}}{{else}}未填写{{end}}` | 产品详情（主档、当前版本、正式发布快照）、物料详情、工作事项详情、任务详情 |
 
+### 审批（APR-04）
+
+审批详情（`/-/approvals/{id}`、`/-/admin/odm/approvals/{id}`）统一为三段式：审批头 → 只读送审单据 → 底部吸附操作区，不再用详情的 75/25 分栏和侧栏表单。数据由 `routers/web/odm/approval_shell.go` 的 `approvalShellView` 整理好，模板不再判断权限：按钮只按服务端 `odm_service.ApprovalAllowedActions` 的结果渲染。单据只从提交时冻结的送审快照渲染，不读当前业务数据；渲染器按 `(document_type, schema_version)` 白名单选择（`odm_service.ApprovalSnapshotRenderer`，目前只有 `business_sections` v1 → `sections_v1`），未登记的格式只提示，不猜测。
+
+| 组件 | 用途 | 参数 / 上下文 | 引用写法 | 当前引用页面 |
+|---|---|---|---|---|
+| `approval_shell_style` | 三段式审批页的全部样式（`.odm-approval-*`），768px 以下单列 | 传 `.`，每页引用一次 | `{{template "odm/components/approval_shell_style" .}}` | 审批详情、组件样板 |
+| `approval_header` | 审批头：返回入口、标题与状态、关键信息、节点进度、可展开的流转记录（`<details>`，无脚本） | `approvalShellView`：`Eyebrow`、`BackURL`、`InstanceID`、`Title`、`StatusText`、`StatusTone`（pending/approved/returned/stopped）、`Meta`、`Nodes`（`State` 为 done/current/pending/stopped）、`History`、`HistoryOpen` | `{{template "odm/components/approval_header" .ApprovalShell}}` | 审批详情、组件样板 |
+| `approval_document` | 只读送审单据。无快照显示「历史审批无送审快照」；快照无法读取或格式未登记时显示提示 | `approvalShellView`：`Snapshot`、`Renderer`、`SnapshotError`、`BusinessURL`。渲染器模板放在 `templates/odm/approval/doc_<renderer>.tmpl`，新增格式时同时登记白名单 | `{{template "odm/components/approval_document" .ApprovalShell}}` | 审批详情、组件样板 |
+| `approval/doc_sections_v1`（`templates/odm/`） | `sections_v1` 渲染器：字段网格（`Wide` 占整行）、明细表（`Truncated` 时提示）、附件清单（名称与大小，不含文件版本，待 FILE-01） | `*odm_service.ApprovalSnapshot` | 由 `approval_document` 引用，页面不直接引用 | 审批详情 |
+| `approval_actions` | 底部操作区：意见框（最多 500 字）、同意 / 退回，转办与加签各一张 `<details>` 表单（`person_picker_dialog` 单选，原因必填），发起人的重新提交与撤回。退回、转办、加签原因必填，同意选填；每张表单带 `request_id` 与 `assignment_version`，重复提交只生效一次 | `Actions`（`approvalShellActions`）、`Csrf`（传 `.CsrfTokenHtml`）。管理员视图 `Admin` 为真时只有管理员通过 / 退回，意见必填 | `{{template "odm/components/approval_actions" (dict "Actions" .ApprovalShell.Actions "Csrf" .CsrfTokenHtml)}}` | 审批详情、组件样板 |
+
 ### 侧栏
 
 `templates/base/odm_sidebar.tmpl` 是前台业务左侧菜单，由 `base/head` 在 `ctx.RootData.ODMSideGroup` 有值时自动渲染，页面不需要引用。菜单项来自菜单资源和账号授权，组件本身不判断权限。收展状态存在 cookie `odm_sidebar`。管理后台侧栏在 `templates/admin/navbar.tmpl`，沿用同类外观，整栏收展状态存在 `odm_admin_sidebar`。后台按六组描述导航，当前页所在组默认展开，无可见入口的组不渲染。新增后台入口时在该模板的对应分组配置中添加，并由处理函数设置 `PageIsAdmin…` 标记。

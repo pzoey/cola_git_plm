@@ -97,7 +97,7 @@ func approvalInstanceStatusView(status string) (string, string) {
 	case odm_model.ApprovalInstanceStatusReturned:
 		return "已退回", "returned"
 	}
-	return "已撤回", "cancelled"
+	return "已取消", "stopped"
 }
 
 func approvalTaskStatusText(task *odm_model.ApprovalTask) string {
