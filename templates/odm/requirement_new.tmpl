@@ -79,10 +79,8 @@
 						<div class="odm-project-new-help" id="odm-requirement-lead-help">{{if .LeadOptions}}选择所属线索后，客户和机会点按线索带入。每条新工作事项必须归属一条你有权查看的有效线索。{{if .SourceLead}}当前线索：客户 {{if .SourceLead.CustomerName}}{{.SourceLead.CustomerName}}{{else}}未关联{{end}}，机会点 {{if .SourceLead.ProjectName}}{{.SourceLead.ProjectName}}{{else}}未关联{{end}}。{{end}}{{else}}没有可选的有效线索，请先在机会点中新建线索，再从线索登记工作事项。{{end}}</div>
 					</div>
 					{{end}}
-					{{if and (not .IsEdit) .LeadStage}}
+					{{if and (not .IsEdit) .LeadStage .LeadStage.Restricted .LeadStage.Hint}}
 					<div class="field">
-						<label>业务阶段与可发起分类</label>
-						<div class="odm-requirement-readonly-value">{{if .LeadStage.Restricted}}业务阶段：{{if .LeadStage.Label}}{{.LeadStage.Label}}{{else}}未设置{{end}} · 可发起：{{if .LeadStage.AllowedNames}}{{range $i, $name := .LeadStage.AllowedNames}}{{if $i}}、{{end}}{{$name}}{{end}}{{else}}无{{end}}{{else}}未启用线索业务阶段，可发起全部启用分类{{end}}</div>
 						{{if .LeadStage.Hint}}<div class="odm-project-new-help">{{.LeadStage.Hint}}</div>{{end}}
 					</div>
 					{{end}}
@@ -149,10 +147,8 @@
 						<div class="odm-project-new-help">工作事项分类创建后不可修改。如选错分类，请关闭该工作事项后按正确分类重新登记。</div>
 					</div>
 					{{end}}
-					{{if not .IsEdit}}
+					{{if and (not .IsEdit) .LeadStage .LeadStage.ChangeBlocked}}
 					<div class="field">
-						<label>配置版本</label>
-						<div class="odm-requirement-readonly-value">{{if .IsChangeRequirement}}{{if and .SelectedSourceRequirement .SourceRequirementHeritage}}沿用原工作事项：任务模板 {{if .SourceRequirementHeritage.TemplateVersion}}v{{.SourceRequirementHeritage.TemplateVersion}}{{if .SourceRequirementHeritage.TemplateName}}「{{.SourceRequirementHeritage.TemplateName}}」{{end}}{{else}}未保存{{end}}{{else}}选择原工作事项后，沿用原工作事项保存的填写内容和任务模板版本。{{end}}{{else}}按所选分类当前启用的配置填写，任务计划见下方。{{end}}</div>
 						{{if and .LeadStage .LeadStage.ChangeBlocked}}<p class="ui warning message" role="alert">{{.LeadStage.ChangeBlocked}}</p>{{end}}
 					</div>
 					{{end}}
